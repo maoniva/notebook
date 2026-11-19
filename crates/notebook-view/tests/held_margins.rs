@@ -201,3 +201,42 @@ fn a_held_note_taller_than_the_viewport_keeps_the_margins_a_long_note_always_has
     assert_eq!(tops(view.laid_out_blocks()), [40, 140, 240, 340, 440]);
     assert_eq!(view.notebook_height(), 580);
 }
+
+#[test]
+fn a_removed_note_gives_up_its_held_margins_so_a_note_put_back_gets_margins_for_its_new_height() {
+    let mut view = two_short_notes();
+    view.hold_note_view_margins(note(2));
+    view.remove_note(note(2));
+    view.set_laid_out_run(whole_run(vec![laid_out(note(1), block(1), 26)]));
+    assert_eq!(view.notebook_height(), 300);
+
+    view.insert_note(1, note(2));
+    view.change_note(note(2), 3, 78);
+    view.set_laid_out_run(whole_run(vec![
+        laid_out(note(1), block(1), 26),
+        laid_out(note(2), block(2), 26),
+        laid_out(note(2), block(3), 26),
+        laid_out(note(2), block(4), 26),
+    ]));
+    assert_eq!(tops(view.laid_out_blocks()), [117, 397, 423, 449]);
+    assert_eq!(view.notebook_height(), 601);
+}
+
+#[test]
+fn a_note_put_back_holds_no_margins_before_it_holds_its_blocks() {
+    let mut view = opened(
+        vec![entry(note(1), 1, 26)],
+        vec![laid_out(note(1), block(1), 26)],
+    );
+    view.insert_note(1, note(2));
+    view.hold_note_view_margins(note(2));
+    view.change_note(note(2), 3, 78);
+    view.set_laid_out_run(whole_run(vec![
+        laid_out(note(1), block(1), 26),
+        laid_out(note(2), block(2), 26),
+        laid_out(note(2), block(3), 26),
+        laid_out(note(2), block(4), 26),
+    ]));
+    assert_eq!(tops(view.laid_out_blocks()), [117, 397, 423, 449]);
+    assert_eq!(view.notebook_height(), 601);
+}
