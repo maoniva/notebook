@@ -3,6 +3,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
 mod block_lines;
+mod clipboard_steps;
 mod drawn_frames;
 mod input_method_steps;
 mod launch_time;

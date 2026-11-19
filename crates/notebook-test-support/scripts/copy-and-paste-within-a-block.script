@@ -1,0 +1,43 @@
+# Copy writes the selection to the clipboard as the app's own fragment, with its plain text beside it, and paste
+# reads the clipboard and puts the fragment at the caret, formats and all. Nothing changes until the clipboard
+# answers, and a paste is one undo step.
+
+note
+  body "Lunch with Sam on March 14 at noon." bold 11 to 14
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 1 offset 35
+
+press keys for move to line start
+press keys for move word right
+press keys for extend selection word right
+press keys for extend selection word right
+expect selection from note 1 block 1 offset 5 to note 1 block 1 offset 14
+press keys for copy
+expect handled
+expect unanswered clipboard requests 1
+clipboard answers
+expect clipboard plain text " with Sam"
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 11 to 14
+
+# A caret holds nothing to copy.
+press keys for move to line end
+press keys for copy
+expect ignored
+expect unanswered clipboard requests 0
+
+press keys for paste
+expect handled
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 11 to 14
+clipboard answers
+expect note 1 blocks body "Lunch with Sam on March 14 at noon. with Sam" bold 11 to 14 bold 41 to 44
+expect caret at note 1 block 1 offset 44
+
+press keys for undo
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 11 to 14
+expect caret at note 1 block 1 offset 35
+refresh
+expect frame

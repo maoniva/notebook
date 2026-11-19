@@ -20,3 +20,6 @@ workspace = true
 
 [dependencies]
 notebook-model = { path = "../notebook-model" }
+
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

@@ -1048,6 +1048,7 @@ name = "notebook-editing"
 version = "0.0.0"
 dependencies = [
  "notebook-model",
+ "proptest",
 ]
 
 [[package]]

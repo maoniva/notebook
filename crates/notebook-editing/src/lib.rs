@@ -11,11 +11,17 @@
 //!
 //! [`UndoSteps`] records each planned edit as an [`UndoStep`], joining a burst of typing into one, and gives the
 //! patch that Undo or Redo applies.
+//!
+//! Cut, copy and paste carry fragments: [`lift_fragment`] lifts one out of a selection, [`FragmentPut`] puts
+//! one in place of a selection, and [`fragment_bytes`] and [`fragment_from_bytes`] turn one into the bytes of the
+//! app's own clipboard format, [`FRAGMENT_FORMAT`], and back, with [`fragment_plain_text`] written beside them.
 
 mod across;
 mod adding_notes;
 mod edit;
 mod formatting;
+mod fragment_bytes;
+mod fragments;
 mod indents;
 mod kinds;
 mod moving;
@@ -25,7 +31,12 @@ mod spans;
 mod undo_steps;
 
 pub use edit::{
-    Edit, IndentStep, LoadedRun, MoveDirection, NotePlace, Patch, PlannedEdit, PutNote, Refusal,
+    Edit, FragmentPut, IndentStep, LoadedRun, MoveDirection, NotePlace, Patch, PlannedEdit,
+    PutNote, Refusal,
 };
+pub use fragment_bytes::{
+    FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes, fragment_plain_text,
+};
+pub use fragments::{lift_fragment, selection_in_order};
 pub use plan::plan_edit;
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps};
