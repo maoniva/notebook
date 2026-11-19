@@ -27,3 +27,5 @@ press keys for undo
 expect handled
 expect note 1 blocks body "Milk"
 expect caret at note 1 block 1 offset 4
+refresh
+expect frame

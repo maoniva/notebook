@@ -40,3 +40,5 @@ expect note 1 blocks body "Milk and br"
 press keys for undo
 expect note 1 blocks body "Milk and bread"
 expect caret at note 1 block 1 offset 14
+refresh
+expect frame
