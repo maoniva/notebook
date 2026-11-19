@@ -51,6 +51,7 @@ pub fn move_selection(
         | Action::Delete(_)
         | Action::Undo
         | Action::Redo
+        | Action::ToggleFormat(_)
         | Action::NewNote => {
             return None;
         }

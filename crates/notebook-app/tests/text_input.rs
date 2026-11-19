@@ -1,6 +1,8 @@
-use host_contract::{InputOffset, TextDirection, TextUnit};
+use host_contract::{
+    HostRequest, InputChanges, InputOffset, TextDirection, TextInputRequest, TextUnit,
+};
 
-use crate::support::{WINDOW, open_small_library};
+use crate::support::{WINDOW, open_small_library, wheel};
 
 #[test]
 fn the_document_covers_the_blocks_on_screen_with_the_caret_at_the_end_of_the_newest_note() {
@@ -44,4 +46,26 @@ fn walking_by_every_unit_from_the_end_reaches_the_start_and_back() {
         assert_eq!(offset, end, "{unit:?}");
         assert!(steps_back > 0 && steps_forward > 0, "{unit:?}");
     }
+}
+
+#[test]
+fn a_scroll_that_keeps_the_same_blocks_on_screen_reports_that_the_text_moved_on_screen() {
+    let mut host = open_small_library(WINDOW);
+    host.refresh();
+    host.take_requests();
+
+    host.send_scroll(wheel(-1.0));
+    host.refresh();
+
+    let changes: Vec<InputChanges> = host
+        .take_requests()
+        .into_iter()
+        .filter_map(|request| match request {
+            HostRequest::TextInput(TextInputRequest::Changed(changes)) => Some(changes),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(changes.last().map(|changes| changes.geometry), Some(true));
+    host.refresh();
+    assert_eq!(host.take_requests(), Vec::new());
 }

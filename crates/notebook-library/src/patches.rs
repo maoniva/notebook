@@ -4,14 +4,14 @@ use notebook_store::NoteSummary;
 
 /// Applies `patch` to `blocks`, loaded blocks next to each other in notebook order.
 ///
-/// It removes the blocks the patch removes, and puts each block it puts in place of the block of the same id, or
-/// among the blocks of its note at its order key.
+/// It puts each block the patch puts in place of the block of the same id, or among the blocks of its note at its
+/// order key, and then removes the blocks the patch removes, so a patch that replaces every block of a note still
+/// finds the note.
 ///
 /// A block put into a note with no loaded block goes where the patch puts that note back or adds it: next to the note
 /// it names, or after every loaded block for a note at the end. It is not placed when the patch puts no such note
 /// back or the note it names has no loaded block either.
 pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
-    blocks.retain(|note_block| !patch.remove.contains(&note_block.block.id()));
     for put in &patch.put {
         let same_id = blocks
             .iter()
@@ -42,6 +42,7 @@ pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
             .map_or(after_note, |later| first + later);
         blocks.insert(place, put.clone());
     }
+    blocks.retain(|note_block| !patch.remove.contains(&note_block.block.id()));
 }
 
 fn place_of_put_note(blocks: &[NoteBlock], patch: &Patch, note: NoteId) -> Option<usize> {

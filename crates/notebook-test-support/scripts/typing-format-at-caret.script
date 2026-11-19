@@ -1,0 +1,33 @@
+# A format action at a caret changes the typing format, so it formats exactly the text typed next, ported from the
+# TypeScript editor's `formats.e2e.ts`. The typing format lasts while typing moves the caret, and ends when the
+# caret moves any other way.
+
+note
+  body "Notes: "
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 1 offset 7
+
+press keys for bold
+expect handled
+type "bold"
+press keys for bold
+type " plain"
+expect note 1 blocks body "Notes: bold plain" bold 7 to 11
+
+# Highlight at a caret highlights what is typed next, though typing never takes highlight from the text before.
+press keys for highlight
+type "!!"
+expect note 1 blocks body "Notes: bold plain!!" bold 7 to 11 highlight 17 to 19
+
+# Moving the caret away and back lets go of the typing format.
+press keys for italic
+press keys for move left
+press keys for move right
+type "."
+expect note 1 blocks body "Notes: bold plain!!." bold 7 to 11 highlight 17 to 19
+refresh
+expect frame

@@ -62,6 +62,18 @@ pub enum Edit {
         /// The block joined to the one before.
         block: BlockId,
     },
+    /// Sets a format over the text from `start` to `end`, which may lie in different blocks and notes, when `on`, and
+    /// clears it there otherwise, keeping every other format. The selection stays as it was.
+    SetFormat {
+        /// One end of the range.
+        start: TextPosition,
+        /// The other end, before or after `start` in notebook order.
+        end: TextPosition,
+        /// The one format set or cleared.
+        format: Formats,
+        /// Whether the format is set, rather than cleared.
+        on: bool,
+    },
     /// Gives a block another kind, keeping its text, formats and indent.
     SetKind {
         /// The block.

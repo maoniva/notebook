@@ -24,6 +24,7 @@ use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 
 mod block_checks;
+mod input_method_checks;
 mod loading_checks;
 mod pointer_steps;
 mod saving_checks;
@@ -180,6 +181,7 @@ impl ScriptRun {
             Step::PressKeysFor(row) => self.press_keys_for(row),
             Step::Type(ref text) => Ok(self.type_text(text)),
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
+            Step::InputMethod(ref input) => self.host.use_input_method(input),
             _ => return self.take_saving_input(step),
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
@@ -275,6 +277,8 @@ impl ScriptRun {
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::ExpectNoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
             Step::ExpectNoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
+            Step::ExpectComposingRange(expected) => self.check_composing_range(*expected),
+            Step::ExpectInputText(expected) => self.check_input_text(expected),
             Step::ExpectNoteCount(count) => self.check_note_count(*count),
             Step::ExpectSaveAnswers(_)
             | Step::ExpectWindowCloses(_)
@@ -296,6 +300,7 @@ impl ScriptRun {
             | Step::PressKeysFor(_)
             | Step::Type(_)
             | Step::InputMethodCommits(_)
+            | Step::InputMethod(_)
             | Step::Lifecycle(_)
             | Step::RefuseSaves(_)
             | Step::StorageTakesTime(_) => unreachable!("input is taken, not checked"),

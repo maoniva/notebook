@@ -2,6 +2,7 @@
 
 mod across;
 mod adding_notes;
+mod formatting;
 mod planning;
 mod support;
 mod undo_steps;
