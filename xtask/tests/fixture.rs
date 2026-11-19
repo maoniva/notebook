@@ -1,0 +1,173 @@
+use std::fmt::Write as _;
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+
+pub const SMALL_LAYERS: &str = r#"
+adapters = ["drawing-cpu"]
+test-only = ["notebook-test-support"]
+tools = ["xtask"]
+kit = ["geometry", "drawing", "drawing-cpu"]
+
+[layers]
+0 = ["geometry", "notebook-model"]
+1 = ["drawing", "notebook-view"]
+2 = ["notebook-app"]
+3 = ["notebook-desktop", "xtask"]
+
+[[heavy]]
+kind = "graphics"
+libraries = ["wgpu", "vello_*"]
+crates = ["drawing-cpu"]
+"#;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PackageLocation {
+    Member,
+    Library,
+}
+
+struct Package {
+    name: String,
+    location: PackageLocation,
+    dependencies: Vec<String>,
+    dev_dependencies: Vec<String>,
+}
+
+pub struct Fixture {
+    root: PathBuf,
+    packages: Vec<Package>,
+    files: Vec<(String, String)>,
+}
+
+pub struct CheckOutcome {
+    pub succeeded: bool,
+    pub output: String,
+}
+
+impl Fixture {
+    pub fn new(name: &str) -> Self {
+        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join("fixtures")
+            .join(name);
+        if root.exists() {
+            fs::remove_dir_all(&root).unwrap();
+        }
+        Self {
+            root,
+            packages: Vec::new(),
+            files: Vec::new(),
+        }
+    }
+
+    pub fn file(mut self, path: &str, text: &str) -> Self {
+        self.files.push((path.to_owned(), text.to_owned()));
+        self
+    }
+
+    pub fn layers(self, text: &str) -> Self {
+        self.file("layers.toml", text)
+    }
+
+    pub fn exceptions(self, text: &str) -> Self {
+        self.file("exceptions.txt", text)
+    }
+
+    pub fn member(self, name: &str, dependencies: &[&str]) -> Self {
+        self.package(name, PackageLocation::Member, dependencies)
+    }
+
+    pub fn library(self, name: &str, dependencies: &[&str]) -> Self {
+        self.package(name, PackageLocation::Library, dependencies)
+    }
+
+    pub fn dependency(mut self, from: &str, to: &str) -> Self {
+        self.package_mut(from).dependencies.push(to.to_owned());
+        self
+    }
+
+    pub fn dev_dependency(mut self, from: &str, to: &str) -> Self {
+        self.package_mut(from).dev_dependencies.push(to.to_owned());
+        self
+    }
+
+    fn package_mut(&mut self, name: &str) -> &mut Package {
+        self.packages.iter_mut().find(|p| p.name == name).unwrap()
+    }
+
+    fn package(mut self, name: &str, location: PackageLocation, dependencies: &[&str]) -> Self {
+        self.packages.push(Package {
+            name: name.to_owned(),
+            location,
+            dependencies: dependencies.iter().map(|&d| d.to_owned()).collect(),
+            dev_dependencies: Vec::new(),
+        });
+        self
+    }
+
+    pub fn check(&self, checks: &[&str]) -> CheckOutcome {
+        self.write();
+        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .arg("check")
+            .args(checks)
+            .current_dir(&self.root)
+            .output()
+            .unwrap();
+        CheckOutcome {
+            succeeded: output.status.success(),
+            output: String::from_utf8(output.stdout).unwrap()
+                + &String::from_utf8(output.stderr).unwrap(),
+        }
+    }
+
+    fn write(&self) {
+        fs::create_dir_all(&self.root).unwrap();
+        fs::write(
+            self.root.join("Cargo.toml"),
+            "[workspace]\nresolver = \"3\"\nmembers = [\"crates/*\"]\nexclude = [\"libraries\"]\n",
+        )
+        .unwrap();
+        for package in &self.packages {
+            self.write_package(package);
+        }
+        for (path, text) in &self.files {
+            let path = self.root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+    }
+
+    fn write_package(&self, package: &Package) {
+        let directory = self.package_directory(&package.name);
+        fs::create_dir_all(directory.join("src")).unwrap();
+        fs::write(directory.join("src/lib.rs"), "").unwrap();
+        let mut manifest = format!(
+            "[package]\nname = \"{}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[dependencies]\n",
+            package.name
+        );
+        self.write_dependencies(&mut manifest, &package.dependencies);
+        manifest.push_str("\n[dev-dependencies]\n");
+        self.write_dependencies(&mut manifest, &package.dev_dependencies);
+        fs::write(directory.join("Cargo.toml"), manifest).unwrap();
+    }
+
+    fn write_dependencies(&self, manifest: &mut String, dependencies: &[String]) {
+        for dependency in dependencies {
+            let path = self.package_directory(dependency);
+            writeln!(manifest, "{dependency} = {{ path = {path:?} }}").unwrap();
+        }
+    }
+
+    fn package_directory(&self, name: &str) -> PathBuf {
+        let location = self
+            .packages
+            .iter()
+            .find(|p| p.name == name)
+            .map_or(PackageLocation::Member, |p| p.location);
+        let folder = match location {
+            PackageLocation::Member => "crates",
+            PackageLocation::Library => "libraries",
+        };
+        self.root.join(folder).join(name)
+    }
+}
