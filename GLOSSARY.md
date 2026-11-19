@@ -130,8 +130,8 @@ One change to a notebook's content, stated as data. The same edit on the same bl
 _Avoid_: Command, operation, mutation
 
 **Patch**:
-The change an edit produces: blocks to put, blocks to remove and the selection afterwards. Every patch has an
-inverse.
+The change an edit produces: blocks to put, blocks to remove, notes to remove or put back, and the selection
+afterwards. Every patch has an inverse.
 _Avoid_: Diff, delta, transaction
 
 **Undo step**:

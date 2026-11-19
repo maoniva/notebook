@@ -45,6 +45,7 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         self.load_blocks_beside(selection.head);
+        self.load_blocks_beside(selection.anchor);
         let edited = match action {
             Action::SplitBlock => self.type_pieces(&[TypedPiece::LineBreak]),
             Action::Delete(movement) => self.delete_towards(movement),
