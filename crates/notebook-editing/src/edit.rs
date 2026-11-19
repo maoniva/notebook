@@ -214,6 +214,8 @@ pub enum Refusal {
     TextNotAllowed,
     /// The edit would leave every block as it is.
     ChangesNothing,
+    /// The selection is a caret, and covers nothing to lift.
+    NothingSelected,
 }
 
 impl fmt::Display for Refusal {
@@ -225,6 +227,7 @@ impl fmt::Display for Refusal {
             Self::OffTheText => "a text offset of the edit is not on its block's text",
             Self::TextNotAllowed => "the text holds a line break or a NUL character",
             Self::ChangesNothing => "the edit changes nothing",
+            Self::NothingSelected => "the selection is a caret",
         })
     }
 }
