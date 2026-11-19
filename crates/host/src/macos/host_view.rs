@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 use host_contract::{App, Appearance, HostTime, Lifecycle, Preferences};
@@ -36,6 +36,7 @@ struct Running {
 
 pub struct ContentViewIvars {
     running: RefCell<Running>,
+    ended: Cell<bool>,
 }
 
 define_class!(
@@ -106,6 +107,7 @@ impl HostContentView {
         };
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
             running: RefCell::new(running),
+            ended: Cell::new(false),
         });
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
         let content_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -271,7 +273,15 @@ impl HostContentView {
         }
     }
 
+    /// Whether the app agreed to close the window and the program is ending.
+    pub fn has_ended(&self) -> bool {
+        self.ivars().ended.get()
+    }
+
     fn end_program(&self) {
+        if self.ivars().ended.replace(true) {
+            return;
+        }
         if let Some(window) = self.window() {
             window.close();
         }

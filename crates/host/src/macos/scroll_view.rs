@@ -5,8 +5,8 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSClipView, NSEvent, NSEventPhase, NSResponder, NSScrollElasticity, NSScrollView,
-    NSScrollViewDidEndLiveScrollNotification, NSView,
+    NSEvent, NSEventPhase, NSResponder, NSScrollElasticity, NSScrollView,
+    NSScrollViewDidEndLiveScrollNotification, NSView, NSViewBoundsDidChangeNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, NSRect, NSSize};
 
@@ -38,21 +38,10 @@ define_class!(
         fn live_scroll_did_end(&self, _notification: &NSNotification) {
             self.note_live_scroll_ended();
         }
-    }
-);
 
-define_class!(
-    #[unsafe(super(NSClipView, NSView, NSResponder, NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "HostClipView"]
-    struct HostClipView;
-
-    impl HostClipView {
-        #[unsafe(method(setBoundsOrigin:))]
-        fn set_bounds_origin(&self, origin: NSPoint) {
-            // SAFETY: `setBoundsOrigin:` takes a point and returns nothing, on NSClipView as here.
-            let () = unsafe { msg_send![super(self), setBoundsOrigin: origin] };
-            self.note_moved();
+        #[unsafe(method(clipViewBoundsDidChange:))]
+        fn clip_view_bounds_did_change(&self, _notification: &NSNotification) {
+            mark_content_view(self);
         }
     }
 );
@@ -77,8 +66,6 @@ impl HostScrollView {
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars::default());
         // SAFETY: `initWithFrame:` is NSScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
-        let clip_view = HostClipView::new(mtm, frame);
-        scroll_view.setContentView(&clip_view);
         scroll_view.setDrawsBackground(false);
         scroll_view.setHasVerticalScroller(true);
         scroll_view.setHasHorizontalScroller(false);
@@ -86,16 +73,26 @@ impl HostScrollView {
         scroll_view.setAutomaticallyAdjustsContentInsets(false);
         scroll_view.setVerticalScrollElasticity(NSScrollElasticity::Allowed);
         scroll_view.setHorizontalScrollElasticity(NSScrollElasticity::None);
+        let clip_view = scroll_view.contentView();
+        clip_view.setPostsBoundsChangedNotifications(true);
         let observer: &AnyObject = &scroll_view;
-        // SAFETY: `liveScrollDidEnd:` is a method of the observer, defined above, that takes the notification and
-        // returns nothing, as the selector of a notification observer must. The centre does not retain the
-        // observer, and since macOS 10.11 needs no removal before the observer is freed.
+        let centre = NSNotificationCenter::defaultCenter();
+        // SAFETY: `liveScrollDidEnd:` and `clipViewBoundsDidChange:` are methods of the observer, defined above,
+        // that take the notification and return nothing, as the selector of a notification observer must. The
+        // centre does not retain the observer, and since macOS 10.11 needs no removal before the observer is
+        // freed.
         unsafe {
-            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+            centre.addObserver_selector_name_object(
                 observer,
                 sel!(liveScrollDidEnd:),
                 Some(NSScrollViewDidEndLiveScrollNotification),
                 Some(&scroll_view),
+            );
+            centre.addObserver_selector_name_object(
+                observer,
+                sel!(clipViewBoundsDidChange:),
+                Some(NSViewBoundsDidChangeNotification),
+                Some(&clip_view),
             );
         };
         scroll_view
@@ -117,24 +114,6 @@ impl HostScrollView {
         motion.live_scroll_ended();
         self.ivars().motion.set(motion);
         mark_content_view(self);
-    }
-}
-
-impl HostClipView {
-    fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(());
-        // SAFETY: `initWithFrame:` is NSClipView's designated initialiser, and takes a rectangle.
-        let clip_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
-        clip_view.setDrawsBackground(false);
-        clip_view
-    }
-
-    fn note_moved(&self) {
-        // SAFETY: `superview` is read on the main thread, which `MainThreadOnly` guarantees for `self`, and gives
-        // the scroll view that holds this clip view, or nothing.
-        if let Some(scroll_view) = unsafe { self.superview() } {
-            mark_content_view(&scroll_view);
-        }
     }
 }
 

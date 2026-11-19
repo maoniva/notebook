@@ -3,12 +3,12 @@ use std::time::Instant;
 
 use host_contract::App;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSBackingStoreType,
-    NSMenu, NSMenuItem, NSWindow, NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask,
-    NSWindowTitleVisibility,
+    NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
+    NSApplicationTerminateReply, NSBackingStoreType, NSMenu, NSMenuItem, NSWindow,
+    NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
@@ -38,19 +38,20 @@ define_class!(
     #[ivars = AppDelegateIvars]
     struct AppDelegate;
 
-    impl AppDelegate {
-        #[unsafe(method(quit:))]
-        fn quit(&self, _sender: Option<&AnyObject>) {
-            self.request_close();
-        }
-    }
-
     unsafe impl NSObjectProtocol for AppDelegate {}
 
     unsafe impl NSApplicationDelegate for AppDelegate {
         #[unsafe(method(applicationDidFinishLaunching:))]
         fn application_did_finish_launching(&self, _notification: &NSNotification) {
             self.open_window();
+        }
+
+        #[unsafe(method(applicationShouldTerminate:))]
+        fn application_should_terminate(
+            &self,
+            _sender: &NSApplication,
+        ) -> NSApplicationTerminateReply {
+            self.terminate_reply()
         }
     }
 
@@ -99,7 +100,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) {
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
     let delegate = AppDelegate::new(mtm, launch);
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-    application.setMainMenu(Some(&main_menu(mtm, &delegate)));
+    application.setMainMenu(Some(&main_menu(mtm)));
     application.run();
 }
 
@@ -161,6 +162,18 @@ impl AppDelegate {
         }
     }
 
+    fn terminate_reply(&self) -> NSApplicationTerminateReply {
+        let Some(content_view) = self.ivars().content_view.get() else {
+            return NSApplicationTerminateReply::TerminateNow;
+        };
+        content_view.request_close();
+        if content_view.has_ended() {
+            NSApplicationTerminateReply::TerminateNow
+        } else {
+            NSApplicationTerminateReply::TerminateCancel
+        }
+    }
+
     fn set_focus(&self, focused: bool) {
         if let Some(content_view) = self.ivars().content_view.get() {
             content_view.set_focus(focused);
@@ -181,24 +194,21 @@ impl AppDelegate {
     }
 }
 
-fn main_menu(mtm: MainThreadMarker, delegate: &AppDelegate) -> Retained<NSMenu> {
+fn main_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
     let menu_bar = NSMenu::new(mtm);
     let app_item = NSMenuItem::new(mtm);
     let app_menu = NSMenu::new(mtm);
-    // SAFETY: the item is made on the main thread with a title, the selector of a method its target defines, and
-    // a key equivalent, which is what the initialiser takes.
+    // SAFETY: the item is made on the main thread with a title, the selector of `NSApplication`'s `terminate:`,
+    // which reaches the application through the responder chain since the item has no target, and a key
+    // equivalent, which is what the initialiser takes.
     let quit_item = unsafe {
         NSMenuItem::initWithTitle_action_keyEquivalent(
             NSMenuItem::alloc(mtm),
             &NSString::from_str("Quit Notebook Rust"),
-            Some(sel!(quit:)),
+            Some(sel!(terminate:)),
             &NSString::from_str("q"),
         )
     };
-    let target: &AnyObject = delegate;
-    // SAFETY: a menu item holds its target weakly, and the target is the application's delegate, which lives as
-    // long as the program runs.
-    unsafe { quit_item.setTarget(Some(target)) };
     app_menu.addItem(&quit_item);
     app_item.setSubmenu(Some(&app_menu));
     menu_bar.addItem(&app_item);

@@ -600,7 +600,8 @@ The skeleton takes no touches, keys or text, so these wait for the iOS text inpu
 The skeleton also left two scrolling points open:
 
 - **`KeepAnchor` during a drag.** The table says it works without stopping a drag; the run showed it only while
-  the scroll view decelerated.
+  the scroll view decelerated. On macOS `NSScrollView` carries a drag on from a `KeepAnchor`
+  (`docs/research/apple-skeleton.md`, "The native macOS host"), which says nothing yet of `UIScrollView`.
 - **An animated `Reveal`.** `setContentOffset:animated:` with `YES` moves the scroll view through layout passes
   that the host cannot tell from the person's moves, so each would reach the app as a `ScrollerMoved`, breaking
   the rule that a `SetScroller` is not reported back, and none would say `Animating`. Until an animated reveal is
@@ -629,7 +630,9 @@ wherever AppKit allows, since both own a platform scroller.
   request of the app mark the content view as needing layout, and AppKit lays it out once before it commits the
   turn's changes to the screen. The pass keeps the iOS order: report the clip view's place with `ScrollerMoved`, draw
   the frame if one is wanted and set it as the drawing layer's contents with the layer's implicit animation turned
-  off, then apply the app's `SetScroller` to the document view's height and the clip view's origin. The frame and
+  off, then apply the app's `SetScroller` to the document view's height and the clip view's origin. The host learns
+  of a move of the clip view from AppKit's bounds-changed notification, since `NSClipView` moves its bounds
+  without calling `setBoundsOrigin:`. The frame and
   the scroll position it was drawn for reach the screen in one commit, and no frame is drawn in a pass where the
   app asked for none.
 - **Motion.** AppKit has no `isDecelerating`. The scroll view reads the gesture phase and the momentum phase of each
@@ -646,8 +649,9 @@ wherever AppKit allows, since both own a platform scroller.
   `KeepAnchor` asks. `Jump` is applied the same way, and so does not stop a momentum already under way, since AppKit
   has no call that does; the app sends `Jump` only when it opens, before anything has scrolled (`docs/not-yet.md`).
   A `Reveal` is applied as a `Jump`, as on iOS.
-- **Closing and the lifecycle.** The window's close button and ⌘Q, the one item of the app's menu, both send
-  `Lifecycle(CloseRequested)`. The window closes and the program ends once the app sends `Close`. The window
+- **Closing and the lifecycle.** The window's close button and quitting the app, whether by ⌘Q, the one item of the
+  app's menu, by the Dock or by logging out, send `Lifecycle(CloseRequested)`. The window closes and the program
+  ends once the app sends `Close`; a quit the app has not agreed to is cancelled. The window
   becoming hidden, such as when it is miniaturised or covered, sends `Background`, and visible again `Foreground`,
   from AppKit's occlusion state. Becoming the key window and resigning it send `WindowFocus`.
 - **Launching.** The app is a regular app with a Dock icon, and it does not take the keyboard's focus from another
