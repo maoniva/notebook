@@ -1,5 +1,6 @@
 # Composing text in clauses, as macOS's input methods give it, is underlined clause by clause, with a gap between
-# them and the clause being converted heavier. Each new composing text replaces the last, clauses and all.
+# them and the clause being converted heavier. Each new composing text replaces the last, clauses and all. Ending
+# the composition, as macOS's `unmarkText` does, keeps the composing text in the block, with the caret where it was.
 
 note
   body "Notes"
@@ -29,5 +30,6 @@ expect composing range 6 to 11
 input method ends composing
 expect no composing range
 expect note 1 blocks body "Notes kanji"
+expect caret at note 1 block 1 offset 11
 refresh
 expect frame

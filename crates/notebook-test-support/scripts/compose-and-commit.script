@@ -1,7 +1,7 @@
 # An input method's composing text shows in the block at the caret, with one underline under it, as Linux's input
 # methods give no clauses. The input text holds it, but the block does not until the composition ends: committing
-# puts the committed text in its place, and ending the composition keeps the composing text. Empty composing text
-# takes the composition away and leaves the block as it was. The caret can sit inside the composing text.
+# puts the committed text in its place, with the caret after it. Empty composing text takes the composition away
+# and leaves the block as it was. The caret can sit inside the composing text.
 
 note
   body "Eggs"
@@ -42,12 +42,11 @@ expect caret at note 1 block 2 offset 11
 input method composes "pq" with caret at 1
 expect composing range 16 to 18
 expect caret at note 1 block 2 offset 12
-input method ends composing
+input method commits "pq"
 expect no composing range
 expect note 1 blocks body "Eggs", body "Milk crèmepq"
-expect caret at note 1 block 2 offset 12
+expect caret at note 1 block 2 offset 13
 
-press keys for move to line end
 input method composes "x"
 expect input text "Eggs\nMilk crèmepqx"
 input method composes ""

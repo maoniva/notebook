@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use drawing_cpu::Image;
 use geometry::{Point, Scale, Size};
-use host::desktop::{DrivenWindow, DrivenWindowOptions, WheelDelta};
+use host::desktop::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Modifiers,
     PointerButton, PointerPhase, ScrollDelta, ScrollEvent, ScrollerMotion,
@@ -261,7 +261,39 @@ impl ScriptHost for DrivenHost {
     }
 
     fn use_input_method(&mut self, input: &InputMethodInput) -> Result<EventOutcome, String> {
-        Err(format!("{input:?} is not driven yet"))
+        let event = match input {
+            InputMethodInput::Composes {
+                text,
+                selection_in_text,
+                clauses,
+            } => {
+                if !clauses.is_empty() {
+                    return Err("winit gives composing text no clauses".to_owned());
+                }
+                InputMethodEvent::Preedit {
+                    text: text.clone(),
+                    selection: Some((selection_in_text.start.0, selection_in_text.end.0)),
+                }
+            }
+            InputMethodInput::EndsComposing => {
+                return Err("winit ends a composition only with a commit".to_owned());
+            }
+            InputMethodInput::DeletesAroundSelection {
+                before_bytes,
+                after_bytes,
+            } => InputMethodEvent::DeleteSurrounding {
+                before_bytes: *before_bytes,
+                after_bytes: *after_bytes,
+            },
+            InputMethodInput::Replaces { .. } => {
+                return Err("winit cannot replace a range away from the caret".to_owned());
+            }
+        };
+        self.write_report(&format!(
+            "  input: WindowHost::pass_input_method_event({event:?})"
+        ));
+        self.window.pass_input_method_event(event);
+        Ok(EventOutcome::Handled)
     }
 
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
