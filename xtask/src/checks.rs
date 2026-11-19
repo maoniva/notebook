@@ -3,6 +3,7 @@ mod kit_crates;
 mod layer_order;
 mod layer_picture;
 mod layers_file;
+mod platforms;
 
 use crate::workspace::Workspace;
 
@@ -16,6 +17,8 @@ pub struct Check {
     pub rule: u8,
     /// What the check enforces, in one line.
     pub summary: &'static str,
+    /// What the check leaves out, printed after its result, if it leaves out anything a reader could expect.
+    pub limits: Option<&'static str>,
     /// Finds every place that breaks the rule, or says why the check could not run.
     pub run: fn(&Workspace) -> Result<Vec<Violation>, String>,
 }
@@ -36,6 +39,7 @@ pub const ALL: &[Check] = &[
     kit_crates::CHECK,
     heavy_libraries::CHECK,
     layer_picture::CHECK,
+    platforms::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

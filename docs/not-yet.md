@@ -55,6 +55,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 |---|---|
 | A check for duplicated code | `xtask` |
 | The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
+| The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |
+| Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. They hold an empty `main`. | `xtask/src/checks/platforms.rs` |
 
 ## Later phases
 

@@ -8,3 +8,4 @@ mod kit_crates;
 mod layer_order;
 mod layer_picture;
 mod layers_file;
+mod platforms;

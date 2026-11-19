@@ -104,6 +104,10 @@ which crates may see each heavy library.
    host ability (ADR 0006).
 6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name.
 7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
+   The check runs the linter for `wasm32-unknown-unknown` and `aarch64-linux-android`, and for
+   `aarch64-apple-darwin` and `aarch64-apple-ios` with the adapters added, so the host's Apple code is checked from
+   Linux. It leaves out the programs, the tools and the test-only crate, which never ship there, and what
+   `docs/research/apple-check-from-linux.md` says cannot be checked without a Mac.
 8. A source file stays under about 500 lines and a test file under about 800. A crate stays under about 20,000
    lines; one that passes that is split along a concept.
 9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with
