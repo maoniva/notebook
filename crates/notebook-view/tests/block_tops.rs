@@ -154,3 +154,32 @@ fn a_notebook_view_of_no_notes_has_no_height_and_no_viewport_anchor() {
     assert_eq!(view.note_separators(), [] as [u64; 0]);
     assert_eq!(view.viewport_anchor(), None);
 }
+
+#[test]
+fn an_edit_in_a_partly_laid_out_note_changes_its_height_by_the_change_in_its_laid_out_blocks() {
+    let mut view = three_notes();
+    let notebook_height = view.notebook_height();
+    let note_two = view.notes()[1];
+
+    view.change_note(note(2), 21, 26);
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 26),
+            laid_out(note(1), block(2), 52),
+            laid_out(note(2), block(3), 26),
+            laid_out(note(2), block(4), 26),
+        ],
+        reaches_start: true,
+        reaches_end: false,
+    });
+
+    assert_eq!(view.notebook_height(), notebook_height + 26);
+    assert_eq!(
+        view.notes()[1],
+        NoteEntry {
+            block_count: 21,
+            estimated_height: 526,
+            ..note_two
+        }
+    );
+}
