@@ -4,7 +4,7 @@ use drawing_cpu::Image;
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
+    PointerEvent, PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion, WindowPlace,
 };
 use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;
@@ -57,6 +57,16 @@ pub trait ScriptHost {
     ///
     /// Returns what went wrong when the host cannot take the new size.
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String>;
+
+    /// Reports the window's place to the app, giving the app area the place's size first unless it is maximised.
+    ///
+    /// # Errors
+    ///
+    /// Returns what went wrong when the host cannot move or resize its window.
+    fn place_window(&mut self, place: WindowPlace) -> Result<EventOutcome, String>;
+
+    /// What the app answered when the host last asked where to open the window, at launch or launch again.
+    fn window_place_at_open(&self) -> Option<WindowPlace>;
 
     /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says, with
     /// `modifiers` held down.
@@ -152,6 +162,17 @@ impl ScriptHost for TestHost<NotebookApp> {
         let mut state = Self::state(self);
         state.area.size = size;
         Ok(self.set_state(state))
+    }
+
+    fn place_window(&mut self, place: WindowPlace) -> Result<EventOutcome, String> {
+        if !place.maximised && Self::state(self).area.size != place.size {
+            self.resize_app_area(place.size)?;
+        }
+        Ok(Self::place_window(self, place))
+    }
+
+    fn window_place_at_open(&self) -> Option<WindowPlace> {
+        Self::window_place_at_open(self)
     }
 
     fn send_mouse(

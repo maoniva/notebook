@@ -12,6 +12,7 @@ use host_contract::{
 
 use super::linux;
 use super::pixels::device_pixels;
+use super::window_placing::WindowPlacing;
 use crate::fallback_preferences::fallback_preferences;
 
 const RENDERER_WORKER_THREADS: u16 = 4;
@@ -80,6 +81,7 @@ pub struct WindowHost<A: App> {
     pointer_shape_wanted: Option<PointerShape>,
     text_input: Option<InputContentType>,
     kept_requests: Option<Vec<HostRequest>>,
+    pub(super) placing: WindowPlacing,
 }
 
 impl<A: App> WindowHost<A> {
@@ -120,6 +122,7 @@ impl<A: App> WindowHost<A> {
             pointer_shape_wanted: None,
             text_input: None,
             kept_requests,
+            placing: WindowPlacing::default(),
         };
         host.deliver(now, HostEventKind::Started(state));
         host
@@ -386,7 +389,7 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::WindowFocus(focused))
     }
 
-    fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
+    pub(super) fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
         let outcome = self.app.handle_event(HostEvent { time: now, kind });
         self.take_app_requests();
         outcome

@@ -5,6 +5,7 @@ use geometry::{Point, Rect, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
+    WindowPlace,
 };
 use notebook_drawing::{BlockLayout, draw_caret, draw_paper, draw_viewport};
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
@@ -31,6 +32,7 @@ mod selecting;
 mod text_input;
 mod undoing;
 mod view;
+mod window_place;
 
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
@@ -65,6 +67,9 @@ use text_input::InputStretch;
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
 /// waits for its answer; one storage refuses is tried again 5 s later.
+///
+/// The host's question of where to open the window is answered with the place saved in the library file, and the place
+/// the host reports is saved with the next save.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -394,6 +399,7 @@ impl App for NotebookApp {
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);
             }
+            HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
             _ => return EventOutcome::Ignored,
         }
         EventOutcome::Handled
@@ -463,6 +469,10 @@ impl App for NotebookApp {
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
+    }
+
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+        self.saved_window_place()
     }
 }
 

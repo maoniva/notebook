@@ -6,7 +6,7 @@ use drawing_cpu::Image;
 use geometry::{Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers, PointerButton,
-    ScrollPhase,
+    ScrollPhase, WindowPlace,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -15,11 +15,15 @@ use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
-use super::event_loop::{appearance, cursor_icon, surface_size};
+use super::event_loop::{
+    appearance, cursor_icon, log_frame_sizes, surface_size, window_attributes,
+};
 use super::presenting::Presenter;
 use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
+
+mod placing;
 
 const PLATFORM_WAIT_LIMIT: Duration = Duration::from_secs(10);
 const PLATFORM_TURN: Duration = Duration::from_millis(5);
@@ -65,6 +69,7 @@ struct DrivenParts<A: App> {
     time: HostTime,
     frame_log: FrameLog,
     last_image: Option<Image>,
+    window_place_at_open: Option<WindowPlace>,
 }
 
 impl<A: App> std::fmt::Debug for DrivenWindow<A> {
@@ -83,15 +88,15 @@ impl<A: App> DrivenWindow<A> {
     ///
     /// Returns an error when the window system cannot be reached, or the window or its drawing surface cannot be
     /// made.
-    pub fn open(app: A, options: DrivenWindowOptions) -> Result<Self, DesktopError> {
+    pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, DesktopError> {
         let program_started = Instant::now();
         let mut event_loop = linux::event_loop().map_err(DesktopError::from_platform)?;
-        let attributes = WindowAttributes::default()
-            .with_title(options.title)
-            .with_surface_size(LogicalSize::new(
-                f64::from(options.surface_size.width),
-                f64::from(options.surface_size.height),
-            ));
+        let window_place_at_open = app.window_place_at_open();
+        let attributes = window_attributes(
+            WindowAttributes::default().with_title(options.title),
+            options.surface_size,
+            window_place_at_open,
+        );
         let mut opening = Opening {
             attributes: Some(attributes),
             opened: None,
@@ -122,6 +127,7 @@ impl<A: App> DrivenWindow<A> {
                 time,
                 frame_log,
                 last_image: None,
+                window_place_at_open,
             },
         })
     }
@@ -251,7 +257,8 @@ impl<A: App> DrivenWindow<A> {
 
     /// Starts `app` in the same window in place of the app running there, as a program launched again would, at
     /// the host's time now. The app that ran is dropped.
-    pub fn launch_again(&mut self, app: A) {
+    pub fn launch_again(&mut self, mut app: A) {
+        self.parts.window_place_at_open = app.window_place_at_open();
         let mut host =
             WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
         host.set_appearance(appearance(self.parts.window.theme()), self.parts.time);
@@ -372,6 +379,7 @@ impl<A: App> DrivenParts<A> {
         self.presenter.present(&*self.window, &image)?;
         self.frame_log
             .frame_presented(frame_started, frame_drawn, image_drawn);
+        log_frame_sizes(&self.frame_log, &frame, &image, &*self.window);
         self.last_image = Some(image);
         Ok(())
     }

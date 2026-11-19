@@ -5,7 +5,7 @@ use notebook_editing::Patch;
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
-    Save, StorageAnswer, StoreError, ViewportAnchorToSave,
+    SavedWindowPlace, Save, StorageAnswer, StoreError, ViewportAnchorToSave,
 };
 
 use crate::open_library::OpenNotebook;
@@ -89,6 +89,7 @@ struct SentSave {
     environment: Option<FingerprintedTextLayoutEnvironment>,
     note_heights: Vec<NoteHeight>,
     viewport_anchor: Option<ViewportAnchorToSave>,
+    window_place: Option<SavedWindowPlace>,
     sent_at: Time,
 }
 
@@ -102,6 +103,8 @@ pub struct Saving {
     heights_environment: Option<FingerprintedTextLayoutEnvironment>,
     saved_heights: HashMap<NoteId, u32>,
     saved_anchor: Option<ViewportAnchorToSave>,
+    window_place: Option<SavedWindowPlace>,
+    saved_window_place: Option<SavedWindowPlace>,
 }
 
 impl Saving {
@@ -124,6 +127,14 @@ impl Saving {
                 height_above_in_note: anchor.height_above_in_note,
             })
         });
+    }
+
+    pub const fn take_in_window_place(&mut self, place: Option<SavedWindowPlace>) {
+        self.saved_window_place = place;
+    }
+
+    pub const fn place_window(&mut self, place: SavedWindowPlace) {
+        self.window_place = Some(place);
     }
 
     pub fn note_edit(&mut self, patch: &Patch, removed: &[NoteBlock], time: Time) {
@@ -206,7 +217,14 @@ impl Saving {
         let viewport_anchor = view
             .and_then(|view| view.viewport_anchor)
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
-        if changes.is_empty() && note_heights.is_empty() && viewport_anchor.is_none() {
+        let window_place = self
+            .window_place
+            .filter(|place| self.saved_window_place != Some(*place));
+        if changes.is_empty()
+            && note_heights.is_empty()
+            && viewport_anchor.is_none()
+            && window_place.is_none()
+        {
             return None;
         }
         let save = Save {
@@ -233,6 +251,7 @@ impl Saving {
             }),
             note_heights: note_heights.clone(),
             viewport_anchor,
+            window_place,
             ..Save::default()
         };
         self.sent = Some(SentSave {
@@ -240,6 +259,7 @@ impl Saving {
             environment,
             note_heights,
             viewport_anchor,
+            window_place,
             sent_at: now,
         });
         Some(save)
@@ -266,6 +286,9 @@ impl Saving {
         }
         if sent.viewport_anchor.is_some() {
             self.saved_anchor = sent.viewport_anchor;
+        }
+        if sent.window_place.is_some() {
+            self.saved_window_place = sent.window_place;
         }
     }
 }

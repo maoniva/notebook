@@ -166,6 +166,20 @@ pub struct ViewportAnchorToSave {
     pub height_above_in_note: Option<u32>,
 }
 
+/// The window's place on this device, as the library file keeps it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SavedWindowPlace {
+    /// The width of the window's inside, in whole pixels.
+    pub width: u32,
+    /// The height of the window's inside, in whole pixels.
+    pub height: u32,
+    /// Where the top left corner of the window's frame is, in the platform's screen coordinates, as `x` and `y`;
+    /// `None` where the platform does not tell a program.
+    pub position: Option<(i32, i32)>,
+    /// Whether the window was maximised.
+    pub maximised: bool,
+}
+
 /// The text layout environment a save's heights were measured in, and when the save was made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MeasuredEnvironment {
@@ -197,6 +211,8 @@ pub struct Save {
     pub note_heights: Vec<NoteHeight>,
     /// The viewport anchor, when it moved.
     pub viewport_anchor: Option<ViewportAnchorToSave>,
+    /// The window's place, when it changed.
+    pub window_place: Option<SavedWindowPlace>,
 }
 
 /// A request to the storage thread.
@@ -204,6 +220,8 @@ pub struct Save {
 pub enum StorageRequest {
     /// Open the library file at the path, making it when it does not exist.
     Open(PathBuf),
+    /// Read the window's place on this device.
+    ReadWindowPlace,
     /// The read at launch.
     ReadAtLaunch(LaunchRequest),
     /// Read the blocks beside a block.
@@ -221,6 +239,8 @@ pub enum StorageRequest {
 pub enum StorageAnswer {
     /// The library file is open.
     Opened,
+    /// The window's place, or `None` when none is saved.
+    WindowPlace(Option<SavedWindowPlace>),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read, in notebook order.

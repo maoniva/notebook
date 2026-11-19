@@ -4,6 +4,7 @@ use std::time::Duration;
 use geometry::{Point, Size, Vector};
 use host_contract::{
     EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
+    WindowPlace,
 };
 
 use notebook_editor::{ActionRow, action_named};
@@ -11,6 +12,7 @@ use notebook_editor::{ActionRow, action_named};
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
+use crate::script::window_steps::WINDOW_STEPS;
 use crate::script::words::{Values, Word, match_phrase};
 use notebook_model::Time;
 
@@ -83,6 +85,9 @@ pub enum Step {
         time: Time,
     },
     ExpectViewportAnchor(SavedAnchor),
+    PlaceWindow(WindowPlace),
+    ExpectWindowOpens(Option<WindowPlace>),
+    ExpectSavedWindowPlace(Option<WindowPlace>),
 }
 
 /// What a mouse's primary button does in a step, at a point of the app area.
@@ -281,7 +286,9 @@ const REASONS: &[(&str, ScrollReason)] = &[
 
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
-    let (read, rest) = match_phrase(STEPS, words).or_else(|| match_phrase(SAVING_STEPS, words))?;
+    let (read, rest) = match_phrase(STEPS, words)
+        .or_else(|| match_phrase(SAVING_STEPS, words))
+        .or_else(|| match_phrase(WINDOW_STEPS, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
