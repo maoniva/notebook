@@ -398,7 +398,7 @@ impl App for NotebookApp {
             || (draw_paper(picture), Vec::new()),
             |view| {
                 (
-                    draw_viewport(view, &self.layouts, picture),
+                    draw_viewport(view, &self.layouts, picture, self.drawn_selection()),
                     view.blocks_in_viewport(),
                 )
             },

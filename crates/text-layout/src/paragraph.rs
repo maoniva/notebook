@@ -162,12 +162,23 @@ impl ParagraphLayout {
     /// Adds the paragraph to a display list with its top left corner at `origin`: the highlights first, then the
     /// glyphs, then the underlines and strikethroughs over them.
     pub fn draw(&self, origin: Point, colours: TextColours, display_list: &mut DisplayList) {
+        self.draw_layers(origin, colours, |_| {}, display_list);
+    }
+
+    pub(crate) fn draw_layers(
+        &self,
+        origin: Point,
+        colours: TextColours,
+        draw_behind_glyphs: impl FnOnce(&mut DisplayList),
+        display_list: &mut DisplayList,
+    ) {
         for rect in self.decoration_rects(origin, true) {
             display_list.push(DisplayItem::FillRect {
                 rect,
                 colour: colours.highlight,
             });
         }
+        draw_behind_glyphs(display_list);
         for glyph_run in &self.glyph_runs {
             display_list.push(DisplayItem::GlyphRun(GlyphRun {
                 origin,

@@ -4,7 +4,7 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::{Block, Formats, Kind};
 use text_layout::{
-    Fonts, Paragraph, ParagraphLayout, StyledRange, TextLayoutEnvironment, TextStyle,
+    Fonts, Paragraph, ParagraphLayout, SelectedText, StyledRange, TextLayoutEnvironment, TextStyle,
 };
 
 use crate::theme::{KindTypography, Theme, Typography};
@@ -27,6 +27,15 @@ enum Look {
     Checkbox {
         checked: bool,
     },
+}
+
+/// The part of a block's text a selection covers, as its block is drawn.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SelectedInBlock {
+    /// The selected text, as UTF-8 byte offsets into the block's text.
+    pub text: Range<usize>,
+    /// Whether the selection goes on past the block's end.
+    pub runs_on: bool,
 }
 
 /// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
@@ -113,15 +122,41 @@ impl BlockLayout {
         ))
     }
 
-    pub(crate) fn draw(&self, block_left_top: Point, theme: Theme, display_list: &mut DisplayList) {
+    pub(crate) fn draw(
+        &self,
+        block_left_top: Point,
+        theme: Theme,
+        selected: Option<SelectedInBlock>,
+        display_list: &mut DisplayList,
+    ) {
         let text_origin = Point::new(
             block_left_top.x + f32::from(self.text_left),
             block_left_top.y + f32::from(self.text_top),
         );
         let marker_right = text_origin.x - f32::from(self.marker_gap);
+        let selection_rects = selected.map_or_else(Vec::new, |selected| {
+            self.paragraph.selection_rects(
+                selected.text,
+                selected.runs_on,
+                f32::from(self.text_width),
+            )
+        });
+        let selection = SelectedText {
+            rects: &selection_rects,
+            colour: theme.selection,
+        };
         match &self.look {
             Look::Text => {}
             Look::SectionBreak { divider_width } => {
+                for rect in &selection_rects {
+                    display_list.push(DisplayItem::FillRect {
+                        rect: Rect::new(
+                            Point::new(text_origin.x + rect.origin.x, text_origin.y + rect.origin.y),
+                            rect.size,
+                        ),
+                        colour: theme.selection,
+                    });
+                }
                 display_list.push(DisplayItem::FillRect {
                     rect: self.divider(text_origin, *divider_width),
                     colour: theme.separator,
@@ -144,8 +179,12 @@ impl BlockLayout {
             }
         }
         let checked = matches!(self.look, Look::Checkbox { checked: true });
-        self.paragraph
-            .draw(text_origin, theme.text_colours(checked), display_list);
+        self.paragraph.draw_with_selection(
+            text_origin,
+            theme.text_colours(checked),
+            selection,
+            display_list,
+        );
     }
 
     fn divider(&self, text_origin: Point, divider_width: u16) -> Rect {
