@@ -31,9 +31,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| A native host for macOS. It starts on the shared desktop code, and a native one can replace that later without changes outside `host`. | `host` |
-| A bounce at either end of the notebook on macOS, as the platform's own scroll views have. The desktop host owns no scroller, so the app stops at the end. | `host-contract` (a host ability), `notebook-editor` |
-| A macOS window with no title bar. The content should reach the top of the window, under the window's buttons; winit's default window has a title bar. | `host` (`desktop/macos.rs`), with the buttons' place reported as an area the platform covers |
+| The native host for macOS (ADR 0011). Until it is built, macOS runs on the shared desktop code. | `host`, in a folder of its own beside `ios/` |
+| A bounce at either end of the notebook on macOS, as the platform's own scroll views have. The desktop host owns no scroller, so the app stops at the end. | the native host for macOS, whose scroll view bounces (ADR 0011) |
+| A macOS window with no title bar. The content should reach the top of the window, under the window's buttons; winit's default window has a title bar. | the native host for macOS (ADR 0011), with the buttons' place reported as an area the platform covers |
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
