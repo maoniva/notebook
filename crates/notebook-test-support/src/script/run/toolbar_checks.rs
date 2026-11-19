@@ -23,7 +23,9 @@ impl ScriptRun {
             }
             ToolbarStep::PlatformSelects(selection) => self.host.select_by_platform(selection)?,
             ToolbarStep::ExpectToolbar(expected) => return self.check_toolbar(expected),
-            ToolbarStep::ExpectControls(ref expected) => return self.check_toolbar_controls(expected),
+            ToolbarStep::ExpectControls(ref expected) => {
+                return self.check_toolbar_controls(expected);
+            }
         };
         self.last_outcome = Some(outcome);
         Ok(())

@@ -3,8 +3,8 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
+    EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
 };
 use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;

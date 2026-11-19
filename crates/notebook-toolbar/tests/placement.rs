@@ -2,7 +2,8 @@ use geometry::{Insets, Point, Rect, Size};
 use host_contract::PointerKind;
 use notebook_model::{BlockId, Id, Selection, TextOffset, TextPosition, Time};
 use notebook_toolbar::{
-    SelectionOnScreen, ToolbarPlacement, ToolbarRoom, latch_holds, placement_input,
+    SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
+    selection_keeps_toolbar_place,
 };
 
 fn id(number: u8) -> BlockId {
@@ -99,11 +100,8 @@ impl Case {
         }
     }
 
-    fn rect(self, left: f32, top: f32, width: f32, height: f32) -> Self {
-        Self {
-            rect: rect(left, top, width, height),
-            ..self
-        }
+    fn at(self, rect: Rect) -> Self {
+        Self { rect, ..self }
     }
 
     fn place(&self, placement: &mut ToolbarPlacement) -> Option<(f32, f32)> {
@@ -150,11 +148,11 @@ fn a_mouse_floats_the_toolbar_8_pixels_above_the_selection_centred_on_it() {
 #[test]
 fn the_toolbar_stays_12_pixels_inside_the_left_and_right_edges() {
     assert_eq!(
-        Case::desktop().rect(0.0, 300.0, 100.0, 20.0).placed(),
+        Case::desktop().at(rect(0.0, 300.0, 100.0, 20.0)).placed(),
         Some((12.0, 256.0))
     );
     assert_eq!(
-        Case::desktop().rect(900.0, 300.0, 100.0, 20.0).placed(),
+        Case::desktop().at(rect(900.0, 300.0, 100.0, 20.0)).placed(),
         Some((688.0, 256.0))
     );
 }
@@ -171,7 +169,7 @@ fn a_toolbar_wider_than_the_app_area_keeps_to_the_left_edge() {
 #[test]
 fn a_mouse_floats_the_toolbar_above_when_the_room_above_is_exactly_enough() {
     assert_eq!(
-        Case::desktop().rect(400.0, 44.0, 200.0, 20.0).placed(),
+        Case::desktop().at(rect(400.0, 44.0, 200.0, 20.0)).placed(),
         Some((350.0, 0.0))
     );
 }
@@ -183,7 +181,7 @@ fn under_a_covered_top_the_toolbar_floats_above_only_when_it_clears_the_covered_
             covered: Insets::new(32.0, 0.0, 0.0, 0.0),
             ..Case::desktop().room
         },
-        ..Case::desktop().rect(400.0, top, 200.0, 20.0)
+        ..Case::desktop().at(rect(400.0, top, 200.0, 20.0))
     };
     assert_eq!(covered(76.0).placed(), Some((350.0, 32.0)));
     assert_eq!(covered(75.0).placed(), Some((350.0, 103.0)));
@@ -192,7 +190,7 @@ fn under_a_covered_top_the_toolbar_floats_above_only_when_it_clears_the_covered_
 #[test]
 fn a_mouse_floats_the_toolbar_8_pixels_below_the_selection_when_there_is_no_room_above() {
     assert_eq!(
-        Case::desktop().rect(400.0, 20.0, 200.0, 20.0).placed(),
+        Case::desktop().at(rect(400.0, 20.0, 200.0, 20.0)).placed(),
         Some((350.0, 48.0))
     );
 }
@@ -200,7 +198,7 @@ fn a_mouse_floats_the_toolbar_8_pixels_below_the_selection_when_there_is_no_room
 #[test]
 fn below_a_selection_taller_than_the_app_area_the_toolbar_keeps_inside_it() {
     assert_eq!(
-        Case::desktop().rect(400.0, 30.0, 200.0, 780.0).placed(),
+        Case::desktop().at(rect(400.0, 30.0, 200.0, 780.0)).placed(),
         Some((350.0, 764.0))
     );
 }
@@ -208,7 +206,9 @@ fn below_a_selection_taller_than_the_app_area_the_toolbar_keeps_inside_it() {
 #[test]
 fn a_toolbar_that_would_lie_outside_the_app_area_is_not_shown() {
     assert_eq!(
-        Case::desktop().rect(400.0, -500.0, 200.0, 20.0).placed(),
+        Case::desktop()
+            .at(rect(400.0, -500.0, 200.0, 20.0))
+            .placed(),
         None
     );
 }
@@ -248,7 +248,7 @@ fn a_block_moved_by_the_app_carries_the_toolbar_with_it() {
     Case::desktop().place(&mut placement);
     let moved = Case {
         block_tops: vec![(first(), 390.0)],
-        ..Case::desktop().rect(400.0, 400.0, 200.0, 20.0)
+        ..Case::desktop().at(rect(400.0, 400.0, 200.0, 20.0))
     };
     assert_eq!(moved.place(&mut placement), Some((350.0, 356.0)));
 }
@@ -278,7 +278,7 @@ fn a_toolbar_that_changes_width_stays_centred_where_it_was_and_only_the_edges_pu
 
 #[test]
 fn a_narrower_app_area_places_the_toolbar_afresh_on_the_rewrapped_selection() {
-    let rewrapped = || Case::desktop().rect(100.0, 300.0, 120.0, 20.0);
+    let rewrapped = || Case::desktop().at(rect(100.0, 300.0, 120.0, 20.0));
     let mut same_width = ToolbarPlacement::default();
     Case::desktop().place(&mut same_width);
     let mut narrower = same_width.clone();
@@ -299,7 +299,7 @@ fn a_selection_that_does_not_overlap_the_last_centres_the_toolbar_on_it_again() 
     Case::desktop().place(&mut placement);
     let elsewhere = Case {
         selection: span(first(), 16, 30),
-        ..Case::desktop().rect(380.0, 300.0, 260.0, 20.0)
+        ..Case::desktop().at(rect(380.0, 300.0, 260.0, 20.0))
     };
     assert_eq!(elsewhere.place(&mut placement), Some((360.0, 256.0)));
 }
@@ -312,11 +312,11 @@ fn a_finger_floats_the_toolbar_below_the_selection_handles_clamped_to_the_edges(
 #[test]
 fn a_finger_leaves_room_for_the_system_menu_below_when_it_has_no_room_above_the_selection() {
     assert_eq!(
-        Case::touch().rect(100.0, 80.0, 120.0, 22.0).placed(),
+        Case::touch().at(rect(100.0, 80.0, 120.0, 22.0)).placed(),
         Some((12.0, 200.0))
     );
     assert_eq!(
-        Case::touch().rect(100.0, 114.0, 120.0, 22.0).placed(),
+        Case::touch().at(rect(100.0, 114.0, 120.0, 22.0)).placed(),
         Some((12.0, 234.0))
     );
 }
@@ -324,7 +324,7 @@ fn a_finger_leaves_room_for_the_system_menu_below_when_it_has_no_room_above_the_
 #[test]
 fn a_finger_floats_the_toolbar_above_the_system_menu_when_the_keyboard_covers_the_room_below() {
     assert_eq!(
-        Case::touch().rect(100.0, 480.0, 120.0, 22.0).placed(),
+        Case::touch().at(rect(100.0, 480.0, 120.0, 22.0)).placed(),
         Some((12.0, 362.0))
     );
 }
@@ -333,7 +333,7 @@ fn a_finger_floats_the_toolbar_above_the_system_menu_when_the_keyboard_covers_th
 fn with_no_keyboard_a_finger_keeps_the_toolbar_clear_of_the_covered_bottom() {
     let case = Case {
         room: phone_room(None),
-        ..Case::touch().rect(100.0, 790.0, 120.0, 22.0)
+        ..Case::touch().at(rect(100.0, 790.0, 120.0, 22.0))
     };
     assert_eq!(case.placed(), Some((12.0, 672.0)));
 }
@@ -341,11 +341,11 @@ fn with_no_keyboard_a_finger_keeps_the_toolbar_clear_of_the_covered_bottom() {
 #[test]
 fn a_finger_sits_the_toolbar_on_the_keyboard_when_neither_side_has_room() {
     assert_eq!(
-        Case::touch().rect(100.0, 150.0, 120.0, 340.0).placed(),
+        Case::touch().at(rect(100.0, 150.0, 120.0, 340.0)).placed(),
         Some((12.0, 500.0))
     );
     assert_eq!(
-        Case::touch().rect(100.0, 60.0, 120.0, 500.0).placed(),
+        Case::touch().at(rect(100.0, 60.0, 120.0, 500.0)).placed(),
         Some((12.0, 500.0))
     );
 }
@@ -354,7 +354,7 @@ fn a_finger_sits_the_toolbar_on_the_keyboard_when_neither_side_has_room() {
 fn a_toolbar_with_no_room_between_the_covered_top_and_the_keyboard_is_not_shown() {
     let case = Case {
         room: phone_room(Some(780.0)),
-        ..Case::touch().rect(100.0, 50.0, 120.0, 22.0)
+        ..Case::touch().at(rect(100.0, 50.0, 120.0, 22.0))
     };
     assert_eq!(case.placed(), None);
 }
@@ -362,7 +362,10 @@ fn a_toolbar_with_no_room_between_the_covered_top_and_the_keyboard_is_not_shown(
 #[test]
 fn a_finger_hides_the_toolbar_while_the_selection_is_under_the_covered_top_or_the_keyboard() {
     for top in [-200.0, 20.0, 600.0] {
-        assert_eq!(Case::touch().rect(100.0, top, 120.0, 22.0).placed(), None);
+        assert_eq!(
+            Case::touch().at(rect(100.0, top, 120.0, 22.0)).placed(),
+            None
+        );
     }
 }
 
@@ -375,7 +378,7 @@ fn a_finger_floats_a_carets_toolbar_below_its_line_and_handle_with_no_room_for_a
 fn a_finger_floats_a_carets_toolbar_above_its_line_when_the_keyboard_covers_the_room_below() {
     assert_eq!(
         Case::caret_on_touch()
-            .rect(150.0, 480.0, 2.0, 22.0)
+            .at(rect(150.0, 480.0, 2.0, 22.0))
             .placed(),
         Some((51.0, 428.0))
     );
@@ -386,11 +389,11 @@ fn a_kind_change_at_a_caret_keeps_the_toolbar_and_a_caret_moved_along_takes_it_a
     let mut placement = ToolbarPlacement::default();
     let tapped = Case::caret_on_touch().place(&mut placement);
     let titled = Case::caret_on_touch()
-        .rect(170.0, 213.0, 2.0, 34.0)
+        .at(rect(170.0, 213.0, 2.0, 34.0))
         .place(&mut placement);
     let moved = Case {
         selection: span(first(), 9, 9),
-        ..Case::caret_on_touch().rect(250.0, 213.0, 2.0, 34.0)
+        ..Case::caret_on_touch().at(rect(250.0, 213.0, 2.0, 34.0))
     }
     .place(&mut placement);
     assert_eq!(
@@ -411,7 +414,7 @@ fn a_carets_toolbar_stays_above_its_line_while_the_keyboard_falls() {
         .map(|keyboard| {
             Case {
                 room: phone_room(keyboard),
-                ..Case::caret_on_touch().rect(150.0, 480.0, 2.0, 22.0)
+                ..Case::caret_on_touch().at(rect(150.0, 480.0, 2.0, 22.0))
             }
             .place(&mut placement)
         })
@@ -420,7 +423,7 @@ fn a_carets_toolbar_stays_above_its_line_while_the_keyboard_falls() {
 }
 
 #[test]
-fn the_same_selection_a_range_from_the_same_anchor_or_over_the_last_and_a_range_grown_from_the_caret_keep_the_latch()
+fn the_same_selection_a_range_from_the_same_anchor_or_over_the_last_and_a_range_grown_from_the_caret_keep_its_place()
  {
     let caret = span(first(), 5, 5);
     let held: Vec<bool> = [
@@ -434,7 +437,7 @@ fn the_same_selection_a_range_from_the_same_anchor_or_over_the_last_and_a_range_
         (caret, span(first(), 5, 1)),
     ]
     .into_iter()
-    .map(|(was, now)| latch_holds(was, now, &comes_before))
+    .map(|(was, now)| selection_keeps_toolbar_place(was, now, &comes_before))
     .collect();
     assert_eq!(held, [true; 8]);
 }
@@ -453,7 +456,7 @@ fn a_range_that_only_touches_or_misses_the_last_a_range_away_from_the_caret_a_co
         (caret, span(first(), 9, 9)),
     ]
     .into_iter()
-    .map(|(was, now)| latch_holds(was, now, &comes_before))
+    .map(|(was, now)| selection_keeps_toolbar_place(was, now, &comes_before))
     .collect();
     assert_eq!(held, [false; 7]);
 }
@@ -461,7 +464,7 @@ fn a_range_that_only_touches_or_misses_the_last_a_range_away_from_the_caret_a_co
 fn near_top() -> Case {
     Case {
         block_tops: vec![(first(), 10.0)],
-        ..Case::desktop().rect(400.0, 20.0, 200.0, 20.0)
+        ..Case::desktop().at(rect(400.0, 20.0, 200.0, 20.0))
     }
 }
 
@@ -471,12 +474,13 @@ fn grown_back(first_top: Option<f32>) -> Case {
     Case {
         selection: between((first(), 4), (previous(), 3)),
         block_tops,
-        ..Case::desktop().rect(300.0, -10.0, 300.0, 50.0)
+        ..Case::desktop().at(rect(300.0, -10.0, 300.0, 50.0))
     }
 }
 
 #[test]
-fn a_selection_grown_back_into_the_block_before_keeps_the_toolbar_measured_from_the_block_it_was_placed_by() {
+fn a_selection_grown_back_into_the_block_before_keeps_the_toolbar_measured_from_the_block_it_was_placed_by()
+ {
     let mut placement = ToolbarPlacement::default();
     near_top().place(&mut placement);
     let grown = grown_back(Some(10.0)).place(&mut placement);
@@ -488,11 +492,8 @@ fn a_selection_grown_back_into_the_block_before_keeps_the_toolbar_measured_from_
 }
 
 #[test]
-fn a_latch_whose_block_is_not_laid_out_places_afresh_at_the_grown_selection() {
+fn a_kept_place_whose_block_is_not_laid_out_places_afresh_at_the_grown_selection() {
     let mut placement = ToolbarPlacement::default();
     near_top().place(&mut placement);
-    assert_eq!(
-        grown_back(None).place(&mut placement),
-        Some((300.0, 48.0))
-    );
+    assert_eq!(grown_back(None).place(&mut placement), Some((300.0, 48.0)));
 }

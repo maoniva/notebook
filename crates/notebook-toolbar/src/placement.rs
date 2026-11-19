@@ -83,7 +83,7 @@ struct Spot {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Latch {
+struct KeptPlace {
     selection: Selection,
     area_width: f32,
     centre: f32,
@@ -94,7 +94,7 @@ struct Latch {
 
 /// Where the toolbar floats, kept from one frame to the next so that it stays still while the person formats.
 ///
-/// The toolbar is latched where it was first placed: while the selection stays the same, keeps its selection
+/// The toolbar keeps the place it was first placed: while the selection stays the same, keeps its selection
 /// anchor, overlaps the one before or grows from the caret it was, the toolbar keeps its centre, its side and its
 /// distance from the top of the block it was placed by. So a format, a kind or an indent that reflows the block
 /// leaves it where it is, and a move of the viewport the app makes carries it with its block. It moves only when
@@ -102,7 +102,7 @@ struct Latch {
 /// elsewhere, a narrower or wider app area, or a block that is no longer laid out.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ToolbarPlacement {
-    latch: Option<Latch>,
+    kept: Option<KeptPlace>,
 }
 
 impl ToolbarPlacement {
@@ -118,20 +118,20 @@ impl ToolbarPlacement {
         if input.pointer == PointerKind::Finger
             && (rect.origin.y + rect.size.height < room.top || rect.origin.y > room.floor)
         {
-            self.latch = None;
+            self.kept = None;
             return None;
         }
-        let kept = self.kept_latch(input);
-        let centre = kept.map_or(rect.origin.x + rect.size.width / 2.0, |(latch, _)| {
-            latch.centre
+        let kept = self.kept_place(input);
+        let centre = kept.map_or(rect.origin.x + rect.size.width / 2.0, |(kept, _)| {
+            kept.centre
         });
         let left = room.clamp_left(centre - input.toolbar.width / 2.0).floor();
-        let side = kept.map(|(latch, _)| latch.side);
+        let side = kept.map(|(kept, _)| kept.side);
         let spot = kept
-            .map(|(latch, block_top)| {
+            .map(|(kept, block_top)| {
                 room.clear_of_text(Spot {
-                    top: block_top + latch.below_block_top,
-                    side: latch.side,
+                    top: block_top + kept.below_block_top,
+                    side: kept.side,
                 })
             })
             .filter(|spot| room.fits(*spot))
@@ -144,9 +144,9 @@ impl ToolbarPlacement {
                 let block = input.selection.selection.anchor.block;
                 (input.selection.block_top)(block).map(|top| (block, top))
             },
-            |(latch, block_top)| Some((latch.block, block_top)),
+            |(kept, block_top)| Some((kept.block, block_top)),
         );
-        self.latch = reference.map(|(block, block_top)| Latch {
+        self.kept = reference.map(|(block, block_top)| KeptPlace {
             selection: input.selection.selection,
             area_width: input.room.area.width,
             centre,
@@ -160,29 +160,29 @@ impl ToolbarPlacement {
 
     /// Lets go of where the toolbar was, so that it is placed afresh when it shows again.
     pub const fn forget(&mut self) {
-        self.latch = None;
+        self.kept = None;
     }
 
-    fn kept_latch(&self, input: &PlacementInput<'_>) -> Option<(Latch, f32)> {
-        let latch = self.latch?;
+    fn kept_place(&self, input: &PlacementInput<'_>) -> Option<(KeptPlace, f32)> {
+        let kept = self.kept?;
         let selection = input.selection;
-        let continued = (latch.area_width - input.room.area.width).abs() < f32::EPSILON
-            && latch_holds(
-                latch.selection,
+        let continued = (kept.area_width - input.room.area.width).abs() < f32::EPSILON
+            && selection_keeps_toolbar_place(
+                kept.selection,
                 selection.selection,
                 selection.comes_before,
             );
         if !continued {
             return None;
         }
-        Some((latch, (selection.block_top)(latch.block)?))
+        Some((kept, (selection.block_top)(kept.block)?))
     }
 }
 
 /// Whether the toolbar placed for the selection `was` keeps its place for the selection `now`: when they are the
 /// same, or `now` holds characters and keeps the selection anchor of `was` or overlaps it.
 #[must_use]
-pub fn latch_holds(
+pub fn selection_keeps_toolbar_place(
     was: Selection,
     now: Selection,
     comes_before: &dyn Fn(TextPosition, TextPosition) -> bool,
@@ -272,18 +272,14 @@ impl Room {
     }
 
     fn for_finger(&self, side: Option<Side>) -> Spot {
-        let menu_below =
-            self.holds_characters && self.rect.origin.y - SYSTEM_MENU_ABOVE < self.top;
+        let menu_below = self.holds_characters && self.rect.origin.y - SYSTEM_MENU_ABOVE < self.top;
         let menu_room = |shown| if shown { SYSTEM_MENU_ROOM } else { 0.0 };
         let below = Spot {
             top: self.rect_bottom() + HANDLE_ROOM + GAP + menu_room(menu_below),
             side: Side::Below,
         };
         let above = Spot {
-            top: self.rect.origin.y
-                - GAP
-                - self.toolbar.height
-                - menu_room(self.holds_characters),
+            top: self.rect.origin.y - GAP - self.toolbar.height - menu_room(self.holds_characters),
             side: Side::Above,
         };
         let fitting: Vec<Spot> = [below, above]
@@ -295,7 +291,7 @@ impl Room {
             .find(|spot| Some(spot.side) == side)
             .or_else(|| fitting.first())
             .copied()
-            .unwrap_or(Spot {
+            .unwrap_or_else(|| Spot {
                 top: below
                     .top
                     .min(self.floor - self.toolbar.height)

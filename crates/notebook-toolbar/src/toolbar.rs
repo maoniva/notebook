@@ -54,14 +54,24 @@ const PLAIN: TextStyle = TextStyle::PLAIN;
 pub const TOOLBAR_CONTROLS: &[ToolbarControl] = &[
     control("bold", "B", TextStyle::BOLD, ControlGroup::Formats),
     control("italic", "I", TextStyle::ITALIC, ControlGroup::Formats),
-    control("underline", "U", TextStyle::UNDERLINE, ControlGroup::Formats),
+    control(
+        "underline",
+        "U",
+        TextStyle::UNDERLINE,
+        ControlGroup::Formats,
+    ),
     control(
         "strikethrough",
         "S",
         TextStyle::STRIKETHROUGH,
         ControlGroup::Formats,
     ),
-    control("highlight", "A", TextStyle::HIGHLIGHT, ControlGroup::Formats),
+    control(
+        "highlight",
+        "A",
+        TextStyle::HIGHLIGHT,
+        ControlGroup::Formats,
+    ),
     control("large heading", "T1", PLAIN, ControlGroup::Headings),
     control("small heading", "T2", PLAIN, ControlGroup::Headings),
     control("body", "Aa", PLAIN, ControlGroup::Headings),
@@ -207,7 +217,8 @@ impl Toolbar {
             .map(|row| row.size().width)
             .fold(0.0, f32::max);
         let heights: f32 = self.rows.iter().map(|row| row.size().height).sum();
-        let gaps = ROW_GAP * f32::from(u16::try_from(self.rows.len().saturating_sub(1)).unwrap_or(0));
+        let gaps =
+            ROW_GAP * f32::from(u16::try_from(self.rows.len().saturating_sub(1)).unwrap_or(0));
         Size::new(width, heights + gaps)
     }
 
@@ -306,10 +317,12 @@ impl Toolbar {
 
     fn row_width(&self, controls: usize) -> f32 {
         let theme = &self.theme;
-        let count = f32::from(u16::try_from(controls).unwrap_or(u16::MAX));
-        count * f32::from(theme.control_size)
-            + (count - 1.0).max(0.0) * f32::from(theme.control_gap)
-            + f32::from(theme.row_side_padding) * 2.0
+        let count = u16::try_from(controls).unwrap_or(u16::MAX);
+        f32::from(
+            count * theme.control_size
+                + count.saturating_sub(1) * theme.control_gap
+                + theme.row_side_padding * 2,
+        )
     }
 
     fn place_of(&self, index: usize) -> (usize, usize) {
@@ -318,7 +331,10 @@ impl Toolbar {
             .iter()
             .rposition(|&start| start <= index)
             .unwrap_or(0);
-        (row, index - self.first_control_in_row.get(row).copied().unwrap_or(0))
+        (
+            row,
+            index - self.first_control_in_row.get(row).copied().unwrap_or(0),
+        )
     }
 
     fn each_control<T>(&self, of: impl Fn(&Row, usize) -> Option<T>) -> Vec<(&'static str, T)> {

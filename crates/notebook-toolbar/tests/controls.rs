@@ -49,7 +49,10 @@ fn every_toolbar_control_names_an_action_from_the_table() {
             ("bold", Action::ToggleFormat(Formats::BOLD)),
             ("italic", Action::ToggleFormat(Formats::ITALIC)),
             ("underline", Action::ToggleFormat(Formats::UNDERLINE)),
-            ("strikethrough", Action::ToggleFormat(Formats::STRIKETHROUGH)),
+            (
+                "strikethrough",
+                Action::ToggleFormat(Formats::STRIKETHROUGH)
+            ),
             ("highlight", Action::ToggleFormat(Formats::HIGHLIGHT)),
             ("large heading", Action::SetKind(Kind::LargeHeading)),
             ("small heading", Action::SetKind(Kind::SmallHeading)),
@@ -192,5 +195,5 @@ fn a_heading_control_is_on_only_while_every_block_the_selection_touches_has_its_
     toolbar.show_state(state(Some(Kind::LargeHeading)));
     assert_eq!(on(&toolbar), ["large heading"]);
     toolbar.show_state(state(None));
-    assert!(on(&toolbar).is_empty());
+    assert_eq!(on(&toolbar), Vec::<&str>::new());
 }

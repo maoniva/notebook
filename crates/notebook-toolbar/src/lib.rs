@@ -9,7 +9,8 @@ mod placement;
 mod toolbar;
 
 pub use placement::{
-    PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, latch_holds, placement_input,
+    PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
+    selection_keeps_toolbar_place,
 };
 pub use toolbar::{
     ControlGroup, TOOLBAR_CONTROLS, Toolbar, ToolbarControl, ToolbarResponse, ToolbarState,

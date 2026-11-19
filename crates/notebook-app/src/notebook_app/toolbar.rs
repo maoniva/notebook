@@ -12,7 +12,7 @@ use notebook_toolbar::{
 
 use super::NotebookApp;
 
-const ROOM_BESIDE_TOOLBAR: f32 = 12.0;
+const ROOM_BESIDE_TOOLBAR_ON_BOTH_SIDES: f32 = 24.0;
 
 #[derive(Debug, Default)]
 pub struct ShownToolbar {
@@ -137,7 +137,11 @@ impl NotebookApp {
     /// controls showed.
     #[must_use]
     pub fn drawn_toolbar(&self) -> Option<(Rect, Vec<DrawnToolbarControl>)> {
-        let toolbar = self.toolbar.toolbar.as_ref().filter(|_| self.toolbar.drawn)?;
+        let toolbar = self
+            .toolbar
+            .toolbar
+            .as_ref()
+            .filter(|_| self.toolbar.drawn)?;
         let controls = toolbar
             .control_looks()
             .into_iter()
@@ -173,7 +177,10 @@ impl NotebookApp {
         let area = state.area;
         toolbar.set_theme(theme_for(state));
         toolbar.arrange_within(
-            area.size.width - area.covered.left - area.covered.right - ROOM_BESIDE_TOOLBAR * 2.0,
+            area.size.width
+                - area.covered.left
+                - area.covered.right
+                - ROOM_BESIDE_TOOLBAR_ON_BOTH_SIDES,
         );
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before =
@@ -205,7 +212,9 @@ impl NotebookApp {
             Kind::Checkbox { .. } => Kind::Checkbox { checked: false },
             other => other,
         };
-        let first_kind = touched.first().map(|note_block| unchecked(note_block.block.kind()));
+        let first_kind = touched
+            .first()
+            .map(|note_block| unchecked(note_block.block.kind()));
         let kind = first_kind.filter(|kind| {
             touched
                 .iter()
@@ -225,7 +234,9 @@ impl NotebookApp {
             .laid_out_blocks()
             .iter()
             .find(|placed| placed.block == block)?;
-        let bounce = self.host_state.map_or(0, |state| self.bounced_picture(state).bounce);
+        let bounce = self
+            .host_state
+            .map_or(0, |state| self.bounced_picture(state).bounce);
         let below_top = i64::try_from(placed.block_top).ok()?
             - i64::try_from(view.viewport_offset()).ok()?
             - i64::from(bounce);
@@ -234,7 +245,10 @@ impl NotebookApp {
 
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
         let block_top = self.block_top_on_screen(position.block)?;
-        let rect = self.layouts.get(&position.block)?.caret_rect(position.offset.get());
+        let rect = self
+            .layouts
+            .get(&position.block)?
+            .caret_rect(position.offset.get());
         let text_left = f32::from(crate::environment::picture(self.host_state?).text_left);
         Some(Rect::new(
             Point::new(rect.origin.x + text_left, rect.origin.y + block_top),

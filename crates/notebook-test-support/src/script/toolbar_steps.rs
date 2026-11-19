@@ -65,7 +65,10 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
 fn read_expect_controls(values: &mut Values) -> Result<Step, String> {
     let mut controls = Vec::new();
     for control_words in values.rest().split(|word| !word.quoted && word.text == ",") {
-        let mut words: Vec<&str> = control_words.iter().map(|word| word.text.as_str()).collect();
+        let mut words: Vec<&str> = control_words
+            .iter()
+            .map(|word| word.text.as_str())
+            .collect();
         let state = words.last().copied();
         let on = state == Some("on");
         let enabled = state != Some("disabled");

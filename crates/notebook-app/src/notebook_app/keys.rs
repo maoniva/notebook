@@ -13,11 +13,13 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return EventOutcome::Ignored;
         };
-        action_for_key(key, state.abilities.key_conventions)
-            .map_or(EventOutcome::Ignored, |action| {
+        action_for_key(key, state.abilities.key_conventions).map_or(
+            EventOutcome::Ignored,
+            |action| {
                 self.withdraw_toolbar_for_key(action);
                 self.run_action(action, time)
-            })
+            },
+        )
     }
 
     pub(super) fn handle_text_command(

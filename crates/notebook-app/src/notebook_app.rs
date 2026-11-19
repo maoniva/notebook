@@ -72,9 +72,10 @@ use toolbar::ShownToolbar;
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
 /// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
 /// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
-/// lasts while typing moves the caret and ends when anything else moves it. While the selection holds characters,
-/// the toolbar floats over the notebook view, and releasing a press on one of its controls runs that control's action
-/// as its key does.
+/// lasts while typing moves the caret and ends when anything else moves it. After a press, or a selection the
+/// platform's gestures make, the toolbar floats beside the selection, until typing, a key that moves the caret or a
+/// scroll by the person hides it; it stays still while the person formats, and releasing a press on one of its
+/// controls runs that control's action as its key does.
 ///
 /// The new note action adds a note with one empty body block at the end of the notebook, or goes to the newest note
 /// when it is blank, and jumps the viewport so that the note's view starts at the top of the viewport. A library that
