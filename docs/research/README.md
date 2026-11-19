@@ -12,6 +12,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `prototype.md` | The Rust prototype for iOS: what it proved about layout, drawing and text input |
 | `rust-stack.md` | A survey of Rust libraries for text, drawing, windows and storage, with versions, on 18 November 2026 |
 | `wordcraft-style-build.md` | How two large Rust apps are structured, and what keeps Rust builds fast |
+| `fonts-without-system-scan.md` | Phase 0 verdict: laying out with only the bundled Inter files, what launch costs, and where a fallback font plugs in |
 | `linux-text-input.md` | Phase 0 verdict: what winit delivers from an input method on Wayland and X11, and what it cannot express of a document the platform queries |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict

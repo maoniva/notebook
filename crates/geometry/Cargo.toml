@@ -1,0 +1,19 @@
+[package]
+name = "geometry"
+description = "Points, sizes and rectangles, in pixels that do not depend on the screen's density."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "geometry"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

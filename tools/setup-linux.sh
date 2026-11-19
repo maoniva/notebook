@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+
+repository_root=$(cd "$(dirname "$0")/.." && pwd)
+
+system_packages="
+build-essential
+pkg-config
+libwayland-dev
+libxkbcommon-dev
+libvulkan-dev
+mesa-vulkan-drivers
+"
+
+nextest_version=0.9.152
+nextest_sha256=d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
+
+missing_packages=""
+for package in $system_packages; do
+    if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q "install ok installed"; then
+        missing_packages="$missing_packages $package"
+    fi
+done
+if [ -n "$missing_packages" ]; then
+    echo "Installing system packages:$missing_packages"
+    sudo apt-get -o DPkg::Lock::Timeout=600 update
+    sudo apt-get -o DPkg::Lock::Timeout=600 install -y $missing_packages
+else
+    echo "System packages: all present"
+fi
+
+if ! command -v rustup >/dev/null 2>&1; then
+    echo "rustup is missing: install it from https://rustup.rs and run this script again" >&2
+    exit 1
+fi
+(cd "$repository_root" && rustup toolchain install --no-self-update)
+
+cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+installed_nextest=$(cd "$repository_root" && cargo nextest --version 2>/dev/null | sed -n "s/^release: //p" || true)
+if [ "$installed_nextest" = "$nextest_version" ]; then
+    echo "cargo-nextest $nextest_version: present"
+else
+    echo "Installing cargo-nextest $nextest_version"
+    archive_name="cargo-nextest-$nextest_version-x86_64-unknown-linux-gnu.tar.gz"
+    download_folder=$(mktemp -d)
+    trap 'rm -rf "$download_folder"' EXIT
+    curl -sSfL -o "$download_folder/$archive_name" \
+        "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$nextest_version/$archive_name"
+    echo "$nextest_sha256  $download_folder/$archive_name" | sha256sum --check --quiet
+    tar -xzf "$download_folder/$archive_name" -C "$download_folder"
+    install -m 0755 "$download_folder/cargo-nextest" "$cargo_bin/cargo-nextest"
+fi
+
+echo "Setup done"

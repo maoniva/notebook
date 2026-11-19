@@ -1,0 +1,19 @@
+[package]
+name = "notebook-library"
+description = "The open library in memory: loaded blocks, unsaved edits, and when to save."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-library"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

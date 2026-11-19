@@ -1,0 +1,19 @@
+[package]
+name = "interface-kit"
+description = "The controls: layout, hit testing, focus, animation, and the display lists that draw them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "interface-kit"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

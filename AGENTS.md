@@ -31,7 +31,22 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   Most belong in scripts on the test host.
 - **Style.** rustfmt with default settings, the Rust API Guidelines and Microsoft's Pragmatic Rust Guidelines.
 
-Phase 0's first ticket creates the checks and adds their commands here.
+## Commands
+
+Run these from the repository root. The tasks are named in `.ltconf`.
+
+| Command | What it does |
+|---|---|
+| `tools/setup-linux.sh` | Installs what the Linux machine lacks: system packages, the pinned toolchain and `cargo-nextest`. Safe to run again. |
+| `livetree task build` | Builds every crate and target |
+| `livetree task test` | Runs the tests through `cargo-nextest`. Arguments after `--` go to `cargo nextest run`. |
+| `livetree task lint` | Checks formatting, then runs clippy with every warning treated as an error |
+| `livetree task format` | Formats the workspace |
+
+- The toolchain is pinned in `rust-toolchain.toml`. The lint settings are in `[workspace.lints]` in `Cargo.toml`,
+  and the limits on function length, parameters and branching are in `clippy.toml`.
+- Each library crate has one test program, `tests/main.rs`, which holds its tests as modules. A crate has no unit
+  tests or doc tests, because each would be another program to link.
 
 ## The machines
 
