@@ -48,17 +48,19 @@ expect viewport offset 1821
 
 # Past the top again, the view reaches the top. The blocks read on the way above the viewport are shorter than their
 # estimates, so after the first second the viewport offset stops at 108, as a wheel moved as far would; the next
-# frame reaches 0. Once a frame finds it can move no further, no more frames are asked for.
+# frame reaches 0. Once the viewport is at the top no more frames are asked for, even as the pointer moves on above it.
 move pointer to 240 -100
 wait 1000 ms
 refresh
 expect viewport offset 108
 wait 100 ms
 refresh
+expect frame
 expect viewport offset 0
 wait 100 ms
 refresh
-expect frame
+expect no frame
+move pointer to 240 -120
 refresh
 expect no frame
 release at 240 -100

@@ -14,8 +14,14 @@ pub enum Step {
     Refresh,
     ForceFrame,
     Scroll(ScrollDelta),
-    Fingers { phase: ScrollPhase, pixels: f32 },
-    MoveScroller { offset: f64, motion: ScrollerMotion },
+    Fingers {
+        phase: ScrollPhase,
+        pixels: f32,
+    },
+    MoveScroller {
+        offset: f64,
+        motion: ScrollerMotion,
+    },
     AppArea(Size),
     Wait(Duration),
     Pointer(PointerStep, Point),

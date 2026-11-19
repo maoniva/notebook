@@ -32,7 +32,7 @@ pub fn shaped_runs_of_line<'a>(
         let parley::PositionedLayoutItem::GlyphRun(glyph_run) = item else {
             continue;
         };
-        let run = glyph_run.run().clone();
+        let run = *glyph_run.run();
         if runs.iter().all(|(seen, _)| seen.index() != run.index()) {
             runs.push((run, glyph_run.offset()));
         }

@@ -1,8 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use text_layout::{
-    Fonts, Paragraph, ParagraphLayout, ParagraphStyle, SelectedText, StyledRange, TextColours,
-    TextStyle,
+    Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextColours, TextStyle,
 };
 
 use crate::paragraph::BODY;
@@ -263,7 +262,7 @@ fn every_style_on_one_stretch_is_drawn() {
 }
 
 #[test]
-fn a_selection_is_filled_over_the_highlights_and_behind_the_glyphs() {
+fn a_selection_drawn_between_the_highlights_and_the_glyphs_covers_the_line_it_selects() {
     let text = "plain lit plain";
     let ranges = [StyledRange {
         range: 6..9,
@@ -274,15 +273,18 @@ fn a_selection_is_filled_over_the_highlights_and_behind_the_glyphs() {
     let rects = paragraph.selection_rects(0..15, false, 360.0);
 
     let mut display_list = DisplayList::new();
-    paragraph.draw_with_selection(
-        Point::new(10.0, 20.0),
-        COLOURS,
-        SelectedText {
-            rects: &rects,
+    let origin = Point::new(10.0, 20.0);
+    paragraph.draw_highlights(origin, COLOURS, &mut display_list);
+    for rect in rects {
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(
+                Point::new(origin.x + rect.origin.x, origin.y + rect.origin.y),
+                rect.size,
+            ),
             colour: selection_colour,
-        },
-        &mut display_list,
-    );
+        });
+    }
+    paragraph.draw_over_highlights(origin, COLOURS, &mut display_list);
     let items = display_list.items();
     assert_eq!(
         filled_rects(&items[..2]),

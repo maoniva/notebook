@@ -35,7 +35,9 @@ impl ParagraphLayout {
             .or_else(|| stops.windows(2).next())
             .map(|pair| pair[0].text_offset);
         let Some(character) = character else {
-            return stops.first().map_or(0..0, |stop| stop.text_offset..stop.text_offset);
+            return stops
+                .first()
+                .map_or(0..0, |stop| stop.text_offset..stop.text_offset);
         };
         let text_end = self.lines().last().map_or(0, |line| line.text_range.end);
         let start = self

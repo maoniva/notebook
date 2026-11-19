@@ -23,16 +23,13 @@ impl DragScrolling {
     /// Moves the viewport of `view` for the time from the last call to `now`, with the pointer `distance_past` the
     /// viewport: in pixels, below it when positive, above it when negative, and inside it when zero, which stops
     /// the scrolling.
-    ///
-    /// Says whether the scrolling goes on, so that another frame is wanted: it stops inside the viewport and at
-    /// either end of the notebook view.
-    pub fn follow(&mut self, view: &mut NotebookView, distance_past: f32, now: HostTime) -> bool {
-        if distance_past == 0.0 {
+    pub fn follow(&mut self, view: &mut NotebookView, distance_past: f32, now: HostTime) {
+        if !Self::goes_on(view, distance_past) {
             *self = Self::default();
-            return false;
+            return;
         }
         let Some(since) = self.since.replace(now) else {
-            return true;
+            return;
         };
         let seconds = now.0.saturating_sub(since.0).as_secs_f64();
         let speed = (f64::from(distance_past.abs()) * DRAG_SCROLL_SPEED_PER_PIXEL)
@@ -41,9 +38,19 @@ impl DragScrolling {
         let whole = whole_pixels_toward_zero(distance);
         self.fraction = distance - pixels_from_whole(whole);
         let pixels = i64::from(whole) * if distance_past < 0.0 { -1 } else { 1 };
-        let before = view.viewport_offset();
         view.scroll_by(pixels);
-        let at_an_end = pixels != 0 && view.viewport_offset() == before;
-        !at_an_end
+    }
+
+    /// Whether the scrolling goes on with the pointer `distance_past` the viewport of `view`, so that another frame
+    /// is wanted: while the pointer is past an edge, and the viewport has not reached that end of the notebook view.
+    #[must_use]
+    pub fn goes_on(view: &NotebookView, distance_past: f32) -> bool {
+        if distance_past < 0.0 {
+            view.viewport_offset() > 0
+        } else if distance_past > 0.0 {
+            view.viewport_bottom() < view.notebook_height()
+        } else {
+            false
+        }
     }
 }

@@ -4,6 +4,7 @@
 //! places them in a notebook view and draws the viewport when the host asks for a frame. Scrolling input moves the
 //! viewport offset, and the blocks it brings near the viewport are read from storage before they are drawn. A
 //! primary press puts the caret at the nearest text position, and the caret blinks while the window has focus.
+//! Dragging, double and triple clicks and Shift with a press select with the mouse.
 //!
 //! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one

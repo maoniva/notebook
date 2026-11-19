@@ -88,6 +88,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
 | `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
+| `shift click at <x> <y>` | The same with Shift held down |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
 | `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would. The app saves nothing itself yet (`docs/not-yet.md`). |
@@ -104,6 +105,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
+| `expect selection from note <n> block <n> offset <n> to note <n> block <n> offset <n>` | The selection's anchor is the first text position and its head the second, named as `expect caret at` names one |
+| `expect blocks loaded from note <n> block <n> to note <n> block <n>` | Every block of the library from the first named through the second, in notebook order, is loaded |
 | `expect caret drawn at <x> <y>` | The last frame drew the caret with its top left corner at that point of the app area |
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
@@ -116,8 +119,8 @@ Every step means what it means on the test host, with these differences:
 - `refresh` and `force frame` present the frame through the host's presenting path, and save the image presented.
 - `scroll` gives the host a wheel turned by lines or by device pixels at the middle of the app area, in the units the
   platform reports.
-- `move pointer to`, `press at`, `release at` and `click at` give the host the pointer's place in device pixels and
-  the primary button going down or up there; `window gains focus` and `window loses focus` give it the focus.
+- `move pointer to`, `press at`, `release at`, `click at` and `shift click at` give the host the modifiers held, the
+  pointer's place in device pixels and the primary button going down or up there; `window gains focus` and `window loses focus` give it the focus.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.
 - `app area` asks the platform for a window of that size.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1.

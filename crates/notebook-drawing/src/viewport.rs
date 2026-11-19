@@ -6,7 +6,7 @@ use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
 
-use crate::block_layout::{BlockLayout, SelectedInBlock};
+use crate::block_layout::{BlockLayout, DrawnBlock, SelectedInBlock};
 use crate::theme::Theme;
 
 /// Where and how a viewport is drawn.
@@ -70,12 +70,11 @@ pub fn draw_viewport<S: BuildHasher>(
             let selected = selected_blocks
                 .as_ref()
                 .and_then(|selected| selected.in_block(view, placed.block));
-            layout.draw(
-                Point::new(text_left, y),
-                picture.theme,
+            let drawn = DrawnBlock {
+                left_top: Point::new(text_left, y),
                 selected,
-                &mut display_list,
-            );
+            };
+            layout.draw(drawn, picture.theme, &mut display_list);
         }
     }
     display_list

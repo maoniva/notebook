@@ -39,8 +39,10 @@ impl NotebookApp {
     }
 
     pub(super) fn drawn_selection(&self) -> Option<Selection> {
-        self.selection
-            .filter(|_| self.host_state.is_some_and(|state| !state.abilities.draws_selection))
+        self.selection.filter(|_| {
+            self.host_state
+                .is_some_and(|state| !state.abilities.draws_selection)
+        })
     }
 
     pub(super) fn caret_in_viewport(&self) -> Option<Rect> {

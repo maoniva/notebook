@@ -5,6 +5,8 @@ use host_contract::{EventOutcome, HostRequest, HostTime, ModifierKey, Modifiers}
 use notebook_editor::{DragScrolling, SelectingBy};
 use notebook_model::{Selection, TextPosition};
 
+use notebook_view::NotebookView;
+
 use super::NotebookApp;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -41,19 +43,23 @@ impl NotebookApp {
         else {
             return EventOutcome::Ignored;
         };
-        let first_unit = extending.map_or(unit.clone(), |selection| {
-            selection.anchor..selection.anchor
-        });
-        self.selection = Some(extending.map_or(
-            Selection {
-                anchor: unit.start,
-                head: unit.end,
-            },
-            |selection| Selection {
-                anchor: selection.anchor,
-                head: unit.start,
-            },
-        ));
+        let (selection, first_unit) = match extending {
+            Some(extended) => (
+                Selection {
+                    anchor: extended.anchor,
+                    head: unit.start,
+                },
+                extended.anchor..extended.anchor,
+            ),
+            None => (
+                Selection {
+                    anchor: unit.start,
+                    head: unit.end,
+                },
+                unit,
+            ),
+        };
+        self.selection = Some(selection);
         self.pointer_selecting = Some(PointerSelecting {
             first_unit,
             by,
@@ -70,59 +76,67 @@ impl NotebookApp {
             return false;
         };
         selecting.pointer = point;
+        let viewport_offset_before = self.view.as_ref().map(NotebookView::viewport_offset);
         self.scroll_while_selecting(time);
-        self.follow_pointer_with_selection_head();
+        let viewport_offset = self.view.as_ref().map(NotebookView::viewport_offset);
+        if self.follow_pointer_with_selection_head() || viewport_offset != viewport_offset_before {
+            self.requests.push(HostRequest::Frame);
+        }
+        self.keep_scrolling_while_selecting();
         true
     }
 
     pub(super) fn scroll_while_selecting(&mut self, time: HostTime) {
-        let viewport_height = self.viewport_height();
         let (Some(selecting), Some(view)) = (self.pointer_selecting.as_mut(), self.view.as_mut())
         else {
             return;
         };
         let viewport_offset_before = view.viewport_offset();
-        let distance_past = distance_past_viewport(selecting.pointer.y, viewport_height);
-        if selecting.scrolling.follow(view, distance_past, time) {
-            self.requests.push(HostRequest::Frame);
-        }
+        let distance_past = distance_past_viewport(selecting.pointer.y, view.viewport_height());
+        selecting.scrolling.follow(view, distance_past, time);
         if view.viewport_offset() != viewport_offset_before {
             self.revealing = true;
         }
     }
 
-    pub(super) fn follow_pointer_with_selection_head(&mut self) {
-        let Some(selecting) = self.pointer_selecting.clone() else {
-            return;
-        };
-        let bottom = whole_pixels_as_f32(self.viewport_height().saturating_sub(1));
-        let point = Point::new(selecting.pointer.x, selecting.pointer.y.clamp(0.0, bottom));
-        let Some(selection) = self
-            .placing_caret()
-            .and_then(|placing| {
-                let unit = placing.text_unit_at(point, selecting.by)?;
-                let first = selecting.first_unit;
-                Some(if placing.comes_before(unit.start, first.start) {
-                    Selection {
-                        anchor: first.end,
-                        head: unit.start,
-                    }
-                } else {
-                    Selection {
-                        anchor: first.start,
-                        head: unit.end,
-                    }
-                })
-            })
+    pub(super) fn keep_scrolling_while_selecting(&mut self) {
+        let (Some(selecting), Some(view)) = (self.pointer_selecting.as_ref(), self.view.as_ref())
         else {
             return;
         };
-        if self.selection.replace(selection) != Some(selection) {
+        let distance_past = distance_past_viewport(selecting.pointer.y, view.viewport_height());
+        if DragScrolling::goes_on(view, distance_past) {
             self.requests.push(HostRequest::Frame);
         }
     }
 
-    pub(super) fn stop_selecting(&mut self) {
+    pub(super) fn follow_pointer_with_selection_head(&mut self) -> bool {
+        let Some(selecting) = self.pointer_selecting.clone() else {
+            return false;
+        };
+        let bottom = whole_pixels_as_f32(self.viewport_height().saturating_sub(1));
+        let point = Point::new(selecting.pointer.x, selecting.pointer.y.clamp(0.0, bottom));
+        let Some(selection) = self.placing_caret().and_then(|placing| {
+            let unit = placing.text_unit_at(point, selecting.by)?;
+            let first = selecting.first_unit;
+            Some(if placing.comes_before(unit.start, first.start) {
+                Selection {
+                    anchor: first.end,
+                    head: unit.start,
+                }
+            } else {
+                Selection {
+                    anchor: first.start,
+                    head: unit.end,
+                }
+            })
+        }) else {
+            return false;
+        };
+        self.selection.replace(selection) != Some(selection)
+    }
+
+    pub(super) const fn stop_selecting(&mut self) {
         self.pointer_selecting = None;
     }
 }

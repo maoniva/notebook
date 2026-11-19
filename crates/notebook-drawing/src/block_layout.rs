@@ -1,10 +1,10 @@
 use std::ops::Range;
 
-use drawing::{DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::{Block, Formats, Kind};
 use text_layout::{
-    Fonts, Paragraph, ParagraphLayout, SelectedText, StyledRange, TextLayoutEnvironment, TextStyle,
+    Fonts, Paragraph, ParagraphLayout, StyledRange, TextLayoutEnvironment, TextStyle,
 };
 
 use crate::theme::{KindTypography, Theme, Typography};
@@ -31,11 +31,20 @@ enum Look {
 
 /// The part of a block's text a selection covers, as its block is drawn.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SelectedInBlock {
+pub struct SelectedInBlock {
     /// The selected text, as UTF-8 byte offsets into the block's text.
     pub text: Range<usize>,
     /// Whether the selection goes on past the block's end.
     pub runs_on: bool,
+}
+
+/// Where a block is drawn, and what part of it is selected.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DrawnBlock {
+    /// The block's top left corner.
+    pub left_top: Point,
+    /// The part of its text a selection covers, if any.
+    pub selected: Option<SelectedInBlock>,
 }
 
 /// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
@@ -122,13 +131,8 @@ impl BlockLayout {
         ))
     }
 
-    pub(crate) fn draw(
-        &self,
-        block_left_top: Point,
-        theme: Theme,
-        selected: Option<SelectedInBlock>,
-        display_list: &mut DisplayList,
-    ) {
+    pub(crate) fn draw(&self, drawn: DrawnBlock, theme: Theme, display_list: &mut DisplayList) {
+        let (block_left_top, selected) = (drawn.left_top, drawn.selected);
         let text_origin = Point::new(
             block_left_top.x + f32::from(self.text_left),
             block_left_top.y + f32::from(self.text_top),
@@ -141,22 +145,10 @@ impl BlockLayout {
                 f32::from(self.text_width),
             )
         });
-        let selection = SelectedText {
-            rects: &selection_rects,
-            colour: theme.selection,
-        };
         match &self.look {
             Look::Text => {}
             Look::SectionBreak { divider_width } => {
-                for rect in &selection_rects {
-                    display_list.push(DisplayItem::FillRect {
-                        rect: Rect::new(
-                            Point::new(text_origin.x + rect.origin.x, text_origin.y + rect.origin.y),
-                            rect.size,
-                        ),
-                        colour: theme.selection,
-                    });
-                }
+                fill_selection(&selection_rects, text_origin, theme.selection, display_list);
                 display_list.push(DisplayItem::FillRect {
                     rect: self.divider(text_origin, *divider_width),
                     colour: theme.separator,
@@ -179,12 +171,12 @@ impl BlockLayout {
             }
         }
         let checked = matches!(self.look, Look::Checkbox { checked: true });
-        self.paragraph.draw_with_selection(
-            text_origin,
-            theme.text_colours(checked),
-            selection,
-            display_list,
-        );
+        let colours = theme.text_colours(checked);
+        self.paragraph
+            .draw_highlights(text_origin, colours, display_list);
+        fill_selection(&selection_rects, text_origin, theme.selection, display_list);
+        self.paragraph
+            .draw_over_highlights(text_origin, colours, display_list);
     }
 
     fn divider(&self, text_origin: Point, divider_width: u16) -> Rect {
@@ -278,6 +270,23 @@ pub fn lay_out_block(
         marker_gap: typography.marker_gap,
         checkbox_size: typography.checkbox_size,
         caret_width: typography.caret_width,
+    }
+}
+
+fn fill_selection(
+    selection_rects: &[Rect],
+    text_origin: Point,
+    colour: Colour,
+    display_list: &mut DisplayList,
+) {
+    for rect in selection_rects {
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(
+                Point::new(text_origin.x + rect.origin.x, text_origin.y + rect.origin.y),
+                rect.size,
+            ),
+            colour,
+        });
     }
 }
 

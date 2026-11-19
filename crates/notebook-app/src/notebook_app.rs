@@ -41,7 +41,9 @@ use selecting::PointerSelecting;
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
-/// the mouse moves it. It draws the caret unless the host does, blinking while the window has the keyboard's focus.
+/// the mouse moves it, dragging selects, a double or triple click selects a word or a block, and Shift with a press
+/// extends the selection; dragging past the viewport scrolls toward the pointer. It draws the caret unless the host
+/// does, blinking while the window has the keyboard's focus, and the selection unless the host does.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -395,7 +397,8 @@ impl App for NotebookApp {
         self.follow_momentum(request.time);
         self.scroll_while_selecting(request.time);
         self.load_around_viewport();
-        self.follow_pointer_with_selection_head();
+        let _ = self.follow_pointer_with_selection_head();
+        self.keep_scrolling_while_selecting();
         self.tell_scroller();
         let state = self
             .host_state
