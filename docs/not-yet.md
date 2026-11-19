@@ -14,6 +14,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Right-to-left text: layout, caret movement and hit testing where the direction changes | `text-layout` |
 | Chinese, Japanese, Indic and Thai layout and line breaks, and their fonts | `text-layout` |
 | Font fallback beyond one fallback font per platform | `text-layout` |
+| Vietnamese letters (U+1EA0 to U+1EF1) and their combining marks, which none of the bundled Inter files covers | `text-layout`, as a fallback font or a further Inter file |
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
 
