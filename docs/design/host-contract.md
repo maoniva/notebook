@@ -566,7 +566,7 @@ Phase 1 needs two services, the clipboard and haptics:
 |---|---|---|
 | `WriteClipboard(ClipboardContent)` | `ClipboardWritten` | What cut and copy carry |
 | `ReadClipboard` | `ClipboardRead(ClipboardContent)` | What paste reads |
-| `PlayHaptic(Haptic)` | `HapticPlayed` | Sent only to a host with `plays_haptics` (below). The app waits for nothing in the reply. |
+| `PlayHaptic(Haptic)` | `HapticPlayed` | Sent only to a host whose `haptics` is `Played` (below). The app waits for nothing in the reply. |
 
 ```
 ClipboardContent { plain_text: Option<String>, app_data: Option<AppData> }
@@ -588,8 +588,8 @@ its platform gives that moment:
 | `Armed` | A gesture went past the distance from which letting go acts, such as the pull past the end that makes a note | `UIImpactFeedbackGenerator`, medium | `GESTURE_THRESHOLD_ACTIVATE` |
 | `Disarmed` | The gesture came back inside that distance, so letting go will do nothing | `UIImpactFeedbackGenerator`, light | `GESTURE_THRESHOLD_DEACTIVATE` |
 
-- **Only a host that says it can play them gets one.** `HostAbilities::plays_haptics` is `true` on such a host, and
-  the app sends a host without it no `PlayHaptic`, so no host answers `Unavailable` many times a second.
+- **Only a host that says it can play them gets one.** `HostAbilities::haptics` is `Played` on such a host, and
+  the app sends any other host no `PlayHaptic`, so no host answers `Unavailable` many times a second.
 - A haptic is played at once or not at all: the host answers `HapticPlayed` once it has asked the platform, and a
   haptic that comes too late to match the gesture is no use, so the app never tries one again.
 - A simulator plays none. How a haptic feels is checked on a device.
@@ -632,15 +632,15 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `draws_selection: bool` | | `false` | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles |
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
-| `plays_haptics: bool` | | `false` | `false` | `true`: `UIImpactFeedbackGenerator` | When `true`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
+| `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
 - The values in the iOS column are what the prototype did, and what the iOS skeleton reports. They may still change
   (below).
-- `plays_haptics` is `true` in the iOS column, and the test host's iOS state reports it, but the iOS host
-  reports `false` until it plays them (ticket #55).
+- `haptics` is `Played` in the iOS column, and the test host's iOS state reports it, but the iOS host
+  reports `NotPlayed` until it plays them (ticket #55).
 
 ## What the iOS experiment could change
 
@@ -832,7 +832,7 @@ pub struct HostAbilities {
     pub handles_selection_gestures: bool,
     pub scrolling: Scrolling,                   // AppMomentum, HostScroller
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
-    pub plays_haptics: bool,
+    pub haptics: Haptics,                       // Played, NotPlayed
 }
 pub struct Preferences {
     pub appearance: Appearance,                 // Light, Dark

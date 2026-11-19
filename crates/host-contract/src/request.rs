@@ -130,6 +130,18 @@ pub enum ServiceRequest {
     WriteClipboard(ClipboardContent),
     /// Read the clipboard. Answered with [`ServiceResult::ClipboardRead`].
     ReadClipboard,
+    /// Play a haptic now. Asked only of a host whose [`HostAbilities::haptics`](crate::HostAbilities) is
+    /// [`Haptics::Played`](crate::Haptics::Played). Answered with [`ServiceResult::HapticPlayed`].
+    PlayHaptic(Haptic),
+}
+
+/// A haptic, named for what the person's gesture did, so each host plays the feel its platform gives that moment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Haptic {
+    /// A gesture went past the distance from which letting go acts.
+    Armed,
+    /// The gesture came back inside that distance, so letting go will do nothing.
+    Disarmed,
 }
 
 /// What a host service did.
@@ -139,6 +151,8 @@ pub enum ServiceResult {
     ClipboardWritten,
     /// What the clipboard holds.
     ClipboardRead(ClipboardContent),
+    /// The host asked the platform to play the haptic.
+    HapticPlayed,
     /// The service did nothing.
     Failed(ServiceFailure),
 }
