@@ -64,7 +64,7 @@ impl NotebookApp {
         }
     }
 
-    fn platform_runs_selection_gestures(&self) -> bool {
+    pub(super) fn platform_runs_selection_gestures(&self) -> bool {
         self.host_state
             .is_some_and(|state| state.abilities.handles_selection_gestures)
     }

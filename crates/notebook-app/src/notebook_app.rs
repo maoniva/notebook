@@ -44,6 +44,7 @@ use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::{InputStretch, OpenComposition};
+pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
 /// Notebook, as an app any host can run.
@@ -272,6 +273,7 @@ impl NotebookApp {
     }
 
     fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
+        self.withdraw_toolbar();
         self.bring_view_up_to_date();
         let Some(view) = self.view.as_mut() else {
             return;
@@ -348,7 +350,8 @@ impl App for NotebookApp {
             HostEventKind::TextCommand(command) => {
                 return self.handle_text_command(command, event.time);
             }
-            HostEventKind::ScrollerMoved { offset, .. } if self.owns_scroller() => {
+            HostEventKind::ScrollerMoved { offset, motion } if self.owns_scroller() => {
+                self.withdraw_toolbar_for_scroller(motion);
                 self.follow_scroller(offset);
             }
             HostEventKind::Lifecycle(Lifecycle::Foreground) => {

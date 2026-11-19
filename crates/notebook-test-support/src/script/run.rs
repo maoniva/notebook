@@ -30,6 +30,7 @@ mod pointer_steps;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod toolbar_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
@@ -182,6 +183,7 @@ impl ScriptRun {
             Step::Type(ref text) => Ok(self.type_text(text)),
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
+            Step::Toolbar(ref toolbar_step) => return Some(self.take_toolbar_step(toolbar_step)),
             _ => return self.take_saving_input(step),
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
@@ -302,6 +304,7 @@ impl ScriptRun {
             | Step::Type(_)
             | Step::InputMethodCommits(_)
             | Step::InputMethod(_)
+            | Step::Toolbar(_)
             | Step::Lifecycle(_)
             | Step::RefuseSaves(_)
             | Step::StorageTakesTime(_) => unreachable!("input is taken, not checked"),

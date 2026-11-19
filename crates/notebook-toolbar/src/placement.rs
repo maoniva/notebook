@@ -1,3 +1,5 @@
+use std::fmt;
+
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::PointerKind;
 use notebook_model::{BlockId, Selection, TextPosition};
@@ -33,8 +35,17 @@ pub struct SelectionOnScreen<'a> {
     pub comes_before: &'a dyn Fn(TextPosition, TextPosition) -> bool,
 }
 
+impl fmt::Debug for SelectionOnScreen<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SelectionOnScreen")
+            .field("selection", &self.selection)
+            .field("rect", &self.rect)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What the toolbar is placed from.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct PlacementInput<'a> {
     pointer: PointerKind,
     selection: SelectionOnScreen<'a>,
@@ -95,7 +106,7 @@ pub struct ToolbarPlacement {
 }
 
 impl ToolbarPlacement {
-    /// Places the toolbar for `input`, and gives its top left corner, or `None` when it does not fit inside the
+    /// Places the toolbar for `input`, and gives its top left corner, at whole pixels, or `None` when it does not fit inside the
     /// room, outside the covered parts and off the keyboard.
     ///
     /// With a mouse it floats 8 pixels above the selection when that fits, and below it otherwise. With a finger
@@ -114,7 +125,7 @@ impl ToolbarPlacement {
         let centre = kept.map_or(rect.origin.x + rect.size.width / 2.0, |(latch, _)| {
             latch.centre
         });
-        let left = room.clamp_left(centre - input.toolbar.width / 2.0);
+        let left = room.clamp_left(centre - input.toolbar.width / 2.0).floor();
         let side = kept.map(|(latch, _)| latch.side);
         let spot = kept
             .map(|(latch, block_top)| {
@@ -143,7 +154,8 @@ impl ToolbarPlacement {
             block,
             below_block_top: spot.top - block_top,
         });
-        room.fits(spot).then_some(Point::new(left, spot.top))
+        room.fits(spot)
+            .then_some(Point::new(left, spot.top.floor()))
     }
 
     /// Lets go of where the toolbar was, so that it is placed afresh when it shows again.

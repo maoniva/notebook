@@ -15,6 +15,7 @@ use crate::script::input_method_steps::{
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
+use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::words::{Values, Word, match_phrase};
 use notebook_model::Time;
 
@@ -96,6 +97,7 @@ pub enum Step {
         time: Time,
     },
     ExpectNotebookName(String),
+    Toolbar(ToolbarStep),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -314,7 +316,8 @@ const REASONS: &[(&str, ScrollReason)] = &[
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let (read, rest) = match_phrase(STEPS, words)
         .or_else(|| match_phrase(SAVING_STEPS, words))
-        .or_else(|| match_phrase(CONTROL_STEPS, words))?;
+        .or_else(|| match_phrase(CONTROL_STEPS, words))
+        .or_else(|| match_phrase(TOOLBAR_STEPS, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
