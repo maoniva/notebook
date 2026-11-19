@@ -3,15 +3,9 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{
-<<<<<<< HEAD
     EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
-    WindowPlace,
-=======
-    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ScrollEvent, ScrollerMotion,
-    ServiceResult, WindowPlace,
->>>>>>> phase-1
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ScrollEvent,
+    ScrollerMotion, ServiceResult, WindowPlace,
 };
 use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;

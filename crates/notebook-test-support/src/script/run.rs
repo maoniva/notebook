@@ -197,13 +197,10 @@ impl ScriptRun {
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
             Step::PlaceWindow(place) => self.host.place_window(place),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
-<<<<<<< HEAD
             Step::Toolbar(ref toolbar_step) => return Some(self.take_toolbar_step(toolbar_step)),
-=======
             Step::Clipboard(ref clipboard) if clipboard.is_input() => {
                 return Some(self.take_clipboard_input(clipboard));
             }
->>>>>>> phase-1
             _ => return self.take_saving_input(step),
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))

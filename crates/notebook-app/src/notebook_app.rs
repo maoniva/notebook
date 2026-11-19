@@ -382,15 +382,11 @@ impl App for NotebookApp {
             HostEventKind::TextCommand(command) => {
                 return self.handle_text_command(command, event.time);
             }
-<<<<<<< HEAD
-            HostEventKind::ScrollerMoved { offset, motion } if self.owns_scroller() => {
-                self.withdraw_toolbar_for_scroller(motion);
-=======
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
             }
             HostEventKind::ScrollerMoved { offset, motion } if self.owns_scroller() => {
->>>>>>> phase-1
+                self.withdraw_toolbar_for_scroller(motion);
                 self.follow_scroller(offset);
                 return self.follow_new_note_pull(motion, event.time);
             }
