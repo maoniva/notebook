@@ -63,8 +63,14 @@ impl Recipe {
     }
 }
 
-/// A library of one notebook holding one note, with a body block for each line of `text`, for a library whose text
-/// a test chooses, such as the note a text input scenario compares with the platform's own text view.
+/// A library of one notebook holding one note, with a body block for each line of `text`.
+///
+/// It is for a library whose text a test chooses, such as the note a text input scenario compares with the
+/// platform's own text view.
+///
+/// # Panics
+///
+/// Panics when `text` holds 2^32 lines or more.
 #[must_use]
 pub fn note_of_lines(text: &str) -> Save {
     let mut numbers = SeededNumbers::new(TEXT_NOTE_SEED);
