@@ -1,0 +1,38 @@
+# A drop moves nothing on screen but the blocks of its list, even when the item dropped was the block at the top of
+# the viewport, which the viewport anchor keeps in its place as heights change: the anchor moves to a block the drop
+# leaves where it is. Here the new note's view starts at the top of the viewport, with its first item, the anchor,
+# 40 in 100 of the room left below its top margin.
+
+library small
+host linux desktop
+app area 1200 by 900
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for new note
+type "One"
+press keys for split block
+type "Two"
+press keys for split block
+type "Three"
+press keys for select all
+press keys for bullet
+refresh
+expect viewport offset 4372
+expect blocks drawn at 359 393 427
+
+press at 296 372
+move pointer to 296 452
+release at 296 452
+expect note 5 blocks bullet "Two", bullet "Three", bullet "One"
+expect viewport offset 4372
+
+# Released at once, before Two and Three slid up, every block slides from where it was drawn.
+refresh
+expect blocks drawn at 393 427 439
+wait 100 ms
+refresh
+expect blocks drawn at 376 410 433
+wait 100 ms
+refresh
+expect blocks drawn at 359 393 427

@@ -47,7 +47,7 @@ const fn at(millis: u64) -> HostTime {
     HostTime(Duration::from_millis(millis))
 }
 
-fn moved(block: BlockId, y: f32) -> MovedBlock {
+const fn moved(block: BlockId, y: f32) -> MovedBlock {
     MovedBlock {
         block,
         offset: Vector::new(0.0, y),

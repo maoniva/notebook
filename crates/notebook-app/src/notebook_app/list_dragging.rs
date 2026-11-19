@@ -171,15 +171,19 @@ impl NotebookApp {
     }
 
     fn release_list_drag(&mut self, point: Point, time: HostTime) {
-        let Some(view) = self.view.as_ref() else {
+        let Some(view) = self.view.as_mut() else {
             return;
         };
+        let steady_anchor = self.list_drag.dragging.steady_viewport_anchor(view);
         match self.list_drag.dragging.release(view, time) {
             ListDragRelease::NotPressed => {}
             ListDragRelease::Clicked(item) => self.click_list_marker(item, point, time),
             ListDragRelease::Dropped(edit) => {
                 self.library.end_undo_step();
                 if edit.is_some_and(|edit| self.apply_edit_joining(&edit, StepJoining::Alone)) {
+                    if let (Some(view), Some(anchor)) = (self.view.as_mut(), steady_anchor) {
+                        view.set_viewport_anchor(anchor);
+                    }
                     self.report_own_change(true);
                 }
                 self.ask_for_pointer_shape(PointerShape::Grab);

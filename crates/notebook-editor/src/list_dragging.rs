@@ -5,7 +5,7 @@ use geometry::{Point, Vector, pixels_from_whole, whole_pixels_at_most, whole_pix
 use host_contract::HostTime;
 use notebook_editing::{Edit, LiftedListItem, LoadedRun, lift_list_item};
 use notebook_model::BlockId;
-use notebook_view::NotebookView;
+use notebook_view::{NotebookView, ViewportAnchor};
 
 use crate::drag_scrolling::DragScrolling;
 use crate::list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
@@ -202,6 +202,32 @@ impl ListDragging {
             }
             State::Idle | State::Settling(_) => false,
         }
+    }
+
+    /// A viewport anchor where `view` has it now, on a block that dropping the lifted item leaves where it is: the
+    /// last laid out block before its list, or else the first after it. Keeping it while the drop is laid out keeps
+    /// what is on screen still, but for the blocks of the list. It is `None` while no item is lifted.
+    #[must_use]
+    pub fn steady_viewport_anchor(&self, view: &NotebookView) -> Option<ViewportAnchor> {
+        let State::Lifted(lifted) = &self.state else {
+            return None;
+        };
+        let in_list = |block: BlockId| {
+            lifted.item.lifted().contains(&block)
+                || lifted.item.others().any(|other| other == block)
+        };
+        let placed = view.laid_out_blocks();
+        let first = placed.iter().position(|placed| in_list(placed.block))?;
+        let last = placed.iter().rposition(|placed| in_list(placed.block))?;
+        let steady = first
+            .checked_sub(1)
+            .and_then(|before| placed.get(before))
+            .or_else(|| placed.get(last + 1))?;
+        Some(ViewportAnchor {
+            block: steady.block,
+            distance_below_viewport_top: i64::try_from(steady.block_top).ok()?
+                - i64::try_from(view.viewport_offset()).ok()?,
+        })
     }
 
     /// Ends the press at `time`, with the blocks where `view` places them: a press that never lifted is a click on its list marker, and a lifted item drops
