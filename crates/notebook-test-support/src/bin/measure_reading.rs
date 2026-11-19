@@ -12,7 +12,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use notebook_library::OpenLibrary;
 use notebook_model::Time;
-use notebook_store::{Direction, LaunchRequest, FingerprintedTextLayoutEnvironment};
+use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest};
 use notebook_store_sqlite::start_storage_thread;
 
 const BLOCKS_PER_SCREEN: u32 = 36;

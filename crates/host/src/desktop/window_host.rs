@@ -1,12 +1,12 @@
 use drawing_cpu::{Image, ImageSize, Renderer};
-use geometry::{Insets, Point, Scale, Size, Vector};
+use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Modifiers, RequestId, ScrollDelta, ScrollEvent,
     ScrollPhase, ServiceFailure, ServiceResult,
 };
 
-use super::pixels::{device_pixels, nearest_f32};
+use super::pixels::device_pixels;
 use super::platform;
 
 const RENDERER_WORKER_THREADS: u16 = 4;
@@ -171,8 +171,10 @@ impl<A: App> WindowHost<A> {
     /// that follows.
     pub fn move_pointer(&mut self, x: f64, y: f64) {
         let scale_factor = self.surface.scale_factor;
-        self.pointer_position =
-            Point::new(nearest_f32(x / scale_factor), nearest_f32(y / scale_factor));
+        self.pointer_position = Point::new(
+            pixels_from_f64(x / scale_factor),
+            pixels_from_f64(y / scale_factor),
+        );
     }
 
     /// Notes which modifier keys are held, for the scrolling input that follows.
@@ -187,8 +189,8 @@ impl<A: App> WindowHost<A> {
             WheelDelta::DevicePixels { x, y } => {
                 let scale_factor = self.surface.scale_factor;
                 ScrollDelta::Pixels(Vector::new(
-                    nearest_f32(-x / scale_factor),
-                    nearest_f32(-y / scale_factor),
+                    pixels_from_f64(-x / scale_factor),
+                    pixels_from_f64(-y / scale_factor),
                 ))
             }
         };
@@ -258,10 +260,10 @@ fn app_area(surface: SurfaceSize) -> AppArea {
     let scale_factor = surface.scale_factor;
     AppArea {
         size: Size::new(
-            nearest_f32(f64::from(surface.width) / scale_factor),
-            nearest_f32(f64::from(surface.height) / scale_factor),
+            pixels_from_f64(f64::from(surface.width) / scale_factor),
+            pixels_from_f64(f64::from(surface.height) / scale_factor),
         ),
-        scale: Scale(nearest_f32(scale_factor)),
+        scale: Scale(pixels_from_f64(scale_factor)),
         covered: Insets::ZERO,
         keyboard: None,
     }

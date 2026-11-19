@@ -1,7 +1,8 @@
 use notebook_model::{BlockId, OrderKey, Time};
 use notebook_store::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, FingerprintedTextLayoutEnvironment,
-    NoteBlock, NoteHeight, Save, StorageAnswer, StorageRequest, StoreError, ViewportAnchorToSave,
+    BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
+    LaunchedNotebook, NoteBlock, NoteHeight, Save, StorageAnswer, StorageRequest, StoreError,
+    ViewportAnchorToSave,
 };
 
 use crate::support::{
@@ -292,7 +293,11 @@ fn measured_save() -> Save {
     written
 }
 
-fn launch_in(asker: &mut Asker, environment: FingerprintedTextLayoutEnvironment, now: i64) -> LaunchedNotebook {
+fn launch_in(
+    asker: &mut Asker,
+    environment: FingerprintedTextLayoutEnvironment,
+    now: i64,
+) -> LaunchedNotebook {
     let request = LaunchRequest {
         environment,
         blocks_before: 0,

@@ -116,10 +116,19 @@ fn a_crate_doc_at_the_top_of_each_kind_of_crate_root_passes() {
             "crates/notebook-view/src/lib.rs",
             "//! The notebook view.\n//!\n//! More.\n\npub fn height() {}\n",
         )
-        .file("crates/notebook-view/tests/main.rs", "//! Tests.\n\nmod scrolling;\n")
+        .file(
+            "crates/notebook-view/tests/main.rs",
+            "//! Tests.\n\nmod scrolling;\n",
+        )
         .file("crates/notebook-view/tests/scrolling.rs", "")
-        .file("crates/notebook-desktop/src/main.rs", "//! The program.\n\nfn main() {}\n")
-        .file("crates/notebook-test-support/src/bin/generate_library.rs", "//! A tool.\n\nfn main() {}\n")
+        .file(
+            "crates/notebook-desktop/src/main.rs",
+            "//! The program.\n\nfn main() {}\n",
+        )
+        .file(
+            "crates/notebook-test-support/src/bin/generate_library.rs",
+            "//! A tool.\n\nfn main() {}\n",
+        )
         .check(&["comments"]);
 
     assert_eq!(outcome.output, "comments: ok\n");

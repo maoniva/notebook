@@ -9,7 +9,6 @@
 
 mod library_file;
 mod notebook_app;
-mod pixels;
 mod settings;
 
 pub use library_file::{

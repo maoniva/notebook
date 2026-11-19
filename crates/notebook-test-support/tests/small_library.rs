@@ -1,6 +1,6 @@
 use notebook_model::{Kind, Time};
 use notebook_store::{
-    LaunchRequest, FingerprintedTextLayoutEnvironment, RequestNumber, StorageAnswer, StorageRequest,
+    FingerprintedTextLayoutEnvironment, LaunchRequest, RequestNumber, StorageAnswer, StorageRequest,
 };
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::{GeneratedLibraryError, Recipe, make_generated_library};
@@ -93,7 +93,8 @@ fn a_library_inside_an_apps_data_folder_is_refused_and_nothing_is_written() {
 }
 
 #[test]
-fn a_library_reached_through_a_link_into_an_apps_data_folder_is_refused_and_nothing_there_changes() {
+fn a_library_reached_through_a_link_into_an_apps_data_folder_is_refused_and_nothing_there_changes()
+{
     let folder = new_test_folder();
     let stand_in_data_folder = folder.join("share/com.avinoam.notebook");
     std::fs::create_dir_all(&stand_in_data_folder).unwrap();

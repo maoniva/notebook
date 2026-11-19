@@ -6,7 +6,9 @@ use notebook_model::Time;
 
 const ENVIRONMENTS_KEPT: i64 = 4;
 
-fn environment_values(environment: &FingerprintedTextLayoutEnvironment) -> Vec<(&'static str, Value)> {
+fn environment_values(
+    environment: &FingerprintedTextLayoutEnvironment,
+) -> Vec<(&'static str, Value)> {
     vec![
         (":text_width", number_value(environment.text_width)),
         (":text_size", number_value(environment.text_size)),

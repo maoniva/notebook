@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use notebook_store::{
-    RequestNumber, app_data_folders_holding, StorageAnswer, StorageRequest, StoreError,
+    RequestNumber, StorageAnswer, StorageRequest, StoreError, app_data_folders_holding,
 };
 use notebook_store_sqlite::start_storage_thread;
 

@@ -1,0 +1,95 @@
+/// The largest whole number of pixels, either side of zero, that an `f32` holds exactly: 2 to the 24th.
+pub const LARGEST_EXACT_WHOLE_PIXELS: i32 = 1 << 24;
+
+const F32_SIGNIFICAND_START: f64 = 8_388_608.0;
+const F32_SIGNIFICAND_END: f64 = 16_777_216.0;
+
+/// The length of `whole` pixels, which is exact within [`LARGEST_EXACT_WHOLE_PIXELS`] either side of zero.
+#[must_use]
+pub fn pixels_from_whole(whole: i32) -> f32 {
+    let high = i16::try_from(whole >> 16).unwrap_or_default();
+    let low = u16::try_from(whole & 0xffff).unwrap_or_default();
+    f32::from(high).mul_add(65_536.0, f32::from(low))
+}
+
+/// The largest whole number of pixels no longer than `length`, kept within [`LARGEST_EXACT_WHOLE_PIXELS`] either
+/// side of zero. A length that is not a number gives 0.
+#[must_use]
+pub fn whole_pixels_at_most(length: f32) -> i32 {
+    whole_at_most(f64::from(length))
+}
+
+/// The whole number of pixels in `length`, dropping any fraction towards zero.
+#[must_use]
+pub fn whole_pixels_toward_zero(length: f32) -> i32 {
+    let floor = whole_pixels_at_most(length.abs());
+    if length < 0.0 { -floor } else { floor }
+}
+
+/// The fewest whole pixels that cover `length`, or 0 for a length below zero.
+#[must_use]
+pub fn whole_pixels_covering(length: f32) -> u32 {
+    let floor = whole_pixels_at_most(length);
+    let covering = if pixels_from_whole(floor) < length {
+        floor + 1
+    } else {
+        floor
+    };
+    u32::try_from(covering).unwrap_or(0)
+}
+
+/// The `f32` nearest to a length measured as an `f64`, such as a platform's logical pixels. A length too small for
+/// an `f32` to hold at full precision gives 0.
+#[must_use]
+pub fn pixels_from_f64(length: f64) -> f32 {
+    if length.is_nan() {
+        return f32::NAN;
+    }
+    let size = length.abs();
+    let nearest_size = if size > f64::from(f32::MAX) {
+        f32::INFINITY
+    } else if size < f64::from(f32::MIN_POSITIVE) {
+        0.0
+    } else {
+        nearest_f32_of_positive(size)
+    };
+    if length < 0.0 {
+        -nearest_size
+    } else {
+        nearest_size
+    }
+}
+
+fn nearest_f32_of_positive(size: f64) -> f32 {
+    let mut significand = size;
+    let mut exponent = 0;
+    while significand >= F32_SIGNIFICAND_END {
+        significand /= 2.0;
+        exponent += 1;
+    }
+    while significand < F32_SIGNIFICAND_START {
+        significand *= 2.0;
+        exponent -= 1;
+    }
+    pixels_from_whole(whole_at_most(significand.round())) * 2.0_f32.powi(exponent)
+}
+
+fn whole_at_most(length: f64) -> i32 {
+    if length.is_nan() {
+        return 0;
+    }
+    let mut low = -LARGEST_EXACT_WHOLE_PIXELS;
+    let mut high = LARGEST_EXACT_WHOLE_PIXELS;
+    if !(f64::from(low)..f64::from(high)).contains(&length) {
+        return if length >= f64::from(high) { high } else { low };
+    }
+    while high - low > 1 {
+        let middle = low + (high - low) / 2;
+        if f64::from(middle) <= length {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    low
+}

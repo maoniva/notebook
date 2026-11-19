@@ -66,7 +66,9 @@ use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NotebookId, OrderKey, Span,
     TextOffset, Time,
 };
-use notebook_store::{FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut, NotebookToPut, Save};
+use notebook_store::{
+    FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut, NotebookToPut, Save,
+};
 
 pub const CREATED: i64 = 1_763_500_000_000;
 

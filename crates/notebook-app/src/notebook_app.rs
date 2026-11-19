@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::Point;
+use geometry::{
+    Point, pixels_from_whole, whole_pixels_at_most, whole_pixels_covering, whole_pixels_toward_zero,
+};
 use host_contract::{
     App, Appearance, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
     HostRequest, HostState, Lifecycle, ScrollDelta, ScrollEvent, TextInputDocument,
@@ -11,14 +13,13 @@ use notebook_drawing::{
 };
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
-use notebook_store::{Direction, LaunchRequest, FingerprintedTextLayoutEnvironment, Storage};
+use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
-use crate::pixels::{exact_f32, whole_at_most, whole_covering, whole_toward_zero};
 use crate::settings::{
-    LONGEST_TEXT_WIDTH, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
-    SCROLL_LINE_IN_TEXT_LINES, SIDE_MARGIN, NOTE_VIEW_MARGINS, TEXT_SIZE,
+    LONGEST_TEXT_WIDTH, NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT,
+    SCREENS_LOADED_AROUND_VIEWPORT, SCROLL_LINE_IN_TEXT_LINES, SIDE_MARGIN, TEXT_SIZE,
 };
 
 /// Notebook, as an app any host can run.
@@ -128,8 +129,8 @@ impl NotebookApp {
             ScrollDelta::Pixels(pixels) => pixels.y,
         };
         self.scroll_remainder += pixels;
-        let whole = whole_toward_zero(self.scroll_remainder);
-        self.scroll_remainder -= exact_f32(whole);
+        let whole = whole_pixels_toward_zero(self.scroll_remainder);
+        self.scroll_remainder -= pixels_from_whole(whole);
         let Some(view) = self.view.as_mut() else {
             return;
         };
@@ -276,7 +277,7 @@ impl NotebookApp {
 
     fn viewport_height(&self) -> u32 {
         self.host_state
-            .map_or(0, |state| whole_covering(state.area.size.height))
+            .map_or(0, |state| whole_pixels_covering(state.area.size.height))
     }
 
     fn blocks_per_screen(&self) -> u32 {
@@ -288,7 +289,10 @@ impl NotebookApp {
             + 1
     }
 
-    fn storage_environment(&self, environment: TextLayoutEnvironment) -> FingerprintedTextLayoutEnvironment {
+    fn storage_environment(
+        &self,
+        environment: TextLayoutEnvironment,
+    ) -> FingerprintedTextLayoutEnvironment {
         FingerprintedTextLayoutEnvironment {
             text_width: u32::from(environment.text_width),
             text_size: u32::from(environment.text_size),
@@ -347,7 +351,7 @@ impl App for NotebookApp {
             let top = placed.block_top.saturating_sub(viewport_offset);
             let bottom =
                 (placed.block_top + u64::from(placed.height)).saturating_sub(viewport_offset);
-            let y = u64::try_from(whole_at_most(point.y)).unwrap_or(0);
+            let y = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
             (top..bottom).contains(&y)
         });
         if over_a_block {
@@ -372,7 +376,7 @@ fn draw_viewport_of_nothing(picture: ViewportPicture) -> drawing::DisplayList {
 }
 
 fn text_layout_environment(state: HostState) -> TextLayoutEnvironment {
-    let area_width = u16::try_from(whole_at_most(state.area.size.width)).unwrap_or(0);
+    let area_width = u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0);
     TextLayoutEnvironment {
         text_width: area_width
             .saturating_sub(SIDE_MARGIN * 2)
@@ -394,7 +398,7 @@ fn laid_out_reach(view: &NotebookView) -> (u64, u64) {
 
 fn picture(state: HostState) -> ViewportPicture {
     let text_width = text_layout_environment(state).text_width;
-    let area_width = u16::try_from(whole_at_most(state.area.size.width)).unwrap_or(0);
+    let area_width = u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0);
     ViewportPicture {
         area: state.area.size,
         text_left: area_width.saturating_sub(text_width) / 2,

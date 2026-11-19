@@ -1,5 +1,7 @@
 use notebook_model::{BlockId, Id, NoteId, Time};
-use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock};
+use notebook_view::{
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock,
+};
 
 pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     top_margin: 40,

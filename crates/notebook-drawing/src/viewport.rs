@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::BlockId;
 use notebook_view::NotebookView;
 
@@ -99,11 +99,5 @@ fn screen_y(view: &NotebookView, notebook_y: u64) -> Option<f32> {
         return None;
     }
     let whole = i32::try_from(below_top).ok()?;
-    Some(exact_f32(whole))
-}
-
-fn exact_f32(whole: i32) -> f32 {
-    let high = i16::try_from(whole >> 16).unwrap_or_default();
-    let low = u16::try_from(whole & 0xffff).unwrap_or_default();
-    f32::from(high).mul_add(65_536.0, f32::from(low))
+    Some(pixels_from_whole(whole))
 }
