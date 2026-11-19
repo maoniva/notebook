@@ -65,10 +65,6 @@ name = "drawing-cpu"
 version = "0.0.0"
 
 [[package]]
-name = "drawing-gpu"
-version = "0.0.0"
-
-[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

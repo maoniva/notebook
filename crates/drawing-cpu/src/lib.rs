@@ -1,1 +1,1 @@
-//! Turns a display list into pixels on the processor, for tests.
+//! Turns a display list into pixels on the processor.
