@@ -84,13 +84,8 @@ impl ScriptRun {
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
         let storage = RecordedStorage::default();
-        let app = launched_app(
-            &path,
-            scene.launched_at,
-            scene.default_text_size,
-            &storage,
-        )
-        .map_err(failure)?;
+        let app = launched_app(&path, scene.launched_at, scene.default_text_size, &storage)
+            .map_err(failure)?;
         let Some(host) =
             open_host(app, host.state(scene.app_area), host.words()).map_err(failure)?
         else {
