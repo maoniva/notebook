@@ -181,7 +181,12 @@ impl HostScrollView {
                 .insert(ScrollerHost::new(app, view, appearance, now)),
             (None, None) => return,
         };
-        host.move_scroller(self.contentOffset().y, self.motion(), now);
+        let offset = self.contentOffset().y;
+        let motion = self.motion();
+        if let Some(frame_log) = running.frame_log.as_ref() {
+            frame_log.scroller_moved(&format!("offset={offset:.1} motion={motion:?}"));
+        }
+        host.move_scroller(offset, motion, now);
         if host.wants_frame() {
             let frame_started = Instant::now();
             let frame = host.frame(now);

@@ -54,7 +54,14 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Text input on the web in browsers without `EditContext` | `host` (web) |
 | A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
 | Anything measured on a real iPhone. iOS means the simulator. | none |
-| The iOS program. `apps/ios` holds an empty `main` until the iOS host exists. | `apps/ios` |
+| Touches, keys and text input in the iOS host. Its scroll view takes every gesture, so the app is sent no `PointerEvent`, no key and no `TextCommand`, `hit_kind` is never asked, and no view answers `UITextInput`. | `host` (iOS) |
+| Host services in the iOS host. Every service request is answered `Failed(Unavailable)` when the layout pass ends, the clipboard included. | `host` (iOS) |
+| Wakes in the iOS host. `HostRequest::WakeAt` is ignored, so no `Wake` is sent; the skeleton asks for none. | `host` (iOS), with a timer on the main run loop |
+| Reading iOS's own settings beyond light and dark: reduce motion, and the double tap interval. The iOS host reports the same fallbacks as the desktop. | `host` (iOS) |
+| The on-screen keyboard's place in the iOS host. `AppArea::keyboard` is always `None`, since no keyboard shows without text input. | `host` (iOS), from `keyboardLayoutGuide` |
+| Keeping what a person must read out of the covered parts of the app area. The iOS host reports the safe area in `AppArea::covered`; `NotebookApp` ignores it, and its top margin happens to clear the status bar. | `notebook-app`, with the interface kit's layout |
+| A frame time from the display. The iOS host draws in the scroll view's layout pass and gives the host's current time in `FrameRequest`, not the time the frame will reach the screen. | `host` (iOS), with `CADisplayLink` once something animates |
+| The iOS app on a device or in the App Store: an icon, signing for a device and a build for `aarch64-apple-ios` as an app. `tools/bundle-ios.sh` makes a bundle for the simulator, signed ad hoc. | `tools/` |
 | Keys, pointer presses and text input in the desktop host. `WindowHost` passes the wheel, the pointer's position for it, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. | `host` (desktop) |
 | Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
 | Pointer shapes in the desktop host. `HostRequest::PointerShape` is ignored. | `host` (desktop) |
@@ -102,7 +109,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A check in the test host that the app never reports a change made through the text input document back with `TextInputRequest::Changed`. The test host checks the document's offsets, frame sizes, service ids and `Close`, and records `Changed` without judging it. | `host-test` |
 | Docs written inside a macro, which the comment check cannot follow to the item the macro makes. Such a file would need an exception, and none has one: the id types are written out. | `xtask`, `comments` |
 | A check that every crate's `Cargo.toml` takes its lints from the workspace and switches none off | `xtask`, `lint-markers` |
-| The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
 | The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |
 | `notebook-store-sqlite` in the platforms check for macOS and iOS. It builds SQLite in, whose C cannot be compiled for Apple on Linux, so `exceptions.txt` excuses it and only the Mac compiles it for Apple. The built-in SQLite stays on purpose, so that every platform runs the SQLite the storage tests ran on: Apple's own SQLite is not the way to close this. | a way to compile C for Apple on Linux, then delete its two lines in `exceptions.txt` |
 | Measuring the budgets for a keystroke, a key press to its frame, drift while scrolling and saving 3 unsaved blocks. The skeleton has no editing and never saves, so they stay provisional (`docs/architecture.md`, "Speed budgets"). | `xtask` (`cargo xtask speed`), with Phase 1's editor |
