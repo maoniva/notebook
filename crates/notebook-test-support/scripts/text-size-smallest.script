@@ -1,0 +1,42 @@
+# The default text size of 13 px is not the smallest step: the key for a smaller text size goes on to 12 and 11 px
+# and stops there (spec question 11, the owner's decision of 19 November 2026). Every block is laid out again at
+# each size, and 11 px is kept in the library file like any other size.
+
+note
+  large heading "Groceries"
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+default text size of the app
+
+refresh
+expect text size 13
+expect block tops 214 259 285
+
+press keys for smaller text size
+expect handled
+expect text size 12
+refresh
+expect frame
+expect block tops 217 258 282
+
+press keys for smaller text size
+expect handled
+expect text size 11
+refresh
+expect frame
+expect block tops 220 258 280
+
+press keys for smaller text size
+expect handled
+expect text size 11
+
+wait 800 ms
+expect saves saved
+launch again
+refresh
+expect frame
+expect text size 11
+expect block tops 220 258 280
