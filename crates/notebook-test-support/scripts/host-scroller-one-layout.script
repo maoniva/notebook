@@ -1,0 +1,25 @@
+# The extent and the offset in a SetScroller come from one layout. Here heights change while the scroller moves:
+# blocks read on the way are laid out, and the app area narrows in the same frame. The one request that follows
+# puts the end of the scroller at the end of the notebook view, so the person reaches the last block's bottom and
+# no more, and the app asks for no correction there.
+
+library small
+host ios, macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect scroller moves 4761 of 5121 for jump
+
+move scroller by -2000 dragging
+app area 400 by 360
+refresh
+expect frame
+expect scroller moves 3255 of 6107 for keep anchor
+expect viewport offset 3255
+
+move scroller to 5747 decelerating
+refresh
+expect scroller moves none
+expect viewport offset 5747
+expect block tops 5671

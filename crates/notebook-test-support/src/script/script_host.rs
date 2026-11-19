@@ -6,7 +6,7 @@ use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Modifiers, PointerButton, PointerEvent,
     PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
 };
-use host_test::{TestHost, draw_image};
+use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;
 
 /// A host a script runs against: the test host, or a real host's window driven by a program.
@@ -46,6 +46,11 @@ pub trait ScriptHost {
     /// Sends a move of the scroller a host owns.
     fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome;
 
+    /// Where the scroller a host owns is, or `None` for a host that owns none or cannot tell.
+    fn scroller(&self) -> Option<ScrollerPlace> {
+        None
+    }
+
     /// Gives the app area a new size, as when the window is resized.
     ///
     /// # Errors
@@ -53,8 +58,14 @@ pub trait ScriptHost {
     /// Returns what went wrong when the host cannot take the new size.
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String>;
 
-    /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says.
-    fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome;
+    /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says, with
+    /// `modifiers` held down.
+    fn send_mouse(
+        &mut self,
+        phase: PointerPhase,
+        position: Point,
+        modifiers: Modifiers,
+    ) -> EventOutcome;
 
     /// Sends a key going down or up, as the platform reports it.
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome;
@@ -130,13 +141,22 @@ impl ScriptHost for TestHost<NotebookApp> {
         Self::move_scroller(self, offset, motion)
     }
 
+    fn scroller(&self) -> Option<ScrollerPlace> {
+        Self::scroller(self)
+    }
+
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
         let mut state = Self::state(self);
         state.area.size = size;
         Ok(self.set_state(state))
     }
 
-    fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome {
+    fn send_mouse(
+        &mut self,
+        phase: PointerPhase,
+        position: Point,
+        modifiers: Modifiers,
+    ) -> EventOutcome {
         let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
             .then_some(PointerButton::Primary);
         self.send_pointer(PointerEvent {
@@ -145,7 +165,7 @@ impl ScriptHost for TestHost<NotebookApp> {
             phase,
             position,
             button,
-            modifiers: Modifiers::NONE,
+            modifiers,
         })
     }
 

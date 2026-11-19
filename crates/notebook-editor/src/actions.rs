@@ -13,11 +13,24 @@ pub enum Action {
     Move(CaretMovement),
     /// Moves the selection head, keeping the selection anchor where it is.
     Extend(CaretMovement),
+    /// Moves the caret to the start or the end of the notebook, reading its blocks there when they are not loaded.
+    MoveToNotebookEnd(NotebookEnd),
+    /// Selects the note the caret is in, from the start of its first block to the end of its last.
+    SelectAll,
     /// Splits the block at the caret, as Return does, after deleting the selection if there is one.
     SplitBlock,
     /// Deletes the selection, or the text from the caret to where the movement would take it: a character or a
     /// word, to the left or the right. At a block's start or end it joins the block to its neighbour in the note.
     Delete(CaretMovement),
+}
+
+/// The start or the end of the notebook.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NotebookEnd {
+    /// The start of the first block of the first note.
+    Start,
+    /// The end of the last block of the last note.
+    End,
 }
 
 /// Where a move of the caret or of the selection head goes, in left to right text.
@@ -41,11 +54,20 @@ pub enum CaretMovement {
     LineEnd,
 }
 
+/// The key of a [`KeyChord`]: a key with a name, or a letter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ChordKey {
+    /// A key with a name.
+    Named(NamedKey),
+    /// A letter key, as a small letter. It matches whatever case the platform reports.
+    Letter(char),
+}
+
 /// A key held with modifier keys that names an action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KeyChord {
     /// The key pressed.
-    pub key: NamedKey,
+    pub key: ChordKey,
     /// Exactly the modifier keys held with it.
     pub modifiers: Modifiers,
 }
@@ -53,7 +75,14 @@ pub struct KeyChord {
 impl KeyChord {
     const fn plain(key: NamedKey) -> Self {
         Self {
-            key,
+            key: ChordKey::Named(key),
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    const fn letter(letter: char) -> Self {
+        Self {
+            key: ChordKey::Letter(letter),
             modifiers: Modifiers::NONE,
         }
     }
@@ -67,9 +96,13 @@ impl KeyChord {
 
     /// The key event a person makes by pressing the chord.
     #[must_use]
-    pub const fn pressed(self) -> KeyEvent {
+    pub fn pressed(self) -> KeyEvent {
+        let key = match self.key {
+            ChordKey::Named(named) => Key::Named(named),
+            ChordKey::Letter(letter) => Key::Character(letter.to_string()),
+        };
         KeyEvent {
-            key: Key::Named(self.key),
+            key,
             state: KeyState::Pressed,
             repeat: false,
             modifiers: self.modifiers,
@@ -85,7 +118,10 @@ impl fmt::Display for KeyChord {
                 write!(f, "{word}+")?;
             }
         }
-        write!(f, "{:?}", self.key)
+        match self.key {
+            ChordKey::Named(named) => write!(f, "{named:?}"),
+            ChordKey::Letter(letter) => write!(f, "{}", letter.to_ascii_uppercase()),
+        }
     }
 }
 
@@ -160,7 +196,9 @@ const fn command(chord: KeyChord) -> KeyChord {
     chord.with(ModifierKey::Command)
 }
 
-use Action::{Delete, Extend, Move, SplitBlock};
+const A: KeyChord = KeyChord::letter('a');
+
+use Action::{Delete, Extend, Move, MoveToNotebookEnd, SelectAll, SplitBlock};
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
@@ -236,6 +274,19 @@ pub const ACTIONS: &[ActionRow] = &[
         &[shift(END)],
         &[shift(command(RIGHT))],
     ),
+    row(
+        MoveToNotebookEnd(NotebookEnd::Start),
+        "move to notebook start",
+        &[control(HOME)],
+        &[command(UP), command(HOME)],
+    ),
+    row(
+        MoveToNotebookEnd(NotebookEnd::End),
+        "move to notebook end",
+        &[control(END)],
+        &[command(DOWN), command(END)],
+    ),
+    row(SelectAll, "select all", &[control(A)], &[command(A)]),
     row(SplitBlock, "split block", &[ENTER], &[ENTER]),
     row(Delete(Left), "delete backward", &[BACKSPACE], &[BACKSPACE]),
     row(Delete(Right), "delete forward", &[DELETE], &[DELETE]),
@@ -263,14 +314,21 @@ pub fn action_named(name: &str) -> Option<&'static ActionRow> {
 /// held. A released key names none.
 #[must_use]
 pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Action> {
-    let Key::Named(named) = key.key else {
-        return None;
-    };
     if key.state != KeyState::Pressed {
         return None;
     }
+    let chord_key = match &key.key {
+        Key::Named(named) => ChordKey::Named(*named),
+        Key::Character(text) => {
+            let mut letters = text.chars().flat_map(char::to_lowercase);
+            match (letters.next(), letters.next()) {
+                (Some(letter), None) => ChordKey::Letter(letter),
+                _ => return None,
+            }
+        }
+    };
     let chord = KeyChord {
-        key: named,
+        key: chord_key,
         modifiers: key.modifiers,
     };
     ACTIONS
@@ -279,14 +337,16 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
         .map(|row| row.action)
 }
 
-/// The action a command from the platform's input system names, if it names one.
+/// The action a command from the platform's input system names, or `None` for the commands that name none yet.
 ///
-/// A line break splits the block; a move or a deletion by a character or a word, and a move by a line, where a line
-/// backward is up and forward is down, name theirs. Other commands name none yet.
+/// A line break splits the block. A move or a deletion by a character or a word, and a move by a line, name theirs,
+/// where a line backward is up and forward is down. A move to either end of the document names the move to that end
+/// of the notebook, and selecting all names Select All.
 #[must_use]
 pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
     match command {
         TextCommand::InsertLineBreak => Some(SplitBlock),
+        TextCommand::SelectAll => Some(SelectAll),
         TextCommand::Delete { direction, unit } => match (unit, direction) {
             (TextUnit::Character, TextDirection::Backward) => Some(Delete(Left)),
             (TextUnit::Character, TextDirection::Forward) => Some(Delete(Right)),
@@ -298,22 +358,30 @@ pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
             direction,
             unit,
             extend,
-        } => {
-            let movement = match (unit, direction) {
-                (TextUnit::Character, TextDirection::Backward) => Left,
-                (TextUnit::Character, TextDirection::Forward) => Right,
-                (TextUnit::Word, TextDirection::Backward) => WordLeft,
-                (TextUnit::Word, TextDirection::Forward) => WordRight,
-                (TextUnit::Line, TextDirection::Backward) => Up,
-                (TextUnit::Line, TextDirection::Forward) => Down,
-                _ => return None,
-            };
-            Some(if extend {
-                Extend(movement)
-            } else {
-                Move(movement)
-            })
-        }
+        } => action_for_move(direction, unit, extend),
         _ => None,
     }
+}
+
+const fn action_for_move(direction: TextDirection, unit: TextUnit, extend: bool) -> Option<Action> {
+    let movement = match (unit, direction) {
+        (TextUnit::Character, TextDirection::Backward) => Left,
+        (TextUnit::Character, TextDirection::Forward) => Right,
+        (TextUnit::Word, TextDirection::Backward) => WordLeft,
+        (TextUnit::Word, TextDirection::Forward) => WordRight,
+        (TextUnit::Line, TextDirection::Backward) => Up,
+        (TextUnit::Line, TextDirection::Forward) => Down,
+        (TextUnit::Document, TextDirection::Backward) if !extend => {
+            return Some(MoveToNotebookEnd(NotebookEnd::Start));
+        }
+        (TextUnit::Document, TextDirection::Forward) if !extend => {
+            return Some(MoveToNotebookEnd(NotebookEnd::End));
+        }
+        _ => return None,
+    };
+    Some(if extend {
+        Extend(movement)
+    } else {
+        Move(movement)
+    })
 }

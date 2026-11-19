@@ -80,6 +80,21 @@ impl LibraryNames {
             .ok_or_else(|| format!("the library has no {name}"))
     }
 
+    /// The blocks from `first` through `last`, in notebook order.
+    pub fn blocks_from(&self, first: BlockName, last: BlockName) -> Result<Vec<BlockId>, String> {
+        let (first_block, last_block) = (self.block(first)?, self.block(last)?);
+        let in_order: Vec<BlockId> = self
+            .notes
+            .iter()
+            .flat_map(|(_, blocks)| blocks.iter().copied())
+            .collect();
+        let place = |block| in_order.iter().position(|named| *named == block);
+        match (place(first_block), place(last_block)) {
+            (Some(start), Some(end)) if start <= end => Ok(in_order[start..=end].to_vec()),
+            _ => Err(format!("{first} does not come before {last}")),
+        }
+    }
+
     pub fn name_of(&self, block: BlockId) -> Option<BlockName> {
         self.notes
             .iter()

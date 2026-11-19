@@ -3,10 +3,10 @@ use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch};
-use notebook_model::{Block, Kind, NoteBlock, NoteId, NotebookId};
+use notebook_model::{Block, Kind, NoteBlock, NoteId, NotebookId, Selection};
 use notebook_store::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteSummary,
-    RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NotePart, NoteRequest,
+    NoteSummary, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
 };
 
 /// Why the open library stopped reading.
@@ -57,6 +57,7 @@ enum AwaitedAnswer {
         blocks_after: u32,
     },
     Blocks(BlocksRequest),
+    LoadedNote(NoteRequest),
 }
 
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
@@ -126,11 +127,54 @@ impl OpenLibrary {
         );
     }
 
-    /// Drops `count` loaded blocks from one end of the loaded blocks.
-    pub fn unload(&mut self, direction: Direction, count: usize) {
-        let count = count.min(self.loaded_blocks.len());
+    /// Asks for the blocks of `part` of `note`, which take the place of the loaded blocks when they come. A read of
+    /// more at either end that is still awaited is then not taken in.
+    pub fn load_note(&mut self, note: NoteId, part: NotePart) {
+        self.awaited
+            .retain(|(_, awaited)| !matches!(awaited, AwaitedAnswer::Blocks(_)));
+        let request = NoteRequest { note, part };
+        self.send(
+            StorageRequest::ReadNote(request),
+            AwaitedAnswer::LoadedNote(request),
+        );
+    }
+
+    /// Drops up to `count` loaded blocks from one end of the loaded blocks, and says how many it dropped.
+    ///
+    /// It keeps every block between the selection anchor and the selection head of `selection` loaded, unless the
+    /// selection is a caret: it stops before the first block it meets that holds either end. Since the loaded blocks
+    /// are next to each other, the blocks between the two stay loaded too, and so do those between the selection and
+    /// the other end. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
+    /// caret to wherever the viewport goes.
+    pub fn unload(
+        &mut self,
+        direction: Direction,
+        count: usize,
+        selection: Option<Selection>,
+    ) -> usize {
+        let kept = selection.filter(|selection| !selection.is_caret());
+        let holds_an_end = |note_block: &NoteBlock| {
+            kept.is_some_and(|selection| {
+                note_block.block.id() == selection.anchor.block
+                    || note_block.block.id() == selection.head.block
+            })
+        };
+        let droppable = match direction {
+            Direction::Forward => self
+                .loaded_blocks
+                .iter()
+                .rev()
+                .take_while(|note_block| !holds_an_end(note_block))
+                .count(),
+            Direction::Backward => self
+                .loaded_blocks
+                .iter()
+                .take_while(|note_block| !holds_an_end(note_block))
+                .count(),
+        };
+        let count = count.min(droppable);
         if count == 0 {
-            return;
+            return 0;
         }
         match direction {
             Direction::Forward => {
@@ -143,6 +187,7 @@ impl OpenLibrary {
                 self.reaches_start = false;
             }
         }
+        count
     }
 
     /// Waits for the reply to every request sent, and takes each in.
@@ -272,6 +317,9 @@ impl OpenLibrary {
             (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(blocks)) => {
                 self.take_in_blocks(request, blocks);
             }
+            (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(blocks)) => {
+                self.take_in_loaded_note(request, blocks);
+            }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
         }
     }
@@ -321,6 +369,23 @@ impl OpenLibrary {
                 }
             }
         }
+    }
+
+    fn take_in_loaded_note(&mut self, request: NoteRequest, blocks: Vec<NoteBlock>) {
+        let notes = self
+            .notebook
+            .as_ref()
+            .map_or(&[][..], |notebook| &notebook.notes);
+        let is_first = notes.first().map(|first| first.id) == Some(request.note);
+        let is_last = notes.last().map(|last| last.id) == Some(request.note);
+        let (from_start, to_end) = match request.part {
+            NotePart::First(count) => (true, blocks.len() < whole(count)),
+            NotePart::Last(count) => (blocks.len() < whole(count), true),
+            NotePart::Whole => (true, true),
+        };
+        self.reaches_start = is_first && from_start;
+        self.reaches_end = is_last && to_end;
+        self.loaded_blocks = blocks;
     }
 }
 

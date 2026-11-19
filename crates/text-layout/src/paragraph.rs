@@ -7,6 +7,7 @@ use parley::PositionedLayoutItem;
 
 use crate::caret::{CaretStop, caret_stops_of_line};
 use crate::style::TextColours;
+use crate::words::word_boundaries_of_line;
 
 /// Everything outside a paragraph's text that changes where its lines break and how tall it is, apart from the
 /// fonts, which [`crate::Fonts`] holds.
@@ -56,6 +57,7 @@ pub struct ParagraphLayout {
     glyph_runs: Vec<GlyphRun>,
     decorations: Vec<Decoration>,
     pub(crate) caret_stops: Vec<Vec<CaretStop>>,
+    pub(crate) word_boundaries: Vec<usize>,
     pub(crate) words: Vec<Range<usize>>,
 }
 
@@ -74,6 +76,7 @@ impl ParagraphLayout {
             glyph_runs: Vec::new(),
             decorations: Vec::new(),
             caret_stops: Vec::new(),
+            word_boundaries: Vec::new(),
             words: Vec::new(),
         };
         for (line, index) in layout.lines().zip(0..) {
@@ -86,6 +89,9 @@ impl ParagraphLayout {
             });
             paragraph.width = paragraph.width.max(line.metrics().advance);
             paragraph.caret_stops.push(caret_stops_of_line(&line));
+            paragraph
+                .word_boundaries
+                .extend(word_boundaries_of_line(&line));
             for item in line.items() {
                 let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
                     continue;
@@ -158,12 +164,34 @@ impl ParagraphLayout {
     /// Adds the paragraph to a display list with its top left corner at `origin`: the highlights first, then the
     /// glyphs, then the underlines and strikethroughs over them.
     pub fn draw(&self, origin: Point, colours: TextColours, display_list: &mut DisplayList) {
+        self.draw_highlights(origin, colours, display_list);
+        self.draw_over_highlights(origin, colours, display_list);
+    }
+
+    /// Adds the paragraph's highlights alone to a display list, as [`ParagraphLayout::draw`] draws them first, so
+    /// that something can be drawn between them and the glyphs.
+    pub fn draw_highlights(
+        &self,
+        origin: Point,
+        colours: TextColours,
+        display_list: &mut DisplayList,
+    ) {
         for rect in self.decoration_rects(origin, true) {
             display_list.push(DisplayItem::FillRect {
                 rect,
                 colour: colours.highlight,
             });
         }
+    }
+
+    /// Adds what [`ParagraphLayout::draw`] draws over the highlights to a display list: the glyphs, then the
+    /// underlines and strikethroughs.
+    pub fn draw_over_highlights(
+        &self,
+        origin: Point,
+        colours: TextColours,
+        display_list: &mut DisplayList,
+    ) {
         for glyph_run in &self.glyph_runs {
             display_list.push(DisplayItem::GlyphRun(GlyphRun {
                 origin,

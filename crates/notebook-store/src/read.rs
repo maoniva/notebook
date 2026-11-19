@@ -5,9 +5,13 @@ use crate::environments::use_environment;
 use crate::error::StoreError;
 use crate::library_file::{in_read_transaction, in_write_transaction};
 use crate::requests::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock, NoteSummary,
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock, NotePart,
+    NoteRequest, NoteSummary,
 };
-use crate::rows::{id, id_value, integer, optional_integer, text, time, whole_number};
+use crate::rows::{
+    BLOCK_COLUMNS, block_from_row, id, id_value, integer, number_value, optional_integer, text,
+    time, whole_number,
+};
 use crate::walk::{WalkStart, walk, walk_start_from_row};
 
 /// The read at launch, in one transaction. `None` when the library holds no notebook.
@@ -57,6 +61,50 @@ pub fn read_blocks(
         let limit = whole_count(request.count);
         let mut blocks = walk(database, &start, request.direction, limit)?;
         if request.direction == Direction::Backward {
+            blocks.reverse();
+        }
+        Ok(blocks)
+    })
+}
+
+/// Blocks of one note, in notebook order, in one transaction.
+pub fn read_note(
+    database: &mut impl Database,
+    request: &NoteRequest,
+) -> Result<Vec<NoteBlock>, StoreError> {
+    in_read_transaction(database, |database| {
+        let rows = database.run(
+            "SELECT note_row FROM notes WHERE id = :note_id",
+            &[(":note_id", id_value(request.note.id()))],
+        )?;
+        let note_row = integer(rows.first().ok_or(StoreError::UnknownNote)?, 0)?;
+        let (order, limit) = match request.part {
+            NotePart::First(count) => ("ASC", Some(count)),
+            NotePart::Last(count) => ("DESC", Some(count)),
+            NotePart::Whole => ("ASC", None),
+        };
+        let mut values = vec![(":note_row", Value::Integer(note_row))];
+        let limit_clause = limit.map_or("", |count| {
+            values.push((":count", number_value(count)));
+            "LIMIT :count"
+        });
+        let rows = database.run(
+            &format!(
+                "SELECT {BLOCK_COLUMNS} FROM blocks WHERE note_row = :note_row \
+                 ORDER BY order_key {order} {limit_clause}"
+            ),
+            &values,
+        )?;
+        let mut blocks = rows
+            .iter()
+            .map(|row| {
+                Ok(NoteBlock {
+                    note: request.note,
+                    block: block_from_row(row, 0)?,
+                })
+            })
+            .collect::<Result<Vec<_>, StoreError>>()?;
+        if matches!(request.part, NotePart::Last(_)) {
             blocks.reverse();
         }
         Ok(blocks)

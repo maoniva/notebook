@@ -31,6 +31,16 @@ impl NotebookApp {
 
     fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
+        match action {
+            Action::Move(_) | Action::Extend(_) | Action::SplitBlock | Action::Delete(_) => {
+                self.move_selection_for(action, time)
+            }
+            Action::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, time),
+            Action::SelectAll => self.select_note(time),
+        }
+    }
+
+    fn move_selection_for(&mut self, action: Action, time: HostTime) -> EventOutcome {
         let Some(selection) = self.selection else {
             return EventOutcome::Ignored;
         };
@@ -38,7 +48,12 @@ impl NotebookApp {
         let edited = match action {
             Action::SplitBlock => self.type_pieces(&[TypedPiece::LineBreak]),
             Action::Delete(movement) => self.delete_towards(movement),
-            Action::Move(_) | Action::Extend(_) => return self.move_selection_by(action, time),
+            Action::Move(_)
+            | Action::Extend(_)
+            | Action::MoveToNotebookEnd(_)
+            | Action::SelectAll => {
+                return self.move_selection_by(action, time);
+            }
         };
         if !edited {
             return EventOutcome::Ignored;

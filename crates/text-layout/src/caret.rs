@@ -20,14 +20,31 @@ pub struct CaretStop {
     pub x: f32,
 }
 
-pub fn caret_stops_of_line(line: &parley::Line<'_, Highlighted>) -> Vec<CaretStop> {
-    let mut stops = Vec::new();
+/// Each shaped run of `line` once, with where it starts across the line.
+///
+/// Formats that change only how text is drawn split a shaped run into several glyph runs, and each glyph run hands
+/// back the whole shaped run, so a run is taken from the first of its glyph runs alone.
+pub fn shaped_runs_of_line<'a>(
+    line: &parley::Line<'a, Highlighted>,
+) -> Vec<(parley::Run<'a, Highlighted>, f32)> {
+    let mut runs: Vec<(parley::Run<'a, Highlighted>, f32)> = Vec::new();
     for item in line.items() {
         let parley::PositionedLayoutItem::GlyphRun(glyph_run) = item else {
             continue;
         };
-        let mut x = glyph_run.offset();
-        for cluster in glyph_run.run().visual_clusters() {
+        let run = *glyph_run.run();
+        if runs.iter().all(|(seen, _)| seen.index() != run.index()) {
+            runs.push((run, glyph_run.offset()));
+        }
+    }
+    runs
+}
+
+pub fn caret_stops_of_line(line: &parley::Line<'_, Highlighted>) -> Vec<CaretStop> {
+    let mut stops = Vec::new();
+    for (run, run_left) in shaped_runs_of_line(line) {
+        let mut x = run_left;
+        for cluster in run.visual_clusters() {
             let range = cluster.text_range();
             push_stop(&mut stops, range.start, x);
             x += cluster.advance();
@@ -87,13 +104,17 @@ impl ParagraphLayout {
     /// end of such a line hits the place before its last character.
     #[must_use]
     pub fn text_offset_at(&self, point: Point) -> usize {
-        let line_index = self
-            .lines()
-            .iter()
-            .rposition(|line| line_top_as_f32(line.top) <= point.y)
-            .unwrap_or(0);
+        let line_index = line_index_at(self, point.y);
         self.text_offset_on_line(line_index, point.x)
     }
+}
+
+pub fn line_index_at(paragraph: &ParagraphLayout, y: f32) -> usize {
+    paragraph
+        .lines()
+        .iter()
+        .rposition(|line| line_top_as_f32(line.top) <= y)
+        .unwrap_or(0)
 }
 
 fn line_top_as_f32(top: u32) -> f32 {

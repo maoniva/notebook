@@ -11,21 +11,27 @@
 //!
 //! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
-//! [`CaretBlink`] says when the caret is shown as it blinks.
+//! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
+//! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
+//! viewport.
 
 mod actions;
 mod caret_blink;
 mod caret_movement;
+mod click_counting;
+mod drag_scrolling;
 mod input_text;
 mod typing;
 mod viewport_scrolling;
 
 pub use actions::{
-    ACTIONS, Action, ActionRow, CaretMovement, KeyChord, action_for_key, action_for_text_command,
-    action_named,
+    ACTIONS, Action, ActionRow, CaretMovement, ChordKey, KeyChord, NotebookEnd, action_for_key,
+    action_for_text_command, action_named,
 };
 pub use caret_blink::CaretBlink;
 pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
+pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
+pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, DragScrolling};
 pub use input_text::InputText;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 

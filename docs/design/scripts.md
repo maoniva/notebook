@@ -83,11 +83,13 @@ A step the app panics on is reported the same way, with the panic's message.
 | `fingers move <n> pixels up` or `down` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
 | `fingers up` | The fingers lift from the trackpad: a `FingerEnd` with no movement |
 | `move scroller to <offset> dragging` | The scroller the host owns moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scroller has one. |
+| `move scroller by <distance> dragging` | The scroller the host owns moves on by `distance` from where it is, as a platform scroller's motion carries on from where the app's last `SetScroller` put it; the motion words are as in `move scroller to`. The test host plays the platform's scroller: it takes each `SetScroller` and each move. |
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
 | `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
 | `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
+| `shift click at <x> <y>` | The same with Shift held down |
 | `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. |
 | `type "<text>"` | Each character of the text is typed with a key of its own, pressed and released with its text: the app ignores the key, so the host types its text over the selection through the text input document. `expect handled` and `expect ignored` look at the last press. |
 | `input method commits "<text>"` | An input method commits the text over the composing text if there is any and the selection otherwise, through the text input document; the text may hold line breaks, written `\n` |
@@ -109,12 +111,15 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
 | `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
+| `expect blocks loaded from note <n> block <n> to note <n> block <n>` | Every block of the library from the first named through the second, in notebook order, is loaded; with `and no others` after it, no other block is loaded either |
 | `expect caret drawn at <x> <y>` | The last frame drew the caret with its top left corner at that point of the app area |
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
 | `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, and the text in quotes. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
+| `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |
+| `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
 ## On the script driver
@@ -127,8 +132,9 @@ Every step means what it means on the test host, with these differences:
 - `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
   them, and `type` gives it each character's key going down with its text and then up.
 - `input method commits` gives the host an input method's commit, which it applies through the text input document.
-- `move pointer to`, `press at`, `release at` and `click at` give the host the pointer's place in device pixels and
-  the primary button going down or up there; `window gains focus` and `window loses focus` give it the focus.
+- `move pointer to`, `press at`, `release at`, `click at` and `shift click at` give the host the modifier keys held,
+  the pointer's place in device pixels and the primary button going down or up there; `window gains focus` and
+  `window loses focus` give it the focus.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.
 - `app area` asks the platform for a window of that size.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1.

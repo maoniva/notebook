@@ -1,7 +1,7 @@
 use notebook_model::{Selection, TextPosition};
 
 use super::ScriptRun;
-use crate::script::steps::PositionName;
+use crate::script::steps::{BlockName, PositionName};
 
 impl ScriptRun {
     pub(super) fn check_caret(&self, position: PositionName) -> Result<(), String> {
@@ -28,6 +28,28 @@ impl ScriptRun {
             return Ok(());
         }
         Err(format!("expected {expected}, but {}", self.said(selection)))
+    }
+
+    pub(super) fn check_blocks_loaded(
+        &self,
+        first: BlockName,
+        last: BlockName,
+    ) -> Result<(), String> {
+        let loaded = self.host.app().loaded_blocks();
+        let missing = self
+            .names
+            .blocks_from(first, last)?
+            .into_iter()
+            .find(|block| !loaded.contains(block));
+        missing.map_or(Ok(()), |block| {
+            let name = self
+                .names
+                .name_of(block)
+                .map_or_else(|| "a block".to_owned(), |name| name.to_string());
+            Err(format!(
+                "expected every block from {first} to {last} loaded, but {name} is not"
+            ))
+        })
     }
 
     fn is_at(&self, position: TextPosition, named: PositionName) -> Result<bool, String> {

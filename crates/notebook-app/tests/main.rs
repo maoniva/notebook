@@ -5,5 +5,6 @@
 
 mod library_file;
 mod loading;
+mod selection;
 mod support;
 mod text_input;

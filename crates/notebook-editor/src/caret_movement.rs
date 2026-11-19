@@ -34,7 +34,7 @@ pub struct SelectionMove {
 /// last block it stops at that block's start or end. A move that does not extend the selection makes it a caret:
 /// left and right put the caret at the selection's start or end without moving further, and the other moves go
 /// from its start when they go towards the start and from its end otherwise. Gives `None` when the selection head's
-/// block is not among `blocks`, or when `action` is not a move.
+/// block is not among `blocks`, or when the action moves no caret over the loaded blocks.
 #[must_use]
 pub fn move_selection(
     blocks: &[CaretBlock<'_>],
@@ -45,7 +45,12 @@ pub fn move_selection(
     let (movement, extend) = match action {
         Action::Move(movement) => (movement, false),
         Action::Extend(movement) => (movement, true),
-        Action::SplitBlock | Action::Delete(_) => return None,
+        Action::MoveToNotebookEnd(_)
+        | Action::SelectAll
+        | Action::SplitBlock
+        | Action::Delete(_) => {
+            return None;
+        }
     };
     let caret_blocks = CaretBlocks(blocks);
     let from = if extend || selection.is_caret() {

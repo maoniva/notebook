@@ -21,6 +21,8 @@ pub enum StoreError {
     NotOpen,
     /// A request named a block that is not in the library.
     UnknownBlock,
+    /// A request named a note that is not in the library.
+    UnknownNote,
 }
 
 impl fmt::Display for StoreError {
@@ -35,6 +37,7 @@ impl fmt::Display for StoreError {
             Self::BadRow(reason) => write!(f, "a row of the library file cannot be read: {reason}"),
             Self::NotOpen => f.write_str("no library file is open"),
             Self::UnknownBlock => f.write_str("the block is not in the library"),
+            Self::UnknownNote => f.write_str("the note is not in the library"),
         }
     }
 }

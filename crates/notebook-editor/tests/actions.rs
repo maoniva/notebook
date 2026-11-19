@@ -2,7 +2,9 @@ use host_contract::{
     Key, KeyConventions, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, TextCommand,
     TextDirection, TextUnit,
 };
-use notebook_editor::{ACTIONS, Action, CaretMovement, action_for_key, action_for_text_command};
+use notebook_editor::{
+    ACTIONS, Action, CaretMovement, NotebookEnd, action_for_key, action_for_text_command,
+};
 
 fn keys_written(conventions: KeyConventions) -> Vec<(&'static str, Vec<String>)> {
     ACTIONS
@@ -46,6 +48,9 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("extend selection down", &["Shift+ArrowDown"]),
             ("extend selection to line start", &["Shift+Home"]),
             ("extend selection to line end", &["Shift+End"]),
+            ("move to notebook start", &["Control+Home"]),
+            ("move to notebook end", &["Control+End"]),
+            ("select all", &["Control+A"]),
             ("split block", &["Enter"]),
             ("delete backward", &["Backspace"]),
             ("delete forward", &["Delete"]),
@@ -82,6 +87,15 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
                 "extend selection to line end",
                 &["Shift+Command+ArrowRight"]
             ),
+            (
+                "move to notebook start",
+                &["Command+ArrowUp", "Command+Home"]
+            ),
+            (
+                "move to notebook end",
+                &["Command+ArrowDown", "Command+End"]
+            ),
+            ("select all", &["Command+A"]),
             ("split block", &["Enter"]),
             ("delete backward", &["Backspace"]),
             ("delete forward", &["Delete"]),
@@ -155,6 +169,32 @@ fn control_with_alt_away_from_macos_runs_no_move_since_it_may_be_alt_gr() {
 }
 
 #[test]
+fn a_letter_names_its_action_in_either_case_and_only_with_its_modifier_keys() {
+    let letter = |text: &str, held: &[ModifierKey]| KeyEvent {
+        key: Key::Character(text.to_owned()),
+        ..pressed(NamedKey::Enter, held)
+    };
+    assert_eq!(
+        [
+            action_for_key(
+                &letter("a", &[ModifierKey::Control]),
+                KeyConventions::ControlKey
+            ),
+            action_for_key(
+                &letter("A", &[ModifierKey::Command]),
+                KeyConventions::CommandKey
+            ),
+            action_for_key(&letter("a", &[]), KeyConventions::ControlKey),
+            action_for_key(
+                &letter("ab", &[ModifierKey::Control]),
+                KeyConventions::ControlKey
+            ),
+        ],
+        [Some(Action::SelectAll), Some(Action::SelectAll), None, None]
+    );
+}
+
+#[test]
 fn a_released_key_names_no_action() {
     let released = KeyEvent {
         state: KeyState::Released,
@@ -177,7 +217,10 @@ fn a_move_from_the_platform_names_the_same_actions() {
             action_for_text_command(command(Forward, TextUnit::Word, true)),
             action_for_text_command(command(Backward, TextUnit::Line, false)),
             action_for_text_command(command(Forward, TextUnit::Line, true)),
+            action_for_text_command(command(Backward, TextUnit::Document, false)),
             action_for_text_command(command(Forward, TextUnit::Document, false)),
+            action_for_text_command(command(Forward, TextUnit::Document, true)),
+            action_for_text_command(TextCommand::SelectAll),
             action_for_text_command(TextCommand::Copy),
         ],
         [
@@ -185,7 +228,10 @@ fn a_move_from_the_platform_names_the_same_actions() {
             Some(Action::Extend(CaretMovement::WordRight)),
             Some(Action::Move(CaretMovement::Up)),
             Some(Action::Extend(CaretMovement::Down)),
+            Some(Action::MoveToNotebookEnd(NotebookEnd::Start)),
+            Some(Action::MoveToNotebookEnd(NotebookEnd::End)),
             None,
+            Some(Action::SelectAll),
             None,
         ]
     );

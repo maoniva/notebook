@@ -14,6 +14,8 @@ pub struct Theme {
     pub highlight: Colour,
     /// The note separators and section breaks.
     pub separator: Colour,
+    /// The fill behind selected text.
+    pub selection: Colour,
 }
 
 impl Theme {
@@ -24,6 +26,7 @@ impl Theme {
         checked_ink: Colour::opaque(150, 146, 136),
         highlight: Colour::opaque(255, 236, 153),
         separator: Colour::opaque(226, 223, 216),
+        selection: Colour::opaque(199, 220, 250),
     };
 
     /// Light ink on dark paper.
@@ -33,6 +36,7 @@ impl Theme {
         checked_ink: Colour::opaque(128, 125, 118),
         highlight: Colour::opaque(94, 80, 24),
         separator: Colour::opaque(60, 58, 54),
+        selection: Colour::opaque(42, 70, 110),
     };
 
     pub(crate) const fn text_colours(self, checked: bool) -> TextColours {

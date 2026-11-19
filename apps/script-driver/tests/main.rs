@@ -28,7 +28,7 @@ fn run_driver(arguments: &[&Path]) -> Output {
 #[test]
 fn a_script_for_another_host_is_not_run_and_says_so() {
     let output_folder = new_output_folder("another-host");
-    let script = Path::new(SCRIPTS_FOLDER).join("scroll-small-library-on-ios.script");
+    let script = Path::new(SCRIPTS_FOLDER).join("caret-drawn-by-ios.script");
 
     let output = run_driver(&[&script, &output_folder]);
 

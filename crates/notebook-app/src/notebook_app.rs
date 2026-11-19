@@ -7,7 +7,7 @@ use host_contract::{
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
 };
 use notebook_drawing::{BlockLayout, draw_caret, draw_paper, draw_viewport};
-use notebook_editor::{CaretBlink, ViewportScrolling};
+use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
@@ -15,20 +15,23 @@ use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::block_layouts::lay_out_loaded_blocks;
-use crate::environment::{body_line_height, picture, text_layout_environment};
+use crate::environment::{body_line_height, text_layout_environment};
 use crate::new_ids::NewIds;
 use crate::settings::{SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT};
 use crate::wakes::Wakes;
 
 mod caret;
 mod editing;
+mod far_places;
 mod keys;
 mod pointer;
 mod scroller;
+mod selecting;
 mod text_input;
 mod view;
 
 use scroller::KnownScroller;
+use selecting::PointerSelecting;
 use text_input::InputStretch;
 
 /// Notebook, as an app any host can run.
@@ -37,14 +40,18 @@ use text_input::InputStretch;
 /// seed, since it reads no clock and makes no random numbers of its own: a block an edit makes takes its id from the
 /// launch time plus the host's time since it started, and from numbers made from the seed. It reads at launch once the host has started and reported the app area's
 /// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
-/// It waits for the replies to the reads it has sent, but never sends a read just to wait for it, at three
-/// moments: when it draws a frame, when it handles a scroll, and when the app area changes size.
+/// It waits for the replies to its reads when it draws a frame, handles a scroll or the app area changes size, and
+/// right after sending one only when a key needs blocks that are not loaded.
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
 /// the mouse moves it, and so do the keys and text commands that name the actions that move the caret or extend the
-/// selection, after which the viewport moves as little as it must to show the selection head. It draws the caret
-/// unless the host does, blinking while the window has the keyboard's focus.
+/// selection, after which the viewport moves as little as it must to show the selection head. The keys for the
+/// start and the end of the notebook load the blocks there in place of those loaded and jump the viewport to them,
+/// and Select All loads the note the caret is in and selects all of it. Dragging selects, a double or triple click
+/// selects a word or a block, Shift with a press extends the selection, and dragging past the viewport scrolls
+/// toward the pointer. It draws the caret unless the host does, blinking while the window has the keyboard's focus,
+/// and the selection unless the host does.
 ///
 /// Once the caret is placed it starts text input, and is its own text input document: the platform's typing replaces
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
@@ -66,8 +73,11 @@ pub struct NotebookApp {
     drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
     selection: Option<Selection>,
+    pointer_selecting: Option<PointerSelecting>,
+    click_counting: ClickCounting,
     caret_goal: Option<f32>,
     scroller_move_reason: Option<ScrollReason>,
+    drawn_bounce: i32,
     caret_blink: CaretBlink,
     drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
@@ -107,8 +117,11 @@ impl NotebookApp {
             drawn_scrolled_distance: 0,
             scroller: None,
             selection: None,
+            pointer_selecting: None,
+            click_counting: ClickCounting::default(),
             caret_goal: None,
             scroller_move_reason: None,
+            drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),
             drawn_caret: None,
             pointer_shape: None,
@@ -306,17 +319,20 @@ impl NotebookApp {
             .rev()
             .take_while(|block| block.block_top >= keep_to)
             .count();
-        let far_blocks: Vec<BlockId> = placed[..far_above]
-            .iter()
-            .chain(&placed[placed.len() - far_below..])
-            .map(|block| block.block)
-            .collect();
-        if far_blocks.is_empty() {
+        if far_above + far_below == 0 {
             return;
         }
-        self.library.unload(Direction::Backward, far_above);
-        self.library.unload(Direction::Forward, far_below);
-        for block in far_blocks {
+        let blocks: Vec<BlockId> = placed.iter().map(|block| block.block).collect();
+        let dropped_above = self
+            .library
+            .unload(Direction::Backward, far_above, self.selection);
+        let dropped_below = self
+            .library
+            .unload(Direction::Forward, far_below, self.selection);
+        let far_blocks = blocks[..dropped_above]
+            .iter()
+            .chain(&blocks[blocks.len() - dropped_below..]);
+        for &block in far_blocks {
             self.layouts.remove(&block);
         }
         self.bring_view_up_to_date();
@@ -375,17 +391,21 @@ impl App for NotebookApp {
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.follow_momentum(request.time);
+        self.scroll_while_selecting(request.time);
         self.load_around_viewport();
+        let _ = self.follow_pointer_with_selection_head();
+        self.keep_scrolling_while_selecting();
         self.tell_scroller();
         let state = self
             .host_state
             .expect("a host draws a frame only after it has started the app");
-        let picture = picture(state);
+        let picture = self.bounced_picture(state);
+        self.drawn_bounce = picture.bounce;
         let (mut display_list, drawn_blocks) = self.view.as_ref().map_or_else(
             || (draw_paper(picture), Vec::new()),
             |view| {
                 (
-                    draw_viewport(view, &self.layouts, picture),
+                    draw_viewport(view, &self.layouts, picture, self.drawn_selection()),
                     view.blocks_in_viewport(),
                 )
             },
