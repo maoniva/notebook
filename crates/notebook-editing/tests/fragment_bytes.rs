@@ -93,8 +93,8 @@ fn bytes_that_hold_no_fragment_are_refused() {
 }
 
 #[test]
-fn a_fragment_s_plain_text_is_its_blocks_texts_a_line_each() {
-    assert_eq!(fragment_plain_text(&two_blocks()), "Plan\né");
+fn a_fragment_s_plain_text_is_a_line_for_each_block_with_its_indent_and_head() {
+    assert_eq!(fragment_plain_text(&two_blocks()), "Plan\n\t[x] é");
 }
 
 const KINDS: [Kind; 7] = [

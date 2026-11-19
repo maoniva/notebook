@@ -89,7 +89,9 @@ pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTrace
     if let Some(display_link) = &display_link {
         // SAFETY: the main run loop and the common modes are what a display link of the main thread is added to,
         // so that it fires while the scroll bar is tracked too.
-        unsafe { display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
+        unsafe {
+            display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes);
+        }
     }
     let commit_observers = [
         (
@@ -198,7 +200,8 @@ fn with_tracing(note: impl FnOnce(&mut Tracing)) {
     });
 }
 
-type LoopCallout = unsafe extern "C-unwind" fn(*mut CFRunLoopObserver, CFRunLoopActivity, *mut c_void);
+type LoopCallout =
+    unsafe extern "C-unwind" fn(*mut CFRunLoopObserver, CFRunLoopActivity, *mut c_void);
 
 fn add_loop_observer(
     activities: usize,
@@ -221,7 +224,9 @@ unsafe extern "C-unwind" fn sources_starting(
     _info: *mut c_void,
 ) {
     with_tracing(|tracing| {
-        tracing.turn_started_s.get_or_insert_with(|| CACurrentMediaTime());
+        tracing
+            .turn_started_s
+            .get_or_insert_with(|| CACurrentMediaTime());
     });
 }
 
@@ -295,14 +300,17 @@ impl Tracing {
     fn note_commit(&mut self) {
         let turn_started_s = self.turn_started_s.take();
         let scroller_offset = self.scroll_view.contentView().bounds().origin.y;
-        let moved = self.committed_scroller_offset.replace(scroller_offset) != Some(scroller_offset);
+        let moved =
+            self.committed_scroller_offset.replace(scroller_offset) != Some(scroller_offset);
         if !moved && !std::mem::take(&mut self.drawn_since_commit) {
             return;
         }
         self.drawn_since_commit = false;
         let now_s = CACurrentMediaTime();
         let at_ms = self.ms_at(now_s);
-        let took_ms = turn_started_s.map_or(0.0, |started_s| (now_s - started_s) * MILLISECONDS_IN_A_SECOND);
+        let took_ms = turn_started_s.map_or(0.0, |started_s| {
+            (now_s - started_s) * MILLISECONDS_IN_A_SECOND
+        });
         let knob_fraction = self
             .scroll_view
             .verticalScroller()
@@ -477,11 +485,16 @@ fn track_point(scroller: &NSScroller, track_fraction: f64) -> NSPoint {
 
 fn post_mouse(window: &NSWindow, kind: NSEventType, location: NSPoint) {
     if let Some(event) = mouse_event(window, kind, location) {
-        NSApplication::sharedApplication(MainThreadMarker::from(window)).postEvent_atStart(&event, false);
+        NSApplication::sharedApplication(MainThreadMarker::from(window))
+            .postEvent_atStart(&event, false);
     }
 }
 
-fn mouse_event(window: &NSWindow, kind: NSEventType, location: NSPoint) -> Option<Retained<NSEvent>> {
+fn mouse_event(
+    window: &NSWindow,
+    kind: NSEventType,
+    location: NSPoint,
+) -> Option<Retained<NSEvent>> {
     NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
         kind,
         location,

@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{App, HostAbilities, KeyConventions, PointerKind, Scrolling};
+use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
@@ -40,6 +40,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     handles_selection_gestures: false,
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
+    haptics: Haptics::NotPlayed,
 };
 
 /// How [`run`] opens its window.
@@ -160,8 +161,7 @@ pub fn trace_native_scrolling(
             size,
             text_size,
         };
-        native_reference::run(text, &window, trace)
-            .map_err(ScrollTraceError::Unwritten)
+        native_reference::run(text, &window, trace).map_err(ScrollTraceError::Unwritten)
     }
     #[cfg(not(target_os = "macos"))]
     {

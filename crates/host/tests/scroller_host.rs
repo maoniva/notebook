@@ -272,7 +272,9 @@ fn every_service_request_is_answered_unavailable_when_the_layout_pass_ends() {
     let mut host = asking(|kind| match kind {
         HostEventKind::Started(_) => vec![HostRequest::Service {
             id: RequestId(7),
-            service: ServiceRequest::ReadClipboard,
+            service: ServiceRequest::ReadClipboard {
+                formats: Vec::new(),
+            },
         }],
         _ => Vec::new(),
     });
@@ -338,17 +340,15 @@ fn a_driven_host_leaves_service_requests_to_its_driver() {
     let mut host = driven_asking(|kind| match kind {
         HostEventKind::Started(_) => vec![HostRequest::Service {
             id: RequestId(7),
-            service: ServiceRequest::ReadClipboard,
+            service: ServiceRequest::ReadClipboard {
+                formats: vec!["text/plain".to_owned()],
+            },
         }],
         _ => Vec::new(),
     });
 
     host.end_layout_pass(LATER);
-    let outcome = host.answer_service(
-        RequestId(7),
-        ServiceResult::ClipboardWritten,
-        LATER,
-    );
+    let outcome = host.answer_service(RequestId(7), ServiceResult::ClipboardWritten, LATER);
 
     assert_eq!(outcome, host_contract::EventOutcome::Handled);
     assert_eq!(

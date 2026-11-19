@@ -114,7 +114,11 @@ pub struct UnreadableTraceLine {
 
 impl std::fmt::Display for UnreadableTraceLine {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "line {} of the scroll trace cannot be read: {}", self.line, self.text)
+        write!(
+            f,
+            "line {} of the scroll trace cannot be read: {}",
+            self.line, self.text
+        )
     }
 }
 
@@ -250,12 +254,14 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
             visible_height,
         },
         ("frame-drawn", &[_, took_ms]) => ScrollTraceEntry::FrameDrawn { at_ms, took_ms },
-        ("committed", &[_, scroller_offset, knob_fraction, took_ms]) => ScrollTraceEntry::Committed {
-            at_ms,
-            scroller_offset,
-            knob_fraction,
-            took_ms,
-        },
+        ("committed", &[_, scroller_offset, knob_fraction, took_ms]) => {
+            ScrollTraceEntry::Committed {
+                at_ms,
+                scroller_offset,
+                knob_fraction,
+                took_ms,
+            }
+        }
         _ => return None,
     })
 }
@@ -276,14 +282,21 @@ fn labelled_numbers(words: &[&str], labels: &[&str]) -> Option<Vec<f64>> {
 
 fn scroll_event_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
     match *words {
-        [_, at_ms, "gesture", gesture, "momentum", momentum, "delta", delta_y] => {
-            Some(ScrollTraceEntry::ScrollEvent {
-                at_ms: at_ms.parse().ok()?,
-                gesture: phase_of_word(gesture)?,
-                momentum: phase_of_word(momentum)?,
-                delta_y: delta_y.parse().ok()?,
-            })
-        }
+        [
+            _,
+            at_ms,
+            "gesture",
+            gesture,
+            "momentum",
+            momentum,
+            "delta",
+            delta_y,
+        ] => Some(ScrollTraceEntry::ScrollEvent {
+            at_ms: at_ms.parse().ok()?,
+            gesture: phase_of_word(gesture)?,
+            momentum: phase_of_word(momentum)?,
+            delta_y: delta_y.parse().ok()?,
+        }),
         _ => None,
     }
 }

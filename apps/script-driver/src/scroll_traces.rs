@@ -47,16 +47,7 @@ pub fn trace(scroll: &str, traced: &Traced<'_>, trace_file: &Path) -> ExitCode {
     };
     let traced_result = match *traced {
         Traced::App(library_file) => trace_app(library_file, options),
-        Traced::Native(recipe_name) => match Recipe::named(recipe_name) {
-            Some(recipe) => trace_native_scrolling(
-                &recipe.plain_text(),
-                &window_options("Notebook Rust, native reference"),
-                BODY_TEXT_SIZE,
-                options,
-            )
-            .map_err(|error| error.to_string()),
-            None => Err(format!("no generated library is called {recipe_name}")),
-        },
+        Traced::Native(recipe_name) => trace_native(recipe_name, options),
     };
     match traced_result {
         Ok(()) => {
@@ -92,6 +83,18 @@ fn read_trace(path: &Path) -> Result<ScrollTrace, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
     ScrollTrace::from_text(&text).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), String> {
+    let recipe = Recipe::named(recipe_name)
+        .ok_or_else(|| format!("no generated library is called {recipe_name}"))?;
+    trace_native_scrolling(
+        &recipe.plain_text(),
+        &window_options("Notebook Rust, native reference"),
+        BODY_TEXT_SIZE,
+        options,
+    )
+    .map_err(|error| error.to_string())
 }
 
 fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), String> {

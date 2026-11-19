@@ -397,7 +397,11 @@ impl fmt::Display for ScrollTraceSummary {
             self.extent_changes
         )?;
         if let Some(lag) = self.knob_lag {
-            write!(f, "; the knob up to {:.1} % of the track from the pointer", lag * 100.0)?;
+            write!(
+                f,
+                "; the knob up to {:.1} % of the track from the pointer",
+                lag * 100.0
+            )?;
         }
         if let Some(slowest) = self.slowest_frame_ms {
             write!(f, "; the slowest frame drawn took {slowest:.1} ms")?;

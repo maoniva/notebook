@@ -1,0 +1,312 @@
+use std::fmt;
+
+use geometry::{Insets, Point, Rect, Size};
+use host_contract::PointerKind;
+use notebook_model::{BlockId, Selection, TextPosition};
+
+const GAP: f32 = 8.0;
+const EDGE: f32 = 12.0;
+const HANDLE_ROOM: f32 = 24.0;
+const SYSTEM_MENU_ROOM: f32 = 66.0;
+const SYSTEM_MENU_ABOVE: f32 = 68.0;
+
+/// The part of the app area the toolbar may use: its size, the parts the platform covers and the on-screen
+/// keyboard.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ToolbarRoom {
+    /// The size of the app area.
+    pub area: Size,
+    /// How far in from each edge the platform covers the app area.
+    pub covered: Insets,
+    /// The part an on-screen keyboard covers, if one shows.
+    pub keyboard: Option<Rect>,
+}
+
+/// The selection the toolbar floats beside, with what the placement needs to know of the notebook view.
+#[derive(Clone, Copy)]
+pub struct SelectionOnScreen<'a> {
+    /// The selection.
+    pub selection: Selection,
+    /// The rectangle around the selection's text, in the app area.
+    pub rect: Rect,
+    /// Where a laid out block's top is, in the app area, or `None` for a block that is not laid out.
+    pub block_top: &'a dyn Fn(BlockId) -> Option<f32>,
+    /// Whether the first text position comes before the second in notebook order.
+    pub comes_before: &'a dyn Fn(TextPosition, TextPosition) -> bool,
+}
+
+impl fmt::Debug for SelectionOnScreen<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SelectionOnScreen")
+            .field("selection", &self.selection)
+            .field("rect", &self.rect)
+            .finish_non_exhaustive()
+    }
+}
+
+/// What the toolbar is placed from.
+#[derive(Clone, Copy, Debug)]
+pub struct PlacementInput<'a> {
+    pointer: PointerKind,
+    selection: SelectionOnScreen<'a>,
+    room: ToolbarRoom,
+    toolbar: Size,
+}
+
+/// What the toolbar is placed from: the pointer the interface is sized for, the selection, the room it has and
+/// its own size.
+#[must_use]
+pub const fn placement_input(
+    pointer: PointerKind,
+    selection: SelectionOnScreen<'_>,
+    room: ToolbarRoom,
+    toolbar: Size,
+) -> PlacementInput<'_> {
+    PlacementInput {
+        pointer,
+        selection,
+        room,
+        toolbar,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Side {
+    Above,
+    Below,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Spot {
+    top: f32,
+    side: Side,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct KeptPlace {
+    selection: Selection,
+    area_width: f32,
+    centre: f32,
+    side: Side,
+    block: BlockId,
+    below_block_top: f32,
+}
+
+/// Where the toolbar floats, kept from one frame to the next so that it stays still while the person formats.
+///
+/// The toolbar keeps the place it was first placed: while the selection stays the same, keeps its selection
+/// anchor, overlaps the one before or grows from the caret it was, the toolbar keeps its centre, its side and its
+/// distance from the top of the block it was placed by. So a format, a kind or an indent that reflows the block
+/// leaves it where it is, and a move of the viewport the app makes carries it with its block. It moves only when
+/// its place no longer fits the room, or the selection would cover it, and is placed afresh for a selection
+/// elsewhere, a narrower or wider app area, or a block that is no longer laid out.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ToolbarPlacement {
+    kept: Option<KeptPlace>,
+}
+
+impl ToolbarPlacement {
+    /// Places the toolbar for `input`, and gives its top left corner, at whole pixels, or `None` when it does not fit inside the
+    /// room, outside the covered parts and off the keyboard.
+    ///
+    /// With a mouse it floats 8 pixels above the selection when that fits, and below it otherwise. With a finger
+    /// it floats below the selection handles, leaving room for the platform's edit menu beside a selection that
+    /// holds characters, and above the selection when the room below is covered.
+    pub fn place(&mut self, input: &PlacementInput<'_>) -> Option<Point> {
+        let room = Room::of(input);
+        let rect = input.selection.rect;
+        if input.pointer == PointerKind::Finger
+            && (rect.origin.y + rect.size.height < room.top || rect.origin.y > room.floor)
+        {
+            self.kept = None;
+            return None;
+        }
+        let kept = self.kept_place(input);
+        let centre = kept.map_or(rect.origin.x + rect.size.width / 2.0, |(kept, _)| {
+            kept.centre
+        });
+        let left = room.clamp_left(centre - input.toolbar.width / 2.0).floor();
+        let side = kept.map(|(kept, _)| kept.side);
+        let spot = kept
+            .map(|(kept, block_top)| {
+                room.clear_of_text(Spot {
+                    top: block_top + kept.below_block_top,
+                    side: kept.side,
+                })
+            })
+            .filter(|spot| room.fits(*spot))
+            .unwrap_or_else(|| match input.pointer {
+                PointerKind::Finger => room.for_finger(side),
+                PointerKind::Mouse | PointerKind::Pen => room.for_mouse(side),
+            });
+        let reference = kept.map_or_else(
+            || {
+                let block = input.selection.selection.anchor.block;
+                (input.selection.block_top)(block).map(|top| (block, top))
+            },
+            |(kept, block_top)| Some((kept.block, block_top)),
+        );
+        self.kept = reference.map(|(block, block_top)| KeptPlace {
+            selection: input.selection.selection,
+            area_width: input.room.area.width,
+            centre,
+            side: spot.side,
+            block,
+            below_block_top: spot.top - block_top,
+        });
+        room.fits(spot)
+            .then_some(Point::new(left, spot.top.floor()))
+    }
+
+    /// Lets go of where the toolbar was, so that it is placed afresh when it shows again.
+    pub const fn forget(&mut self) {
+        self.kept = None;
+    }
+
+    fn kept_place(&self, input: &PlacementInput<'_>) -> Option<(KeptPlace, f32)> {
+        let kept = self.kept?;
+        let selection = input.selection;
+        let continued = (kept.area_width - input.room.area.width).abs() < f32::EPSILON
+            && selection_keeps_toolbar_place(
+                kept.selection,
+                selection.selection,
+                selection.comes_before,
+            );
+        if !continued {
+            return None;
+        }
+        Some((kept, (selection.block_top)(kept.block)?))
+    }
+}
+
+/// Whether the toolbar placed for the selection `was` keeps its place for the selection `now`: when they are the
+/// same, or `now` holds characters and keeps the selection anchor of `was` or overlaps it.
+#[must_use]
+pub fn selection_keeps_toolbar_place(
+    was: Selection,
+    now: Selection,
+    comes_before: &dyn Fn(TextPosition, TextPosition) -> bool,
+) -> bool {
+    if was == now {
+        return true;
+    }
+    if now.is_caret() {
+        return false;
+    }
+    let in_order = |selection: Selection| {
+        if comes_before(selection.head, selection.anchor) {
+            (selection.head, selection.anchor)
+        } else {
+            (selection.anchor, selection.head)
+        }
+    };
+    let (was_start, was_end) = in_order(was);
+    let (now_start, now_end) = in_order(now);
+    was.anchor == now.anchor
+        || (!was.is_caret() && comes_before(was_start, now_end) && comes_before(now_start, was_end))
+}
+
+struct Room {
+    pointer: PointerKind,
+    rect: Rect,
+    holds_characters: bool,
+    toolbar: Size,
+    top: f32,
+    floor: f32,
+    left: f32,
+    right: f32,
+}
+
+impl Room {
+    fn of(input: &PlacementInput<'_>) -> Self {
+        let room = input.room;
+        let keyboard_top = room
+            .keyboard
+            .map_or(f32::INFINITY, |keyboard| keyboard.origin.y);
+        Self {
+            pointer: input.pointer,
+            rect: input.selection.rect,
+            holds_characters: !input.selection.selection.is_caret(),
+            toolbar: input.toolbar,
+            top: room.covered.top,
+            floor: (room.area.height - room.covered.bottom).min(keyboard_top),
+            left: room.covered.left + EDGE,
+            right: room.area.width - room.covered.right - EDGE,
+        }
+    }
+
+    fn clamp_left(&self, left: f32) -> f32 {
+        left.min(self.right - self.toolbar.width).max(self.left)
+    }
+
+    fn fits(&self, spot: Spot) -> bool {
+        spot.top >= self.top && spot.top + self.toolbar.height <= self.floor
+    }
+
+    fn rect_bottom(&self) -> f32 {
+        self.rect.origin.y + self.rect.size.height
+    }
+
+    fn for_mouse(&self, side: Option<Side>) -> Spot {
+        let above = Spot {
+            top: self.rect.origin.y - GAP - self.toolbar.height,
+            side: Side::Above,
+        };
+        let below = Spot {
+            top: self.rect_bottom() + GAP,
+            side: Side::Below,
+        };
+        [below, above]
+            .into_iter()
+            .find(|spot| Some(spot.side) == side && self.fits(*spot))
+            .unwrap_or_else(|| {
+                if above.top >= self.top {
+                    above
+                } else {
+                    Spot {
+                        top: below.top.min(self.floor - self.toolbar.height),
+                        side: Side::Below,
+                    }
+                }
+            })
+    }
+
+    fn for_finger(&self, side: Option<Side>) -> Spot {
+        let menu_below = self.holds_characters && self.rect.origin.y - SYSTEM_MENU_ABOVE < self.top;
+        let menu_room = |shown| if shown { SYSTEM_MENU_ROOM } else { 0.0 };
+        let below = Spot {
+            top: self.rect_bottom() + HANDLE_ROOM + GAP + menu_room(menu_below),
+            side: Side::Below,
+        };
+        let above = Spot {
+            top: self.rect.origin.y - GAP - self.toolbar.height - menu_room(self.holds_characters),
+            side: Side::Above,
+        };
+        let fitting: Vec<Spot> = [below, above]
+            .into_iter()
+            .filter(|spot| self.fits(*spot))
+            .collect();
+        fitting
+            .iter()
+            .find(|spot| Some(spot.side) == side)
+            .or_else(|| fitting.first())
+            .copied()
+            .unwrap_or_else(|| Spot {
+                top: below
+                    .top
+                    .min(self.floor - self.toolbar.height)
+                    .max(self.top),
+                side: Side::Below,
+            })
+    }
+
+    fn clear_of_text(&self, spot: Spot) -> Spot {
+        let handles = self.pointer == PointerKind::Finger && self.holds_characters;
+        let under = self.rect_bottom() + if handles { HANDLE_ROOM } else { 0.0 };
+        let top = match spot.side {
+            Side::Below => spot.top.max(under),
+            Side::Above => spot.top.min(self.rect.origin.y - self.toolbar.height),
+        };
+        Spot { top, ..spot }
+    }
+}

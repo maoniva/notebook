@@ -70,7 +70,7 @@ impl NotebookApp {
             scrolling: DragScrolling::default(),
         });
         self.caret_blink.restart(time);
-        self.requests.push(HostRequest::Frame);
+        self.offer_toolbar();
         self.report_own_change(false);
         EventOutcome::Handled
     }

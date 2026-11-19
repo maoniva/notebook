@@ -42,8 +42,8 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 | `livetree task build`, `test`, `lint`, `format` | Build, test through `cargo-nextest`, check formatting and clippy, format |
 | `livetree task check` | Every check of the architecture's rules; `cargo xtask check <name>` runs one |
 | `livetree task verify` | Formatting, clippy, every check and the tests; a push to `main` or a phase branch runs it first |
-| `livetree task screenshot`, `drive`, `input-method`, `window-place` | Run the real program under a virtual screen of its own and fail when what it shows is wrong |
-| `livetree task speed` | Measure against the budgets in `docs/architecture.md`; only when a change could affect speed |
+| `livetree task screenshot`, `drive`, `input-method`, `window-place`, `clipboard` | Run the real program under a virtual screen of its own and fail when what it shows is wrong |
+| `livetree task speed` | Measure against the budgets in `docs/architecture.md`: the cold open, scrolling with drift, reading, typing and saving; only when a change could affect speed |
 | `livetree task large-library` | Make the large generated library |
 | `tools/setup-linux.sh`, `tools/setup-mac.sh` | Install what the machine lacks |
 | `tools/sync-mac.sh <folder>` | Check the current branch out on the Mac |

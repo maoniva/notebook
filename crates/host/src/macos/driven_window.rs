@@ -9,16 +9,18 @@ use host_contract::{
 };
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSView, NSWindow};
+use objc2_app_kit::{
+    NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSView, NSWindow,
+};
 use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::CATransaction;
 
 use super::MACOS_ABILITIES;
+use super::ScrollEventPhase;
 use super::application::make_window;
 use super::host_views::{HostViews, draw_frame, lay_out_pass, preferences_of, view_size_of};
 use super::scroll_tracing::send_scroll_event;
-use super::ScrollEventPhase;
 use crate::apple::{ScrollerHost, StartingState};
 use crate::frame_log::FrameLog;
 use crate::platform_input::{InputMethodEvent, WheelDelta};
@@ -160,7 +162,12 @@ impl<A: App> DrivenWindow<A> {
     /// Returns an error when the window has no size.
     pub fn refresh(&mut self) -> Result<Option<&Image>, DrivenWindowError> {
         self.note_view_size()?;
-        let presented = lay_out_pass(&mut self.host, &self.views, self.time, Some(&mut self.frame_log));
+        let presented = lay_out_pass(
+            &mut self.host,
+            &self.views,
+            self.time,
+            Some(&mut self.frame_log),
+        );
         CATransaction::flush();
         Ok(presented.map(|image| &*self.last_image.insert(image)))
     }
@@ -237,10 +244,14 @@ impl<A: App> DrivenWindow<A> {
     }
 
     /// Puts the scroll view `offset` points from its start, moving as `motion` says, as the platform's scrolling
-    /// would, and tells the app as the host's layout pass does. Gives what the app answered.
+    /// would, and tells the app where it went as the host's layout pass does. Gives what the app answered.
+    ///
+    /// Outside a live scroll the clip view holds its bounds inside the document, so an offset past an end puts the
+    /// scroll view at that end (`docs/not-yet.md`).
     pub fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
         self.views.scroll_view.drive_to(offset, motion);
-        self.host.move_scroller(offset, motion, self.time)
+        let placed = self.views.scroll_view.contentView().bounds().origin.y;
+        self.host.move_scroller(placed, motion, self.time)
     }
 
     /// Where the scroll view is, as its offset and the length that scrolls, in points.
@@ -340,10 +351,8 @@ impl<A: App> DrivenWindow<A> {
     /// Asks the platform for a window whose inside is `size` pixels, and tells the app of it as the host's layout
     /// pass would. Gives what the app answered.
     pub fn resize(&mut self, size: Size) -> EventOutcome {
-        self.window.setContentSize(NSSize::new(
-            f64::from(size.width),
-            f64::from(size.height),
-        ));
+        self.window
+            .setContentSize(NSSize::new(f64::from(size.width), f64::from(size.height)));
         self.content_view.layoutSubtreeIfNeeded();
         match view_size_of(&self.content_view) {
             Some(view) => self.host.resize(view, self.time),
@@ -380,7 +389,8 @@ impl<A: App> DrivenWindow<A> {
     }
 
     fn note_view_size(&mut self) -> Result<(), DrivenWindowError> {
-        let view = view_size_of(&self.content_view).ok_or_else(|| failure("the window has no size"))?;
+        let view =
+            view_size_of(&self.content_view).ok_or_else(|| failure("the window has no size"))?;
         let _ = self.host.resize(view, self.time);
         self.host
             .set_preferences(preferences_of(&self.content_view), self.time);

@@ -191,12 +191,7 @@ impl HostContentView {
             )),
             (None, None) => return false,
         };
-        let _ = lay_out_pass(
-            host,
-            &running.views,
-            now,
-            running.timing.frame_log.as_mut(),
-        );
+        let _ = lay_out_pass(host, &running.views, now, running.timing.frame_log.as_mut());
         if host.wants_layout() {
             self.setNeedsLayout(true);
         }
@@ -223,4 +218,3 @@ impl HostContentView {
         self.ivars().running.borrow().views.scroll_view.clone()
     }
 }
-

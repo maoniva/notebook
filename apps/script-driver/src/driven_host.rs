@@ -82,7 +82,10 @@ impl DrivenHost {
                 opened.abilities, opened.preferences, state.abilities, state.preferences
             ));
         }
-        host.write_report(&format!("The app area as the host reports it: {:?}", opened.area));
+        host.write_report(&format!(
+            "The app area as the host reports it: {:?}",
+            opened.area
+        ));
         host.write_report("");
         Ok(host)
     }

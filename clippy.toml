@@ -4,7 +4,8 @@ cognitive-complexity-threshold = 15
 
 # Versions that winit 0.31.0-beta.4 and softbuffer 0.4.8, the newest of each, pull in twice between them and their
 # Android and Redox dependencies. Only `host` sees them (docs/architecture.md, rule 3), and none can be lined up from
-# here.
+# here. `windows-link` comes twice through clipboard-rs 0.3.5's Windows dependencies, which no build of ours
+# compiles.
 allowed-duplicate-crates = [
     "jni-sys",
     "libloading",
@@ -12,6 +13,7 @@ allowed-duplicate-crates = [
     "syn",
     "thiserror",
     "thiserror-impl",
+    "windows-link",
     "x11rb",
     "x11rb-protocol",
 ]

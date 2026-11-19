@@ -48,7 +48,11 @@ pub struct ReferenceWindow<'a> {
 
 /// Shows `text` in the platform's own `NSTextView`, in the same scroll view and window as the host's, at
 /// `text_size` points, and records a scroll trace of it until the window closes.
-pub fn run(text: &str, window: &ReferenceWindow<'_>, trace: ScrollTraceOptions) -> std::io::Result<()> {
+pub fn run(
+    text: &str,
+    window: &ReferenceWindow<'_>,
+    trace: ScrollTraceOptions,
+) -> std::io::Result<()> {
     let ReferenceWindow {
         title,
         size,
@@ -61,8 +65,8 @@ pub fn run(text: &str, window: &ReferenceWindow<'_>, trace: ScrollTraceOptions) 
     let delegate = ReferenceDelegate::new(mtm);
     window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     let bounds = NSRect::new(NSPoint::ZERO, size);
-    let filling = NSAutoresizingMaskOptions::ViewWidthSizable
-        | NSAutoresizingMaskOptions::ViewHeightSizable;
+    let filling =
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable;
     let content_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
     let scroll_view = HostScrollView::new(mtm, bounds);
     scroll_view.setAutoresizingMask(filling);
@@ -75,7 +79,12 @@ pub fn run(text: &str, window: &ReferenceWindow<'_>, trace: ScrollTraceOptions) 
     scroll_tracing::finish().map(|_| ())
 }
 
-fn text_view(mtm: MainThreadMarker, text: &str, width: f64, text_size: f64) -> Retained<NSTextView> {
+fn text_view(
+    mtm: MainThreadMarker,
+    text: &str,
+    width: f64,
+    text_size: f64,
+) -> Retained<NSTextView> {
     let frame = NSRect::new(NSPoint::ZERO, NSSize::new(width, 0.0));
     let text_view = NSTextView::initWithFrame(NSTextView::alloc(mtm), frame);
     text_view.setMinSize(NSSize::new(0.0, 0.0));

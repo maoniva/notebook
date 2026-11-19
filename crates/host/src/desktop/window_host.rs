@@ -6,15 +6,17 @@ use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape,
-    RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceFailure, ServiceResult,
+    RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
     TextInputRequest,
 };
 
 use super::linux;
 
 mod input_method;
+mod services;
 
 use super::pixels::device_pixels;
+use super::platform_clipboard::PlatformClipboard;
 use super::window_placing::WindowPlacing;
 use crate::fallback_preferences::fallback_preferences;
 pub use crate::platform_input::WheelDelta;
@@ -61,7 +63,8 @@ pub struct WindowHost<A: App> {
     renderer: Renderer,
     frame_wanted: bool,
     wake_at: Option<HostTime>,
-    services_to_answer: Vec<RequestId>,
+    services_to_answer: Vec<(RequestId, ServiceRequest)>,
+    clipboard: Option<Box<dyn PlatformClipboard>>,
     close_requested: bool,
     close_wanted: bool,
     pointer_position: Point,
@@ -105,6 +108,7 @@ impl<A: App> WindowHost<A> {
             frame_wanted: false,
             wake_at: None,
             services_to_answer: Vec::new(),
+            clipboard: None,
             close_requested: false,
             close_wanted: false,
             pointer_position: Point::default(),
@@ -369,12 +373,11 @@ impl<A: App> WindowHost<A> {
     }
 
     /// Ends a turn of the event loop, once every event the platform delivered together has been passed in: answers
-    /// each host service the app asked for during the turn. None is offered yet, so each is unavailable.
+    /// each host service the app asked for since the last turn ended, each reply an event of its own, from the
+    /// clipboard given to [`Self::use_clipboard`], or unavailable when there is none. A request the app makes on
+    /// taking a reply is answered when the next turn ends.
     pub fn end_turn(&mut self, now: HostTime) {
-        for id in std::mem::take(&mut self.services_to_answer) {
-            let result = ServiceResult::Failed(ServiceFailure::Unavailable);
-            self.deliver(now, HostEventKind::ServiceReply { id, result });
-        }
+        self.answer_services(now);
     }
 
     /// Tells the app the answer to its host service request `id`, as a host started by [`Self::keeping_requests`]
@@ -410,8 +413,8 @@ impl<A: App> WindowHost<A> {
             match request {
                 HostRequest::Frame => self.frame_wanted = true,
                 HostRequest::WakeAt(time) => self.wake_at = Some(time),
-                HostRequest::Service { id, .. } if self.kept_requests.is_none() => {
-                    self.services_to_answer.push(id);
+                HostRequest::Service { id, service } if self.kept_requests.is_none() => {
+                    self.services_to_answer.push((id, service));
                 }
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),

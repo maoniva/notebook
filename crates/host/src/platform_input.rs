@@ -43,4 +43,3 @@ pub enum WheelDelta {
         y: f64,
     },
 }
-

@@ -15,7 +15,10 @@ tasks:
   drive: tools/drive.sh
   input-method: tools/input-method-linux.sh
   window-place: tools/window-place-linux.sh
+  clipboard: tools/clipboard-linux.sh
   speed: cargo xtask speed
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling
   speed-reading: cargo xtask speed reading
+  speed-typing: cargo xtask speed typing
+  speed-saving: cargo xtask speed saving

@@ -29,8 +29,6 @@ pub mod desktop;
 mod fallback_preferences;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "ios"))]
 mod frame_log;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-mod platform_input;
 /// The host for iOS, written in Rust on `UIKit`.
 ///
 /// [`ios::run`] runs an app in the app's one scene, in a `UIScrollView` that the host owns and whose place it
@@ -49,6 +47,8 @@ pub mod ios;
 /// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
 /// [`macos::run`] returns [`macos::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
 pub mod macos;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod platform_input;
 /// The driven window of the desktop program's host on its platform, for running a script against the real program.
 ///
 /// It is [`desktop::DrivenWindow`] on Linux and [`macos::DrivenWindow`] on macOS, with the same calls, beside the
@@ -59,11 +59,15 @@ pub mod macos;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod driven {
     #[cfg(target_os = "linux")]
-    pub use crate::desktop::{DesktopError as DrivenWindowError, DrivenWindow, DrivenWindowOptions};
-    #[cfg(target_os = "linux")]
     pub use crate::desktop::HOST_ABILITIES;
+    #[cfg(target_os = "linux")]
+    pub use crate::desktop::{
+        DesktopError as DrivenWindowError, DrivenWindow, DrivenWindowOptions,
+    };
     #[cfg(target_os = "macos")]
-    pub use crate::macos::{DrivenWindow, DrivenWindowError, DrivenWindowOptions, MACOS_ABILITIES as HOST_ABILITIES};
+    pub use crate::macos::{
+        DrivenWindow, DrivenWindowError, DrivenWindowOptions, MACOS_ABILITIES as HOST_ABILITIES,
+    };
     pub use crate::platform_input::{InputMethodEvent, WheelDelta};
 }
 /// The one window of a desktop program, on its platform's own host: [`desktop`] on Linux and [`macos`] on macOS.
