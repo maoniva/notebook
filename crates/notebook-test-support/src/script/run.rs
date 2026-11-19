@@ -279,7 +279,7 @@ impl ScriptRun {
             Step::ExpectNoFrame => self.check_refresh(false),
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
-            Step::ExpectBlockTops(expected) => self.check_block_tops(expected),
+            Step::ExpectBlockTops(_) | Step::ExpectBlocksDrawn => self.check_drawn_blocks(step),
             Step::ExpectTextSize(expected) => self.check_text_size(*expected),
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
@@ -303,6 +303,7 @@ impl ScriptRun {
             Step::ExpectNotebookHeight(expected) => self.check_notebook_height(*expected),
             Step::ExpectHaptics(expected) => self.haptics.check(expected, self.host.state()),
             Step::ExpectSaveAnswers(_)
+            | Step::ExpectBlockReads(_)
             | Step::ExpectWindowCloses(_)
             | Step::ExpectNoteModified { .. }
             | Step::ExpectNoteCreated { .. }

@@ -5,8 +5,8 @@ use crate::environments::use_environment;
 use crate::error::StoreError;
 use crate::library_file::{in_read_transaction, in_write_transaction};
 use crate::requests::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock, NotePart,
-    NoteRequest, NoteSummary,
+    BlocksAround, BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook,
+    NoteBlock, NotePart, NoteRequest, NoteSummary,
 };
 use crate::rows::{
     BLOCK_COLUMNS, block_from_row, id, id_value, integer, number_value, optional_integer, text,
@@ -32,7 +32,9 @@ pub fn read_at_launch(
         let notes = note_summaries(database, notebook_row, environment_row)?;
         let anchor = launch_anchor(database, notebook_row, environment_row)?;
         let blocks = match &anchor {
-            Some((_, start)) => blocks_around(database, start, request)?,
+            Some((_, start)) => {
+                blocks_around(database, start, request.blocks_before, request.blocks_after)?.blocks
+            }
             None => Vec::new(),
         };
         Ok(Some(LaunchedNotebook {
@@ -226,21 +228,28 @@ fn anchor_from_row(
     Ok((anchor, start))
 }
 
-fn blocks_around(
+/// Up to `blocks_before` blocks before `start`'s block and up to `blocks_after` from it on, in notebook order, with
+/// where `start`'s block is among them.
+pub fn blocks_around(
     database: &mut impl Database,
     start: &WalkStart,
-    request: &LaunchRequest,
-) -> Result<Vec<NoteBlock>, StoreError> {
+    blocks_before: u32,
+    blocks_after: u32,
+) -> Result<BlocksAround, StoreError> {
     let before_start = WalkStart {
         with_start_block: false,
         ..start.clone()
     };
-    let before = whole_count(request.blocks_before);
-    let after = whole_count(request.blocks_after);
+    let before = whole_count(blocks_before);
+    let after = whole_count(blocks_after);
     let mut blocks = walk(database, &before_start, Direction::Backward, before)?;
     blocks.reverse();
+    let place_index = blocks.len();
     blocks.extend(walk(database, start, Direction::Forward, after)?);
-    Ok(blocks)
+    Ok(BlocksAround {
+        blocks,
+        place_index,
+    })
 }
 
 fn whole_count(count: u32) -> usize {

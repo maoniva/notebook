@@ -536,6 +536,29 @@ The last blocks use `DESC` and are turned round in Rust, and the whole note has 
 it costs its own rows and no others. The answer is the
 blocks in notebook order, each tagged with the note's id, as step 5's are.
 
+## Reading around a place
+
+Any other place far from the loaded blocks, such as where a dragged scroll bar puts the viewport, is reached by a
+read around a place in a note. The app knows that place only from the estimated note heights, so it names it by the
+note's id and a block's order in the note: how many of the note's blocks come before the block. An order past the
+note's last block means its last block, since an estimate can overshoot. The request also carries `blocks_before`
+and `blocks_after`, as the launch read does.
+
+It is one read transaction. It finds the note (`SELECT notebook_row, note_row, created FROM notes WHERE id =
+:note_id`; none refuses the request, naming the note as unknown), then the block's order key:
+
+```sql
+SELECT order_key FROM blocks WHERE note_row = :note_row ORDER BY order_key LIMIT 1 OFFSET :order;
+-- when that finds none, the note's last block
+SELECT order_key FROM blocks WHERE note_row = :note_row ORDER BY order_key DESC LIMIT 1;
+```
+
+and from there walks as step 5 does: up to `blocks_before` blocks backward and up to `blocks_after` forward from the
+block, crossing from note to note. The `OFFSET` steps through `blocks_in_order` alone, which holds the order key, so
+it reads no block row; in the middle of the 8,200-block note that is about 4,000 index entries, a fraction of a
+millisecond. The answer is the blocks in notebook order, each tagged with its note's id, and which of them is the block
+at the place, so that the caller knows whether either walk stopped at an end of the notebook.
+
 ## Knowing the notebook height
 
 The notebook height is every note view and note separator (`GLOSSARY.md`). Step 3 of the launch read gives
@@ -624,7 +647,7 @@ answers each on another channel, in the order they came, with the number the cal
 waits on the storage thread except by choice (ADR 0008).
 
 The requests are: open a library file, read the text size, read the window's place, the launch read, read blocks
-forward or backward from a block, save, and close.
+forward or backward from a block, read a note, read around a place in a note, save, and close.
 
 ## Reading the text size
 
@@ -646,9 +669,11 @@ reply has arrived, so the app chooses one place to wait, and building the walkin
   read without waiting. The file was opened while the host opened its window, so the wait is for one row that has
   long been read.
 - **It waits in `draw_frame`**, because a block is laid out before it can be seen (`docs/architecture.md`,
-  "Geometry"). It takes in every reply, and while the laid out blocks reach less than one viewport height beyond
-  either edge of the viewport and the notebook goes on, it reads one screen of blocks at that end and waits again.
-  Then it lets go of the blocks more than three viewport heights from the viewport. Waiting in one place keeps what
+  "Geometry"). It takes in every reply. When the viewport is more than three viewport heights from the laid out
+  blocks, as after a drag of the scroll bar, it reads around the place the note heights estimate at the viewport top,
+  one screen of blocks before it and two from it on, in place of the loaded blocks, and waits for that. Then, while
+  the laid out blocks reach less than one viewport height beyond either edge of the viewport and the notebook goes
+  on, it reads one screen of blocks at that end and waits again. Then it lets go of the blocks more than three viewport heights from the viewport. Waiting in one place keeps what
   is loaded the same on every run of a test.
 - A scroll, or a new size of the app area, that comes before the launch read is taken in waits for it, since the
   viewport offset needs the notebook.
@@ -656,8 +681,8 @@ reply has arrived, so the app chooses one place to wait, and building the walkin
   and at `CloseRequested`, before it sends `Close`. A save of a few blocks is a fraction of a millisecond of work
   (the budget is 5 ms), none of the three places draws a frame, and waiting there means the app always knows whether
   the save was written before it decides anything else, such as closing. The one save it does not wait for is the
-  one sent before a read that starts at a note (going to a notebook end, Select All), so the read finds the unsaved
-  blocks as they are; its answer is taken in with the read's.
+  one sent before a read that starts at a note (going to a notebook end, Select All) or around a place, so the read
+  finds the unsaved blocks as they are; its answer is taken in with the read's.
 
 A way for a reply to wake the app, so that a frame never waits on a read, is a row in `docs/not-yet.md`.
 

@@ -1,0 +1,82 @@
+use notebook_model::{BlockId, NoteBlock, NoteId};
+use notebook_store::{BlocksAround, NotePart, NoteRequest, PlaceRequest, StorageRequest};
+
+use crate::open_library::{AwaitedAnswer, OpenLibrary, whole};
+
+impl OpenLibrary {
+    /// Asks for the blocks of `part` of `note`, which take the place of the loaded blocks when they come. A read of
+    /// more at either end that is still awaited is then not taken in. Unsaved blocks are sent to be saved first, so
+    /// the read finds them as they are.
+    pub fn load_note(&mut self, note: NoteId, part: NotePart) {
+        let request = NoteRequest { note, part };
+        self.load_in_place_of_loaded(
+            StorageRequest::ReadNote(request),
+            AwaitedAnswer::LoadedNote(request),
+        );
+    }
+
+    /// Asks for the blocks around the place `request` names, which take the place of the loaded blocks when they
+    /// come, as [`Self::load_note`]'s do. Once they are taken in, [`Self::block_at_place`] names the block at the
+    /// place.
+    pub fn load_around(&mut self, request: PlaceRequest) {
+        self.load_in_place_of_loaded(
+            StorageRequest::ReadAround(request),
+            AwaitedAnswer::Around(request),
+        );
+    }
+
+    /// The block at the place of the last read around a place, once its blocks are taken in and while nothing else
+    /// has taken the place of the loaded blocks.
+    #[must_use]
+    pub const fn block_at_place(&self) -> Option<BlockId> {
+        self.block_at_place
+    }
+
+    fn load_in_place_of_loaded(&mut self, request: StorageRequest, awaited: AwaitedAnswer) {
+        let unsaved_save = self
+            .notebook
+            .as_ref()
+            .zip(self.saving.last_edit())
+            .and_then(|(notebook, last_edit)| self.saving.save_to_send(notebook, None, last_edit));
+        if let Some(save) = unsaved_save {
+            self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
+        }
+        self.awaited
+            .retain(|(_, awaited)| !matches!(awaited, AwaitedAnswer::Blocks(_)));
+        self.send(request, awaited);
+    }
+
+    pub(crate) fn take_in_loaded_note(&mut self, request: NoteRequest, mut blocks: Vec<NoteBlock>) {
+        self.saving.put_over_stored(&mut blocks);
+        let notes = self
+            .notebook
+            .as_ref()
+            .map_or(&[][..], |notebook| &notebook.notes);
+        let is_first = notes.first().map(|first| first.id) == Some(request.note);
+        let is_last = notes.last().map(|last| last.id) == Some(request.note);
+        let (from_start, to_end) = match request.part {
+            NotePart::First(count) => (true, blocks.len() < whole(count)),
+            NotePart::Last(count) => (blocks.len() < whole(count), true),
+            NotePart::Whole => (true, true),
+        };
+        self.reaches_start = is_first && from_start;
+        self.reaches_end = is_last && to_end;
+        self.loaded_blocks = blocks;
+        self.block_at_place = None;
+    }
+
+    pub(crate) fn take_in_blocks_around(&mut self, request: PlaceRequest, around: BlocksAround) {
+        let BlocksAround {
+            mut blocks,
+            place_index,
+        } = around;
+        self.block_at_place = blocks
+            .get(place_index)
+            .map(|note_block| note_block.block.id());
+        let read_after = blocks.len() - place_index.min(blocks.len());
+        self.reaches_start = place_index < whole(request.blocks_before);
+        self.reaches_end = read_after < whole(request.blocks_after);
+        self.saving.put_over_stored(&mut blocks);
+        self.loaded_blocks = blocks;
+    }
+}

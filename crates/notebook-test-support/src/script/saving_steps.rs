@@ -3,7 +3,7 @@ use std::time::Duration;
 use host_contract::Lifecycle;
 
 use crate::script::block_lines::quoted;
-use crate::script::recorded_storage::SAVE_ANSWERS;
+use crate::script::recorded_storage::{BLOCK_READS, SAVE_ANSWERS};
 use crate::script::steps::{ReadStep, SavedAnchor, Step, block_name};
 use crate::script::words::Values;
 
@@ -27,6 +27,7 @@ pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
     ("storage accepts saves", |_| Ok(Step::RefuseSaves(false))),
     ("storage takes", read_storage_takes),
     ("expect saves", read_expect_saves),
+    ("expect block reads", read_expect_block_reads),
     ("expect window closes", |_| {
         Ok(Step::ExpectWindowCloses(true))
     }),
@@ -59,6 +60,30 @@ fn read_expect_saves(values: &mut Values) -> Result<Step, String> {
         answer_values.end()?;
     }
     Ok(Step::ExpectSaveAnswers(answers))
+}
+
+fn read_expect_block_reads(values: &mut Values) -> Result<Step, String> {
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::ExpectBlockReads(Vec::new()));
+    }
+    let mut reads = Vec::new();
+    for read_words in values.rest().split(|word| !word.quoted && word.text == ",") {
+        let mut read_values = Values::new(read_words);
+        let count = match read_words.first() {
+            Some(word) if !word.quoted && word.text.parse::<usize>().is_ok() => {
+                read_values.number("a number of reads")?
+            }
+            _ => 1,
+        };
+        let read = read_values.one_of(
+            "at launch, forward, backward, of a note or around a place",
+            BLOCK_READS,
+        )?;
+        reads.extend(std::iter::repeat_n(read, count));
+        read_values.end()?;
+    }
+    Ok(Step::ExpectBlockReads(reads))
 }
 
 /// A viewport anchor written as `note <n> block <n>, <d> pixels below the viewport top`.

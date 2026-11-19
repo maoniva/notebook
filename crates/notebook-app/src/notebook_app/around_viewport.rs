@@ -7,6 +7,7 @@ use crate::settings::{SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPO
 
 impl NotebookApp {
     pub(super) fn load_around_viewport(&mut self) {
+        self.load_around_far_viewport();
         loop {
             self.bring_view_up_to_date();
             let Some(view) = self.view.as_ref() else {
