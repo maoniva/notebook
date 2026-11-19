@@ -8,7 +8,8 @@ use host_contract::{
     ThreadWaker, WindowPlace,
 };
 use notebook_drawing::{
-    BlockLayout, draw_caret, draw_composing_underlines, draw_paper, draw_viewport,
+    BlockLayout, ViewportContents, draw_caret, draw_composing_underlines, draw_paper,
+    draw_viewport_with_moved_blocks,
 };
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
@@ -34,6 +35,7 @@ mod far_viewport;
 mod formatting;
 mod keys;
 mod kinds;
+mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
@@ -51,6 +53,7 @@ mod window_place;
 
 use clipboard::ClipboardRequests;
 use formatting::HeldTypingFormat;
+use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use scroller::KnownScroller;
@@ -113,8 +116,8 @@ use toolbar::ShownToolbar;
 /// key the app acts on, leaving the screen or closing makes happen first.
 ///
 /// It lays out at the text size the library file holds for this device, read while the host opens its window, or
-/// at 17 px when none is saved. The keys for a larger, a smaller and the default text size step through the sizes
-/// from 13 to 24 px, lay out every block again, and keep the caret's block where it is on screen when the caret is in
+/// at 13 px when none is saved. The keys for a larger, a smaller and the default text size step through the sizes
+/// from 11 to 24 px, lay out every block again, and keep the caret's block where it is on screen when the caret is in
 /// view, and the viewport anchor otherwise. The size is saved like an edit.
 ///
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
@@ -155,6 +158,7 @@ pub struct NotebookApp {
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
     toolbar: ShownToolbar,
+    list_drag: ListDrag,
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
     composition: Option<OpenComposition>,
@@ -214,6 +218,7 @@ impl NotebookApp {
             text_input_started: false,
             input_stretch: None,
             toolbar: ShownToolbar::default(),
+            list_drag: ListDrag::default(),
             new_note_control: NewNoteControl::default(),
             new_note_pull: PulledNewNoteControl::default(),
             composition: None,
@@ -405,17 +410,23 @@ impl App for NotebookApp {
             .expect("a host draws a frame only after it has started the app");
         let picture = self.bounced_picture(state);
         self.drawn_bounce = picture.bounce;
-        let (mut display_list, drawn_blocks) = self.view.as_ref().map_or_else(
-            || (draw_paper(picture), Vec::new()),
+        let list_drag = self.list_drag_frame(request.time);
+        let moved = list_dragging::moved_offsets(&list_drag);
+        let contents = ViewportContents {
+            selection: self.drawn_selection(),
+            moved: &moved,
+        };
+        let (mut display_list, places, drawn_blocks) = self.view.as_ref().map_or_else(
+            || (draw_paper(picture), Vec::new(), Vec::new()),
             |view| {
-                (
-                    draw_viewport(view, &self.layouts, picture, self.drawn_selection()),
-                    view.blocks_in_viewport(),
-                )
+                let (display_list, places) =
+                    draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
+                (display_list, places, view.blocks_in_viewport())
             },
         );
         self.drawn_blocks = drawn_blocks;
         self.drawn_paper_in_place_of_blocks = self.paper_in_place_of_blocks();
+        self.note_list_drag_drawn(&list_drag, places);
         let underlines = self.composing_underlines(picture);
         draw_composing_underlines(&underlines, picture, &mut display_list);
         self.follow_drawn_blocks_with_input_text();
@@ -423,7 +434,9 @@ impl App for NotebookApp {
             .view
             .as_ref()
             .map_or(0, NotebookView::scrolled_distance);
-        let caret = self.caret_in_viewport();
+        let caret = self
+            .caret_in_viewport()
+            .filter(|_| !self.list_drag.dragging.moves_blocks());
         self.drawn_caret = caret.filter(|_| self.caret_blink.is_shown(request.time));
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);

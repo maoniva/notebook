@@ -4,7 +4,7 @@ What a host offers so that a script can be run against the real program: the rea
 and the real storage thread, with the script's input in place of the platform's. It is written beside
 `docs/design/host-contract.md` and changes nothing in that contract: the app sees the same events, requests and
 queries, and cannot tell a driven window from a window a person uses. Ticket #59 builds it for the Linux host,
-ticket #53 for the native macOS host (ADR 0011).
+ticket #74 for the native macOS host (ADR 0011).
 
 ## Why
 
@@ -50,12 +50,18 @@ replaces, and shares everything else with it.
 - **The Linux host (`host::desktop`).** winit can turn its event loop from outside (`pump_app_events`). The driven window opens the window from inside one turn, asks for
   a redraw with `request_redraw` and turns the loop until `RedrawRequested` arrives. Its input goes to
   `WindowHost`, which the event loop also feeds.
-- **The native macOS host (ADR 0011).** The driver runs `NSApplication` itself, taking events with
-  `nextEventMatchingMask:untilDate:inMode:dequeue:` until the view's next draw, and passes input to the same methods
-  the view's event handlers call. Since that host owns its scroller, input moves the scroll view, whose delegate
-  reports the move, as on iOS. Ticket #53 builds it. Until then the driver builds on macOS and runs no script there:
-  it reports each one as not run, with the reason (`docs/not-yet.md`). The driver picks its host for the platform
-  in `main.rs`, the one place outside `host` that checks the platform, which `exceptions.txt` excuses until then.
+- **The native macOS host (ADR 0011).** `host::macos::DrivenWindow` makes the host's own views, the drawing layer
+  under a transparent `NSScrollView`, in a window that ignores the mouse and is shown without becoming the key
+  window, so none of the person's input reaches it. Its event loop is turned with
+  `nextEventMatchingMask:untilDate:inMode:dequeue:`, passing on AppKit's own events and dropping input. A refresh runs
+  the host's layout pass, the same function the content view's `layout` runs, and presents to the drawing layer.
+  Since the host owns its scroller, a move of the scroller puts the scroll view where the step says, with the motion
+  it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes one and
+  given to the scroll view's `scrollWheel:`. What the macOS host does not take yet, keys and pointer presses among
+  them, is dropped with a line in the frame log and answered as ignored (`docs/not-yet.md`).
+- **Both desktop hosts offer the same calls**, through `host::driven`, so the driver never asks which platform it
+  runs on: a call one host cannot take, such as a move of a scroller on Linux, which owns none, is answered as that
+  host would answer it.
 - **iOS.** `UIApplicationMain` never returns, so the driver cannot turn its loop from outside: the driver would run
   inside the app, started by the scene. Driving the iOS program by script is left to the tickets that build the
   iOS host (`docs/not-yet.md`).
@@ -75,11 +81,43 @@ windowing libraries and `notebook-desktop` never reaches the runner.
   script whose abilities and preferences differ from what the real host reports, since a driven window cannot
   pretend to be another platform. A script that names several hosts runs under the one this host is, and a script
   that names none of them is reported as not run on this host, not as failed.
-- **Images.** The driver keeps every image the host presents, as `frame-<n>.png`, numbered in the order presented.
-  `expect frame like` compares the last one with the stored image. Stored images are drawn at one image pixel per
-  pixel, so the driver compares only at a scale of 1 and fails the expectation at another (`docs/not-yet.md`).
+- **Images.** The driver saves the images the host presents, as `frame-<n>.png`, numbered in the order presented:
+  the first 100 as they come, and of a script that presents more, such as a scroll across the large library, only
+  the last 10 besides, kept in memory and saved when the script ends, passed or failed. The report names every frame
+  and says which were saved. `expect frame like` compares the last one with the stored image. Stored images are
+  drawn at one image pixel per pixel, so the driver compares only at a scale of 1 and fails the expectation at
+  another (`docs/not-yet.md`).
 - **Frames only when something changed.** After the last step, the driver turns the event loop for half a second
   with nothing happening, refreshing as the screen would, and fails if a frame is presented then. A script ends with
   the app at rest.
 - **The report.** The driver writes where its frames and input came from: each frame with the step that presented
   it, and each input with the host entry point it was given to.
+
+## Scroll traces on macOS
+
+A script runs on the host's clock, which moves only with the script, so it cannot say whether a frame was late for
+the display. A **scroll trace** runs the program on the wall clock instead, as a person uses it, and records what
+the scroll view and the screen did. `notebook-script-driver trace` records one; `tools/compare-scrolling-mac.sh` runs
+the same scroll on the program and on the platform's own `NSTextView` with the same library's text, and prints
+where the two traces differ. `docs/research/macos-scrolling.md` holds the first comparison.
+
+| Entry | When it is written |
+|---|---|
+| `refresh` | At each refresh of the display, from a `CADisplayLink` of the window, with the time the platform gives for it and the time between refreshes |
+| `scroll-event` | When a scroll event reaches the scroll view's `scrollWheel:`, at the time the event was made, with its gesture and momentum phases and its distance in points |
+| `knob-dragged` | When the trace drags the scroll bar's knob, with the pointer's place along the track |
+| `scroller-moved`, `scroller-extent` | When the clip view's bounds change, and when the length that scrolls or the height shown changes |
+| `frame-drawn` | When the app finishes drawing and presenting a frame, with how long it took |
+| `committed` | At the end of the event loop's turn, after Core Animation's commit, when the scroll view is somewhere new, with the knob's place |
+
+The scroll a trace plays is given inside the program, one input at each refresh: trackpad events made as the
+system makes them and given to `scrollWheel:`, wheel clicks the same way, and mouse events posted to the program's
+own queue for a drag of the knob. None needs a permission from macOS. `NSScrollView` ignores momentum it did not
+make, so momentum is traced only from a person's own scroll, the scroll `by-hand`, which plays nothing and ends when
+the window is closed.
+
+A comparison counts a frame as late when it reached the screen at a later refresh than the first refresh after the
+earliest input it showed, and it compares where the scroll view was after each input, how far it went past each end,
+how often the length that scrolls changed, and how far the knob was from the pointer while it was dragged. The parts
+that need no AppKit, the trace's text, the scrolls and the comparison, are in `host::macos` on every platform and
+tested on Linux.

@@ -1,0 +1,36 @@
+# One undo puts a dropped list item back where it was, at its indent, with its child blocks, and one redo drops it
+# again. A drop where the item started is no edit, so it adds no undo step.
+
+note
+  numbered "One"
+  numbered "Two"
+  numbered indent 1 "Two and a half"
+  numbered "Three"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 198 232 266 300
+expect list numbers 1 2 1 3
+
+# A drop where it started changes nothing.
+press at 96 211
+move pointer to 96 221
+release at 96 211
+expect note 1 blocks numbered "One", numbered "Two", numbered indent 1 "Two and a half", numbered "Three"
+
+press at 96 245
+move pointer to 96 186
+move pointer to 124 186
+release at 124 186
+expect note 1 blocks numbered "Two", numbered indent 1 "Two and a half", numbered "One", numbered "Three"
+press keys for undo
+expect note 1 blocks numbered "One", numbered "Two", numbered indent 1 "Two and a half", numbered "Three"
+press keys for undo
+expect note 1 blocks numbered "One", numbered "Two", numbered indent 1 "Two and a half", numbered "Three"
+press keys for redo
+expect note 1 blocks numbered "Two", numbered indent 1 "Two and a half", numbered "One", numbered "Three"
+
+# The blocks slide to their places, and then nothing more is drawn.
+repeat until no frame, wait 100 ms, refresh

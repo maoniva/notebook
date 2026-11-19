@@ -61,9 +61,16 @@ fn told_line(request: &InputMethodRequest) -> String {
         InputMethodRequest::Disable => return "input method disabled".to_owned(),
     };
     let surrounding = &state.surrounding_text;
+    let caret = state.caret_area;
     format!(
-        "input method {said}: surrounding text {:?}, cursor {}, anchor {}",
-        surrounding.text, surrounding.cursor, surrounding.anchor
+        "input method {said}: surrounding text {:?}, cursor {}, anchor {}, caret area {} {}, {} by {}",
+        surrounding.text,
+        surrounding.cursor,
+        surrounding.anchor,
+        caret.origin.x,
+        caret.origin.y,
+        caret.size.width,
+        caret.size.height
     )
 }
 

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, pixels_from_whole};
+use geometry::{Point, Rect, Size, Vector, pixels_from_whole};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
 
@@ -59,9 +59,94 @@ pub fn draw_viewport<S: BuildHasher>(
     picture: ViewportPicture,
     selection: Option<ViewportSelection>,
 ) -> DisplayList {
-    let selected_blocks = selection.and_then(|selection| SelectedBlocks::of(view, selection));
+    let contents = ViewportContents {
+        selection,
+        moved: &[],
+    };
+    draw_viewport_with_moved_blocks(view, layouts, picture, contents).0
+}
+
+/// What a viewport is drawn with besides its blocks at their places.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ViewportContents<'a> {
+    /// The selection, if any.
+    pub selection: Option<ViewportSelection>,
+    /// The blocks drawn away from their block tops, each with how far right and down of its place it is drawn, in
+    /// whole pixels, in the order they are drawn, over every other block.
+    pub moved: &'a [(BlockId, Vector)],
+}
+
+/// Draws what the viewport of `view` shows as [`draw_viewport`] does, with the blocks `contents` moves drawn away
+/// from their places.
+///
+/// A moved block is drawn wherever its offset puts it in the viewport, over the others. Gives the display list, and
+/// the top left corner in the area of every block drawn, in notebook order.
+#[must_use]
+pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
+    view: &NotebookView,
+    layouts: &HashMap<BlockId, BlockLayout, S>,
+    picture: ViewportPicture,
+    contents: ViewportContents<'_>,
+) -> (DisplayList, Vec<(BlockId, Point)>) {
+    let selected_blocks = contents
+        .selection
+        .and_then(|selection| SelectedBlocks::of(view, selection));
     let mut display_list = draw_paper(picture);
     let text_left = f32::from(picture.text_left);
+    draw_separators(view, picture, &mut display_list);
+    let mut places = Vec::new();
+    let mut draw = |block: BlockId, left_top: Point, display_list: &mut DisplayList| {
+        if let Some(layout) = layouts.get(&block) {
+            let selected = selected_blocks
+                .as_ref()
+                .and_then(|selected| selected.in_block(view, block));
+            layout.draw(
+                DrawnBlock { left_top, selected },
+                picture.theme,
+                display_list,
+            );
+            places.push((block, left_top));
+        }
+    };
+    let is_moved = |block: BlockId| contents.moved.iter().any(|(moved, _)| *moved == block);
+    for placed in view.blocks_in_viewport() {
+        if let (false, Some(y)) = (
+            is_moved(placed.block),
+            screen_y(view, picture, placed.block_top),
+        ) {
+            draw(placed.block, Point::new(text_left, y), &mut display_list);
+        }
+    }
+    for (block, offset) in contents.moved {
+        let Some(home) = view
+            .laid_out_blocks()
+            .iter()
+            .find(|placed| placed.block == *block)
+        else {
+            continue;
+        };
+        let Some(y) = screen_y_anywhere(view, picture, home.block_top) else {
+            continue;
+        };
+        let left_top = Point::new(text_left + offset.x, y + offset.y);
+        let height = layouts.get(block).map_or(0.0, |layout| {
+            pixels_from_whole(i32::try_from(layout.height()).unwrap_or(i32::MAX))
+        });
+        if left_top.y + height > 0.0 && left_top.y < picture.area.height {
+            draw(*block, left_top, &mut display_list);
+        }
+    }
+    let order: HashMap<BlockId, usize> = view
+        .laid_out_blocks()
+        .iter()
+        .enumerate()
+        .map(|(index, placed)| (placed.block, index))
+        .collect();
+    places.sort_by_key(|(block, _)| order.get(block).copied());
+    (display_list, places)
+}
+
+fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: &mut DisplayList) {
     let separators_in_viewport = view
         .note_separators()
         .iter()
@@ -70,28 +155,13 @@ pub fn draw_viewport<S: BuildHasher>(
         if let Some(y) = screen_y(view, picture, *separator_top) {
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
-                    Point::new(text_left, y),
+                    Point::new(f32::from(picture.text_left), y),
                     Size::new(f32::from(picture.text_width), 1.0),
                 ),
                 colour: picture.theme.separator,
             });
         }
     }
-    for placed in view.blocks_in_viewport() {
-        let layout = layouts.get(&placed.block);
-        let y = screen_y(view, picture, placed.block_top);
-        if let (Some(layout), Some(y)) = (layout, y) {
-            let selected = selected_blocks
-                .as_ref()
-                .and_then(|selected| selected.in_block(view, placed.block));
-            let drawn = DrawnBlock {
-                left_top: Point::new(text_left, y),
-                selected,
-            };
-            layout.draw(drawn, picture.theme, &mut display_list);
-        }
-    }
-    display_list
 }
 
 /// The caret's rectangle at `caret`, in the area `picture` fills, or `None` when its block is not laid out or the
@@ -186,12 +256,18 @@ impl SelectedBlocks {
 }
 
 fn screen_y(view: &NotebookView, picture: ViewportPicture, notebook_y: u64) -> Option<f32> {
+    let y = screen_y_anywhere(view, picture, notebook_y)?;
+    (y < pixels_from_whole(i32::try_from(view.viewport_height()).ok()?)).then_some(y)
+}
+
+fn screen_y_anywhere(
+    view: &NotebookView,
+    picture: ViewportPicture,
+    notebook_y: u64,
+) -> Option<f32> {
     let below_top = i64::try_from(notebook_y).ok()?
         - i64::try_from(view.viewport_offset()).ok()?
         - i64::from(picture.bounce);
-    if below_top >= i64::from(view.viewport_height()) {
-        return None;
-    }
     let whole = i32::try_from(below_top).ok()?;
     Some(pixels_from_whole(whole))
 }

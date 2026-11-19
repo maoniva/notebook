@@ -58,7 +58,7 @@ fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
 
 #[test]
 fn every_text_size_scales_the_type_in_whole_pixels() {
-    let sizes = [13, 14, 15, 16, 17, 18, 20, 22, 24].map(|text_size| {
+    let sizes = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24].map(|text_size| {
         let typography = Typography::at_text_size(text_size);
         (
             typography.body.paragraph.font_size,
@@ -73,6 +73,8 @@ fn every_text_size_scales_the_type_in_whole_pixels() {
     assert_eq!(
         sizes,
         [
+            (11, 17, 17, 22, 13, 18),
+            (12, 18, 18, 24, 14, 20),
             (13, 20, 20, 26, 15, 21),
             (14, 21, 21, 28, 16, 23),
             (15, 23, 23, 30, 18, 25),
@@ -109,5 +111,31 @@ fn every_text_size_scales_the_spacing_and_the_list_markers() {
             typography.caret_width
         ),
         (33, 9, 18, 99, 2)
+    );
+}
+
+#[test]
+fn the_smallest_text_size_keeps_every_space_and_marker_at_least_a_pixel() {
+    let typography = Typography::at_text_size(11);
+
+    assert_eq!(
+        (
+            typography.body.space_below,
+            typography.large_heading.space_above,
+            typography.large_heading.space_below,
+            typography.small_heading.space_above,
+            typography.small_heading.space_below,
+        ),
+        (5, 12, 4, 8, 3)
+    );
+    assert_eq!(
+        (
+            typography.indent_step,
+            typography.marker_gap,
+            typography.checkbox_size,
+            typography.section_break_width,
+            typography.caret_width
+        ),
+        (18, 5, 10, 54, 1)
     );
 }

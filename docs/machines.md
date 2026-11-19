@@ -23,7 +23,8 @@ when written; check it still holds before relying on it, and fix this file when 
 - The one real display is the owner's and is asleep, and `livetree` will not wake it, so a display lease
   (`--requires-display`, or `requiresDisplay` in `.ltconf`) is never granted and waits without end. A program run
   under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
-  `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place` and `speed` tasks do this already.
+  `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place`, `clipboard`, `end-to-end` and `speed`
+  tasks do this already.
 - Each worktree has its own `target` folder of several GB, so the first build in a new worktree is slow.
 - `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
   worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
@@ -69,6 +70,21 @@ none of which is on an `ssh` command's `PATH`.
   The app saves its own frames and takes scripted input instead (`docs/design/driving-a-host.md`).
 - A program that opens a window opens a real one on the owner's display. Open one only when an acceptance criterion
   needs it, and close it afterwards. Never run the desktop program's tests in a way that opens a window.
+
+### What an agent can drive there, and what needs the owner's hand
+
+- `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
+  (`tools/drive-mac.sh`): one window on the owner's screen per script, which ignores the mouse, never takes the
+  keyboard and closes when its script ends. Frames are saved at the screen's scale of 2, so `expect frame like`
+  fails there by design. The macOS host takes no keys or pointer presses yet, so scripts that use them fail.
+- `tools/compare-scrolling-mac.sh [scroll ...]` runs a scroll on the program and on `NSTextView` and prints where
+  their traces differ (`docs/design/driving-a-host.md`, "Scroll traces on macOS"). It plays trackpad drags, wheel
+  clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission.
+- Momentum needs the owner's hand: `NSScrollView` ignores momentum it did not make. The owner runs
+  `tools/compare-scrolling-mac.sh by-hand`, scrolls each of the two windows with the trackpad and closes it with
+  its red button.
+- Before a run that opens a window, check that the owner is not using the program: `pgrep -x notebook-desktop`.
+  Never stop it.
 
 ### The iOS simulator
 

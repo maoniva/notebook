@@ -5,10 +5,11 @@
 # text with a Return in it, the screen after a drag across the text, which selects it, the screen after a click on
 # the toolbar's bold control, which makes the selection bold (the toolbar stays where the drag's press placed it,
 # above the line the press put the caret on), and the screen after the window is closed and the program opened again on the same library, which shows the typed text where the notebook
-# was left. With no window manager
+# was left, and then the screens before, during and after a drag of a list item in a new note of three bullets, which
+# moves it to the end of its list. With no window manager
 # the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
 # also counts the frames presented at launch, while nothing happens, after the wheel, after the click, after the
-# keys, while typing, after the drag and after the click on bold, and fails if the program does not end by itself once asked to close.
+# keys, while typing, after the drag, after the click on bold and around the list drag, and fails if the program does not end by itself once asked to close.
 # Run it through `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
@@ -24,7 +25,10 @@ typed_text="Typed here"
 typed_after_return="on a line of its own"
 drag_start="300 250"
 drag_end="900 650"
-bold_control_place="281 203"
+bold_control_place="216 219"
+list_marker_place="292 372"
+list_drag_middle="292 402"
+list_drag_end="292 432"
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
@@ -149,6 +153,28 @@ until grep -q "presented" "$output_folder/frames-reopened.log"; do
 done
 sleep 1
 screenshot after-reopening.png
+
+DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" windowfocus --sync
+DISPLAY="$display" xdotool key --delay 50 ctrl+n
+DISPLAY="$display" xdotool type --delay 50 "One"
+DISPLAY="$display" xdotool key --delay 50 Return
+DISPLAY="$display" xdotool type --delay 50 "Two"
+DISPLAY="$display" xdotool key --delay 50 Return
+DISPLAY="$display" xdotool type --delay 50 "Three"
+DISPLAY="$display" xdotool key --delay 50 ctrl+a ctrl+shift+8
+sleep 0.3
+screenshot before-list-drag.png
+frames_before_list_drag=$(grep -c "presented" "$output_folder/frames-reopened.log" || true)
+DISPLAY="$display" xdotool mousemove $list_marker_place mousedown 1
+DISPLAY="$display" xdotool mousemove $list_drag_middle
+sleep 0.1
+DISPLAY="$display" xdotool mousemove $list_drag_end
+sleep 0.3
+screenshot during-list-drag.png
+DISPLAY="$display" xdotool mouseup 1
+sleep 0.4
+frames_after_list_drag=$(($(grep -c "presented" "$output_folder/frames-reopened.log" || true) - frames_before_list_drag))
+screenshot after-list-drag.png
 kill "$app_pid"
 wait "$app_pid" 2>/dev/null || true
 app_pid=""
@@ -163,11 +189,14 @@ echo "Frames presented while typing \"$typed_text\", Return and \"$typed_after_r
 echo "Frames presented in 0.8 s around a drag from $drag_start to $drag_end, with the caret blinking before it: \
 $frames_after_drag"
 echo "Frames presented in 0.2 s after a click on the toolbar's bold control at $bold_control_place: $frames_after_bold"
+echo "Frames presented while a list item was dragged from $list_marker_place and in 0.4 s after its drop: \
+$frames_after_list_drag"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
 echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png $output_folder/after-click.png" \
     "$output_folder/after-keys.png $output_folder/after-typing.png $output_folder/after-drag.png" \
     "$output_folder/after-toolbar-bold.png" \
-    "$output_folder/after-reopening.png"
+    "$output_folder/after-reopening.png" "$output_folder/before-list-drag.png" \
+    "$output_folder/during-list-drag.png" "$output_folder/after-list-drag.png"
 echo "Frame log: $output_folder/frames.log"
 if [ "$frames_while_idle" -ne 0 ]; then
     echo "The program presented frames while nothing happened" >&2
@@ -203,5 +232,10 @@ if [ "$saved_text_found" -eq 0 ]; then
 fi
 if cmp -s "$output_folder/first-screen.png" "$output_folder/after-reopening.png"; then
     echo "The program opened again at the end of the notebook, not where it was left" >&2
+    exit 1
+fi
+if [ "$frames_after_list_drag" -eq 0 ] || cmp -s "$output_folder/before-list-drag.png" "$output_folder/during-list-drag.png" ||
+    cmp -s "$output_folder/before-list-drag.png" "$output_folder/after-list-drag.png"; then
+    echo "The list item was not dragged" >&2
     exit 1
 fi

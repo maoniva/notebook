@@ -11,11 +11,12 @@ use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
-use crate::script::drawn_frames::{read_block_tops, read_list_numbers};
+use crate::script::drawn_frames::DRAWN_STEPS;
 use crate::script::haptic_steps::{HAPTIC_STEPS, PlayedHaptic};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
+use crate::script::list_drag_steps::{LIST_DRAG_STEPS, ListDragExpectation};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
@@ -106,6 +107,7 @@ pub enum Step {
         time: Time,
     },
     ExpectNotebookName(String),
+    ListDrag(ListDragExpectation),
     Toolbar(ToolbarStep),
     Clipboard(ClipboardStep),
     ExpectNoteBlockCount(usize, usize),
@@ -260,9 +262,6 @@ const STEPS: &[(&str, ReadStep)] = &[
             values.number("a whole number of pixels")?,
         ))
     }),
-    ("expect block tops", read_block_tops),
-    ("expect blocks drawn", |_| Ok(Step::ExpectBlocksDrawn)),
-    ("expect list numbers", read_list_numbers),
     ("expect frame like", |values| {
         Ok(Step::ExpectFrameLike(
             values.word("the name of a stored image")?.text.clone(),
@@ -276,11 +275,6 @@ const STEPS: &[(&str, ReadStep)] = &[
         ))
     }),
     ("expect no drift", |_| Ok(Step::ExpectNoDrift)),
-    ("expect paper in place of blocks", |values| {
-        let pixels = values.number("a whole number of pixels")?;
-        values.exactly("pixels")?;
-        Ok(Step::ExpectPaperInPlaceOfBlocks(pixels))
-    }),
     ("expect caret at", |values| {
         Ok(Step::ExpectCaret(position_name(values)?))
     }),
@@ -336,7 +330,9 @@ const REASONS: &[(&str, ScrollReason)] = &[
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let tables = [
+        LIST_DRAG_STEPS,
         STEPS,
+        DRAWN_STEPS,
         SAVING_STEPS,
         CLIPBOARD_STEPS,
         CONTROL_STEPS,

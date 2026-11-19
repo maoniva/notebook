@@ -75,6 +75,7 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("move blocks up", &["Control+Alt+ArrowUp"]),
     ("move blocks down", &["Control+Alt+ArrowDown"]),
     ("new note", &["Control+N"]),
+    ("cancel", &["Escape"]),
     (
         "larger text size",
         &["Control+=", "Shift+Control++", "Control++"],
@@ -150,6 +151,7 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("move blocks up", &["Alt+Command+ArrowUp"]),
     ("move blocks down", &["Alt+Command+ArrowDown"]),
     ("new note", &["Command+N"]),
+    ("cancel", &["Escape"]),
     (
         "larger text size",
         &["Command+=", "Shift+Command++", "Command++"],

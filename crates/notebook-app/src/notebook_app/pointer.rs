@@ -15,6 +15,9 @@ impl NotebookApp {
         if let Some(outcome) = self.new_note_control_takes_pointer(&pointer, time) {
             return outcome;
         }
+        if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
+            return outcome;
+        }
         if pointer.kind != PointerKind::Mouse {
             return EventOutcome::Ignored;
         }
@@ -28,12 +31,10 @@ impl NotebookApp {
             }
             PointerPhase::Down if primary => {
                 self.end_composition_for_own_change();
-                match self.checkbox_at(pointer.position) {
-                    Some(block) => self.check_by_press(block, time),
-                    None if !self.platform_runs_selection_gestures() => {
-                        self.start_selecting(pointer.position, pointer.modifiers, time)
-                    }
-                    None => EventOutcome::Ignored,
+                if self.platform_runs_selection_gestures() {
+                    EventOutcome::Ignored
+                } else {
+                    self.start_selecting(pointer.position, pointer.modifiers, time)
                 }
             }
             PointerPhase::Up if primary => {
@@ -51,7 +52,7 @@ impl NotebookApp {
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
         if self.toolbar_contains(point)
             || self.new_note_control_contains(point)
-            || self.checkbox_at(point).is_some()
+            || self.list_marker_at(point).is_some()
         {
             return HitKind::Control;
         }

@@ -1,6 +1,6 @@
 use notebook_app::{DrawnPlaces, NotebookApp};
 
-use crate::script::steps::Step;
+use crate::script::steps::{ReadStep, Step};
 use crate::script::words::Values;
 
 /// The last two frames a script saw drawn, as much of them as `expect no drift` compares.
@@ -37,7 +37,7 @@ impl DrawnFrames {
     }
 }
 
-pub fn read_block_tops(values: &mut Values) -> Result<Step, String> {
+fn read_block_tops(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
         values.exactly("none")?;
         return Ok(Step::ExpectBlockTops(Vec::new()));
@@ -49,7 +49,7 @@ pub fn read_block_tops(values: &mut Values) -> Result<Step, String> {
     Ok(Step::ExpectBlockTops(block_tops))
 }
 
-pub fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
+fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
         values.exactly("none")?;
         return Ok(Step::ExpectListNumbers(Vec::new()));
@@ -60,3 +60,20 @@ pub fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
     }
     Ok(Step::ExpectListNumbers(list_numbers))
 }
+
+fn read_paper_in_place_of_blocks(values: &mut Values) -> Result<Step, String> {
+    let pixels = values.number("a whole number of pixels")?;
+    values.exactly("pixels")?;
+    Ok(Step::ExpectPaperInPlaceOfBlocks(pixels))
+}
+
+/// The steps about what the last frame drew of the blocks, read beside the others.
+pub const DRAWN_STEPS: &[(&str, ReadStep)] = &[
+    ("expect block tops", read_block_tops),
+    ("expect blocks drawn", |_| Ok(Step::ExpectBlocksDrawn)),
+    ("expect list numbers", read_list_numbers),
+    (
+        "expect paper in place of blocks",
+        read_paper_in_place_of_blocks,
+    ),
+];

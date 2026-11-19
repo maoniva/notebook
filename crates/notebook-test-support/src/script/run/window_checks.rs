@@ -4,10 +4,19 @@ use notebook_store::{RequestNumber, StorageAnswer, StorageRequest};
 use notebook_store_sqlite::start_storage_thread;
 
 use super::ScriptRun;
+use crate::script::steps::Step;
 use crate::script::window_steps::window_place_words;
 
 impl ScriptRun {
-    pub(super) fn check_window_opens(&self, expected: Option<WindowPlace>) -> Result<(), String> {
+    pub(super) fn check_window(&self, step: &Step) -> Result<(), String> {
+        match step {
+            Step::ExpectWindowOpens(expected) => self.check_window_opens(*expected),
+            Step::ExpectSavedWindowPlace(expected) => self.check_saved_window_place(*expected),
+            _ => unreachable!("only the window's expectations are checked here"),
+        }
+    }
+
+    fn check_window_opens(&self, expected: Option<WindowPlace>) -> Result<(), String> {
         let answered = self.host.window_place_at_open();
         if answered == expected {
             return Ok(());
@@ -25,10 +34,7 @@ impl ScriptRun {
         ))
     }
 
-    pub(super) fn check_saved_window_place(
-        &self,
-        expected: Option<WindowPlace>,
-    ) -> Result<(), String> {
+    fn check_saved_window_place(&self, expected: Option<WindowPlace>) -> Result<(), String> {
         let saved = self.read_saved_window_place()?;
         if saved == expected {
             return Ok(());

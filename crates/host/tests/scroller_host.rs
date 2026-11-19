@@ -330,3 +330,71 @@ fn a_wake_from_another_thread_signals_the_main_thread_and_reaches_the_app_once()
     assert_eq!(woken, 1);
     assert!(host.wants_layout());
 }
+
+fn driven_asking(
+    requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
+) -> ScrollerHost<RecordingApp> {
+    ScrollerHost::driven(
+        RecordingApp::responding(requests),
+        StartingState {
+            view: PHONE,
+            abilities: IOS_ABILITIES,
+            preferences: FALLBACK_PREFERENCES,
+        },
+        AT_START,
+    )
+}
+
+#[test]
+fn a_driven_host_keeps_every_request_for_its_driver_and_acts_on_it() {
+    let mut host = driven_asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![
+            HostRequest::Frame,
+            set_scroller(2000.0, 120.0, ScrollReason::Jump),
+        ],
+        _ => Vec::new(),
+    });
+
+    assert_eq!(
+        host.take_kept_requests(),
+        [
+            HostRequest::Frame,
+            set_scroller(2000.0, 120.0, ScrollReason::Jump)
+        ]
+    );
+    assert!(host.wants_frame());
+    assert_eq!(
+        host.take_scroller_change(),
+        Some(ScrollerChange {
+            extent: 2000.0,
+            offset: 120.0,
+            reason: ScrollReason::Jump,
+        })
+    );
+    assert_eq!(host.take_kept_requests(), []);
+}
+
+#[test]
+fn a_driven_host_leaves_service_requests_to_its_driver() {
+    let mut host = driven_asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::Service {
+            id: RequestId(7),
+            service: ServiceRequest::ReadClipboard {
+                formats: vec!["text/plain".to_owned()],
+            },
+        }],
+        _ => Vec::new(),
+    });
+
+    host.end_layout_pass(LATER);
+    let outcome = host.answer_service(RequestId(7), ServiceResult::ClipboardWritten, LATER);
+
+    assert_eq!(outcome, host_contract::EventOutcome::Handled);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::ServiceReply {
+            id: RequestId(7),
+            result: ServiceResult::ClipboardWritten,
+        }]
+    );
+}

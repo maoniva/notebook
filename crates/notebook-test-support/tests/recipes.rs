@@ -129,3 +129,10 @@ fn recipes_are_found_by_name() {
     assert_eq!(Recipe::named("large"), Some(Recipe::LARGE));
     assert_eq!(Recipe::named("medium"), None);
 }
+
+#[test]
+fn the_small_library_as_plain_text_holds_its_thirty_six_blocks_and_a_line_between_notes() {
+    let text = Recipe::SMALL.plain_text();
+
+    assert_eq!(text.lines().count(), 39);
+}

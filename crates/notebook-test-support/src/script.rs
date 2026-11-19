@@ -9,6 +9,7 @@ mod haptic_steps;
 mod input_method_steps;
 mod launch_time;
 mod library_names;
+mod list_drag_steps;
 mod pointer_place;
 mod recorded_storage;
 mod run;

@@ -9,6 +9,9 @@
 //! and at 0 when it is the first block of its note: an edit that would break it lowers the indent of the list items
 //! that would, as part of its own patch. Applying a patch is `notebook-library`'s.
 //!
+//! [`lift_list_item`] finds a list item with its child blocks and the list it can be dropped in, as a list drag
+//! lifts it, and gives the [`Edit::MoveListItem`] that drops it.
+//!
 //! [`UndoSteps`] records each planned edit as an [`UndoStep`], joining a burst of typing into one, and gives the
 //! patch that Undo or Redo applies.
 //!
@@ -25,6 +28,7 @@ mod fragment_bytes;
 mod fragments;
 mod indents;
 mod kinds;
+mod list_items;
 mod moving;
 mod note_blocks;
 mod plain_text;
@@ -33,13 +37,14 @@ mod spans;
 mod undo_steps;
 
 pub use edit::{
-    Edit, FragmentPut, IndentStep, LoadedRun, MoveDirection, NotePlace, Patch, PlannedEdit,
-    PutNote, Refusal,
+    Edit, FragmentPut, IndentStep, Landing, LoadedRun, MoveDirection, NotePlace, Patch,
+    PlannedEdit, PutNote, Refusal,
 };
 pub use fragment_bytes::{
     FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes,
 };
 pub use fragments::{lift_fragment, selection_in_order};
+pub use list_items::{LiftedListItem, lift_list_item};
 pub use plain_text::{fragment_from_plain_text, fragment_plain_text};
 pub use plan::plan_edit;
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps};

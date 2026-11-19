@@ -1,21 +1,17 @@
 use std::cell::{Cell, RefCell};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use host_contract::{App, Appearance, HostTime, Lifecycle, Preferences};
+use host_contract::{App, HostTime, Lifecycle};
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplication, NSAutoresizingMaskOptions, NSEvent, NSEventModifierFlags, NSEventType,
-    NSResponder, NSView, NSWorkspace,
-};
-use objc2_foundation::{NSArray, NSObject, NSPoint, NSRect};
-use objc2_quartz_core::{CALayer, CATransaction, kCAGravityTopLeft};
+use objc2_app_kit::{NSResponder, NSView};
+use objc2_foundation::{NSObject, NSPoint, NSRect};
 
-use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
-use super::{MACOS_ABILITIES, covered_by_title_bar};
-use crate::apple::{MainThreadWake, ScrollerHost, StartingState, ViewSize, present};
-use crate::fallback_preferences::fallback_preferences;
+use super::MACOS_ABILITIES;
+use super::application::stop_application;
+use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
+use super::scroll_view::HostScrollView;
+use crate::apple::{MainThreadWake, ScrollerHost, StartingState};
 use crate::frame_log::FrameLog;
 
 /// When the program started, and the frame log, if there is one.
@@ -28,9 +24,7 @@ struct Running {
     waiting_app: Option<Box<dyn App>>,
     host: Option<ScrollerHost<Box<dyn App>>>,
     timing: Timing,
-    drawing_layer: Retained<CALayer>,
-    scroll_view: Retained<HostScrollView>,
-    document_view: Retained<HostDocumentView>,
+    views: HostViews,
     visible: bool,
 }
 
@@ -80,29 +74,14 @@ impl HostContentView {
         app: Box<dyn App>,
         timing: Timing,
     ) -> Retained<Self> {
-        let filling = NSAutoresizingMaskOptions::ViewWidthSizable
-            | NSAutoresizingMaskOptions::ViewHeightSizable;
         let bounds = NSRect::new(NSPoint::ZERO, frame.size);
-        let drawing_layer = CALayer::new();
-        drawing_layer.setContentsGravity(
-            // SAFETY: `kCAGravityTopLeft` is a constant string that Core Animation defines and never frees.
-            unsafe { kCAGravityTopLeft },
-        );
-        let drawing_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
-        drawing_view.setLayer(Some(&drawing_layer));
-        drawing_view.setWantsLayer(true);
-        drawing_view.setAutoresizingMask(filling);
-        let scroll_view = HostScrollView::new(mtm, bounds);
-        scroll_view.setAutoresizingMask(filling);
-        let document_view = HostDocumentView::new(mtm, bounds.size.width);
-        scroll_view.setDocumentView(Some(&document_view));
+        let (drawing_view, views) = HostViews::new(mtm, bounds);
+        let scroll_view = views.scroll_view.clone();
         let running = Running {
             waiting_app: Some(app),
             host: None,
             timing,
-            drawing_layer,
-            scroll_view: scroll_view.clone(),
-            document_view,
+            views,
             visible: true,
         };
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
@@ -132,7 +111,9 @@ impl HostContentView {
 
     /// Tells the app the window gained or lost the keyboard's focus.
     pub fn set_focus(&self, focused: bool) {
-        self.with_host(|host, now| host.set_focus(focused, now));
+        self.with_host(|host, now| {
+            host.set_focus(focused, now);
+        });
     }
 
     /// Tells the app the window became hidden or visible, if that changed.
@@ -205,11 +186,11 @@ impl HostContentView {
     }
 
     fn lay_out_running(&self, running: &mut Running) -> bool {
-        let Some(view) = self.view_size() else {
+        let Some(view) = view_size_of(self) else {
             return false;
         };
         let now = HostTime(running.timing.started.elapsed());
-        let preferences = self.preferences();
+        let preferences = preferences_of(self);
         let host = match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {
                 host.resize(view, now);
@@ -227,67 +208,11 @@ impl HostContentView {
             )),
             (None, None) => return false,
         };
-        let clip_bounds = running.scroll_view.contentView().bounds();
-        fit_width(&running.document_view, clip_bounds.size.width);
-        let offset = clip_bounds.origin.y;
-        let motion = running.scroll_view.motion();
-        if let Some(frame_log) = running.timing.frame_log.as_ref() {
-            frame_log.happening(
-                "scroller moved",
-                &format!("offset={offset:.1} motion={motion:?}"),
-            );
-        }
-        host.move_scroller(offset, motion, now);
-        if host.wants_frame() {
-            draw_frame(
-                host,
-                &running.drawing_layer,
-                now,
-                running.timing.frame_log.as_mut(),
-            );
-        }
-        if let Some(change) = host.take_scroller_change() {
-            apply(
-                &running.scroll_view,
-                &running.document_view,
-                change,
-                running.timing.frame_log.as_ref(),
-            );
-        }
-        host.end_layout_pass(now);
+        let _ = lay_out_pass(host, &running.views, now, running.timing.frame_log.as_mut());
         if host.wants_layout() {
             self.setNeedsLayout(true);
         }
         host.wants_close()
-    }
-
-    fn view_size(&self) -> Option<ViewSize> {
-        let bounds = self.bounds();
-        if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
-            return None;
-        }
-        let window = self.window()?;
-        let scale = window.backingScaleFactor();
-        Some(ViewSize {
-            width: bounds.size.width,
-            height: bounds.size.height,
-            scale: if scale > 0.0 { scale } else { 1.0 },
-            covered: covered_by_title_bar(
-                bounds.size.height,
-                window.contentLayoutRect().size.height,
-            ),
-        })
-    }
-
-    fn preferences(&self) -> Preferences {
-        let appearance = appearance_of(&self.effectiveAppearance());
-        let double_click_interval =
-            Duration::try_from_secs_f64(NSEvent::doubleClickInterval()).unwrap_or_default();
-        Preferences {
-            double_click_interval,
-            reduce_motion: NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion(),
-            ..fallback_preferences(appearance)
-        }
     }
 
     /// Whether the app agreed to close the window and the program is ending.
@@ -302,59 +227,11 @@ impl HostContentView {
         if let Some(window) = self.window() {
             window.close();
         }
-        let application = NSApplication::sharedApplication(self.mtm());
-        application.stop(None);
-        let wake = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
-            NSEventType::ApplicationDefined,
-            NSPoint::ZERO,
-            NSEventModifierFlags::empty(),
-            0.0,
-            0,
-            None,
-            0,
-            0,
-            0,
-        );
-        if let Some(wake) = wake {
-            application.postEvent_atStart(&wake, true);
-        }
+        stop_application(self.mtm());
     }
-}
 
-fn draw_frame(
-    host: &mut ScrollerHost<Box<dyn App>>,
-    drawing_layer: &CALayer,
-    now: HostTime,
-    frame_log: Option<&mut FrameLog>,
-) {
-    let frame_started = Instant::now();
-    let frame = host.frame(now);
-    let frame_drawn = Instant::now();
-    let image = host.render(&frame);
-    let image_drawn = Instant::now();
-    CATransaction::begin();
-    CATransaction::setDisableActions(true);
-    let presented = present(drawing_layer, &image, f64::from(frame.scale.0));
-    CATransaction::commit();
-    if let Some(frame_log) = frame_log {
-        match presented {
-            Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
-            Err(not_presented) => {
-                frame_log.happening("frame not presented", not_presented.reason());
-            }
-        }
-    }
-}
-
-fn appearance_of(appearance: &NSAppearance) -> Appearance {
-    // SAFETY: the two names are constant strings that AppKit defines and never frees.
-    let names = unsafe { NSArray::from_slice(&[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) };
-    let best = appearance.bestMatchFromAppearancesWithNames(&names);
-    // SAFETY: as above, for the dark name.
-    let dark = unsafe { NSAppearanceNameDarkAqua };
-    if best.is_some_and(|name| &*name == dark) {
-        Appearance::Dark
-    } else {
-        Appearance::Light
+    /// The scroll view that takes the person's scrolling.
+    pub fn scroll_view(&self) -> Retained<HostScrollView> {
+        self.ivars().running.borrow().views.scroll_view.clone()
     }
 }

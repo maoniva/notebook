@@ -43,6 +43,7 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 | `livetree task check` | Every check of the architecture's rules; `cargo xtask check <name>` runs one |
 | `livetree task verify` | Formatting, clippy, every check and the tests; a push to `main` or a phase branch runs it first |
 | `livetree task screenshot`, `drive`, `input-method`, `window-place`, `clipboard` | Run the real program under a virtual screen of its own and fail when what it shows is wrong |
+| `livetree task end-to-end` | Go through what a person does in the real program on Linux, from clicking and typing to closing and reopening, and fail when a step's library rows, text or frame differ from what is expected |
 | `livetree task speed` | Measure against the budgets in `docs/architecture.md`: the cold open, scrolling with drift, reading, typing and saving; only when a change could affect speed |
 | `livetree task large-library` | Make the large generated library |
 | `tools/setup-linux.sh`, `tools/setup-mac.sh` | Install what the machine lacks |

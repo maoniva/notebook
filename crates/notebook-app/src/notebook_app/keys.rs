@@ -59,6 +59,7 @@ impl NotebookApp {
             | Action::MoveBlocks(_) => self.run_kind_action(action, time),
             Action::NewNote => self.new_note(time),
             Action::ChangeTextSize(change) => self.change_text_size(change, time),
+            Action::Cancel => self.cancel_list_drag(time),
         }
     }
 

@@ -1,6 +1,6 @@
-# The keys for a larger and a smaller text size step through 13, 14, 15, 16, 17, 18, 20, 22 and 24 px and stop at
-# either end, and the key for the default text size goes back to 17 (spec question 11). Every block is laid out
-# again at the new size, and the large heading grows with the body text.
+# The keys for a larger and a smaller text size step through 11, 12, 13, 14, 15, 16, 17, 18, 20, 22 and 24 px and
+# stop at either end, and the key for the default text size goes back to 17 (spec question 11). Every block is laid
+# out again at the new size, and the large heading grows with the body text.
 
 note
   large heading "Groceries"
@@ -41,12 +41,14 @@ press keys for smaller text size
 press keys for smaller text size
 press keys for smaller text size
 press keys for smaller text size
-expect text size 13
+press keys for smaller text size
+press keys for smaller text size
+expect text size 11
 press keys for smaller text size
 expect handled
-expect text size 13
+expect text size 11
 refresh
-expect block tops 214 259 285
+expect block tops 220 258 280
 
 press keys for default text size
 expect handled
