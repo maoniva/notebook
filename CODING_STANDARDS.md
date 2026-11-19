@@ -1,0 +1,46 @@
+# Coding standards
+
+What a reviewer checks in a diff beyond what `livetree task check` and `livetree task lint` already fail on. Each
+standard is a judgement call that no check could make. When a finding comes back in two reviews, turn it into a
+check if it can be one, or add it here.
+
+The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not repeat them.
+
+## Docs say what is there
+
+- A crate's `//!` doc, an item's `///` doc and a `Cargo.toml` description say what the code does now. What is
+  planned goes in `docs/not-yet.md`, not in a doc.
+- A change that skips, stubs, simplifies or silently drops something has its row in `docs/not-yet.md`. Look for
+  the quiet ones: an early return, a frame dropped with no word, a case matched and ignored.
+- A design note or decision record the change contradicts is updated in the same change, or the change says why
+  not.
+- A `// SAFETY:` note gives the real reason the block is sound, for this call.
+
+## Names
+
+- Glossary terms, and none of the words an entry says to avoid, in the senses it avoids them: "offset" on its own,
+  "spacing" for margins, "task" for a checkbox list item.
+- One glossary term is one type, or the types' names say what each adds to the term.
+- Test folders, fixtures and scratch paths are named after the crate or behaviour, never after a ticket.
+- A kit crate holds no Notebook names: no `Notebook` prefix on a class the host registers with the platform.
+
+## Where code sits
+
+- What input means (wheel lines to pixels, keys to actions) lives in `notebook-editor`; `notebook-app` puts the
+  parts together.
+- A program holds a `main` and no logic: argument parsing and the like go into a crate below it.
+- One concept has one conversion, in the crate that owns it: pixels and float to integer in `geometry`, not a
+  workaround in each crate that needs one.
+- Design values (sizes, margins, colours) come from the theme, not from literals beside the code that uses them.
+
+## Tests
+
+- A test reads what the host sees: the frames, the display list and the requests the contract carries. A public
+  accessor that only tests call is a finding; where the behaviour cannot be seen from outside, the smallest such
+  accessor stays and the test says why.
+- Expected values are literals, not worked out in the test or captured earlier in the same run.
+
+## Style
+
+- The Rust API Guidelines and Microsoft's Pragmatic Rust Guidelines, beyond what clippy enforces.
+- Small duplication that has a natural shared home is a finding; say where it should live.
