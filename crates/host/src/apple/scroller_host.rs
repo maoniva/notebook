@@ -5,12 +5,14 @@ use geometry::{Insets, Scale, Size, pixels_from_f64, whole_pixels_at_most};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollReason,
-    ScrollerMotion, ServiceFailure, ServiceResult, TextInputRequest,
+    ScrollerMotion, ServiceFailure, ServiceResult,
 };
 
 use crate::thread_wakes::ThreadWakes;
 
 mod text_input;
+
+use text_input::TextInputFollowing;
 
 const RENDERER_WORKER_THREADS: u16 = 4;
 
@@ -79,8 +81,7 @@ pub struct ScrollerHost<A: App> {
     driven: Option<Vec<HostRequest>>,
     close_requested: bool,
     close_wanted: bool,
-    text_input_requests: Vec<TextInputRequest>,
-    platform_typing: bool,
+    text_input: TextInputFollowing,
     thread_wakes: Arc<ThreadWakes>,
 }
 
@@ -129,8 +130,7 @@ impl<A: App> ScrollerHost<A> {
             driven,
             close_requested: false,
             close_wanted: false,
-            text_input_requests: Vec::new(),
-            platform_typing: false,
+            text_input: TextInputFollowing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
         host.app.wake_from_threads_with(host.thread_wakes.waker());
@@ -178,7 +178,7 @@ impl<A: App> ScrollerHost<A> {
         self.frame_wanted
             || self.scroller_change.is_some()
             || !self.services_to_answer.is_empty()
-            || !self.text_input_requests.is_empty()
+            || self.wants_text_input_followed()
     }
 
     /// Every request the app made since the last call, in order, for a host made with [`Self::driven`].

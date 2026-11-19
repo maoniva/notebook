@@ -1,7 +1,15 @@
 #[cfg(target_os = "ios")]
 mod application;
 #[cfg(target_os = "ios")]
+mod key_presses;
+#[cfg(target_os = "ios")]
+mod line_tokenizer;
+#[cfg(target_os = "ios")]
 mod scroll_view;
+#[cfg(target_os = "ios")]
+mod text_input_view;
+#[cfg(target_os = "ios")]
+mod text_positions;
 
 #[cfg(not(target_os = "ios"))]
 use std::path::PathBuf;

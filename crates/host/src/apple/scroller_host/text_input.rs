@@ -5,17 +5,23 @@ use host_contract::{
 };
 
 use super::ScrollerHost;
+
+#[derive(Debug, Default)]
+pub(super) struct TextInputFollowing {
+    requests: Vec<TextInputRequest>,
+    from_platform: bool,
+}
 use crate::apple::Utf16Document;
 
 impl<A: App> ScrollerHost<A> {
     /// Whether the app asked something of text input that the platform has not yet been told.
-    pub fn wants_text_input_followed(&self) -> bool {
-        !self.text_input_requests.is_empty()
+    pub const fn wants_text_input_followed(&self) -> bool {
+        !self.text_input.requests.is_empty()
     }
 
     /// What the app asked of text input since the last call, in order, with changes in a row merged into one.
     pub fn take_text_input_requests(&mut self) -> Vec<TextInputRequest> {
-        std::mem::take(&mut self.text_input_requests)
+        std::mem::take(&mut self.text_input.requests)
     }
 
     /// Lets the platform read and change the app's text input document, counted in UTF-16 code units. It returns
@@ -28,9 +34,9 @@ impl<A: App> ScrollerHost<A> {
             .app
             .text_input()
             .map(|document| call(&mut Utf16Document::new(document)));
-        self.platform_typing = true;
+        self.text_input.from_platform = true;
         self.take_app_requests();
-        self.platform_typing = false;
+        self.text_input.from_platform = false;
         answer
     }
 
@@ -38,13 +44,13 @@ impl<A: App> ScrollerHost<A> {
     /// the change and reads the document again itself, so a change the app reports while it handles the command is
     /// not handed back.
     pub fn send_typed_command(&mut self, command: TextCommand, now: HostTime) -> EventOutcome {
-        self.platform_typing = true;
+        self.text_input.from_platform = true;
         let outcome = self.app.handle_event(HostEvent {
             time: now,
             kind: HostEventKind::TextCommand(command),
         });
         self.take_app_requests();
-        self.platform_typing = false;
+        self.text_input.from_platform = false;
         self.pass_thread_wakes(now);
         outcome
     }
@@ -78,12 +84,12 @@ impl<A: App> ScrollerHost<A> {
     }
 
     pub(super) fn keep_text_input_request(&mut self, request: TextInputRequest) {
-        match (request, self.text_input_requests.last_mut()) {
-            (TextInputRequest::Changed(_), _) if self.platform_typing => {}
+        match (request, self.text_input.requests.last_mut()) {
+            (TextInputRequest::Changed(_), _) if self.text_input.from_platform => {}
             (TextInputRequest::Changed(changes), Some(TextInputRequest::Changed(kept))) => {
                 *kept = merged(*kept, changes);
             }
-            _ => self.text_input_requests.push(request),
+            _ => self.text_input.requests.push(request),
         }
     }
 }
