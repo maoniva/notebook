@@ -45,8 +45,8 @@ pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
 pub use list_dragging::{
     BlockExtent, DragPointer, LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD,
-    ListDragFrame, ListDragPlace, ListDragRelease, ListDragScene, ListDragging, MovedBlock,
-    list_drag_place,
+    LIST_MARKER_REACH, ListDragFrame, ListDragPlace, ListDragRelease, ListDragScene, ListDragging,
+    MovedBlock, list_drag_place,
 };
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 

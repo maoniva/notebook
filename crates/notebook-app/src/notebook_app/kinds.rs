@@ -1,4 +1,3 @@
-use geometry::Point;
 use host_contract::{EventOutcome, HostRequest, HostTime};
 use notebook_editing::{Edit, StepJoining};
 use notebook_editor::{Action, indent_edit, kind_edit, move_edit};
@@ -22,17 +21,6 @@ impl NotebookApp {
             self.show_selection_moved(time, true);
         }
         EventOutcome::Handled
-    }
-
-    pub(super) fn checkbox_at(&self, point: Point) -> Option<BlockId> {
-        let placing = self.placing_caret()?;
-        let placed = placing.block_at(placing.notebook_y(point))?;
-        let checkbox = self.layouts.get(&placed.block)?.checkbox_rect()?;
-        let in_block = placing.point_in_block(placed, point);
-        let inside = (checkbox.origin.x..=checkbox.origin.x + checkbox.size.width)
-            .contains(&in_block.x)
-            && (checkbox.origin.y..=checkbox.origin.y + checkbox.size.height).contains(&in_block.y);
-        inside.then_some(placed.block)
     }
 
     pub(super) fn check_by_press(&mut self, block: BlockId, time: HostTime) -> EventOutcome {

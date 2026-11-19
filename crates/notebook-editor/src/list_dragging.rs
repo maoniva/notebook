@@ -9,6 +9,9 @@ use notebook_view::NotebookView;
 
 use crate::drag_scrolling::DragScrolling;
 
+/// How far outside a list item's list marker a press still takes the marker, in pixels, on every side.
+pub const LIST_MARKER_REACH: f32 = 4.0;
+
 /// How far the pointer moves from a press on a list marker before the list item lifts, in pixels.
 pub const LIST_DRAG_THRESHOLD: f32 = 4.0;
 
@@ -141,6 +144,8 @@ pub struct ListDragFrame {
     /// The blocks drawn away from their places, in the order they are drawn: the other blocks of the list, then the
     /// lifted blocks over them.
     pub moved: Vec<MovedBlock>,
+    /// The list item lifted, while one is.
+    pub lifted_item: Option<BlockId>,
     /// Whether a later frame would draw anything else, so that another frame is wanted.
     pub goes_on: bool,
 }
@@ -332,6 +337,7 @@ impl ListDragging {
                 };
                 ListDragFrame {
                     moved: lifted_moves(lifted, time),
+                    lifted_item: lifted.item.lifted().first().copied(),
                     goes_on: DragScrolling::goes_on(view, distance)
                         || lifted.slides.iter().any(|slide| !slide.is_done(time)),
                 }
@@ -357,6 +363,7 @@ impl ListDragging {
                             ),
                         })
                         .collect(),
+                    lifted_item: None,
                     goes_on: true,
                 }
             }

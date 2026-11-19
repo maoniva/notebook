@@ -25,6 +25,7 @@ use crate::script::{Failure, OpenScriptHost};
 
 mod block_checks;
 mod input_method_checks;
+mod list_drag_checks;
 mod loading_checks;
 mod pointer_steps;
 mod saving_checks;
@@ -289,6 +290,8 @@ impl ScriptRun {
             | Step::ExpectNoteCreated { .. }
             | Step::ExpectNotebookName(_)
             | Step::ExpectViewportAnchor(_) => self.check_saving(step),
+            Step::ExpectBlocksDrawnAt(expected) => self.check_blocks_drawn_at(expected),
+            Step::ExpectLiftedItemDrawnAt(expected) => self.check_lifted_item_drawn_at(*expected),
             Step::ExpectWindowOpens(expected) => self.check_window_opens(*expected),
             Step::ExpectSavedWindowPlace(expected) => self.check_saved_window_place(*expected),
             Step::Refresh

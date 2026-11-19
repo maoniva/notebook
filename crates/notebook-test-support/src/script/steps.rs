@@ -101,6 +101,8 @@ pub enum Step {
         time: Time,
     },
     ExpectNotebookName(String),
+    ExpectBlocksDrawnAt(Vec<i64>),
+    ExpectLiftedItemDrawnAt(Option<Point>),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -270,6 +272,13 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("expect blocks loaded from", read_expect_blocks_loaded),
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
+    }),
+    ("expect blocks drawn at", read_blocks_drawn_at),
+    ("expect lifted item drawn at", |values| {
+        Ok(Step::ExpectLiftedItemDrawnAt(Some(point(values)?)))
+    }),
+    ("expect no lifted item", |_| {
+        Ok(Step::ExpectLiftedItemDrawnAt(None))
     }),
     ("expect no caret drawn", |_| {
         Ok(Step::ExpectCaretDrawn(None))
@@ -457,6 +466,14 @@ fn read_block_tops(values: &mut Values) -> Result<Step, String> {
         block_tops.push(values.number("a block top")?);
     }
     Ok(Step::ExpectBlockTops(block_tops))
+}
+
+fn read_blocks_drawn_at(values: &mut Values) -> Result<Step, String> {
+    let mut tops = vec![values.number("a y in pixels")?];
+    while !values.rest_is_empty() {
+        tops.push(values.number("a y in pixels")?);
+    }
+    Ok(Step::ExpectBlocksDrawnAt(tops))
 }
 
 fn read_list_numbers(values: &mut Values) -> Result<Step, String> {

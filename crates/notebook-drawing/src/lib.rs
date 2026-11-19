@@ -2,7 +2,8 @@
 //!
 //! [`lay_out_block`] lays a block out in a text layout environment, and [`draw_viewport`] draws what a
 //! [`NotebookView`](notebook_view::NotebookView)'s viewport shows: the blocks at their block tops and the note
-//! separators, over the paper, with the selection behind the text it covers. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it, and
+//! separators, over the paper, with the selection behind the text it covers, and
+//! [`draw_viewport_with_moved_blocks`] with some blocks drawn away from their places, as a list drag draws them. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it, and
 //! [`draw_composing_underlines`] underlines composing text.
 
 mod block_layout;
@@ -23,6 +24,6 @@ pub use theme::{
     Typography,
 };
 pub use viewport::{
-    ViewportPicture, ViewportSelection, caret_rect_in_viewport, draw_caret, draw_paper,
-    draw_viewport,
+    ViewportContents, ViewportPicture, ViewportSelection, caret_rect_in_viewport, draw_caret,
+    draw_paper, draw_viewport, draw_viewport_with_moved_blocks,
 };
