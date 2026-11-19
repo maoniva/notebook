@@ -258,6 +258,35 @@ fn a_save_changes_moves_and_removes_blocks_and_notes() {
 }
 
 #[test]
+fn a_save_can_put_a_block_where_another_block_it_puts_was() {
+    let mut asker = Asker::open(&new_library_path());
+    let written = notebook_save(1, 3);
+    save(&mut asker, written.clone());
+    let with_order_key = |index: usize, key_of: usize| {
+        let mut moved = written.blocks[index].clone();
+        moved.block = Block::new(notebook_model::BlockParts {
+            order_key: written.blocks[key_of].block.order_key().clone(),
+            ..moved.block.into_parts()
+        })
+        .expect("a block");
+        moved
+    };
+    save(
+        &mut asker,
+        Save {
+            blocks: vec![with_order_key(0, 2), with_order_key(2, 0)],
+            ..Save::default()
+        },
+    );
+    let notebook = launch(&mut asker, 100, 100);
+    assert_eq!(
+        texts(&notebook.blocks),
+        ["note 0 block 2", "note 0 block 1", "note 0 block 0"]
+    );
+    assert_eq!(notebook.notes[0].block_count, 3);
+}
+
+#[test]
 fn a_save_that_fails_writes_nothing() {
     let mut asker = Asker::open(&new_library_path());
     save(&mut asker, notebook_save(1, 1));

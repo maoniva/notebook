@@ -535,8 +535,14 @@ The steps run in this order, each for its reason:
 
 1. **Put notebooks, then notes**, with `INSERT ... ON CONFLICT (id) DO UPDATE`, so the blocks that follow have a note
    to refer to.
-2. **Remove blocks.** Before any block is put, so that a block put by this save can take the order key of a block
-   this save removes without breaking `blocks_in_order`.
+2. **Remove blocks**, and free the place of every block this save puts at another note or order key, by removing
+   its row too (`DELETE FROM blocks WHERE id = :id AND (order_key <> :order_key OR note_row <> ...)`). Before any
+   block is put, so that a block put by this save can take the place of a block this save removes or moves without
+   breaking `blocks_in_order`. A save holds the latest version of each block it puts, made by however many edits,
+   in the order the blocks were first changed, so a block moved into a place may come before the block moved out of
+   it, and two blocks may even swap places: only freeing every moving block's place first lets the puts go in any
+   order. Removing a moved block's row clears the viewport anchor's `block_row` when it pointed there, and step 6
+   writes the anchor again, since a save that puts blocks carries the anchor whenever the view has one.
 3. **Put blocks**, again as an upsert on `id`, turning the note id into `note_row` in the statement:
 
    ```sql
@@ -547,8 +553,8 @@ The steps run in this order, each for its reason:
        checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans;
    ```
 
-   An edit never gives a block an order key that another live block holds (see "Order keys"), so no put conflicts
-   with another put.
+   An edit never gives a block an order key that another block of its note holds once the edit is made (see "Order
+   keys"), and step 2 freed every place that changes hands, so no put conflicts with a row.
 4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
 5. **Save note heights**, with `INSERT OR REPLACE`. After the blocks, because the triggers in steps 2 and 3 cleared
    the old ones. The environment is found, or added when the file
