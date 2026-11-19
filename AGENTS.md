@@ -42,6 +42,7 @@ Run these from the repository root. The tasks are named in `.ltconf`.
 |---|---|
 | `tools/setup-linux.sh` | Installs what the Linux machine lacks: system packages, the pinned toolchain and `cargo-nextest`. Safe to run again. |
 | `tools/setup-mac.sh` | Installs what the Mac lacks: the pinned toolchain with the simulator target, and `cargo-nextest`. It prints the `PATH` to build with, since the Mac's own `cargo` is not rustup's. Safe to run again. |
+| `tools/sync-mac.sh [--work-tree] <folder>` | Run on Linux: checks the current branch out on the Mac in a folder under `/var/tmp/notebook-rust/`, with the crates it needs, since the Mac cannot reach crates.io. On the Mac, `. tools/mac-env.sh` from that folder sets the `PATH` to build with. |
 | `tools/bundle-ios.sh [--device] <binary> <bundle.app>` | Makes the simulator app from a `notebook-ios` built with `IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --heavy -- cargo build --release -p notebook-ios --target aarch64-apple-ios-sim` on the Mac, or with `--device` the iPhone app, signed for development, from one built for `aarch64-apple-ios` |
 | `tools/in-login-session.sh <command>` | Runs a command on the Mac in the owner's logged-in session, where signing for the iPhone can use the login keychain |
 | `tools/install-iphone.sh [--replace-library] <bundle.app> <library>` | Installs the iPhone app on the paired iPhone, copies the library into its container if none is there, and launches it. `docs/installing.md` has the whole sequence. |

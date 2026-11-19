@@ -37,20 +37,23 @@ when written; check it still holds before relying on it, and fix this file when 
 stop or close anything of the owner's, and do every part that needs no Mac on Linux first. If the Mac stops
 answering or is too busy, finish the Linux part and say exactly what is left for the Mac.
 
+### A checkout there
+
+`tools/sync-mac.sh <folder>` checks the current branch out on the Mac in a folder under `/var/tmp/notebook-rust/`,
+for example `/var/tmp/notebook-rust/ticket-<n>`. Run again, it moves that checkout to the branch's new commit and
+leaves its `target` folder. `tools/sync-mac.sh --work-tree <folder>` copies the files as they are, with what is not
+committed, into a checkout made the first way, for a quick try.
+
+The Mac cannot resolve `index.crates.io`, so builds there are offline, from crates vendored in
+`/var/tmp/notebook-rust/vendor` and named by `/var/tmp/notebook-rust/.cargo/config.toml`, which every checkout under
+`/var/tmp/notebook-rust/` picks up. The script vendors again whenever `Cargo.lock` has changed. A checkout synced
+from an older `Cargo.lock` may then miss a crate: sync it again.
+
 ### Shell and toolchain
 
-- `livetree` is at `~/.nvm/versions/node/v24.14.0/bin/livetree`, and Homebrew's tools are in `/opt/homebrew/bin`,
-  neither of which is on an `ssh` command's `PATH`.
-- `~/.cargo/bin/cargo` is a plain cargo that ignores `rust-toolchain.toml`. Put the pinned toolchain first: the
-  `PATH` that `tools/setup-mac.sh` prints, which is the toolchain's `bin`, then `~/.cargo/bin`.
-- `idb`, for driving the iOS simulator, is in `~/.local/bin`.
-
-### Crates
-
-The Mac cannot resolve `index.crates.io`, so builds there are offline from vendored crates. The vendored crates sit
-in a folder under `/var/tmp/notebook-rust/` named by `/var/tmp/notebook-rust/.cargo/config.toml`, which any
-checkout under `/var/tmp/notebook-rust/` picks up. A new dependency needs `cargo vendor` run on Linux and the folder
-copied over.
+`. tools/mac-env.sh`, from the checkout's root, sets the `PATH` to build with: the pinned toolchain first (the Mac's
+`~/.cargo/bin/cargo` is a plain cargo that ignores `rust-toolchain.toml`), then `livetree`, Homebrew and `idb`,
+none of which is on an `ssh` command's `PATH`.
 
 ### Building
 
