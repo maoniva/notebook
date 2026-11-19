@@ -12,15 +12,7 @@ use super::NotebookApp;
 
 #[derive(Debug, Default)]
 pub struct ClipboardRequests {
-    next_id: u64,
     paste: Option<RequestId>,
-}
-
-impl ClipboardRequests {
-    const fn new_id(&mut self) -> RequestId {
-        self.next_id += 1;
-        RequestId(self.next_id)
-    }
 }
 
 impl NotebookApp {
@@ -40,7 +32,7 @@ impl NotebookApp {
                 ClipboardRepresentation::plain_text(&fragment_plain_text(&fragment)),
             ],
         };
-        let id = self.clipboard.new_id();
+        let id = self.service_ids.next_id();
         self.requests.push(HostRequest::Service {
             id,
             service: ServiceRequest::WriteClipboard(content),
@@ -71,7 +63,7 @@ impl NotebookApp {
         if self.selection.is_none() {
             return EventOutcome::Ignored;
         }
-        let id = self.clipboard.new_id();
+        let id = self.service_ids.next_id();
         self.clipboard.paste = Some(id);
         self.requests.push(HostRequest::Service {
             id,

@@ -5,6 +5,7 @@ use crate::desktop::platform_clipboard::PlatformClipboard;
 
 impl<A: App> WindowHost<A> {
     /// Answers the app's clipboard requests from `clipboard` from now on, in place of answering them unavailable.
+    /// Every other service stays unavailable.
     pub fn use_clipboard(&mut self, clipboard: Box<dyn PlatformClipboard>) {
         self.clipboard = Some(clipboard);
     }
@@ -17,10 +18,12 @@ impl<A: App> WindowHost<A> {
     }
 
     fn service_result(&mut self, service: ServiceRequest) -> ServiceResult {
+        let unavailable = ServiceResult::Failed(ServiceFailure::Unavailable);
         let Some(clipboard) = self.clipboard.as_mut() else {
-            return ServiceResult::Failed(ServiceFailure::Unavailable);
+            return unavailable;
         };
         let answer = match service {
+            ServiceRequest::PlayHaptic(_) => return unavailable,
             ServiceRequest::WriteClipboard(content) => clipboard
                 .write(&content)
                 .map(|()| ServiceResult::ClipboardWritten),

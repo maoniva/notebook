@@ -12,6 +12,7 @@ use notebook_editor::ActionRow;
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
 use crate::script::drawn_frames::{read_block_tops, read_list_numbers};
+use crate::script::haptic_steps::{HAPTIC_STEPS, PlayedHaptic};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
@@ -107,6 +108,7 @@ pub enum Step {
     ExpectNoteBlockCount(usize, usize),
     ExpectControl(&'static ActionRow, Option<Rect>),
     ExpectNotebookHeight(u64),
+    ExpectHaptics(Vec<PlayedHaptic>),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -329,6 +331,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         CLIPBOARD_STEPS,
         CONTROL_STEPS,
         WINDOW_STEPS,
+        HAPTIC_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);

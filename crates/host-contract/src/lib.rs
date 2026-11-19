@@ -19,13 +19,13 @@ pub use input::{
     PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand,
 };
 pub use request::{
-    Capitalize, ClipboardContent, ClipboardRepresentation, HostRequest, InputChanges,
+    Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest, InputChanges,
     InputContentType, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, ScrollReason,
     ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
 };
 pub use state::{
-    AppArea, Appearance, HostAbilities, HostState, KeyConventions, PointerKind, Preferences,
-    Scrolling,
+    AppArea, Appearance, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
+    Preferences, Scrolling,
 };
 pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,

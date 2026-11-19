@@ -1,0 +1,62 @@
+# With a finger, the new note control is not in the notebook view, but appears in the room past the end as the
+# person pulls: in the middle of the strip of paper the pull shows below the last note, once that strip is as tall
+# as the control's row. It is faint at first and grows less faint as the pull nears the distance that arms it, and
+# once armed it is drawn whole and on. It goes as the finger lets go, and is not there once the notebook is back at
+# its end.
+#
+# The viewport is 800 pixels tall, so a pull of p pixels shows paper from 800 - p to 800. The row is 36 by 36 and
+# its button 26 by 26, 5 pixels in, as in `new-note-control-press`: the row is at 182 across, so the button is at
+# 187. Pulled 35 pixels, the strip is shorter than the row and nothing is drawn. Pulled 36, the row fills the strip:
+# the button is at 769. Pulled 100, the row is at 700 + 32 and the button at 737. Pulled 150, the row is at
+# 650 + 57 and the button at 712.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect no control for new note
+
+move scroller by 35 dragging
+refresh
+expect frame
+expect no control for new note
+
+move scroller by 1 dragging
+refresh
+expect frame
+expect control for new note at 187 769, 26 by 26
+
+move scroller by 64 dragging
+refresh
+expect frame
+expect control for new note at 187 737, 26 by 26
+expect frame like pull-shows-the-new-note-control-faint
+
+move scroller by 50 dragging
+refresh
+expect frame
+expect control for new note at 187 712, 26 by 26
+expect frame like pull-shows-the-new-note-control-armed
+
+move scroller by -50 dragging
+refresh
+expect frame
+expect control for new note at 187 737, 26 by 26
+
+move scroller by -10 decelerating
+refresh
+expect frame
+expect bounce 90
+expect no control for new note
+
+move scroller to 801 settled
+refresh
+expect frame
+expect bounce 0
+expect no control for new note

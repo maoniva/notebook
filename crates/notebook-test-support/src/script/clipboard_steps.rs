@@ -93,7 +93,12 @@ impl ScriptClipboard {
     /// Keeps the clipboard requests among `requests` to be answered.
     pub fn take_requests(&mut self, requests: &[HostRequest]) {
         for request in requests {
-            if let HostRequest::Service { id, service } = request {
+            if let HostRequest::Service {
+                id,
+                service:
+                    service @ (ServiceRequest::WriteClipboard(_) | ServiceRequest::ReadClipboard { .. }),
+            } = request
+            {
                 self.unanswered.push_back((*id, service.clone()));
             }
         }
@@ -120,6 +125,7 @@ impl ScriptClipboard {
             ServiceRequest::ReadClipboard { formats } => {
                 ServiceResult::ClipboardRead(self.read(&formats))
             }
+            ServiceRequest::PlayHaptic(_) => unreachable!("the clipboard keeps no haptic request"),
         };
         Ok((id, result))
     }

@@ -16,7 +16,8 @@
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
 //! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
-//! viewport.
+//! viewport. [`NewNotePull`] follows a finger's pull of the notebook view past its end, from the moves of the
+//! scroller a host owns, which arms the new note action and runs it when the finger lets go.
 
 mod actions;
 mod caret_blink;
@@ -27,6 +28,7 @@ mod formatting;
 mod input_text;
 mod key_chords;
 mod kinds;
+mod new_note_pull;
 mod typing;
 mod viewport_scrolling;
 
@@ -42,6 +44,7 @@ pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
+pub use new_note_pull::{NewNotePull, PullChange};
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 
 pub use viewport_scrolling::{
