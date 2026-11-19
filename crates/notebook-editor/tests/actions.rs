@@ -28,111 +28,131 @@ fn written(rows: &[(&'static str, &[&str])]) -> Vec<(&'static str, Vec<String>)>
         .collect()
 }
 
+const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
+    ("move left", &["ArrowLeft"]),
+    ("move right", &["ArrowRight"]),
+    ("move word left", &["Control+ArrowLeft"]),
+    ("move word right", &["Control+ArrowRight"]),
+    ("move up", &["ArrowUp"]),
+    ("move down", &["ArrowDown"]),
+    ("move to line start", &["Home"]),
+    ("move to line end", &["End"]),
+    ("extend selection left", &["Shift+ArrowLeft"]),
+    ("extend selection right", &["Shift+ArrowRight"]),
+    ("extend selection word left", &["Shift+Control+ArrowLeft"]),
+    ("extend selection word right", &["Shift+Control+ArrowRight"]),
+    ("extend selection up", &["Shift+ArrowUp"]),
+    ("extend selection down", &["Shift+ArrowDown"]),
+    ("extend selection to line start", &["Shift+Home"]),
+    ("extend selection to line end", &["Shift+End"]),
+    ("move to notebook start", &["Control+Home"]),
+    ("move to notebook end", &["Control+End"]),
+    ("select all", &["Control+A"]),
+    ("split block", &["Enter"]),
+    ("delete backward", &["Backspace"]),
+    ("delete forward", &["Delete"]),
+    ("delete word backward", &["Control+Backspace"]),
+    ("delete word forward", &["Control+Delete"]),
+    ("undo", &["Control+Z"]),
+    ("redo", &["Shift+Control+Z", "Control+Y"]),
+    ("bold", &["Control+B"]),
+    ("italic", &["Control+I"]),
+    ("underline", &["Control+U"]),
+    ("strikethrough", &["Shift+Control+X"]),
+    ("highlight", &["Shift+Control+H"]),
+    ("large heading", &["Shift+Control+1"]),
+    ("small heading", &["Shift+Control+2"]),
+    ("body", &["Shift+Control+0"]),
+    ("bullet", &["Shift+Control+8"]),
+    ("numbered", &["Shift+Control+9"]),
+    ("checkbox", &["Shift+Control+L"]),
+    ("check or uncheck", &["Control+Enter"]),
+    ("indent", &["Tab", "Control+]"]),
+    ("outdent", &["Shift+Tab", "Control+["]),
+    ("new note", &["Control+N"]),
+    (
+        "larger text size",
+        &["Control+=", "Shift+Control++", "Control++"],
+    ),
+    ("smaller text size", &["Control+-", "Shift+Control+_"]),
+    ("default text size", &["Control+0"]),
+];
+
 #[test]
 fn the_table_names_every_action_with_its_keys_under_the_control_key() {
     assert_eq!(
         keys_written(KeyConventions::ControlKey),
-        written(&[
-            ("move left", &["ArrowLeft"]),
-            ("move right", &["ArrowRight"]),
-            ("move word left", &["Control+ArrowLeft"]),
-            ("move word right", &["Control+ArrowRight"]),
-            ("move up", &["ArrowUp"]),
-            ("move down", &["ArrowDown"]),
-            ("move to line start", &["Home"]),
-            ("move to line end", &["End"]),
-            ("extend selection left", &["Shift+ArrowLeft"]),
-            ("extend selection right", &["Shift+ArrowRight"]),
-            ("extend selection word left", &["Shift+Control+ArrowLeft"]),
-            ("extend selection word right", &["Shift+Control+ArrowRight"]),
-            ("extend selection up", &["Shift+ArrowUp"]),
-            ("extend selection down", &["Shift+ArrowDown"]),
-            ("extend selection to line start", &["Shift+Home"]),
-            ("extend selection to line end", &["Shift+End"]),
-            ("move to notebook start", &["Control+Home"]),
-            ("move to notebook end", &["Control+End"]),
-            ("select all", &["Control+A"]),
-            ("split block", &["Enter"]),
-            ("delete backward", &["Backspace"]),
-            ("delete forward", &["Delete"]),
-            ("delete word backward", &["Control+Backspace"]),
-            ("delete word forward", &["Control+Delete"]),
-            ("undo", &["Control+Z"]),
-            ("redo", &["Shift+Control+Z", "Control+Y"]),
-            ("bold", &["Control+B"]),
-            ("italic", &["Control+I"]),
-            ("underline", &["Control+U"]),
-            ("strikethrough", &["Shift+Control+X"]),
-            ("highlight", &["Shift+Control+H"]),
-            ("large heading", &["Shift+Control+1"]),
-            ("small heading", &["Shift+Control+2"]),
-            ("body", &["Shift+Control+0"]),
-            ("bullet", &["Shift+Control+8"]),
-            ("numbered", &["Shift+Control+9"]),
-            ("checkbox", &["Shift+Control+L"]),
-            ("check or uncheck", &["Control+Enter"]),
-            ("new note", &["Control+N"]),
-        ])
+        written(KEYS_UNDER_THE_CONTROL_KEY)
     );
 }
+
+const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
+    ("move left", &["ArrowLeft"]),
+    ("move right", &["ArrowRight"]),
+    ("move word left", &["Alt+ArrowLeft"]),
+    ("move word right", &["Alt+ArrowRight"]),
+    ("move up", &["ArrowUp"]),
+    ("move down", &["ArrowDown"]),
+    ("move to line start", &["Command+ArrowLeft"]),
+    ("move to line end", &["Command+ArrowRight"]),
+    ("extend selection left", &["Shift+ArrowLeft"]),
+    ("extend selection right", &["Shift+ArrowRight"]),
+    ("extend selection word left", &["Shift+Alt+ArrowLeft"]),
+    ("extend selection word right", &["Shift+Alt+ArrowRight"]),
+    ("extend selection up", &["Shift+ArrowUp"]),
+    ("extend selection down", &["Shift+ArrowDown"]),
+    (
+        "extend selection to line start",
+        &["Shift+Command+ArrowLeft"],
+    ),
+    (
+        "extend selection to line end",
+        &["Shift+Command+ArrowRight"],
+    ),
+    (
+        "move to notebook start",
+        &["Command+ArrowUp", "Command+Home"],
+    ),
+    (
+        "move to notebook end",
+        &["Command+ArrowDown", "Command+End"],
+    ),
+    ("select all", &["Command+A"]),
+    ("split block", &["Enter"]),
+    ("delete backward", &["Backspace"]),
+    ("delete forward", &["Delete"]),
+    ("delete word backward", &["Alt+Backspace"]),
+    ("delete word forward", &["Alt+Delete"]),
+    ("undo", &["Command+Z"]),
+    ("redo", &["Shift+Command+Z"]),
+    ("bold", &["Command+B"]),
+    ("italic", &["Command+I"]),
+    ("underline", &["Command+U"]),
+    ("strikethrough", &["Shift+Command+X"]),
+    ("highlight", &["Shift+Command+H"]),
+    ("large heading", &["Shift+Command+1"]),
+    ("small heading", &["Shift+Command+2"]),
+    ("body", &["Shift+Command+0"]),
+    ("bullet", &["Shift+Command+8"]),
+    ("numbered", &["Shift+Command+9"]),
+    ("checkbox", &["Shift+Command+L"]),
+    ("check or uncheck", &["Command+Enter"]),
+    ("indent", &["Tab", "Command+]"]),
+    ("outdent", &["Shift+Tab", "Command+["]),
+    ("new note", &["Command+N"]),
+    (
+        "larger text size",
+        &["Command+=", "Shift+Command++", "Command++"],
+    ),
+    ("smaller text size", &["Command+-", "Shift+Command+_"]),
+    ("default text size", &["Command+0"]),
+];
 
 #[test]
 fn the_table_names_every_action_with_its_keys_under_the_command_key() {
     assert_eq!(
         keys_written(KeyConventions::CommandKey),
-        written(&[
-            ("move left", &["ArrowLeft"]),
-            ("move right", &["ArrowRight"]),
-            ("move word left", &["Alt+ArrowLeft"]),
-            ("move word right", &["Alt+ArrowRight"]),
-            ("move up", &["ArrowUp"]),
-            ("move down", &["ArrowDown"]),
-            ("move to line start", &["Command+ArrowLeft"]),
-            ("move to line end", &["Command+ArrowRight"]),
-            ("extend selection left", &["Shift+ArrowLeft"]),
-            ("extend selection right", &["Shift+ArrowRight"]),
-            ("extend selection word left", &["Shift+Alt+ArrowLeft"]),
-            ("extend selection word right", &["Shift+Alt+ArrowRight"]),
-            ("extend selection up", &["Shift+ArrowUp"]),
-            ("extend selection down", &["Shift+ArrowDown"]),
-            (
-                "extend selection to line start",
-                &["Shift+Command+ArrowLeft"]
-            ),
-            (
-                "extend selection to line end",
-                &["Shift+Command+ArrowRight"]
-            ),
-            (
-                "move to notebook start",
-                &["Command+ArrowUp", "Command+Home"]
-            ),
-            (
-                "move to notebook end",
-                &["Command+ArrowDown", "Command+End"]
-            ),
-            ("select all", &["Command+A"]),
-            ("split block", &["Enter"]),
-            ("delete backward", &["Backspace"]),
-            ("delete forward", &["Delete"]),
-            ("delete word backward", &["Alt+Backspace"]),
-            ("delete word forward", &["Alt+Delete"]),
-            ("undo", &["Command+Z"]),
-            ("redo", &["Shift+Command+Z"]),
-            ("bold", &["Command+B"]),
-            ("italic", &["Command+I"]),
-            ("underline", &["Command+U"]),
-            ("strikethrough", &["Shift+Command+X"]),
-            ("highlight", &["Shift+Command+H"]),
-            ("large heading", &["Shift+Command+1"]),
-            ("small heading", &["Shift+Command+2"]),
-            ("body", &["Shift+Command+0"]),
-            ("bullet", &["Shift+Command+8"]),
-            ("numbered", &["Shift+Command+9"]),
-            ("checkbox", &["Shift+Command+L"]),
-            ("check or uncheck", &["Command+Enter"]),
-            ("new note", &["Command+N"]),
-        ])
+        written(KEYS_UNDER_THE_COMMAND_KEY)
     );
 }
 
@@ -280,6 +300,36 @@ fn mod_enter_checks_or_unchecks_and_enter_alone_splits() {
             Some(Action::ToggleChecked),
             Some(Action::ToggleChecked),
             Some(Action::SplitBlock),
+        ]
+    );
+}
+
+#[test]
+fn tab_and_shift_tab_indent_and_outdent_as_do_the_bracket_chords_but_not_control_tab() {
+    use ModifierKey::{Command, Control, Shift};
+    let character = |text: &str, held: &[ModifierKey]| KeyEvent {
+        key: Key::Character(text.to_owned()),
+        ..pressed(NamedKey::Enter, held)
+    };
+    let (control, command) = (KeyConventions::ControlKey, KeyConventions::CommandKey);
+    assert_eq!(
+        [
+            action_for_key(&pressed(NamedKey::Tab, &[]), command),
+            action_for_key(&pressed(NamedKey::Tab, &[Shift]), command),
+            action_for_key(&character("]", &[Control]), control),
+            action_for_key(&character("[", &[Command]), command),
+            action_for_key(&pressed(NamedKey::Tab, &[Control]), control),
+            action_for_key(&character("]", &[]), control),
+            action_for_key(&character("]", &[Control]), command),
+        ],
+        [
+            Some(Action::Indent),
+            Some(Action::Outdent),
+            Some(Action::Indent),
+            Some(Action::Outdent),
+            None,
+            None,
+            None,
         ]
     );
 }

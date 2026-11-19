@@ -1,0 +1,58 @@
+# Indent and outdent change the indent of every block the selection touches by one, from 0 to 8, keeping the text,
+# the kind and the selection. A body block can take any indent, deeper than the block before it too. Each change is
+# an undo step of its own.
+
+note
+  body "Trip"
+  body "Pack"
+  large heading "Leave"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 3 offset 5
+press keys for indent
+expect handled
+expect note 1 blocks body "Trip", body "Pack", large heading indent 1 "Leave"
+press keys for indent
+press keys for indent
+expect note 1 blocks body "Trip", body "Pack", large heading indent 3 "Leave"
+expect caret at note 1 block 3 offset 5
+
+press keys for outdent
+expect handled
+expect note 1 blocks body "Trip", body "Pack", large heading indent 2 "Leave"
+press keys for undo
+expect note 1 blocks body "Trip", body "Pack", large heading indent 3 "Leave"
+
+# The first block of a note is not a list item, so it can be indented too.
+press keys for move up
+press keys for move up
+press keys for extend selection down
+expect selection from note 1 block 1 offset 4 to note 1 block 2 offset 4
+press keys for indent
+expect note 1 blocks body indent 1 "Trip", body indent 1 "Pack", large heading indent 3 "Leave"
+expect selection from note 1 block 1 offset 4 to note 1 block 2 offset 4
+press keys for outdent
+press keys for outdent
+expect note 1 blocks body "Trip", body "Pack", large heading indent 3 "Leave"
+
+# No block goes deeper than 8 or shallower than 0: a block already there stays while the others move.
+press keys for extend selection down
+press keys for indent
+press keys for indent
+press keys for indent
+press keys for indent
+press keys for indent
+press keys for indent
+expect note 1 blocks body indent 6 "Trip", body indent 6 "Pack", large heading indent 8 "Leave"
+press keys for indent
+press keys for indent
+press keys for indent
+expect note 1 blocks body indent 8 "Trip", body indent 8 "Pack", large heading indent 8 "Leave"
+press keys for indent
+expect handled
+expect note 1 blocks body indent 8 "Trip", body indent 8 "Pack", large heading indent 8 "Leave"
+refresh
+expect frame

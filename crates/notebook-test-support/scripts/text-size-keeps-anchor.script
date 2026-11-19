@@ -1,0 +1,32 @@
+# With the caret out of view, a smaller text size keeps the viewport anchor where it was on screen instead: the
+# block at the top of the viewport stays 90 pixels above it while every block is laid out again, and the host's
+# scroller is moved to the new viewport offset with the reason keep anchor (spec question 11).
+#
+# The caret starts at the end of the newest note, at the end of the notebook, and the person scrolls up away from
+# it first.
+
+library small
+host macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect scroller moves 4761 of 5121 for jump
+move scroller to 3765 settled
+refresh
+expect no caret drawn
+expect viewport offset 3705
+expect block tops 3615 3883 3943 3977 4037
+expect viewport anchor at note 4 block 1, -90 pixels below the viewport top
+expect scroller moves 3705 of 5061 for keep anchor
+
+press keys for smaller text size
+expect handled
+expect text size 16
+expect viewport anchor at note 4 block 1, -90 pixels below the viewport top
+expect viewport offset 3317
+refresh
+expect frame
+expect no caret drawn
+expect block tops 3227 3476 3532 3564 3620 3676
+expect scroller moves 3317 of 4531 for keep anchor

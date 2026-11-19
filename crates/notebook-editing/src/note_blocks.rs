@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use notebook_model::{Block, BlockId, Indent, Kind, NoteBlock, OrderKey, Selection};
 
 use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
@@ -31,6 +33,14 @@ impl<'a> NoteBlocks<'a> {
             starts_note: first > 0 || run.reaches_start,
             ends_note: end < run.blocks.len() || run.reaches_end,
         })
+    }
+
+    pub const fn starts_note(&self) -> bool {
+        self.starts_note
+    }
+
+    pub const fn ends_note(&self) -> bool {
+        self.ends_note
     }
 
     pub const fn block(&self) -> &'a Block {
@@ -144,4 +154,56 @@ pub fn rebuilt(block: &Block, change: impl FnOnce(&mut notebook_model::BlockPart
     let mut parts = block.clone().into_parts();
     change(&mut parts);
     Block::new(parts).expect("an edit keeps a block's text and spans in canonical form")
+}
+
+/// Plans an edit of every block from `first` to `last` across notes, note by note: `edit_note` gives a note's blocks
+/// afterwards from its loaded blocks and the range of them the edit names, and each note keeps the list item rule.
+/// The selection stays as it was.
+pub fn plan_in_each_note(
+    run: LoadedRun<'_>,
+    (first, last): (BlockId, BlockId),
+    selection: Selection,
+    edit_note: impl Fn(&NoteBlocks<'_>, Range<usize>) -> Result<Vec<NoteBlock>, Refusal>,
+) -> Result<PlannedEdit, Refusal> {
+    let place = |block: BlockId| {
+        run.blocks
+            .iter()
+            .position(|note_block| note_block.block.id() == block)
+            .ok_or(Refusal::BlockNotLoaded)
+    };
+    let changed = place(first)?..=place(last)?;
+    if changed.is_empty() {
+        return Err(Refusal::OffTheText);
+    }
+    let mut planned = PlannedEdit {
+        patch: unchanged(selection),
+        inverse: unchanged(selection),
+    };
+    let mut place_in_run = *changed.start();
+    while changed.contains(&place_in_run) {
+        let note = NoteBlocks::around(run, run.blocks[place_in_run].block.id())?;
+        let note_start = place_in_run - note.index;
+        let note_end = note_start + note.blocks.len();
+        let changed_in_note =
+            (place_in_run - note_start)..((*changed.end() + 1).min(note_end) - note_start);
+        let edited = edit_note(&note, changed_in_note)?;
+        let in_note = note.finish(edited, selection, selection)?;
+        planned.patch.put.extend(in_note.patch.put);
+        planned.inverse.put.extend(in_note.inverse.put);
+        place_in_run = note_end;
+    }
+    if planned.patch.put.is_empty() {
+        return Err(Refusal::ChangesNothing);
+    }
+    Ok(planned)
+}
+
+const fn unchanged(selection: Selection) -> Patch {
+    Patch {
+        put_notes: Vec::new(),
+        put: Vec::new(),
+        remove: Vec::new(),
+        remove_notes: Vec::new(),
+        selection,
+    }
 }

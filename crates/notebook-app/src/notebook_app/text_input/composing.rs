@@ -379,7 +379,7 @@ impl NotebookApp {
             &mut self.fonts,
             block,
             list_number,
-            text_layout_environment(state),
+            text_layout_environment(state, self.text_size),
         );
         let height = i64::from(layout.height());
         let height_before = self

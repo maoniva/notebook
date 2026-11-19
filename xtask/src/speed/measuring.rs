@@ -20,11 +20,10 @@ pub const READING_PROGRAM: &str = "target/release/measure-reading";
 pub const SCREEN_SIZE: &str = "1200x900";
 
 const GENERATE_PROGRAM: &str = "target/release/generate-library";
-const LARGE_LIBRARY: &str = "/var/tmp/notebook-rust/generated-libraries/large.sqlite";
 const WAIT_BEFORE_LAUNCH: Duration = Duration::from_millis(1500);
 const LONGEST_WAIT_FOR_A_FRAME: Duration = Duration::from_secs(10);
 
-/// Builds the programs a measurement runs, in release, and makes the large generated library if it is missing.
+/// Builds the programs a measurement runs, in release.
 pub fn build_programs(root: &Path) -> Result<(), String> {
     run_to_end(
         Command::new("cargo")
@@ -39,15 +38,7 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-reading",
             ])
             .current_dir(root),
-    )?;
-    if !Path::new(LARGE_LIBRARY).exists() {
-        run_to_end(Command::new(root.join(GENERATE_PROGRAM)).args([
-            "large",
-            "--path",
-            LARGE_LIBRARY,
-        ]))?;
-    }
-    Ok(())
+    )
 }
 
 /// Runs a command to its end, failing when it fails.
@@ -72,9 +63,10 @@ pub fn empty_folder(folder: &Path) -> Result<(), String> {
         .map_err(|error| format!("cannot make {}: {error}", folder.display()))
 }
 
-/// Copies the large generated library to `path`, replacing any library there with its journal files, and waits
-/// until the copy is on disk.
-pub fn copy_large_library(path: &Path) -> Result<(), String> {
+/// Copies the large generated library to `path`, making it first if it is missing, replacing any library there with
+/// its journal files, and waits until the copy is on disk.
+pub fn copy_large_library(root: &Path, path: &Path) -> Result<(), String> {
+    let large_library = large_library(root)?;
     for suffix in ["", "-wal", "-shm"] {
         let old = PathBuf::from(format!("{}{suffix}", path.display()));
         if old.exists() {
@@ -82,9 +74,33 @@ pub fn copy_large_library(path: &Path) -> Result<(), String> {
                 .map_err(|error| format!("cannot remove {}: {error}", old.display()))?;
         }
     }
-    std::fs::copy(LARGE_LIBRARY, path)
+    std::fs::copy(&large_library, path)
         .and_then(|_| File::open(path)?.sync_all())
-        .map_err(|error| format!("cannot copy {LARGE_LIBRARY} to {}: {error}", path.display()))
+        .map_err(|error| {
+            format!(
+                "cannot copy {} to {}: {error}",
+                large_library.display(),
+                path.display()
+            )
+        })
+}
+
+fn large_library(root: &Path) -> Result<PathBuf, String> {
+    let program = root.join(GENERATE_PROGRAM);
+    let output = Command::new(&program)
+        .args(["large", "--if-missing"])
+        .output()
+        .map_err(|error| format!("cannot run {}: {error}", program.display()))?;
+    if !output.status.success() {
+        return Err(format!(
+            "{} failed: {}",
+            program.display(),
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    Ok(PathBuf::from(
+        String::from_utf8_lossy(&output.stdout).trim_end(),
+    ))
 }
 
 /// Waits long enough that the virtual screen has finished with the program launched before.

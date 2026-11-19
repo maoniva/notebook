@@ -159,12 +159,12 @@ fn take(root: &Path, folder: &Path) -> Result<(), String> {
     let screen = VirtualScreen::start()?;
     let first_library = folder.join("first-launch.sqlite");
     let later_library = folder.join("later-launch.sqlite");
-    measuring::copy_large_library(&later_library)?;
+    measuring::copy_large_library(root, &later_library)?;
     let quiet = measuring::QuietLease::acquire()?;
     screen.launch_until_first_frame(root, &later_library, &folder.join("warm-up.log"))?;
     for number in 1..=FIRST_LAUNCHES.max(LATER_LAUNCHES) {
         if number <= FIRST_LAUNCHES {
-            measuring::copy_large_library(&first_library)?;
+            measuring::copy_large_library(root, &first_library)?;
             measuring::wait_before_launch();
             screen.launch_until_first_frame(
                 root,

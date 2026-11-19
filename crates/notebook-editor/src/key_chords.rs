@@ -7,7 +7,8 @@ use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 pub enum ChordKey {
     /// A key with a name.
     Named(NamedKey),
-    /// A letter key, as a small letter. It matches whatever case the platform reports.
+    /// A key that types one character other than a digit, such as a letter or `=`, as a small letter when it is a
+    /// letter. It matches whatever case the platform reports.
     Letter(char),
     /// A digit key. With Shift held it also matches the character Shift types with the digit on a US layout, such
     /// as `!` for `1`.

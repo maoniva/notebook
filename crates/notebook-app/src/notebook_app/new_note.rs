@@ -138,7 +138,7 @@ impl NotebookApp {
             self.scroller_move_reason = Some(ScrollReason::Jump);
         }
         if let Some(state) = self.host_state {
-            self.scrolling = scrolling_for(state);
+            self.scrolling = scrolling_for(state, self.text_size);
         }
         self.selection = Some(Selection::caret(caret));
         self.caret_goal = None;

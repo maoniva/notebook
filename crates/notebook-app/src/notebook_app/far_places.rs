@@ -40,7 +40,7 @@ impl NotebookApp {
             NotebookEnd::End => view.scroll_to_end(),
         }
         if let Some(state) = self.host_state {
-            self.scrolling = scrolling_for(state);
+            self.scrolling = scrolling_for(state, self.text_size);
         }
         self.scroller_move_reason = Some(ScrollReason::Jump);
         self.selection = Some(Selection::caret(caret));

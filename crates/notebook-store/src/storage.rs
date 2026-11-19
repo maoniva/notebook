@@ -9,6 +9,7 @@ use crate::library_file::open_library_file;
 use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
+use crate::text_size::read_text_size;
 
 /// The number the caller gives a request, which its reply carries back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -146,6 +147,9 @@ fn answer<D: Database>(
         StorageRequest::Close => {
             *library = None;
             Ok(StorageAnswer::Closed)
+        }
+        StorageRequest::ReadTextSize => {
+            Ok(StorageAnswer::TextSize(read_text_size(open(library)?)?))
         }
         StorageRequest::ReadAtLaunch(launch) => {
             let notebook = read_at_launch(open(library)?, &launch)?;

@@ -1,0 +1,49 @@
+# The text size is the person's own state on this device, kept in the library file: it is saved 800 ms after it
+# changed, as an edit is, and the app launched again on the same file lays out at it from the first frame (spec
+# question 11). A size that changes and changes back before the save is due saves nothing.
+
+note
+  large heading "Groceries"
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect text size 17
+expect block tops 202 260 294
+
+press keys for larger text size
+press keys for larger text size
+expect text size 20
+refresh
+expect block tops 193 261 301
+wait 799 ms
+expect saves none
+wait 1 ms
+expect saves saved
+
+press keys for larger text size
+press keys for smaller text size
+wait 800 ms
+expect saves none
+
+close window
+expect window closes
+
+launch again
+refresh
+expect frame
+expect text size 20
+expect block tops 193 261 301
+
+press keys for default text size
+expect text size 17
+app goes to background
+expect saves saved
+
+launch again
+refresh
+expect text size 17
+expect block tops 202 260 294

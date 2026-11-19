@@ -1,4 +1,4 @@
-use notebook_editing::Edit;
+use notebook_editing::{Edit, IndentStep};
 use notebook_model::{Kind, NoteBlock};
 
 use crate::actions::Action;
@@ -40,6 +40,22 @@ pub fn kind_edit(action: Action, touched: &[NoteBlock]) -> Option<Edit> {
         }
         _ => None,
     }
+}
+
+/// The edit indent or outdent makes on `touched`, the blocks the selection touches in notebook order: one step deeper
+/// or shallower for every one of them. It is `None` for another action and for no blocks.
+#[must_use]
+pub fn indent_edit(action: Action, touched: &[NoteBlock]) -> Option<Edit> {
+    let step = match action {
+        Action::Indent => IndentStep::Deeper,
+        Action::Outdent => IndentStep::Shallower,
+        _ => return None,
+    };
+    Some(Edit::ChangeIndent {
+        first: touched.first()?.block.id(),
+        last: touched.last()?.block.id(),
+        step,
+    })
 }
 
 fn same_kind(one: Kind, other: Kind) -> bool {

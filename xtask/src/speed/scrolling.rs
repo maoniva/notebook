@@ -31,7 +31,7 @@ const WHEEL_TOWARDS_THE_START: &str = "4";
 fn take(root: &Path, folder: &Path) -> Result<(), String> {
     let screen = VirtualScreen::start()?;
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(&library)?;
+    measuring::copy_large_library(root, &library)?;
     let quiet = measuring::QuietLease::acquire()?;
     let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;
     program.wait_for_first_frame()?;
