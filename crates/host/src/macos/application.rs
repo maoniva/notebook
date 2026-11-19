@@ -198,7 +198,18 @@ impl AppDelegate {
         }
         let window = make_window(mtm, &launch.title, launch.size);
         let frame = NSRect::new(NSPoint::ZERO, launch.size);
-        let content_view = match launch.renderer_preparation.finish().and_then(|renderer| {
+        let prepared = launch.renderer_preparation.finish();
+        if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
+            frame_log.happening(
+                "graphics card ready",
+                &format!(
+                    "prepared_ms={:.3} renderer={}",
+                    renderer.preparation_took().as_secs_f64() * 1000.0,
+                    renderer.renderer_name()
+                ),
+            );
+        }
+        let content_view = match prepared.and_then(|renderer| {
             let starting = Starting {
                 app: launch.app,
                 timing: launch.timing,

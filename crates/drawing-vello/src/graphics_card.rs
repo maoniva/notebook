@@ -167,6 +167,15 @@ impl GraphicsCardRenderer {
         GraphicsCardSurface::off_screen(&self.device, size)
     }
 
+    /// The vello renderer that draws, as the frame log names it.
+    #[must_use]
+    pub const fn renderer_name(&self) -> &'static str {
+        match &self.measured {
+            None => "vello_gpu",
+            Some(measured) => measured.name(),
+        }
+    }
+
     /// How long making the graphics card ready took, on its own thread.
     #[must_use]
     pub const fn preparation_took(&self) -> Duration {

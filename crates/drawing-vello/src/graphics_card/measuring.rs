@@ -67,6 +67,13 @@ impl MeasuredRenderer {
         }
     }
 
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::ClassicVello(_) => "vello",
+            Self::ProcessorImage(_) => "processor-image",
+        }
+    }
+
     pub fn draw(
         &mut self,
         frame: &mut MeasuredFrame<'_>,

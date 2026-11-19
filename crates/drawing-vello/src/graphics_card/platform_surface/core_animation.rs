@@ -30,6 +30,10 @@ impl GraphicsCardRenderer {
         // `CoreAnimationLayer` asks of the pointer it is given.
         let surface =
             unsafe { self.instance.create_surface_unsafe(target) }.map_err(unavailable)?;
-        Ok(GraphicsCardSurface::on_platform(surface, &self.device, size))
+        Ok(GraphicsCardSurface::on_platform(
+            surface,
+            &self.device,
+            size,
+        ))
     }
 }
