@@ -58,9 +58,11 @@ fn a_plain_comment_and_a_block_comment_fail_naming_the_file_and_line() {
     assert_eq!(
         outcome.output,
         "comments | crates/notebook-view/src/lib.rs | rule 10: crates/notebook-view/src/lib.rs:2 is a \
-         comment; the only comments are /// docs on public items and // SAFETY: notes\n\
+         comment; the only comments are /// docs on public items, //! docs at the top of a crate's root file and \
+         // SAFETY: notes\n\
          comments | crates/notebook-view/src/lib.rs | rule 10: crates/notebook-view/src/lib.rs:3 is a \
-         comment; the only comments are /// docs on public items and // SAFETY: notes\n\
+         comment; the only comments are /// docs on public items, //! docs at the top of a crate's root file and \
+         // SAFETY: notes\n\
          comments: 2 failures\n"
             .to_owned()
             + ALLOW_HINT
@@ -80,11 +82,11 @@ fn a_doc_on_an_item_that_is_not_public_fails() {
     assert_eq!(
         outcome.output,
         "comments | crates/notebook-view/src/lib.rs | rule 10: crates/notebook-view/src/lib.rs:2 is a \
-         /// doc on an item that is not public; the only comments are /// docs on public items and \
-         // SAFETY: notes\n\
+         /// doc on an item that is not public; the only comments are /// docs on public items, \
+         //! docs at the top of a crate's root file and // SAFETY: notes\n\
          comments | crates/notebook-view/src/lib.rs | rule 10: crates/notebook-view/src/lib.rs:6 is a \
-         /// doc on an item that is not public; the only comments are /// docs on public items and \
-         // SAFETY: notes\n\
+         /// doc on an item that is not public; the only comments are /// docs on public items, \
+         //! docs at the top of a crate's root file and // SAFETY: notes\n\
          comments: 2 failures\n"
             .to_owned()
             + ALLOW_HINT
@@ -105,4 +107,73 @@ fn a_comment_after_a_gap_below_a_safety_note_fails() {
          comment;"
     ));
     assert!(outcome.output.contains("comments: 1 failure\n"));
+}
+
+#[test]
+fn a_crate_doc_at_the_top_of_each_kind_of_crate_root_passes() {
+    let outcome = small_workspace("comments_crate_docs")
+        .file(
+            "crates/notebook-view/src/lib.rs",
+            "//! The notebook view.\n//!\n//! More.\n\npub fn height() {}\n",
+        )
+        .file("crates/notebook-view/tests/main.rs", "//! Tests.\n\nmod scrolling;\n")
+        .file("crates/notebook-view/tests/scrolling.rs", "")
+        .file("crates/notebook-desktop/src/main.rs", "//! The program.\n\nfn main() {}\n")
+        .file("crates/notebook-test-support/src/bin/generate_library.rs", "//! A tool.\n\nfn main() {}\n")
+        .check(&["comments"]);
+
+    assert_eq!(outcome.output, "comments: ok\n");
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_crate_doc_anywhere_but_the_top_of_a_crate_root_fails() {
+    let outcome = small_workspace("comments_misplaced_crate_docs")
+        .file(
+            "crates/notebook-view/src/lib.rs",
+            "mod height;\n\npub mod placing {\n    //! Placing.\n}\n",
+        )
+        .file("crates/notebook-view/src/height.rs", "//! Heights.\n")
+        .file("crates/notebook-view/tests/support.rs", "//! Support.\n")
+        .check(&["comments"]);
+
+    assert_eq!(
+        outcome.output,
+        "comments | crates/notebook-view/src/height.rs | rule 10: crates/notebook-view/src/height.rs:1 is a \
+         //! doc that is not at the top of a crate's root file; the only comments are /// docs on public items, \
+         //! docs at the top of a crate's root file and // SAFETY: notes\n\
+         comments | crates/notebook-view/src/lib.rs | rule 10: crates/notebook-view/src/lib.rs:4 is a \
+         //! doc that is not at the top of a crate's root file; the only comments are /// docs on public items, \
+         //! docs at the top of a crate's root file and // SAFETY: notes\n\
+         comments | crates/notebook-view/tests/support.rs | rule 10: crates/notebook-view/tests/support.rs:1 is a \
+         //! doc that is not at the top of a crate's root file; the only comments are /// docs on public items, \
+         //! docs at the top of a crate's root file and // SAFETY: notes\n\
+         comments: 3 failures\n"
+            .to_owned()
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_doc_on_an_item_public_only_within_its_crate_fails() {
+    let outcome = small_workspace("comments_crate_public_doc")
+        .file(
+            "crates/notebook-view/src/lib.rs",
+            "/// Within the crate.\npub(crate) fn height() {}\n\nmod placing {\n    /// Within the parent.\n    pub(super) fn place() {}\n}\n",
+        )
+        .check(&["comments"]);
+
+    assert_eq!(
+        outcome.output,
+        "comments | crates/notebook-view/src/lib.rs | rule 10: crates/notebook-view/src/lib.rs:1 is a \
+         /// doc on an item that is not public; the only comments are /// docs on public items, \
+         //! docs at the top of a crate's root file and // SAFETY: notes\n\
+         comments | crates/notebook-view/src/lib.rs | rule 10: crates/notebook-view/src/lib.rs:5 is a \
+         /// doc on an item that is not public; the only comments are /// docs on public items, \
+         //! docs at the top of a crate's root file and // SAFETY: notes\n\
+         comments: 2 failures\n"
+            .to_owned()
+            + ALLOW_HINT
+    );
 }

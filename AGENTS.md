@@ -20,7 +20,8 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   and are for reading: "the old app did it" is evidence about behaviour and never a reason for a design (ADR 0001).
 - **Names.** Build a name from glossary terms and plain words, such as `note_height` or `viewport_offset`. Qualify
   a general word with what it belongs to.
-- **Comments.** The only comments are `///` docs on public items and `// SAFETY:` notes on `unsafe` blocks. What
+- **Comments.** The only comments are `///` docs on public items, the `//!` doc at the top of a crate's root file
+  (`lib.rs`, `main.rs`, a `src/bin` file, `tests/main.rs`) and `// SAFETY:` notes on `unsafe` blocks. What
   another comment would say goes into a name or a test.
 - **`unsafe`** belongs only where Rust talks to code outside Rust.
 - **Platform differences** go through a host ability (ADR 0006).

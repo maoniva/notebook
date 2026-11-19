@@ -113,7 +113,9 @@ which crates may see each heavy library, and the folders where `unsafe` may appe
    lines; one that passes that is split along a concept.
 9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with
    every warning treated as an error.
-10. Comments are only `///` docs on public items and `// SAFETY:` notes on `unsafe` blocks.
+10. Comments are only `///` docs on public items, the `//!` doc at the top of a crate's root file (a library's
+    `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`), which `missing_docs` asks
+    for, and `// SAFETY:` notes on `unsafe` blocks. A `//!` anywhere else fails.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
