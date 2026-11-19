@@ -36,12 +36,13 @@ host starts the app there, at host time zero:
 | Line | Meaning |
 |---|---|
 | `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small` |
+| `library empty` | Open a new library file that holds no notebook, as on a first launch |
 | `note`, then block lines | Open a library written in the script instead (below) |
 | `host linux desktop`, `host macos desktop`, `host ios` | The host abilities and preferences the test host reports, as that platform's host reports them. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. |
 | `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 
-Each scene line is required once, except that a script names a recipe or writes notes, never both.
+Each scene line is required once, except that a script names a library or writes notes, never both.
 
 ### A library written in the script
 
@@ -93,6 +94,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
 | `shift click at <x> <y>` | The same with Shift held down |
+| `press control for <action>`, `click control for <action>` | `press at` or `click at` the middle of the control the last frame drew that names the action, such as `bold`. The runner finds the control where the app says it drew it, since a script presses a control by what it does; a frame that drew no control for the action fails the step. |
 | `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. |
 | `type "<text>"` | Each character of the text is typed with a key of its own, pressed and released with its text: the app ignores the key, so the host types its text over the selection through the text input document. `expect handled` and `expect ignored` look at the last press. |
 | `input method commits "<text>"` | An input method commits the text over the composing text if there is any and the selection otherwise, through the text input document; the text may hold line breaks, written `\n` |
@@ -119,6 +121,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
 | `expect viewport offset <n>` | The viewport offset now, in whole pixels |
 | `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom |
+| `expect text size <n>` | The text size blocks are laid out in now, in whole pixels |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
@@ -138,6 +141,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect saves <answer>, ...` | Storage's answers to the saves the app sent since the last such expectation, in order, each `saved` or `refused`; `expect saves none` when it sent none. Every save the app sends is answered before the step that sent it ends. |
 | `expect window closes`, `expect window stays open` | Whether the app has asked the host to close the window since it was launched |
 | `expect note <n> modified at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n`, from 1, was last modified, as the app holds it, in UTC with milliseconds |
+| `expect note <n> created at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n` was created, as the app holds it, in the same form |
+| `expect notebook named "<name>"` | The name of the open notebook, as the app holds it |
 | `expect viewport anchor at note <n> block <n>, <d> pixels below the viewport top` | The viewport anchor now: its block, and how far its top sits below the top of the viewport, negative when above it |
 | `expect window opens <w> by <h>`, `... at <x> <y>`, `... maximised` | What the app answered when the host last asked where to open the window, at launch or `launch again`, written as in `window placed`; `expect window opens where the host chooses` when it answered none |
 | `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
@@ -156,9 +161,9 @@ Every step means what it means on the test host, with these differences:
 - `input method composes` and `input method deletes` give the host winit's `Preedit` and `DeleteSurrounding`. winit
   gives no clauses, no end to a composition but a commit, and no range away from the caret, so composing in clauses,
   `input method ends composing` and `input method replaces` fail the step there.
-- `move pointer to`, `press at`, `release at`, `click at` and `shift click at` give the host the modifier keys held,
-  the pointer's place in device pixels and the primary button going down or up there; `window gains focus` and
-  `window loses focus` give it the focus.
+- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and
+  `click control for` give the host the modifier keys held, the pointer's place in device pixels and the primary
+  button going down or up there; `window gains focus` and `window loses focus` give it the focus.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.
 - `app goes to background` and `app comes to foreground` give the host the window hidden and shown again, and
   `close window` the platform's request to close it; the window stays open for a `launch again`. The storage steps

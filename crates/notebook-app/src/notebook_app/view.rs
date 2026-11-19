@@ -1,4 +1,5 @@
 use notebook_drawing::{NOTE_VIEW_MARGINS, NoteContents, estimated_note_height};
+use notebook_store::FingerprintedTextLayoutEnvironment;
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, ViewportAnchor};
 use text_layout::TextLayoutEnvironment;
 
@@ -43,6 +44,17 @@ impl NotebookApp {
             None => view.scroll_to_end(),
         }
         Some(view)
+    }
+
+    pub(super) fn storage_environment(
+        &self,
+        environment: TextLayoutEnvironment,
+    ) -> FingerprintedTextLayoutEnvironment {
+        FingerprintedTextLayoutEnvironment {
+            text_width: u32::from(environment.text_width),
+            text_size: u32::from(environment.text_size),
+            layout_fingerprint: self.layout_fingerprint,
+        }
     }
 
     pub(super) fn laid_out_run(&self) -> LaidOutRun {

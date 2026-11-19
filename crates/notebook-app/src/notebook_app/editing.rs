@@ -175,7 +175,7 @@ impl NotebookApp {
                 &mut self.fonts,
                 &mut self.layouts,
                 self.library.loaded_blocks(),
-                text_layout_environment(state),
+                text_layout_environment(state, self.text_size),
             );
         }
         for put in &patch.put {

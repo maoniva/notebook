@@ -55,7 +55,7 @@ fn filled_rects(items: &[DisplayItem]) -> Vec<(Rect, Colour)> {
         .iter()
         .filter_map(|item| match item {
             DisplayItem::FillRect { rect, colour } => Some((*rect, *colour)),
-            DisplayItem::GlyphRun(_) => None,
+            DisplayItem::GlyphRun(_) | DisplayItem::FillRoundedRect { .. } => None,
         })
         .collect()
 }
@@ -94,7 +94,9 @@ fn italic_text_comes_from_the_italic_files() {
     let italic = TextStyle::ITALIC;
     let plain_font = match &drawn(&lay_out("Note", &[], BODY))[0] {
         DisplayItem::GlyphRun(glyph_run) => glyph_run.font.clone(),
-        DisplayItem::FillRect { .. } => panic!("text draws glyphs"),
+        DisplayItem::FillRect { .. } | DisplayItem::FillRoundedRect { .. } => {
+            panic!("text draws glyphs")
+        }
     };
     let paragraph = lay_out("Note", &whole(italic, "Note"), BODY);
 
@@ -154,7 +156,7 @@ fn a_styled_range_starts_and_ends_a_run_of_glyphs_inside_a_line() {
             DisplayItem::GlyphRun(glyph_run) => {
                 Some((glyph_run.glyphs.len(), glyph_run.normalized_coords.clone()))
             }
-            DisplayItem::FillRect { .. } => None,
+            DisplayItem::FillRect { .. } | DisplayItem::FillRoundedRect { .. } => None,
         })
         .collect();
     assert_eq!(runs, [(6, vec![]), (4, vec![0, 8848]), (6, vec![])]);

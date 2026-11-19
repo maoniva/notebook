@@ -297,6 +297,21 @@ impl NotebookView {
         &self.notes
     }
 
+    /// How far the top of `note`'s note view is from the top of the notebook view, or `None` when the view holds no
+    /// such note.
+    #[must_use]
+    pub fn note_view_top(&self, note: NoteId) -> Option<u64> {
+        let index = self.notes.iter().position(|entry| entry.id == note)?;
+        let separator_height = u64::from(self.margins.separator_height);
+        Some(
+            index
+                .checked_sub(1)
+                .map_or(self.paper_above_first_note, |before| {
+                    self.placed.separator_tops[before] + separator_height
+                }),
+        )
+    }
+
     /// The top of each note separator, in notebook order.
     #[must_use]
     pub fn note_separators(&self) -> &[u64] {

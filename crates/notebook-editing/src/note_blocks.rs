@@ -137,7 +137,7 @@ fn keep_list_item_rule(blocks: &mut [NoteBlock], starts_note: bool) -> bool {
 }
 
 pub const fn is_list_item(kind: Kind) -> bool {
-    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. })
+    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. })
 }
 
 pub fn rebuilt(block: &Block, change: impl FnOnce(&mut notebook_model::BlockParts)) -> Block {

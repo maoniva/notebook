@@ -25,7 +25,7 @@ CREATE TABLE blocks (
     note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
     order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
     kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
-    task_done INTEGER NOT NULL DEFAULT 0 CHECK (task_done IN (0, 1) AND (task_done = 0 OR kind = 5)),
+    checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
     spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0)
@@ -56,6 +56,11 @@ CREATE TABLE saved_viewport_anchors (
     height_above_in_note INTEGER CHECK (height_above_in_note >= 0),
     environment_row INTEGER REFERENCES layout_environments (environment_row),
     CHECK ((height_above_in_note IS NULL) = (environment_row IS NULL))
+) STRICT;
+
+CREATE TABLE saved_text_size (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    text_size INTEGER NOT NULL CHECK (text_size > 0)
 ) STRICT;
 
 CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
@@ -93,7 +98,7 @@ CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
 END;
 
 CREATE TABLE saved_window_places (
-    window_place_row INTEGER PRIMARY KEY CHECK (window_place_row = 1),
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
     width INTEGER NOT NULL CHECK (width > 0),
     height INTEGER NOT NULL CHECK (height > 0),
     x INTEGER,

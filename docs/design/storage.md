@@ -2,7 +2,7 @@
 
 The tables of a library file, and how `notebook-store` reads and writes them. This note fills in the points that
 `docs/architecture.md` settles under "Storage" and creates only what Phase 1 needs: notebooks, notes, blocks, saved
-note heights for each text layout environment, and the viewport anchor that a notebook reopens at.
+note heights for each text layout environment, the viewport anchor that a notebook reopens at, and the text size.
 
 The design is fresh (ADR 0001). `docs/research/ts-editor.md` describes how the TypeScript editor stored the same
 things; where this note agrees with it, the reason given here is the reason.
@@ -120,7 +120,7 @@ CREATE TABLE blocks (
     note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
     order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
     kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
-    task_done INTEGER NOT NULL DEFAULT 0 CHECK (task_done IN (0, 1) AND (task_done = 0 OR kind = 5)),
+    checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
     spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0)
@@ -139,7 +139,7 @@ own (`GLOSSARY.md`), so a row holds the whole block and nothing about any other 
 | `note_row` | The note the block is in. A block that moves to another note keeps its id and changes this. |
 | `order_key` | The block's place among the blocks of its note. See "Order keys". |
 | `kind` | See "How a block is stored". |
-| `task_done` | Whether a task is done. It can be 1 only on a task, so a block that stops being a task cannot carry a stale state. |
+| `checkbox_checked` | Whether a checkbox list item is checked. It can be 1 only on a checkbox list item, so a block that stops being one cannot carry a stale state. |
 | `indent` | From 0 to 8, as `GLOSSARY.md` defines. The rule that a list item is at most one deeper than the block before it belongs to the edits (ADR 0002) and is not checked here. |
 | `text` | The block's text, UTF-8. |
 | `spans` | The block's formats. See "How a block is stored". |
@@ -243,11 +243,32 @@ the note is laid out.
 `environment_row` has no `ON DELETE` action on purpose: dropping an environment first clears these two columns in
 the same transaction, and forgetting to would fail loudly instead of leaving half a pair.
 
+### `saved_text_size`
+
+```sql
+CREATE TABLE saved_text_size (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    text_size INTEGER NOT NULL CHECK (text_size > 0)
+) STRICT;
+```
+
+The text size a person chose on this device (`GLOSSARY.md`). Like the viewport anchor it is the person's own state
+on one device, not content, so it is in a table of its own that sync will leave alone. A library file is one
+device's copy of the library, so the table holds at most one row, and none until the person first changes the size.
+
+| Column | Why |
+|---|---|
+| `only_row` | Makes a second row impossible, so reading the size needs no rule for choosing between two. |
+| `text_size` | The size of body text, in whole pixels. Which sizes a person can choose is the app's rule, not storage's: a size the app no longer offers is still read back, and the app takes the nearest one it offers. |
+
+The size is not a column of `layout_environments`: that table holds every environment a note height was measured
+in, and the size the person chose is one value that holds whether or not anything was measured in it.
+
 ### `saved_window_places`
 
 ```sql
 CREATE TABLE saved_window_places (
-    window_place_row INTEGER PRIMARY KEY CHECK (window_place_row = 1),
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
     width INTEGER NOT NULL CHECK (width > 0),
     height INTEGER NOT NULL CHECK (height > 0),
     x INTEGER,
@@ -259,7 +280,7 @@ CREATE TABLE saved_window_places (
 
 The window's place (`docs/design/host-contract.md`, "The window's place") is the person's own state on this device,
 like the viewport anchor, so it has a table of its own that sync will leave alone. A library file lives on one
-device, so the table holds at most one row, which `window_place_row = 1` enforces; sync will give each device a file
+device, so the table holds at most one row, which `only_row = 1` enforces; sync will give each device a file
 or a row of its own when it comes.
 
 | Column | Why |
@@ -325,7 +346,7 @@ next number.
 | small heading | 2 |
 | bullet | 3 |
 | numbered | 4 |
-| task | 5 |
+| checkbox | 5 |
 
 A number is one byte in the row where a name would be up to thirteen, and a typing mistake in a name cannot slip
 past the `CHECK`. A numbered item's number is not stored: it comes from its place in the list (`GLOSSARY.md`).
@@ -427,7 +448,7 @@ one after another into one gap. Shortening long keys is an ordinary edit that ca
 One request with no arguments, sent right after the file is opened:
 
 ```sql
-SELECT width, height, x, y, maximised FROM saved_window_places WHERE window_place_row = 1;
+SELECT width, height, x, y, maximised FROM saved_window_places WHERE only_row = 1;
 ```
 
 The answer is the place, or none when the table is empty. It is a request of its own, not part of opening or of the
@@ -474,7 +495,7 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
 
    ```sql
    -- the anchor's block and those after it in its note
-   SELECT id, order_key, kind, task_done, indent, text, spans FROM blocks
+   SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
    WHERE note_row = :note_row AND order_key >= :order_key
    ORDER BY order_key LIMIT :remaining;
 
@@ -484,7 +505,7 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    ORDER BY created, id LIMIT 1;
 
    -- and its blocks from the start
-   SELECT id, order_key, kind, task_done, indent, text, spans FROM blocks
+   SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
    WHERE note_row = :note_row ORDER BY order_key LIMIT :remaining;
    ```
 
@@ -506,7 +527,7 @@ It is one read transaction of one statement, after finding the note's row (`SELE
 :note_id`; none refuses the request, naming the note as unknown):
 
 ```sql
-SELECT id, order_key, kind, task_done, indent, text, spans FROM blocks
+SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
 WHERE note_row = :note_row ORDER BY order_key LIMIT :count;
 ```
 
@@ -540,11 +561,12 @@ saved, as values named by id:
 
 - notebooks to put (id, name, created);
 - notes to put (id, notebook id, created, modified) and notes to remove (id);
-- blocks to put (id, note id, order key, kind, task done, indent, text, spans) and blocks to remove (id);
+- blocks to put (id, note id, order key, kind, whether a checkbox list item is checked, indent, text, spans) and blocks to remove (id);
 - exact note heights for the current environment (note id, height), with that environment's three values and the
   time of the save;
 - the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
-  in its note when that is exact).
+  in its note when that is exact);
+- the text size, if the person changed it since it was last saved.
 - the window's place, if it changed since the last save.
 
 The steps run in this order, each for its reason:
@@ -556,11 +578,11 @@ The steps run in this order, each for its reason:
 3. **Put blocks**, again as an upsert on `id`, turning the note id into `note_row` in the statement:
 
    ```sql
-   INSERT INTO blocks (id, note_row, order_key, kind, task_done, indent, text, spans)
-   VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :task_done, :indent, :text, :spans)
+   INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans)
+   VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :checkbox_checked, :indent, :text, :spans)
    ON CONFLICT (id) DO UPDATE SET
        note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind,
-       task_done = excluded.task_done, indent = excluded.indent, text = excluded.text, spans = excluded.spans;
+       checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans;
    ```
 
    An edit never gives a block an order key that another live block holds (see "Order keys"), so no put conflicts
@@ -572,7 +594,9 @@ The steps run in this order, each for its reason:
    have been resized since launch, and heights laid out in the new width are as true as any. Adding it may drop the
    environment used longest ago, with its heights.
 6. **Save the viewport anchor**, with `INSERT OR REPLACE`. Last, for the same reason.
-7. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
+7. **Save the text size**, with `INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, :text_size)`.
+   It refers to nothing, so its place is free; it goes last with the other state of the person's own.
+8. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
    in the order does not matter.
 
 A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
@@ -593,18 +617,28 @@ implements the interface on rusqlite and runs the storage thread. The thread tak
 answers each on another channel, in the order they came, with the number the caller gave the request, so nothing
 waits on the storage thread except by choice (ADR 0008).
 
-The requests are: open a library file, read the window's place, the launch read, read blocks forward or backward
-from a block, save, and close.
+The requests are: open a library file, read the text size, read the window's place, the launch read, read blocks
+forward or backward from a block, save, and close.
+
+## Reading the text size
+
+The launch read lays out in a text layout environment, and the text size is part of it, so the app needs the saved
+size before it can ask for the launch read. It asks for it right after opening the file, without waiting:
+`SELECT text_size FROM saved_text_size`, one row or none. None means the person never changed the size, and the
+app uses its default.
 
 ### When the app waits
 
 Nothing waits on the storage thread except by choice (ADR 0008). The host contract has no event that tells the app a
 reply has arrived, so the app chooses one place to wait, and building the walking skeleton (ticket #17) settled it:
 
-- **`notebook-app` sends without waiting** when it is made (opening the file and reading the window's place) and
-  when the host starts it and reports the app area's size (the launch read).
+- **`notebook-app` sends without waiting** when it is made (opening the file, reading the text size and reading the
+  window's place).
 - **It waits for the window's place** when the host asks where to open the window, which is before the host makes
-  it. Opening and the one row's read have then been running since the app was made, beside the host's start.
+  it. Opening and the two one-row reads have then been running since the app was made, beside the host's start.
+- **It waits when the host starts it** and reports the app area's size, for the text size, and then sends the launch
+  read without waiting. The file was opened while the host opened its window, so the wait is for one row that has
+  long been read.
 - **It waits in `draw_frame`**, because a block is laid out before it can be seen (`docs/architecture.md`,
   "Geometry"). It takes in every reply, and while the laid out blocks reach less than one viewport height beyond
   either edge of the viewport and the notebook goes on, it reads one screen of blocks at that end and waits again.
@@ -628,7 +662,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` added `saved_window_places`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 

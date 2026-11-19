@@ -757,6 +757,12 @@ dependencies = [
 [[package]]
 name = "interface-kit"
 version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "host-contract",
+ "text-layout",
+]
 
 [[package]]
 name = "itoa"
@@ -1001,6 +1007,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-test",
+ "interface-kit",
  "notebook-drawing",
  "notebook-editing",
  "notebook-editor",
@@ -1009,6 +1016,7 @@ dependencies = [
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-test-support",
+ "notebook-toolbar",
  "notebook-view",
  "text-layout",
 ]
@@ -1130,6 +1138,15 @@ dependencies = [
 [[package]]
 name = "notebook-toolbar"
 version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "host-contract",
+ "interface-kit",
+ "notebook-editor",
+ "notebook-model",
+ "text-layout",
+]
 
 [[package]]
 name = "notebook-view"

@@ -7,7 +7,7 @@ pub fn read_window_place(
     database: &mut impl Database,
 ) -> Result<Option<SavedWindowPlace>, StoreError> {
     let rows = database.run(
-        "SELECT width, height, x, y, maximised FROM saved_window_places WHERE window_place_row = 1",
+        "SELECT width, height, x, y, maximised FROM saved_window_places WHERE only_row = 1",
         &[],
     )?;
     let Some(row) = rows.first() else {
@@ -41,7 +41,7 @@ pub fn save_window_place(
         (number_value(x), number_value(y))
     });
     database.run(
-        "INSERT OR REPLACE INTO saved_window_places (window_place_row, width, height, x, y, maximised) \
+        "INSERT OR REPLACE INTO saved_window_places (only_row, width, height, x, y, maximised) \
          VALUES (1, :width, :height, :x, :y, :maximised)",
         &[
             (":width", number_value(place.width)),

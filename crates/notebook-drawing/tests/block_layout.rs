@@ -78,7 +78,7 @@ fn a_list_items_text_sits_one_indent_step_right_with_its_marker_in_that_step() {
     let bullet = shape(&laid_out(&block(Kind::Bullet, 0, SAMPLE), None));
     let numbered = shape(&laid_out(&block(Kind::Numbered, 0, SAMPLE), Some(1)));
     let checkbox = shape(&laid_out(
-        &block(Kind::Task { done: true }, 0, SAMPLE),
+        &block(Kind::Checkbox { checked: true }, 0, SAMPLE),
         None,
     ));
 
@@ -157,6 +157,25 @@ fn a_numbered_items_layout_keeps_its_number() {
     assert_eq!(layout.list_number(), Some(3));
     assert_eq!(
         laid_out(&block(Kind::Bullet, 0, "Bullet"), Some(3)).list_number(),
+        None
+    );
+}
+
+#[test]
+fn a_checkbox_list_item_s_checkbox_sits_in_the_marker_step_and_other_blocks_have_none() {
+    use geometry::{Point, Rect, Size};
+    assert_eq!(
+        laid_out(&block(Kind::Checkbox { checked: false }, 0, SAMPLE), None).checkbox_rect(),
+        Some(Rect::new(Point::new(5.0, 5.0), Size::new(15.0, 15.0)))
+    );
+    assert_eq!(
+        laid_out(&block(Kind::Checkbox { checked: true }, 1, "Item"), None)
+            .checkbox_rect()
+            .map(|rect| rect.origin.x),
+        Some(33.0)
+    );
+    assert_eq!(
+        laid_out(&block(Kind::Bullet, 0, SAMPLE), None).checkbox_rect(),
         None
     );
 }

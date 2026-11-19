@@ -1,0 +1,32 @@
+# Return elsewhere in a list item makes a new item of the same kind and indent; Return in an empty list item makes it
+# a body block at the same indent and adds no block.
+
+note
+  body "Lists"
+  bullet indent 1 "Tea"
+  numbered "One"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 3 offset 3
+press keys for split block
+expect note 1 blocks body "Lists", bullet indent 1 "Tea", numbered "One", numbered ""
+expect caret at note 1 block 4 offset 0
+press keys for split block
+expect note 1 blocks body "Lists", bullet indent 1 "Tea", numbered "One", body ""
+expect caret at note 1 block 4 offset 0
+
+press keys for move up
+press keys for move up
+press keys for move to line end
+expect caret at note 1 block 2 offset 3
+press keys for split block
+expect note 1 blocks body "Lists", bullet indent 1 "Tea", bullet indent 1 "", numbered "One", body ""
+press keys for split block
+expect note 1 blocks body "Lists", bullet indent 1 "Tea", body indent 1 "", numbered "One", body ""
+expect caret at note 1 block 3 offset 0
+expect note count 1
+refresh
+expect frame

@@ -15,6 +15,7 @@ mod requests;
 mod rows;
 mod save;
 mod storage;
+mod text_size;
 mod walk;
 mod window_place;
 

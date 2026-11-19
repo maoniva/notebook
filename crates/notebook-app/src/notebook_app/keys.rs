@@ -29,7 +29,7 @@ impl NotebookApp {
         })
     }
 
-    fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
+    pub(super) fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
         self.end_composition_for_own_change();
         if !matches!(action, Action::ToggleFormat(_)) {
@@ -44,6 +44,11 @@ impl NotebookApp {
             Action::Undo => self.undo(time),
             Action::Redo => self.redo(time),
             Action::ToggleFormat(format) => self.toggle_format(format, time),
+            Action::SetKind(_) | Action::ToggleListKind(_) | Action::ToggleChecked => {
+                self.run_kind_action(action, time)
+            }
+            Action::NewNote => self.new_note(time),
+            Action::ChangeTextSize(change) => self.change_text_size(change, time),
         }
     }
 
@@ -56,15 +61,7 @@ impl NotebookApp {
         let edited = match action {
             Action::SplitBlock => self.type_pieces(&[TypedPiece::LineBreak]),
             Action::Delete(movement) => self.delete_towards(movement),
-            Action::Move(_)
-            | Action::Extend(_)
-            | Action::MoveToNotebookEnd(_)
-            | Action::SelectAll
-            | Action::Undo
-            | Action::Redo
-            | Action::ToggleFormat(_) => {
-                return self.move_selection_by(action, time);
-            }
+            _ => return self.move_selection_by(action, time),
         };
         if !edited {
             return EventOutcome::Ignored;

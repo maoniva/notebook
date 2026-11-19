@@ -2,12 +2,12 @@
 # Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves six
 # screenshots: the first screen, the screen after ten clicks of the wheel, the screen after a click on the text,
 # which puts the caret where it was clicked, the screen after the arrow keys move the caret, the screen after typing
-# text with a Return in it, the screen after a drag across the text, which selects it, and the screen after the
-# window is closed and the program opened again on the same library, which shows the typed text where the notebook
+# text with a Return in it, the screen after a drag across the text, which selects it, the screen after a click on
+# the toolbar's bold control, which makes the selection bold, and the screen after the window is closed and the program opened again on the same library, which shows the typed text where the notebook
 # was left. With no window manager
 # the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
 # also counts the frames presented at launch, while nothing happens, after the wheel, after the click, after the
-# keys, while typing and after the drag, and fails if the program does not end by itself once asked to close.
+# keys, while typing, after the drag and after the click on bold, and fails if the program does not end by itself once asked to close.
 # Run it through `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
@@ -15,7 +15,6 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 output_folder=${1:-/var/tmp/notebook-rust/screenshots}
-large_library=/var/tmp/notebook-rust/generated-libraries/large.sqlite
 screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"
@@ -24,13 +23,12 @@ typed_text="Typed here"
 typed_after_return="on a line of its own"
 drag_start="300 250"
 drag_end="900 650"
+bold_control_place="544 866"
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
-if [ ! -f "$large_library" ]; then
-    target/release/generate-library large --path "$large_library"
-fi
+large_library=$(target/release/generate-library large --if-missing)
 
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.png "$output_folder"/frames.log
@@ -120,6 +118,12 @@ sleep 0.2
 frames_after_drag=$(($(frames) - frames_before_drag))
 screenshot after-drag.png
 
+frames_before_bold=$(frames)
+DISPLAY="$display" xdotool mousemove $bold_control_place click 1
+sleep 0.2
+frames_after_bold=$(($(frames) - frames_before_bold))
+screenshot after-toolbar-bold.png
+
 window_id=$(DISPLAY="$display" xdotool search --name "^Notebook Rust$" | head -n 1)
 DISPLAY="$display" tools/close-x11-window.py "$window_id"
 waited=0
@@ -155,9 +159,11 @@ echo "Frames presented in 0.2 s after the keys $arrow_keys: $frames_after_keys"
 echo "Frames presented while typing \"$typed_text\", Return and \"$typed_after_return\": $frames_after_typing"
 echo "Frames presented in 0.8 s around a drag from $drag_start to $drag_end, with the caret blinking before it: \
 $frames_after_drag"
+echo "Frames presented in 0.2 s after a click on the toolbar's bold control at $bold_control_place: $frames_after_bold"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
 echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png $output_folder/after-click.png" \
     "$output_folder/after-keys.png $output_folder/after-typing.png $output_folder/after-drag.png" \
+    "$output_folder/after-toolbar-bold.png" \
     "$output_folder/after-reopening.png"
 echo "Frame log: $output_folder/frames.log"
 if [ "$frames_while_idle" -ne 0 ]; then
@@ -182,6 +188,10 @@ if [ "$frames_after_typing" -eq 0 ] || cmp -s "$output_folder/after-keys.png" "$
 fi
 if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-typing.png" "$output_folder/after-drag.png"; then
     echo "The drag did not select" >&2
+    exit 1
+fi
+if [ "$frames_after_bold" -eq 0 ] || cmp -s "$output_folder/after-drag.png" "$output_folder/after-toolbar-bold.png"; then
+    echo "The toolbar's bold control did not format the selection" >&2
     exit 1
 fi
 if [ "$saved_text_found" -eq 0 ]; then

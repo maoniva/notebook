@@ -1,6 +1,9 @@
-//! Makes a generated library from a recipe: `generate-library <recipe> [--path <file>]`.
+//! Makes a generated library from a recipe: `generate-library <recipe> [--path <file> | --if-missing]`, and prints
+//! its path.
 //!
 //! The library goes to the recipe's default path under `/var/tmp/notebook-rust/` unless `--path` names another.
+//! With `--if-missing`, a library already at the default path is kept, so a task that needs one runs this to learn
+//! where it is.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -9,21 +12,29 @@ use notebook_test_support::{Recipe, make_generated_library};
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let (recipe, path) = match arguments.as_slice() {
-        [name] => (Recipe::named(name), None),
-        [name, flag, path] if flag == "--path" => (Recipe::named(name), Some(PathBuf::from(path))),
-        _ => (None, None),
+    let (recipe, path, if_missing) = match arguments.as_slice() {
+        [name] => (Recipe::named(name), None, false),
+        [name, flag] if flag == "--if-missing" => (Recipe::named(name), None, true),
+        [name, flag, path] if flag == "--path" => {
+            (Recipe::named(name), Some(PathBuf::from(path)), false)
+        }
+        _ => (None, None, false),
     };
     let Some(recipe) = recipe else {
         let names: Vec<&str> = Recipe::ALL.iter().map(|recipe| recipe.name).collect();
         eprintln!(
-            "usage: generate-library <{}> [--path <file>]",
+            "usage: generate-library <{}> [--path <file> | --if-missing]",
             names.join("|")
         );
         return ExitCode::from(2);
     };
     let path = path.unwrap_or_else(|| recipe.default_path());
-    match make_generated_library(&recipe, &path) {
+    let made = if if_missing && path.exists() {
+        Ok(())
+    } else {
+        make_generated_library(&recipe, &path)
+    };
+    match made {
         Ok(()) => {
             println!("{}", path.display());
             ExitCode::SUCCESS

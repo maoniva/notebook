@@ -70,6 +70,7 @@ impl ScriptRun {
         let save = match &scene.library {
             SceneLibrary::Generated(recipe) => recipe.content(),
             SceneLibrary::Written(notes) => written_library(notes)?,
+            SceneLibrary::Empty => Save::default(),
         };
         let folder = PathBuf::from(LIBRARIES_FOLDER).join(format!(
             "{}-{}",
@@ -175,7 +176,7 @@ impl ScriptRun {
             Step::MoveScroller { offset, motion } => self.move_scroller(offset, motion),
             Step::MoveScrollerBy { distance, motion } => self.move_scroller_by(distance, motion),
             Step::AppArea(size) => self.host.resize_app_area(size),
-            Step::Pointer(pointer_step, point) => Ok(self.use_mouse(pointer_step, point)),
+            Step::Pointer(pointer_step, place) => self.use_mouse(pointer_step, place),
             Step::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             Step::LaunchAgain(anchor) => return Some(self.launch_again(anchor)),
             Step::PressKeysFor(row) => self.press_keys_for(row),
@@ -261,6 +262,7 @@ impl ScriptRun {
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
             Step::ExpectBlockTops(expected) => self.check_block_tops(expected),
+            Step::ExpectTextSize(expected) => self.check_text_size(*expected),
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
@@ -284,6 +286,8 @@ impl ScriptRun {
             Step::ExpectSaveAnswers(_)
             | Step::ExpectWindowCloses(_)
             | Step::ExpectNoteModified { .. }
+            | Step::ExpectNoteCreated { .. }
+            | Step::ExpectNotebookName(_)
             | Step::ExpectViewportAnchor(_) => self.check_saving(step),
             Step::ExpectWindowOpens(expected) => self.check_window_opens(*expected),
             Step::ExpectSavedWindowPlace(expected) => self.check_saved_window_place(*expected),

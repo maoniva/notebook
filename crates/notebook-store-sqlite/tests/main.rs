@@ -7,4 +7,5 @@ mod reading_a_note;
 mod reading_and_writing;
 mod rebuilding;
 mod support;
+mod text_size;
 mod window_place;

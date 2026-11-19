@@ -11,7 +11,7 @@ use notebook_store::{
 };
 
 use crate::saving::{Saving, ViewToSave};
-use crate::summaries::{change_summaries, mark_modified};
+use crate::summaries::{AppliedPatch, change_summaries, mark_modified};
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,6 +57,7 @@ pub struct OpenNotebook {
 enum AwaitedAnswer {
     Opened,
     WindowPlace,
+    TextSize,
     Launch {
         blocks_before: u32,
         blocks_after: u32,
@@ -73,19 +74,21 @@ pub struct OpenLibrary {
     storage: Storage,
     next_request_number: u64,
     awaited: Vec<(RequestNumber, AwaitedAnswer)>,
-    notebook: Option<OpenNotebook>,
-    loaded_blocks: Vec<NoteBlock>,
-    reaches_start: bool,
-    reaches_end: bool,
+    pub(crate) notebook: Option<OpenNotebook>,
+    pub(crate) loaded_blocks: Vec<NoteBlock>,
+    pub(crate) reaches_start: bool,
+    pub(crate) reaches_end: bool,
     removed_notes: Vec<NoteSummary>,
+    pub(crate) found_no_notebook: bool,
     failure: Option<LibraryError>,
     pub(crate) undo_steps: UndoSteps,
-    saving: Saving,
+    pub(crate) saving: Saving,
     window_place_at_open: Option<SavedWindowPlace>,
 }
 
 impl OpenLibrary {
-    /// Asks the storage thread at the end of `storage` to open the library file at `path`, without waiting.
+    /// Asks the storage thread at the end of `storage` to open the library file at `path` and read its text size,
+    /// without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -97,6 +100,7 @@ impl OpenLibrary {
             reaches_start: false,
             reaches_end: false,
             removed_notes: Vec::new(),
+            found_no_notebook: false,
             failure: None,
             undo_steps: UndoSteps::default(),
             saving: Saving::default(),
@@ -104,6 +108,7 @@ impl OpenLibrary {
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
+        library.send(StorageRequest::ReadTextSize, AwaitedAnswer::TextSize);
         library
     }
 
@@ -307,13 +312,19 @@ impl OpenLibrary {
             .collect();
         self.saving.note_edit(patch, &removed, time);
         if let Some(notebook) = self.notebook.as_mut() {
-            change_summaries(&mut notebook.notes, &mut self.removed_notes, patch, &before);
+            let applied = AppliedPatch {
+                patch,
+                before: &before,
+                time,
+            };
+            change_summaries(&mut notebook.notes, &mut self.removed_notes, &applied);
             mark_modified(&mut notebook.notes, patch, &before, time);
         }
     }
 
-    /// When the unsaved blocks are next due to be saved: a short delay after the last edit, or later when storage
-    /// refused the last save and it waits to be tried again. `None` when nothing is unsaved.
+    /// When the unsaved blocks and text size are next due to be saved: a short delay after the last edit or change of
+    /// the text size, or later when storage refused the last save and it waits to be tried again. `None` when nothing
+    /// is unsaved.
     #[must_use]
     pub fn save_due(&self) -> Option<Time> {
         self.saving.due()
@@ -331,6 +342,19 @@ impl OpenLibrary {
         self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
         self.wait_for_replies();
         true
+    }
+
+    /// The text size the person chose on this device, in whole pixels: the one changed last, saved or not, or the
+    /// one read from the library file when it opened. `None` until that read is taken in, and when the person never
+    /// changed it.
+    #[must_use]
+    pub fn text_size(&self) -> Option<u32> {
+        self.saving.text_size()
+    }
+
+    /// Records that the person chose `text_size` at `time`, to be saved a short delay after, as an edit is.
+    pub const fn change_text_size(&mut self, text_size: u32, time: Time) {
+        self.saving.note_text_size(text_size, time);
     }
 
     /// Whether the first loaded block is the first of the notebook.
@@ -375,6 +399,9 @@ impl OpenLibrary {
                 self.window_place_at_open = place;
                 self.saving.take_in_window_place(place);
             }
+            (AwaitedAnswer::TextSize, StorageAnswer::TextSize(text_size)) => {
+                self.saving.take_in_saved_text_size(text_size);
+            }
             (
                 AwaitedAnswer::Launch {
                     blocks_before,
@@ -409,6 +436,7 @@ impl OpenLibrary {
         blocks_after: u32,
     ) {
         let Some(launched) = launched else {
+            self.found_no_notebook = true;
             return;
         };
         let anchor_place = launched.anchor.and_then(|anchor| {
