@@ -1,11 +1,16 @@
 //! What input means: the table of actions, typing, selection gestures and caret movement.
 //!
-//! So far it gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
+//! [`ACTIONS`] is the table of actions: every action's name and the keys that name it under each key convention,
+//! which [`action_for_key`] looks up, and which the platform's text commands name through
+//! [`action_for_text_command`]. [`move_selection`] moves the caret or the selection head over the loaded blocks.
+//!
+//! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
 //! [`CaretBlink`] says when the caret is shown as it blinks.
 
 mod actions;
 mod caret_blink;
+mod caret_movement;
 mod viewport_scrolling;
 
 pub use actions::{
@@ -13,6 +18,7 @@ pub use actions::{
     action_named,
 };
 pub use caret_blink::CaretBlink;
+pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
 
 pub use viewport_scrolling::{
     FINGERS_STILL_BEFORE_LIFT, MOMENTUM_KEPT_PER_MILLISECOND, MOMENTUM_REFRESH_INTERVAL,

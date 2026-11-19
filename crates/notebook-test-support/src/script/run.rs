@@ -3,20 +3,21 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use geometry::{Point, Vector};
 use host_contract::{
-    EventOutcome, HostRequest, Modifiers, PointerPhase, PointerShape, ScrollDelta, ScrollEvent,
+    EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerPhase, PointerShape, ScrollDelta, ScrollEvent,
     ScrollPhase, Scrolling,
 };
 use notebook_app::NotebookApp;
-use notebook_model::Time;
+use notebook_editor::ActionRow;
+use notebook_model::{Selection, TextPosition, Time};
 use notebook_store::{Save, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::{make_library_file, write_library_file};
 use crate::script::library_names::LibraryNames;
-use crate::script::scene::{Scene, SceneLibrary};
+use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::steps::{
-    BlockName, POINTER_SHAPES, PointerStep, SavedAnchor, ScrollerMove, Step,
+    POINTER_SHAPES, PointerStep, PositionName, SavedAnchor, ScrollerMove, Step,
 };
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
@@ -40,14 +41,16 @@ pub struct ScriptRun {
 }
 
 impl ScriptRun {
-    /// Makes the scene's library in a new folder and starts the app on it in the host `open_host` opens, failing on
-    /// `line` if the library or the host cannot be made.
+    /// Makes the scene's library in a new folder and starts the app on it in the host `open_host` opens for `host`,
+    /// failing on `line` if the library or the host cannot be made. Gives `None` when the script is not run under
+    /// `host` here.
     pub fn start(
         scene: &Scene,
+        host: HostKind,
         line: usize,
         stored_images: &Path,
         open_host: &mut OpenScriptHost<'_>,
-    ) -> Result<Self, Failure> {
+    ) -> Result<Option<Self>, Failure> {
         let failure = |message: String| Failure { line, message };
         let save = match &scene.library {
             SceneLibrary::Generated(recipe) => recipe.content(),
@@ -63,8 +66,10 @@ impl ScriptRun {
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
         let app = launched_app(&path, scene.launched_at).map_err(failure)?;
-        let host = open_host(app, scene.host.state(scene.app_area), scene.host.words())
-            .map_err(failure)?;
+        let Some(host) = open_host(app, host.state(scene.app_area), host.words()).map_err(failure)?
+        else {
+            return Ok(None);
+        };
         let mut run = Self {
             host,
             stored_images: stored_images.to_path_buf(),
@@ -77,7 +82,7 @@ impl ScriptRun {
             pointer_shape: None,
         };
         run.take_requests();
-        Ok(run)
+        Ok(Some(run))
     }
 
     /// Takes one step, the words `text` on `line`, saying what differed if it is not met.
@@ -128,6 +133,7 @@ impl ScriptRun {
             Step::Pointer(pointer_step, point) => Ok(self.use_mouse(pointer_step, point)),
             Step::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             Step::LaunchAgain(anchor) => return Some(self.launch_again(anchor)),
+            Step::PressKeysFor(row) => self.press_keys_for(row),
             _ => return None,
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
@@ -144,6 +150,24 @@ impl ScriptRun {
                 pressed
             }
         }
+    }
+
+    fn press_keys_for(&mut self, row: &ActionRow) -> Result<EventOutcome, String> {
+        let conventions = self.host.state().abilities.key_conventions;
+        let chord = row.keys(conventions).first().ok_or_else(|| {
+            format!(
+                "the action \"{}\" has no keys under {conventions:?}",
+                row.name
+            )
+        })?;
+        let pressed = chord.pressed();
+        let released = KeyEvent {
+            state: KeyState::Released,
+            ..pressed.clone()
+        };
+        let outcome = self.host.send_key(pressed);
+        self.host.send_key(released);
+        Ok(outcome)
     }
 
     fn launch_again(&mut self, anchor: Option<SavedAnchor>) -> Result<(), String> {
@@ -203,7 +227,8 @@ impl ScriptRun {
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
-            Step::ExpectCaret(block, offset) => self.check_caret(*block, *offset),
+            Step::ExpectCaret(position) => self.check_caret(*position),
+            Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::Refresh
@@ -215,7 +240,8 @@ impl ScriptRun {
             | Step::Wait(_)
             | Step::Pointer(..)
             | Step::WindowFocus(_)
-            | Step::LaunchAgain(_) => unreachable!("input is taken, not checked"),
+            | Step::LaunchAgain(_)
+            | Step::PressKeysFor(_) => unreachable!("input is taken, not checked"),
         }
     }
 
@@ -367,28 +393,50 @@ impl ScriptRun {
 }
 
 impl ScriptRun {
-    fn check_caret(&self, block: BlockName, offset: usize) -> Result<(), String> {
-        let expected = format!("the caret at {block} offset {offset}");
-        let expected_block = self.names.block(block)?;
+    fn check_caret(&self, position: PositionName) -> Result<(), String> {
+        let expected = format!("the caret at {position}");
         let Some(selection) = self.host.app().selection() else {
             return Err(format!("expected {expected}, but there is no selection"));
         };
-        let Some(caret) = selection.caret_position() else {
-            return Err(format!(
-                "expected {expected}, but the selection is not a caret"
-            ));
-        };
-        if caret.block == expected_block && caret.offset.get() == offset {
+        if self.is_at(selection.head, position)? && selection.is_caret() {
             return Ok(());
         }
-        let found = self.names.name_of(caret.block).map_or_else(
-            || "a block the library does not name".to_owned(),
-            |name| name.to_string(),
-        );
-        Err(format!(
-            "expected {expected}, but it is at {found} offset {}",
-            caret.offset.get()
-        ))
+        Err(format!("expected {expected}, but {}", self.said(selection)))
+    }
+
+    fn check_selection(&self, anchor: PositionName, head: PositionName) -> Result<(), String> {
+        let expected = format!("the selection from {anchor} to {head}");
+        let Some(selection) = self.host.app().selection() else {
+            return Err(format!("expected {expected}, but there is no selection"));
+        };
+        if self.is_at(selection.anchor, anchor)? && self.is_at(selection.head, head)? {
+            return Ok(());
+        }
+        Err(format!("expected {expected}, but {}", self.said(selection)))
+    }
+
+    fn is_at(&self, position: TextPosition, named: PositionName) -> Result<bool, String> {
+        let block = self.names.block(named.block)?;
+        Ok(position.block == block && position.offset.get() == named.offset)
+    }
+
+    fn said(&self, selection: Selection) -> String {
+        let named = |position: TextPosition| {
+            let block = self.names.name_of(position.block).map_or_else(
+                || "a block the library does not name".to_owned(),
+                |name| name.to_string(),
+            );
+            format!("{block} offset {}", position.offset.get())
+        };
+        if selection.is_caret() {
+            format!("it is a caret at {}", named(selection.head))
+        } else {
+            format!(
+                "it is a selection from {} to {}",
+                named(selection.anchor),
+                named(selection.head)
+            )
+        }
     }
 
     fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {

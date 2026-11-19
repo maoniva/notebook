@@ -1046,6 +1046,7 @@ dependencies = [
  "host-contract",
  "notebook-model",
  "notebook-view",
+ "text-layout",
 ]
 
 [[package]]
@@ -1110,6 +1111,7 @@ dependencies = [
  "host-contract",
  "host-test",
  "notebook-app",
+ "notebook-editor",
  "notebook-library",
  "notebook-model",
  "notebook-store",

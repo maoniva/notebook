@@ -6,7 +6,7 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, PointerPhase, ScrollEvent, ScrollerMotion,
+    EventOutcome, HostRequest, HostState, KeyEvent, PointerPhase, ScrollEvent, ScrollerMotion,
 };
 use host_test::TestHost;
 use notebook_app::NotebookApp;
@@ -65,6 +65,10 @@ impl ScriptHost for WatchedHost {
         EventOutcome::Ignored
     }
 
+    fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
+        self.host.send_key(key).unwrap_or(EventOutcome::Ignored)
+    }
+
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
         self.host.set_window_focus(focused)
     }
@@ -110,7 +114,7 @@ fn run_on_watched_host(
                 steps: Rc::clone(&steps),
                 finish_failure: finish_failure.map(str::to_owned),
             });
-            Ok(host)
+            Ok(Some(host))
         },
     );
     let steps = steps.borrow().clone();

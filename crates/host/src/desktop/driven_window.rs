@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use drawing_cpu::Image;
 use geometry::{Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
-    App, EventOutcome, HostRequest, HostState, HostTime, Modifiers, PointerButton, ScrollPhase,
+    App, EventOutcome, HostRequest, HostState, HostTime, Key, Modifiers, PointerButton, ScrollPhase,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -256,6 +256,20 @@ impl<A: App> DrivenWindow<A> {
         host.set_appearance(appearance(self.parts.window.theme()), self.parts.time);
         self.parts.host = host;
         self.end_turn();
+    }
+
+    /// Presses `key`, which types `text` if it types, as the platform reports it, and gives what the app answered.
+    pub fn press_key(&mut self, key: Key, text: Option<String>) -> EventOutcome {
+        let outcome = self.parts.host.press_key(key, text, false, self.parts.time);
+        self.end_turn();
+        outcome
+    }
+
+    /// Releases `key`, as the platform reports it, and gives what the app answered.
+    pub fn release_key(&mut self, key: Key) -> EventOutcome {
+        let outcome = self.parts.host.release_key(key, self.parts.time);
+        self.end_turn();
+        outcome
     }
 
     /// Holds the modifier keys `modifiers`, as the platform reports them changing.

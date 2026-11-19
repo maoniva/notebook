@@ -45,7 +45,7 @@ pub enum SceneLibrary {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
     pub library: SceneLibrary,
-    pub host: HostKind,
+    pub hosts: Vec<HostKind>,
     pub app_area: Size,
     pub launched_at: Time,
 }
@@ -87,6 +87,8 @@ const HOSTS: &[(&str, HostKind)] = &[
     ("ios", HostKind::Ios),
 ];
 
+const HOST_CHOICES: &str = "linux desktop, macos desktop or ios";
+
 /// Whether `words` set the scene rather than take a step.
 pub fn is_scene_line(words: &[Word]) -> bool {
     match_phrase(SCENE_LINES, words).is_some()
@@ -97,7 +99,7 @@ pub fn is_scene_line(words: &[Word]) -> bool {
 pub struct SceneLines {
     recipe: Option<Recipe>,
     notes: Vec<WrittenNote>,
-    host: Option<HostKind>,
+    hosts: Option<Vec<HostKind>>,
     app_area: Option<Size>,
     launched_at: Option<Time>,
 }
@@ -120,8 +122,12 @@ impl SceneLines {
             }),
             SceneWord::Block(kind) => self.read_block(line, kind, &mut values)?,
             SceneWord::Host => {
-                let host = values.one_of("linux desktop, macos desktop or ios", HOSTS)?;
-                set_once(&mut self.host, host, "a host")?;
+                let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
+                while values.next_is(",") {
+                    values.exactly(",")?;
+                    hosts.push(values.one_of(HOST_CHOICES, HOSTS)?);
+                }
+                set_once(&mut self.hosts, hosts, "its hosts")?;
             }
             SceneWord::AppArea => set_once(
                 &mut self.app_area,
@@ -196,7 +202,7 @@ impl SceneLines {
         };
         Ok(Scene {
             library,
-            host: self.host.ok_or_else(|| missing("host"))?,
+            hosts: self.hosts.ok_or_else(|| missing("host"))?,
             app_area: self.app_area.ok_or_else(|| missing("app area"))?,
             launched_at: self.launched_at.ok_or_else(|| missing("launch time"))?,
         })

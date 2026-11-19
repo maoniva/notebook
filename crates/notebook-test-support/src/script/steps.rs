@@ -6,6 +6,8 @@ use host_contract::{
     EventOutcome, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
 };
 
+use notebook_editor::{ActionRow, action_named};
+
 use crate::script::words::{Values, Word, match_phrase};
 
 /// One line of a script after its scene: input to the app, or an expectation of what it did.
@@ -21,6 +23,7 @@ pub enum Step {
     Pointer(PointerStep, Point),
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),
+    PressKeysFor(&'static ActionRow),
     ExpectFrame,
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
@@ -29,7 +32,11 @@ pub enum Step {
     ExpectListNumbers(Vec<u32>),
     ExpectFrameLike(String),
     ExpectScrollerMoves(Vec<ScrollerMove>),
-    ExpectCaret(BlockName, usize),
+    ExpectCaret(PositionName),
+    ExpectSelection {
+        anchor: PositionName,
+        head: PositionName,
+    },
     ExpectCaretDrawn(Option<Point>),
     ExpectPointerShape(PointerShape),
 }
@@ -53,6 +60,19 @@ pub struct BlockName {
 impl fmt::Display for BlockName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "note {} block {}", self.note, self.block)
+    }
+}
+
+/// A text position of the script's library: a block by its name, and a text offset in UTF-8 bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PositionName {
+    pub block: BlockName,
+    pub offset: usize,
+}
+
+impl fmt::Display for PositionName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} offset {}", self.block, self.offset)
     }
 }
 
@@ -120,6 +140,7 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("window gains focus", |_| Ok(Step::WindowFocus(true))),
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
     ("launch again", read_launch_again),
+    ("press keys for", read_press_keys_for),
     ("expect frame", |_| Ok(Step::ExpectFrame)),
     ("expect no frame", |_| Ok(Step::ExpectNoFrame)),
     ("expect handled", |_| {
@@ -141,7 +162,10 @@ const STEPS: &[(&str, ReadStep)] = &[
         ))
     }),
     ("expect scroller moves", read_scroller_moves),
-    ("expect caret at", read_expect_caret),
+    ("expect caret at", |values| {
+        Ok(Step::ExpectCaret(position_name(values)?))
+    }),
+    ("expect selection from", read_expect_selection),
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
     }),
@@ -218,11 +242,30 @@ fn block_name(values: &mut Values) -> Result<BlockName, String> {
     Ok(BlockName { note, block })
 }
 
-fn read_expect_caret(values: &mut Values) -> Result<Step, String> {
+fn position_name(values: &mut Values) -> Result<PositionName, String> {
     let block = block_name(values)?;
     values.exactly("offset")?;
     let offset = values.number("a text offset in bytes")?;
-    Ok(Step::ExpectCaret(block, offset))
+    Ok(PositionName { block, offset })
+}
+
+fn read_expect_selection(values: &mut Values) -> Result<Step, String> {
+    let anchor = position_name(values)?;
+    values.exactly("to")?;
+    let head = position_name(values)?;
+    Ok(Step::ExpectSelection { anchor, head })
+}
+
+fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {
+    let name = values
+        .rest()
+        .iter()
+        .map(|word| word.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    action_named(&name)
+        .map(Step::PressKeysFor)
+        .ok_or_else(|| format!("expected the name of an action, but found \"{name}\""))
 }
 
 fn read_launch_again(values: &mut Values) -> Result<Step, String> {

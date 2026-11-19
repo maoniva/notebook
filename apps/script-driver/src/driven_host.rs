@@ -7,7 +7,7 @@ use drawing_cpu::Image;
 use geometry::{Point, Scale, Size};
 use host::desktop::{DrivenWindow, DrivenWindowOptions, WheelDelta};
 use host_contract::{
-    EventOutcome, HostAbilities, HostRequest, HostState, PointerButton, PointerPhase, ScrollDelta,
+    EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, PointerButton, PointerPhase, ScrollDelta,
     ScrollEvent, ScrollerMotion,
 };
 use notebook_app::NotebookApp;
@@ -227,6 +227,22 @@ impl ScriptHost for DrivenHost {
         };
         self.write_report(&format!(
             "  input: WindowHost::move_pointer({x}, {y}){call}, in device pixels"
+        ));
+        outcome
+    }
+
+    fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
+        self.window.set_modifiers(key.modifiers);
+        let (outcome, call) = match key.state {
+            KeyState::Pressed => (
+                self.window.press_key(key.key.clone(), key.text.clone()),
+                "press_key",
+            ),
+            KeyState::Released => (self.window.release_key(key.key.clone()), "release_key"),
+        };
+        self.write_report(&format!(
+            "  input: WindowHost::set_modifiers({:?}) and WindowHost::{call}({:?})",
+            key.modifiers, key.key
         ));
         outcome
     }

@@ -1,8 +1,10 @@
+use std::collections::HashSet;
+
 use drawing_cpu::{Image, ImageSize, Renderer};
 use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
+    HostRequest, HostState, HostTime, Key, KeyEvent, KeyState, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase, PointerShape, RequestId, ScrollDelta, ScrollEvent, ScrollPhase,
     ServiceFailure, ServiceResult,
 };
@@ -62,6 +64,7 @@ pub struct WindowHost<A: App> {
     close_wanted: bool,
     pointer_position: Point,
     modifiers: Modifiers,
+    pressed_keys: HashSet<Key>,
     pointer_shape_wanted: Option<PointerShape>,
     kept_requests: Option<Vec<HostRequest>>,
 }
@@ -100,6 +103,7 @@ impl<A: App> WindowHost<A> {
             close_wanted: false,
             pointer_position: Point::default(),
             modifiers: Modifiers::NONE,
+            pressed_keys: HashSet::new(),
             pointer_shape_wanted: None,
             kept_requests,
         };
@@ -246,7 +250,42 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::Pointer(pointer))
     }
 
-    /// Notes which modifier keys are held, for the scrolling input that follows.
+    /// Passes the app a key going down, with the modifier keys held and the text it types, if it types.
+    pub fn press_key(
+        &mut self,
+        key: Key,
+        text: Option<String>,
+        repeat: bool,
+        now: HostTime,
+    ) -> EventOutcome {
+        self.pressed_keys.insert(key.clone());
+        let key = KeyEvent {
+            key,
+            state: KeyState::Pressed,
+            repeat,
+            modifiers: self.modifiers,
+            text,
+        };
+        self.deliver(now, HostEventKind::Key(key))
+    }
+
+    /// Passes the app a key going up, or drops it and gives `Ignored` when its press was not passed, as when an
+    /// input method took the press.
+    pub fn release_key(&mut self, key: Key, now: HostTime) -> EventOutcome {
+        if !self.pressed_keys.remove(&key) {
+            return EventOutcome::Ignored;
+        }
+        let key = KeyEvent {
+            key,
+            state: KeyState::Released,
+            repeat: false,
+            modifiers: self.modifiers,
+            text: None,
+        };
+        self.deliver(now, HostEventKind::Key(key))
+    }
+
+    /// Notes which modifier keys are held, for the keys, presses and scrolling input that follow.
     pub const fn set_modifiers(&mut self, modifiers: Modifiers) {
         self.modifiers = modifiers;
     }

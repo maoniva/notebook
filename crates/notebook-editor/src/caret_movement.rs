@@ -1,0 +1,192 @@
+use notebook_model::{BlockId, Selection, TextOffset, TextPosition};
+use text_layout::ParagraphLayout;
+
+use crate::actions::{Action, CaretMovement};
+
+/// A loaded block as moving the caret sees it: its text, its text as laid out, and where the laid out text sits.
+#[derive(Clone, Copy, Debug)]
+pub struct CaretBlock<'a> {
+    /// The block.
+    pub block: BlockId,
+    /// Its text.
+    pub text: &'a str,
+    /// Its text as laid out.
+    pub paragraph: &'a ParagraphLayout,
+    /// How far right of the app area's left edge the laid out text's left edge sits, in pixels, so that a caret
+    /// goal holds across blocks of different indents.
+    pub paragraph_left: f32,
+}
+
+/// Where a move put the selection, and the caret goal it leaves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SelectionMove {
+    /// The selection after the move.
+    pub selection: Selection,
+    /// The caret goal after the move, across from the app area's left edge: kept by moves up and down, and
+    /// `None` after any other move, which sets it to wherever the caret then sits.
+    pub caret_goal: Option<f32>,
+}
+
+/// Moves `selection` as `action` says, over `blocks`, the loaded blocks in notebook order, keeping `caret_goal`
+/// across moves up and down.
+///
+/// A move goes from the selection head, and crosses from block to block and from note to note; at the first or
+/// last block it stops at that block's start or end. A move that does not extend the selection makes it a caret:
+/// left and right put the caret at the selection's start or end without moving further, and the other moves go
+/// from its start when they go towards the start and from its end otherwise. Gives `None` when the selection head's
+/// block is not among `blocks`.
+#[must_use]
+pub fn move_selection(
+    blocks: &[CaretBlock<'_>],
+    selection: Selection,
+    caret_goal: Option<f32>,
+    action: Action,
+) -> Option<SelectionMove> {
+    let (movement, extend) = match action {
+        Action::Move(movement) => (movement, false),
+        Action::Extend(movement) => (movement, true),
+    };
+    let caret_blocks = CaretBlocks(blocks);
+    let from = if extend || selection.is_caret() {
+        selection.head
+    } else {
+        let (start, end) = caret_blocks.ends_of(selection)?;
+        match movement {
+            CaretMovement::Left | CaretMovement::Right => {
+                let collapsed = if movement == CaretMovement::Left {
+                    start
+                } else {
+                    end
+                };
+                return Some(SelectionMove {
+                    selection: Selection::caret(collapsed),
+                    caret_goal: None,
+                });
+            }
+            CaretMovement::WordLeft | CaretMovement::Up | CaretMovement::LineStart => start,
+            CaretMovement::WordRight | CaretMovement::Down | CaretMovement::LineEnd => end,
+        }
+    };
+    let (to, caret_goal) = caret_blocks.step(from, movement, caret_goal)?;
+    let selection = if extend {
+        Selection {
+            anchor: selection.anchor,
+            head: to,
+        }
+    } else {
+        Selection::caret(to)
+    };
+    Some(SelectionMove {
+        selection,
+        caret_goal,
+    })
+}
+
+struct CaretBlocks<'b, 'a>(&'b [CaretBlock<'a>]);
+
+impl CaretBlocks<'_, '_> {
+    fn index_of(&self, block: BlockId) -> Option<usize> {
+        self.0.iter().position(|caret_block| caret_block.block == block)
+    }
+
+    fn ends_of(&self, selection: Selection) -> Option<(TextPosition, TextPosition)> {
+        let place = |position: TextPosition| {
+            self.index_of(position.block)
+                .map(|index| (index, position.offset))
+        };
+        if place(selection.anchor)? <= place(selection.head)? {
+            Some((selection.anchor, selection.head))
+        } else {
+            Some((selection.head, selection.anchor))
+        }
+    }
+
+    fn step(
+        &self,
+        from: TextPosition,
+        movement: CaretMovement,
+        caret_goal: Option<f32>,
+    ) -> Option<(TextPosition, Option<f32>)> {
+        let index = self.index_of(from.block)?;
+        let here = self.0[index];
+        let offset = from.offset.get();
+        let paragraph = here.paragraph;
+        let in_block = |byte: Option<usize>| byte.and_then(|byte| position_in(here, byte));
+        let to = match movement {
+            CaretMovement::Left => in_block(paragraph.character_before(offset))
+                .or_else(|| self.end_of_block(index.checked_sub(1)?)),
+            CaretMovement::Right => in_block(paragraph.character_after(offset))
+                .or_else(|| self.start_of_block(index + 1)),
+            CaretMovement::WordLeft => self.word_left(index, offset),
+            CaretMovement::WordRight => self.word_right(index, offset),
+            CaretMovement::LineStart => in_block(Some(paragraph.line_start(offset))),
+            CaretMovement::LineEnd => in_block(Some(paragraph.line_end(offset))),
+            CaretMovement::Up | CaretMovement::Down => {
+                let goal = caret_goal.unwrap_or_else(|| {
+                    here.paragraph_left + paragraph.caret_place(offset).x
+                });
+                let to = self.line_across(index, offset, goal, movement == CaretMovement::Up);
+                return Some((to.unwrap_or(from), Some(goal)));
+            }
+        };
+        Some((to.unwrap_or(from), None))
+    }
+
+    fn word_left(&self, index: usize, offset: usize) -> Option<TextPosition> {
+        let here = self.0[index];
+        if offset > 0 {
+            let start = here.paragraph.word_start_before(offset).unwrap_or(0);
+            return position_in(here, start);
+        }
+        let before = *self.0.get(index.checked_sub(1)?)?;
+        let end = before.text.len();
+        position_in(before, before.paragraph.word_start_before(end).unwrap_or(0))
+    }
+
+    fn word_right(&self, index: usize, offset: usize) -> Option<TextPosition> {
+        let here = self.0[index];
+        let end = here.text.len();
+        if offset < end {
+            return position_in(here, here.paragraph.word_end_after(offset).unwrap_or(end));
+        }
+        let after = *self.0.get(index + 1)?;
+        let after_end = after.text.len();
+        position_in(after, after.paragraph.word_end_after(0).unwrap_or(after_end))
+    }
+
+    fn line_across(&self, index: usize, offset: usize, goal: f32, up: bool) -> Option<TextPosition> {
+        let here = self.0[index];
+        let line = here.paragraph.line_of(offset);
+        let last_line = here.paragraph.lines().len().saturating_sub(1);
+        let (block, line) = match (up, line) {
+            (true, 0) => match index.checked_sub(1) {
+                Some(before) => (self.0[before], self.0[before].paragraph.lines().len().saturating_sub(1)),
+                None => return position_in(here, 0),
+            },
+            (true, line) => (here, line - 1),
+            (false, line) if line >= last_line => match self.0.get(index + 1) {
+                Some(after) => (*after, 0),
+                None => return position_in(here, here.text.len()),
+            },
+            (false, line) => (here, line + 1),
+        };
+        let x = goal - block.paragraph_left;
+        position_in(block, block.paragraph.text_offset_on_line(line, x))
+    }
+
+    fn start_of_block(&self, index: usize) -> Option<TextPosition> {
+        position_in(*self.0.get(index)?, 0)
+    }
+
+    fn end_of_block(&self, index: usize) -> Option<TextPosition> {
+        let block = *self.0.get(index)?;
+        position_in(block, block.text.len())
+    }
+}
+
+fn position_in(caret_block: CaretBlock<'_>, byte: usize) -> Option<TextPosition> {
+    Some(TextPosition {
+        block: caret_block.block,
+        offset: TextOffset::new(caret_block.text, byte).ok()?,
+    })
+}
