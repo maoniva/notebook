@@ -112,7 +112,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | Undoing a step that changes several notes when they are not all loaded. `OpenLibrary::read_to_undo` and `read_to_redo` read the whole of the first note the step names in place of the loaded blocks, so such a step is ignored until the rest are loaded too. Deleting across notes makes such a step. | `notebook-library`, with loaded blocks in more than one run or a read of a run of notes |
-| Keeping the list item rule past the loaded blocks. An edit that lowers the indent of a note's last loaded list item, when more of the note may follow unloaded, is refused, since the list items after it might need lowering too. Deleting is then ignored at that block. | `notebook-editing`, with a read of the blocks after it |
+| Keeping the list item rule past the loaded blocks. An edit that lowers the indent of a note's last loaded list item, when more of the note may follow unloaded, is refused, since the list items after it might need lowering too. Deleting is then ignored at that block. Indent and outdent of a list item whose child blocks reach the end of the loaded blocks are refused the same way. | `notebook-editing`, with a read of the blocks after it |
 | Blocks that hold other blocks, such as a table (ADR 0002) | `notebook-model`, with a new decision |
 | Marks on text beyond the five formats, such as a link or a date | `notebook-model` |
 | A title or a preview for a note. Defined when the list of notes is planned. | `notebook-model` |

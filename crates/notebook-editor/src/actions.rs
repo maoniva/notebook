@@ -37,6 +37,10 @@ pub enum Action {
     ToggleListKind(Kind),
     /// Checks every checkbox list item the selection touches, or unchecks them when every one is checked.
     ToggleChecked,
+    /// Makes every block the selection touches one deeper, a list item with its child blocks.
+    Indent,
+    /// Makes every block the selection touches one shallower, a list item with its child blocks.
+    Outdent,
     /// Adds a note at the end of the notebook and goes to it, or goes to the newest note when it is blank.
     NewNote,
     /// Steps the text size, keeping the caret's block where it is on screen when the caret is in view, and the
@@ -132,6 +136,7 @@ const END: KeyChord = KeyChord::plain(NamedKey::End);
 const ENTER: KeyChord = KeyChord::plain(NamedKey::Enter);
 const BACKSPACE: KeyChord = KeyChord::plain(NamedKey::Backspace);
 const DELETE: KeyChord = KeyChord::plain(NamedKey::Delete);
+const TAB: KeyChord = KeyChord::plain(NamedKey::Tab);
 
 const fn shift(chord: KeyChord) -> KeyChord {
     chord.with(ModifierKey::Shift)
@@ -164,14 +169,16 @@ const EIGHT: KeyChord = KeyChord::digit('8');
 const NINE: KeyChord = KeyChord::digit('9');
 const Y: KeyChord = KeyChord::letter('y');
 const Z: KeyChord = KeyChord::letter('z');
+const CLOSING_BRACKET: KeyChord = KeyChord::letter(']');
+const OPENING_BRACKET: KeyChord = KeyChord::letter('[');
 const EQUALS: KeyChord = KeyChord::letter('=');
 const PLUS: KeyChord = KeyChord::letter('+');
 const MINUS: KeyChord = KeyChord::letter('-');
 const UNDERSCORE: KeyChord = KeyChord::letter('_');
 
 use Action::{
-    ChangeTextSize, Delete, Extend, Move, MoveToNotebookEnd, NewNote, Redo, SelectAll, SetKind,
-    SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind, Undo,
+    ChangeTextSize, Delete, Extend, Indent, Move, MoveToNotebookEnd, NewNote, Outdent, Redo,
+    SelectAll, SetKind, SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind, Undo,
 };
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
@@ -354,6 +361,18 @@ pub const ACTIONS: &[ActionRow] = &[
         "check or uncheck",
         &[control(ENTER)],
         &[command(ENTER)],
+    ),
+    row(
+        Indent,
+        "indent",
+        &[TAB, control(CLOSING_BRACKET)],
+        &[TAB, command(CLOSING_BRACKET)],
+    ),
+    row(
+        Outdent,
+        "outdent",
+        &[shift(TAB), control(OPENING_BRACKET)],
+        &[shift(TAB), command(OPENING_BRACKET)],
     ),
     row(NewNote, "new note", &[control(N)], &[command(N)]),
     row(

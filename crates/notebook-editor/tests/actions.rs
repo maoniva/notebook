@@ -67,6 +67,8 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("numbered", &["Shift+Control+9"]),
     ("checkbox", &["Shift+Control+L"]),
     ("check or uncheck", &["Control+Enter"]),
+    ("indent", &["Tab", "Control+]"]),
+    ("outdent", &["Shift+Tab", "Control+["]),
     ("new note", &["Control+N"]),
     (
         "larger text size",
@@ -135,6 +137,8 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("numbered", &["Shift+Command+9"]),
     ("checkbox", &["Shift+Command+L"]),
     ("check or uncheck", &["Command+Enter"]),
+    ("indent", &["Tab", "Command+]"]),
+    ("outdent", &["Shift+Tab", "Command+["]),
     ("new note", &["Command+N"]),
     (
         "larger text size",
@@ -296,6 +300,36 @@ fn mod_enter_checks_or_unchecks_and_enter_alone_splits() {
             Some(Action::ToggleChecked),
             Some(Action::ToggleChecked),
             Some(Action::SplitBlock),
+        ]
+    );
+}
+
+#[test]
+fn tab_and_shift_tab_indent_and_outdent_as_do_the_bracket_chords_but_not_control_tab() {
+    use ModifierKey::{Command, Control, Shift};
+    let character = |text: &str, held: &[ModifierKey]| KeyEvent {
+        key: Key::Character(text.to_owned()),
+        ..pressed(NamedKey::Enter, held)
+    };
+    let (control, command) = (KeyConventions::ControlKey, KeyConventions::CommandKey);
+    assert_eq!(
+        [
+            action_for_key(&pressed(NamedKey::Tab, &[]), command),
+            action_for_key(&pressed(NamedKey::Tab, &[Shift]), command),
+            action_for_key(&character("]", &[Control]), control),
+            action_for_key(&character("[", &[Command]), command),
+            action_for_key(&pressed(NamedKey::Tab, &[Control]), control),
+            action_for_key(&character("]", &[]), control),
+            action_for_key(&character("]", &[Control]), command),
+        ],
+        [
+            Some(Action::Indent),
+            Some(Action::Outdent),
+            Some(Action::Indent),
+            Some(Action::Outdent),
+            None,
+            None,
+            None,
         ]
     );
 }
