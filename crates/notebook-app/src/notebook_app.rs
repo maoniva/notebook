@@ -29,6 +29,7 @@ mod formatting;
 mod keys;
 mod kinds;
 mod new_note;
+mod new_note_control;
 mod pointer;
 mod saving;
 mod scroller;
@@ -39,6 +40,7 @@ mod undoing;
 mod view;
 
 use formatting::HeldTypingFormat;
+use new_note_control::NewNoteControl;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::{InputStretch, OpenComposition};
@@ -113,6 +115,7 @@ pub struct NotebookApp {
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
     toolbar: ShownToolbar,
+    new_note_control: NewNoteControl,
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
@@ -161,6 +164,7 @@ impl NotebookApp {
             text_input_started: false,
             input_stretch: None,
             toolbar: ShownToolbar::default(),
+            new_note_control: NewNoteControl::default(),
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
@@ -236,6 +240,7 @@ impl NotebookApp {
         self.scrolling = scrolling_for(state);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
+        self.open_new_note_control(state);
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
             environment: self.storage_environment(environment),
@@ -402,6 +407,7 @@ impl App for NotebookApp {
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);
         }
+        self.draw_new_note_control(state, request.time, &mut display_list);
         self.draw_toolbar(state, &mut display_list);
         self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
         Frame {

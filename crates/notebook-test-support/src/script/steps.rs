@@ -1,7 +1,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use geometry::{Point, Size, Vector};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
 };
@@ -95,6 +95,8 @@ pub enum Step {
         time: Time,
     },
     ExpectNotebookName(String),
+    ExpectControl(&'static ActionRow, Option<Rect>),
+    ExpectNotebookHeight(u64),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.

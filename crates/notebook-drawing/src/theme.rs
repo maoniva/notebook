@@ -77,6 +77,11 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     room_above_short_note_percent: 40,
 };
 
+/// The room the notebook view keeps at its end, below the last note, for the new note control when the pointer is
+/// not a finger, in whole pixels. It is no taller than the bottom margin, so it lies in the last note view's bottom
+/// margin and showing the control moves nothing.
+pub const NEW_NOTE_CONTROL_ROOM: u32 = 64;
+
 /// How one kind of block is set: its type, and the space above and below its text, which are part of its height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KindTypography {

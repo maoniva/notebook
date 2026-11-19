@@ -59,6 +59,7 @@ pub struct Placing<'view> {
     pub held: &'view [HeldMargins],
     pub margins: NoteViewMargins,
     pub viewport_height: u32,
+    pub room_below_last_note: u32,
 }
 
 impl Placing<'_> {
@@ -66,13 +67,14 @@ impl Placing<'_> {
         let mut groups = note_groups(self.run).into_iter().peekable();
         let mut placed = Placed::default();
         let mut note_view_top = 0;
+        let mut last_bottom_margin = 0;
         for (index, note) in self.notes.iter().enumerate() {
             if index > 0 {
                 placed.separator_tops.push(note_view_top);
                 note_view_top += u64::from(self.margins.separator_height);
             }
             let group = groups.next_if(|group| group.blocks[0].note == note.id);
-            let heights = self.note_view_heights(note, group.as_ref());
+            let heights = self.note_view_heights(index, group.as_ref());
             if heights.found_exact {
                 let height = u32::try_from(heights.note_height).unwrap_or(u32::MAX);
                 placed.exact_heights.push((index, height));
@@ -87,16 +89,18 @@ impl Placing<'_> {
                 block_top += u64::from(laid_out.height);
             }
             note_view_top += heights.top_margin + heights.note_height + heights.bottom_margin;
+            last_bottom_margin = heights.bottom_margin;
         }
-        placed.notebook_height = note_view_top;
+        let room_added = u64::from(self.room_below_last_note).saturating_sub(last_bottom_margin);
+        placed.notebook_height = note_view_top + room_added;
         placed
     }
 
     pub fn margins_now(&self, note: NoteId) -> Option<HeldMargins> {
-        let entry = self.notes.iter().find(|entry| entry.id == note)?;
+        let index = self.notes.iter().position(|entry| entry.id == note)?;
         let groups = note_groups(self.run);
         let group = groups.iter().find(|group| group.blocks[0].note == note);
-        let heights = self.note_view_heights(entry, group);
+        let heights = self.note_view_heights(index, group);
         Some(HeldMargins {
             note,
             top_margin: heights.top_margin,
@@ -104,11 +108,8 @@ impl Placing<'_> {
         })
     }
 
-    fn note_view_heights(
-        &self,
-        note: &NoteEntry,
-        group: Option<&NoteGroup<'_>>,
-    ) -> NoteViewHeights {
+    fn note_view_heights(&self, index: usize, group: Option<&NoteGroup<'_>>) -> NoteViewHeights {
+        let note = &self.notes[index];
         let known_height = u64::from(note.exact_height.unwrap_or(note.estimated_height));
         let (note_height, above_laid_out_blocks, found_exact) = group
             .map_or((known_height, 0, false), |group| {

@@ -1,0 +1,54 @@
+# With a mouse, the notebook view keeps 64 pixels of room at its end, below the last note, for the new note control.
+# The room is the end of the last note view's bottom margin, so it moves no block. The control fades in while the
+# mouse is over the room, and pressing it does what the new note action does: it adds a note and jumps the viewport
+# so that the new note's view starts at the top of the viewport.
+#
+# At 800 by 600 both notes are shorter than the viewport, so the notebook view is 600 + 1 + 600 pixels tall and the
+# room runs from 1137 to 1201, which is 536 to 600 on screen at the end. The control is a row of one button, 36 by
+# 36, in the middle of the room: the row at 382, 550 and its button at 387, 555, 26 by 26. The new note's view
+# starts at 1202, and the room moves to its end, at the same place on screen.
+
+note
+# action does: it adds a note and jumps the viewport so that the new note's view starts at the top of the viewport.
+#
+# At 800 by 600 the last note's view is 536 pixels tall, from 601 to 1137, and the room runs from 1137 to 1201, which
+# is 536 to 600 on screen at the end. The control is a row of one button, 36 by 36, in the middle of the room: the
+# row at 382, 550 and its button at 387, 555, 26 by 26.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 601
+expect notebook height 1201
+expect block tops 826 860
+expect no control for new note
+
+move pointer to 400 568
+refresh
+expect frame
+wait 150 ms
+refresh
+expect control for new note at 387 555, 26 by 26
+
+wait 2000 ms
+press control for new note
+expect handled
+release at 400 568
+expect handled
+expect note count 3
+expect note 3 blocks body ""
+expect note 3 created at 2026-11-19 09:00:02.150
+expect caret at note 3 block 1 offset 0
+refresh
+expect frame
+expect viewport offset 1202
+expect notebook height 1802
+expect block tops 1441
+expect control for new note at 387 555, 26 by 26
