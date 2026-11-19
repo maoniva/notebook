@@ -1,7 +1,6 @@
 use geometry::Rect;
 use host_contract::{
-    App, Composition, InputContentType, InputOffset, InputRange, InputSelection,
-    TextInputDocument,
+    App, Composition, InputContentType, InputOffset, InputRange, InputSelection, TextInputDocument,
 };
 
 use super::WindowHost;
@@ -69,6 +68,13 @@ pub struct SurroundingText {
     pub anchor: usize,
 }
 
+#[derive(Debug, Default)]
+pub struct InputMethodPushes {
+    requests: Vec<InputMethodRequest>,
+    pub stale: bool,
+    told: Option<InputMethodState>,
+}
+
 impl<A: App> WindowHost<A> {
     /// Passes the app what an input method sent, by the host contract's rules for winit: composing text and
     /// commits go over the composing text or else the selection, and deletions around the selection are measured
@@ -112,7 +118,7 @@ impl<A: App> WindowHost<A> {
                 });
             }
         }
-        self.input_method_stale = true;
+        self.input_method.stale = true;
         self.take_app_requests();
     }
 
@@ -121,22 +127,22 @@ impl<A: App> WindowHost<A> {
     /// it was last told. An input method may answer an update with events of its own, so telling it the same again
     /// would never end.
     pub fn take_input_method_requests(&mut self) -> Vec<InputMethodRequest> {
-        let mut requests = std::mem::take(&mut self.input_method_requests);
-        if std::mem::take(&mut self.input_method_stale)
+        let mut requests = std::mem::take(&mut self.input_method.requests);
+        if std::mem::take(&mut self.input_method.stale)
             && let Some(state) = self.input_method_state()
         {
             requests.push(InputMethodRequest::Update(state));
         }
         requests.retain(|request| match request {
             InputMethodRequest::Enable(state) => {
-                self.input_method_told = Some(state.clone());
+                self.input_method.told = Some(state.clone());
                 true
             }
             InputMethodRequest::Update(state) => {
-                self.input_method_told.replace(state.clone()).as_ref() != Some(state)
+                self.input_method.told.replace(state.clone()).as_ref() != Some(state)
             }
             InputMethodRequest::Disable => {
-                self.input_method_told = None;
+                self.input_method.told = None;
                 true
             }
         });
@@ -146,16 +152,17 @@ impl<A: App> WindowHost<A> {
     pub(super) fn start_input_method(&mut self, content_type: InputContentType) {
         let started = self.text_input.replace(content_type).is_some();
         if started {
-            self.input_method_stale = true;
+            self.input_method.stale = true;
         } else if let Some(state) = self.input_method_state() {
-            self.input_method_requests
+            self.input_method
+                .requests
                 .push(InputMethodRequest::Enable(state));
         }
     }
 
     pub(super) fn stop_input_method(&mut self) {
         if self.text_input.take().is_some() {
-            self.input_method_requests.push(InputMethodRequest::Disable);
+            self.input_method.requests.push(InputMethodRequest::Disable);
         }
     }
 
@@ -163,15 +170,16 @@ impl<A: App> WindowHost<A> {
         if self.text_input.is_none() {
             return;
         }
-        self.input_method_requests.push(InputMethodRequest::Disable);
+        self.input_method.requests.push(InputMethodRequest::Disable);
         if let Some(document) = self.app.text_input() {
             document.end_composing();
         }
         if let Some(state) = self.input_method_state() {
-            self.input_method_requests
+            self.input_method
+                .requests
                 .push(InputMethodRequest::Enable(state));
         }
-        self.input_method_stale = false;
+        self.input_method.stale = false;
     }
 
     fn input_method_state(&mut self) -> Option<InputMethodState> {
@@ -192,7 +200,11 @@ fn composing_range_or_selection(document: &dyn TextInputDocument) -> InputRange 
         .unwrap_or_else(|| document.selection().range())
 }
 
-fn delete_surrounding(document: &mut dyn TextInputDocument, before_bytes: usize, after_bytes: usize) {
+fn delete_surrounding(
+    document: &mut dyn TextInputDocument,
+    before_bytes: usize,
+    after_bytes: usize,
+) {
     let around = composing_range_or_selection(document);
     let after = InputRange {
         start: around.end,
@@ -209,9 +221,10 @@ fn delete_surrounding(document: &mut dyn TextInputDocument, before_bytes: usize,
     }
 }
 
-/// The surrounding text an input method is given from `document`: the input text without the composing text, cut
-/// to at most [`MOST_SURROUNDING_TEXT_BYTES`] around the selection head, on character boundaries, with the
-/// selection in it. While there is composing text, the selection is where it starts.
+/// The surrounding text an input method is given from `document`, with the selection in it.
+///
+/// It is the input text without the composing text, cut to at most [`MOST_SURROUNDING_TEXT_BYTES`] around the
+/// selection head, on character boundaries. While there is composing text, the selection is where it starts.
 #[must_use]
 pub fn surrounding_text(document: &dyn TextInputDocument) -> SurroundingText {
     let whole = document.text_in_range(InputRange {
@@ -224,7 +237,13 @@ pub fn surrounding_text(document: &dyn TextInputDocument) -> SurroundingText {
             let end = composing.end.0.clamp(start, whole.len());
             let without = format!("{}{}", &whole[..start], &whole[end..]);
             let at = InputOffset(start);
-            (without, InputSelection { anchor: at, head: at })
+            (
+                without,
+                InputSelection {
+                    anchor: at,
+                    head: at,
+                },
+            )
         }
         None => (whole, document.selection()),
     };

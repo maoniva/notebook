@@ -80,17 +80,22 @@ pub fn read_deletes(values: &mut Values) -> Result<Step, String> {
     for word in ["bytes", "after"] {
         values.exactly(word)?;
     }
-    Ok(Step::InputMethod(InputMethodInput::DeletesAroundSelection {
-        before_bytes,
-        after_bytes,
-    }))
+    Ok(Step::InputMethod(
+        InputMethodInput::DeletesAroundSelection {
+            before_bytes,
+            after_bytes,
+        },
+    ))
 }
 
 pub fn read_replaces(values: &mut Values) -> Result<Step, String> {
     let range = input_range(values)?;
     values.exactly("with")?;
     let text = quoted(values)?;
-    Ok(Step::InputMethod(InputMethodInput::Replaces { range, text }))
+    Ok(Step::InputMethod(InputMethodInput::Replaces {
+        range,
+        text,
+    }))
 }
 
 pub fn read_expect_composing_range(values: &mut Values) -> Result<Step, String> {

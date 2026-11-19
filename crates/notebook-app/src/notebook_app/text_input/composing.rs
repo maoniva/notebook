@@ -25,12 +25,18 @@ pub struct OpenComposition {
     shown_block: Block,
 }
 
+struct NewComposingText {
+    text: String,
+    selection_in_text: InputRange,
+    clauses: Vec<ComposingClause>,
+}
+
 impl OpenComposition {
-    fn block(&self) -> BlockId {
+    const fn block(&self) -> BlockId {
         self.shown_block.id()
     }
 
-    fn in_shown_block(&self) -> Range<usize> {
+    const fn in_shown_block(&self) -> Range<usize> {
         self.replaced.start..self.replaced.start + self.text.len()
     }
 
@@ -60,8 +66,6 @@ impl NotebookApp {
         })
     }
 
-    /// The range in the input text without the composing text that `range` covers, when it covers all of the
-    /// composing text.
     pub(super) fn range_without_composition(&self, range: InputRange) -> Option<InputRange> {
         let composing = self.composing_input_range()?;
         let growth = self.composition.as_ref()?.growth();
@@ -73,15 +77,12 @@ impl NotebookApp {
 
     pub(super) fn compose(&mut self, composition: Composition) {
         let had_composition = self.composition.is_some();
-        let range = match self.range_without_composition(composition.range) {
-            Some(range) => {
-                self.let_go_of_composition();
-                range
-            }
-            None => {
-                self.end_composition();
-                composition.range
-            }
+        let range = if let Some(range) = self.range_without_composition(composition.range) {
+            self.let_go_of_composition();
+            range
+        } else {
+            self.end_composition();
+            composition.range
         };
         let text: String = composition
             .text
@@ -102,7 +103,14 @@ impl NotebookApp {
         let Some(start) = self.start_of_composing(range) else {
             return;
         };
-        self.open_composition(start, text, composition.selection_in_text, composition.clauses);
+        self.open_composition(
+            start,
+            NewComposingText {
+                text,
+                selection_in_text: composition.selection_in_text,
+                clauses: composition.clauses,
+            },
+        );
     }
 
     fn start_of_composing(&mut self, range: InputRange) -> Option<(TextPosition, TextPosition)> {
@@ -118,10 +126,13 @@ impl NotebookApp {
     fn open_composition(
         &mut self,
         (start, end): (TextPosition, TextPosition),
-        text: String,
-        selection_in_text: InputRange,
-        clauses: Vec<ComposingClause>,
+        composing: NewComposingText,
     ) {
+        let NewComposingText {
+            text,
+            selection_in_text,
+            clauses,
+        } = composing;
         let Some(block) = self.loaded_block(start.block).cloned() else {
             return;
         };
@@ -173,7 +184,6 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    /// Puts the composing text into its block as ordinary text, keeping the selection where it is in it.
     pub(super) fn end_composition(&mut self) {
         let Some(composition) = self.let_go_of_composition() else {
             return;
@@ -212,8 +222,6 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    /// Ends the composition before a change the app makes itself, and asks the host to have its platform let go of
-    /// it.
     pub(in crate::notebook_app) fn end_composition_for_own_change(&mut self) {
         if self.composition.is_some() {
             self.end_composition();
@@ -222,7 +230,6 @@ impl NotebookApp {
         }
     }
 
-    /// Takes the composition away, showing its block as the library holds it, and gives what it was.
     pub(super) fn let_go_of_composition(&mut self) -> Option<OpenComposition> {
         let composition = self.composition.take()?;
         if let Some(block) = self.loaded_block(composition.block()).cloned() {
@@ -231,9 +238,6 @@ impl NotebookApp {
         Some(composition)
     }
 
-    /// Replaces `range`, which lies wholly before or after the composing text in its block, keeping the
-    /// composition, as Wayland's input methods delete around it. Gives `false`, changing nothing, for any other
-    /// range.
     pub(super) fn replace_beside_composition(&mut self, range: InputRange, text: &str) -> bool {
         let (Some(composing), Some(composition)) =
             (self.composing_input_range(), self.composition.clone())
@@ -241,8 +245,8 @@ impl NotebookApp {
             return false;
         };
         let block_range = self.input_text().block_range(composition.block());
-        let in_block = block_range
-            .is_some_and(|block| block.start <= range.start && range.end <= block.end);
+        let in_block =
+            block_range.is_some_and(|block| block.start <= range.start && range.end <= block.end);
         let before = range.end <= composing.start;
         let after = composing.end <= range.start;
         if !in_block || !(before || after) || text.contains(['\n', '\r']) {
@@ -286,9 +290,11 @@ impl NotebookApp {
         if let Some(positions) = self.input_range_positions(replaced) {
             self.open_composition(
                 positions,
-                composition.text,
-                selection_in_text,
-                composition.clauses,
+                NewComposingText {
+                    text: composition.text,
+                    selection_in_text,
+                    clauses: composition.clauses,
+                },
             );
         }
         true
@@ -305,7 +311,6 @@ impl NotebookApp {
         }
     }
 
-    /// The composing text as shown, with what to underline, or `None` when there is no composition.
     pub(in crate::notebook_app) fn shown_composing_text(&self) -> Option<ComposingText<'_>> {
         let composition = self.composition.as_ref()?;
         let start = composition.replaced.start;
@@ -363,7 +368,7 @@ impl NotebookApp {
                 .notes
                 .iter()
                 .find(|summary| summary.id == note)
-                .cloned()
+                .copied()
         });
         if let (Some(view), Some(summary)) = (self.view.as_mut(), summary) {
             view.change_note(summary.id, summary.block_count, height - height_before);

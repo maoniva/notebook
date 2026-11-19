@@ -31,17 +31,18 @@ pub struct ComposingText<'a> {
     pub underlines: Vec<ComposingUnderline>,
 }
 
-/// Draws an underline under each stretch of `composing`, one for each line it runs over, in the ink: thin, or heavy
-/// for the active clause, with a gap at the end of each so that clauses next to each other read apart.
+/// The underlines under each stretch of `composing`, one for each line it runs over, in the area `picture` fills.
 ///
-/// Nothing is drawn for a line the viewport of `view` does not show.
-pub fn draw_composing_underlines<S: BuildHasher>(
+/// Each is thin, or heavy for the active clause, with a gap at its end so that clauses next to each other read
+/// apart. A line the viewport of `view` does not show has none.
+#[must_use]
+pub fn composing_underlines<S: BuildHasher>(
     view: &NotebookView,
     layouts: &HashMap<BlockId, BlockLayout, S>,
     composing: &ComposingText<'_>,
     picture: ViewportPicture,
-    display_list: &mut DisplayList,
-) {
+) -> Vec<Rect> {
+    let mut underlines = Vec::new();
     let caret_rect = |byte: usize| {
         let offset = TextOffset::new(composing.text, byte).ok()?;
         caret_rect_in_viewport(
@@ -82,11 +83,26 @@ pub fn draw_composing_underlines<S: BuildHasher>(
                 continue;
             }
             let top = first.origin.y + first.size.height - COMPOSING_UNDERLINES.raise - thickness;
-            display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(Point::new(left, top), Size::new(right - left, thickness)),
-                colour: picture.theme.ink,
-            });
+            underlines.push(Rect::new(
+                Point::new(left, top),
+                Size::new(right - left, thickness),
+            ));
         }
+    }
+    underlines
+}
+
+/// Draws `underlines`, from [`composing_underlines`], as fills of the ink.
+pub fn draw_composing_underlines(
+    underlines: &[Rect],
+    picture: ViewportPicture,
+    display_list: &mut DisplayList,
+) {
+    for &rect in underlines {
+        display_list.push(DisplayItem::FillRect {
+            rect,
+            colour: picture.theme.ink,
+        });
     }
 }
 

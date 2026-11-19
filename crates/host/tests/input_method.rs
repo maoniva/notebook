@@ -29,9 +29,6 @@ const NOTE_TEXT: InputContentType = InputContentType {
     return_key: ReturnKey::NewLine,
 };
 
-/// A document of one line of text, with a selection and composing text, whose caret sits 10 pixels further right
-/// for each byte before it. Escape asks the host to end the composition, and Tab moves the caret to the start and
-/// reports the change.
 struct ComposingApp {
     text: String,
     selection: InputSelection,
@@ -217,7 +214,7 @@ fn state(text: &str, cursor: usize, caret_x: f32) -> InputMethodState {
     }
 }
 
-fn press(key: NamedKey) -> KeyPress {
+const fn press(key: NamedKey) -> KeyPress {
     KeyPress {
         key: Key::Named(key),
         text: None,
@@ -304,7 +301,10 @@ fn the_app_ending_the_composition_restarts_the_input_method_and_keeps_the_text()
 
     host.press_key(press(NamedKey::Escape), AT_START);
 
-    assert_eq!(host.app().calls.last().map(String::as_str), Some("end_composing"));
+    assert_eq!(
+        host.app().calls.last().map(String::as_str),
+        Some("end_composing")
+    );
     assert_eq!(host.app().text, "abxy");
     assert_eq!(
         host.take_input_method_requests(),
