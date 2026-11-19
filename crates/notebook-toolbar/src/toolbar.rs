@@ -129,7 +129,9 @@ impl Toolbar {
         TOOLBAR_CONTROLS
             .iter()
             .enumerate()
-            .filter_map(|(index, control)| Some((control.action_name, self.row.control_rect(index)?)))
+            .filter_map(|(index, control)| {
+                Some((control.action_name, self.row.control_rect(index)?))
+            })
             .collect()
     }
 

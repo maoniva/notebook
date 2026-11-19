@@ -109,12 +109,6 @@ fn a_selection_has_the_formats_every_one_of_its_characters_has() {
 
     assert_eq!(throughout(in_first, in_last), Formats::BOLD);
     assert_eq!(throughout(in_last, in_first), Formats::BOLD);
-    assert_eq!(
-        throughout(in_first, position(3, "efgh", 3)),
-        Formats::NONE
-    );
-    assert_eq!(
-        throughout(in_first, in_first),
-        Formats::NONE
-    );
+    assert_eq!(throughout(in_first, position(3, "efgh", 3)), Formats::NONE);
+    assert_eq!(throughout(in_first, in_first), Formats::NONE);
 }

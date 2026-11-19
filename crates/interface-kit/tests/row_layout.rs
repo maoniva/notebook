@@ -16,7 +16,9 @@ fn a_row_of_three_buttons_is_three_controls_and_two_gaps_wide_inside_its_padding
 fn each_control_of_a_row_sits_after_the_one_before_and_a_gap() {
     let mut row = row_of(&["B", "I", "U"]);
     row.place_at(Point::new(100.0, 50.0));
-    let rects: Vec<Rect> = (0..3).map(|index| row.control_rect(index).unwrap()).collect();
+    let rects: Vec<Rect> = (0..3)
+        .map(|index| row.control_rect(index).unwrap())
+        .collect();
     assert_eq!(
         rects,
         [

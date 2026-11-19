@@ -231,8 +231,8 @@ impl Row {
             self.draw_control_fill(rect, look, display_list);
             let label = &button.label;
             let left = ((rect.size.width - label.width()) / 2.0).round();
-            let top = (rect.size.height - f32::from(u16::try_from(label.height()).unwrap_or(0)))
-                / 2.0;
+            let top =
+                (rect.size.height - f32::from(u16::try_from(label.height()).unwrap_or(0))) / 2.0;
             label.draw(
                 Point::new(rect.origin.x + left, rect.origin.y + top.round()),
                 theme.label_colours(button.enabled),
@@ -265,7 +265,9 @@ impl Row {
     }
 
     fn follow_held(&mut self, position: Point) -> bool {
-        let over = self.held.map(|held| self.control_at(position) == Some(held.control));
+        let over = self
+            .held
+            .map(|held| self.control_at(position) == Some(held.control));
         match (self.held.as_mut(), over) {
             (Some(held), Some(over)) => {
                 held.pointer_over = over;

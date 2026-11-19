@@ -1,9 +1,9 @@
 use geometry::{Point, whole_pixels_at_most};
-use notebook_view::NotebookView;
 use host_contract::{
     App, EventOutcome, HitKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind,
     PointerPhase, PointerShape,
 };
+use notebook_view::NotebookView;
 
 use super::NotebookApp;
 

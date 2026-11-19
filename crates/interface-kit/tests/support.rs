@@ -1,7 +1,5 @@
 use geometry::Point;
-use host_contract::{
-    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
-};
+use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
 use interface_kit::{Button, Row, Theme};
 use text_layout::{Fonts, TextStyle};
 

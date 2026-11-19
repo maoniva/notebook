@@ -90,7 +90,8 @@ fn a_press_in_the_padding_is_taken_but_holds_no_control() {
     assert!(pressed.taken);
     assert!((0..3).all(|index| row.control_look(index).unwrap().pointer == PointerLook::Away));
     assert_eq!(
-        row.handle_pointer(&mouse(PointerPhase::Up, 132.0, 60.0)).activated,
+        row.handle_pointer(&mouse(PointerPhase::Up, 132.0, 60.0))
+            .activated,
         None
     );
 }
@@ -122,7 +123,8 @@ fn a_disabled_control_is_neither_held_nor_activated() {
         })
     );
     assert_eq!(
-        row.handle_pointer(&mouse(PointerPhase::Up, 140.0, 60.0)).activated,
+        row.handle_pointer(&mouse(PointerPhase::Up, 140.0, 60.0))
+            .activated,
         None
     );
 }
@@ -146,7 +148,10 @@ fn the_mouse_over_a_control_hovers_it_until_it_moves_away_or_leaves() {
             ..PLAIN
         })
     );
-    assert!(!row.handle_pointer(&mouse(PointerPhase::Move, 171.0, 61.0)).redraw);
+    assert!(
+        !row.handle_pointer(&mouse(PointerPhase::Move, 171.0, 61.0))
+            .redraw
+    );
     row.handle_pointer(&mouse(PointerPhase::Move, 170.0, 160.0));
     assert_eq!(row.control_look(2), Some(PLAIN));
     row.handle_pointer(&mouse(PointerPhase::Move, 170.0, 60.0));
@@ -157,11 +162,20 @@ fn the_mouse_over_a_control_hovers_it_until_it_moves_away_or_leaves() {
 #[test]
 fn a_finger_hovers_nothing_but_presses_as_the_mouse_does() {
     let mut row = placed_row();
-    row.handle_pointer(&pointer(PointerKind::Finger, PointerPhase::Move, 170.0, 60.0));
+    row.handle_pointer(&pointer(
+        PointerKind::Finger,
+        PointerPhase::Move,
+        170.0,
+        60.0,
+    ));
     assert_eq!(row.control_look(2), Some(PLAIN));
-    row.handle_pointer(&pointer(PointerKind::Finger, PointerPhase::Down, 170.0, 60.0));
-    let released =
-        row.handle_pointer(&pointer(PointerKind::Finger, PointerPhase::Up, 170.0, 60.0));
+    row.handle_pointer(&pointer(
+        PointerKind::Finger,
+        PointerPhase::Down,
+        170.0,
+        60.0,
+    ));
+    let released = row.handle_pointer(&pointer(PointerKind::Finger, PointerPhase::Up, 170.0, 60.0));
     assert_eq!(released.activated, Some(2));
 }
 

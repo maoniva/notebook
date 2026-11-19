@@ -7,7 +7,10 @@ use crate::support::{mouse, row_of};
 #[derive(Debug, PartialEq)]
 enum Drawn {
     Rounded(Rect, f32, Colour),
-    Glyphs { colour: Colour, inside: Option<usize> },
+    Glyphs {
+        colour: Colour,
+        inside: Option<usize>,
+    },
 }
 
 const ROW_EDGE: Colour = Colour::opaque(219, 218, 215);
