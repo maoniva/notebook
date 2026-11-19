@@ -14,6 +14,7 @@
 
 mod across;
 mod edit;
+mod kinds;
 mod note_blocks;
 mod plan;
 mod spans;

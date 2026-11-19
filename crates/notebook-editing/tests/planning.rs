@@ -333,7 +333,8 @@ fn setting_a_list_item_s_kind_to_body_keeps_its_text_and_indent() {
 
     let planned = plan_edit(
         &Edit::SetKind {
-            block: id(2),
+            first: id(2),
+            last: id(2),
             kind: BODY,
         },
         whole_run(&before),

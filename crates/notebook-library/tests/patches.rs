@@ -118,7 +118,7 @@ pub struct GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        (0..5_usize, 0..20_usize, 0..20_usize, 0..30_usize),
+        (0..6_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -181,12 +181,25 @@ pub fn edit_on(
             new_block: BlockId::new(id(1_800_000_000_000, new_block)),
         },
         2 => Edit::JoinBlock { block: block.id() },
-        _ => Edit::SetKind {
-            block: block.id(),
+        3 => Edit::SetKind {
+            first: block.id(),
+            last: last_block(blocks, generated),
             kind: KINDS[generated.kind],
+        },
+        _ => Edit::SetChecked {
+            first: block.id(),
+            last: last_block(blocks, generated),
+            checked: generated.kind % 2 == 0,
         },
     };
     (edit, selection)
+}
+
+fn last_block(blocks: &[NoteBlock], generated: &GeneratedEdit) -> BlockId {
+    let first = generated.block % blocks.len();
+    blocks[first + generated.end_block % (blocks.len() - first)]
+        .block
+        .id()
 }
 
 fn typed_text(generated: &GeneratedEdit) -> String {

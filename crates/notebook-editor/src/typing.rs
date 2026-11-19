@@ -109,7 +109,8 @@ pub fn deletion(
         (_, Some(to)) => Some(deleted_text(here, offset, to)),
         _ if backwards && offset == 0 => Some(if is_list_item(head_kind) {
             Edit::SetKind {
-                block: here.block,
+                first: here.block,
+                last: here.block,
                 kind: Kind::Body,
             }
         } else {

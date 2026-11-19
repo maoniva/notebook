@@ -5,6 +5,7 @@ use notebook_model::{
 
 use crate::across::{Across, plan_replace_across};
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
+use crate::kinds::{kind_given, plan_kinds};
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
 
@@ -54,11 +55,17 @@ pub fn plan_edit(
         ),
         Edit::SplitBlock { at, new_block } => plan_split(run, *at, *new_block, selection),
         Edit::JoinBlock { block } => plan_join(run, *block, selection),
-        Edit::SetKind { block, kind } => {
-            let note = NoteBlocks::around(run, *block)?;
-            let changed = rebuilt(note.block(), |parts| parts.kind = *kind);
-            note.finish(replaced(&note, changed), selection, selection)
-        }
+        Edit::SetKind { first, last, kind } => plan_kinds(run, (*first, *last), selection, |old| {
+            kind_given(old, *kind)
+        }),
+        Edit::SetChecked {
+            first,
+            last,
+            checked,
+        } => plan_kinds(run, (*first, *last), selection, |old| match old {
+            Kind::Checkbox { .. } => Kind::Checkbox { checked: *checked },
+            other => other,
+        }),
     }
 }
 
