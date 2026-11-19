@@ -263,7 +263,7 @@ measure them on (`docs/not-yet.md`).
 |---|---|---|
 | The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms | provisional until Phase 1 |
 | A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame | provisional until Phase 1 |
-| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 1 frame in 100 over 16.7 ms | 0.04 to 0.23 in 100 over four runs, of about 22,800 frames each |
+| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 0.5 frames in 100 over 16.7 ms | 0.04 to 0.23 in 100 over four runs, of about 22,800 frames each |
 | Drift while scrolling | 0 pixels: no block moves except by the scroll itself | provisional until Phase 1 |
 | Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 49.2 to 50.0 ms over four runs |
 | Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 35.8 to 37.6 ms over four runs |
@@ -274,6 +274,10 @@ measure them on (`docs/not-yet.md`).
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
   because its launch read adds the library file's text layout environment, which writes to the file and waits for
   the disk.
+- The provisional budget for scrolling was at most 1 frame in 100 over 16.7 ms. The runs vary about fivefold, from
+  0.04 to 0.23 in 100, because each slow frame is a frame that waited for storage (`docs/not-yet.md`), so the
+  measured budget of 0.5 in 100 leaves about twice the slowest run, which holds a run on noise and still fails one
+  that doubles the slow frames.
 - The provisional budget for reading one screen was 3 ms for every read. The measured budget lets 5 reads in 100
   go over it: a read is a fraction of a millisecond of work, but on a first launch, after the launch read has written to the
   file, the slowest of the 1,106 reads in a run reaches 4.9 ms, and one slow read in a thousand would otherwise fail the check

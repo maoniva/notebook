@@ -188,6 +188,22 @@ fn scrolling_within_the_budget_passes() {
 }
 
 #[test]
+fn scrolling_over_its_budget_fails_naming_the_budget() {
+    let outcome = Fixture::new("speed_scrolling_over")
+        .file("docs/architecture.md", BUDGETS)
+        .file("logs/scrolling/scrolling.log", &scrolling_log(16.8, 1))
+        .speed(&["scrolling", "--logs", "logs"]);
+
+    assert!(outcome.output.ends_with(
+        "Frames: 199, of which 4 took over 16.7 ms\n\
+         Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 4 of them took over 16.7 ms\n\
+         \n\
+         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, over the budget of 1 in 100\n"
+    ));
+    assert!(!outcome.succeeded);
+}
+
+#[test]
 fn scrolling_that_never_reached_the_start_of_the_notebook_is_not_reported() {
     let outcome = Fixture::new("speed_scrolling_short")
         .file("docs/architecture.md", BUDGETS)
@@ -234,6 +250,24 @@ fn the_reading_report_holds_the_screen_reads_of_both_launches_to_the_budget() {
          Reading one screen of blocks from storage: 95 in 100 within 0.90 ms, within 3 ms\n"
     );
     assert!(outcome.succeeded);
+}
+
+#[test]
+fn reading_over_its_budget_fails_naming_the_budget() {
+    let slow_later_launch =
+        reading_log(0.9, 3.5).replace("screen read: ms=0.900", "screen read: ms=3.200");
+    let outcome = Fixture::new("speed_reading_over")
+        .file("docs/architecture.md", BUDGETS)
+        .file("logs/reading/first-launch.log", &reading_log(15.0, 4.0))
+        .file("logs/reading/later-launch.log", &slow_later_launch)
+        .speed(&["reading", "--logs", "logs"]);
+
+    assert!(outcome.output.ends_with(
+        "| Later launch | 1.5 | 0.9 | 20 | 0.21 | 3.20 | 3.50 |\n\
+         \n\
+         Reading one screen of blocks from storage: 95 in 100 within 3.20 ms, over the budget of 3 ms\n"
+    ));
+    assert!(!outcome.succeeded);
 }
 
 #[test]
