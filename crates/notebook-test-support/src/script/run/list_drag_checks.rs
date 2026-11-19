@@ -1,9 +1,19 @@
 use geometry::Point;
 
 use super::{ScriptRun, joined};
+use crate::script::list_drag_steps::ListDragExpectation;
 
 impl ScriptRun {
-    pub(super) fn check_blocks_drawn_at(&self, expected: &[i64]) -> Result<(), String> {
+    pub(super) fn check_list_drag(&self, expectation: &ListDragExpectation) -> Result<(), String> {
+        match expectation {
+            ListDragExpectation::BlocksDrawnAt(expected) => self.check_blocks_drawn_at(expected),
+            ListDragExpectation::LiftedItemDrawnAt(expected) => {
+                self.check_lifted_item_drawn_at(*expected)
+            }
+        }
+    }
+
+    fn check_blocks_drawn_at(&self, expected: &[i64]) -> Result<(), String> {
         let expected_text = joined(expected.iter());
         if !self.host.has_drawn_frame() {
             return Err(format!(
@@ -27,7 +37,7 @@ impl ScriptRun {
         ))
     }
 
-    pub(super) fn check_lifted_item_drawn_at(&self, expected: Option<Point>) -> Result<(), String> {
+    fn check_lifted_item_drawn_at(&self, expected: Option<Point>) -> Result<(), String> {
         let said = |place: Option<Point>| {
             place.map_or_else(
                 || "no lifted item".to_owned(),

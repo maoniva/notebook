@@ -1,7 +1,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use geometry::{Point, Size, Vector};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
     WindowPlace,
@@ -10,13 +10,17 @@ use host_contract::{
 use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
+use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
+use crate::script::drawn_frames::{read_block_tops, read_list_numbers};
+use crate::script::haptic_steps::{HAPTIC_STEPS, PlayedHaptic};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
-use crate::script::list_drag_steps::LIST_DRAG_STEPS;
+use crate::script::list_drag_steps::{LIST_DRAG_STEPS, ListDragExpectation};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
-use crate::script::recorded_storage::SaveAnswer;
+use crate::script::recorded_storage::{BlockRead, SaveAnswer};
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
+use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 use notebook_model::Time;
@@ -88,6 +92,7 @@ pub enum Step {
     RefuseSaves(bool),
     StorageTakesTime(Duration),
     ExpectSaveAnswers(Vec<SaveAnswer>),
+    ExpectBlockReads(Vec<BlockRead>),
     ExpectWindowCloses(bool),
     ExpectNoteModified {
         note: usize,
@@ -102,8 +107,14 @@ pub enum Step {
         time: Time,
     },
     ExpectNotebookName(String),
-    ExpectBlocksDrawnAt(Vec<i64>),
-    ExpectLiftedItemDrawnAt(Option<Point>),
+    ListDrag(ListDragExpectation),
+    Toolbar(ToolbarStep),
+    Clipboard(ClipboardStep),
+    ExpectNoteBlockCount(usize, usize),
+    ExpectControl(&'static ActionRow, Option<Rect>),
+    ExpectNotebookHeight(u64),
+    ExpectBlocksDrawn,
+    ExpectHaptics(Vec<PlayedHaptic>),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -252,6 +263,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         ))
     }),
     ("expect block tops", read_block_tops),
+    ("expect blocks drawn", |_| Ok(Step::ExpectBlocksDrawn)),
     ("expect list numbers", read_list_numbers),
     ("expect frame like", |values| {
         Ok(Step::ExpectFrameLike(
@@ -320,11 +332,17 @@ const REASONS: &[(&str, ScrollReason)] = &[
 
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
-    let (read, rest) = match_phrase(STEPS, words)
-        .or_else(|| match_phrase(SAVING_STEPS, words))
-        .or_else(|| match_phrase(CONTROL_STEPS, words))
-        .or_else(|| match_phrase(WINDOW_STEPS, words))
-        .or_else(|| match_phrase(LIST_DRAG_STEPS, words))?;
+    let tables = [
+        LIST_DRAG_STEPS,
+        STEPS,
+        SAVING_STEPS,
+        CLIPBOARD_STEPS,
+        CONTROL_STEPS,
+        WINDOW_STEPS,
+        TOOLBAR_STEPS,
+        HAPTIC_STEPS,
+    ];
+    let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
@@ -453,26 +471,6 @@ fn read_repeat(values: &mut Values) -> Result<Step, String> {
         return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
     }
     Ok(Step::RepeatUntilNoFrame(steps))
-}
-
-fn read_block_tops(values: &mut Values) -> Result<Step, String> {
-    let mut block_tops = vec![values.number("a block top")?];
-    while !values.rest_is_empty() {
-        block_tops.push(values.number("a block top")?);
-    }
-    Ok(Step::ExpectBlockTops(block_tops))
-}
-
-fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
-    if values.next_is("none") {
-        values.exactly("none")?;
-        return Ok(Step::ExpectListNumbers(Vec::new()));
-    }
-    let mut list_numbers = vec![values.number("a list number")?];
-    while !values.rest_is_empty() {
-        list_numbers.push(values.number("a list number")?);
-    }
-    Ok(Step::ExpectListNumbers(list_numbers))
 }
 
 fn read_scroller_moves(values: &mut Values) -> Result<Step, String> {

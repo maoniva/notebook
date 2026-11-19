@@ -3,8 +3,10 @@ mod cold_open;
 mod logs;
 mod measuring;
 mod reading;
+mod saving;
 mod scrolling;
 mod statistics;
+mod typing;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -28,6 +30,8 @@ pub const ALL: &[Measurement] = &[
     cold_open::MEASUREMENT,
     scrolling::MEASUREMENT,
     reading::MEASUREMENT,
+    typing::MEASUREMENT,
+    saving::MEASUREMENT,
 ];
 
 /// The usage of `cargo xtask speed`, with the list of measurements.

@@ -1,5 +1,5 @@
 use geometry::Size;
-use host_contract::HostState;
+use host_contract::{Haptics, HostState};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 use notebook_model::Time;
 
@@ -10,12 +10,14 @@ use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
 use crate::script::{Failure, written_library::WrittenBlock, written_library::WrittenNote};
 
-/// The hosts a script can run under, each reporting the abilities and preferences of that platform's host.
+/// The hosts a script can run under, each reporting the abilities and preferences of that platform's host, and iOS's
+/// without haptics, as the iOS host reports so far.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HostKind {
     LinuxDesktop,
     MacosDesktop,
     Ios,
+    IosWithoutHaptics,
 }
 
 impl HostKind {
@@ -24,6 +26,7 @@ impl HostKind {
             Self::LinuxDesktop => linux_desktop_state(size),
             Self::MacosDesktop => macos_desktop_state(size),
             Self::Ios => ios_state(size),
+            Self::IosWithoutHaptics => without_haptics(ios_state(size)),
         }
     }
 
@@ -74,9 +77,16 @@ const HOSTS: &[(&str, HostKind)] = &[
     ("linux desktop", HostKind::LinuxDesktop),
     ("macos desktop", HostKind::MacosDesktop),
     ("ios", HostKind::Ios),
+    ("ios without haptics", HostKind::IosWithoutHaptics),
 ];
 
-const HOST_CHOICES: &str = "linux desktop, macos desktop or ios";
+const HOST_CHOICES: &str = "linux desktop, macos desktop, ios or ios without haptics";
+
+const fn without_haptics(state: HostState) -> HostState {
+    let mut state = state;
+    state.abilities.haptics = Haptics::NotPlayed;
+    state
+}
 
 /// Whether `words` set the scene rather than take a step.
 pub fn is_scene_line(words: &[Word]) -> bool {

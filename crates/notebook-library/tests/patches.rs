@@ -1,8 +1,10 @@
-use notebook_editing::{Edit, IndentStep, Landing, LoadedRun, MoveDirection, plan_edit};
+use notebook_editing::{
+    Edit, FragmentPut, IndentStep, Landing, LoadedRun, MoveDirection, lift_fragment, plan_edit,
+};
 use notebook_library::apply_patch;
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
-    Span, TextOffset, TextPosition, Time,
+    Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, Id, Indent, Kind, NoteBlock,
+    NoteId, OrderKey, Selection, Span, TextOffset, TextPosition, Time,
 };
 use proptest::prelude::*;
 
@@ -118,7 +120,7 @@ pub struct GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        (0..9_usize, 0..20_usize, 0..20_usize, 0..30_usize),
+        (0..10_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -166,6 +168,9 @@ pub fn edit_on(
         return moved(blocks, generated);
     }
     if generated.which == 8 {
+        return fragment_put(blocks, generated, new_block);
+    }
+    if generated.which == 9 {
         return dropped(blocks, generated);
     }
     let block = &blocks[generated.block % blocks.len()].block;
@@ -302,6 +307,58 @@ fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Se
             head: start,
         },
     )
+}
+
+fn fragment_put(
+    blocks: &[NoteBlock],
+    generated: &GeneratedEdit,
+    new_block: usize,
+) -> (Edit, Selection) {
+    let (_, selection) = replaced_across(blocks, generated);
+    let first = generated.kind % blocks.len();
+    let last = first + generated.length % (blocks.len() - first);
+    let lifted_selection = Selection {
+        anchor: TextPosition {
+            block: blocks[first].block.id(),
+            offset: boundary_at_or_before(blocks[first].block.text(), generated.end),
+        },
+        head: TextPosition {
+            block: blocks[last].block.id(),
+            offset: TextOffset::end_of(blocks[last].block.text()),
+        },
+    };
+    let run = LoadedRun {
+        blocks,
+        reaches_start: true,
+        reaches_end: true,
+    };
+    let fragment = lift_fragment(run, lifted_selection).unwrap_or_else(|_| {
+        let typed = typed_text(generated).replace('\n', "");
+        Fragment::new(vec![
+            FragmentBlock::new(
+                Kind::Body,
+                Indent::new(0).expect("an indent"),
+                typed,
+                Vec::new(),
+            )
+            .expect("typed text without a line break"),
+        ])
+        .expect("one block")
+    });
+    let new_blocks = (1..fragment.blocks().len())
+        .map(|number| BlockId::new(id(1_900_000_000_000 + time_step(new_block), number)))
+        .collect();
+    let edit = Edit::PutFragment(FragmentPut {
+        start: selection.head,
+        end: selection.anchor,
+        fragment,
+        new_blocks,
+    });
+    (edit, selection)
+}
+
+fn time_step(new_block: usize) -> i64 {
+    i64::try_from(new_block).expect("fewer generated edits than an i64 holds")
 }
 
 fn formatted_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {

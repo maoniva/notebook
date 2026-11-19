@@ -1,0 +1,32 @@
+# The clipboard is the host's, and may refuse. A paste it refuses, or one that finds nothing of the app's on the
+# clipboard, changes nothing and makes no undo step.
+
+note
+  body "Lunch with Sam."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move left
+press keys for extend selection word left
+press keys for copy
+clipboard refuses
+
+press keys for move to line end
+press keys for paste
+expect handled
+clipboard refuses
+expect note 1 blocks body "Lunch with Sam."
+expect caret at note 1 block 1 offset 15
+
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Lunch with Sam."
+expect caret at note 1 block 1 offset 15
+expect unanswered clipboard requests 0
+
+press keys for undo
+expect ignored
+refresh
+expect frame

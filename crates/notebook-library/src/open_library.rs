@@ -1,13 +1,14 @@
+use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
-use notebook_model::{NoteBlock, NoteId, NotebookId, Selection, Time};
+use notebook_model::{BlockId, NoteBlock, NotebookId, Selection, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, NotePart, NoteRequest, NoteSummary, RequestNumber, Storage, StorageAnswer,
-    StorageRequest, StoreError,
+    LaunchedNotebook, NoteRequest, NoteSummary, PlaceRequest, RequestNumber, Storage,
+    StorageAnswer, StorageRequest, StoreError,
 };
 
 use crate::saving::{Saving, ViewToSave};
@@ -54,7 +55,7 @@ pub struct OpenNotebook {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AwaitedAnswer {
+pub enum AwaitedAnswer {
     Opened,
     WindowPlace,
     TextSize,
@@ -66,6 +67,7 @@ enum AwaitedAnswer {
     Saved,
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
+    Around(PlaceRequest),
 }
 
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
@@ -73,12 +75,13 @@ enum AwaitedAnswer {
 pub struct OpenLibrary {
     storage: Storage,
     next_request_number: u64,
-    awaited: Vec<(RequestNumber, AwaitedAnswer)>,
+    pub(crate) awaited: Vec<(RequestNumber, AwaitedAnswer)>,
     pub(crate) notebook: Option<OpenNotebook>,
     pub(crate) loaded_blocks: Vec<NoteBlock>,
     pub(crate) reaches_start: bool,
     pub(crate) reaches_end: bool,
     removed_notes: Vec<NoteSummary>,
+    pub(crate) block_at_place: Option<BlockId>,
     pub(crate) found_no_notebook: bool,
     failure: Option<LibraryError>,
     pub(crate) undo_steps: UndoSteps,
@@ -99,6 +102,7 @@ impl OpenLibrary {
             reaches_start: false,
             reaches_end: false,
             removed_notes: Vec::new(),
+            block_at_place: None,
             found_no_notebook: false,
             failure: None,
             undo_steps: UndoSteps::default(),
@@ -144,27 +148,6 @@ impl OpenLibrary {
         self.send(
             StorageRequest::ReadBlocks(request),
             AwaitedAnswer::Blocks(request),
-        );
-    }
-
-    /// Asks for the blocks of `part` of `note`, which take the place of the loaded blocks when they come. A read of
-    /// more at either end that is still awaited is then not taken in. Unsaved blocks are sent to be saved first, so
-    /// the read finds them as they are.
-    pub fn load_note(&mut self, note: NoteId, part: NotePart) {
-        let unsaved_save = self
-            .notebook
-            .as_ref()
-            .zip(self.saving.last_edit())
-            .and_then(|(notebook, last_edit)| self.saving.save_to_send(notebook, None, last_edit));
-        if let Some(save) = unsaved_save {
-            self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
-        }
-        self.awaited
-            .retain(|(_, awaited)| !matches!(awaited, AwaitedAnswer::Blocks(_)));
-        let request = NoteRequest { note, part };
-        self.send(
-            StorageRequest::ReadNote(request),
-            AwaitedAnswer::LoadedNote(request),
         );
     }
 
@@ -281,19 +264,21 @@ impl OpenLibrary {
     /// The summary of a note the patch removes is kept aside, so that a patch that puts the note back restores it to
     /// its place among the notes.
     pub fn apply(&mut self, patch: &Patch, time: Time) {
+        let removed_ids: HashSet<BlockId> = patch.remove.iter().copied().collect();
+        let put_ids: HashSet<BlockId> = patch.put.iter().map(|put| put.block.id()).collect();
         let before: Vec<NoteBlock> = self
             .loaded_blocks
             .iter()
             .filter(|note_block| {
                 let id = note_block.block.id();
-                patch.remove.contains(&id) || patch.put.iter().any(|put| put.block.id() == id)
+                removed_ids.contains(&id) || put_ids.contains(&id)
             })
             .cloned()
             .collect();
         crate::apply_patch(&mut self.loaded_blocks, patch);
         let removed: Vec<NoteBlock> = before
             .iter()
-            .filter(|old| patch.remove.contains(&old.block.id()))
+            .filter(|old| removed_ids.contains(&old.block.id()))
             .cloned()
             .collect();
         self.saving.note_edit(patch, &removed, time);
@@ -361,7 +346,7 @@ impl OpenLibrary {
         self.failure.as_ref()
     }
 
-    fn send(&mut self, request: StorageRequest, awaited: AwaitedAnswer) {
+    pub(crate) fn send(&mut self, request: StorageRequest, awaited: AwaitedAnswer) {
         if self.failure.is_some() {
             return;
         }
@@ -409,6 +394,9 @@ impl OpenLibrary {
             }
             (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(blocks)) => {
                 self.take_in_loaded_note(request, blocks);
+            }
+            (AwaitedAnswer::Around(request), StorageAnswer::BlocksAround(around)) => {
+                self.take_in_blocks_around(request, around);
             }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
         }
@@ -462,26 +450,8 @@ impl OpenLibrary {
             }
         }
     }
-
-    fn take_in_loaded_note(&mut self, request: NoteRequest, mut blocks: Vec<NoteBlock>) {
-        self.saving.put_over_stored(&mut blocks);
-        let notes = self
-            .notebook
-            .as_ref()
-            .map_or(&[][..], |notebook| &notebook.notes);
-        let is_first = notes.first().map(|first| first.id) == Some(request.note);
-        let is_last = notes.last().map(|last| last.id) == Some(request.note);
-        let (from_start, to_end) = match request.part {
-            NotePart::First(count) => (true, blocks.len() < whole(count)),
-            NotePart::Last(count) => (blocks.len() < whole(count), true),
-            NotePart::Whole => (true, true),
-        };
-        self.reaches_start = is_first && from_start;
-        self.reaches_end = is_last && to_end;
-        self.loaded_blocks = blocks;
-    }
 }
 
-fn whole(count: u32) -> usize {
+pub fn whole(count: u32) -> usize {
     usize::try_from(count).unwrap_or(usize::MAX)
 }

@@ -1,5 +1,7 @@
+use std::collections::HashSet;
+
 use notebook_editing::{NotePlace, Patch, PlannedEdit, StepJoining, UndoStep};
-use notebook_model::Time;
+use notebook_model::{BlockId, NoteId, Time};
 use notebook_store::NotePart;
 
 use crate::OpenLibrary;
@@ -35,6 +37,18 @@ impl OpenLibrary {
     #[must_use]
     pub fn patch_to_redo(&self) -> Option<Patch> {
         self.patch_for(Way::Redo).cloned()
+    }
+
+    /// Whether there is an undo step to undo, loaded or not.
+    #[must_use]
+    pub fn has_step_to_undo(&self) -> bool {
+        self.step_for(Way::Undo).is_some()
+    }
+
+    /// Whether there is an undone step to redo, loaded or not.
+    #[must_use]
+    pub fn has_step_to_redo(&self) -> bool {
+        self.step_for(Way::Redo).is_some()
     }
 
     /// Asks for the whole of the note the step to undo changes, in place of the loaded blocks, when the blocks it
@@ -80,8 +94,14 @@ impl OpenLibrary {
             Way::Redo => (&step.patch, &step.inverse),
         };
         let loaded = self.loaded_blocks();
-        let is_loaded = |id| loaded.iter().any(|note_block| note_block.block.id() == id);
-        let note_is_loaded = |note| loaded.iter().any(|note_block| note_block.note == note);
+        let loaded_ids: HashSet<BlockId> = loaded
+            .iter()
+            .map(|note_block| note_block.block.id())
+            .collect();
+        let loaded_notes: HashSet<NoteId> =
+            loaded.iter().map(|note_block| note_block.note).collect();
+        let is_loaded = |id| loaded_ids.contains(&id);
+        let note_is_loaded = |note| loaded_notes.contains(&note);
         let note_has_place = |note| {
             note_is_loaded(note)
                 || applied.put_notes.iter().any(|put_note| {

@@ -24,6 +24,7 @@ use super::presenting::Presenter;
 use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
+use super::x11_clipboard::X11Clipboard;
 use super::{DesktopError, WindowOptions, linux};
 use crate::frame_log::FrameLog;
 
@@ -31,7 +32,8 @@ use crate::frame_log::FrameLog;
 ///
 /// The app is started once the window and its drawing surface exist. Its frames are drawn on the processor and
 /// presented at the screen refresh that follows each request for one, and at no other time unless the platform
-/// needs the window's content again.
+/// needs the window's content again. Clipboard requests are answered from the X11 clipboard when the X server
+/// named by `DISPLAY` can be reached, and as unavailable when it cannot.
 ///
 /// # Errors
 ///
@@ -102,6 +104,9 @@ impl<A: App> DesktopLoop<A> {
             frame_log.window_opened();
         }
         let mut host = WindowHost::new(app, surface_size(&*window), self.now());
+        if let Some(clipboard) = X11Clipboard::connect() {
+            host.use_clipboard(Box::new(clipboard));
+        }
         host.set_appearance(appearance(window.theme()), self.now());
         if let Some(place) = place_at_open {
             host.opened_at(place);
@@ -226,11 +231,15 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
         _window: WindowId,
         event: WindowEvent,
     ) {
+        let arrived = Instant::now();
         if let Err(error) = self.pass_window_event(&event) {
             self.stop(event_loop, error);
             return;
         }
         self.after_events(event_loop);
+        if let (Some(frame_log), true) = (&self.frame_log, is_key_press(&event)) {
+            frame_log.key_pressed(arrived, Instant::now());
+        }
     }
 
     fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -360,6 +369,20 @@ fn present_frame<A: App>(
         log_frame_sizes(frame_log, &frame, &image, &*open.window);
     }
     Ok(())
+}
+
+const fn is_key_press(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::KeyboardInput {
+            event: winit::event::KeyEvent {
+                state: ElementState::Pressed,
+                ..
+            },
+            is_synthetic: false,
+            ..
+        }
+    )
 }
 
 fn pass_key<A: App>(host: &mut WindowHost<A>, event: &winit::event::KeyEvent, now: HostTime) {

@@ -53,9 +53,11 @@ fn quoted_text(characters: &mut impl Iterator<Item = char>) -> Result<String, St
             Some('\\') => match characters.next() {
                 Some(escaped @ ('"' | '\\')) => text.push(escaped),
                 Some('n') => text.push('\n'),
+                Some('r') => text.push('\r'),
+                Some('t') => text.push('\t'),
                 _ => {
                     return Err(
-                        "in quoted text, \\ comes only before \", \\ or n, for a line break"
+                        "in quoted text, \\ comes only before \", \\, n for a line break, r for a carriage return or t for a tab"
                             .to_owned(),
                     );
                 }

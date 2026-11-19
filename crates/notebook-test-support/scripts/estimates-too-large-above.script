@@ -59,8 +59,8 @@ expect no drift
 scroll 400 pixels up
 refresh
 expect no drift
-expect viewport offset 1056
-expect block tops 635
+expect viewport offset 1559
+expect block tops 1138
 
 # One scroll of 700 pixels brings the tall block's top 279 pixels below the top of the viewport. The first block is
 # read, and the two take far less room than their estimate: 34 pixels below the top margin of 64. Keeping the tall

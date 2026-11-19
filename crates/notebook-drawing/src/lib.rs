@@ -20,8 +20,8 @@ pub use composing::{
 pub use estimate::{NoteContents, estimated_note_height};
 pub use list_numbering::ListNumbering;
 pub use theme::{
-    COMPOSING_UNDERLINES, ComposingUnderlineSizes, KindTypography, NOTE_VIEW_MARGINS, Theme,
-    Typography,
+    COMPOSING_UNDERLINES, ComposingUnderlineSizes, KindTypography, NEW_NOTE_CONTROL_ROOM,
+    NEW_NOTE_PULL, NOTE_VIEW_MARGINS, NewNotePull, Theme, Typography,
 };
 pub use viewport::{
     ViewportContents, ViewportPicture, ViewportSelection, caret_rect_in_viewport, draw_caret,

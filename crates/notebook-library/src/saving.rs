@@ -32,6 +32,7 @@ pub struct ViewToSave {
 struct Changes {
     notebooks: Vec<NotebookToPut>,
     blocks: Vec<(BlockId, Option<NoteBlock>)>,
+    block_places: HashMap<BlockId, usize>,
     notes: Vec<NoteId>,
     notes_to_remove: Vec<NoteId>,
 }
@@ -50,9 +51,11 @@ impl Changes {
     }
 
     fn change_block(&mut self, block: BlockId, put: Option<NoteBlock>) {
-        match self.blocks.iter_mut().find(|(id, _)| *id == block) {
-            Some((_, changed)) => *changed = put,
-            None => self.blocks.push((block, put)),
+        if let Some(&place) = self.block_places.get(&block) {
+            self.blocks[place].1 = put;
+        } else {
+            self.block_places.insert(block, self.blocks.len());
+            self.blocks.push((block, put));
         }
     }
 
@@ -88,10 +91,9 @@ impl Changes {
     }
 
     fn change_of(&self, block: BlockId) -> Option<&Option<NoteBlock>> {
-        self.blocks
-            .iter()
-            .find(|(id, _)| *id == block)
-            .map(|(_, put)| put)
+        self.block_places
+            .get(&block)
+            .map(|&place| &self.blocks[place].1)
     }
 }
 

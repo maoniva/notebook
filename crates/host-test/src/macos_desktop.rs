@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use geometry::{Insets, Scale, Size};
 use host_contract::{
-    AppArea, Appearance, HostAbilities, HostState, KeyConventions, PointerKind, Preferences,
-    Scrolling,
+    AppArea, Appearance, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
+    Preferences, Scrolling,
 };
 
 /// What the macOS host reports for a window whose inside is `size`, at a scale of 1, with nothing covered, in its
@@ -26,6 +26,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             handles_selection_gestures: false,
             scrolling: Scrolling::HostScroller,
             key_conventions: KeyConventions::CommandKey,
+            haptics: Haptics::NotPlayed,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

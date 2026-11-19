@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{App, HostAbilities, KeyConventions, PointerKind, Scrolling};
+use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
 
@@ -24,6 +24,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     handles_selection_gestures: false,
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
+    haptics: Haptics::NotPlayed,
 };
 
 /// How [`run`] opens its window.

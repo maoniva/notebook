@@ -1,10 +1,11 @@
 use std::time::Duration;
 
 use drawing_cpu::Image;
-use geometry::{Point, Size};
+use geometry::{Insets, Point, Rect, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion, WindowPlace,
+    EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ScrollEvent,
+    ScrollerMotion, ServiceResult, WindowPlace,
 };
 use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;
@@ -108,6 +109,17 @@ pub trait ScriptHost {
     /// Every request the app made since the last call, in order.
     fn take_requests(&mut self) -> Vec<HostRequest>;
 
+    /// Answers the host service request `id` with `result`, as the platform's service would.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot pass the answer on.
+    fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+    ) -> Result<EventOutcome, String>;
+
     /// Whether any frame has been drawn yet.
     fn has_drawn_frame(&self) -> bool;
 
@@ -117,6 +129,30 @@ pub trait ScriptHost {
     ///
     /// Returns why the host has no such image, such as frames presented at another scale.
     fn last_frame_image(&self) -> Result<Option<Image>, String>;
+
+    /// Gives the app area new covered parts and a new on-screen keyboard, as a phone's host reports them.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host's platform cannot, such as a desktop with no on-screen keyboard.
+    fn cover_app_area(
+        &mut self,
+        covered: Insets,
+        keyboard: Option<Rect>,
+    ) -> Result<EventOutcome, String> {
+        let _ = (covered, keyboard);
+        Err("this host's platform reports no covered parts and no on-screen keyboard".to_owned())
+    }
+
+    /// Moves the selection through the text input document, as the platform's selection gestures do.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform whose selection gestures the app runs itself.
+    fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
+        let _ = selection;
+        Err("this host's platform moves no selection through the text input document".to_owned())
+    }
 
     /// Tells the host the step on `line` of the script, whose words are `text`, is about to be taken.
     fn step_starting(&mut self, line: usize, text: &str) {
@@ -236,6 +272,22 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(EventOutcome::Handled)
     }
 
+    fn cover_app_area(
+        &mut self,
+        covered: Insets,
+        keyboard: Option<Rect>,
+    ) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self);
+        state.area.covered = covered;
+        state.area.keyboard = keyboard;
+        Ok(self.set_state(state))
+    }
+
+    fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
+        self.set_selection(selection);
+        Ok(EventOutcome::Handled)
+    }
+
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
         let state = Self::state(self);
         *self = Self::new(app, state);
@@ -244,6 +296,14 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn take_requests(&mut self) -> Vec<HostRequest> {
         Self::take_requests(self)
+    }
+
+    fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+    ) -> Result<EventOutcome, String> {
+        Ok(Self::answer_service(self, id, result))
     }
 
     fn has_drawn_frame(&self) -> bool {

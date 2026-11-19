@@ -17,6 +17,8 @@
 //! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
 //! viewport, and [`ListDragging`] drags a list item with its child blocks to another place in its list.
+//! [`NewNotePull`] follows a finger's pull of the notebook view past its end, from the moves of the
+//! scroller a host owns, which arms the new note action and runs it when the finger lets go.
 
 mod actions;
 mod caret_blink;
@@ -30,12 +32,14 @@ mod kinds;
 mod list_drag_place;
 mod list_drag_slides;
 mod list_dragging;
+mod new_note_pull;
+mod text_commands;
 mod typing;
 mod viewport_scrolling;
 
 pub use actions::{
     ACTIONS, Action, ActionRow, CaretMovement, NotebookEnd, TextSizeChange, action_for_key,
-    action_for_text_command, action_named,
+    action_named,
 };
 pub use caret_blink::CaretBlink;
 pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
@@ -50,6 +54,8 @@ pub use list_dragging::{
     LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragFrame,
     ListDragRelease, ListDragScene, ListDragging, MovedBlock,
 };
+pub use new_note_pull::{NewNotePull, PullChange};
+pub use text_commands::action_for_text_command;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 
 pub use viewport_scrolling::{

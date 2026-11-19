@@ -187,7 +187,8 @@ A note height worked out from the note's block count and text bytes, used until 
 _Avoid_: Guess
 
 **Notebook height**:
-The height of a whole notebook view: every note view and note separator.
+The height of a whole notebook view: every note view and note separator, and any room kept at its end for the new
+note control.
 _Avoid_: Spine, height map
 
 **Viewport offset**:
@@ -217,3 +218,8 @@ _Avoid_: Layout key, layout context, metrics
 **Toolbar**:
 The bar of controls that floats over a notebook view.
 _Avoid_: Pill, capsule, formatting bar
+
+**New note control**:
+The control at the end of a notebook view, below the last note, that makes a new note. It shows under a mouse; with a
+finger it appears only when the person pulls past the end.
+_Avoid_: Plus button, add button

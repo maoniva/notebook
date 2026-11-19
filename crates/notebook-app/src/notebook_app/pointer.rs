@@ -12,6 +12,9 @@ impl NotebookApp {
         if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
             return outcome;
         }
+        if let Some(outcome) = self.new_note_control_takes_pointer(&pointer, time) {
+            return outcome;
+        }
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
             return outcome;
         }
@@ -47,7 +50,10 @@ impl NotebookApp {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        if self.toolbar_contains(point) || self.list_marker_at(point).is_some() {
+        if self.toolbar_contains(point)
+            || self.new_note_control_contains(point)
+            || self.list_marker_at(point).is_some()
+        {
             return HitKind::Control;
         }
         let over_a_block = self.drawn_blocks.iter().any(|placed| {
@@ -65,7 +71,7 @@ impl NotebookApp {
         }
     }
 
-    fn platform_runs_selection_gestures(&self) -> bool {
+    pub(super) fn platform_runs_selection_gestures(&self) -> bool {
         self.host_state
             .is_some_and(|state| state.abilities.handles_selection_gestures)
     }

@@ -1,6 +1,4 @@
-use host_contract::{
-    KeyConventions, KeyEvent, KeyState, ModifierKey, NamedKey, TextCommand, TextDirection, TextUnit,
-};
+use host_contract::{KeyConventions, KeyEvent, KeyState, ModifierKey, NamedKey};
 use notebook_editing::MoveDirection;
 use notebook_model::{Formats, Kind};
 
@@ -23,6 +21,12 @@ pub enum Action {
     /// Deletes the selection, or the text from the caret to where the movement would take it: a character or a
     /// word, to the left or the right. At a block's start or end it joins the block to its neighbour in the note.
     Delete(CaretMovement),
+    /// Writes the selection to the clipboard as a fragment, with its plain text beside it, and deletes it.
+    Cut,
+    /// Writes the selection to the clipboard as a fragment, with its plain text beside it.
+    Copy,
+    /// Reads the clipboard and puts the fragment it holds in place of the selection, in the note at the caret.
+    Paste,
     /// Reverses the latest undo step and puts back the selection from before it, reading its blocks and bringing
     /// them into view when they are not on screen.
     Undo,
@@ -163,6 +167,8 @@ const fn command(chord: KeyChord) -> KeyChord {
 
 const A: KeyChord = KeyChord::letter('a');
 const B: KeyChord = KeyChord::letter('b');
+const C: KeyChord = KeyChord::letter('c');
+const V: KeyChord = KeyChord::letter('v');
 const H: KeyChord = KeyChord::letter('h');
 const I: KeyChord = KeyChord::letter('i');
 const N: KeyChord = KeyChord::letter('n');
@@ -291,6 +297,9 @@ pub const ACTIONS: &[ActionRow] = &[
         &[control(DELETE)],
         &[alt(DELETE)],
     ),
+    row(Action::Cut, "cut", &[control(X)], &[command(X)]),
+    row(Action::Copy, "copy", &[control(C)], &[command(C)]),
+    row(Action::Paste, "paste", &[control(V)], &[command(V)]),
     row(Undo, "undo", &[control(Z)], &[command(Z)]),
     row(
         Redo,
@@ -434,59 +443,4 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
         .iter()
         .find(|row| row.keys(conventions).contains(&chord))
         .map(|row| row.action)
-}
-
-/// The action a command from the platform's input system names, or `None` for the commands that name none yet.
-///
-/// A line break splits the block. A move or a deletion by a character or a word, and a move by a line, name theirs,
-/// where a line backward is up and forward is down. A move to either end of the document names the move to that end
-/// of the notebook, selecting all names Select All, undo and redo name Undo and Redo, and bold, italic and underline
-/// name their format actions.
-#[must_use]
-pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
-    match command {
-        TextCommand::InsertLineBreak => Some(SplitBlock),
-        TextCommand::SelectAll => Some(SelectAll),
-        TextCommand::Undo => Some(Undo),
-        TextCommand::Redo => Some(Redo),
-        TextCommand::ToggleBold => Some(ToggleFormat(Formats::BOLD)),
-        TextCommand::ToggleItalic => Some(ToggleFormat(Formats::ITALIC)),
-        TextCommand::ToggleUnderline => Some(ToggleFormat(Formats::UNDERLINE)),
-        TextCommand::Delete { direction, unit } => match (unit, direction) {
-            (TextUnit::Character, TextDirection::Backward) => Some(Delete(Left)),
-            (TextUnit::Character, TextDirection::Forward) => Some(Delete(Right)),
-            (TextUnit::Word, TextDirection::Backward) => Some(Delete(WordLeft)),
-            (TextUnit::Word, TextDirection::Forward) => Some(Delete(WordRight)),
-            _ => None,
-        },
-        TextCommand::Move {
-            direction,
-            unit,
-            extend,
-        } => action_for_move(direction, unit, extend),
-        _ => None,
-    }
-}
-
-const fn action_for_move(direction: TextDirection, unit: TextUnit, extend: bool) -> Option<Action> {
-    let movement = match (unit, direction) {
-        (TextUnit::Character, TextDirection::Backward) => Left,
-        (TextUnit::Character, TextDirection::Forward) => Right,
-        (TextUnit::Word, TextDirection::Backward) => WordLeft,
-        (TextUnit::Word, TextDirection::Forward) => WordRight,
-        (TextUnit::Line, TextDirection::Backward) => Up,
-        (TextUnit::Line, TextDirection::Forward) => Down,
-        (TextUnit::Document, TextDirection::Backward) if !extend => {
-            return Some(MoveToNotebookEnd(NotebookEnd::Start));
-        }
-        (TextUnit::Document, TextDirection::Forward) if !extend => {
-            return Some(MoveToNotebookEnd(NotebookEnd::End));
-        }
-        _ => return None,
-    };
-    Some(if extend {
-        Extend(movement)
-    } else {
-        Move(movement)
-    })
 }

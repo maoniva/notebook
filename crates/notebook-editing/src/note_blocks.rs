@@ -88,16 +88,24 @@ impl<'a> NoteBlocks<'a> {
         }
     }
 
-    pub fn finish(
+    pub fn keeping_list_item_rule(
         &self,
         mut edited: Vec<NoteBlock>,
-        before: Selection,
-        after: Selection,
-    ) -> Result<PlannedEdit, Refusal> {
+    ) -> Result<Vec<NoteBlock>, Refusal> {
         let last_lowered = keep_list_item_rule(&mut edited, self.starts_note);
         if last_lowered && !self.ends_note {
             return Err(Refusal::NeighbourNotLoaded);
         }
+        Ok(edited)
+    }
+
+    pub fn finish(
+        &self,
+        edited: Vec<NoteBlock>,
+        before: Selection,
+        after: Selection,
+    ) -> Result<PlannedEdit, Refusal> {
+        let edited = self.keeping_list_item_rule(edited)?;
         let is_in = |blocks: &[NoteBlock], id: BlockId| {
             blocks
                 .iter()

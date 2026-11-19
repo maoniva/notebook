@@ -77,6 +77,35 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     room_above_short_note_percent: 40,
 };
 
+/// The room the notebook view keeps at its end, below the last note, for the new note control, in whole pixels.
+///
+/// It is kept unless the pointer is a finger. It is no taller than the bottom margin, so it lies in the last note
+/// view's bottom margin.
+pub const NEW_NOTE_CONTROL_ROOM: u32 = 64;
+
+/// How far a finger pulls the notebook view past its end to arm a new note, and how the new note control shows the
+/// pull in the room past the end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct NewNotePull {
+    /// How far past the end, in whole pixels, the pull arms a new note.
+    pub arming_distance: u32,
+    /// How opaque the control is, in 255ths, just short of the arming distance. A shorter pull shows it fainter, in
+    /// proportion to its distance.
+    pub opacity_before_armed: u8,
+    /// How opaque the control is, in 255ths, once the pull is armed.
+    pub opacity_when_armed: u8,
+    /// Whether the control is drawn on once the pull is armed, in the interface kit's look for a control that is on.
+    pub on_when_armed: bool,
+}
+
+/// The pull past the end that makes a new note.
+pub const NEW_NOTE_PULL: NewNotePull = NewNotePull {
+    arming_distance: 140,
+    opacity_before_armed: 178,
+    opacity_when_armed: 255,
+    on_when_armed: true,
+};
+
 /// How one kind of block is set: its type, and the space above and below its text, which are part of its height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KindTypography {
