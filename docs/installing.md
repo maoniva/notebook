@@ -2,7 +2,7 @@
 
 How the walking skeleton is installed as "Notebook Rust" (`com.avinoam.notebook-rust`) on the Mac and on the paired
 iPhone, each showing the large generated library. Everything runs on the Mac, from a checkout under
-`/var/tmp/notebook-rust/` that is a git work tree, with the `PATH` that `tools/setup-mac.sh` prints.
+`/var/tmp/notebook-rust/` made by `tools/sync-mac.sh`, with the `PATH` that `. tools/mac-env.sh` sets.
 
 The old apps, `com.avinoam.notebook` and `com.avinoam.notebook2`, hold the owner's real notes. The scripts refuse a
 bundle with any other identifier than `com.avinoam.notebook-rust`, print it before installing, and touch no other
