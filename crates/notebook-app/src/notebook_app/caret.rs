@@ -1,6 +1,6 @@
 use geometry::Rect;
 use host_contract::{EventOutcome, HostRequest, HostTime};
-use notebook_drawing::caret_rect_in_viewport;
+use notebook_drawing::{ViewportSelection, caret_rect_in_viewport};
 use notebook_model::Selection;
 
 use super::NotebookApp;
@@ -38,10 +38,10 @@ impl NotebookApp {
             .is_some_and(|state| !state.abilities.draws_caret)
     }
 
-    pub(super) fn drawn_selection(&self) -> Option<Selection> {
-        self.selection.filter(|_| {
-            self.host_state
-                .is_some_and(|state| !state.abilities.draws_selection)
+    pub(super) fn drawn_selection(&self) -> Option<ViewportSelection> {
+        Some(ViewportSelection {
+            selection: self.selection?,
+            filled: !self.host_state?.abilities.draws_selection,
         })
     }
 

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::{Point, Rect, whole_pixels_at_most, whole_pixels_covering};
+use geometry::{Point, Rect, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
@@ -29,6 +29,7 @@ mod editing;
 mod far_places;
 mod formatting;
 mod keys;
+mod kinds;
 mod pointer;
 mod saving;
 mod scroller;
@@ -457,19 +458,7 @@ impl App for NotebookApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        let over_a_block = self.drawn_blocks.iter().any(|placed| {
-            let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
-            let top = placed.block_top.saturating_sub(viewport_offset);
-            let bottom =
-                (placed.block_top + u64::from(placed.height)).saturating_sub(viewport_offset);
-            let y = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
-            (top..bottom).contains(&y)
-        });
-        if over_a_block {
-            HitKind::Text
-        } else {
-            HitKind::Background
-        }
+        self.kind_of_hit(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

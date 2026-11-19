@@ -12,8 +12,8 @@ const KINDS: [Kind; 7] = [
     Kind::SmallHeading,
     Kind::Bullet,
     Kind::Numbered,
-    Kind::Task { done: false },
-    Kind::Task { done: true },
+    Kind::Checkbox { checked: false },
+    Kind::Checkbox { checked: true },
 ];
 
 const CHARACTERS: [&str; 6] = ["a", "b", " ", "é", "😀", "x"];
@@ -52,7 +52,7 @@ pub fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
 
 fn built_block(generated: &GeneratedBlock, number: usize, deepest: u8) -> Block {
     let kind = KINDS[generated.kind];
-    let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. });
+    let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. });
     let depth = if is_list_item {
         generated.depth.min(deepest)
     } else {
@@ -184,12 +184,25 @@ pub fn edit_on(
             new_block: BlockId::new(id(1_800_000_000_000, new_block)),
         },
         2 => Edit::JoinBlock { block: block.id() },
-        _ => Edit::SetKind {
-            block: block.id(),
+        3 => Edit::SetKind {
+            first: block.id(),
+            last: last_block(blocks, generated),
             kind: KINDS[generated.kind],
+        },
+        _ => Edit::SetChecked {
+            first: block.id(),
+            last: last_block(blocks, generated),
+            checked: generated.kind.is_multiple_of(2),
         },
     };
     (edit, selection)
+}
+
+const fn last_block(blocks: &[NoteBlock], generated: &GeneratedEdit) -> BlockId {
+    let first = generated.block % blocks.len();
+    blocks[first + generated.end_block % (blocks.len() - first)]
+        .block
+        .id()
 }
 
 fn typed_text(generated: &GeneratedEdit) -> String {
@@ -256,7 +269,7 @@ fn notes_holding_blocks(blocks: &[NoteBlock]) -> Vec<NoteId> {
 fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
     blocks.iter().enumerate().all(|(index, note_block)| {
         let kind = note_block.block.kind();
-        let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. });
+        let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. });
         let deepest = index
             .checked_sub(1)
             .map(|before| &blocks[before])

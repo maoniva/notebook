@@ -25,6 +25,15 @@ pub struct ViewportPicture {
     pub bounce: i32,
 }
 
+/// The selection as a viewport is drawn with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ViewportSelection {
+    /// The selection.
+    pub selection: Selection,
+    /// Whether it is filled behind the text it covers: `false` where the host draws the selection.
+    pub filled: bool,
+}
+
 /// Draws the paper alone over the area of `picture`, as a viewport shows when there is no notebook view.
 #[must_use]
 pub fn draw_paper(picture: ViewportPicture) -> DisplayList {
@@ -37,16 +46,18 @@ pub fn draw_paper(picture: ViewportPicture) -> DisplayList {
 }
 
 /// Draws what the viewport of `view` shows: the paper, the laid out blocks in it at their block tops, and the note
-/// separators in it, with `selection` filled behind the text it covers.
+/// separators in it, with `selection` filled behind the text it covers when it is filled.
 ///
-/// A block in the viewport with no layout in `layouts` is left out. A selection is drawn only while both its ends
-/// are in laid out blocks, which give their order, and a caret is not drawn here.
+/// A section break is drawn as a divider, except while `selection` touches it, when its text is drawn so that it can
+/// be edited. A block in the viewport with no layout in `layouts` is left out. A selection is drawn, and touches a
+/// section break, only while both its ends are in laid out blocks, which give their order, and a caret is not drawn
+/// here.
 #[must_use]
 pub fn draw_viewport<S: BuildHasher>(
     view: &NotebookView,
     layouts: &HashMap<BlockId, BlockLayout, S>,
     picture: ViewportPicture,
-    selection: Option<Selection>,
+    selection: Option<ViewportSelection>,
 ) -> DisplayList {
     let selected_blocks = selection.and_then(|selection| SelectedBlocks::of(view, selection));
     let mut display_list = draw_paper(picture);
@@ -121,10 +132,12 @@ pub fn draw_caret(rect: Rect, picture: ViewportPicture, display_list: &mut Displ
 struct SelectedBlocks {
     start: (usize, TextPosition),
     end: (usize, TextPosition),
+    filled: bool,
 }
 
 impl SelectedBlocks {
-    fn of(view: &NotebookView, selection: Selection) -> Option<Self> {
+    fn of(view: &NotebookView, drawn: ViewportSelection) -> Option<Self> {
+        let selection = drawn.selection;
         let place = |position: TextPosition| {
             let index = view
                 .laid_out_blocks()
@@ -139,7 +152,11 @@ impl SelectedBlocks {
         } else {
             (anchor, head)
         };
-        Some(Self { start, end })
+        Some(Self {
+            start,
+            end,
+            filled: drawn.filled,
+        })
     }
 
     fn in_block(&self, view: &NotebookView, block: BlockId) -> Option<SelectedInBlock> {
@@ -163,6 +180,7 @@ impl SelectedBlocks {
         Some(SelectedInBlock {
             text: from..to,
             runs_on: index < self.end.0,
+            filled: self.filled,
         })
     }
 }

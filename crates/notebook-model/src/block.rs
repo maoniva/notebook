@@ -16,10 +16,10 @@ pub enum Kind {
     Bullet,
     /// A numbered list item, whose number comes from its place in the list.
     Numbered,
-    /// A task list item, and whether it is done.
-    Task {
-        /// Whether the task is done.
-        done: bool,
+    /// A checkbox list item, and whether it is checked.
+    Checkbox {
+        /// Whether it is checked.
+        checked: bool,
     },
 }
 
