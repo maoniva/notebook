@@ -1,0 +1,101 @@
+use std::time::Duration;
+
+use geometry::{Insets, Rect, Scale, Size};
+
+/// Everything the host reports about the room the app has, what the host does itself, and what the person chose.
+///
+/// The host sends it whole in [`HostEventKind::Started`](crate::HostEventKind::Started), and again whenever any
+/// part of it changes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HostState {
+    /// The room the app has.
+    pub area: AppArea,
+    /// What the host does itself.
+    pub abilities: HostAbilities,
+    /// Settings the person chose on the platform.
+    pub preferences: Preferences,
+}
+
+/// The room the app has, in app area coordinates: the origin is its top left corner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AppArea {
+    /// The size given to the app. It may be fractional when the scale is.
+    pub size: Size,
+    /// The screen's density.
+    pub scale: Scale,
+    /// How far in from each edge the platform draws over the app area or makes it unsafe to use. The app may draw
+    /// there, but nothing a person must reach or read goes there.
+    pub covered: Insets,
+    /// The part of the app area an on-screen keyboard covers, or `None` when no on-screen keyboard shows.
+    pub keyboard: Option<Rect>,
+}
+
+/// What the host does itself, which shared code asks about instead of asking which platform it runs on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct HostAbilities {
+    /// The pointer the interface is sized for.
+    pub primary_pointer: PointerKind,
+    /// The host draws the caret, so the display list leaves it out and the app runs no blink.
+    pub draws_caret: bool,
+    /// The host draws the selection highlight and its handles, so the display list leaves them out.
+    pub draws_selection: bool,
+    /// The platform runs the selection gestures, and moves the selection through the text input document.
+    pub handles_selection_gestures: bool,
+    /// Who supplies momentum, and who owns the scroller.
+    pub scrolling: Scrolling,
+    /// Which keys move and select by word and by line, and which modifier makes a shortcut.
+    pub key_conventions: KeyConventions,
+}
+
+/// A kind of pointer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PointerKind {
+    /// A mouse or a trackpad.
+    Mouse,
+    /// A finger on a touch screen.
+    Finger,
+    /// A pen.
+    Pen,
+}
+
+/// Who supplies scrolling momentum, and who owns the scroller.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Scrolling {
+    /// The host sends scroll events with no momentum, and the app makes the momentum itself.
+    AppMomentum,
+    /// The host sends scroll events that include the platform's momentum.
+    HostMomentum,
+    /// The host owns a platform scroller, reports where it is, and sends no scroll events.
+    HostScroller,
+}
+
+/// Which keys move and select by word and by line, and which modifier makes a shortcut.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum KeyConventions {
+    /// ⌘ makes shortcuts and goes to line ends, and ⌥ moves by word, as on Apple platforms.
+    CommandKey,
+    /// Ctrl makes shortcuts and moves by word, and Home and End go to line ends.
+    ControlKey,
+}
+
+/// Settings the person chose on the platform.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Preferences {
+    /// Light or dark.
+    pub appearance: Appearance,
+    /// The longest gap between two clicks or taps that count as one double click.
+    pub double_click_interval: Duration,
+    /// How long the caret stays on, and then off, or `None` when it does not blink.
+    pub caret_blink_interval: Option<Duration>,
+    /// The person asked for less animation.
+    pub reduce_motion: bool,
+}
+
+/// Light or dark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Appearance {
+    /// Dark text on a light background.
+    Light,
+    /// Light text on a dark background.
+    Dark,
+}

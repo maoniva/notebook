@@ -1,0 +1,63 @@
+use drawing::DisplayList;
+use geometry::{Point, Scale, Size};
+
+use crate::{HostEvent, HostRequest, HostTime, TextInputDocument};
+
+/// The app's side of the contract, which a host runs.
+///
+/// Every call comes from the host's main thread, and never from inside another call to the app. After every call
+/// the host takes the app's queued requests with [`App::drain_requests`].
+pub trait App {
+    /// Takes one event from the host, and says whether the app used it.
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome;
+
+    /// Draws a frame of the whole app area.
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame;
+
+    /// The text input document of whatever has the keyboard's focus, or `None` when nothing that takes text has it.
+    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
+
+    /// What lies under a point of the app area.
+    fn hit_kind(&self, point: Point) -> HitKind;
+
+    /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
+    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
+}
+
+/// Whether the app used an event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EventOutcome {
+    /// The app used the event.
+    Handled,
+    /// The app did not use the event. An ignored key goes back to the platform, or is typed if it has text.
+    Ignored,
+}
+
+/// What lies under a point, for a host whose platform runs its own gestures over the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HitKind {
+    /// Text, which the platform's selection gestures may take.
+    Text,
+    /// A control of the app, such as a button of the toolbar.
+    Control,
+    /// Nothing that takes a gesture.
+    Background,
+}
+
+/// The host asking for a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FrameRequest {
+    /// When the frame is expected to reach the screen, or the host's current time when it cannot tell.
+    pub time: HostTime,
+}
+
+/// One drawn frame: a display list of the whole app area, and the area it was drawn for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Frame {
+    /// The size of the app area the frame was drawn for.
+    pub size: Size,
+    /// The scale of the app area the frame was drawn for.
+    pub scale: Scale,
+    /// What to draw, starting with the background over the whole app area.
+    pub display_list: DisplayList,
+}
