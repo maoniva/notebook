@@ -1,0 +1,96 @@
+# Scripts
+
+The format of a script, the text file of input and actions that is run against `notebook-app` on the test host
+(`docs/architecture.md`, "Words this document uses"). Most of Phase 1's behaviour is tested as scripts, and every
+ticket extends this one format with the steps and expectations it needs. The runner lives in
+`notebook-test-support`.
+
+## Where scripts live and how they run
+
+- A script is a file `crates/notebook-test-support/scripts/<name>.script`. Its name says what it shows, in plain
+  words joined by hyphens, such as `scroll-small-library`.
+- The test program of `notebook-test-support` runs every script there as a test of its own, named after the file
+  with hyphens turned into underscores (`scripts::scroll_small_library`). The crate's build script lists the folder,
+  so a new script needs no Rust: `livetree task test -- scroll_small_library` runs one.
+- A stored image of a frame is `scripts/stored-images/<name>.png`. Running the tests with `UPDATE_STORED_IMAGES=1`
+  writes each frame a script compares over its stored image instead of comparing.
+- Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library.
+- The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
+
+## The shape of a script
+
+A script is lines of words. A blank line is skipped, and so is a line whose first character, after any spaces, is
+`#`: a script explains itself in such lines, because a script is not code. Spaces at the start of a line are
+ignored, so the blocks of a note can be indented under it. Words are separated by spaces, and a comma is a word of
+its own; text in double quotes is one word, in which `\"` is a quote and `\\` a backslash.
+
+The first lines set the scene, and every other line is a step. The scene is complete at the first step, and the
+host starts the app there, at host time zero:
+
+| Line | Meaning |
+|---|---|
+| `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small` |
+| `note`, then block lines | Open a library written in the script instead (below) |
+| `host linux desktop`, `host macos desktop`, `host ios` | The host abilities and preferences the test host reports, as that platform's host reports them |
+| `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
+| `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
+
+Each scene line is required once, except that a script names a recipe or writes notes, never both.
+
+### A library written in the script
+
+Each `note` line starts a note, and the block lines after it are its blocks, in order:
+
+```
+note
+  large heading "Groceries"
+  checkbox unchecked "Eggs"
+  checkbox checked indent 1 "From the market"
+  body "***"
+```
+
+A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `numbered`, `checkbox checked` or
+`checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes. Formats are not written yet (`docs/not-yet.md`). The notes are created an
+hour apart, in the order written, and every id and order key is fixed, so a written library is the same on every
+run.
+
+## Steps
+
+A step is input to the app or an expectation of what the app did. Expectations start with `expect`. A step that is
+not met stops the script, and the runner prints the file's path, the line and what differed:
+
+```
+.../crates/notebook-test-support/scripts/scroll-small-library.script:14: expected the viewport offset 4180, but it is 4125
+```
+
+A step the app panics on is reported the same way, with the panic's message.
+
+### Input
+
+| Step | Meaning |
+|---|---|
+| `refresh` | The screen refreshes: the app draws a frame if it asked for one |
+| `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
+| `scroll <n> lines up` or `down` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area |
+| `scroll <n> pixels up` or `down` | A smooth wheel moves `n` pixels, at the middle of the app area |
+| `move scroller to <offset> dragging` | The scroller the host owns moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scroller has one. |
+| `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
+| `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
+
+### Expectations
+
+| Expectation | What it checks |
+|---|---|
+| `expect frame` | The last `refresh` drew a frame |
+| `expect no frame` | The last `refresh` drew none, because the app asked for none |
+| `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
+| `expect viewport offset <n>` | The viewport offset now, in whole pixels |
+| `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom |
+| `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
+| `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
+
+## Extending the format
+
+A ticket that needs a new step or expectation adds it here and to the runner in the same change, phrased in glossary
+terms and plain words as the ones above are. An expectation compares against literal values written in the script,
+never against values the runner works out the way the app does.

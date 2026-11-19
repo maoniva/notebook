@@ -129,6 +129,10 @@ fn a_crate_doc_at_the_top_of_each_kind_of_crate_root_passes() {
             "crates/notebook-test-support/src/bin/generate_library.rs",
             "//! A tool.\n\nfn main() {}\n",
         )
+        .file(
+            "crates/notebook-test-support/build.rs",
+            "//! A build script.\n\nfn main() {}\n",
+        )
         .check(&["comments"]);
 
     assert_eq!(outcome.output, "comments: ok\n");

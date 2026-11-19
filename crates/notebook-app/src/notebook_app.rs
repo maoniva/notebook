@@ -105,6 +105,24 @@ impl NotebookApp {
             .collect()
     }
 
+    /// The viewport offset, or `None` until the notebook view is open.
+    ///
+    /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees how far the
+    /// notebook is scrolled.
+    #[must_use]
+    pub fn viewport_offset(&self) -> Option<u64> {
+        self.view.as_ref().map(NotebookView::viewport_offset)
+    }
+
+    /// The blocks the last frame drew, top to bottom, with their block tops.
+    ///
+    /// A frame holds the blocks as glyphs at their places in the viewport, so this is how a script sees their block
+    /// tops.
+    #[must_use]
+    pub fn drawn_blocks(&self) -> &[PlacedBlock] {
+        &self.drawn_blocks
+    }
+
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
         let environment = text_layout_environment(state);

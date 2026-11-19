@@ -997,7 +997,6 @@ name = "notebook-app"
 version = "0.0.0"
 dependencies = [
  "drawing",
- "drawing-cpu",
  "geometry",
  "host-contract",
  "host-test",
@@ -1009,7 +1008,6 @@ dependencies = [
  "notebook-store-sqlite",
  "notebook-test-support",
  "notebook-view",
- "png",
  "text-layout",
 ]
 
@@ -1094,10 +1092,16 @@ dependencies = [
 name = "notebook-test-support"
 version = "0.0.0"
 dependencies = [
+ "drawing-cpu",
+ "geometry",
+ "host-contract",
+ "host-test",
+ "notebook-app",
  "notebook-library",
  "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
+ "png",
 ]
 
 [[package]]

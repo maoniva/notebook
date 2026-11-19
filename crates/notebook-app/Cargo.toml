@@ -31,8 +31,6 @@ text-layout = { path = "../text-layout" }
 
 [dev-dependencies]
 drawing = { path = "../drawing" }
-drawing-cpu = { path = "../drawing-cpu" }
 host-test = { path = "../host-test" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
 notebook-test-support = { path = "../notebook-test-support" }
-png = "=0.18.1"

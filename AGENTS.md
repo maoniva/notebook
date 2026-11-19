@@ -21,7 +21,7 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
 - **Names.** Build a name from glossary terms and plain words, such as `note_height` or `viewport_offset`. Qualify
   a general word with what it belongs to.
 - **Comments.** The only comments are `///` docs on public items, the `//!` doc at the top of a crate's root file
-  (`lib.rs`, `main.rs`, a `src/bin` file, `tests/main.rs`) and `// SAFETY:` notes on `unsafe` blocks. What
+  (`lib.rs`, `main.rs`, a `src/bin` file, `tests/main.rs`, `build.rs`) and `// SAFETY:` notes on `unsafe` blocks. What
   another comment would say goes into a name or a test.
 - **`unsafe`** belongs only where Rust talks to code outside Rust.
 - **Platform differences** go through a host ability (ADR 0006).
@@ -29,7 +29,7 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
 - **Exceptions to a check** are one line in `exceptions.txt`, with the reason. Leave the code free of markers
   that switch a check off.
 - **Tests** check behaviour through the highest seam that shows it, against literal values, with a fixed clock.
-  Most belong in scripts on the test host.
+  Most belong in scripts on the test host, in the format of `docs/design/scripts.md`.
 - **Style.** rustfmt with default settings, the Rust API Guidelines and Microsoft's Pragmatic Rust Guidelines.
 
 ## Commands

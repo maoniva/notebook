@@ -1,0 +1,158 @@
+use std::path::{Path, PathBuf};
+
+use notebook_test_support::run_script;
+
+const SCENE: &str = "library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+";
+
+fn script_path(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("scripts/{name}.script"))
+}
+
+fn failure_of(name: &str, text: &str) -> String {
+    let path = script_path(name);
+    let failure = run_script(&path, text).expect_err("the script fails");
+    let message = failure.to_string();
+    let prefix = format!("{}:", path.display());
+    message
+        .strip_prefix(&prefix)
+        .unwrap_or_else(|| panic!("the failure {message:?} names the file"))
+        .to_owned()
+}
+
+#[test]
+fn a_script_whose_expectations_hold_passes() {
+    let text = format!("{SCENE}refresh\nexpect viewport offset 4203\n");
+
+    assert_eq!(run_script(&script_path("passing"), &text), Ok(()));
+}
+
+#[test]
+fn a_wrong_expectation_names_the_file_the_line_and_what_differed() {
+    let text = format!("{SCENE}\nrefresh\nexpect viewport offset 4180\n");
+
+    assert_eq!(
+        failure_of("wrong-offset", &text),
+        "7: expected the viewport offset 4180, but it is 4203"
+    );
+}
+
+#[test]
+fn wrong_block_tops_are_shown_beside_the_drawn_ones() {
+    let text = format!("{SCENE}refresh\nexpect block tops 4147 4207\n");
+
+    assert_eq!(
+        failure_of("wrong-block-tops", &text),
+        "6: expected the block tops 4147 4207, but the last frame drew 4147 4207 4319 4379 4413"
+    );
+}
+
+#[test]
+fn a_frame_that_was_not_drawn_fails_the_expectation_of_one() {
+    let text = format!("{SCENE}refresh\nscroll 1 lines down\nrefresh\nexpect frame\n");
+
+    assert_eq!(
+        failure_of("no-frame", &text),
+        "8: expected a frame, but the app asked for none"
+    );
+}
+
+#[test]
+fn a_frame_unlike_its_stored_image_names_both_images() {
+    let text = format!("{SCENE}refresh\nexpect frame like small-library-six-clicks-up\n");
+    let stored = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("scripts/stored-images/small-library-six-clicks-up.png");
+
+    assert_eq!(
+        failure_of("unlike-image", &text),
+        format!(
+            "6: the last frame differs from the stored image {}; it is drawn at \
+             /var/tmp/notebook-rust/drawn-images/small-library-six-clicks-up.png. Run with UPDATE_STORED_IMAGES=1 \
+             to store it",
+            stored.display()
+        )
+    );
+}
+
+#[test]
+fn a_line_that_is_no_step_is_named_with_its_line() {
+    let text = format!("{SCENE}refresh\njump around\n");
+
+    assert_eq!(
+        failure_of("unknown-step", &text),
+        "6: \"jump around\" is not a step"
+    );
+}
+
+#[test]
+fn a_step_with_a_wrong_value_says_what_it_needs() {
+    let text = format!("{SCENE}scroll many lines up\n");
+
+    assert_eq!(
+        failure_of("wrong-value", &text),
+        "5: expected a number, but found \"many\""
+    );
+}
+
+#[test]
+fn a_script_without_a_host_is_refused_at_its_first_step() {
+    let text = "library small\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\n\nrefresh\n";
+
+    assert_eq!(failure_of("no-host", text), "5: the scene names no host");
+}
+
+#[test]
+fn a_scene_line_after_the_first_step_is_refused() {
+    let text = format!("{SCENE}refresh\nhost ios\n");
+
+    assert_eq!(
+        failure_of("late-scene", &text),
+        "6: \"host ios\" sets the scene, which ends at the first step"
+    );
+}
+
+#[test]
+fn scrolling_input_on_a_host_that_owns_its_scroller_is_refused() {
+    let text = "library small\nhost ios\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\nrefresh\nscroll 1 lines up\n";
+
+    assert_eq!(
+        failure_of("scroll-on-ios", text),
+        "6: a host that owns its scroller sends no scrolling input; move the scroller instead"
+    );
+}
+
+#[test]
+fn a_library_written_in_the_script_opens_with_its_blocks() {
+    let text = "note
+  large heading \"Groceries\"
+  checkbox unchecked \"Eggs\"
+  checkbox checked indent 1 \"From the \\\"market\\\"\"
+note
+  body \"Second note\"
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect block tops 504
+scroll 20 lines up
+refresh
+expect viewport offset 0
+expect block tops 116 150 184
+";
+
+    assert_eq!(run_script(&script_path("written-library"), text), Ok(()));
+}
+
+#[test]
+fn a_note_without_blocks_is_refused() {
+    let text = "note\nnote\n  body \"Only block\"\nhost linux desktop\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\nrefresh\n";
+
+    assert_eq!(
+        failure_of("empty-note", text),
+        "1: a note holds at least one block"
+    );
+}

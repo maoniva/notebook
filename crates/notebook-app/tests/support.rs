@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use geometry::{Point, Size, Vector};
-use host_contract::{Frame, HostState, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
+use host_contract::{Frame, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
 use notebook_model::{BlockId, Time};
@@ -29,16 +29,11 @@ pub fn new_test_folder() -> PathBuf {
 
 /// The app on the test host, opening a new copy of the small generated library in a window of `size`.
 pub fn open_small_library(size: Size) -> TestHost<NotebookApp> {
-    open_small_library_on(linux_desktop_state(size))
-}
-
-/// The app on the test host, opening a new copy of the small generated library on a host that reports `state`.
-pub fn open_small_library_on(state: HostState) -> TestHost<NotebookApp> {
     let path = new_test_folder().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
     let storage = start_storage_thread().expect("the storage thread starts");
     let app = NotebookApp::new(storage, path, LAUNCH_TIME);
-    TestHost::new(app, state)
+    TestHost::new(app, linux_desktop_state(size))
 }
 
 /// The place of a block of the small library in notebook order, counted from 0.
