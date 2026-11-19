@@ -37,6 +37,15 @@ pub enum DisplayItem {
         /// The colour it is filled with.
         colour: Colour,
     },
+    /// A rectangle with its corners rounded to quarter circles, filled with one colour.
+    FillRoundedRect {
+        /// Where the rectangle is, corners and all.
+        rect: Rect,
+        /// The radius of each corner's quarter circle, at most half the rectangle's shorter side.
+        corner_radius: f32,
+        /// The colour it is filled with.
+        colour: Colour,
+    },
     /// Glyphs from one font, at one size, in one colour.
     GlyphRun(GlyphRun),
 }

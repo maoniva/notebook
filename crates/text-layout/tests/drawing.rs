@@ -22,7 +22,9 @@ fn glyph_runs_of(text: &str, origin: Point) -> Vec<drawing::GlyphRun> {
         .iter()
         .map(|item| match item {
             DisplayItem::GlyphRun(glyph_run) => glyph_run.clone(),
-            DisplayItem::FillRect { .. } => panic!("a paragraph draws only glyphs"),
+            DisplayItem::FillRect { .. } | DisplayItem::FillRoundedRect { .. } => {
+                panic!("a paragraph draws only glyphs")
+            }
         })
         .collect()
 }

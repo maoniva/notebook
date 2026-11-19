@@ -33,6 +33,7 @@ mod saving;
 mod scroller;
 mod selecting;
 mod text_input;
+mod toolbar;
 mod undoing;
 mod view;
 
@@ -40,6 +41,7 @@ use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::{InputStretch, OpenComposition};
+use toolbar::ShownToolbar;
 
 /// Notebook, as an app any host can run.
 ///
@@ -66,7 +68,9 @@ use text_input::{InputStretch, OpenComposition};
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
 /// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
 /// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
-/// lasts while typing moves the caret and ends when anything else moves it.
+/// lasts while typing moves the caret and ends when anything else moves it. While the selection holds characters,
+/// the toolbar floats over the notebook view, and releasing a press on one of its controls runs that control's action
+/// as its key does.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
@@ -102,6 +106,7 @@ pub struct NotebookApp {
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
+    toolbar: ShownToolbar,
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
@@ -149,6 +154,7 @@ impl NotebookApp {
             pointer_shape: None,
             text_input_started: false,
             input_stretch: None,
+            toolbar: ShownToolbar::default(),
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
@@ -223,6 +229,7 @@ impl NotebookApp {
         let environment = text_layout_environment(state);
         self.scrolling = scrolling_for(state);
         self.launch_environment = Some(environment);
+        self.open_toolbar(state);
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
             environment: self.storage_environment(environment),
@@ -448,6 +455,7 @@ impl App for NotebookApp {
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);
         }
+        self.draw_toolbar(state, &mut display_list);
         self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
         Frame {
             size: state.area.size,

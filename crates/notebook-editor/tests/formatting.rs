@@ -1,5 +1,5 @@
 use notebook_editing::Edit;
-use notebook_editor::format_toggled;
+use notebook_editor::{format_toggled, formats_throughout};
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
     Span, TextOffset, TextPosition, Time,
@@ -95,4 +95,20 @@ fn a_format_action_makes_no_edit_at_a_caret_or_over_a_selection_with_no_characte
         None
     );
     assert_eq!(format_toggled(&blocks, between, Formats::ITALIC), None);
+}
+
+#[test]
+fn a_selection_has_the_formats_every_one_of_its_characters_has() {
+    let blocks = [
+        block(1, "abcd", Some((1, 4))),
+        block(2, "", None),
+        block(3, "efgh", Some((0, 2))),
+    ];
+    let throughout = |anchor, head| formats_throughout(&blocks, Selection { anchor, head });
+    let (in_first, in_last) = (position(1, "abcd", 1), position(3, "efgh", 2));
+
+    assert_eq!(throughout(in_first, in_last), Formats::BOLD);
+    assert_eq!(throughout(in_last, in_first), Formats::BOLD);
+    assert_eq!(throughout(in_first, position(3, "efgh", 3)), Formats::NONE);
+    assert_eq!(throughout(in_first, in_first), Formats::NONE);
 }
