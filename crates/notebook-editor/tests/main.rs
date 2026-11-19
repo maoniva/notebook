@@ -2,5 +2,6 @@
 
 mod actions;
 mod formatting;
+mod kinds;
 mod scrolling;
 mod typing;

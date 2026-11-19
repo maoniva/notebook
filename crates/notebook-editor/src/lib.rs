@@ -8,7 +8,7 @@
 //! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text
 //! and line breaks, [`typing_formats`] gives the formats typed text takes, and [`deletion`] the edit that deleting
 //! by a character or a word makes, joining blocks at their ends. [`format_toggled`] is the edit a format action
-//! makes over a selection.
+//! makes over a selection, and [`kind_edit`] the edit a kind action makes on the blocks the selection touches.
 //!
 //! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
@@ -23,11 +23,13 @@ mod click_counting;
 mod drag_scrolling;
 mod formatting;
 mod input_text;
+mod key_chords;
+mod kinds;
 mod typing;
 mod viewport_scrolling;
 
 pub use actions::{
-    ACTIONS, Action, ActionRow, CaretMovement, ChordKey, KeyChord, NotebookEnd, action_for_key,
+    ACTIONS, Action, ActionRow, CaretMovement, NotebookEnd, action_for_key,
     action_for_text_command, action_named,
 };
 pub use caret_blink::CaretBlink;
@@ -36,6 +38,8 @@ pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
 pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, DragScrolling};
 pub use formatting::format_toggled;
 pub use input_text::InputText;
+pub use key_chords::{ChordKey, KeyChord};
+pub use kinds::kind_edit;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 
 pub use viewport_scrolling::{

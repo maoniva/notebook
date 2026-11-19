@@ -1,0 +1,55 @@
+# The actions for large heading, small heading and body set the kind of every block the selection touches, across
+# notes too, keeping each block's text and indent and the selection. Each kind edit is an undo step of its own: it
+# ends the typing before it, and Undo puts back the kinds and the selection from before it.
+
+note
+  body "Groceries"
+  body "Eggs"
+  bullet indent 1 "Milk"
+note
+  body "Errands"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 1 offset 7
+press keys for large heading
+expect handled
+expect note 2 blocks large heading "Errands"
+type " today"
+press keys for small heading
+expect note 2 blocks small heading "Errands today"
+expect caret at note 2 block 1 offset 13
+
+press keys for undo
+expect note 2 blocks large heading "Errands today"
+press keys for undo
+expect note 2 blocks large heading "Errands"
+press keys for undo
+expect note 2 blocks body "Errands"
+expect caret at note 2 block 1 offset 7
+
+# From the second block of the first note to the second note, crossing the note separator.
+press keys for move up
+press keys for move up
+press keys for extend selection down
+press keys for extend selection down
+expect selection from note 1 block 2 offset 4 to note 2 block 1 offset 7
+press keys for small heading
+expect note 1 blocks body "Groceries", small heading "Eggs", small heading indent 1 "Milk"
+expect note 2 blocks small heading "Errands"
+expect selection from note 1 block 2 offset 4 to note 2 block 1 offset 7
+press keys for body
+expect note 1 blocks body "Groceries", body "Eggs", body indent 1 "Milk"
+expect note 2 blocks body "Errands"
+
+press keys for undo
+expect note 1 blocks body "Groceries", small heading "Eggs", small heading indent 1 "Milk"
+expect note 2 blocks small heading "Errands"
+press keys for undo
+expect note 1 blocks body "Groceries", body "Eggs", bullet indent 1 "Milk"
+expect note 2 blocks body "Errands"
+expect selection from note 1 block 2 offset 4 to note 2 block 1 offset 7
+refresh
+expect frame

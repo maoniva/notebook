@@ -8,7 +8,7 @@ use crate::error::StoreError;
 const SPAN_RECORD_BYTES: usize = 9;
 
 /// The columns of a block row, in the order every block query selects them.
-pub const BLOCK_COLUMNS: &str = "id, order_key, kind, task_done, indent, text, spans";
+pub const BLOCK_COLUMNS: &str = "id, order_key, kind, checkbox_checked, indent, text, spans";
 
 pub fn bad_row(reason: impl Into<String>) -> StoreError {
     StoreError::BadRow(reason.into())
@@ -99,7 +99,7 @@ pub fn block_from_row(row: &Row, first: usize) -> Result<Block, StoreError> {
 
 /// The values a block's row is written with, bound by the names of [`BLOCK_COLUMNS`], and `:note_id`.
 pub fn block_values(note: NoteId, block: &Block) -> Vec<(&'static str, Value)> {
-    let (kind, task_done) = kind_numbers(block.kind());
+    let (kind, checkbox_checked) = kind_numbers(block.kind());
     vec![
         (":id", id_value(block.id().id())),
         (":note_id", id_value(note.id())),
@@ -108,7 +108,7 @@ pub fn block_values(note: NoteId, block: &Block) -> Vec<(&'static str, Value)> {
             Value::Bytes(block.order_key().as_bytes().to_vec()),
         ),
         (":kind", number_value(kind)),
-        (":task_done", number_value(task_done)),
+        (":checkbox_checked", number_value(checkbox_checked)),
         (":indent", number_value(block.indent().get())),
         (":text", Value::Text(block.text().to_owned())),
         (":spans", Value::Bytes(spans_to_bytes(block.spans()))),
@@ -122,21 +122,23 @@ const fn kind_numbers(kind: Kind) -> (u8, u8) {
         Kind::SmallHeading => (2, 0),
         Kind::Bullet => (3, 0),
         Kind::Numbered => (4, 0),
-        Kind::Task { done } => (5, done as u8),
+        Kind::Checkbox { checked } => (5, checked as u8),
     }
 }
 
-fn kind_from_numbers(kind: i64, task_done: i64) -> Result<Kind, StoreError> {
-    match (kind, task_done) {
+fn kind_from_numbers(kind: i64, checkbox_checked: i64) -> Result<Kind, StoreError> {
+    match (kind, checkbox_checked) {
         (0, 0) => Ok(Kind::Body),
         (1, 0) => Ok(Kind::LargeHeading),
         (2, 0) => Ok(Kind::SmallHeading),
         (3, 0) => Ok(Kind::Bullet),
         (4, 0) => Ok(Kind::Numbered),
-        (5, 0 | 1) => Ok(Kind::Task {
-            done: task_done == 1,
+        (5, 0 | 1) => Ok(Kind::Checkbox {
+            checked: checkbox_checked == 1,
         }),
-        _ => Err(bad_row(format!("kind {kind} with task_done {task_done}"))),
+        _ => Err(bad_row(format!(
+            "kind {kind} with checkbox_checked {checkbox_checked}"
+        ))),
     }
 }
 

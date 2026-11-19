@@ -2,6 +2,7 @@
 
 mod across;
 mod formatting;
+mod kinds;
 mod planning;
 mod support;
 mod undo_steps;

@@ -74,12 +74,27 @@ pub enum Edit {
         /// Whether the format is set, rather than cleared.
         on: bool,
     },
-    /// Gives a block another kind, keeping its text, formats and indent.
+    /// Gives every block from `first` to `last`, in notebook order and across notes, another kind, keeping its text,
+    /// formats and indent. A checkbox list item given the kind checkbox keeps whether it is checked. A block that
+    /// becomes a list item deeper than the block before it allows is lowered, with the list items after it that would
+    /// break the rule.
     SetKind {
-        /// The block.
-        block: BlockId,
-        /// Its new kind.
+        /// The first block.
+        first: BlockId,
+        /// The last block, at or after `first`.
+        last: BlockId,
+        /// The new kind.
         kind: Kind,
+    },
+    /// Checks or unchecks every checkbox list item from `first` to `last`, in notebook order and across notes, and
+    /// leaves the other blocks as they are.
+    SetChecked {
+        /// The first block.
+        first: BlockId,
+        /// The last block, at or after `first`.
+        last: BlockId,
+        /// Whether the checkbox list items are checked afterwards.
+        checked: bool,
     },
 }
 
@@ -152,6 +167,8 @@ pub enum Refusal {
     OffTheText,
     /// The text the edit puts in holds a line break or a NUL character.
     TextNotAllowed,
+    /// The edit would leave every block as it is.
+    ChangesNothing,
 }
 
 impl fmt::Display for Refusal {
@@ -162,6 +179,7 @@ impl fmt::Display for Refusal {
             Self::FirstBlockOfNote => "the first block of a note has no block before it to join",
             Self::OffTheText => "a text offset of the edit is not on its block's text",
             Self::TextNotAllowed => "the text holds a line break or a NUL character",
+            Self::ChangesNothing => "the edit changes nothing",
         })
     }
 }
