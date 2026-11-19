@@ -1,0 +1,78 @@
+# On iOS the host's scroller holds the viewport offset. When blocks above the viewport turn out shorter than their
+# estimate and leave blank paper above the first note, the app moves the scroller to the top of the grown notebook
+# view, and each scroll down that puts the paper right moves it back to the top, so the scroller always agrees with
+# the viewport offset. The library is the one of `estimates-too-large-above`.
+
+note
+  body "The first block"
+  body "il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il"
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+note
+  body "The newest note"
+
+host ios
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect scroller moves 3159 of 3519 for jump
+
+move scroller to 2359 decelerating
+refresh
+move scroller to 1959 decelerating
+refresh
+move scroller to 1559 decelerating
+refresh
+expect no drift
+expect viewport offset 1056
+expect block tops 635
+expect scroller moves 1056 of 3519 for keep anchor
+
+move scroller to 356 decelerating
+refresh
+expect no drift
+expect viewport offset 0
+expect block tops 245 279
+expect scroller moves 0 of 3700 for keep anchor
+
+move scroller to 100 decelerating
+refresh
+expect no drift
+expect viewport offset 0
+expect block tops 145 179
+expect scroller moves 0 of 3600 for keep anchor
+
+move scroller to 100 decelerating
+refresh
+expect no drift
+expect viewport offset 19
+expect block tops 64 98
+expect scroller moves 19 of 3519 for keep anchor

@@ -53,9 +53,8 @@ expect no frame
 
 # Momentum up at 30,000 pixels a second would travel 14,985 pixels, past the start. It stops at the start, and asks
 # for no frame after. The first note's blocks are read and laid out only once the momentum has reached the start,
-# and they turn out taller than their estimate, so keeping the viewport anchor's block still leaves the viewport
-# offset at 108, with the first block's top 44 pixels above the viewport. That is a bug: the momentum stops at a
-# start the viewport is not at.
+# and they turn out taller than their estimate. The top of the notebook view is on screen then, so it stays there,
+# and the first block sits below its note view's top margin.
 fingers down
 wait 10 ms
 fingers move 300 pixels up
@@ -68,7 +67,8 @@ refresh
 wait 1000 ms
 refresh
 expect frame
-expect viewport offset 108
+expect viewport offset 0
+expect block tops 64 164 250 310
 wait 100 ms
 refresh
 expect no frame

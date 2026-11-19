@@ -59,12 +59,17 @@ impl NotebookApp {
         let Some(view) = self.view.as_mut() else {
             return;
         };
-        let viewport_offset_before = view.viewport_offset();
+        let scrolled_before = view.scrolled_distance();
+        let paper_before = view.paper_above_first_note();
         let offset_in_whole_pixels =
             u64::try_from(whole_pixels_at_most(pixels_from_f64(offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
-        self.scroller = Some(KnownScroller::of_view(view, offset));
-        if view.viewport_offset() != viewport_offset_before {
+        let paper_put_right = paper_before.saturating_sub(view.paper_above_first_note());
+        self.scroller = Some(KnownScroller {
+            viewport_offset: view.viewport_offset() + paper_put_right,
+            ..KnownScroller::of_view(view, offset)
+        });
+        if view.scrolled_distance() != scrolled_before {
             self.requests.push(HostRequest::Frame);
         }
     }

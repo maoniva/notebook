@@ -176,3 +176,44 @@ fn a_note_without_blocks_is_refused() {
         "1: a note holds at least one block"
     );
 }
+
+#[test]
+fn no_drift_is_checked_only_once_two_frames_are_drawn() {
+    let text = format!("{SCENE}refresh\nexpect no drift\n");
+
+    assert_eq!(
+        failure_of("drift-one-frame", &text),
+        "6: expected no drift, but fewer than two frames have been drawn"
+    );
+}
+
+#[test]
+fn a_repeat_ends_at_the_first_refresh_that_draws_no_frame() {
+    let text = format!(
+        "{SCENE}refresh\nrepeat until no frame, scroll 1 lines down, refresh, expect viewport offset 0\n"
+    );
+
+    assert_eq!(run_script(&script_path("repeat-at-end"), &text), Ok(()));
+}
+
+#[test]
+fn a_step_that_fails_in_a_repeat_names_its_round() {
+    let text = format!(
+        "{SCENE}refresh\nrepeat until no frame, scroll 78 pixels up, refresh, expect viewport offset 4683\n"
+    );
+
+    assert_eq!(
+        failure_of("repeat-round", &text),
+        "6: in round 2, expected the viewport offset 4683, but it is 4605"
+    );
+}
+
+#[test]
+fn a_repeat_without_a_refresh_is_refused() {
+    let text = format!("{SCENE}repeat until no frame, scroll 1 lines up\n");
+
+    assert_eq!(
+        failure_of("repeat-without-refresh", &text),
+        "5: the steps to repeat need a refresh, or the repeat never ends"
+    );
+}

@@ -18,6 +18,7 @@ pub enum Step {
     MoveScroller { offset: f64, motion: ScrollerMotion },
     AppArea(Size),
     Wait(Duration),
+    RepeatUntilNoFrame(Vec<Self>),
     Pointer(PointerStep, Point),
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),
@@ -29,6 +30,7 @@ pub enum Step {
     ExpectListNumbers(Vec<u32>),
     ExpectFrameLike(String),
     ExpectScrollerMoves(Vec<ScrollerMove>),
+    ExpectNoDrift,
     ExpectCaret(BlockName, usize),
     ExpectCaretDrawn(Option<Point>),
     ExpectPointerShape(PointerShape),
@@ -105,6 +107,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::AppArea(app_area_size(values)?))
     }),
     ("wait", read_wait),
+    ("repeat until no frame", read_repeat),
     ("move pointer to", |values| {
         Ok(Step::Pointer(PointerStep::Move, point(values)?))
     }),
@@ -141,6 +144,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         ))
     }),
     ("expect scroller moves", read_scroller_moves),
+    ("expect no drift", |_| Ok(Step::ExpectNoDrift)),
     ("expect caret at", read_expect_caret),
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
@@ -271,6 +275,35 @@ fn read_wait(values: &mut Values) -> Result<Step, String> {
     let millis = values.number("a whole number of milliseconds")?;
     values.exactly("ms")?;
     Ok(Step::Wait(Duration::from_millis(millis)))
+}
+
+fn read_repeat(values: &mut Values) -> Result<Step, String> {
+    let rest = values.rest();
+    let mut parts = rest.split(|word| !word.quoted && word.text == ",");
+    if parts.next().is_none_or(|before| !before.is_empty()) {
+        return Err("expected a comma, then the steps to repeat".to_owned());
+    }
+    let mut steps = Vec::new();
+    for step_words in parts {
+        let step = read_step(step_words).unwrap_or_else(|| {
+            Err(format!(
+                "expected a step to repeat, but found \"{}\"",
+                step_words
+                    .iter()
+                    .map(|word| word.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ))
+        })?;
+        if matches!(step, Step::RepeatUntilNoFrame(_)) {
+            return Err("a repeat cannot hold another repeat".to_owned());
+        }
+        steps.push(step);
+    }
+    if !steps.contains(&Step::Refresh) {
+        return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
+    }
+    Ok(Step::RepeatUntilNoFrame(steps))
 }
 
 fn read_block_tops(values: &mut Values) -> Result<Step, String> {

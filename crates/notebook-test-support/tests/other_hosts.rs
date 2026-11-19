@@ -10,6 +10,7 @@ use host_contract::{
 };
 use host_test::TestHost;
 use notebook_app::NotebookApp;
+use notebook_model::BlockId;
 use notebook_test_support::{ScriptHost, run_script_on};
 
 const SCRIPT: &str = "library small
@@ -21,10 +22,11 @@ refresh
 expect viewport offset 4761
 ";
 
-struct WatchedHost {
-    host: TestHost<NotebookApp>,
-    steps: Rc<RefCell<Vec<String>>>,
-    finish_failure: Option<String>,
+pub struct WatchedHost {
+    pub host: TestHost<NotebookApp>,
+    pub steps: Rc<RefCell<Vec<String>>>,
+    pub loaded_at_each_frame: Rc<RefCell<Vec<Vec<BlockId>>>>,
+    pub finish_failure: Option<String>,
 }
 
 impl ScriptHost for WatchedHost {
@@ -37,7 +39,13 @@ impl ScriptHost for WatchedHost {
     }
 
     fn refresh(&mut self) -> Result<bool, String> {
-        Ok(self.host.refresh().is_some())
+        let drew = self.host.refresh().is_some();
+        if drew {
+            self.loaded_at_each_frame
+                .borrow_mut()
+                .push(self.host.app().loaded_blocks());
+        }
+        Ok(drew)
     }
 
     fn force_frame(&mut self) -> Result<(), String> {
@@ -108,6 +116,7 @@ fn run_on_watched_host(
             let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
                 host: TestHost::new(app, state),
                 steps: Rc::clone(&steps),
+                loaded_at_each_frame: Rc::default(),
                 finish_failure: finish_failure.map(str::to_owned),
             });
             Ok(host)

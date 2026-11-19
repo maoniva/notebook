@@ -1,0 +1,111 @@
+# When blocks above the viewport turn out shorter than their estimate, the difference is left as blank paper above the
+# first note, so nothing on screen moves, and it is put right only as scrolling down takes it off screen.
+#
+# The first note's second block is narrow letters, which fit about twice as many to a line as an estimate counts.
+# Blocks are read a screen ahead of the viewport, so the paper is needed only when one scroll moves more than a
+# screen while a block taller than the screen is still on it.
+
+note
+  body "The first block"
+  body "il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il"
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+note
+  body "The newest note"
+
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect viewport offset 3159
+
+# Scrolling up reads the tall block of narrow letters, and then lets go of the blocks far below it. Its top is 421
+# pixels above the viewport, and the first block of the note is not read yet: what is above the tall block is the
+# rest of the note's estimate.
+scroll 800 pixels up
+refresh
+expect no drift
+scroll 400 pixels up
+refresh
+expect no drift
+scroll 400 pixels up
+refresh
+expect no drift
+expect viewport offset 1056
+expect block tops 635
+
+# One scroll of 700 pixels brings the tall block's top 279 pixels below the top of the viewport. The first block is
+# read, and the two take far less room than their estimate: 34 pixels below the top margin of 64. Keeping the tall
+# block where it is on screen leaves 181 pixels of blank paper above the first note.
+scroll 700 pixels up
+refresh
+expect no drift
+expect viewport offset 0
+expect block tops 245 279
+
+# Nothing is above the paper, so scrolling up moves nothing and asks for no frame.
+scroll 1 lines up
+refresh
+expect no frame
+
+# Scrolling down takes the paper off screen as it goes, so the viewport offset stays at 0 until the paper is gone.
+scroll 100 pixels down
+refresh
+expect no drift
+expect viewport offset 0
+expect block tops 145 179
+# A flick down starts momentum, which goes on putting the paper right as it carries the viewport down.
+fingers down
+wait 10 ms
+fingers move 10 pixels down
+wait 10 ms
+fingers move 10 pixels down
+wait 5 ms
+fingers up
+refresh
+expect no drift
+expect viewport offset 0
+expect block tops 125 159
+wait 50 ms
+refresh
+expect no drift
+expect viewport offset 0
+expect block tops 78 112
+wait 1000 ms
+refresh
+expect no drift
+expect viewport offset 377
+expect block tops 98
+
+# Back at the start, the first note sits below its top margin, with no paper above it.
+repeat until no frame, scroll 100 pixels up, refresh, expect no drift
+expect viewport offset 0
+expect block tops 64 98
