@@ -587,6 +587,12 @@ dependencies = [
  "drawing-cpu",
  "geometry",
  "host-contract",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
  "softbuffer",
  "winit",
 ]
@@ -1046,6 +1052,12 @@ dependencies = [
 [[package]]
 name = "notebook-ios"
 version = "0.0.0"
+dependencies = [
+ "host",
+ "notebook-app",
+ "notebook-model",
+ "notebook-store-sqlite",
+]
 
 [[package]]
 name = "notebook-library"
@@ -1239,6 +1251,7 @@ dependencies = [
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
+ "objc2-quartz-core",
 ]
 
 [[package]]

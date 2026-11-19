@@ -1,0 +1,264 @@
+use std::time::Duration;
+
+use geometry::{Insets, Scale, Size};
+use host::ios::{IOS_ABILITIES, ScrollerChange, ScrollerHost, ViewSize};
+use host_contract::{
+    AppArea, Appearance, HostEventKind, HostRequest, HostState, HostTime, Lifecycle, Preferences,
+    RequestId, ScrollReason, ScrollerMotion, ServiceFailure, ServiceRequest, ServiceResult,
+};
+
+use crate::recording_app::RecordingApp;
+
+const AT_START: HostTime = HostTime(Duration::ZERO);
+const LATER: HostTime = HostTime(Duration::from_millis(16));
+
+const PHONE: ViewSize = ViewSize {
+    width: 375.0,
+    height: 812.0,
+    scale: 3.0,
+    safe_area: Insets {
+        top: 50.0,
+        right: 0.0,
+        bottom: 34.0,
+        left: 0.0,
+    },
+};
+
+fn asking(
+    requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
+) -> ScrollerHost<RecordingApp> {
+    ScrollerHost::new(
+        RecordingApp::responding(requests),
+        PHONE,
+        Appearance::Light,
+        AT_START,
+    )
+}
+
+const fn set_scroller(extent: f64, offset: f64, reason: ScrollReason) -> HostRequest {
+    HostRequest::SetScroller {
+        extent,
+        offset,
+        reason,
+    }
+}
+
+#[test]
+fn starts_the_app_with_the_ios_state_for_the_view() {
+    let host = asking(|_| Vec::new());
+
+    assert_eq!(
+        host.app().event_kinds(),
+        [HostEventKind::Started(HostState {
+            area: AppArea {
+                size: Size::new(375.0, 812.0),
+                scale: Scale(3.0),
+                covered: Insets {
+                    top: 50.0,
+                    right: 0.0,
+                    bottom: 34.0,
+                    left: 0.0,
+                },
+                keyboard: None,
+            },
+            abilities: IOS_ABILITIES,
+            preferences: Preferences {
+                appearance: Appearance::Light,
+                double_click_interval: Duration::from_millis(500),
+                caret_blink_interval: Some(Duration::from_millis(500)),
+                reduce_motion: false,
+            },
+        })]
+    );
+}
+
+#[test]
+fn a_frame_is_drawn_into_the_view_s_device_pixels() {
+    let mut host = ScrollerHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::Frame],
+            _ => Vec::new(),
+        }),
+        ViewSize {
+            width: 20.0,
+            height: 15.0,
+            scale: 2.0,
+            safe_area: Insets::ZERO,
+        },
+        Appearance::Light,
+        AT_START,
+    );
+    assert!(host.wants_frame());
+
+    let frame = host.frame(LATER);
+    let image = host.render(&frame);
+
+    assert!(!host.wants_frame());
+    assert_eq!((image.width(), image.height()), (40, 30));
+    let pixel = |x: usize, y: usize| {
+        let start = (y * 40 + x) * 4;
+        image.premultiplied_rgba()[start..start + 4].to_vec()
+    };
+    assert_eq!(pixel(19, 19), [200, 40, 40, 255]);
+    assert_eq!(pixel(20, 20), [255, 255, 255, 255]);
+}
+
+#[test]
+fn a_move_of_the_scroller_is_sent_once_with_its_motion() {
+    let mut host = asking(|_| Vec::new());
+
+    host.move_scroller(120.0, ScrollerMotion::Dragging, LATER);
+    host.move_scroller(120.0, ScrollerMotion::Dragging, LATER);
+    host.move_scroller(300.0, ScrollerMotion::Decelerating, LATER);
+    host.move_scroller(300.0, ScrollerMotion::Settled, LATER);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::ScrollerMoved {
+                offset: 120.0,
+                motion: ScrollerMotion::Dragging
+            },
+            HostEventKind::ScrollerMoved {
+                offset: 300.0,
+                motion: ScrollerMotion::Decelerating
+            },
+            HostEventKind::ScrollerMoved {
+                offset: 300.0,
+                motion: ScrollerMotion::Settled
+            },
+        ]
+    );
+}
+
+#[test]
+fn the_scroller_at_its_start_before_any_move_is_not_reported() {
+    let mut host = asking(|_| Vec::new());
+
+    host.move_scroller(0.0, ScrollerMotion::Settled, LATER);
+
+    assert_eq!(host.app().event_kinds().len(), 1);
+}
+
+#[test]
+fn a_move_the_app_asked_for_is_handed_over_and_not_reported_back() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::ScrollerMoved { offset, .. } if *offset < 1000.0 => {
+            vec![set_scroller(9000.0, 4000.0, ScrollReason::KeepAnchor)]
+        }
+        _ => Vec::new(),
+    });
+
+    host.move_scroller(500.0, ScrollerMotion::Decelerating, LATER);
+    let change = host.take_scroller_change();
+    host.move_scroller(4000.0, ScrollerMotion::Decelerating, LATER);
+
+    assert_eq!(
+        change,
+        Some(ScrollerChange {
+            extent: 9000.0,
+            offset: 4000.0,
+            reason: ScrollReason::KeepAnchor,
+        })
+    );
+    assert_eq!(host.take_scroller_change(), None);
+    assert_eq!(host.app().event_kinds().len(), 2);
+}
+
+#[test]
+fn a_jump_stays_a_jump_when_a_later_move_keeps_the_anchor() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![
+            set_scroller(9000.0, 8000.0, ScrollReason::Jump),
+            set_scroller(8800.0, 7900.0, ScrollReason::KeepAnchor),
+        ],
+        _ => Vec::new(),
+    });
+
+    assert!(host.wants_layout());
+    assert_eq!(
+        host.take_scroller_change(),
+        Some(ScrollerChange {
+            extent: 8800.0,
+            offset: 7900.0,
+            reason: ScrollReason::Jump,
+        })
+    );
+    assert!(!host.wants_layout());
+}
+
+#[test]
+fn a_reveal_is_handed_over_as_a_jump() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![set_scroller(9000.0, 6000.0, ScrollReason::Reveal)],
+        _ => Vec::new(),
+    });
+
+    assert_eq!(
+        host.take_scroller_change(),
+        Some(ScrollerChange {
+            extent: 9000.0,
+            offset: 6000.0,
+            reason: ScrollReason::Jump,
+        })
+    );
+}
+
+#[test]
+fn a_new_size_or_appearance_is_sent_as_a_new_state() {
+    let mut host = asking(|_| Vec::new());
+    let turned = ViewSize {
+        width: 812.0,
+        height: 375.0,
+        ..PHONE
+    };
+
+    host.resize(PHONE, LATER);
+    host.resize(turned, LATER);
+    host.set_appearance(Appearance::Dark, LATER);
+
+    let kinds = host.app().event_kinds();
+    assert_eq!(kinds.len(), 3);
+    assert_eq!(host.state().area.size, Size::new(812.0, 375.0));
+    assert_eq!(host.state().preferences.appearance, Appearance::Dark);
+    assert_eq!(kinds[2], HostEventKind::StateChanged(host.state()));
+}
+
+#[test]
+fn leaving_the_screen_and_coming_back_are_sent() {
+    let mut host = asking(|_| Vec::new());
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::Lifecycle(Lifecycle::Background),
+            HostEventKind::Lifecycle(Lifecycle::Foreground),
+        ]
+    );
+}
+
+#[test]
+fn every_service_request_is_answered_unavailable_when_the_layout_pass_ends() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::Service {
+            id: RequestId(7),
+            service: ServiceRequest::ReadClipboard,
+        }],
+        _ => Vec::new(),
+    });
+    assert!(host.wants_layout());
+
+    host.end_layout_pass(LATER);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::ServiceReply {
+            id: RequestId(7),
+            result: ServiceResult::Failed(ServiceFailure::Unavailable),
+        }]
+    );
+    assert!(!host.wants_layout());
+}

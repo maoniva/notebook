@@ -54,6 +54,11 @@ impl FrameLog {
         );
     }
 
+    #[cfg(target_os = "ios")]
+    pub fn happening(&self, happening: &str, details: &str) {
+        eprintln!("{happening}: {} {details}", self.times_of(Instant::now()));
+    }
+
     fn write_moment(&self, moment: &str, at: Instant) {
         eprintln!("{moment}: {}", self.times_of(at));
     }

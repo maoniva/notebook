@@ -60,6 +60,46 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
     );
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn starts_the_app_with_the_macos_desktop_state_for_the_surface() {
+    let host = WindowHost::new(
+        asking_a_frame_at_start(),
+        SurfaceSize {
+            width: 2400,
+            height: 1800,
+            scale_factor: 2.0,
+        },
+        AT_START,
+    );
+
+    assert_eq!(
+        host.app().event_kinds(),
+        [HostEventKind::Started(HostState {
+            area: AppArea {
+                size: Size::new(1200.0, 900.0),
+                scale: Scale(2.0),
+                covered: Insets::ZERO,
+                keyboard: None,
+            },
+            abilities: HostAbilities {
+                primary_pointer: PointerKind::Mouse,
+                draws_caret: false,
+                draws_selection: false,
+                handles_selection_gestures: false,
+                scrolling: Scrolling::HostMomentum,
+                key_conventions: KeyConventions::CommandKey,
+            },
+            preferences: Preferences {
+                appearance: Appearance::Light,
+                double_click_interval: Duration::from_millis(500),
+                caret_blink_interval: Some(Duration::from_millis(500)),
+                reduce_motion: false,
+            },
+        })]
+    );
+}
+
 fn pixel(image: &drawing_cpu::Image, x: usize, y: usize) -> [u8; 4] {
     let start = (y * usize::from(image.width()) + x) * 4;
     image.premultiplied_rgba()[start..start + 4]

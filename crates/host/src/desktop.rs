@@ -1,5 +1,4 @@
 mod event_loop;
-mod frame_log;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -12,11 +11,11 @@ use std::time::Instant;
 
 use geometry::Size;
 
+#[cfg(target_os = "macos")]
+pub use crate::apple::data_folder;
 pub use event_loop::run;
 #[cfg(target_os = "linux")]
 pub use linux::data_folder;
-#[cfg(target_os = "macos")]
-pub use macos::data_folder;
 pub use window_host::{SurfaceSize, WheelDelta, WindowHost};
 
 #[cfg(target_os = "linux")]

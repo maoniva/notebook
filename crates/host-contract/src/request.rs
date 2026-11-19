@@ -50,7 +50,9 @@ pub enum PointerShape {
 /// Why the app moves the scroller, which says how the host applies the move.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScrollReason {
-    /// Heights above the viewport changed. Applied at once, without stopping a drag or momentum in progress.
+    /// The extent or the offset changed while the viewport anchor stayed where it was, as when heights above or
+    /// below the viewport changed or the app area changed size. Applied at once, without stopping a drag or
+    /// momentum in progress.
     KeepAnchor,
     /// The caret or a selection must come into view. Animated, in the platform's own way.
     Reveal,

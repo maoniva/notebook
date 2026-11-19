@@ -8,6 +8,7 @@ use host_contract::{
 
 use super::pixels::device_pixels;
 use super::platform;
+use crate::fallback_preferences::fallback_preferences;
 
 const RENDERER_WORKER_THREADS: u16 = 4;
 
@@ -68,7 +69,7 @@ impl<A: App> WindowHost<A> {
         let state = HostState {
             area: app_area(surface),
             abilities: platform::ABILITIES,
-            preferences: platform::preferences(Appearance::Light),
+            preferences: fallback_preferences(Appearance::Light),
         };
         let mut host = Self {
             app,
@@ -163,7 +164,7 @@ impl<A: App> WindowHost<A> {
         if appearance == self.state.preferences.appearance {
             return;
         }
-        self.state.preferences = platform::preferences(appearance);
+        self.state.preferences = fallback_preferences(appearance);
         self.deliver(now, HostEventKind::StateChanged(self.state));
     }
 

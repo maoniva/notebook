@@ -1,9 +1,8 @@
-use std::path::PathBuf;
-use std::time::Duration;
+use winit::error::EventLoopError;
+use winit::event_loop::EventLoop;
+use winit::platform::macos::EventLoopBuilderExtMacOS;
 
-use host_contract::{
-    Appearance, HostAbilities, KeyConventions, PointerKind, Preferences, Scrolling,
-};
+use host_contract::{HostAbilities, KeyConventions, PointerKind, Scrolling};
 
 pub const ABILITIES: HostAbilities = HostAbilities {
     primary_pointer: PointerKind::Mouse,
@@ -14,27 +13,12 @@ pub const ABILITIES: HostAbilities = HostAbilities {
     key_conventions: KeyConventions::CommandKey,
 };
 
-pub const fn preferences(appearance: Appearance) -> Preferences {
-    Preferences {
-        appearance,
-        double_click_interval: Duration::from_millis(500),
-        caret_blink_interval: Some(Duration::from_millis(500)),
-        reduce_motion: false,
-    }
-}
-
-/// The data folder of the app named `identifier`, such as `com.example.app`: the folder of that name under
-/// `~/Library/Application Support`.
-///
-/// Gives `None` when `HOME` is not an absolute path. Nothing is read or made on disk.
-#[must_use]
-pub fn data_folder(identifier: &str) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())?;
-    Some(
-        home.join("Library")
-            .join("Application Support")
-            .join(identifier),
-    )
+/// The event loop, which leaves the app in the background when it is launched while another app is active, as
+/// macOS asks of apps since activation became cooperative, so that launching it from a script or an agent never
+/// takes the keyboard's focus. Whether the system activates it when it is launched from the Finder or the Dock
+/// has not been checked.
+pub fn event_loop() -> Result<EventLoop, EventLoopError> {
+    EventLoop::builder()
+        .with_activate_ignoring_other_apps(false)
+        .build()
 }
