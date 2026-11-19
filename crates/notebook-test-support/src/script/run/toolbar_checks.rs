@@ -1,0 +1,103 @@
+use geometry::Rect;
+
+use super::ScriptRun;
+use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
+
+impl ScriptRun {
+    pub(super) fn take_toolbar_step(&mut self, step: &ToolbarStep) -> Result<(), String> {
+        let outcome = match *step {
+            ToolbarStep::Covered(covered) => {
+                let keyboard = self.host.state().area.keyboard;
+                self.host.cover_app_area(covered, keyboard)?
+            }
+            ToolbarStep::Keyboard(height) => {
+                let state = self.host.state();
+                let size = state.area.size;
+                let keyboard = height.map(|height| {
+                    Rect::new(
+                        geometry::Point::new(0.0, size.height - height),
+                        geometry::Size::new(size.width, height),
+                    )
+                });
+                self.host.cover_app_area(state.area.covered, keyboard)?
+            }
+            ToolbarStep::PlatformSelects(selection) => self.host.select_by_platform(selection)?,
+            ToolbarStep::ExpectToolbar(expected) => return self.check_toolbar(expected),
+            ToolbarStep::ExpectControls(ref expected) => {
+                return self.check_toolbar_controls(expected);
+            }
+        };
+        self.last_outcome = Some(outcome);
+        Ok(())
+    }
+
+    fn check_toolbar(&self, expected: Option<Rect>) -> Result<(), String> {
+        let said = |rect: Option<Rect>| {
+            rect.map_or_else(
+                || "no toolbar".to_owned(),
+                |rect| {
+                    format!(
+                        "the toolbar at {} {} {} by {}",
+                        rect.origin.x, rect.origin.y, rect.size.width, rect.size.height
+                    )
+                },
+            )
+        };
+        if !self.host.has_drawn_frame() {
+            return Err(format!(
+                "expected {}, but no frame has been drawn",
+                said(expected)
+            ));
+        }
+        let drawn = self.host.app().drawn_toolbar().map(|(rect, _)| rect);
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected {}, but the last frame drew {}",
+            said(expected),
+            said(drawn)
+        ))
+    }
+
+    fn check_toolbar_controls(&self, expected: &[ExpectedControl]) -> Result<(), String> {
+        let said = |controls: &[ExpectedControl]| {
+            controls
+                .iter()
+                .map(|control| {
+                    let state = if control.on {
+                        " on"
+                    } else if control.enabled {
+                        ""
+                    } else {
+                        " disabled"
+                    };
+                    format!("{}{state}", control.action_name)
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let Some((_, controls)) = self.host.app().drawn_toolbar() else {
+            return Err(format!(
+                "expected the toolbar controls {}, but the last frame drew no toolbar",
+                said(expected)
+            ));
+        };
+        let drawn: Vec<ExpectedControl> = controls
+            .iter()
+            .map(|control| ExpectedControl {
+                action_name: control.action_name.to_owned(),
+                on: control.on,
+                enabled: control.enabled,
+            })
+            .collect();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the toolbar controls {}, but the last frame drew {}",
+            said(expected),
+            said(&drawn)
+        ))
+    }
+}

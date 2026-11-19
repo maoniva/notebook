@@ -4,7 +4,7 @@ use geometry::{Insets, Scale, Size};
 use host::apple::{ScrollerHost, StartingState, ViewSize};
 use host::macos::{MACOS_ABILITIES, ScrollEventPhase, ScrollerMotionTracker, covered_by_title_bar};
 use host_contract::{
-    AppArea, Appearance, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
+    AppArea, Appearance, Haptics, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
     KeyConventions, Lifecycle, PointerKind, Preferences, ScrollerMotion, Scrolling,
 };
 
@@ -78,6 +78,7 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 handles_selection_gestures: false,
                 scrolling: Scrolling::HostScroller,
                 key_conventions: KeyConventions::CommandKey,
+                haptics: Haptics::NotPlayed,
             },
             preferences: PREFERENCES,
         })]

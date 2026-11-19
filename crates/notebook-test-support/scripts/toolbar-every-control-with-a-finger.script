@@ -1,0 +1,35 @@
+# With a finger the toolbar adds undo and redo, which a phone has no keys for, after outdent and indent. Each is
+# enabled only while there is a step for it, and runs Undo or Redo as their keys do.
+#
+# The app area is 390 wide, so the toolbar takes two rows, as in `toolbar-avoids-keyboard`; below the selection of
+# "Lunch", on a line from 336 to 362, its top is 362 + 24 + 8 = 394.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+refresh
+expect toolbar at 12 394 316 by 76
+expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo disabled, redo disabled
+
+click control for bold
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
+refresh
+expect toolbar controls bold on, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo, redo disabled
+
+click control for undo
+expect note 1 blocks body "Lunch with Sam on March 14 at noon."
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+refresh
+expect toolbar at 12 394 316 by 76
+expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo disabled, redo
+
+click control for redo
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
+refresh
+expect toolbar controls bold on, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo, redo disabled
+refresh

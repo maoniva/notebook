@@ -53,7 +53,7 @@ impl NotebookApp {
         EventOutcome::Handled
     }
 
-    fn blocks_touched_by(&self, selection: Selection) -> Vec<NoteBlock> {
+    pub(super) fn blocks_touched_by(&self, selection: Selection) -> Vec<NoteBlock> {
         let loaded = self.library.loaded_blocks();
         let place = |block: BlockId| {
             loaded

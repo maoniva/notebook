@@ -1,0 +1,57 @@
+# Pulling back inside the distance before letting go disarms the pull: a haptic plays as it arms and another as it
+# disarms, and letting go then makes no note. Pulling past the distance again arms it again. A host that plays no
+# haptics gets no request.
+#
+# The scroller's end is at 801, as in `pull-past-end-makes-note`.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios, ios without haptics
+app area 400 by 800
+launched at 2026-11-19 09:00:00
+
+refresh
+expect scroller moves 801 of 1601 for jump
+
+wait 100 ms
+move scroller by 150 dragging
+refresh
+expect frame
+expect bounce 150
+expect haptics armed at 100 ms
+
+wait 100 ms
+move scroller by -11 dragging
+refresh
+expect frame
+expect bounce 139
+expect haptics disarmed at 200 ms
+expect frame like pull-back-disarmed
+
+wait 100 ms
+move scroller by 11 dragging
+wait 100 ms
+move scroller by -50 dragging
+refresh
+expect frame
+expect bounce 100
+expect haptics armed at 300 ms, disarmed at 400 ms
+
+wait 100 ms
+move scroller by -40 decelerating
+expect handled
+expect note count 2
+expect haptics none
+refresh
+expect frame
+expect scroller moves none
+expect no control for new note
+
+move scroller to 801 settled
+refresh
+expect frame
+expect bounce 0
+expect note count 2
+expect haptics none

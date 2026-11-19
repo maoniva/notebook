@@ -391,6 +391,10 @@ HostEventKind::ScrollerMoved { offset: f64, motion: ScrollerMotion }   // Draggi
 
 - With `AppMomentum` the app owns the offset outright, and no scroller request is sent. The same
   three reasons still apply inside the app, so a test can tell every move the app made apart.
+- **Pulling past the end.** The host reports `Dragging` while the person's finger moves the scroller and another
+  motion from the moment it lifts, so the offsets reported past the extent while `Dragging` are how far the person
+  pulls the notebook past its end, and the first move in another motion is letting go. The app makes a new note
+  from that pull, so the host needs nothing more for it than these moves.
 - **One scroller per host.** A second scrolled region in a host that owns its scroller is a row in
   `docs/not-yet.md`.
 
@@ -556,25 +560,52 @@ HostEventKind::ServiceReply { id: RequestId, result: ServiceResult }
 - `ServiceResult::Failed(ServiceFailure)` is the reply when the platform refused (`Refused`) or has no such service
   (`Unavailable`).
 
-Phase 1 needs one service, the clipboard:
+Phase 1 needs two services, the clipboard and haptics:
 
 | `ServiceRequest` | Reply | Notes |
 |---|---|---|
 | `WriteClipboard(ClipboardContent)` | `ClipboardWritten` | What cut and copy carry |
-| `ReadClipboard` | `ClipboardRead(ClipboardContent)` | What paste reads |
+| `ReadClipboard { formats: Vec<String> }` | `ClipboardRead(ClipboardContent)` | What paste reads |
+| `PlayHaptic(Haptic)` | `HapticPlayed` | Sent only to a host whose `haptics` is `Played` (below). The app waits for nothing in the reply. |
 
 ```
-ClipboardContent { plain_text: Option<String>, app_data: Option<AppData> }
-AppData          { format: String, bytes: Vec<u8> }
+ClipboardContent        { representations: Vec<ClipboardRepresentation> }
+ClipboardRepresentation { format: String, bytes: Vec<u8> }
+PLAIN_TEXT_FORMAT       = "text/plain;charset=utf-8"
 ```
 
-`app_data` carries the app's own format, which for Notebook is a fragment, named
-`com.avinoam.notebook-rust.fragment`; the contract does not look inside. Plain text is always written beside it,
-so other apps can paste. Reading HTML and other apps' formatting is already a row ("Formatting kept when pasting from
-other apps").
+What is copied travels as **named representations**: the same content in several formats, each named by a MIME
+type or by the app's own name, so a reader takes the richest one it understands. A write carries every
+representation the app offers; a read names the formats the app can use, most wanted first, and its reply holds those
+the clipboard has, in that order, and no others. A clipboard holding none of them answers with no representations.
 
-Spell checking, which `docs/not-yet.md` already lists, will be a service of the same shape. So will opening a link,
-haptics and the primary selection on Linux, each a row.
+- **Plain text** is `PLAIN_TEXT_FORMAT`, in UTF-8. The app always writes it, so other apps can paste. Each host turns
+  it into its platform's plain text: `UTF8_STRING` and `text/plain;charset=utf-8` on X11, `public.utf8-plain-text`
+  on Apple platforms.
+- **The app's own format** for Notebook is a fragment, named `com.avinoam.notebook-rust.fragment`. The contract does
+  not look inside it, and a host carries it under its own name where the platform allows any name.
+- **Rich text** with other apps, which is wanted and not built, is one more representation, such as `text/html`: the
+  app writes and asks for it, and a host maps the name to its platform's rich text type. Neither the request nor the
+  reply changes shape for it, and a host passes on a name it does not know as it passes the app's own.
+
+### Haptics
+
+A haptic is named for what the person's gesture did, not for how a platform plays it, so each host chooses the feel
+its platform gives that moment:
+
+| `Haptic` | When | iOS | Android |
+|---|---|---|---|
+| `Armed` | A gesture went past the distance from which letting go acts, such as the pull past the end that makes a note | `UIImpactFeedbackGenerator`, medium | `GESTURE_THRESHOLD_ACTIVATE` |
+| `Disarmed` | The gesture came back inside that distance, so letting go will do nothing | `UIImpactFeedbackGenerator`, light | `GESTURE_THRESHOLD_DEACTIVATE` |
+
+- **Only a host that says it can play them gets one.** `HostAbilities::haptics` is `Played` on such a host, and
+  the app sends any other host no `PlayHaptic`, so no host answers `Unavailable` many times a second.
+- A haptic is played at once or not at all: the host answers `HapticPlayed` once it has asked the platform, and a
+  haptic that comes too late to match the gesture is no use, so the app never tries one again.
+- A simulator plays none. How a haptic feels is checked on a device.
+
+Spell checking, which `docs/not-yet.md` already lists, will be a service of the same shape. So will opening a link
+and the primary selection on Linux, each a row.
 
 ### Requests that are not services
 
@@ -611,12 +642,15 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `draws_selection: bool` | | `false` | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles |
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
+| `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
 - The values in the iOS column are what the prototype did, and what the iOS skeleton reports. They may still change
   (below).
+- `haptics` is `Played` in the iOS column, and the test host's iOS state reports it, but the iOS host
+  reports `NotPlayed` until it plays them (ticket #55).
 
 ## What the iOS experiment could change
 
@@ -808,6 +842,7 @@ pub struct HostAbilities {
     pub handles_selection_gestures: bool,
     pub scrolling: Scrolling,                   // AppMomentum, HostScroller
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
+    pub haptics: Haptics,                       // Played, NotPlayed
 }
 pub struct Preferences {
     pub appearance: Appearance,                 // Light, Dark

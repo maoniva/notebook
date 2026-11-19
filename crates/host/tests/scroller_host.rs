@@ -272,7 +272,9 @@ fn every_service_request_is_answered_unavailable_when_the_layout_pass_ends() {
     let mut host = asking(|kind| match kind {
         HostEventKind::Started(_) => vec![HostRequest::Service {
             id: RequestId(7),
-            service: ServiceRequest::ReadClipboard,
+            service: ServiceRequest::ReadClipboard {
+                formats: Vec::new(),
+            },
         }],
         _ => Vec::new(),
     });

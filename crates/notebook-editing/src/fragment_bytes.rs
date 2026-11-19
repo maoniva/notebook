@@ -196,15 +196,3 @@ impl<'a> Reader<'a> {
         })
     }
 }
-
-/// The plain text written beside a fragment for other apps: the text of each of its blocks, with a line break
-/// between each two.
-#[must_use]
-pub fn fragment_plain_text(fragment: &Fragment) -> String {
-    fragment
-        .blocks()
-        .iter()
-        .map(FragmentBlock::text)
-        .collect::<Vec<_>>()
-        .join("\n")
-}

@@ -25,7 +25,7 @@ expect handled
 expect note 1 blocks large heading "Gro ones", body "Bread"
 expect caret at note 1 block 1 offset 3
 clipboard answers
-expect clipboard plain text "ceries\nEggs\nBrown"
+expect clipboard plain text "ceries\n- Eggs\n\t- Brown"
 
 press keys for move down
 press keys for move to line end

@@ -1,0 +1,89 @@
+use geometry::{Insets, Point, Rect, Size};
+use host_contract::{InputOffset, InputSelection};
+
+use crate::script::steps::{ReadStep, Step};
+use crate::script::window_steps::app_area_size;
+use crate::script::words::Values;
+
+/// A step about the toolbar and the parts of the app area it keeps clear of.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ToolbarStep {
+    Covered(Insets),
+    Keyboard(Option<f32>),
+    PlatformSelects(InputSelection),
+    ExpectToolbar(Option<Rect>),
+    ExpectControls(Vec<ExpectedControl>),
+}
+
+/// A toolbar control as a script expects it: the name of its action, and whether it is on and enabled.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExpectedControl {
+    pub action_name: String,
+    pub on: bool,
+    pub enabled: bool,
+}
+
+pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
+    ("covered insets", |values| {
+        let mut inset = || values.number("a distance in pixels");
+        let (top, right, bottom, left) = (inset()?, inset()?, inset()?, inset()?);
+        Ok(Step::Toolbar(ToolbarStep::Covered(Insets::new(
+            top, right, bottom, left,
+        ))))
+    }),
+    ("keyboard shows", |values| {
+        let height = values.number("a height in pixels")?;
+        values.exactly("pixels")?;
+        values.exactly("tall")?;
+        Ok(Step::Toolbar(ToolbarStep::Keyboard(Some(height))))
+    }),
+    ("keyboard hides", |_| {
+        Ok(Step::Toolbar(ToolbarStep::Keyboard(None)))
+    }),
+    ("platform selects", |values| {
+        let anchor = InputOffset(values.number("an offset in bytes of the input text")?);
+        values.exactly("to")?;
+        let head = InputOffset(values.number("an offset in bytes of the input text")?);
+        Ok(Step::Toolbar(ToolbarStep::PlatformSelects(
+            InputSelection { anchor, head },
+        )))
+    }),
+    ("expect toolbar at", |values| {
+        let x = values.number("an x in pixels")?;
+        let y = values.number("a y in pixels")?;
+        let size: Size = app_area_size(values)?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectToolbar(Some(Rect::new(
+            Point::new(x, y),
+            size,
+        )))))
+    }),
+    ("expect no toolbar", |_| {
+        Ok(Step::Toolbar(ToolbarStep::ExpectToolbar(None)))
+    }),
+    ("expect toolbar controls", read_expect_controls),
+];
+
+fn read_expect_controls(values: &mut Values) -> Result<Step, String> {
+    let mut controls = Vec::new();
+    for control_words in values.rest().split(|word| !word.quoted && word.text == ",") {
+        let mut words: Vec<&str> = control_words
+            .iter()
+            .map(|word| word.text.as_str())
+            .collect();
+        let state = words.last().copied();
+        let on = state == Some("on");
+        let enabled = state != Some("disabled");
+        if on || !enabled {
+            words.pop();
+        }
+        if words.is_empty() {
+            return Err("expected the name of a control's action".to_owned());
+        }
+        controls.push(ExpectedControl {
+            action_name: words.join(" "),
+            on,
+            enabled,
+        });
+    }
+    Ok(Step::Toolbar(ToolbarStep::ExpectControls(controls)))
+}
