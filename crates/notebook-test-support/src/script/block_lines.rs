@@ -1,5 +1,6 @@
 use notebook_model::{Indent, Kind};
 
+use crate::script::steps::Step;
 use crate::script::words::{Values, Word, match_phrase};
 
 /// The words for each kind, which start a block line.
@@ -67,4 +68,43 @@ fn indent_and_text(kind: Kind, values: &mut Values) -> Result<BlockLine, String>
         indent,
         text: text.text.clone(),
     })
+}
+
+pub fn quoted(values: &mut Values) -> Result<String, String> {
+    let text = values.word("text in quotes")?;
+    if text.quoted {
+        Ok(text.text.clone())
+    } else {
+        Err(format!(
+            "expected text in quotes, but found \"{}\"",
+            text.text
+        ))
+    }
+}
+
+pub fn read_expect_note(values: &mut Values) -> Result<Step, String> {
+    let note = values.number("a note's number, from 1")?;
+    if values.next_is("blocks") {
+        values.exactly("blocks")?;
+        let mut blocks = Vec::new();
+        for line_words in values.rest().split(|word| !word.quoted && word.text == ",") {
+            let block = read_block_line(line_words).unwrap_or_else(|| {
+                Err(
+                    "expected a block line: a kind, an indent if any, and text in quotes"
+                        .to_owned(),
+                )
+            })?;
+            blocks.push(block);
+        }
+        return Ok(Step::ExpectNoteBlocks { note, blocks });
+    }
+    values.exactly("block")?;
+    values.exactly("ids")?;
+    let mut ids = Vec::new();
+    for id_words in values.rest().split(|word| !word.quoted && word.text == ",") {
+        let mut id_values = Values::new(id_words);
+        ids.push(quoted(&mut id_values)?);
+        id_values.end()?;
+    }
+    Ok(Step::ExpectNoteBlockIds { note, ids })
 }
