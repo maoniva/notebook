@@ -13,7 +13,6 @@ use notebook_store::{Save, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::{make_library_file, write_library_file};
-use crate::script::drawn_frames::DrawnFrames;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
@@ -22,6 +21,7 @@ use crate::script::steps::{POINTER_SHAPES, SavedAnchor, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
+use crate::script::{drawn_frames::DrawnFrames, haptic_steps::ScriptHaptics};
 
 mod block_checks;
 mod control_checks;
@@ -54,7 +54,7 @@ pub struct ScriptRun {
     launched_at: Time,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
-    haptics: crate::script::haptic_steps::ScriptHaptics,
+    haptics: ScriptHaptics,
 }
 
 impl ScriptRun {
@@ -102,7 +102,7 @@ impl ScriptRun {
             launched_at: scene.launched_at,
             pointer_shape: None,
             storage,
-            haptics: Default::default(),
+            haptics: ScriptHaptics::default(),
         };
         run.take_requests();
         Ok(Some(run))
