@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-use notebook_model::{BlockId, Formats, Kind, NoteBlock, Selection, TextOffset, TextPosition};
+use notebook_model::{BlockId, Formats, Kind, NoteBlock, NoteId, Selection, TextOffset, TextPosition};
 
 /// One change to a notebook's content, stated as data.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,6 +15,25 @@ pub enum Edit {
         start: TextOffset,
         /// Where the replaced text ends.
         end: TextOffset,
+        /// The text put in its place.
+        text: String,
+        /// The formats the text put in takes.
+        formats: Formats,
+    },
+    /// Replaces the text from `start` to `end`, which may lie in different blocks and notes, with `text`, which takes
+    /// exactly `formats`, and puts the caret after it. The text holds no line break.
+    ///
+    /// Within one note, the start's block keeps its id, kind and indent, and holds the text before `start`, then
+    /// `text`, then the text after `end`; the blocks after it up to and including the end's block go. Two notes are
+    /// never joined: the start's note keeps the text before `start` and then `text`, the end's note keeps the text
+    /// after `end` in the end's block, and every note between goes. A note at either end that the range covers whole
+    /// goes as well, except the one that takes the caret: the start's note, unless it is covered whole and the end's
+    /// note is not, when `text` goes before the text after `end` instead.
+    ReplaceAcross {
+        /// Where the replaced text starts.
+        start: TextPosition,
+        /// Where the replaced text ends, at or after `start` in notebook order.
+        end: TextPosition,
         /// The text put in its place.
         text: String,
         /// The formats the text put in takes.
@@ -64,13 +83,35 @@ pub struct LoadedRun<'a> {
 /// The change an edit produces: blocks to put, blocks to remove and the selection afterwards.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Patch {
+    /// Notes to bring back, in notebook order, each with no block until `put` puts its blocks.
+    pub put_notes: Vec<PutNote>,
     /// Blocks to put, whole, in notebook order: each replaces the block of the same id, or is added to its note at
     /// its order key.
     pub put: Vec<NoteBlock>,
     /// Blocks to remove.
     pub remove: Vec<BlockId>,
+    /// Notes to remove, once `remove` has removed every block of them.
+    pub remove_notes: Vec<NoteId>,
     /// The selection once the patch is applied.
     pub selection: Selection,
+}
+
+/// A note a patch brings back, and where it goes among the notes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PutNote {
+    /// The note, as it was before the patch that removed it.
+    pub note: NoteId,
+    /// Where it goes.
+    pub place: NotePlace,
+}
+
+/// Where a note goes among the notes of a notebook: next to a note that is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotePlace {
+    /// Just after the note.
+    After(NoteId),
+    /// Just before the note.
+    Before(NoteId),
 }
 
 /// An edit planned: the patch that makes it, and the inverse patch, which restores the blocks exactly and puts back
