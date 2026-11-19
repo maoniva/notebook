@@ -126,10 +126,14 @@ pub struct RequestId(pub u64);
 /// A host service the app asks for.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ServiceRequest {
-    /// Put this on the clipboard. Answered with [`ServiceResult::ClipboardWritten`].
+    /// Put every representation of this on the clipboard. Answered with [`ServiceResult::ClipboardWritten`].
     WriteClipboard(ClipboardContent),
     /// Read the clipboard. Answered with [`ServiceResult::ClipboardRead`].
-    ReadClipboard,
+    ReadClipboard {
+        /// The formats the app can use, most wanted first. The reply holds those the clipboard has, in this order,
+        /// and no others.
+        formats: Vec<String>,
+    },
     /// Play a haptic now. Asked only of a host whose [`HostAbilities::haptics`](crate::HostAbilities) is
     /// [`Haptics::Played`](crate::Haptics::Played). Answered with [`ServiceResult::HapticPlayed`].
     PlayHaptic(Haptic),
@@ -166,20 +170,52 @@ pub enum ServiceFailure {
     Unavailable,
 }
 
-/// What the clipboard holds, or what the app puts on it.
+/// The name of plain text in UTF-8 among a clipboard's representations, which every host turns into its platform's
+/// plain text.
+pub const PLAIN_TEXT_FORMAT: &str = "text/plain;charset=utf-8";
+
+/// What the clipboard holds, or what the app puts on it: the same content in one or more named formats.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ClipboardContent {
-    /// Plain text, which other apps can paste. The app always writes it beside its own data.
-    pub plain_text: Option<String>,
-    /// The app's own format, which the host does not look inside.
-    pub app_data: Option<AppData>,
+    /// Each format the content is in, once each.
+    pub representations: Vec<ClipboardRepresentation>,
 }
 
-/// Data in a format of the app's own.
+impl ClipboardContent {
+    /// The bytes of the representation named `format`, if the content is in that format.
+    #[must_use]
+    pub fn representation(&self, format: &str) -> Option<&[u8]> {
+        self.representations
+            .iter()
+            .find(|representation| representation.format == format)
+            .map(|representation| representation.bytes.as_slice())
+    }
+
+    /// The plain text representation, if there is one and it is UTF-8.
+    #[must_use]
+    pub fn plain_text(&self) -> Option<&str> {
+        self.representation(PLAIN_TEXT_FORMAT)
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+    }
+}
+
+/// The content of a clipboard in one format.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct AppData {
-    /// The format's name, such as `com.avinoam.notebook-rust.fragment`.
+pub struct ClipboardRepresentation {
+    /// The format's name: [`PLAIN_TEXT_FORMAT`], another MIME type, or an app's own name such as
+    /// `com.avinoam.notebook-rust.fragment`.
     pub format: String,
-    /// The data.
+    /// The content in that format.
     pub bytes: Vec<u8>,
+}
+
+impl ClipboardRepresentation {
+    /// Plain text, as [`PLAIN_TEXT_FORMAT`].
+    #[must_use]
+    pub fn plain_text(text: &str) -> Self {
+        Self {
+            format: PLAIN_TEXT_FORMAT.to_owned(),
+            bytes: text.as_bytes().to_vec(),
+        }
+    }
 }
