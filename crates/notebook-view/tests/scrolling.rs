@@ -94,7 +94,7 @@ fn heights_found_above_the_viewport_leave_what_is_on_screen_where_it_was() {
     });
     view.scroll_to_end();
     assert_eq!(
-        (view.viewport_offset(), tops(&view.laid_out_blocks())),
+        (view.viewport_offset(), tops(view.laid_out_blocks())),
         (481, vec![598])
     );
 
@@ -110,5 +110,32 @@ fn heights_found_above_the_viewport_leave_what_is_on_screen_where_it_was() {
     });
 
     assert_eq!(view.viewport_offset(), 301);
-    assert_eq!(tops(&view.laid_out_blocks()), [96, 122, 148, 418]);
+    assert_eq!(tops(view.laid_out_blocks()), [96, 122, 148, 418]);
+}
+
+#[test]
+fn a_note_laid_out_whole_keeps_its_exact_height_after_its_blocks_leave() {
+    let mut view = NotebookView::new(
+        vec![entry(note(1), 2, 400), entry(note(2), 1, 26)],
+        SPACING,
+        300,
+    );
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 26),
+            laid_out(note(1), block(2), 26),
+            laid_out(note(2), block(3), 26),
+        ],
+        reaches_start: true,
+        reaches_end: true,
+    });
+
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![laid_out(note(2), block(3), 26)],
+        reaches_start: false,
+        reaches_end: true,
+    });
+
+    assert_eq!(view.notes()[0].exact_height, Some(52));
+    assert_eq!(tops(view.laid_out_blocks()), [418]);
 }

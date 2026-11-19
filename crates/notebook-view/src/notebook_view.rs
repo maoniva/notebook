@@ -20,8 +20,9 @@ pub struct NoteEntry {
     pub id: NoteId,
     /// How many blocks it holds.
     pub block_count: u64,
-    /// Its note height saved in this text layout environment, when one is saved.
-    pub saved_height: Option<u32>,
+    /// Its exact note height, when it is known: saved in this text layout environment, or found by laying out
+    /// every block of the note.
+    pub exact_height: Option<u32>,
     /// Its note height as estimated, used when nothing better is known.
     pub estimated_height: u32,
 }
@@ -102,6 +103,9 @@ impl NotebookView {
 
     /// Replaces the laid out blocks. The viewport anchor keeps its block where it was on screen, if that block is
     /// still laid out.
+    ///
+    /// A note whose every block is in the run has its exact note height from then on, even after its blocks leave
+    /// the run.
     pub fn set_laid_out_run(&mut self, run: LaidOutRun) {
         self.run = run;
         self.place_again();
@@ -155,6 +159,12 @@ impl NotebookView {
         self.placed.notebook_height
     }
 
+    /// The notes, in notebook order, with every exact note height known so far.
+    #[must_use]
+    pub fn notes(&self) -> &[NoteEntry] {
+        &self.notes
+    }
+
     /// The top of each note separator, in notebook order.
     #[must_use]
     pub fn note_separators(&self) -> &[u64] {
@@ -196,6 +206,9 @@ impl NotebookView {
 
     fn place_again(&mut self) {
         self.placed = place(&self.notes, &self.run, self.spacing, self.viewport_height);
+        for (index, height) in &self.placed.exact_heights {
+            self.notes[*index].exact_height = Some(*height);
+        }
         let anchored_offset = self.anchor.and_then(|anchor| {
             let placed = self.placed.block(anchor.block)?;
             Some(

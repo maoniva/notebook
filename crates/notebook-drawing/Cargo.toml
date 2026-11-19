@@ -17,3 +17,10 @@ path = "tests/main.rs"
 
 [lints]
 workspace = true
+
+[dependencies]
+drawing = { path = "../drawing" }
+geometry = { path = "../geometry" }
+notebook-model = { path = "../notebook-model" }
+notebook-view = { path = "../notebook-view" }
+text-layout = { path = "../text-layout" }

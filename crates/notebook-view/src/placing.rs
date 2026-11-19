@@ -7,6 +7,7 @@ pub struct Placed {
     pub notebook_height: u64,
     pub separator_tops: Vec<u64>,
     pub blocks: Vec<PlacedBlock>,
+    pub exact_heights: Vec<(usize, u32)>,
 }
 
 impl Placed {
@@ -26,6 +27,7 @@ struct NoteViewHeights {
     note_height: u64,
     bottom_margin: u64,
     above_laid_out_blocks: u64,
+    found_exact: bool,
 }
 
 pub fn place(
@@ -44,6 +46,10 @@ pub fn place(
         }
         let group = groups.next_if(|group| group.blocks[0].note == note.id);
         let heights = note_view_heights(note, group.as_ref(), spacing, viewport_height);
+        if heights.found_exact {
+            let height = u32::try_from(heights.note_height).unwrap_or(u32::MAX);
+            placed.exact_heights.push((index, height));
+        }
         let mut block_top = note_view_top + heights.top_margin + heights.above_laid_out_blocks;
         for laid_out in group.iter().flat_map(|group| group.blocks) {
             placed.blocks.push(PlacedBlock {
@@ -82,10 +88,11 @@ fn note_view_heights(
     spacing: NoteSpacing,
     viewport_height: u32,
 ) -> NoteViewHeights {
-    let known_height = u64::from(note.saved_height.unwrap_or(note.estimated_height));
-    let (note_height, above_laid_out_blocks) = group.map_or((known_height, 0), |group| {
-        heights_around(note, group, known_height)
-    });
+    let known_height = u64::from(note.exact_height.unwrap_or(note.estimated_height));
+    let (note_height, above_laid_out_blocks, found_exact) = group
+        .map_or((known_height, 0, false), |group| {
+            heights_around(note, group, known_height)
+        });
     let top_margin = u64::from(spacing.top_margin);
     let bottom_margin = u64::from(spacing.bottom_margin);
     let room_left =
@@ -96,10 +103,11 @@ fn note_view_heights(
         note_height,
         bottom_margin: bottom_margin + room_left - more_above,
         above_laid_out_blocks,
+        found_exact,
     }
 }
 
-fn heights_around(note: &NoteEntry, group: &NoteGroup<'_>, known_height: u64) -> (u64, u64) {
+fn heights_around(note: &NoteEntry, group: &NoteGroup<'_>, known_height: u64) -> (u64, u64, bool) {
     let laid_out_height: u64 = group
         .blocks
         .iter()
@@ -108,7 +116,7 @@ fn heights_around(note: &NoteEntry, group: &NoteGroup<'_>, known_height: u64) ->
     let whole_note = (group.at_note_start && group.at_note_end)
         || u64::try_from(group.blocks.len()).unwrap_or(u64::MAX) >= note.block_count;
     if whole_note {
-        return (laid_out_height, 0);
+        return (laid_out_height, 0, true);
     }
     let rest = known_height.saturating_sub(laid_out_height);
     let above = match (group.at_note_start, group.at_note_end) {
@@ -116,5 +124,5 @@ fn heights_around(note: &NoteEntry, group: &NoteGroup<'_>, known_height: u64) ->
         (false, true) => rest,
         (false, false) => rest / 2,
     };
-    (laid_out_height + rest, above)
+    (laid_out_height + rest, above, false)
 }

@@ -591,6 +591,22 @@ dependencies = [
 [[package]]
 name = "notebook-app"
 version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-cpu",
+ "geometry",
+ "host-contract",
+ "host-test",
+ "notebook-drawing",
+ "notebook-library",
+ "notebook-model",
+ "notebook-store",
+ "notebook-store-sqlite",
+ "notebook-test-support",
+ "notebook-view",
+ "png",
+ "text-layout",
+]
 
 [[package]]
 name = "notebook-desktop"
@@ -599,6 +615,13 @@ version = "0.0.0"
 [[package]]
 name = "notebook-drawing"
 version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "notebook-model",
+ "notebook-view",
+ "text-layout",
+]
 
 [[package]]
 name = "notebook-editing"
@@ -615,6 +638,10 @@ version = "0.0.0"
 [[package]]
 name = "notebook-library"
 version = "0.0.0"
+dependencies = [
+ "notebook-model",
+ "notebook-store",
+]
 
 [[package]]
 name = "notebook-model"

@@ -19,7 +19,7 @@ pub const fn entry(id: NoteId, block_count: u64, estimated_height: u32) -> NoteE
     NoteEntry {
         id,
         block_count,
-        saved_height: None,
+        exact_height: None,
         estimated_height,
     }
 }
@@ -62,7 +62,7 @@ fn three_notes() -> NotebookView {
 fn blocks_sit_below_their_note_views_top_margin_one_after_another() {
     let view = three_notes();
 
-    assert_eq!(tops(&view.laid_out_blocks()), [96, 122, 341]);
+    assert_eq!(tops(view.laid_out_blocks()), [96, 122, 341]);
     assert_eq!(view.notebook_height(), 1182);
 }
 
@@ -78,7 +78,7 @@ fn a_saved_note_height_counts_in_place_of_the_estimate() {
     let mut view = NotebookView::new(
         vec![
             NoteEntry {
-                saved_height: Some(700),
+                exact_height: Some(700),
                 ..entry(note(1), 30, 999)
             },
             entry(note(2), 1, 26),
@@ -92,7 +92,7 @@ fn a_saved_note_height_counts_in_place_of_the_estimate() {
         reaches_end: true,
     });
 
-    assert_eq!(tops(&view.laid_out_blocks()), [898]);
+    assert_eq!(tops(view.laid_out_blocks()), [898]);
     assert_eq!(view.note_separators(), [780]);
 }
 
@@ -108,6 +108,6 @@ fn blocks_laid_out_at_the_end_of_a_note_sit_below_the_rest_of_its_estimate() {
         reaches_end: true,
     });
 
-    assert_eq!(tops(&view.laid_out_blocks()), [388, 414]);
+    assert_eq!(tops(view.laid_out_blocks()), [388, 414]);
     assert_eq!(view.notebook_height(), 480);
 }
