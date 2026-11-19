@@ -20,6 +20,9 @@ pub struct ViewportPicture {
     pub text_width: u16,
     /// The colours.
     pub theme: Theme,
+    /// How far past an end of the notebook view the viewport is drawn while a host's scroller bounces there, in
+    /// whole pixels: below the end when positive, above the start when negative, and 0 otherwise.
+    pub bounce: i32,
 }
 
 /// Draws the paper alone over the area of `picture`, as a viewport shows when there is no notebook view.
@@ -53,7 +56,7 @@ pub fn draw_viewport<S: BuildHasher>(
         .iter()
         .filter(|separator_top| **separator_top >= view.viewport_offset());
     for separator_top in separators_in_viewport {
-        if let Some(y) = screen_y(view, *separator_top) {
+        if let Some(y) = screen_y(view, picture, *separator_top) {
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
                     Point::new(text_left, y),
@@ -65,7 +68,7 @@ pub fn draw_viewport<S: BuildHasher>(
     }
     for placed in view.blocks_in_viewport() {
         let layout = layouts.get(&placed.block);
-        let y = screen_y(view, placed.block_top);
+        let y = screen_y(view, picture, placed.block_top);
         if let (Some(layout), Some(y)) = (layout, y) {
             let selected = selected_blocks
                 .as_ref()
@@ -94,7 +97,7 @@ pub fn caret_rect_in_viewport<S: BuildHasher>(
         .into_iter()
         .find(|placed| placed.block == caret.block)?;
     let rect = layouts.get(&caret.block)?.caret_rect(caret.offset.get());
-    let block_y = screen_y(view, placed.block_top)?;
+    let block_y = screen_y(view, picture, placed.block_top)?;
     let in_area = Rect::new(
         Point::new(
             rect.origin.x + f32::from(picture.text_left),
@@ -164,8 +167,10 @@ impl SelectedBlocks {
     }
 }
 
-fn screen_y(view: &NotebookView, notebook_y: u64) -> Option<f32> {
-    let below_top = i64::try_from(notebook_y).ok()? - i64::try_from(view.viewport_offset()).ok()?;
+fn screen_y(view: &NotebookView, picture: ViewportPicture, notebook_y: u64) -> Option<f32> {
+    let below_top = i64::try_from(notebook_y).ok()?
+        - i64::try_from(view.viewport_offset()).ok()?
+        - i64::from(picture.bounce);
     if below_top >= i64::from(view.viewport_height()) {
         return None;
     }

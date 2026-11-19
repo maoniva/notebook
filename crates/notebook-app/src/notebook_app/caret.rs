@@ -48,7 +48,12 @@ impl NotebookApp {
     pub(super) fn caret_in_viewport(&self) -> Option<Rect> {
         let caret = self.selection?.caret_position()?;
         let view = self.view.as_ref().filter(|_| self.app_draws_caret())?;
-        caret_rect_in_viewport(view, &self.layouts, caret, picture(self.host_state?))
+        caret_rect_in_viewport(
+            view,
+            &self.layouts,
+            caret,
+            self.bounced_picture(self.host_state?),
+        )
     }
 
     pub(super) fn set_window_focus(&mut self, focused: bool, time: HostTime) {

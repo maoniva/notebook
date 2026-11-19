@@ -17,7 +17,7 @@ use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlo
 use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::block_layouts::lay_out_loaded_blocks;
-use crate::environment::{body_line_height, picture, text_layout_environment};
+use crate::environment::{body_line_height, text_layout_environment};
 use crate::settings::{
     NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
 };
@@ -66,6 +66,7 @@ pub struct NotebookApp {
     click_counting: ClickCounting,
     caret_goal: Option<f32>,
     scroller_move_reason: Option<ScrollReason>,
+    drawn_bounce: i32,
     caret_blink: CaretBlink,
     drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
@@ -99,6 +100,7 @@ impl NotebookApp {
             click_counting: ClickCounting::default(),
             caret_goal: None,
             scroller_move_reason: None,
+            drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),
             drawn_caret: None,
             pointer_shape: None,
@@ -424,7 +426,8 @@ impl App for NotebookApp {
         let state = self
             .host_state
             .expect("a host draws a frame only after it has started the app");
-        let picture = picture(state);
+        let picture = self.bounced_picture(state);
+        self.drawn_bounce = picture.bounce;
         let (mut display_list, drawn_blocks) = self.view.as_ref().map_or_else(
             || (draw_paper(picture), Vec::new()),
             |view| {
