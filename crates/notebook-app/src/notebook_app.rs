@@ -26,8 +26,10 @@ use crate::wakes::Wakes;
 mod caret;
 mod pointer;
 mod scroller;
+mod selecting;
 
 use scroller::KnownScroller;
+use selecting::PointerSelecting;
 
 /// Notebook, as an app any host can run.
 ///
@@ -54,6 +56,7 @@ pub struct NotebookApp {
     drawn_blocks: Vec<PlacedBlock>,
     scroller: Option<KnownScroller>,
     selection: Option<Selection>,
+    pointer_selecting: Option<PointerSelecting>,
     caret_blink: CaretBlink,
     drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
@@ -82,6 +85,7 @@ impl NotebookApp {
             drawn_blocks: Vec::new(),
             scroller: None,
             selection: None,
+            pointer_selecting: None,
             caret_blink: CaretBlink::new(None),
             drawn_caret: None,
             pointer_shape: None,

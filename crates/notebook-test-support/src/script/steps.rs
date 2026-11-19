@@ -30,6 +30,10 @@ pub enum Step {
     ExpectFrameLike(String),
     ExpectScrollerMoves(Vec<ScrollerMove>),
     ExpectCaret(BlockName, usize),
+    ExpectSelection {
+        anchor: PositionName,
+        head: PositionName,
+    },
     ExpectCaretDrawn(Option<Point>),
     ExpectPointerShape(PointerShape),
 }
@@ -53,6 +57,19 @@ pub struct BlockName {
 impl fmt::Display for BlockName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "note {} block {}", self.note, self.block)
+    }
+}
+
+/// A text position of the script's library: a block by its name, and a text offset in UTF-8 bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PositionName {
+    pub block: BlockName,
+    pub offset: usize,
+}
+
+impl fmt::Display for PositionName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} offset {}", self.block, self.offset)
     }
 }
 
@@ -142,6 +159,7 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect scroller moves", read_scroller_moves),
     ("expect caret at", read_expect_caret),
+    ("expect selection from", read_expect_selection),
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
     }),
@@ -223,6 +241,20 @@ fn read_expect_caret(values: &mut Values) -> Result<Step, String> {
     values.exactly("offset")?;
     let offset = values.number("a text offset in bytes")?;
     Ok(Step::ExpectCaret(block, offset))
+}
+
+fn position_name(values: &mut Values) -> Result<PositionName, String> {
+    let block = block_name(values)?;
+    values.exactly("offset")?;
+    let offset = values.number("a text offset in bytes")?;
+    Ok(PositionName { block, offset })
+}
+
+fn read_expect_selection(values: &mut Values) -> Result<Step, String> {
+    let anchor = position_name(values)?;
+    values.exactly("to")?;
+    let head = position_name(values)?;
+    Ok(Step::ExpectSelection { anchor, head })
 }
 
 fn read_launch_again(values: &mut Values) -> Result<Step, String> {

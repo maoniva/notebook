@@ -7,7 +7,7 @@ use host_contract::{
     ScrollPhase, Scrolling,
 };
 use notebook_app::NotebookApp;
-use notebook_model::Time;
+use notebook_model::{TextPosition, Time};
 use notebook_store::{Save, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
@@ -16,7 +16,7 @@ use crate::script::library_names::LibraryNames;
 use crate::script::scene::{Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::steps::{
-    BlockName, POINTER_SHAPES, PointerStep, SavedAnchor, ScrollerMove, Step,
+    BlockName, POINTER_SHAPES, PointerStep, PositionName, SavedAnchor, ScrollerMove, Step,
 };
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
@@ -204,6 +204,7 @@ impl ScriptRun {
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
             Step::ExpectCaret(block, offset) => self.check_caret(*block, *offset),
+            Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::Refresh
@@ -388,6 +389,35 @@ impl ScriptRun {
         Err(format!(
             "expected {expected}, but it is at {found} offset {}",
             caret.offset.get()
+        ))
+    }
+
+    fn check_selection(&self, anchor: PositionName, head: PositionName) -> Result<(), String> {
+        let expected = format!("the selection from {anchor} to {head}");
+        let Some(selection) = self.host.app().selection() else {
+            return Err(format!("expected {expected}, but there is no selection"));
+        };
+        let expected_ends = (
+            (self.names.block(anchor.block)?, anchor.offset),
+            (self.names.block(head.block)?, head.offset),
+        );
+        let found_ends = (
+            (selection.anchor.block, selection.anchor.offset.get()),
+            (selection.head.block, selection.head.offset.get()),
+        );
+        if found_ends == expected_ends {
+            return Ok(());
+        }
+        let said = |position: TextPosition| {
+            self.names.name_of(position.block).map_or_else(
+                || "a block the library does not name".to_owned(),
+                |name| format!("{name} offset {}", position.offset.get()),
+            )
+        };
+        Err(format!(
+            "expected {expected}, but it is from {} to {}",
+            said(selection.anchor),
+            said(selection.head)
         ))
     }
 
