@@ -1,28 +1,15 @@
 use drawing_cpu::{Image, ImageSize, Renderer};
 use geometry::{Insets, Scale, Size, pixels_from_f64, whole_pixels_at_most};
 use host_contract::{
-    App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent,
-    HostEventKind, HostRequest, HostState, HostTime, KeyConventions, Lifecycle, PointerKind,
-    RequestId, ScrollReason, ScrollerMotion, Scrolling, ServiceFailure, ServiceResult,
+    App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
+    HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollReason,
+    ScrollerMotion, ServiceFailure, ServiceResult,
 };
-
-use crate::fallback_preferences::fallback_preferences;
 
 const RENDERER_WORKER_THREADS: u16 = 4;
 
-/// What the iOS host does itself: the platform draws the caret and the selection and runs the selection gestures,
-/// and the host owns a scroll view.
-pub const IOS_ABILITIES: HostAbilities = HostAbilities {
-    primary_pointer: PointerKind::Finger,
-    draws_caret: true,
-    draws_selection: true,
-    handles_selection_gestures: true,
-    scrolling: Scrolling::HostScroller,
-    key_conventions: KeyConventions::CommandKey,
-};
-
 /// The size of the view the app draws into, in points, how many device pixels make one point, and how far in from
-/// each edge the platform's safe area starts.
+/// each edge the platform covers it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewSize {
     /// The width, in points.
@@ -31,9 +18,9 @@ pub struct ViewSize {
     pub height: f64,
     /// Device pixels per point, as the platform gives it.
     pub scale: f64,
-    /// How far in from each edge the safe area starts, in points: what the status bar and the home indicator
-    /// cover.
-    pub safe_area: Insets,
+    /// How far in from each edge the platform covers the view, in points: the status bar and the home indicator
+    /// on iOS, the band of the window's buttons on macOS.
+    pub covered: Insets,
 }
 
 /// A move of the scroll view that the app asked for, with the full length that scrolls.
@@ -49,13 +36,26 @@ pub struct ScrollerChange {
     pub reason: ScrollReason,
 }
 
+/// What a host that owns its scroller reports when it starts the app: the view the app draws into, what the host
+/// does itself, and the preferences the platform is set to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StartingState {
+    /// The view the app draws into.
+    pub view: ViewSize,
+    /// What the host does itself, such as [`crate::ios::IOS_ABILITIES`].
+    pub abilities: HostAbilities,
+    /// The preferences the platform is set to.
+    pub preferences: Preferences,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ScrollerPlace {
     offset: f64,
     motion: Option<ScrollerMotion>,
 }
 
-/// The host contract's rules for an app in an iOS scroll view, without the scroll view.
+/// The host contract's rules for an app in a scroll view of the platform's, which the host owns, without the
+/// scroll view: what the iOS and macOS hosts share.
 ///
 /// The scroll view's layout pass tells it where the scroll view is, and asks it whether to draw and whether the
 /// app moved the scroll view. A move the app asked for is never reported back to the app as a move of the scroll
@@ -70,15 +70,23 @@ pub struct ScrollerHost<A: App> {
     scroller: ScrollerPlace,
     scroller_change: Option<ScrollerChange>,
     services_to_answer: Vec<RequestId>,
+    close_requested: bool,
+    close_wanted: bool,
 }
 
 impl<A: App> ScrollerHost<A> {
-    /// Starts `app` in a view of `view`, in `appearance`, sending it [`HostEventKind::Started`] at `now`.
-    pub fn new(app: A, view: ViewSize, appearance: Appearance, now: HostTime) -> Self {
+    /// Starts `app` in the view, host and platform that `starting` describes, sending it
+    /// [`HostEventKind::Started`] at `now`.
+    pub fn new(app: A, starting: StartingState, now: HostTime) -> Self {
+        let StartingState {
+            view,
+            abilities,
+            preferences,
+        } = starting;
         let state = HostState {
             area: app_area(view),
-            abilities: IOS_ABILITIES,
-            preferences: fallback_preferences(appearance),
+            abilities,
+            preferences,
         };
         let mut host = Self {
             app,
@@ -92,6 +100,8 @@ impl<A: App> ScrollerHost<A> {
             },
             scroller_change: None,
             services_to_answer: Vec::new(),
+            close_requested: false,
+            close_wanted: false,
         };
         host.deliver(now, HostEventKind::Started(state));
         host
@@ -128,18 +138,34 @@ impl<A: App> ScrollerHost<A> {
         self.deliver(now, HostEventKind::StateChanged(self.state));
     }
 
-    /// Tells the app the platform's appearance changed, if it did.
-    pub fn set_appearance(&mut self, appearance: Appearance, now: HostTime) {
-        if appearance == self.state.preferences.appearance {
+    /// Tells the app the platform's preferences changed, if they did.
+    pub fn set_preferences(&mut self, preferences: Preferences, now: HostTime) {
+        if preferences == self.state.preferences {
             return;
         }
-        self.state.preferences = fallback_preferences(appearance);
+        self.state.preferences = preferences;
         self.deliver(now, HostEventKind::StateChanged(self.state));
     }
 
     /// Tells the app it is leaving the screen or is back.
     pub fn set_lifecycle(&mut self, lifecycle: Lifecycle, now: HostTime) {
         self.deliver(now, HostEventKind::Lifecycle(lifecycle));
+    }
+
+    /// Tells the app its window gained or lost the keyboard's focus.
+    pub fn set_focus(&mut self, focused: bool, now: HostTime) {
+        self.deliver(now, HostEventKind::WindowFocus(focused));
+    }
+
+    /// Tells the app the person asked to close its window. The window closes once [`Self::wants_close`] says so.
+    pub fn request_close(&mut self, now: HostTime) {
+        self.close_requested = true;
+        self.deliver(now, HostEventKind::Lifecycle(Lifecycle::CloseRequested));
+    }
+
+    /// Whether the app asked to close its window after the person asked to close it.
+    pub const fn wants_close(&self) -> bool {
+        self.close_wanted
     }
 
     /// Tells the app where the scroll view is and how it moves, `offset` points from its start, unless that is
@@ -229,10 +255,10 @@ impl<A: App> ScrollerHost<A> {
                         },
                     });
                 }
+                HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::WakeAt(_)
                 | HostRequest::PointerShape(_)
-                | HostRequest::TextInput(_)
-                | HostRequest::Close => {}
+                | HostRequest::TextInput(_) => {}
             }
         }
     }
@@ -242,7 +268,7 @@ fn app_area(view: ViewSize) -> AppArea {
     AppArea {
         size: Size::new(pixels_from_f64(view.width), pixels_from_f64(view.height)),
         scale: Scale(pixels_from_f64(view.scale)),
-        covered: view.safe_area,
+        covered: view.covered,
         keyboard: None,
     }
 }

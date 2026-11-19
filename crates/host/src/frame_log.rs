@@ -54,7 +54,7 @@ impl FrameLog {
         );
     }
 
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub fn happening(&self, happening: &str, details: &str) {
         eprintln!("{happening}: {} {details}", self.times_of(Instant::now()));
     }

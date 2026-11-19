@@ -23,7 +23,7 @@ drawing-cpu = { path = "../drawing-cpu" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 
-[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+[target.'cfg(target_os = "linux")'.dependencies]
 softbuffer = { version = "=0.4.8", default-features = false, features = [
     "x11",
     "x11-dlopen",
@@ -37,7 +37,7 @@ winit = { version = "=0.31.0-beta.4", default-features = false, features = [
     "wayland-csd-adwaita-notitle",
 ] }
 
-[target.'cfg(target_os = "ios")'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 objc2 = "=0.6.5"
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
@@ -53,15 +53,43 @@ objc2-core-graphics = { version = "=0.3.2", default-features = false, features =
 ] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "NSArray",
     "NSDictionary",
+    "NSGeometry",
+    "NSNotification",
     "NSObject",
     "NSString",
 ] }
 objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "std",
     "CALayer",
+    "CATransaction",
     "objc2-core-foundation",
 ] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "objc2-quartz-core",
+    "NSAccessibility",
+    "NSAppearance",
+    "NSApplication",
+    "NSClipView",
+    "NSEvent",
+    "NSGraphics",
+    "NSGraphicsContext",
+    "NSMenu",
+    "NSMenuItem",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSScrollView",
+    "NSView",
+    "NSWindow",
+    "NSWorkspace",
+] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
 objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "objc2-core-foundation",

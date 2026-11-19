@@ -56,7 +56,7 @@ fn the_host_reports_whatever_mix_of_abilities_the_test_asks_for() {
     let mut mixed = linux_desktop_state(WINDOW);
     mixed.abilities.primary_pointer = PointerKind::Pen;
     mixed.abilities.draws_caret = true;
-    mixed.abilities.scrolling = Scrolling::HostMomentum;
+    mixed.abilities.scrolling = Scrolling::HostScroller;
     let mut host = TestHost::new(RecordingApp::new(), mixed);
 
     host.set_state(ios_like_state());

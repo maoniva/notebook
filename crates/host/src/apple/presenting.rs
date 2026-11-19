@@ -5,7 +5,7 @@ use objc2_core_foundation::{CFData, CFType};
 use objc2_core_graphics::{
     CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo,
 };
-use objc2_ui_kit::UIView;
+use objc2_quartz_core::CALayer;
 
 const BYTES_PER_PIXEL: usize = 4;
 
@@ -31,7 +31,9 @@ impl NotPresented {
     }
 }
 
-pub fn present(view: &UIView, image: &Image, scale: f64) -> Result<(), NotPresented> {
+/// Sets `image` as `layer`'s contents, `scale` device pixels to a point, so that it reaches the screen at the
+/// commit that follows.
+pub fn present(layer: &CALayer, image: &Image, scale: f64) -> Result<(), NotPresented> {
     let width = usize::from(image.width());
     let height = usize::from(image.height());
     if width == 0 || height == 0 {
@@ -66,7 +68,6 @@ pub fn present(view: &UIView, image: &Image, scale: f64) -> Result<(), NotPresen
         return Err(NotPresented::NoCoreGraphicsImage);
     };
     let contents: &CFType = &cg_image;
-    let layer = view.layer();
     layer.setContentsScale(scale);
     // SAFETY: a layer's contents may be a CGImage, which is what is passed, and the layer retains it.
     unsafe { layer.setContents(Some(contents.as_ref())) };

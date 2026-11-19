@@ -63,8 +63,6 @@ pub enum PointerKind {
 pub enum Scrolling {
     /// The host sends scroll events with no momentum, and the app makes the momentum itself.
     AppMomentum,
-    /// The host sends scroll events that include the platform's momentum.
-    HostMomentum,
     /// The host owns a platform scroller, reports where it is, and sends no scroll events.
     HostScroller,
 }

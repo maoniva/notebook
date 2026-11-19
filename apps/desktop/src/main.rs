@@ -1,16 +1,16 @@
 //! The Notebook Rust program for Linux and macOS.
 //!
 //! `notebook-desktop [library-file]` opens the library file named, or else the one in the app's own data folder,
-//! and shows its notebook in a window. It never opens a file inside another app's data folder. With
-//! `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of opening and for each frame it
-//! presents, with the times, for measuring.
+//! and shows its notebook in a window, on the Linux host or the native macOS host. It never opens a file inside
+//! another app's data folder. With `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of
+//! opening and for each frame it presents, with the times, for measuring.
 
 use std::error::Error;
 use std::process::ExitCode;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use geometry::Size;
-use host::desktop::{WindowOptions, data_folder, run};
+use host::window::{WindowOptions, data_folder, run};
 use notebook_app::{APP_IDENTIFIER, NotebookApp, named_library_file, prepare_library_file};
 use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;

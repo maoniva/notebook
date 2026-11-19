@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use geometry::{Insets, Scale, Size};
-use host::ios::{IOS_ABILITIES, ScrollerChange, ScrollerHost, ViewSize};
+use host::apple::{ScrollerChange, ScrollerHost, StartingState, ViewSize};
+use host::ios::IOS_ABILITIES;
 use host_contract::{
     AppArea, Appearance, HostEventKind, HostRequest, HostState, HostTime, Lifecycle, Preferences,
     RequestId, ScrollReason, ScrollerMotion, ServiceFailure, ServiceRequest, ServiceResult,
@@ -16,7 +17,7 @@ const PHONE: ViewSize = ViewSize {
     width: 375.0,
     height: 812.0,
     scale: 3.0,
-    safe_area: Insets {
+    covered: Insets {
         top: 50.0,
         right: 0.0,
         bottom: 34.0,
@@ -24,13 +25,23 @@ const PHONE: ViewSize = ViewSize {
     },
 };
 
+const FALLBACK_PREFERENCES: Preferences = Preferences {
+    appearance: Appearance::Light,
+    double_click_interval: Duration::from_millis(500),
+    caret_blink_interval: Some(Duration::from_millis(500)),
+    reduce_motion: false,
+};
+
 fn asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
 ) -> ScrollerHost<RecordingApp> {
     ScrollerHost::new(
         RecordingApp::responding(requests),
-        PHONE,
-        Appearance::Light,
+        StartingState {
+            view: PHONE,
+            abilities: IOS_ABILITIES,
+            preferences: FALLBACK_PREFERENCES,
+        },
         AT_START,
     )
 }
@@ -79,13 +90,16 @@ fn a_frame_is_drawn_into_the_view_s_device_pixels() {
             HostEventKind::Started(_) => vec![HostRequest::Frame],
             _ => Vec::new(),
         }),
-        ViewSize {
-            width: 20.0,
-            height: 15.0,
-            scale: 2.0,
-            safe_area: Insets::ZERO,
+        StartingState {
+            view: ViewSize {
+                width: 20.0,
+                height: 15.0,
+                scale: 2.0,
+                covered: Insets::ZERO,
+            },
+            abilities: IOS_ABILITIES,
+            preferences: FALLBACK_PREFERENCES,
         },
-        Appearance::Light,
         AT_START,
     );
     assert!(host.wants_frame());
@@ -205,7 +219,7 @@ fn a_reveal_is_handed_over_as_a_jump() {
 }
 
 #[test]
-fn a_new_size_or_appearance_is_sent_as_a_new_state() {
+fn a_new_size_or_new_preferences_are_sent_as_a_new_state() {
     let mut host = asking(|_| Vec::new());
     let turned = ViewSize {
         width: 812.0,
@@ -215,7 +229,20 @@ fn a_new_size_or_appearance_is_sent_as_a_new_state() {
 
     host.resize(PHONE, LATER);
     host.resize(turned, LATER);
-    host.set_appearance(Appearance::Dark, LATER);
+    host.set_preferences(
+        Preferences {
+            appearance: Appearance::Dark,
+            ..FALLBACK_PREFERENCES
+        },
+        LATER,
+    );
+    host.set_preferences(
+        Preferences {
+            appearance: Appearance::Dark,
+            ..FALLBACK_PREFERENCES
+        },
+        LATER,
+    );
 
     let kinds = host.app().event_kinds();
     assert_eq!(kinds.len(), 3);

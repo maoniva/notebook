@@ -10,7 +10,7 @@
 # - `unsafe` appears only in the folders under `unsafe-folders`, which talk to code outside Rust (rule 6). Each is a
 #   path from the root and must exist.
 
-unsafe-folders = ["crates/host/src/ios"]
+unsafe-folders = ["crates/host/src/apple", "crates/host/src/ios", "crates/host/src/macos"]
 
 adapters = ["host", "host-test", "drawing-cpu", "notebook-store-sqlite"]
 test-only = ["notebook-test-support"]
