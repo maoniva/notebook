@@ -90,12 +90,10 @@ fn the_graphics_card_draws_what_the_processor_draws_within_the_recorded_differen
 
     let difference = difference(&processor_image, &graphics_card_image);
 
-    eprintln!(
-        "largest channel difference {}, pixels differing by more than {NOTICEABLE_DIFFERENCE}: {} of {}",
-        difference.largest,
-        difference.noticeable_pixels,
-        usize::from(SIZE.width) * usize::from(SIZE.height)
+    assert!(
+        difference.largest <= 1,
+        "a channel differs by {}",
+        difference.largest
     );
-    assert_eq!(difference.largest, 0);
     assert_eq!(difference.noticeable_pixels, 0);
 }

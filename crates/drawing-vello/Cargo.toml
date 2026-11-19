@@ -19,13 +19,12 @@ path = "tests/main.rs"
 workspace = true
 
 [features]
-metal = ["dep:pollster", "dep:vello", "dep:vello_gpu", "dep:wgpu", "wgpu/metal"]
+metal = ["dep:pollster", "dep:vello_gpu", "dep:wgpu", "wgpu/metal"]
 
 [dependencies]
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 pollster = { version = "=0.4.0", optional = true }
-vello = { version = "=0.12.0", default-features = false, features = ["wgpu"], optional = true }
 vello_cpu = { version = "=0.4.0", features = ["multithreading"] }
 vello_gpu = { version = "=0.4.0", default-features = false, features = ["std", "text", "wgpu"], optional = true }
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl"], optional = true }
