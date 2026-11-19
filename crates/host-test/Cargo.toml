@@ -19,9 +19,9 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
-drawing-cpu = { path = "../drawing-cpu" }
+drawing = { path = "../drawing" }
+drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 
 [dev-dependencies]
-drawing = { path = "../drawing" }

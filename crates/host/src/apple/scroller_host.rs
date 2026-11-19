@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use drawing_cpu::{Image, ImageSize, Renderer};
+use drawing::FrameSize;
 use geometry::{Insets, Scale, Size, pixels_from_f64, whole_pixels_at_most};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
@@ -13,8 +13,6 @@ use crate::thread_wakes::ThreadWakes;
 mod text_input;
 
 use text_input::TextInputFollowing;
-
-const RENDERER_WORKER_THREADS: u16 = 4;
 
 /// The size of the view the app draws into, in points, how many device pixels make one point, and how far in from
 /// each edge the platform covers it.
@@ -73,7 +71,6 @@ pub struct ScrollerHost<A: App> {
     app: A,
     state: HostState,
     view: ViewSize,
-    renderer: Renderer,
     frame_wanted: bool,
     scroller: ScrollerPlace,
     scroller_change: Option<ScrollerChange>,
@@ -119,7 +116,6 @@ impl<A: App> ScrollerHost<A> {
             app,
             state,
             view,
-            renderer: Renderer::new(RENDERER_WORKER_THREADS),
             frame_wanted: false,
             scroller: ScrollerPlace {
                 offset: 0.0,
@@ -275,18 +271,14 @@ impl<A: App> ScrollerHost<A> {
         frame
     }
 
-    /// Draws a frame into an image of the view's device pixels.
+    /// How many device pixels the view is, which a frame for it is drawn onto.
     ///
     /// A frame drawn for an earlier size is drawn as it is, clipped or with nothing beyond it, and never stretched.
-    pub fn render(&mut self, frame: &Frame) -> Image {
-        self.renderer.draw_at_scale(
-            &frame.display_list,
-            frame.scale,
-            ImageSize {
-                width: device_pixels(self.view.width, self.view.scale),
-                height: device_pixels(self.view.height, self.view.scale),
-            },
-        )
+    pub fn frame_size(&self) -> FrameSize {
+        FrameSize {
+            width: device_pixels(self.view.width, self.view.scale),
+            height: device_pixels(self.view.height, self.view.scale),
+        }
     }
 
     /// Ends a layout pass: answers each host service the app asked for since the last pass. None is offered yet,

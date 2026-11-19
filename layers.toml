@@ -10,15 +10,20 @@
 # - `unsafe` appears only in the folders under `unsafe-folders`, which talk to code outside Rust (rule 6). Each is a
 #   path from the root and must exist.
 
-unsafe-folders = ["crates/host/src/apple", "crates/host/src/ios", "crates/host/src/macos"]
+unsafe-folders = [
+    "crates/drawing-vello/src/graphics_card/platform_surface",
+    "crates/host/src/apple",
+    "crates/host/src/ios",
+    "crates/host/src/macos",
+]
 
-adapters = ["host", "host-test", "drawing-cpu", "notebook-store-sqlite"]
+adapters = ["host", "host-test", "drawing-vello", "notebook-store-sqlite"]
 test-only = ["notebook-test-support"]
 tools = ["notebook-script-driver", "xtask"]
 kit = [
     "geometry",
     "drawing",
-    "drawing-cpu",
+    "drawing-vello",
     "text-layout",
     "host-contract",
     "host",
@@ -38,12 +43,12 @@ kit = [
 [[heavy]]
 kind = "graphics and windowing"
 libraries = ["wgpu", "wgpu-*", "naga", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
-crates = ["host", "drawing-cpu"]
+crates = ["host", "drawing-vello"]
 
 [[heavy]]
 kind = "renderer"
 libraries = ["vello", "vello_*", "glifo"]
-crates = ["drawing-cpu"]
+crates = ["drawing-vello"]
 
 [[heavy]]
 kind = "text layout"
@@ -53,7 +58,8 @@ crates = ["text-layout"]
 [[heavy]]
 kind = "Apple binding"
 libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
-crates = ["host"]
+# drawing-vello reaches them only through wgpu's Metal backend, and calls none itself.
+crates = ["host", "drawing-vello"]
 
 [[heavy]]
 kind = "SQLite"

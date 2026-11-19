@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use drawing_cpu::{Image, ImageSize, Renderer};
+use drawing::FrameRenderer;
+use drawing_vello::{Image, ImageSize, ProcessorRenderer};
 use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
@@ -62,7 +63,7 @@ pub struct WindowHost<A: App> {
     app: A,
     state: HostState,
     surface: SurfaceSize,
-    renderer: Renderer,
+    renderer: ProcessorRenderer,
     frame_wanted: bool,
     wake_at: Option<HostTime>,
     services_to_answer: Vec<(RequestId, ServiceRequest)>,
@@ -107,7 +108,7 @@ impl<A: App> WindowHost<A> {
             app,
             state,
             surface,
-            renderer: Renderer::new(RENDERER_WORKER_THREADS),
+            renderer: ProcessorRenderer::new(RENDERER_WORKER_THREADS),
             frame_wanted: false,
             wake_at: None,
             services_to_answer: Vec::new(),
@@ -181,14 +182,14 @@ impl<A: App> WindowHost<A> {
     ///
     /// A frame drawn for an earlier size is drawn as it is, clipped or with nothing beyond it, and never stretched.
     pub fn render(&mut self, frame: &Frame) -> Image {
-        self.renderer.draw_at_scale(
-            &frame.display_list,
-            frame.scale,
-            ImageSize {
-                width: device_pixels(self.surface.width),
-                height: device_pixels(self.surface.height),
-            },
-        )
+        let mut image = Image::blank(ImageSize {
+            width: device_pixels(self.surface.width),
+            height: device_pixels(self.surface.height),
+        });
+        let Ok(()) = self
+            .renderer
+            .draw_frame(&frame.display_list, frame.scale, &mut image);
+        image
     }
 
     /// Whether the app asked to close the window after the person asked to close it.

@@ -2,7 +2,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use drawing_cpu::Image;
+use drawing_vello::Image;
 use geometry::{Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers, PointerButton,

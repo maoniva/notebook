@@ -2,14 +2,15 @@ use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use geometry::Size;
 use host::macos::{
     ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare, named_scroll,
     trace_native_scrolling, trace_scrolling,
 };
-use notebook_app::{NotebookApp, prepare_library_file};
+use host_contract::App;
+use notebook_app::{DriftLog, NotebookApp, prepare_library_file};
 use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::Recipe;
@@ -19,6 +20,7 @@ use crate::NOT_RUN;
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const BODY_TEXT_SIZE: f64 = 13.0;
 const BY_HAND: &str = "by-hand";
+const FRAME_LOG_VARIABLE: &str = "NOTEBOOK_FRAME_LOG";
 
 /// What a trace is of: the app on a library file, or the native view on a generated library's text.
 pub enum Traced<'a> {
@@ -98,12 +100,19 @@ fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), St
 }
 
 fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), String> {
+    let program_started = Instant::now();
     let library_file =
         prepare_library_file(None, Some(library_file)).map_err(|error| error.to_string())?;
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
     let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed());
-    trace_scrolling(app, window_options("Notebook Rust, scroll trace"), options)
-        .map_err(|error| error.to_string())
+    let mut window = window_options("Notebook Rust, scroll trace");
+    window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
+    let app: Box<dyn App> = if window.frame_log.is_some() {
+        Box::new(DriftLog::new(app, Box::new(std::io::stderr())))
+    } else {
+        Box::new(app)
+    };
+    trace_scrolling(app, window, options).map_err(|error| error.to_string())
 }
 
 fn window_options(title: &str) -> WindowOptions {

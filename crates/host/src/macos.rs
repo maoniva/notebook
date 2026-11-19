@@ -8,6 +8,7 @@ mod host_view;
 mod host_views;
 #[cfg(target_os = "macos")]
 mod native_reference;
+mod screen_region;
 mod scroll_comparison;
 mod scroll_input;
 #[cfg(target_os = "macos")]
@@ -28,6 +29,7 @@ use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Sc
 
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
+pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroll_comparison::{ScrollComparison, ScrollTraceSummary, compare, summarize};
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
 pub use scroll_trace::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
@@ -71,26 +73,51 @@ impl std::fmt::Display for NotMacos {
 
 impl std::error::Error for NotMacos {}
 
+/// Why [`run`] returned without running the app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunError {
+    /// The program does not run on macOS.
+    NotMacos,
+    /// No graphics card could draw the app's frames, for the reason the graphics library gave.
+    GraphicsCardUnavailable(String),
+}
+
+impl std::fmt::Display for RunError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotMacos => NotMacos.fmt(f),
+            Self::GraphicsCardUnavailable(why) => write!(f, "the graphics card cannot draw: {why}"),
+        }
+    }
+}
+
+impl std::error::Error for RunError {}
+
 /// Opens one window and runs `app` in it until the app closes it, then returns `Ok`. On a platform other than
-/// macOS it returns [`NotMacos`] at once.
+/// macOS it returns [`RunError::NotMacos`] at once.
 ///
-/// The app is started once the window's content view is first laid out. Its frames are drawn on the processor in
-/// the content view's layout pass that follows each request for one or move of the scroll view, in step with the
-/// platform's own commit.
+/// The app is started once the window's content view is first laid out. Its frames are drawn on the graphics card
+/// in the content view's layout pass that follows each request for one or move of the scroll view, and reach the
+/// screen with the same commit as the scroll view's move.
 ///
 /// # Errors
 ///
-/// Returns [`NotMacos`] on every platform but macOS.
-pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), NotMacos> {
+/// Returns [`RunError::NotMacos`] on every platform but macOS, and [`RunError::GraphicsCardUnavailable`] when no
+/// graphics card can draw.
+pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
     #[cfg(target_os = "macos")]
     {
-        let _ = application::run(Box::new(app), options, None);
-        Ok(())
+        match application::run(Box::new(app), options, None) {
+            Err(ScrollTraceError::GraphicsCardUnavailable(why)) => {
+                Err(RunError::GraphicsCardUnavailable(why))
+            }
+            _ => Ok(()),
+        }
     }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (app, options);
-        Err(NotMacos)
+        Err(RunError::NotMacos)
     }
 }
 
@@ -101,6 +128,8 @@ pub enum ScrollTraceError {
     NotMacos,
     /// The trace's file could not be written.
     Unwritten(std::io::Error),
+    /// No graphics card could draw the app's frames, for the reason the graphics library gave.
+    GraphicsCardUnavailable(String),
 }
 
 impl std::fmt::Display for ScrollTraceError {
@@ -108,6 +137,9 @@ impl std::fmt::Display for ScrollTraceError {
         match self {
             Self::NotMacos => NotMacos.fmt(f),
             Self::Unwritten(error) => write!(f, "the scroll trace cannot be written: {error}"),
+            Self::GraphicsCardUnavailable(why) => {
+                RunError::GraphicsCardUnavailable(why.clone()).fmt(f)
+            }
         }
     }
 }
@@ -131,7 +163,7 @@ pub fn trace_scrolling<A: App + 'static>(
 ) -> Result<(), ScrollTraceError> {
     #[cfg(target_os = "macos")]
     {
-        application::run(Box::new(app), options, Some(trace)).map_err(ScrollTraceError::Unwritten)
+        application::run(Box::new(app), options, Some(trace))
     }
     #[cfg(not(target_os = "macos"))]
     {

@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
+use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
 use host_contract::{App, HostTime, Lifecycle};
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -13,6 +14,14 @@ use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
 use super::scroll_view::HostScrollView;
 use crate::apple::{MainThreadWake, ScrollerHost, StartingState};
 use crate::frame_log::FrameLog;
+
+/// What the content view starts with: the app, waiting for the first layout pass, when the program started, and
+/// the renderer its frames are drawn with.
+pub struct Starting {
+    pub app: Box<dyn App>,
+    pub timing: Timing,
+    pub renderer: GraphicsCardRenderer,
+}
 
 /// When the program started, and the frame log, if there is one.
 pub struct Timing {
@@ -31,6 +40,7 @@ struct Running {
 pub struct ContentViewIvars {
     running: RefCell<Running>,
     ended: Cell<bool>,
+    lay_out_again: Cell<Option<MainThreadWake>>,
 }
 
 define_class!(
@@ -67,15 +77,24 @@ define_class!(
 
 impl HostContentView {
     /// The window's content view, `frame` large, holding the layer the app's frames are drawn into and, over it, a
-    /// transparent scroll view that takes the person's scrolling. The app is started at its first layout pass.
+    /// transparent scroll view that takes the person's scrolling. The app is started at its first layout pass, and
+    /// its frames are drawn with the renderer it starts with.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the drawing layer.
     pub fn new(
         mtm: MainThreadMarker,
         frame: NSRect,
-        app: Box<dyn App>,
-        timing: Timing,
-    ) -> Retained<Self> {
+        starting: Starting,
+    ) -> Result<Retained<Self>, GraphicsCardUnavailable> {
+        let Starting {
+            app,
+            timing,
+            renderer,
+        } = starting;
         let bounds = NSRect::new(NSPoint::ZERO, frame.size);
-        let (drawing_view, views) = HostViews::new(mtm, bounds);
+        let (drawing_view, views) = HostViews::new(mtm, bounds, renderer)?;
         let scroll_view = views.scroll_view.clone();
         let running = Running {
             waiting_app: Some(app),
@@ -87,6 +106,7 @@ impl HostContentView {
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
             running: RefCell::new(running),
             ended: Cell::new(false),
+            lay_out_again: Cell::new(None),
         });
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
         let content_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -94,7 +114,16 @@ impl HostContentView {
         content_view.addSubview(&drawing_view);
         content_view.addSubview(&scroll_view);
         content_view.setNeedsLayout(true);
+        let weak_content_view = Weak::new(&*content_view);
         content_view
+            .ivars()
+            .lay_out_again
+            .set(Some(MainThreadWake::new(mtm, move || {
+                if let Some(content_view) = weak_content_view.load() {
+                    content_view.setNeedsLayout(true);
+                }
+            })));
+        Ok(content_view)
     }
 
     /// Writes the moment the window is made to the frame log, if there is one.
@@ -133,6 +162,9 @@ impl HostContentView {
                 Lifecycle::Background
             };
             self.with_host(|host, now| host.set_lifecycle(lifecycle, now));
+            if visible {
+                self.setNeedsLayout(true);
+            }
         }
     }
 
@@ -168,6 +200,14 @@ impl HostContentView {
         }
     }
 
+    fn note_happening(&self, happening: &str, details: &str) {
+        if let Ok(running) = self.ivars().running.try_borrow()
+            && let Some(frame_log) = running.timing.frame_log.as_ref()
+        {
+            frame_log.happening(happening, details);
+        }
+    }
+
     fn start_host(
         &self,
         app: Box<dyn App>,
@@ -178,6 +218,7 @@ impl HostContentView {
         let content_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {
+                content_view.note_happening("woken by a thread", "");
                 content_view.with_host(ScrollerHost::pass_thread_wakes);
             }
         });
@@ -208,9 +249,16 @@ impl HostContentView {
             )),
             (None, None) => return false,
         };
-        let _ = lay_out_pass(host, &running.views, now, running.timing.frame_log.as_mut());
-        if host.wants_layout() {
-            self.setNeedsLayout(true);
+        let _ = lay_out_pass(
+            host,
+            &mut running.views,
+            now,
+            running.timing.frame_log.as_mut(),
+        );
+        if host.wants_layout()
+            && let Some(lay_out_again) = self.ivars().lay_out_again.get()
+        {
+            lay_out_again.wake();
         }
         host.wants_close()
     }

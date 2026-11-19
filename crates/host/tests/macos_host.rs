@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use geometry::{Insets, Scale, Size};
 use host::apple::{ScrollerHost, StartingState, ViewSize};
-use host::macos::{MACOS_ABILITIES, ScrollEventPhase, ScrollerMotionTracker, covered_by_title_bar};
+use host::macos::{
+    MACOS_ABILITIES, ScreenRegion, ScrollEventPhase, ScrollerMotionTracker, covered_by_title_bar,
+};
 use host_contract::{
     AppArea, Appearance, Haptics, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
     KeyConventions, Lifecycle, PointerKind, Preferences, ScrollerMotion, Scrolling,
@@ -233,4 +235,48 @@ fn a_wheel_that_clicks_leaves_the_scroller_settled() {
         motion_after(&[(Began, Absent), (Absent, Absent)]),
         ScrollerMotion::Settled
     );
+}
+
+#[test]
+fn a_window_region_is_read_as_a_leased_display_names_it() {
+    assert_eq!(
+        ScreenRegion::parse("-983,1080,1440,900"),
+        Some(ScreenRegion {
+            x: -983.0,
+            y: 1080.0,
+            width: 1440.0,
+            height: 900.0,
+        })
+    );
+    assert_eq!(ScreenRegion::parse("-983,1080,1440"), None);
+    assert_eq!(ScreenRegion::parse("left,1080,1440,900"), None);
+    assert_eq!(ScreenRegion::parse("0,0,0,900"), None);
+}
+
+#[test]
+fn a_window_in_a_region_below_the_main_display_has_its_top_left_where_appkit_counts_it() {
+    let region = ScreenRegion {
+        x: -983.0,
+        y: 1080.0,
+        width: 1440.0,
+        height: 900.0,
+    };
+
+    let placed = region.window_frame(1200.0, 900.0, 1080.0);
+
+    assert_eq!(placed, (-983.0, -900.0, 1200.0, 900.0));
+}
+
+#[test]
+fn a_window_larger_than_its_region_is_fitted_into_it() {
+    let region = ScreenRegion {
+        x: 100.0,
+        y: 50.0,
+        width: 800.0,
+        height: 600.0,
+    };
+
+    let placed = region.window_frame(1200.0, 900.0, 1080.0);
+
+    assert_eq!(placed, (100.0, 430.0, 800.0, 600.0));
 }

@@ -3,7 +3,7 @@ use std::io::Write as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use drawing_cpu::Image;
+use drawing_vello::Image;
 use geometry::{Point, Scale, Size};
 use host::driven::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
 use host_contract::{

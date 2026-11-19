@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use drawing_cpu::Image;
+use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
 use host_contract::{App, Appearance, HostTime, Preferences};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
@@ -9,62 +9,71 @@ use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSEvent, NSView, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSRect};
-use objc2_quartz_core::{CALayer, CATransaction, kCAGravityTopLeft};
 
 use super::covered_by_title_bar;
 use super::scroll_tracing;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
-use crate::apple::{ScrollerHost, ViewSize, present};
+use crate::apple::{LayerDrawing, ScrollerHost, ViewSize};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 
-/// The views of the host's window: the layer the app's frames are drawn into, and over it a transparent scroll
-/// view, whose document view is as long as the app says.
+/// The views of the host's window: the layer the app's frames are drawn onto on the graphics card, and over it a
+/// transparent scroll view, whose document view is as long as the app says.
 pub struct HostViews {
-    pub drawing_layer: Retained<CALayer>,
+    pub drawing: LayerDrawing,
+    frame_owed: bool,
     pub scroll_view: Retained<HostScrollView>,
     pub document_view: Retained<HostDocumentView>,
 }
 
 impl HostViews {
-    /// Makes the views, `bounds` large and filling whatever holds them, and gives the view that holds the drawing
-    /// layer, which goes below the scroll view.
-    pub fn new(mtm: MainThreadMarker, bounds: NSRect) -> (Retained<NSView>, Self) {
+    /// Makes the views, `bounds` large and filling whatever holds them, drawing with `renderer`, and gives the view
+    /// that holds the drawing layer, which goes below the scroll view.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the layer.
+    pub fn new(
+        mtm: MainThreadMarker,
+        bounds: NSRect,
+        renderer: GraphicsCardRenderer,
+    ) -> Result<(Retained<NSView>, Self), GraphicsCardUnavailable> {
         let filling = NSAutoresizingMaskOptions::ViewWidthSizable
             | NSAutoresizingMaskOptions::ViewHeightSizable;
-        let drawing_layer = CALayer::new();
-        drawing_layer.setContentsGravity(
-            // SAFETY: `kCAGravityTopLeft` is a constant string that Core Animation defines and never frees.
-            unsafe { kCAGravityTopLeft },
-        );
+        let drawing = LayerDrawing::new(renderer)?;
         let drawing_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
-        drawing_view.setLayer(Some(&drawing_layer));
+        drawing_view.setLayer(Some(drawing.layer()));
         drawing_view.setWantsLayer(true);
         drawing_view.setAutoresizingMask(filling);
         let scroll_view = HostScrollView::new(mtm, bounds);
         scroll_view.setAutoresizingMask(filling);
         let document_view = HostDocumentView::new(mtm, bounds.size.width);
         scroll_view.setDocumentView(Some(&document_view));
-        (
+        Ok((
             drawing_view,
             Self {
-                drawing_layer,
+                drawing,
+                frame_owed: false,
                 scroll_view,
                 document_view,
             },
-        )
+        ))
     }
 }
 
 /// One layout pass of the host: tells the app where the scroll view is, draws and presents a frame if the app
-/// asked for one, hands over the move of the scroll view the app asked for, and ends the pass. Gives the image
-/// presented, if one was.
+/// asked for one or the last one asked for was not presented, hands over the move of the scroll view the app asked
+/// for, and ends the pass. Gives whether a frame was presented.
+///
+/// A frame is not presented while the window cannot be seen, as when it is on another Space: the graphics card
+/// gives no drawable then. It is owed, and drawn at the next layout pass, such as the one that follows the window
+/// becoming visible.
 pub fn lay_out_pass<A: App>(
     host: &mut ScrollerHost<A>,
-    views: &HostViews,
+    views: &mut HostViews,
     now: HostTime,
     frame_log: Option<&mut FrameLog>,
-) -> Option<Image> {
+) -> bool {
     let clip_bounds = views.scroll_view.contentView().bounds();
     fit_width(&views.document_view, clip_bounds.size.width);
     let offset = clip_bounds.origin.y;
@@ -77,11 +86,9 @@ pub fn lay_out_pass<A: App>(
     }
     let _ = host.move_scroller(offset, motion, now);
     let mut frame_log = frame_log;
-    let image = if host.wants_frame() {
-        draw_frame(host, &views.drawing_layer, now, frame_log.as_deref_mut())
-    } else {
-        None
-    };
+    let wanted = host.wants_frame() || views.frame_owed;
+    let presented = wanted && draw_frame(host, views, now, frame_log.as_deref_mut());
+    views.frame_owed = wanted && !presented;
     if let Some(change) = host.take_scroller_change() {
         apply(
             &views.scroll_view,
@@ -91,7 +98,7 @@ pub fn lay_out_pass<A: App>(
         );
     }
     host.end_layout_pass(now);
-    image
+    presented
 }
 
 /// The size of `view`, with the scale of its window and what the title bar covers, or `None` before it is in a
@@ -123,33 +130,29 @@ pub fn preferences_of(view: &NSView) -> Preferences {
     }
 }
 
-/// Asks the app for its frame, draws it and presents it to `drawing_layer`, and gives the image presented, if it
-/// was.
+/// Asks the app for its frame, draws it on the graphics card and presents it on the drawing layer, with the
+/// commit that follows, and gives whether it was presented.
 pub fn draw_frame<A: App>(
     host: &mut ScrollerHost<A>,
-    drawing_layer: &CALayer,
+    views: &mut HostViews,
     now: HostTime,
     frame_log: Option<&mut FrameLog>,
-) -> Option<Image> {
+) -> bool {
     let frame_started = Instant::now();
     let frame = host.frame(now);
     let frame_drawn = Instant::now();
-    let image = host.render(&frame);
+    let presented = views.drawing.draw(&frame, host.frame_size());
     let image_drawn = Instant::now();
-    CATransaction::begin();
-    CATransaction::setDisableActions(true);
-    let presented = present(drawing_layer, &image, f64::from(frame.scale.0));
-    CATransaction::commit();
     scroll_tracing::note_frame_drawn(frame_started.elapsed());
     if let Some(frame_log) = frame_log {
-        match presented {
+        match &presented {
             Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
             Err(not_presented) => {
-                frame_log.happening("frame not presented", not_presented.reason());
+                frame_log.happening("frame not presented", &not_presented.reason());
             }
         }
     }
-    presented.ok().map(|()| image)
+    presented.is_ok()
 }
 
 fn appearance_of(appearance: &NSAppearance) -> Appearance {

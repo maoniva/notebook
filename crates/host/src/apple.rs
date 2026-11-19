@@ -1,6 +1,8 @@
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-mod main_thread_wake;
+mod layer_drawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
+mod main_thread_wake;
+#[cfg(target_os = "ios")]
 mod presenting;
 mod scroller_host;
 mod utf16_document;
@@ -9,8 +11,10 @@ mod utf16_document;
 use std::path::PathBuf;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub(crate) use main_thread_wake::MainThreadWake;
+pub use layer_drawing::LayerDrawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
+pub(crate) use main_thread_wake::MainThreadWake;
+#[cfg(target_os = "ios")]
 pub(crate) use presenting::present;
 pub use scroller_host::{ScrollerChange, ScrollerHost, StartingState, ViewSize};
 pub use utf16_document::{Utf16Document, Utf16Range, Utf16Rect};

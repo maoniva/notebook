@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use drawing_cpu::Image;
+use drawing_vello::Image;
 
 const UPDATE_VARIABLE: &str = "UPDATE_STORED_IMAGES";
 const DRAWN_IMAGES_FOLDER: &str = "/var/tmp/notebook-rust/drawn-images";
