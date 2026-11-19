@@ -40,8 +40,16 @@ reads the Apple-only code and does not skip it.
 
 ## Commands a check can run
 
-Run them from the workspace root. Each Apple target must be installed (`rustup target add aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios
-aarch64-apple-ios-sim`). On this machine they already are. Run one command per target:
+Run them from the workspace root. The toolchain pinned in `rust-toolchain.toml` needs the four Apple targets.
+On 19 November 2026 it had none, though the default `stable` toolchain did, and every crate failed with
+`can't find crate for std`. Adding them fixed it:
+
+```sh
+rustup target add --toolchain 1.99.0 aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+```
+
+Listing them under `targets` in `rust-toolchain.toml`, or in `tools/setup-linux.sh`, would make rustup install them
+for everyone. Then run one command per target:
 
 ```sh
 livetree task --heavy -- cargo clippy --workspace --all-targets --locked --target aarch64-apple-darwin -- -D warnings
@@ -51,7 +59,10 @@ livetree task --heavy -- cargo clippy --workspace --all-targets --locked --targe
 ```
 
 If a crate in the workspace compiles C in its build script, add `--exclude <crate>` and list the exclusion in the
-exceptions file. `clippy` runs every check `cargo check` does, so a separate `cargo check` adds nothing.
+exceptions file. The likely case is `notebook-store-sqlite`, if it bundles SQLite. Apple's systems ship
+SQLite, so on Apple targets it can link the system library instead, and stay in the check.
+
+All four commands passed on the `phase-0` workspace as it stood on 19 November 2026, with every crate still empty. `clippy` runs every check `cargo check` does, so a separate `cargo check` adds nothing.
 
 `--all-targets` type-checks tests and examples for the Apple target as well, which works because nothing is linked.
 
