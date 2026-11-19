@@ -4,6 +4,7 @@ use notebook_model::{
 };
 
 use crate::across::{Across, plan_replace_across};
+use crate::adding_notes::plan_add_note;
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::formatting::{Formatting, plan_set_format};
 use crate::indents::plan_indents;
@@ -84,6 +85,7 @@ pub fn plan_edit(
         Edit::ChangeIndent { first, last, step } => {
             plan_indents(run, (*first, *last), selection, *step)
         }
+        Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
     }
 }
 

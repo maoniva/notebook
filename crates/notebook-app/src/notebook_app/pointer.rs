@@ -3,13 +3,15 @@ use host_contract::{
     App, EventOutcome, HitKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind,
     PointerPhase, PointerShape,
 };
-
 use notebook_view::NotebookView;
 
 use super::NotebookApp;
 
 impl NotebookApp {
     pub(super) fn handle_pointer(&mut self, pointer: PointerEvent, time: HostTime) -> EventOutcome {
+        if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
+            return outcome;
+        }
         if pointer.kind != PointerKind::Mouse {
             return EventOutcome::Ignored;
         }
@@ -44,7 +46,7 @@ impl NotebookApp {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        if self.checkbox_at(point).is_some() {
+        if self.toolbar_contains(point) || self.checkbox_at(point).is_some() {
             return HitKind::Control;
         }
         let over_a_block = self.drawn_blocks.iter().any(|placed| {

@@ -1,0 +1,36 @@
+# The new note action adds a note at the end of the notebook with one empty body block, created and modified at the
+# time of the action, and jumps the viewport so that the new note's view starts at the top of the viewport, with the
+# caret in its block. Typing then writes in the new note.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 2 offset 5
+expect viewport offset 601
+
+wait 2000 ms
+press keys for new note
+expect handled
+expect note count 3
+expect note 3 blocks body ""
+expect note 3 created at 2026-11-19 09:00:02.000
+expect note 3 modified at 2026-11-19 09:00:02.000
+expect note 2 blocks body "Milk", body "Bread"
+expect note 2 modified at 2026-01-01 01:00:00.000
+expect caret at note 3 block 1 offset 0
+refresh
+expect frame
+expect viewport offset 1202
+expect block tops 1441
+
+type "Eggs"
+expect note 3 blocks body "Eggs"
+expect caret at note 3 block 1 offset 4
+refresh

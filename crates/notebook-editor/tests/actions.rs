@@ -73,6 +73,7 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("check or uncheck", &["Control+Enter"]),
             ("indent", &["Tab", "Control+]"]),
             ("outdent", &["Shift+Tab", "Control+["]),
+            ("new note", &["Control+N"]),
         ])
     );
 }
@@ -134,6 +135,7 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
             ("check or uncheck", &["Command+Enter"]),
             ("indent", &["Tab", "Command+]"]),
             ("outdent", &["Shift+Tab", "Command+["]),
+            ("new note", &["Command+N"]),
         ])
     );
 }

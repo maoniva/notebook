@@ -41,6 +41,8 @@ pub enum Action {
     Indent,
     /// Makes every block the selection touches one shallower, a list item with its child blocks.
     Outdent,
+    /// Adds a note at the end of the notebook and goes to it, or goes to the newest note when it is blank.
+    NewNote,
 }
 
 /// The start or the end of the notebook.
@@ -142,6 +144,7 @@ const A: KeyChord = KeyChord::letter('a');
 const B: KeyChord = KeyChord::letter('b');
 const H: KeyChord = KeyChord::letter('h');
 const I: KeyChord = KeyChord::letter('i');
+const N: KeyChord = KeyChord::letter('n');
 const U: KeyChord = KeyChord::letter('u');
 const X: KeyChord = KeyChord::letter('x');
 const L: KeyChord = KeyChord::letter('l');
@@ -156,8 +159,8 @@ const CLOSING_BRACKET: KeyChord = KeyChord::letter(']');
 const OPENING_BRACKET: KeyChord = KeyChord::letter('[');
 
 use Action::{
-    Delete, Extend, Indent, Move, MoveToNotebookEnd, Outdent, Redo, SelectAll, SetKind, SplitBlock,
-    ToggleChecked, ToggleFormat, ToggleListKind, Undo,
+    Delete, Extend, Indent, Move, MoveToNotebookEnd, NewNote, Outdent, Redo, SelectAll, SetKind,
+    SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind, Undo,
 };
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
@@ -353,6 +356,7 @@ pub const ACTIONS: &[ActionRow] = &[
         &[shift(TAB), control(OPENING_BRACKET)],
         &[shift(TAB), command(OPENING_BRACKET)],
     ),
+    row(NewNote, "new note", &[control(N)], &[command(N)]),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.

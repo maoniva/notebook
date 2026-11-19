@@ -107,6 +107,7 @@ fn drawn_block_with(
                 colour: glyph_run.colour,
                 count: glyph_run.glyphs.len(),
             },
+            DisplayItem::FillRoundedRect { .. } => panic!("a block draws no rounded shape"),
         })
         .map(|drawn| format!("{drawn:?}"))
         .collect()
