@@ -100,60 +100,74 @@ points. They were saved in a run before tickets #72 and #73 were merged, at the 
 
 ## Drawing on the graphics card (ticket #78)
 
-Ticket #78 drew the frames on the graphics card into a `CAMetalLayer` whose `presentsWithTransaction` is set, in the
+Ticket #78 draws the frames on the graphics card into a `CAMetalLayer` whose `presentsWithTransaction` is set, in the
 host's layout pass, so a frame lands in the Core Animation commit that moves the scroll view (ADR 0010). To see what
-the graphics card itself buys, it measured three ways of filling that same layer in that same commit, on 19
-November 2026, from commit `1c2ea09`, which chose among them with `NOTEBOOK_RENDERER_FOR_MEASURING`:
+the graphics card itself buys, it measured three ways of filling that same layer in that same commit:
 
 - **vello_gpu**, the renderer kept;
 - **classic vello** 0.12, compute shaders into a texture copied onto the layer's drawable;
 - **the processor-drawn image**: vello_cpu as before, its pixels written into a texture and copied onto the drawable.
 
+Every number below was taken on 19 November 2026 on the display the owner marked for agents, the M1's built-in
+display at 60 Hz and a scale of 2, leased alone through LiveTree, with every window checked to be on it
+(`docs/machines.md`), after ticket #77 (blocks read ahead) was merged. The two ways not kept were deleted afterwards;
+`docs/research/macos-scrolling/renderers.sh` says how to bring them back and runs everything here. Earlier runs on
+the owner's 75 Hz display at a scale of 1, and runs whose windows were covered by other windows, are not reported: a
+covered window gets no drawable from the graphics card, so it presented nothing and its frames looked free.
+
 ### Frames late
 
-`tools/compare-scrolling-mac.sh`, on the large generated library at the default text size, in a 1200 × 870 point
-window. Each cell is frames late after input, the app's against `NSTextView`'s in the same run. Partway through the
-run the display's refresh changed from 60 Hz to 75 Hz, so the refresh is given; vello_gpu was run at both.
+`tools/compare-scrolling-mac.sh`, on the large generated library at the default text size, in a 1200 × 900 point
+window. Each cell is frames late after input, the app's against `NSTextView`'s in the same run.
 
-| Way | Refresh | A trackpad drag | A wheel | A drag of the scroll bar |
-|---|---|---|---|---|
-| Before: an image as a layer's contents (ticket #74) | 60 Hz | 60 of 60 against 1 of 60 | 20 of 20 against 1 of 20 | 59 of 59 against 5 of 57 |
-| vello_gpu | 60 Hz | 1 of 60 against 1 of 60 | 1 of 20 against 1 of 20 | 1 of 59 against 6 of 57 |
-| vello_gpu | 75 Hz | 1 of 60 against 1 of 60 | 1 of 20 against 1 of 20 | 4 of 58 against 21 of 51 |
-| classic vello | 60 Hz | 1 of 60 against 1 of 60 | 2 of 28 against 1 of 20 | 6 of 58 against 11 of 55 |
-| the processor-drawn image | 75 Hz | 1 of 60 against 13 of 60 | 2 of 20 against 1 of 20 | 3 of 58 against 18 of 51 |
+| Way | A trackpad drag | A wheel | A drag of the scroll bar |
+|---|---|---|---|
+| Before: an image as a layer's contents (ticket #74, the owner's built-in display then) | 60 of 60 against 1 of 60 | 20 of 20 against 1 of 20 | 59 of 59 against 5 of 57 |
+| vello_gpu | 1 of 60 against 1 of 60 | 1 of 20 against 1 of 20 | 17 of 59 against 30 of 45 |
+| classic vello | 1 of 60 against 2 of 60 | 1 of 20 against 1 of 20 | 1 of 59 against 25 of 45 |
+| the processor-drawn image | 1 of 60 against 2 of 60 | 2 of 20 against 1 of 20 | 4 of 59 against 25 of 44 |
 
 - **Presenting inside the commit is what fixed the late frames**, not the graphics card: the processor-drawn image
   shown through the same Metal layer is late about as rarely as vello_gpu, and one frame more than `NSTextView` in
-  the wheel. What the graphics card buys is the frame's work on the main thread, below.
-- Classic vello's wheel played 29 inputs where 20 were sent, and its slowest frames were twice the others': the Mac
-  was busy during that run, so its row is the least sure.
-- The drags past either end are left out: the bounce is ticket #75's, and all three match the app before.
+  the wheel.
+- The drags past either end are left out: the bounce is ticket #75's, and all three ways match `NSTextView` there
+  as the app did before.
 
 ### A scrolled frame's work, and the cold open
 
-A frame's work is the main thread's time in the layout pass from asking the app for its frame to presenting it, from
-the `frame-drawn` lines of the trackpad drag's trace (median and slowest). The cold open is from just before the
-process is spawned to the frame log's first frame presented, for the bundled app: a first launch with the app's own
-Metal shader cache deleted first, as after an install (5 launches), and later launches (10, after one not counted),
-with `docs/research/macos-scrolling/cold-open.py` run by `renderers.sh` beside it.
+A frame's work is the main thread's time in the layout pass, from asking the app for its frame to presenting it,
+from the `frame-drawn` lines of each trace (median and slowest). The cold open is from just before the process is
+spawned to the frame log's first frame presented, for the bundled app: a first launch with the app's own Metal
+shader cache deleted first, as after an install (5 launches), and later launches (10, after one not counted).
 
-| Way | A frame, median | A frame, slowest | First launch, median (fastest to slowest) | Later launch, median (fastest to slowest) |
+| Way | A frame in a trackpad drag, median and slowest | In a drag of the scroll bar | First launch, median (fastest to slowest) | Later launch, median (fastest to slowest) |
 |---|---|---|---|---|
-| Before: an image as a layer's contents (tickets #66 and #74) | 3.3 ms | 9.5 ms | 171 ms (146 to 179) | 182 ms (176 to 188) |
-| vello_gpu | 0.3 ms | 6.0 ms | 1,192 ms (1,189 to 1,215) | 172 ms (154 to 190) |
-| classic vello | 0.5 ms | 18.3 ms | 741 ms (733 to 749) | 181 ms (173 to 193) |
-| the processor-drawn image | 4.2 ms | 16.7 ms | 211 ms (207 to 215) | 158 ms (143 to 172) |
+| Before: an image as a layer's contents (tickets #66 and #74) | 3.3 ms, 9.5 ms | 11.6 ms, 19.5 ms | 171 ms (146 to 179) | 182 ms (176 to 188) |
+| vello_gpu | 5.2 ms, 9.9 ms | 4.4 ms, 10.2 ms | 1,266 ms (1,252 to 1,621) | 162 ms (158 to 173) |
+| classic vello | 4.9 ms, 15.7 ms | 4.2 ms, 13.3 ms | 729 ms (720 to 761) | 193 ms (160 to 442) |
+| the processor-drawn image | 6.4 ms, 13.3 ms | 5.5 ms, 12.3 ms | 224 ms (203 to 230) | 189 ms (184 to 202) |
 
-- **The first launch compiles shaders.** vello_gpu spends 1,051 to 1,071 ms making its renderer on a first launch
+- **The first launch compiles shaders.** vello_gpu spends 1,117 to 1,183 ms making its renderer on a first launch
   and 7 to 8 ms on a later one, when Metal finds the compiled shaders in the app's cache
-  (`$(getconf DARWIN_USER_CACHE_DIR)com.avinoam.notebook-rust/com.apple.metal`). Classic vello spends 578 to 610 ms.
-  The device takes 16 to 23 ms on a later launch and about 90 ms on a first.
+  (`$(getconf DARWIN_USER_CACHE_DIR)com.avinoam.notebook-rust/com.apple.metal`). Classic vello spends 552 to
+  595 ms. The device takes about 20 ms on a later launch and about 100 ms on a first.
 - **The host makes the graphics card ready on a thread of its own** from the program's start, while AppKit launches
-  (about 75 ms to the app delegate), so a later launch hides the device and shaders entirely; a first launch waits
-  for the shaders about 1 s longer. Keeping the shaders compiled across an install is a row in `docs/not-yet.md`.
+  (about 90 ms to the app delegate), so a later launch hides the device and shaders entirely; a first launch waits
+  for the shaders about 1.1 s longer. Keeping the shaders compiled across an install is a row in `docs/not-yet.md`.
+- The frames before ticket #74's numbers were taken before ticket #77, which changed the app's part of a frame, so
+  the rows compare the way of presenting, not the app's work.
 - vello_gpu's frame of the paragraph test drawn at a scale of 2 differs from vello_cpu's by at most 1 in any channel
   of any pixel (`crates/drawing-vello/tests/graphics_card_pixels.rs`, on the Mac).
+
+### Blocks read during a scroll
+
+With `NOTEBOOK_FRAME_LOG` set, a scroll trace of the app writes the frame log. In a trackpad drag and a wheel the
+app drew no paper in place of blocks. In a drag of the scroll bar, which jumps far each refresh, it drew paper while
+the far blocks were read, and the blocks appeared with no input: each storage reply woke the main thread (ticket
+#77's `MainThreadWake`), and the app laid them out over the next frames. The last ones first waited about 1 s for
+the window to close: a layout pass that asked for another only marked the view, which AppKit drops inside its own
+layout pass. The host now asks for the next pass from outside it, and the paper was gone 25 ms after the drag's
+last input.
 
 ## Versions
 

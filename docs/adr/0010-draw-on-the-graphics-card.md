@@ -33,22 +33,24 @@ with it, so `drawing-vello` turns a display list into vello's calls once for bot
 a fair stand-in for the app's: on the Mac, vello_gpu's frame differs from vello_cpu's by at most 1 in any channel of
 any pixel. It runs on Vulkan as on Metal, which the Linux host needs next.
 
-Measured on the Mac on 19 November 2026 (`docs/research/macos-scrolling.md`, "Drawing on the graphics card", with
-the commands), each filling the same `CAMetalLayer` in the same commit:
+Measured on the Mac on 19 November 2026, on the built-in display at 60 Hz and a scale of 2
+(`docs/research/macos-scrolling.md`, "Drawing on the graphics card", with the commands), each filling the same
+`CAMetalLayer` in the same commit:
 
 | Way | Trackpad drag, frames late (app, `NSTextView`) | Wheel | Scroll bar | A frame, median and slowest | First launch | Later launch |
 |---|---|---|---|---|---|---|
 | Before: an image as a layer's contents | 60 of 60, 1 of 60 | 20 of 20, 1 of 20 | 59 of 59, 5 of 57 | 3.3 ms, 9.5 ms | 171 ms | 182 ms |
-| vello_gpu | 1 of 60, 1 of 60 | 1 of 20, 1 of 20 | 1 of 59, 6 of 57 | 0.3 ms, 6.0 ms | 1,192 ms | 172 ms |
-| classic vello | 1 of 60, 1 of 60 | 2 of 28, 1 of 20 | 6 of 58, 11 of 55 | 0.5 ms, 18.3 ms | 741 ms | 181 ms |
-| the processor-drawn image | 1 of 60, 13 of 60 | 2 of 20, 1 of 20 | 3 of 58, 18 of 51 | 4.2 ms, 16.7 ms | 211 ms | 158 ms |
+| vello_gpu | 1 of 60, 1 of 60 | 1 of 20, 1 of 20 | 17 of 59, 30 of 45 | 5.2 ms, 9.9 ms | 1,266 ms | 162 ms |
+| classic vello | 1 of 60, 2 of 60 | 1 of 20, 1 of 20 | 1 of 59, 25 of 45 | 4.9 ms, 15.7 ms | 729 ms | 193 ms |
+| the processor-drawn image | 1 of 60, 2 of 60 | 2 of 20, 1 of 20 | 4 of 59, 25 of 44 | 6.4 ms, 13.3 ms | 224 ms | 189 ms |
 
-- **Classic vello was not chosen.** It met the frames-late criterion too, and compiles its shaders in about 0.6 s
-  against vello_gpu's 1.05 s, but it has a scene of its own and cannot draw without a graphics card, so the tests
+- **Classic vello was not chosen.** It met the frames-late criterion too, and compiles its shaders in about 0.57 s
+  against vello_gpu's 1.12 s, but it has a scene of its own and cannot draw without a graphics card, so the tests
   would need a second translation of the display list to keep.
 - **The processor-drawn image shown through the same layer is about as timely.** Presenting inside the commit is
-  what removed the late frames. The graphics card cuts a frame's work on the main thread from about 4 ms to 0.3 ms
-  at the median, and costs about 1 s on a first launch after an install, while it compiles shaders.
+  what removed the late frames, not the graphics card. The graphics card cuts a scrolled frame's work on the main
+  thread only from 6.4 ms to 5.2 ms at the median, and costs about 1.1 s on a first launch after an install, while
+  it compiles shaders; the processor-drawn image's first launch is 224 ms.
 
 ## Considered options
 
