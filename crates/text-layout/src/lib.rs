@@ -3,6 +3,8 @@
 mod fingerprint;
 mod fonts;
 mod paragraph;
+mod style;
 
 pub use fonts::Fonts;
 pub use paragraph::{LineLayout, ParagraphLayout, TextLayoutEnvironment};
+pub use style::{Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};

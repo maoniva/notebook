@@ -1,18 +1,22 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::Point;
-use text_layout::{Fonts, TextLayoutEnvironment};
+use text_layout::{Fonts, Paragraph, TextColours};
 
-const NARROW: TextLayoutEnvironment = TextLayoutEnvironment {
-    text_width: 360,
-    text_size: 17,
+use crate::paragraph::BODY;
+
+const NARROW: u16 = 360;
+
+const INK: TextColours = TextColours {
+    ink: Colour::BLACK,
+    highlight: Colour::WHITE,
 };
 
 fn glyph_runs_of(text: &str, origin: Point) -> Vec<drawing::GlyphRun> {
     let mut fonts = Fonts::bundled();
     let mut display_list = DisplayList::new();
     fonts
-        .lay_out_paragraph(text, NARROW)
-        .draw(origin, Colour::BLACK, &mut display_list);
+        .lay_out_paragraph(Paragraph::plain(text, BODY), NARROW)
+        .draw(origin, INK, &mut display_list);
     display_list
         .items()
         .iter()
