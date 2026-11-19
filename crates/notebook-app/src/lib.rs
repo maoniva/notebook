@@ -31,4 +31,4 @@ pub use drift_log::DriftLog;
 pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, named_library_file, prepare_library_file,
 };
-pub use notebook_app::NotebookApp;
+pub use notebook_app::{DrawnToolbarControl, NotebookApp};

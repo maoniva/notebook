@@ -53,6 +53,7 @@ use new_note_pull::PulledNewNoteControl;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::{InputStretch, OpenComposition};
+pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
 /// Notebook, as an app any host can run.
@@ -80,9 +81,10 @@ use toolbar::ShownToolbar;
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
 /// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
 /// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
-/// lasts while typing moves the caret and ends when anything else moves it. While the selection holds characters,
-/// the toolbar floats over the notebook view, and releasing a press on one of its controls runs that control's action
-/// as its key does.
+/// lasts while typing moves the caret and ends when anything else moves it. After a press, or a selection the
+/// platform's gestures make, the toolbar floats beside the selection, until typing, a key that moves the caret or a
+/// scroll by the person hides it; it stays still while the person formats, and releasing a press on one of its
+/// controls runs that control's action as its key does.
 ///
 /// Copy and cut write the selection to the clipboard as a fragment in the app's own format, with its plain text
 /// beside it, and cut deletes the selection as an undo step of its own. Paste asks the host to read the clipboard,
@@ -303,6 +305,7 @@ impl NotebookApp {
     }
 
     fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
+        self.withdraw_toolbar();
         self.bring_view_up_to_date();
         let Some(view) = self.view.as_mut() else {
             return;
@@ -383,6 +386,7 @@ impl App for NotebookApp {
                 return self.take_service_reply(id, result, event.time);
             }
             HostEventKind::ScrollerMoved { offset, motion } if self.owns_scroller() => {
+                self.withdraw_toolbar_for_scroller(motion);
                 self.follow_scroller(offset);
                 return self.follow_new_note_pull(motion, event.time);
             }

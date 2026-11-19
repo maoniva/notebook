@@ -35,6 +35,7 @@ mod pointer_steps;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod toolbar_checks;
 mod window_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
@@ -196,6 +197,7 @@ impl ScriptRun {
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
             Step::PlaceWindow(place) => self.host.place_window(place),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
+            Step::Toolbar(ref toolbar_step) => return Some(self.take_toolbar_step(toolbar_step)),
             Step::Clipboard(ref clipboard) if clipboard.is_input() => {
                 return Some(self.take_clipboard_input(clipboard));
             }
@@ -290,9 +292,7 @@ impl ScriptRun {
             Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
-            Step::ExpectOnlyBlocksLoaded(first, last) => {
-                self.check_only_blocks_loaded(*first, *last)
-            }
+            Step::ExpectOnlyBlocksLoaded(from, to) => self.check_only_blocks_loaded(*from, *to),
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::ExpectNoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
             Step::ExpectNoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
@@ -327,6 +327,7 @@ impl ScriptRun {
             | Step::Type(_)
             | Step::InputMethodCommits(_)
             | Step::InputMethod(_)
+            | Step::Toolbar(_)
             | Step::Lifecycle(_)
             | Step::RefuseSaves(_)
             | Step::StorageTakesTime(_)

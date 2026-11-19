@@ -19,6 +19,7 @@ use crate::script::input_method_steps::{
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
+use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 use notebook_model::Time;
@@ -104,6 +105,7 @@ pub enum Step {
         time: Time,
     },
     ExpectNotebookName(String),
+    Toolbar(ToolbarStep),
     Clipboard(ClipboardStep),
     ExpectNoteBlockCount(usize, usize),
     ExpectControl(&'static ActionRow, Option<Rect>),
@@ -331,6 +333,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         CLIPBOARD_STEPS,
         CONTROL_STEPS,
         WINDOW_STEPS,
+        TOOLBAR_STEPS,
         HAPTIC_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;

@@ -276,6 +276,7 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
+        self.withdraw_toolbar();
         if self.composition.is_some() {
             if let Some(range) = self.range_without_composition(range) {
                 self.let_go_of_composition();
@@ -293,6 +294,7 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn set_composing(&mut self, composition: Composition) {
+        self.withdraw_toolbar();
         self.compose(composition);
     }
 
@@ -302,6 +304,7 @@ impl TextInputDocument for NotebookApp {
 
     fn set_selection(&mut self, selection: InputSelection) {
         self.set_input_selection(selection);
+        self.offer_toolbar_for_platform_selection();
     }
 }
 
