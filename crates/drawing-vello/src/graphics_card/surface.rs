@@ -6,15 +6,43 @@ use crate::{Image, ImageSize};
 const BYTES_PER_PIXEL: u32 = 4;
 const ROW_ALIGNMENT: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
 
-/// A surface of the graphics card that a host made from its window or layer, which frames are drawn onto and
-/// presented on, at its size in device pixels.
+/// A surface of the graphics card that frames are drawn onto, at its size in device pixels.
+///
+/// It is one a host made from its window or layer, which presents them there, or one off the screen, which only
+/// keeps them to be read back.
 pub struct GraphicsCardSurface {
-    surface: wgpu::Surface<'static>,
+    kind: SurfaceKind,
     device: wgpu::Device,
     config: wgpu::SurfaceConfiguration,
     needs_configuring: bool,
     last_frame: Option<FrameCopy>,
     readable: bool,
+}
+
+enum SurfaceKind {
+    Platform(wgpu::Surface<'static>),
+    OffScreen(Option<wgpu::Texture>),
+}
+
+/// The texture the next frame is drawn onto, which is presented once drawn when it belongs to a platform's surface.
+pub(super) enum NextTexture {
+    Platform(wgpu::SurfaceTexture),
+    OffScreen(wgpu::Texture),
+}
+
+impl NextTexture {
+    pub(super) const fn texture(&self) -> &wgpu::Texture {
+        match self {
+            Self::Platform(surface_texture) => &surface_texture.texture,
+            Self::OffScreen(texture) => texture,
+        }
+    }
+
+    pub(super) fn present(self, queue: &wgpu::Queue) {
+        if let Self::Platform(surface_texture) = self {
+            queue.present(surface_texture);
+        }
+    }
 }
 
 struct FrameCopy {
@@ -33,11 +61,21 @@ impl std::fmt::Debug for GraphicsCardSurface {
 }
 
 impl GraphicsCardSurface {
-    pub(super) fn new(
+    pub(super) fn on_platform(
         surface: wgpu::Surface<'static>,
-        adapter_device: &wgpu::Device,
+        device: &wgpu::Device,
         size: FrameSize,
     ) -> Self {
+        Self::new(SurfaceKind::Platform(surface), device, size)
+    }
+
+    pub(super) fn off_screen(device: &wgpu::Device, size: FrameSize) -> Self {
+        let mut surface = Self::new(SurfaceKind::OffScreen(None), device, size);
+        surface.keep_frames_readable();
+        surface
+    }
+
+    fn new(kind: SurfaceKind, device: &wgpu::Device, size: FrameSize) -> Self {
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: SURFACE_FORMAT,
@@ -50,8 +88,8 @@ impl GraphicsCardSurface {
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
         Self {
-            surface,
-            device: adapter_device.clone(),
+            kind,
+            device: device.clone(),
             config,
             needs_configuring: true,
             last_frame: None,
@@ -100,19 +138,31 @@ impl GraphicsCardSurface {
         Image::from_premultiplied_rgba(ImageSize::from(copy.size), &pixels)
     }
 
-    pub(super) fn next_texture(
-        &mut self,
-        device: &wgpu::Device,
-    ) -> Result<wgpu::SurfaceTexture, NotPresented> {
-        if std::mem::take(&mut self.needs_configuring) {
-            self.surface.configure(device, &self.config);
-        }
-        match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(texture)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => Ok(texture),
-            _ => {
-                self.needs_configuring = true;
-                Err(NotPresented::NoSurfaceTexture)
+    pub(super) fn next_texture(&mut self) -> Result<NextTexture, NotPresented> {
+        let configuring = std::mem::take(&mut self.needs_configuring);
+        match &mut self.kind {
+            SurfaceKind::Platform(surface) => {
+                if configuring {
+                    surface.configure(&self.device, &self.config);
+                }
+                match surface.get_current_texture() {
+                    wgpu::CurrentSurfaceTexture::Success(texture)
+                    | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => {
+                        Ok(NextTexture::Platform(texture))
+                    }
+                    _ => {
+                        self.needs_configuring = true;
+                        Err(NotPresented::NoSurfaceTexture)
+                    }
+                }
+            }
+            SurfaceKind::OffScreen(kept) => {
+                if configuring || kept.is_none() {
+                    *kept = Some(off_screen_texture(&self.device, &self.config));
+                }
+                kept.clone()
+                    .map(NextTexture::OffScreen)
+                    .ok_or(NotPresented::NoSurfaceTexture)
             }
         }
     }
@@ -152,6 +202,23 @@ impl GraphicsCardSurface {
             bytes_per_row,
         });
     }
+}
+
+fn off_screen_texture(device: &wgpu::Device, config: &wgpu::SurfaceConfiguration) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("surface off the screen"),
+        size: wgpu::Extent3d {
+            width: config.width,
+            height: config.height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: config.format,
+        usage: config.usage,
+        view_formats: &[],
+    })
 }
 
 fn rgba_rows(bgra: &[u8], copy: &FrameCopy) -> Vec<u8> {

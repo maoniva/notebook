@@ -160,6 +160,13 @@ impl GraphicsCardRenderer {
         })
     }
 
+    /// A surface off the screen of `size` device pixels, whose frames are kept to be read back with
+    /// [`GraphicsCardSurface::read_last_frame`], for a check of the pixels the graphics card draws.
+    #[must_use]
+    pub fn off_screen_surface(&self, size: FrameSize) -> GraphicsCardSurface {
+        GraphicsCardSurface::off_screen(&self.device, size)
+    }
+
     /// How long making the graphics card ready took, on its own thread.
     #[must_use]
     pub const fn preparation_took(&self) -> Duration {
@@ -193,9 +200,9 @@ impl FrameRenderer for GraphicsCardRenderer {
         scale: Scale,
         target: &mut GraphicsCardSurface,
     ) -> Result<(), NotPresented> {
-        let texture = target.next_texture(&self.device)?;
+        let texture = target.next_texture()?;
         let view = texture
-            .texture
+            .texture()
             .create_view(&wgpu::TextureViewDescriptor::default());
         let mut encoder = self
             .device
@@ -225,9 +232,9 @@ impl FrameRenderer for GraphicsCardRenderer {
                 )
                 .map_err(|error| NotPresented::Refused(error.to_string()))?;
         }
-        target.keep_readable(&mut encoder, &texture.texture);
+        target.keep_readable(&mut encoder, texture.texture());
         self.queue.submit([encoder.finish()]);
-        self.queue.present(texture);
+        texture.present(&self.queue);
         Ok(())
     }
 }
