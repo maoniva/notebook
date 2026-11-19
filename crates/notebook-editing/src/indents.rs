@@ -35,7 +35,7 @@ fn indented_note(
             }
             continue;
         }
-        let with_child_blocks = index..child_blocks_end(note, index)?;
+        let with_child_blocks = index..note.child_blocks_end(index)?;
         let Some(moved) = moved_indents(blocks, with_child_blocks.clone(), step) else {
             continue;
         };
@@ -48,18 +48,6 @@ fn indented_note(
         moved_with_parent_until = with_child_blocks.end;
     }
     Ok(edited)
-}
-
-fn child_blocks_end(note: &NoteBlocks<'_>, list_item: usize) -> Result<usize, Refusal> {
-    let parent_indent = note.blocks[list_item].block.indent();
-    match note.blocks[list_item + 1..]
-        .iter()
-        .position(|note_block| note_block.block.indent() <= parent_indent)
-    {
-        Some(after) => Ok(list_item + 1 + after),
-        None if note.ends_note() => Ok(note.blocks.len()),
-        None => Err(Refusal::NeighbourNotLoaded),
-    }
 }
 
 fn moved_indents(

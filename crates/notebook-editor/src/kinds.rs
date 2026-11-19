@@ -58,6 +58,20 @@ pub fn indent_edit(action: Action, touched: &[NoteBlock]) -> Option<Edit> {
     })
 }
 
+/// The edit moving blocks up or down makes on `touched`, the blocks the selection touches in notebook order. It is
+/// `None` for another action and for no blocks.
+#[must_use]
+pub fn move_edit(action: Action, touched: &[NoteBlock]) -> Option<Edit> {
+    let Action::MoveBlocks(direction) = action else {
+        return None;
+    };
+    Some(Edit::MoveBlocks {
+        first: touched.first()?.block.id(),
+        last: touched.last()?.block.id(),
+        direction,
+    })
+}
+
 fn same_kind(one: Kind, other: Kind) -> bool {
     std::mem::discriminant(&one) == std::mem::discriminant(&other)
 }

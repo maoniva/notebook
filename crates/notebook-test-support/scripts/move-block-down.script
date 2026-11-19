@@ -1,0 +1,28 @@
+# Mod+Alt+Down moves the block the caret is in one place down in its note. It steps over the block after it together
+# with that block's child blocks, and every block keeps its id.
+
+note
+  body "Milk"
+  bullet "Bread"
+  bullet indent 1 "Rye"
+  body "Eggs"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+expect caret at note 1 block 1 offset 0
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002"
+press keys for move blocks down
+expect handled
+expect note 1 blocks bullet "Bread", bullet indent 1 "Rye", body "Milk", body "Eggs"
+expect note 1 block ids "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a803-76a5-b441-d35127ed4002"
+expect caret at note 1 block 3 offset 0
+
+press keys for move blocks down
+expect note 1 blocks bullet "Bread", bullet indent 1 "Rye", body "Eggs", body "Milk"
+expect note 1 block ids "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a800-7413-b269-738e85d8ea4d"
+expect caret at note 1 block 4 offset 0
+refresh
+expect frame

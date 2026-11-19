@@ -110,6 +110,22 @@ pub enum Edit {
         /// Whether the blocks go one deeper or one shallower.
         step: IndentStep,
     },
+    /// Moves every block from `first` to `last` one place up or down in its note, in each note they lie in, keeping
+    /// their ids, texts, kinds and formats and the selection. A list item among them takes its child blocks with it.
+    /// What moves steps over the block beside it together with that block's child blocks: going down, the block after
+    /// and its child blocks; going up, the block before with every list item it is the last child block of, up to the
+    /// one at the indent of the first block moved, or the block before alone when it is the parent block of the
+    /// first block moved. The blocks moved take new order keys between their new neighbours', and a list item that
+    /// would break the rule where it lands is lowered. In a note where the blocks moved are already at its start or
+    /// end that way, nothing moves.
+    MoveBlocks {
+        /// The first block.
+        first: BlockId,
+        /// The last block, at or after `first`.
+        last: BlockId,
+        /// Whether the blocks go up or down.
+        direction: MoveDirection,
+    },
     /// Adds a note at the end of the notebook, holding one empty body block, with the caret in it.
     AddNote {
         /// The id of the note it makes.
@@ -138,6 +154,15 @@ impl IndentStep {
         };
         Indent::new(depth).ok()
     }
+}
+
+/// Which way an [`Edit::MoveBlocks`] moves blocks in their note.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MoveDirection {
+    /// Towards the note's start.
+    Up,
+    /// Towards the note's end.
+    Down,
 }
 
 /// The loaded blocks an edit is planned on: blocks next to each other in notebook order, crossing from note to note.

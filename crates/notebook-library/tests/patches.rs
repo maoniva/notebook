@@ -1,4 +1,4 @@
-use notebook_editing::{Edit, IndentStep, LoadedRun, plan_edit};
+use notebook_editing::{Edit, IndentStep, LoadedRun, MoveDirection, plan_edit};
 use notebook_library::apply_patch;
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
@@ -118,7 +118,7 @@ pub struct GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        (0..7_usize, 0..20_usize, 0..20_usize, 0..30_usize),
+        (0..8_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -161,6 +161,9 @@ pub fn edit_on(
     }
     if generated.which == 6 {
         return indented(blocks, generated);
+    }
+    if generated.which == 7 {
+        return moved(blocks, generated);
     }
     let block = &blocks[generated.block % blocks.len()].block;
     let text = block.text();
@@ -217,6 +220,21 @@ fn indented(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection
             IndentStep::Deeper
         } else {
             IndentStep::Shallower
+        },
+    };
+    (edit, selection)
+}
+
+/// A move of the blocks from one block to another, up or down, with the selection over them.
+pub fn moved(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+    let (_, selection) = replaced_across(blocks, generated);
+    let edit = Edit::MoveBlocks {
+        first: selection.head.block,
+        last: selection.anchor.block,
+        direction: if generated.length.is_multiple_of(2) {
+            MoveDirection::Up
+        } else {
+            MoveDirection::Down
         },
     };
     (edit, selection)
@@ -283,7 +301,7 @@ fn notes_holding_blocks(blocks: &[NoteBlock]) -> Vec<NoteId> {
     notes
 }
 
-fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
+pub fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
     blocks.iter().enumerate().all(|(index, note_block)| {
         let kind = note_block.block.kind();
         let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. });
