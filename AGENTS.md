@@ -43,6 +43,7 @@ Run these from the repository root. The tasks are named in `.ltconf`.
 | `livetree task check` | Runs every check of the architecture's rules (`cargo xtask check`). `cargo xtask check <name>` runs one, and `cargo xtask` lists them. |
 | `livetree task lint` | Checks formatting, then runs clippy with every warning treated as an error |
 | `livetree task format` | Formats the workspace |
+| `livetree task large-library` | Makes the large generated library at `/var/tmp/notebook-rust/generated-libraries/large.sqlite`. `cargo run -p notebook-test-support --bin generate-library -- <small\|large> [--path <file>]` makes either recipe anywhere outside an app's data folder. |
 
 - The toolchain is pinned in `rust-toolchain.toml`. The lint settings are in `[workspace.lints]` in `Cargo.toml`,
   and the limits on function length, parameters and branching are in `clippy.toml`.

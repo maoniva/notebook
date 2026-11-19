@@ -3,11 +3,11 @@ use notebook_store::{
     LaunchRequest, LayoutEnvironment, RequestNumber, StorageAnswer, StorageRequest,
 };
 use notebook_store_sqlite::start_storage_thread;
-use notebook_test_support::{Recipe, make_generated_library};
+use notebook_test_support::{GeneratedLibraryError, Recipe, make_generated_library};
 
 use crate::support::new_test_folder;
 
-fn launch_request() -> LaunchRequest {
+const fn launch_request() -> LaunchRequest {
     LaunchRequest {
         environment: LayoutEnvironment {
             text_width: 640,
@@ -53,10 +53,10 @@ fn the_small_library_reads_back_as_its_recipe_wrote_it() {
 
     assert_eq!(notebook.name, "Small generated notebook");
     let block_counts: Vec<u64> = notebook.notes.iter().map(|note| note.block_count).collect();
-    assert_eq!(block_counts, [10, 11, 7, 9]);
+    assert_eq!(block_counts, [10, 10, 11, 7]);
     let first = &notebook.blocks[0].block;
     assert_eq!(first.text(), "Über made.");
-    assert_eq!(first.kind(), Kind::Task { done: true });
+    assert_eq!(first.kind(), Kind::Body);
     assert_eq!((first.indent().get(), first.spans().len()), (0, 0));
     let content = Recipe::SMALL.content();
     let read_back: Vec<_> = notebook
@@ -70,4 +70,36 @@ fn the_small_library_reads_back_as_its_recipe_wrote_it() {
         .map(|note_block| note_block.block.clone())
         .collect();
     assert_eq!(read_back, written);
+}
+
+#[test]
+fn a_library_inside_an_apps_data_folder_is_refused_and_nothing_is_written() {
+    let folder = new_test_folder();
+    for data_folder in [
+        "com.avinoam.notebook",
+        "com.avinoam.notebook2",
+        "com.avinoam.notebook-rust",
+    ] {
+        let path = folder.join(data_folder).join("library.sqlite");
+
+        let refusal = make_generated_library(&Recipe::SMALL, &path);
+
+        assert!(
+            matches!(&refusal, Err(GeneratedLibraryError::InAppDataFolder(refused)) if *refused == path),
+            "{refusal:?}"
+        );
+        assert!(!folder.join(data_folder).exists());
+    }
+}
+
+#[test]
+fn a_library_goes_under_var_tmp_unless_told_otherwise() {
+    assert_eq!(
+        Recipe::SMALL.default_path(),
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/small.sqlite")
+    );
+    assert_eq!(
+        Recipe::LARGE.default_path(),
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/large.sqlite")
+    );
 }

@@ -5,6 +5,7 @@ tasks:
   test: cargo nextest run --locked --workspace
   check: cargo xtask check
   lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
+  large-library: cargo run --locked --release -p notebook-test-support --bin generate-library -- large
   format:
     cmd: cargo fmt --all
     class: light

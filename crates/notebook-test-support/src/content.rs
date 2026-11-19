@@ -63,9 +63,11 @@ fn made_up_blocks(
     block_count: u32,
 ) -> Vec<NoteBlock> {
     let mut previous_indent = None;
+    let mut previous_kind = None;
     (0..block_count)
         .map(|block_index| {
-            let kind = made_up_kind(numbers);
+            let kind = made_up_kind(numbers, previous_kind);
+            previous_kind = Some(kind);
             let indent = next_indent(numbers, kind, previous_indent);
             previous_indent = Some(indent);
             let word_count = made_up_word_count(numbers);
@@ -86,7 +88,29 @@ fn made_up_blocks(
         .collect()
 }
 
-fn made_up_kind(numbers: &mut SeededNumbers) -> Kind {
+/// The kind of a block after a block of `previous_kind`, or of the first block of a note.
+///
+/// A note often starts with a heading, and a list item is often followed by another of its kind, so lists run long
+/// enough to nest deeply.
+fn made_up_kind(numbers: &mut SeededNumbers, previous_kind: Option<Kind>) -> Kind {
+    match previous_kind {
+        None if numbers.chance(1, 2) => {
+            return if numbers.chance(1, 2) {
+                Kind::LargeHeading
+            } else {
+                Kind::SmallHeading
+            };
+        }
+        Some(Kind::Bullet | Kind::Numbered) if numbers.chance(4, 5) => {
+            return previous_kind.expect("a previous kind");
+        }
+        Some(Kind::Task { .. }) if numbers.chance(4, 5) => {
+            return Kind::Task {
+                done: numbers.chance(1, 3),
+            };
+        }
+        _ => {}
+    }
     match numbers.number_from(1, 100) {
         1..=45 => Kind::Body,
         46..=49 => Kind::LargeHeading,

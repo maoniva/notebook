@@ -33,3 +33,30 @@ fn the_same_recipe_twice_gives_identical_library_files() {
     assert!(first_bytes.len() > 4096);
     assert!(first_bytes == second_bytes, "the two library files differ");
 }
+
+#[test]
+fn an_unknown_recipe_is_refused_with_the_usage() {
+    let output = generate_library(&["medium"]);
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "usage: generate-library <small|large> [--path <file>]\n"
+    );
+}
+
+#[test]
+fn the_program_refuses_an_apps_data_folder() {
+    let path = new_test_folder().join("com.avinoam.notebook-rust/library.sqlite");
+
+    let output = generate_library(&["small", "--path", path.to_str().expect("a UTF-8 path")]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        format!(
+            "generate-library: {} is inside an app's data folder, where a generated library is never written\n",
+            path.display()
+        )
+    );
+}
