@@ -125,6 +125,7 @@ impl ScriptRun {
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
             Step::ExpectBlockTops(expected) => self.check_block_tops(expected),
+            Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
             Step::Refresh
@@ -207,6 +208,31 @@ impl ScriptRun {
         };
         Err(format!(
             "expected the block tops {expected_text}, but the last frame drew {drawn_text}"
+        ))
+    }
+
+    fn check_list_numbers(&self, expected: &[u32]) -> Result<(), String> {
+        let shown = |numbers: &[u32]| {
+            if numbers.is_empty() {
+                "none".to_owned()
+            } else {
+                joined(numbers.iter())
+            }
+        };
+        if self.host.last_frame().is_none() {
+            return Err(format!(
+                "expected the list numbers {}, but no frame has been drawn",
+                shown(expected)
+            ));
+        }
+        let drawn = self.host.app().drawn_list_numbers();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the list numbers {}, but the last frame drew {}",
+            shown(expected),
+            shown(&drawn)
         ))
     }
 

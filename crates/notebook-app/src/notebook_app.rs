@@ -124,6 +124,17 @@ impl NotebookApp {
         &self.drawn_blocks
     }
 
+    /// The numbers the last frame drew before its numbered items, top to bottom.
+    ///
+    /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.
+    #[must_use]
+    pub fn drawn_list_numbers(&self) -> Vec<u32> {
+        self.drawn_blocks
+            .iter()
+            .filter_map(|placed| self.layouts.get(&placed.block)?.list_number())
+            .collect()
+    }
+
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
         let environment = text_layout_environment(state);

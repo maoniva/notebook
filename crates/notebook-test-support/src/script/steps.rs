@@ -20,6 +20,7 @@ pub enum Step {
     ExpectOutcome(EventOutcome),
     ExpectViewportOffset(u64),
     ExpectBlockTops(Vec<u64>),
+    ExpectListNumbers(Vec<u32>),
     ExpectFrameLike(String),
     ExpectScrollerMoves(Vec<ScrollerMove>),
 }
@@ -67,6 +68,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         ))
     }),
     ("expect block tops", read_block_tops),
+    ("expect list numbers", read_list_numbers),
     ("expect frame like", |values| {
         Ok(Step::ExpectFrameLike(
             values.word("the name of a stored image")?.text.clone(),
@@ -139,6 +141,18 @@ fn read_block_tops(values: &mut Values) -> Result<Step, String> {
         block_tops.push(values.number("a block top")?);
     }
     Ok(Step::ExpectBlockTops(block_tops))
+}
+
+fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::ExpectListNumbers(Vec::new()));
+    }
+    let mut list_numbers = vec![values.number("a list number")?];
+    while !values.rest_is_empty() {
+        list_numbers.push(values.number("a list number")?);
+    }
+    Ok(Step::ExpectListNumbers(list_numbers))
 }
 
 fn read_scroller_moves(values: &mut Values) -> Result<Step, String> {

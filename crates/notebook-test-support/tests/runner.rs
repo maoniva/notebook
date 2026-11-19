@@ -51,6 +51,26 @@ fn wrong_block_tops_are_shown_beside_the_drawn_ones() {
 }
 
 #[test]
+fn wrong_list_numbers_are_shown_beside_the_drawn_ones() {
+    let text = "note
+  numbered \"One\"
+  bullet \"Between\"
+  numbered \"Two\"
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect list numbers none
+";
+
+    assert_eq!(
+        failure_of("wrong-list-numbers", text),
+        "10: expected the list numbers none, but the last frame drew 1 2"
+    );
+}
+
+#[test]
 fn a_frame_that_was_not_drawn_fails_the_expectation_of_one() {
     let text = format!("{SCENE}refresh\nscroll 1 lines down\nrefresh\nexpect frame\n");
 
