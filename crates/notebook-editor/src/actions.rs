@@ -13,6 +13,11 @@ pub enum Action {
     Move(CaretMovement),
     /// Moves the selection head, keeping the selection anchor where it is.
     Extend(CaretMovement),
+    /// Splits the block at the caret, as Return does, after deleting the selection if there is one.
+    SplitBlock,
+    /// Deletes the selection, or the text from the caret to where the movement would take it: a character or a
+    /// word, to the left or the right. At a block's start or end it joins the block to its neighbour in the note.
+    Delete(CaretMovement),
 }
 
 /// Where a move of the caret or of the selection head goes, in left to right text.
@@ -135,6 +140,9 @@ const UP: KeyChord = KeyChord::plain(NamedKey::ArrowUp);
 const DOWN: KeyChord = KeyChord::plain(NamedKey::ArrowDown);
 const HOME: KeyChord = KeyChord::plain(NamedKey::Home);
 const END: KeyChord = KeyChord::plain(NamedKey::End);
+const ENTER: KeyChord = KeyChord::plain(NamedKey::Enter);
+const BACKSPACE: KeyChord = KeyChord::plain(NamedKey::Backspace);
+const DELETE: KeyChord = KeyChord::plain(NamedKey::Delete);
 
 const fn shift(chord: KeyChord) -> KeyChord {
     chord.with(ModifierKey::Shift)
@@ -152,7 +160,7 @@ const fn command(chord: KeyChord) -> KeyChord {
     chord.with(ModifierKey::Command)
 }
 
-use Action::{Extend, Move};
+use Action::{Delete, Extend, Move, SplitBlock};
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
@@ -228,6 +236,21 @@ pub const ACTIONS: &[ActionRow] = &[
         &[shift(END)],
         &[shift(command(RIGHT))],
     ),
+    row(SplitBlock, "split block", &[ENTER], &[ENTER]),
+    row(Delete(Left), "delete backward", &[BACKSPACE], &[BACKSPACE]),
+    row(Delete(Right), "delete forward", &[DELETE], &[DELETE]),
+    row(
+        Delete(WordLeft),
+        "delete word backward",
+        &[control(BACKSPACE)],
+        &[alt(BACKSPACE)],
+    ),
+    row(
+        Delete(WordRight),
+        "delete word forward",
+        &[control(DELETE)],
+        &[alt(DELETE)],
+    ),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.
@@ -256,30 +279,40 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
         .map(|row| row.action)
 }
 
-/// The action a command from the platform's input system names: a move by a character, a word or a line, where
-/// a line backward is up and forward is down. Other commands name none yet.
+/// The action a command from the platform's input system names: a line break splits the block; a move or a
+/// deletion by a character or a word, and a move by a line, where a line backward is up and forward is down. Other
+/// commands name none yet.
 #[must_use]
 pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
-    let TextCommand::Move {
-        direction,
-        unit,
-        extend,
-    } = command
-    else {
-        return None;
-    };
-    let movement = match (unit, direction) {
-        (TextUnit::Character, TextDirection::Backward) => Left,
-        (TextUnit::Character, TextDirection::Forward) => Right,
-        (TextUnit::Word, TextDirection::Backward) => WordLeft,
-        (TextUnit::Word, TextDirection::Forward) => WordRight,
-        (TextUnit::Line, TextDirection::Backward) => Up,
-        (TextUnit::Line, TextDirection::Forward) => Down,
-        _ => return None,
-    };
-    Some(if extend {
-        Extend(movement)
-    } else {
-        Move(movement)
-    })
+    match command {
+        TextCommand::InsertLineBreak => Some(SplitBlock),
+        TextCommand::Delete { direction, unit } => match (unit, direction) {
+            (TextUnit::Character, TextDirection::Backward) => Some(Delete(Left)),
+            (TextUnit::Character, TextDirection::Forward) => Some(Delete(Right)),
+            (TextUnit::Word, TextDirection::Backward) => Some(Delete(WordLeft)),
+            (TextUnit::Word, TextDirection::Forward) => Some(Delete(WordRight)),
+            _ => None,
+        },
+        TextCommand::Move {
+            direction,
+            unit,
+            extend,
+        } => {
+            let movement = match (unit, direction) {
+                (TextUnit::Character, TextDirection::Backward) => Left,
+                (TextUnit::Character, TextDirection::Forward) => Right,
+                (TextUnit::Word, TextDirection::Backward) => WordLeft,
+                (TextUnit::Word, TextDirection::Forward) => WordRight,
+                (TextUnit::Line, TextDirection::Backward) => Up,
+                (TextUnit::Line, TextDirection::Forward) => Down,
+                _ => return None,
+            };
+            Some(if extend {
+                Extend(movement)
+            } else {
+                Move(movement)
+            })
+        }
+        _ => None,
+    }
 }

@@ -4,6 +4,11 @@
 //! which [`action_for_key`] looks up, and which the platform's text commands name through
 //! [`action_for_text_command`]. [`move_selection`] moves the caret or the selection head over the loaded blocks.
 //!
+//! Typing has its meaning here too: [`InputText`] is the input text the platform's text input queries, the blocks
+//! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text
+//! and line breaks, [`typing_formats`] gives the formats typed text takes, and [`deletion`] the edit that deleting
+//! by a character or a word makes, joining blocks at their ends.
+//!
 //! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
 //! [`CaretBlink`] says when the caret is shown as it blinks.
@@ -11,6 +16,8 @@
 mod actions;
 mod caret_blink;
 mod caret_movement;
+mod input_text;
+mod typing;
 mod viewport_scrolling;
 
 pub use actions::{
@@ -19,6 +26,8 @@ pub use actions::{
 };
 pub use caret_blink::CaretBlink;
 pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
+pub use input_text::InputText;
+pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 
 pub use viewport_scrolling::{
     FINGERS_STILL_BEFORE_LIFT, MOMENTUM_KEPT_PER_MILLISECOND, MOMENTUM_REFRESH_INTERVAL,
