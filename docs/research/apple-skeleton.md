@@ -10,6 +10,8 @@ no speed budgets (ADR 0010); these numbers are reported, not checked.
   screen's scale of 3, and scrolls it with `UIScrollView`'s own momentum. Not one frame of 1,241 went
   over 16.7 ms while swiping fast. The cold open is about 890 ms from `simctl launch`, of which the app's own part is
   under 10 ms: UIKit takes about 420 ms in the simulator before the app delegate hears that it launched.
+  Screenshots of the first screen and after a swipe: `apple-skeleton/ios-first-screen.png` and
+  `apple-skeleton/ios-scrolled.png`.
 - **iOS: `KeepAnchor` works on `UIScrollView`.** Setting `contentOffset` while it decelerates keeps the momentum
   going from the new offset (`docs/design/host-contract.md`, "Settled by the iOS skeleton").
 - **macOS: opens, unchecked when scrolled.** The program opens the large generated library in a window and presents
