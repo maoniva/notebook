@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use drawing::FontData;
 
+use crate::moving::words_of;
 use crate::paragraph::{Highlighted, ParagraphLayout};
 use crate::style::{Paragraph, TextStyle};
 
@@ -121,6 +122,9 @@ impl Fonts {
         let mut layout = builder.build(paragraph.text);
         layout.set_alignment(Alignment::Start, AlignmentOptions::default());
         layout.break_all_lines(Some(f32::from(text_width)));
-        ParagraphLayout::from_parley(&layout, style.line_height, &self.font_data_by_blob)
+        let mut laid_out =
+            ParagraphLayout::from_parley(&layout, style.line_height, &self.font_data_by_blob);
+        laid_out.words = words_of(&layout, paragraph.text);
+        laid_out
     }
 }

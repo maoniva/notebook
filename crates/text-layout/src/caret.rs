@@ -92,19 +92,7 @@ impl ParagraphLayout {
             .iter()
             .rposition(|line| line_top_as_f32(line.top) <= point.y)
             .unwrap_or(0);
-        let next_line_start = self
-            .lines()
-            .get(line_index + 1)
-            .map(|line| line.text_range.start);
-        self.caret_stops[line_index]
-            .iter()
-            .filter(|stop| Some(stop.text_offset) != next_line_start)
-            .min_by(|one, other| {
-                (one.x - point.x)
-                    .abs()
-                    .total_cmp(&(other.x - point.x).abs())
-            })
-            .map_or(0, |stop| stop.text_offset)
+        self.text_offset_on_line(line_index, point.x)
     }
 }
 
