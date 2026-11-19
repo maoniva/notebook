@@ -211,6 +211,7 @@ impl ScriptRun {
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
             Step::ExpectCaret(block, offset) => self.check_caret(*block, *offset),
+            Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
@@ -426,6 +427,21 @@ impl ScriptRun {
             said(selection.anchor),
             said(selection.head)
         ))
+    }
+
+    fn check_blocks_loaded(&self, first: BlockName, last: BlockName) -> Result<(), String> {
+        let loaded = self.host.app().loaded_blocks();
+        let missing = self
+            .names
+            .blocks_from(first, last)?
+            .into_iter()
+            .find(|block| !loaded.contains(block));
+        match missing.and_then(|block| self.names.name_of(block)) {
+            None => Ok(()),
+            Some(name) => Err(format!(
+                "expected every block from {first} to {last} loaded, but {name} is not"
+            )),
+        }
     }
 
     fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {

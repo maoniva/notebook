@@ -1,8 +1,8 @@
 use std::ops::Range;
 
-use geometry::Point;
+use geometry::{Point, pixels_from_whole};
 use host_contract::{EventOutcome, HostRequest, HostTime, ModifierKey, Modifiers};
-use notebook_editor::SelectingBy;
+use notebook_editor::{DragScrolling, SelectingBy};
 use notebook_model::{Selection, TextPosition};
 
 use super::NotebookApp;
@@ -12,6 +12,7 @@ pub(super) struct PointerSelecting {
     first_unit: Range<TextPosition>,
     by: SelectingBy,
     pointer: Point,
+    scrolling: DragScrolling,
 }
 
 impl NotebookApp {
@@ -57,18 +58,45 @@ impl NotebookApp {
             first_unit,
             by,
             pointer: point,
+            scrolling: DragScrolling::default(),
         });
         self.caret_blink.restart(time);
         self.requests.push(HostRequest::Frame);
         EventOutcome::Handled
     }
 
-    pub(super) fn drag_selection(&mut self, point: Point) -> bool {
+    pub(super) fn drag_selection(&mut self, point: Point, time: HostTime) -> bool {
         let Some(selecting) = self.pointer_selecting.as_mut() else {
             return false;
         };
         selecting.pointer = point;
-        let selecting = selecting.clone();
+        self.scroll_while_selecting(time);
+        self.follow_pointer_with_selection_head();
+        true
+    }
+
+    pub(super) fn scroll_while_selecting(&mut self, time: HostTime) {
+        let viewport_height = self.viewport_height();
+        let (Some(selecting), Some(view)) = (self.pointer_selecting.as_mut(), self.view.as_mut())
+        else {
+            return;
+        };
+        let viewport_offset_before = view.viewport_offset();
+        let distance_past = distance_past_viewport(selecting.pointer.y, viewport_height);
+        if selecting.scrolling.follow(view, distance_past, time) {
+            self.requests.push(HostRequest::Frame);
+        }
+        if view.viewport_offset() != viewport_offset_before {
+            self.revealing = true;
+        }
+    }
+
+    pub(super) fn follow_pointer_with_selection_head(&mut self) {
+        let Some(selecting) = self.pointer_selecting.clone() else {
+            return;
+        };
+        let bottom = whole_pixels_as_f32(self.viewport_height().saturating_sub(1));
+        let point = Point::new(selecting.pointer.x, selecting.pointer.y.clamp(0.0, bottom));
         let Some(selection) = self
             .placing_caret()
             .and_then(|placing| {
@@ -87,15 +115,29 @@ impl NotebookApp {
                 })
             })
         else {
-            return true;
+            return;
         };
         if self.selection.replace(selection) != Some(selection) {
             self.requests.push(HostRequest::Frame);
         }
-        true
     }
 
     pub(super) fn stop_selecting(&mut self) {
         self.pointer_selecting = None;
     }
+}
+
+fn distance_past_viewport(y: f32, viewport_height: u32) -> f32 {
+    let bottom = whole_pixels_as_f32(viewport_height);
+    if y < 0.0 {
+        y
+    } else if y > bottom {
+        y - bottom
+    } else {
+        0.0
+    }
+}
+
+fn whole_pixels_as_f32(pixels: u32) -> f32 {
+    pixels_from_whole(i32::try_from(pixels).unwrap_or(i32::MAX))
 }

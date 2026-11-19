@@ -42,8 +42,16 @@ impl NotebookApp {
                 let offset = whole_pixels_as_f64(view.viewport_offset());
                 (KnownScroller::of_view(view, offset), ScrollReason::Jump)
             },
-            |known| (known.moved_with(view), ScrollReason::KeepAnchor),
+            |known| {
+                let reason = if self.revealing {
+                    ScrollReason::Reveal
+                } else {
+                    ScrollReason::KeepAnchor
+                };
+                (known.moved_with(view), reason)
+            },
         );
+        self.revealing = false;
         if self.scroller.replace(place) == Some(place) {
             return;
         }

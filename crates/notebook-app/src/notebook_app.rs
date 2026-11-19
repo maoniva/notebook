@@ -58,6 +58,7 @@ pub struct NotebookApp {
     selection: Option<Selection>,
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
+    revealing: bool,
     caret_blink: CaretBlink,
     drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
@@ -88,6 +89,7 @@ impl NotebookApp {
             selection: None,
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
+            revealing: false,
             caret_blink: CaretBlink::new(None),
             drawn_caret: None,
             pointer_shape: None,
@@ -324,17 +326,20 @@ impl NotebookApp {
             .rev()
             .take_while(|block| block.block_top >= keep_to)
             .count();
-        let far_blocks: Vec<BlockId> = placed[..far_above]
-            .iter()
-            .chain(&placed[placed.len() - far_below..])
-            .map(|block| block.block)
-            .collect();
-        if far_blocks.is_empty() {
+        if far_above + far_below == 0 {
             return;
         }
-        self.library.unload(Direction::Backward, far_above);
-        self.library.unload(Direction::Forward, far_below);
-        for block in far_blocks {
+        let blocks: Vec<BlockId> = placed.iter().map(|block| block.block).collect();
+        let dropped_above = self
+            .library
+            .unload(Direction::Backward, far_above, self.selection);
+        let dropped_below = self
+            .library
+            .unload(Direction::Forward, far_below, self.selection);
+        let far_blocks = blocks[..dropped_above]
+            .iter()
+            .chain(&blocks[blocks.len() - dropped_below..]);
+        for &block in far_blocks {
             self.layouts.remove(&block);
         }
         self.bring_view_up_to_date();
@@ -388,7 +393,9 @@ impl App for NotebookApp {
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.follow_momentum(request.time);
+        self.scroll_while_selecting(request.time);
         self.load_around_viewport();
+        self.follow_pointer_with_selection_head();
         self.tell_scroller();
         let state = self
             .host_state

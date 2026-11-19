@@ -14,7 +14,7 @@ impl NotebookApp {
         let primary = pointer.button == Some(PointerButton::Primary);
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
-                if !self.drag_selection(pointer.position) {
+                if !self.drag_selection(pointer.position, time) {
                     self.show_pointer_shape(pointer.position);
                 }
                 EventOutcome::Handled

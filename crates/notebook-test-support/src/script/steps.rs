@@ -30,6 +30,7 @@ pub enum Step {
     ExpectFrameLike(String),
     ExpectScrollerMoves(Vec<ScrollerMove>),
     ExpectCaret(BlockName, usize),
+    ExpectBlocksLoaded(BlockName, BlockName),
     ExpectSelection {
         anchor: PositionName,
         head: PositionName,
@@ -164,6 +165,11 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("expect scroller moves", read_scroller_moves),
     ("expect caret at", read_expect_caret),
     ("expect selection from", read_expect_selection),
+    ("expect blocks loaded from", |values| {
+        let first = block_name(values)?;
+        values.exactly("to")?;
+        Ok(Step::ExpectBlocksLoaded(first, block_name(values)?))
+    }),
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
     }),
