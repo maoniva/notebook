@@ -1,0 +1,173 @@
+use host_contract::{
+    Key, KeyConventions, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, TextCommand,
+    TextDirection, TextUnit,
+};
+use notebook_editor::{ACTIONS, Action, CaretMovement, action_for_key, action_for_text_command};
+
+fn keys_written(conventions: KeyConventions) -> Vec<(&'static str, Vec<String>)> {
+    ACTIONS
+        .iter()
+        .map(|row| {
+            (
+                row.name,
+                row.keys(conventions)
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+fn written(rows: &[(&'static str, &[&str])]) -> Vec<(&'static str, Vec<String>)> {
+    rows.iter()
+        .map(|(name, keys)| (*name, keys.iter().map(|key| (*key).to_owned()).collect()))
+        .collect()
+}
+
+#[test]
+fn the_table_names_every_action_with_its_keys_under_the_control_key() {
+    assert_eq!(
+        keys_written(KeyConventions::ControlKey),
+        written(&[
+            ("move left", &["ArrowLeft"]),
+            ("move right", &["ArrowRight"]),
+            ("move word left", &["Control+ArrowLeft"]),
+            ("move word right", &["Control+ArrowRight"]),
+            ("move up", &["ArrowUp"]),
+            ("move down", &["ArrowDown"]),
+            ("move to line start", &["Home"]),
+            ("move to line end", &["End"]),
+            ("extend selection left", &["Shift+ArrowLeft"]),
+            ("extend selection right", &["Shift+ArrowRight"]),
+            ("extend selection word left", &["Shift+Control+ArrowLeft"]),
+            ("extend selection word right", &["Shift+Control+ArrowRight"]),
+            ("extend selection up", &["Shift+ArrowUp"]),
+            ("extend selection down", &["Shift+ArrowDown"]),
+            ("extend selection to line start", &["Shift+Home"]),
+            ("extend selection to line end", &["Shift+End"]),
+        ])
+    );
+}
+
+#[test]
+fn the_table_names_every_action_with_its_keys_under_the_command_key() {
+    assert_eq!(
+        keys_written(KeyConventions::CommandKey),
+        written(&[
+            ("move left", &["ArrowLeft"]),
+            ("move right", &["ArrowRight"]),
+            ("move word left", &["Alt+ArrowLeft"]),
+            ("move word right", &["Alt+ArrowRight"]),
+            ("move up", &["ArrowUp"]),
+            ("move down", &["ArrowDown"]),
+            ("move to line start", &["Command+ArrowLeft"]),
+            ("move to line end", &["Command+ArrowRight"]),
+            ("extend selection left", &["Shift+ArrowLeft"]),
+            ("extend selection right", &["Shift+ArrowRight"]),
+            ("extend selection word left", &["Shift+Alt+ArrowLeft"]),
+            ("extend selection word right", &["Shift+Alt+ArrowRight"]),
+            ("extend selection up", &["Shift+ArrowUp"]),
+            ("extend selection down", &["Shift+ArrowDown"]),
+            ("extend selection to line start", &["Shift+Command+ArrowLeft"]),
+            ("extend selection to line end", &["Shift+Command+ArrowRight"]),
+        ])
+    );
+}
+
+fn pressed(key: NamedKey, held: &[ModifierKey]) -> KeyEvent {
+    KeyEvent {
+        key: Key::Named(key),
+        state: KeyState::Pressed,
+        repeat: false,
+        modifiers: held
+            .iter()
+            .fold(Modifiers::NONE, |modifiers, key| modifiers.with(*key)),
+        text: None,
+    }
+}
+
+#[test]
+fn a_key_names_the_action_its_chord_names_under_the_key_conventions() {
+    use ModifierKey::{Alt, Command, Control, Shift};
+    use NamedKey::{ArrowLeft, ArrowRight, End};
+    let word_left = Some(Action::Move(CaretMovement::WordLeft));
+    assert_eq!(
+        [
+            action_for_key(&pressed(ArrowLeft, &[Control]), KeyConventions::ControlKey),
+            action_for_key(&pressed(ArrowLeft, &[Alt]), KeyConventions::CommandKey),
+            action_for_key(&pressed(End, &[Shift]), KeyConventions::ControlKey),
+            action_for_key(&pressed(ArrowRight, &[Command]), KeyConventions::CommandKey),
+        ],
+        [
+            word_left,
+            word_left,
+            Some(Action::Extend(CaretMovement::LineEnd)),
+            Some(Action::Move(CaretMovement::LineEnd)),
+        ]
+    );
+}
+
+#[test]
+fn the_other_conventions_modifier_cancels_the_chord() {
+    use ModifierKey::{Alt, Command, Control};
+    use NamedKey::ArrowLeft;
+    assert_eq!(
+        [
+            action_for_key(&pressed(ArrowLeft, &[Command]), KeyConventions::ControlKey),
+            action_for_key(&pressed(ArrowLeft, &[Control]), KeyConventions::CommandKey),
+            action_for_key(&pressed(ArrowLeft, &[Alt]), KeyConventions::ControlKey),
+            action_for_key(&pressed(ArrowLeft, &[Control, Command]), KeyConventions::ControlKey),
+        ],
+        [None, None, None, None]
+    );
+}
+
+#[test]
+fn control_with_alt_away_from_macos_runs_no_move_since_it_may_be_alt_gr() {
+    let alt_gr_arrow = pressed(
+        NamedKey::ArrowRight,
+        &[ModifierKey::Control, ModifierKey::Alt],
+    );
+    assert_eq!(
+        action_for_key(&alt_gr_arrow, KeyConventions::ControlKey),
+        None
+    );
+}
+
+#[test]
+fn a_released_key_names_no_action() {
+    let released = KeyEvent {
+        state: KeyState::Released,
+        ..pressed(NamedKey::ArrowLeft, &[])
+    };
+    assert_eq!(action_for_key(&released, KeyConventions::ControlKey), None);
+}
+
+#[test]
+fn a_move_from_the_platform_names_the_same_actions() {
+    let command = |direction, unit, extend| TextCommand::Move {
+        direction,
+        unit,
+        extend,
+    };
+    use TextDirection::{Backward, Forward};
+    assert_eq!(
+        [
+            action_for_text_command(command(Backward, TextUnit::Character, false)),
+            action_for_text_command(command(Forward, TextUnit::Word, true)),
+            action_for_text_command(command(Backward, TextUnit::Line, false)),
+            action_for_text_command(command(Forward, TextUnit::Line, true)),
+            action_for_text_command(command(Forward, TextUnit::Document, false)),
+            action_for_text_command(TextCommand::Copy),
+        ],
+        [
+            Some(Action::Move(CaretMovement::Left)),
+            Some(Action::Extend(CaretMovement::WordRight)),
+            Some(Action::Move(CaretMovement::Up)),
+            Some(Action::Extend(CaretMovement::Down)),
+            None,
+            None,
+        ]
+    );
+}

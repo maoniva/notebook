@@ -4,9 +4,14 @@
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
 //! [`CaretBlink`] says when the caret is shown as it blinks.
 
+mod actions;
 mod caret_blink;
 mod viewport_scrolling;
 
+pub use actions::{
+    ACTIONS, Action, ActionRow, CaretMovement, KeyChord, action_for_key, action_for_text_command,
+    action_named,
+};
 pub use caret_blink::CaretBlink;
 
 pub use viewport_scrolling::{
