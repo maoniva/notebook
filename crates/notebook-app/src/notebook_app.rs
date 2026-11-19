@@ -150,15 +150,6 @@ impl NotebookApp {
         self.drawn_scrolled_distance
     }
 
-    /// How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in
-    /// whole pixels: below the end when positive, above the start when negative, and 0 otherwise.
-    ///
-    /// The viewport offset stops at either end, so this is how a script sees the notes drawn moving with a bounce.
-    #[must_use]
-    pub const fn drawn_bounce(&self) -> i32 {
-        self.drawn_bounce
-    }
-
     /// The numbers the last frame drew before its numbered items, top to bottom.
     ///
     /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.

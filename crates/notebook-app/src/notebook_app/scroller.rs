@@ -45,6 +45,15 @@ impl KnownScroller {
 }
 
 impl NotebookApp {
+    /// How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in
+    /// whole pixels: below the end when positive, above the start when negative, and 0 otherwise.
+    ///
+    /// The viewport offset stops at either end, so this is how a script sees the notes drawn moving with a bounce.
+    #[must_use]
+    pub const fn drawn_bounce(&self) -> i32 {
+        self.drawn_bounce
+    }
+
     pub(super) fn owns_scroller(&self) -> bool {
         self.host_state
             .is_some_and(|state| state.abilities.scrolling == Scrolling::HostScroller)
