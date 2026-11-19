@@ -173,7 +173,7 @@ impl ScriptRun {
             Step::MoveScroller { offset, motion } => self.move_scroller(offset, motion),
             Step::MoveScrollerBy { distance, motion } => self.move_scroller_by(distance, motion),
             Step::AppArea(size) => self.host.resize_app_area(size),
-            Step::Pointer(pointer_step, point) => Ok(self.use_mouse(pointer_step, point)),
+            Step::Pointer(pointer_step, place) => self.use_mouse(pointer_step, place),
             Step::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             Step::LaunchAgain(anchor) => return Some(self.launch_again(anchor)),
             Step::PressKeysFor(row) => self.press_keys_for(row),

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::{Point, Rect, whole_pixels_at_most, whole_pixels_covering};
+use geometry::{Point, Rect, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
@@ -30,6 +30,7 @@ mod saving;
 mod scroller;
 mod selecting;
 mod text_input;
+mod toolbar;
 mod undoing;
 mod view;
 
@@ -37,6 +38,7 @@ use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::InputStretch;
+use toolbar::ShownToolbar;
 
 /// Notebook, as an app any host can run.
 ///
@@ -97,6 +99,7 @@ pub struct NotebookApp {
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
+    toolbar: ShownToolbar,
     wakes: Wakes,
     requests: Vec<HostRequest>,
 }
@@ -142,6 +145,7 @@ impl NotebookApp {
             pointer_shape: None,
             text_input_started: false,
             input_stretch: None,
+            toolbar: ShownToolbar::default(),
             wakes: Wakes::default(),
             requests: Vec::new(),
         }
@@ -214,6 +218,7 @@ impl NotebookApp {
         let environment = text_layout_environment(state);
         self.scrolling = scrolling_for(state);
         self.launch_environment = Some(environment);
+        self.open_toolbar(state);
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
             environment: self.storage_environment(environment),
@@ -437,6 +442,7 @@ impl App for NotebookApp {
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);
         }
+        self.draw_toolbar(state, &mut display_list);
         self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
         Frame {
             size: state.area.size,
@@ -451,19 +457,7 @@ impl App for NotebookApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        let over_a_block = self.drawn_blocks.iter().any(|placed| {
-            let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
-            let top = placed.block_top.saturating_sub(viewport_offset);
-            let bottom =
-                (placed.block_top + u64::from(placed.height)).saturating_sub(viewport_offset);
-            let y = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
-            (top..bottom).contains(&y)
-        });
-        if over_a_block {
-            HitKind::Text
-        } else {
-            HitKind::Background
-        }
+        self.hit_kind_at(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

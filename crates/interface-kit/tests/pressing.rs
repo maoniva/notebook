@@ -1,6 +1,6 @@
 use geometry::Point;
 use host_contract::{PointerKind, PointerPhase};
-use interface_kit::{ControlLook, Row, RowResponse};
+use interface_kit::{ControlLook, PointerLook, Row, RowResponse};
 
 use crate::support::{mouse, pointer, row_of};
 
@@ -13,8 +13,7 @@ fn placed_row() -> Row {
 const PLAIN: ControlLook = ControlLook {
     enabled: true,
     on: false,
-    held: false,
-    hovered: false,
+    pointer: PointerLook::Away,
     focused: false,
 };
 
@@ -30,7 +29,7 @@ fn a_press_and_a_release_on_a_control_activate_it_on_the_release() {
             redraw: true
         }
     );
-    assert!(row.control_look(1).unwrap().held);
+    assert_eq!(row.control_look(1).unwrap().pointer, PointerLook::Held);
     let released = row.handle_pointer(&mouse(PointerPhase::Up, 141.0, 61.0));
     assert_eq!(
         released,
@@ -40,7 +39,7 @@ fn a_press_and_a_release_on_a_control_activate_it_on_the_release() {
             redraw: true
         }
     );
-    assert!(!row.control_look(1).unwrap().held);
+    assert_eq!(row.control_look(1).unwrap().pointer, PointerLook::Away);
 }
 
 #[test]
@@ -49,9 +48,9 @@ fn a_held_control_looks_held_only_while_the_pointer_is_over_it() {
     row.handle_pointer(&mouse(PointerPhase::Down, 140.0, 60.0));
     let moved_off = row.handle_pointer(&mouse(PointerPhase::Move, 140.0, 120.0));
     assert!(moved_off.taken && moved_off.redraw);
-    assert!(!row.control_look(1).unwrap().held);
+    assert_eq!(row.control_look(1).unwrap().pointer, PointerLook::Away);
     row.handle_pointer(&mouse(PointerPhase::Move, 145.0, 70.0));
-    assert!(row.control_look(1).unwrap().held);
+    assert_eq!(row.control_look(1).unwrap().pointer, PointerLook::Held);
 }
 
 #[test]
@@ -62,7 +61,8 @@ fn a_release_away_from_the_held_control_activates_nothing() {
     let released = row.handle_pointer(&mouse(PointerPhase::Up, 170.0, 60.0));
     assert_eq!(released.activated, None);
     assert!(released.taken);
-    assert_eq!(row.control_look(2).unwrap().held, false);
+    assert_eq!(row.control_look(1).unwrap().pointer, PointerLook::Away);
+    assert_eq!(row.control_look(2).unwrap().pointer, PointerLook::Hovered);
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn a_press_in_the_padding_is_taken_but_holds_no_control() {
     let mut row = placed_row();
     let pressed = row.handle_pointer(&mouse(PointerPhase::Down, 132.0, 60.0));
     assert!(pressed.taken);
-    assert!((0..3).all(|index| !row.control_look(index).unwrap().held));
+    assert!((0..3).all(|index| row.control_look(index).unwrap().pointer == PointerLook::Away));
     assert_eq!(
         row.handle_pointer(&mouse(PointerPhase::Up, 132.0, 60.0)).activated,
         None
@@ -142,7 +142,7 @@ fn the_mouse_over_a_control_hovers_it_until_it_moves_away_or_leaves() {
     assert_eq!(
         row.control_look(2),
         Some(ControlLook {
-            hovered: true,
+            pointer: PointerLook::Hovered,
             ..PLAIN
         })
     );

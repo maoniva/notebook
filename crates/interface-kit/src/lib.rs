@@ -9,5 +9,5 @@ mod row;
 mod theme;
 
 pub use button::Button;
-pub use row::{ControlLook, Row, RowResponse};
+pub use row::{ControlLook, PointerLook, Row, RowResponse};
 pub use theme::Theme;

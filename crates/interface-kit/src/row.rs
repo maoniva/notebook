@@ -31,12 +31,21 @@ pub struct ControlLook {
     pub enabled: bool,
     /// It is shown on, such as a format that the selection has.
     pub on: bool,
-    /// The pointer holds it down and is over it.
-    pub held: bool,
-    /// The mouse is over it, and holds nothing down.
-    pub hovered: bool,
+    /// What the pointer is doing to it.
+    pub pointer: PointerLook,
     /// It has the keyboard's focus.
     pub focused: bool,
+}
+
+/// What the pointer is doing to a control, as the control shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PointerLook {
+    /// Nothing: the pointer is elsewhere, or is a finger that only touches.
+    Away,
+    /// The mouse is over it, and holds no control down.
+    Hovered,
+    /// The pointer holds it down and is over it.
+    Held,
 }
 
 /// What a row did with a pointer event.
@@ -130,15 +139,22 @@ impl Row {
     #[must_use]
     pub fn control_look(&self, index: usize) -> Option<ControlLook> {
         let button = self.buttons.get(index)?;
+        let held = self.held
+            == Some(Held {
+                control: index,
+                pointer_over: true,
+            });
+        let hovered = button.enabled && self.held.is_none() && self.hovered == Some(index);
         Some(ControlLook {
             enabled: button.enabled,
             on: button.on,
-            held: self.held
-                == Some(Held {
-                    control: index,
-                    pointer_over: true,
-                }),
-            hovered: button.enabled && self.held.is_none() && self.hovered == Some(index),
+            pointer: if held {
+                PointerLook::Held
+            } else if hovered {
+                PointerLook::Hovered
+            } else {
+                PointerLook::Away
+            },
             focused: self.focused == Some(index),
         })
     }
@@ -227,14 +243,11 @@ impl Row {
 
     fn draw_control_fill(&self, rect: Rect, look: ControlLook, display_list: &mut DisplayList) {
         let theme = &self.theme;
-        let fill = if look.held {
-            Some(theme.held_fill)
-        } else if look.on {
-            Some(theme.on_fill)
-        } else if look.hovered {
-            Some(theme.hovered_fill)
-        } else {
-            None
+        let fill = match (look.pointer, look.on) {
+            (PointerLook::Held, _) => Some(theme.held_fill),
+            (_, true) => Some(theme.on_fill),
+            (PointerLook::Hovered, false) => Some(theme.hovered_fill),
+            (PointerLook::Away, false) => None,
         };
         let radius = theme.control_corner_radius;
         if look.focused {
@@ -292,7 +305,10 @@ fn inset(rect: Rect, by: u16) -> Rect {
     let by = f32::from(by);
     Rect::new(
         Point::new(rect.origin.x + by, rect.origin.y + by),
-        Size::new(rect.size.width - by * 2.0, rect.size.height - by * 2.0),
+        Size::new(
+            by.mul_add(-2.0, rect.size.width),
+            by.mul_add(-2.0, rect.size.height),
+        ),
     )
 }
 

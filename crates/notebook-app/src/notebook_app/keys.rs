@@ -29,7 +29,7 @@ impl NotebookApp {
         })
     }
 
-    fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
+    pub(super) fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
         if !matches!(action, Action::ToggleFormat(_)) {
             self.held_typing_format = None;

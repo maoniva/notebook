@@ -19,7 +19,7 @@ const FOCUS_RING: Colour = Colour::opaque(135, 133, 127);
 const INK: Colour = Colour::opaque(55, 52, 44);
 const DISABLED_INK: Colour = Colour::opaque(185, 183, 179);
 
-fn control(x: f32) -> Rect {
+const fn control(x: f32) -> Rect {
     Rect::new(Point::new(x, 55.0), Size::new(26.0, 26.0))
 }
 

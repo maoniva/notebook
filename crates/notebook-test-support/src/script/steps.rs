@@ -35,7 +35,7 @@ pub enum Step {
     AppArea(Size),
     Wait(Duration),
     RepeatUntilNoFrame(Vec<Self>),
-    Pointer(PointerStep, Point),
+    Pointer(PointerStep, PointerPlace),
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),
     PressKeysFor(&'static ActionRow),
@@ -93,6 +93,14 @@ pub enum PointerStep {
     Release,
     Click,
     ShiftClick,
+}
+
+/// Where a pointer step puts the pointer: a point of the app area, or the middle of the control the last frame
+/// drew for an action.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PointerPlace {
+    At(Point),
+    OnControlFor(&'static ActionRow),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -173,19 +181,46 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("wait", read_wait),
     ("repeat until no frame", read_repeat),
     ("move pointer to", |values| {
-        Ok(Step::Pointer(PointerStep::Move, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::Move,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("press at", |values| {
-        Ok(Step::Pointer(PointerStep::Press, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::Press,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("release at", |values| {
-        Ok(Step::Pointer(PointerStep::Release, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::Release,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("click at", |values| {
-        Ok(Step::Pointer(PointerStep::Click, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::Click,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("shift click at", |values| {
-        Ok(Step::Pointer(PointerStep::ShiftClick, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::ShiftClick,
+            PointerPlace::At(point(values)?),
+        ))
+    }),
+    ("press control for", |values| {
+        Ok(Step::Pointer(
+            PointerStep::Press,
+            PointerPlace::OnControlFor(action_row(values)?),
+        ))
+    }),
+    ("click control for", |values| {
+        Ok(Step::Pointer(
+            PointerStep::Click,
+            PointerPlace::OnControlFor(action_row(values)?),
+        ))
     }),
     ("window gains focus", |_| Ok(Step::WindowFocus(true))),
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
@@ -336,6 +371,10 @@ fn read_expect_blocks_loaded(values: &mut Values) -> Result<Step, String> {
 }
 
 fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {
+    action_row(values).map(Step::PressKeysFor)
+}
+
+fn action_row(values: &mut Values) -> Result<&'static ActionRow, String> {
     let name = values
         .rest()
         .iter()
@@ -343,7 +382,6 @@ fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {
         .collect::<Vec<_>>()
         .join(" ");
     action_named(&name)
-        .map(Step::PressKeysFor)
         .ok_or_else(|| format!("expected the name of an action, but found \"{name}\""))
 }
 

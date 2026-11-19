@@ -1,4 +1,5 @@
-use geometry::Point;
+use geometry::{Point, whole_pixels_at_most};
+use notebook_view::NotebookView;
 use host_contract::{
     App, EventOutcome, HitKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind,
     PointerPhase, PointerShape,
@@ -8,6 +9,9 @@ use super::NotebookApp;
 
 impl NotebookApp {
     pub(super) fn handle_pointer(&mut self, pointer: PointerEvent, time: HostTime) -> EventOutcome {
+        if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
+            return outcome;
+        }
         if pointer.kind != PointerKind::Mouse {
             return EventOutcome::Ignored;
         }
@@ -31,6 +35,25 @@ impl NotebookApp {
                 EventOutcome::Handled
             }
             _ => EventOutcome::Ignored,
+        }
+    }
+
+    pub(super) fn hit_kind_at(&self, point: Point) -> HitKind {
+        if self.toolbar_contains(point) {
+            return HitKind::Control;
+        }
+        let over_a_block = self.drawn_blocks.iter().any(|placed| {
+            let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
+            let top = placed.block_top.saturating_sub(viewport_offset);
+            let bottom =
+                (placed.block_top + u64::from(placed.height)).saturating_sub(viewport_offset);
+            let y = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
+            (top..bottom).contains(&y)
+        });
+        if over_a_block {
+            HitKind::Text
+        } else {
+            HitKind::Background
         }
     }
 
