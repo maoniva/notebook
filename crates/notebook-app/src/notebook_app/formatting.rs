@@ -55,10 +55,10 @@ impl NotebookApp {
     }
 
     pub(super) fn keep_typing_format_at(&mut self, typed_at: Selection) {
-        if let (Some(held), Some(selection)) = (self.held_typing_format.as_mut(), self.selection) {
-            if held.caret == typed_at {
-                held.caret = selection;
-            }
+        if let (Some(held), Some(selection)) = (self.held_typing_format.as_mut(), self.selection)
+            && held.caret == typed_at
+        {
+            held.caret = selection;
         }
     }
 

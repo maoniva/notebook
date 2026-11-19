@@ -1,0 +1,19 @@
+# The five formats, alone and together, drawn over a frame: bold and italic in their fonts, underline and
+# strikethrough as lines, and highlight behind the text. A format set with its keys is drawn as one written is.
+
+note
+  body "Bold, italic, underline, strikethrough and highlight." bold 0 to 4 italic 6 to 12 underline 14 to 23 strikethrough 25 to 38 highlight 43 to 52
+  body "All of them at once, and then none." bold italic underline strikethrough highlight 0 to 19
+  body "Set with the keys"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for extend selection word left
+press keys for bold
+press keys for highlight
+press keys for move to line start
+refresh
+expect frame
+expect frame like formats-drawn

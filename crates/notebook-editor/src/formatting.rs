@@ -1,8 +1,10 @@
 use notebook_editing::Edit;
 use notebook_model::{Formats, NoteBlock, Selection, TextPosition};
 
-/// The edit a format action makes over `selection`, among `blocks`, the loaded blocks in notebook order: it sets
-/// `format` over the selection, or clears it there when every character of the selection already has it.
+/// The edit a format action makes over `selection`.
+///
+/// It sets `format` over the selection, or clears it there when every character of the selection already has it.
+/// `blocks` are the loaded blocks, in notebook order.
 ///
 /// Gives `None` at a caret, over a selection that holds no character, and when a selection end's block is not among
 /// `blocks`.
@@ -21,7 +23,11 @@ pub fn format_toggled(blocks: &[NoteBlock], selection: Selection, format: Format
     for (place, note_block) in blocks.iter().enumerate().take(end.0 + 1).skip(start.0) {
         let block = &note_block.block;
         let from = if place == start.0 { start.1 } else { 0 };
-        let to = if place == end.0 { end.1 } else { block.text().len() };
+        let to = if place == end.0 {
+            end.1
+        } else {
+            block.text().len()
+        };
         if from == to {
             continue;
         }

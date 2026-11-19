@@ -60,7 +60,9 @@ use text_input::InputStretch;
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
 /// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again. The library
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
-/// blocks are not loaded and moving the viewport just far enough to show the selection they put back.
+/// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
+/// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
+/// lasts while typing moves the caret and ends when anything else moves it.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,

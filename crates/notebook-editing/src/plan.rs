@@ -4,8 +4,8 @@ use notebook_model::{
 };
 
 use crate::across::{Across, plan_replace_across};
-use crate::formatting::{Formatting, plan_set_format};
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
+use crate::formatting::{Formatting, plan_set_format};
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
 

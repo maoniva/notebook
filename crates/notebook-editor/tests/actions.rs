@@ -2,10 +2,10 @@ use host_contract::{
     Key, KeyConventions, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, TextCommand,
     TextDirection, TextUnit,
 };
-use notebook_model::Formats;
 use notebook_editor::{
     ACTIONS, Action, CaretMovement, NotebookEnd, action_for_key, action_for_text_command,
 };
+use notebook_model::Formats;
 
 fn keys_written(conventions: KeyConventions) -> Vec<(&'static str, Vec<String>)> {
     ACTIONS
@@ -307,10 +307,7 @@ fn bold_italic_and_underline_from_the_platform_name_the_format_actions() {
 fn a_shifted_letter_names_its_format_action_as_the_platform_reports_it_in_capitals() {
     let letter = KeyEvent {
         key: Key::Character("X".to_owned()),
-        ..pressed(
-            NamedKey::Enter,
-            &[ModifierKey::Shift, ModifierKey::Control],
-        )
+        ..pressed(NamedKey::Enter, &[ModifierKey::Shift, ModifierKey::Control])
     };
     assert_eq!(
         action_for_key(&letter, KeyConventions::ControlKey),

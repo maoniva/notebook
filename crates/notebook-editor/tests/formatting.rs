@@ -1,8 +1,8 @@
 use notebook_editing::Edit;
 use notebook_editor::format_toggled;
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey,
-    Selection, Span, TextOffset, TextPosition, Time,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
+    Span, TextOffset, TextPosition, Time,
 };
 
 fn id(number: u8) -> BlockId {
@@ -18,8 +18,7 @@ fn block(number: u8, text: &str, bold: Option<(usize, usize)>) -> NoteBlock {
         note: NoteId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [0; 10])),
         block: Block::new(BlockParts {
             id: id(number),
-            order_key: OrderKey::from_bytes(vec![number.saturating_mul(16)])
-                .expect("an order key"),
+            order_key: OrderKey::from_bytes(vec![number.saturating_mul(16)]).expect("an order key"),
             kind: Kind::Body,
             indent: Indent::new(0).expect("an indent"),
             text: text.to_owned(),
@@ -43,13 +42,13 @@ fn position(block: u8, text: &str, byte: usize) -> TextPosition {
     }
 }
 
-fn bolding(anchor: TextPosition, head: TextPosition, on: bool) -> Option<Edit> {
-    Some(Edit::SetFormat {
+const fn bolding(anchor: TextPosition, head: TextPosition, on: bool) -> Edit {
+    Edit::SetFormat {
         start: anchor,
         end: head,
         format: Formats::BOLD,
         on,
-    })
+    }
 }
 
 #[test]
@@ -59,17 +58,27 @@ fn a_format_is_cleared_when_every_character_of_the_selection_has_it_and_set_othe
         block(2, "", None),
         block(3, "efgh", Some((0, 2))),
     ];
-    let toggled = |anchor, head| {
-        format_toggled(&blocks, Selection { anchor, head }, Formats::BOLD)
-    };
+    let toggled = |anchor, head| format_toggled(&blocks, Selection { anchor, head }, Formats::BOLD);
     let (in_first, in_last) = (position(1, "abcd", 1), position(3, "efgh", 2));
     let past_bold = position(3, "efgh", 3);
     let before_bold = position(1, "abcd", 0);
 
-    assert_eq!(toggled(in_first, in_last), bolding(in_first, in_last, false));
-    assert_eq!(toggled(in_last, in_first), bolding(in_last, in_first, false));
-    assert_eq!(toggled(in_first, past_bold), bolding(in_first, past_bold, true));
-    assert_eq!(toggled(before_bold, in_last), bolding(before_bold, in_last, true));
+    assert_eq!(
+        toggled(in_first, in_last),
+        Some(bolding(in_first, in_last, false))
+    );
+    assert_eq!(
+        toggled(in_last, in_first),
+        Some(bolding(in_last, in_first, false))
+    );
+    assert_eq!(
+        toggled(in_first, past_bold),
+        Some(bolding(in_first, past_bold, true))
+    );
+    assert_eq!(
+        toggled(before_bold, in_last),
+        Some(bolding(before_bold, in_last, true))
+    );
 }
 
 #[test]

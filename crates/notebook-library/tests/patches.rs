@@ -242,7 +242,7 @@ fn formatted_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, S
         start: selection.anchor,
         end: selection.head,
         format,
-        on: generated.length % 2 == 0,
+        on: generated.length.is_multiple_of(2),
     };
     (edit, selection)
 }

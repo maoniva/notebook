@@ -37,11 +37,10 @@ fn spans_after(
     .expect("a format over one block is planned");
     assert_eq!(planned.patch.selection, selection);
     assert_eq!(planned.inverse.selection, selection);
-    planned
-        .patch
-        .put
-        .first()
-        .map_or_else(|| before[0].block.spans().to_vec(), |put| put.block.spans().to_vec())
+    planned.patch.put.first().map_or_else(
+        || before[0].block.spans().to_vec(),
+        |put| put.block.spans().to_vec(),
+    )
 }
 
 #[test]
@@ -95,7 +94,10 @@ fn a_format_cleared_after_it_was_set_gives_back_the_spans_before() {
 
 #[test]
 fn a_format_set_backwards_over_a_selection_formats_the_same_text() {
-    assert_eq!(spans_after(Vec::new(), (6, 2), BOLD, true), [span(2, 6, BOLD)]);
+    assert_eq!(
+        spans_after(Vec::new(), (6, 2), BOLD, true),
+        [span(2, 6, BOLD)]
+    );
 }
 
 #[test]

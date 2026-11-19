@@ -1,4 +1,4 @@
-use notebook_model::{Indent, Kind};
+use notebook_model::{Formats, Indent, Kind, Span};
 
 use crate::script::steps::Step;
 use crate::script::words::{Values, Word, match_phrase};
@@ -14,12 +14,52 @@ pub const KINDS: &[(&str, Kind)] = &[
     ("checkbox unchecked", Kind::Task { done: false }),
 ];
 
-/// A block as a block line writes it: a kind, an indent and text.
+/// The words for each format, which a span of a block line names.
+pub const FORMATS: &[(&str, Formats)] = &[
+    ("bold", Formats::BOLD),
+    ("italic", Formats::ITALIC),
+    ("underline", Formats::UNDERLINE),
+    ("strikethrough", Formats::STRIKETHROUGH),
+    ("highlight", Formats::HIGHLIGHT),
+];
+
+/// A block as a block line writes it: a kind, an indent, text and its spans.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockLine {
     pub kind: Kind,
     pub indent: Indent,
     pub text: String,
+    pub spans: Vec<SpanLine>,
+}
+
+/// A span as a block line writes it after the text: its formats, then its start and end in UTF-8 bytes, as in
+/// `bold italic 0 to 5`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpanLine {
+    pub formats: Formats,
+    pub start: usize,
+    pub end: usize,
+}
+
+impl From<&Span> for SpanLine {
+    fn from(span: &Span) -> Self {
+        Self {
+            formats: span.formats,
+            start: span.start.get(),
+            end: span.end.get(),
+        }
+    }
+}
+
+impl std::fmt::Display for SpanLine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (words, format) in FORMATS {
+            if self.formats.contains(*format) {
+                write!(f, "{words} ")?;
+            }
+        }
+        write!(f, "{} to {}", self.start, self.end)
+    }
 }
 
 /// The block line that `words` spell, or `None` if they do not start with a kind.
@@ -43,7 +83,11 @@ impl std::fmt::Display for BlockLine {
         if self.indent.get() > 0 {
             write!(f, " indent {}", self.indent.get())?;
         }
-        write!(f, " {:?}", self.text)
+        write!(f, " {:?}", self.text)?;
+        for span in &self.spans {
+            write!(f, " {span}")?;
+        }
+        Ok(())
     }
 }
 
@@ -63,10 +107,30 @@ fn indent_and_text(kind: Kind, values: &mut Values) -> Result<BlockLine, String>
             text.text
         ));
     }
+    let mut spans = Vec::new();
+    while !values.rest_is_empty() {
+        spans.push(span_line(values)?);
+    }
     Ok(BlockLine {
         kind,
         indent,
         text: text.text.clone(),
+        spans,
+    })
+}
+
+fn span_line(values: &mut Values) -> Result<SpanLine, String> {
+    let mut formats = values.one_of("a format", FORMATS)?;
+    while let Ok(format) = values.one_of("a format", FORMATS) {
+        formats = formats.with(format);
+    }
+    let start = values.number("where the span starts, in bytes")?;
+    values.exactly("to")?;
+    let end = values.number("where the span ends, in bytes")?;
+    Ok(SpanLine {
+        formats,
+        start,
+        end,
     })
 }
 
