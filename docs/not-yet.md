@@ -32,6 +32,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | A native host for macOS. It starts on the shared desktop code, and a native one can replace that later without changes outside `host`. | `host` |
+| A bounce at either end of the notebook on macOS, as the platform's own scroll views have. The desktop host owns no scroller, so the app stops at the end. | `host-contract` (a host ability), `notebook-editor` |
+| A macOS window with no title bar. The content should reach the top of the window, under the window's buttons; winit's default window has a title bar. | `host` (`desktop/macos.rs`), with the buttons' place reported as an area the platform covers |
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
@@ -119,7 +121,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | `notebook-store-sqlite` in the platforms check for macOS and iOS. It builds SQLite in, whose C cannot be compiled for Apple on Linux, so `exceptions.txt` excuses it and only the Mac compiles it for Apple. The built-in SQLite stays on purpose, so that every platform runs the SQLite the storage tests ran on: Apple's own SQLite is not the way to close this. | a way to compile C for Apple on Linux, then delete its two lines in `exceptions.txt` |
 | Measuring the budgets for a keystroke, a key press to its frame, drift while scrolling and saving 3 unsaved blocks. The skeleton has no editing and never saves, so they stay provisional (`docs/architecture.md`, "Speed budgets"). | `xtask` (`cargo xtask speed`), with Phase 1's editor |
 | Speed measured on Wayland, after a real reboot, and on screens larger than 1200 × 900, and speed checked on the Mac and the iOS simulator. `cargo xtask speed` measures under Xvfb on Linux, and drops the kernel's page cache to stand for a reboot. The Apple numbers in `docs/research/apple-skeleton.md` were taken once by hand, with no budget, and scrolling on macOS was not measured. | `xtask` (`cargo xtask speed`) |
-| Scrolling the macOS app and taking screenshots of it from an agent's session. macOS refuses to post input events to another app or capture its window without the Accessibility and Screen Recording permissions, which the agent's tools lack and only the owner can grant (`docs/research/apple-skeleton.md`). | the Mac's settings, then a script beside `tools/screenshot-linux.sh` |
+| Scrolling the macOS app and taking screenshots of it from an agent's session. macOS refuses to post input events to another app or capture its window without the Accessibility and Screen Recording permissions, which the agent's tools lack and only the owner can grant (`docs/research/apple-skeleton.md`). The owner scrolled it by hand for Phase 0. | a program that runs scripts against the real app and saves its own frames, which needs neither permission; the system delivering a real event to the window stays a check by hand |
 | Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. The platforms check leaves the programs out. | `xtask/src/checks/platforms.rs` |
 
 ## Later phases
