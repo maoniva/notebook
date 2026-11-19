@@ -6,12 +6,13 @@ use host_contract::{
     EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
 };
 
-use notebook_editor::{ActionRow, action_named};
+use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
+use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
 use crate::script::words::{Values, Word, match_phrase};
@@ -38,7 +39,7 @@ pub enum Step {
     AppArea(Size),
     Wait(Duration),
     RepeatUntilNoFrame(Vec<Self>),
-    Pointer(PointerStep, Point),
+    Pointer(PointerStep, PointerPlace),
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),
     PressKeysFor(&'static ActionRow),
@@ -90,16 +91,11 @@ pub enum Step {
         time: Time,
     },
     ExpectViewportAnchor(SavedAnchor),
-}
-
-/// What a mouse's primary button does in a step, at a point of the app area.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PointerStep {
-    Move,
-    Press,
-    Release,
-    Click,
-    ShiftClick,
+    ExpectNoteCreated {
+        note: usize,
+        time: Time,
+    },
+    ExpectNotebookName(String),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -180,19 +176,34 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("wait", read_wait),
     ("repeat until no frame", read_repeat),
     ("move pointer to", |values| {
-        Ok(Step::Pointer(PointerStep::Move, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::Move,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("press at", |values| {
-        Ok(Step::Pointer(PointerStep::Press, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::Press,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("release at", |values| {
-        Ok(Step::Pointer(PointerStep::Release, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::Release,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("click at", |values| {
-        Ok(Step::Pointer(PointerStep::Click, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::Click,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("shift click at", |values| {
-        Ok(Step::Pointer(PointerStep::ShiftClick, point(values)?))
+        Ok(Step::Pointer(
+            PointerStep::ShiftClick,
+            PointerPlace::At(point(values)?),
+        ))
     }),
     ("window gains focus", |_| Ok(Step::WindowFocus(true))),
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
@@ -229,11 +240,6 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect viewport offset", |values| {
         Ok(Step::ExpectViewportOffset(
-            values.number("a whole number of pixels")?,
-        ))
-    }),
-    ("expect text size", |values| {
-        Ok(Step::ExpectTextSize(
             values.number("a whole number of pixels")?,
         ))
     }),
@@ -306,7 +312,9 @@ const REASONS: &[(&str, ScrollReason)] = &[
 
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
-    let (read, rest) = match_phrase(STEPS, words).or_else(|| match_phrase(SAVING_STEPS, words))?;
+    let (read, rest) = match_phrase(STEPS, words)
+        .or_else(|| match_phrase(SAVING_STEPS, words))
+        .or_else(|| match_phrase(CONTROL_STEPS, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
@@ -361,15 +369,7 @@ fn read_expect_blocks_loaded(values: &mut Values) -> Result<Step, String> {
 }
 
 fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {
-    let name = values
-        .rest()
-        .iter()
-        .map(|word| word.text.as_str())
-        .collect::<Vec<_>>()
-        .join(" ");
-    action_named(&name)
-        .map(Step::PressKeysFor)
-        .ok_or_else(|| format!("expected the name of an action, but found \"{name}\""))
+    action_row(values).map(Step::PressKeysFor)
 }
 
 fn read_launch_again(values: &mut Values) -> Result<Step, String> {

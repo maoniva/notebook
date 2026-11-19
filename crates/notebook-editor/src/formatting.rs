@@ -52,3 +52,28 @@ pub fn format_toggled(blocks: &[NoteBlock], selection: Selection, format: Format
         on: !every_character_has_it,
     })
 }
+
+const EVERY_FORMAT: [Formats; 5] = [
+    Formats::BOLD,
+    Formats::ITALIC,
+    Formats::UNDERLINE,
+    Formats::STRIKETHROUGH,
+    Formats::HIGHLIGHT,
+];
+
+/// The formats every character of `selection` has, which a format action would clear there.
+///
+/// `blocks` are the loaded blocks, in notebook order. Gives no format at a caret, over a selection that holds no
+/// character, and when a selection end's block is not among `blocks`.
+#[must_use]
+pub fn formats_throughout(blocks: &[NoteBlock], selection: Selection) -> Formats {
+    EVERY_FORMAT
+        .into_iter()
+        .filter(|&format| {
+            matches!(
+                format_toggled(blocks, selection, format),
+                Some(Edit::SetFormat { on: false, .. })
+            )
+        })
+        .fold(Formats::NONE, Formats::with)
+}

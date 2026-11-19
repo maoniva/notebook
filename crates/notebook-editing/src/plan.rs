@@ -4,6 +4,7 @@ use notebook_model::{
 };
 
 use crate::across::{Across, plan_replace_across};
+use crate::adding_notes::plan_add_note;
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::formatting::{Formatting, plan_set_format};
 use crate::kinds::{checked_given, kind_given, plan_kinds};
@@ -80,6 +81,7 @@ pub fn plan_edit(
             last,
             checked,
         } => plan_kinds(run, (*first, *last), selection, checked_given(*checked)),
+        Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
     }
 }
 

@@ -67,6 +67,7 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("numbered", &["Shift+Control+9"]),
     ("checkbox", &["Shift+Control+L"]),
     ("check or uncheck", &["Control+Enter"]),
+    ("new note", &["Control+N"]),
     (
         "larger text size",
         &["Control+=", "Shift+Control++", "Control++"],
@@ -134,6 +135,7 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("numbered", &["Shift+Command+9"]),
     ("checkbox", &["Shift+Command+L"]),
     ("check or uncheck", &["Command+Enter"]),
+    ("new note", &["Command+N"]),
     (
         "larger text size",
         &["Command+=", "Shift+Command++", "Command++"],

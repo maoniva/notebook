@@ -7,6 +7,7 @@ mod drawn_frames;
 mod input_method_steps;
 mod launch_time;
 mod library_names;
+mod pointer_place;
 mod recorded_storage;
 mod run;
 mod saving_steps;

@@ -11,7 +11,7 @@ use notebook_store::{
 };
 
 use crate::saving::{Saving, ViewToSave};
-use crate::summaries::{change_summaries, mark_modified};
+use crate::summaries::{AppliedPatch, change_summaries, mark_modified};
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,14 +73,15 @@ pub struct OpenLibrary {
     storage: Storage,
     next_request_number: u64,
     awaited: Vec<(RequestNumber, AwaitedAnswer)>,
-    notebook: Option<OpenNotebook>,
-    loaded_blocks: Vec<NoteBlock>,
-    reaches_start: bool,
-    reaches_end: bool,
+    pub(crate) notebook: Option<OpenNotebook>,
+    pub(crate) loaded_blocks: Vec<NoteBlock>,
+    pub(crate) reaches_start: bool,
+    pub(crate) reaches_end: bool,
     removed_notes: Vec<NoteSummary>,
+    pub(crate) found_no_notebook: bool,
     failure: Option<LibraryError>,
     pub(crate) undo_steps: UndoSteps,
-    saving: Saving,
+    pub(crate) saving: Saving,
 }
 
 impl OpenLibrary {
@@ -97,6 +98,7 @@ impl OpenLibrary {
             reaches_start: false,
             reaches_end: false,
             removed_notes: Vec::new(),
+            found_no_notebook: false,
             failure: None,
             undo_steps: UndoSteps::default(),
             saving: Saving::default(),
@@ -294,7 +296,12 @@ impl OpenLibrary {
             .collect();
         self.saving.note_edit(patch, &removed, time);
         if let Some(notebook) = self.notebook.as_mut() {
-            change_summaries(&mut notebook.notes, &mut self.removed_notes, patch, &before);
+            let applied = AppliedPatch {
+                patch,
+                before: &before,
+                time,
+            };
+            change_summaries(&mut notebook.notes, &mut self.removed_notes, &applied);
             mark_modified(&mut notebook.notes, patch, &before, time);
         }
     }
@@ -409,6 +416,7 @@ impl OpenLibrary {
         blocks_after: u32,
     ) {
         let Some(launched) = launched else {
+            self.found_no_notebook = true;
             return;
         };
         let anchor_place = launched.anchor.and_then(|anchor| {

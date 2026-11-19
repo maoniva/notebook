@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, Id, Time};
+use notebook_model::{BlockId, Id, NoteId, NotebookId, Time};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NewIds(u64);
@@ -9,12 +9,24 @@ impl NewIds {
     }
 
     pub fn block_id(&mut self, time: Time) -> BlockId {
+        BlockId::new(self.id(time))
+    }
+
+    pub fn note_id(&mut self, time: Time) -> NoteId {
+        NoteId::new(self.id(time))
+    }
+
+    pub fn notebook_id(&mut self, time: Time) -> NotebookId {
+        NotebookId::new(self.id(time))
+    }
+
+    fn id(&mut self, time: Time) -> Id {
         let first = self.next_number().to_le_bytes();
         let second = self.next_number().to_le_bytes();
         let mut random = [0; 10];
         random[..8].copy_from_slice(&first);
         random[8..].copy_from_slice(&second[..2]);
-        BlockId::new(Id::new(time, random))
+        Id::new(time, random)
     }
 
     const fn next_number(&mut self) -> u64 {

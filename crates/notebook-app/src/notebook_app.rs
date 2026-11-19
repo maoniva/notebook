@@ -30,12 +30,14 @@ mod far_places;
 mod formatting;
 mod keys;
 mod kinds;
+mod new_note;
 mod pointer;
 mod saving;
 mod scroller;
 mod selecting;
 mod text_input;
 mod text_size;
+mod toolbar;
 mod undoing;
 mod view;
 
@@ -43,6 +45,7 @@ use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::{InputStretch, OpenComposition};
+use toolbar::ShownToolbar;
 
 /// Notebook, as an app any host can run.
 ///
@@ -69,7 +72,14 @@ use text_input::{InputStretch, OpenComposition};
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
 /// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
 /// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
-/// lasts while typing moves the caret and ends when anything else moves it.
+/// lasts while typing moves the caret and ends when anything else moves it. While the selection holds characters,
+/// the toolbar floats over the notebook view, and releasing a press on one of its controls runs that control's action
+/// as its key does.
+///
+/// The new note action adds a note with one empty body block at the end of the notebook, or goes to the newest note
+/// when it is blank, and jumps the viewport so that the note's view starts at the top of the viewport. A library that
+/// holds no notebook gets one named "Notebook" once the read at launch finds none, and a notebook with no note gets
+/// its first note.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
@@ -111,6 +121,7 @@ pub struct NotebookApp {
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
+    toolbar: ShownToolbar,
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
@@ -159,6 +170,7 @@ impl NotebookApp {
             pointer_shape: None,
             text_input_started: false,
             input_stretch: None,
+            toolbar: ShownToolbar::default(),
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
@@ -234,6 +246,7 @@ impl NotebookApp {
         let environment = text_layout_environment(state, self.text_size);
         self.scrolling = scrolling_for(state, self.text_size);
         self.launch_environment = Some(environment);
+        self.open_toolbar(state);
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
             environment: self.storage_environment(environment),
@@ -284,6 +297,7 @@ impl NotebookApp {
 
     fn bring_view_up_to_date(&mut self) {
         self.library.wait_for_replies();
+        self.give_empty_library_its_first_note();
         let Some(state) = self.host_state else {
             return;
         };
@@ -444,6 +458,7 @@ impl App for NotebookApp {
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);
         }
+        self.draw_toolbar(state, &mut display_list);
         self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
         Frame {
             size: state.area.size,

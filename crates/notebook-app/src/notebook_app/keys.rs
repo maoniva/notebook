@@ -29,7 +29,7 @@ impl NotebookApp {
         })
     }
 
-    fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
+    pub(super) fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
         self.end_composition_for_own_change();
         if !matches!(action, Action::ToggleFormat(_)) {
@@ -47,6 +47,7 @@ impl NotebookApp {
             Action::SetKind(_) | Action::ToggleListKind(_) | Action::ToggleChecked => {
                 self.run_kind_action(action, time)
             }
+            Action::NewNote => self.new_note(time),
             Action::ChangeTextSize(change) => self.change_text_size(change, time),
         }
     }
