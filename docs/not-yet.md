@@ -95,7 +95,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Giving an empty library its first notebook and note, and telling the person when the library cannot be opened or read. The app draws a blank viewport in both cases. | `notebook-library`, `notebook-app` |
 | Reaching a place far from the loaded blocks at once. A viewport far from them is reached by reading one screen of blocks after another from the nearer end of those loaded. A scroll bar or a jump would need a read that starts at a note. | `notebook-store`, `notebook-library` |
 | Block tops that stay put inside a partly laid out note. `notebook-view` puts the rest of such a note's estimated height above its laid out blocks when they reach the note's end, and half above when they do not, so loading or letting go of blocks at the end of a long note moves every block top in it. The screen stays still, since the anchor is kept, but on iOS each one is a `KeepAnchor` move of the scroll view, and its indicator jumps. | `notebook-view` |
-| Keeping what is on screen still when an estimate above it was too large. When the blocks above are laid out and the anchor's block top would need a viewport offset below 0, the offset stops at 0 and the text moves. | `notebook-view` |
 | Saved note heights and a saved viewport anchor in a generated library. It opens as a library on its first launch does, at its newest block, with every note height unknown. | `notebook-test-support`, once `text-layout` can measure a note |
 
 ## Content

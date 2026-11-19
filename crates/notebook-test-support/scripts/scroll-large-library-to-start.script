@@ -1,0 +1,15 @@
+# Scrolling the large generated library from its end to its start moves every block drawn in two frames one after
+# the other by exactly the scroll. The library has no saved note heights, so each note above the viewport is an
+# estimate until its blocks are read, and none of them moves what is on screen when its blocks are laid out.
+
+library large
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+expect frame
+
+repeat until no frame, scroll 360 pixels up, refresh, expect no drift
+
+expect viewport offset 0

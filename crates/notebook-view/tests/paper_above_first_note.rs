@@ -94,7 +94,7 @@ fn scrolling_down_puts_the_blank_paper_right_as_it_leaves_the_viewport() {
 }
 
 #[test]
-fn blocks_above_taller_than_their_estimate_leave_the_top_of_the_notebook_view_where_it_is_on_screen() {
+fn blocks_above_taller_than_their_estimate_leave_the_viewport_offset_when_no_block_is_on_screen() {
     let mut view = NotebookView::new(
         vec![entry(note(1), 4, 52), entry(note(2), 2, 52)],
         NOTE_VIEW_MARGINS,
@@ -128,4 +128,23 @@ fn blocks_above_taller_than_their_estimate_leave_the_top_of_the_notebook_view_wh
     assert_eq!(view.viewport_offset(), 0);
     assert_eq!(view.paper_above_first_note(), 0);
     assert_eq!(tops(view.laid_out_blocks()), [40, 100, 160, 220, 428, 454]);
+}
+
+#[test]
+fn a_viewport_anchor_below_the_viewport_is_not_kept_and_leaves_no_blank_paper() {
+    let mut view = first_note_estimated_too_tall();
+    view.scroll_to(1638);
+    assert_eq!(
+        view.viewport_anchor(),
+        Some(ViewportAnchor {
+            block: block(3),
+            distance_below_viewport_top: 350,
+        })
+    );
+
+    lay_out_every_block(&mut view);
+
+    assert_eq!(view.viewport_offset(), 301);
+    assert_eq!(view.paper_above_first_note(), 0);
+    assert_eq!(tops(view.laid_out_blocks()), [86, 112, 138, 164, 418]);
 }

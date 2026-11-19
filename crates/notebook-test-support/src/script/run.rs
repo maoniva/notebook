@@ -6,6 +6,7 @@ use host_contract::{
     EventOutcome, HostRequest, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
 };
 use notebook_app::NotebookApp;
+use notebook_model::BlockId;
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::make_library_file;
@@ -18,6 +19,8 @@ use crate::script::{Failure, OpenScriptHost};
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
+const MOST_REPEATS: u32 = 100_000;
+
 static NEXT_LIBRARY: AtomicU32 = AtomicU32::new(0);
 
 /// A script being run: the app on a script host, and what the steps so far saw of it.
@@ -27,6 +30,13 @@ pub struct ScriptRun {
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     requests: Vec<HostRequest>,
+    frame_before_last: Option<DrawnFrame>,
+    last_frame: Option<DrawnFrame>,
+}
+
+struct DrawnFrame {
+    places_on_screen: Vec<(BlockId, i64)>,
+    scrolled_distance: i64,
 }
 
 impl ScriptRun {
@@ -62,6 +72,8 @@ impl ScriptRun {
             last_refresh_drew: None,
             last_outcome: None,
             requests: Vec::new(),
+            frame_before_last: None,
+            last_frame: None,
         };
         run.requests.extend(run.host.take_requests());
         Ok(run)
@@ -70,21 +82,63 @@ impl ScriptRun {
     /// Takes one step, the words `text` on `line`, saying what differed if it is not met.
     pub fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
         self.host.step_starting(line, text);
+        if let Step::RepeatUntilNoFrame(steps) = step {
+            return self.repeat_until_no_frame(steps);
+        }
+        self.take_one(step)
+    }
+
+    fn take_one(&mut self, step: &Step) -> Result<(), String> {
         let taken = self.take_input(step).unwrap_or_else(|| self.check(step));
         self.requests.extend(self.host.take_requests());
         taken
     }
 
+    fn repeat_until_no_frame(&mut self, steps: &[Step]) -> Result<(), String> {
+        for round in 1..=MOST_REPEATS {
+            for step in steps {
+                self.take_one(step)
+                    .map_err(|message| format!("in round {round}, {message}"))?;
+                if *step == Step::Refresh && self.last_refresh_drew == Some(false) {
+                    return Ok(());
+                }
+            }
+        }
+        Err(format!(
+            "expected a refresh to draw no frame within {MOST_REPEATS} rounds, but each drew one"
+        ))
+    }
+
+    fn note_frame_drawn(&mut self) {
+        let app = self.host.app();
+        let viewport_offset = app.viewport_offset().unwrap_or(0);
+        let frame = DrawnFrame {
+            places_on_screen: app
+                .drawn_blocks()
+                .iter()
+                .map(|placed| {
+                    let place = i128::from(placed.block_top) - i128::from(viewport_offset);
+                    (placed.block, i64::try_from(place).unwrap_or(i64::MAX))
+                })
+                .collect(),
+            scrolled_distance: app.drawn_scrolled_distance(),
+        };
+        self.frame_before_last = self.last_frame.replace(frame);
+    }
+
     fn take_input(&mut self, step: &Step) -> Option<Result<(), String>> {
         let outcome = match *step {
             Step::Refresh => {
-                return Some(
-                    self.host
-                        .refresh()
-                        .map(|drew| self.last_refresh_drew = Some(drew)),
-                );
+                return Some(self.host.refresh().map(|drew| {
+                    self.last_refresh_drew = Some(drew);
+                    if drew {
+                        self.note_frame_drawn();
+                    }
+                }));
             }
-            Step::ForceFrame => return Some(self.host.force_frame()),
+            Step::ForceFrame => {
+                return Some(self.host.force_frame().map(|()| self.note_frame_drawn()));
+            }
             Step::Wait(duration) => {
                 self.host.advance_time(duration);
                 return Some(Ok(()));
@@ -139,6 +193,8 @@ impl ScriptRun {
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
+            Step::ExpectNoDrift => self.check_no_drift(),
+            Step::RepeatUntilNoFrame(_) => unreachable!("a repeat takes the steps it holds"),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)
@@ -246,6 +302,34 @@ impl ScriptRun {
             shown(expected),
             shown(&drawn)
         ))
+    }
+
+    fn check_no_drift(&self) -> Result<(), String> {
+        let (Some(before), Some(last)) = (&self.frame_before_last, &self.last_frame) else {
+            return Err("expected no drift, but fewer than two frames have been drawn".to_owned());
+        };
+        let scrolled = last.scrolled_distance - before.scrolled_distance;
+        for (index, (block, place)) in (1..).zip(&last.places_on_screen) {
+            let Some((_, place_before)) = before
+                .places_on_screen
+                .iter()
+                .find(|(block_before, _)| block_before == block)
+            else {
+                continue;
+            };
+            let moved_up = place_before - place;
+            if moved_up != scrolled {
+                return Err(format!(
+                    "expected no drift, but block {index} of the last frame moved {} pixels {} on screen while \
+                     scrolling moved the viewport {} pixels {}",
+                    moved_up.unsigned_abs(),
+                    if moved_up < 0 { "down" } else { "up" },
+                    scrolled.unsigned_abs(),
+                    if scrolled < 0 { "up" } else { "down" },
+                ));
+            }
+        }
+        Ok(())
     }
 
     fn check_frame_like(&self, name: &str) -> Result<(), String> {

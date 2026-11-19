@@ -41,6 +41,7 @@ pub struct NotebookApp {
     layouts: HashMap<BlockId, BlockLayout>,
     scrolling: ViewportScrolling,
     drawn_blocks: Vec<PlacedBlock>,
+    drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
     requests: Vec<HostRequest>,
 }
@@ -87,6 +88,7 @@ impl NotebookApp {
             layouts: HashMap::new(),
             scrolling: ViewportScrolling::default(),
             drawn_blocks: Vec::new(),
+            drawn_scrolled_distance: 0,
             scroller: None,
             requests: Vec::new(),
         }
@@ -121,6 +123,16 @@ impl NotebookApp {
     #[must_use]
     pub fn drawn_blocks(&self) -> &[PlacedBlock] {
         &self.drawn_blocks
+    }
+
+    /// How far scrolling had moved the viewport through the notebook when the last frame was drawn, towards the end
+    /// when positive, counted from when the notebook view opened.
+    ///
+    /// Keeping the viewport anchor moves the viewport offset without counting here, so this is how a script sees that
+    /// what moved on screen from one frame to the next moved only by scrolling.
+    #[must_use]
+    pub const fn drawn_scrolled_distance(&self) -> i64 {
+        self.drawn_scrolled_distance
     }
 
     /// The numbers the last frame drew before its numbered items, top to bottom.
@@ -217,12 +229,17 @@ impl NotebookApp {
         let Some(view) = self.view.as_mut() else {
             return;
         };
-        let viewport_offset_before = view.viewport_offset();
+        let scrolled_before = view.scrolled_distance();
+        let paper_before = view.paper_above_first_note();
         let offset_in_whole_pixels =
             u64::try_from(whole_pixels_at_most(pixels_from_f64(offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
-        self.scroller = Some(KnownScroller::of_view(view, offset));
-        if view.viewport_offset() != viewport_offset_before {
+        let paper_put_right = paper_before.saturating_sub(view.paper_above_first_note());
+        self.scroller = Some(KnownScroller {
+            viewport_offset: view.viewport_offset() + paper_put_right,
+            ..KnownScroller::of_view(view, offset)
+        });
+        if view.scrolled_distance() != scrolled_before {
             self.requests.push(HostRequest::Frame);
         }
     }
@@ -429,6 +446,10 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
+        self.drawn_scrolled_distance = self
+            .view
+            .as_ref()
+            .map_or(0, NotebookView::scrolled_distance);
         Frame {
             size: state.area.size,
             scale: state.area.scale,

@@ -73,12 +73,11 @@ pub struct PlacedBlock {
 ///
 /// It opens with the viewport offset at 0. The viewport anchor is always a laid out block when any is laid out.
 ///
-/// While the top of the notebook view is off screen, a change of heights above the viewport keeps the viewport
-/// anchor's block where it is on screen. When that would need a viewport offset below 0, because the blocks above
-/// turned out shorter than their estimate, the difference is left as blank paper above the first note, and the
-/// viewport offset is 0. The paper is put right as scrolling takes it off screen, and scrolling never moves the
-/// viewport above it. While the top of the notebook view is on screen, it stays where it is on screen, so a change of
-/// heights above the viewport, too large or too small, moves the blocks below it instead.
+/// When heights change above the viewport, the viewport anchor's block keeps its place on screen, if it is on screen;
+/// otherwise the viewport offset stays. When keeping the anchor would need a viewport offset below 0, because the
+/// blocks above turned out shorter than their estimate, the difference is left as blank paper above the first note,
+/// and the viewport offset is 0. The paper is put right as scrolling takes it off screen, and scrolling never moves the
+/// viewport above it.
 #[derive(Clone, Debug)]
 pub struct NotebookView {
     notes: Vec<NoteEntry>,
@@ -110,7 +109,7 @@ impl NotebookView {
             scrolled_distance: 0,
             anchor: None,
         };
-        view.place_again(Anchoring::KeepTopOnScreen);
+        view.place_again(Anchoring::KeepWhatIsOnScreen);
         view
     }
 
@@ -121,13 +120,13 @@ impl NotebookView {
     /// the run.
     pub fn set_laid_out_run(&mut self, run: LaidOutRun) {
         self.run = run;
-        self.place_again(Anchoring::KeepTopOnScreen);
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
     /// Changes the height of the viewport, keeping the viewport anchor.
     pub fn set_viewport_height(&mut self, viewport_height: u32) {
         self.viewport_height = viewport_height;
-        self.place_again(Anchoring::KeepTopOnScreen);
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
     /// Moves the viewport so that the anchor's block sits where the anchor says, as far as the notebook view's ends
@@ -250,19 +249,19 @@ impl NotebookView {
             self.notes[*index].exact_height = Some(*height);
         }
         let position = self.viewport_position();
-        let top_on_screen = position <= 0 && anchoring == Anchoring::KeepTopOnScreen;
-        let anchored = self
-            .anchor
-            .filter(|_| !top_on_screen)
-            .and_then(|anchor| {
-                let placed = self.placed_without_paper.block(anchor.block)?;
-                Some(signed_difference(placed.block_top, 0) - anchor.distance_below_viewport_top)
-            })
-            .unwrap_or(position);
-        let lowest = match anchoring {
-            Anchoring::KeepTopOnScreen => anchored,
-            Anchoring::Explicit => anchored.max(0),
-        };
+        let anchored = self.anchor.and_then(|anchor| {
+            let placed = self.placed_without_paper.block(anchor.block)?;
+            let distance = anchor.distance_below_viewport_top;
+            let on_screen = distance < i64::from(self.viewport_height)
+                && distance + i64::from(placed.height) > 0;
+            let anchored = signed_difference(placed.block_top, 0) - distance;
+            match anchoring {
+                Anchoring::KeepWhatIsOnScreen if on_screen => Some(anchored),
+                Anchoring::KeepWhatIsOnScreen => None,
+                Anchoring::Explicit => Some(anchored.max(0)),
+            }
+        });
+        let lowest = anchored.unwrap_or(position);
         let largest = signed_difference(
             self.placed_without_paper
                 .notebook_height
@@ -303,7 +302,7 @@ impl NotebookView {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Anchoring {
-    KeepTopOnScreen,
+    KeepWhatIsOnScreen,
     Explicit,
 }
 
