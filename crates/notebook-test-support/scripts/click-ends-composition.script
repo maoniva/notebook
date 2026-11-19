@@ -1,0 +1,30 @@
+# A click while an input method composes ends the composition first, keeping its text in the block, and asks the
+# host to have its platform let go of it; the caret then goes where the click put it. A key the app acts on does
+# the same before its action.
+
+note
+  body "Eggs"
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 4
+input method composes "ab"
+expect composing range 9 to 11
+
+# Between "E" and "g" of the first block.
+click at 90 247
+expect no composing range
+expect note 1 blocks body "Eggs", body "Milkab"
+expect caret at note 1 block 1 offset 1
+refresh
+expect frame
+
+input method composes "cd"
+expect composing range 1 to 3
+press keys for split block
+expect no composing range
+expect note 1 blocks body "Ecd", body "ggs", body "Milkab"
+expect caret at note 1 block 2 offset 0

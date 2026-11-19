@@ -6,7 +6,7 @@ use host_contract::{
 };
 use notebook_drawing::caret_rect_in_viewport;
 use notebook_editing::Edit;
-use notebook_editor::{InputText, typed_pieces};
+use notebook_editor::{InputText, TypedPiece, typed_pieces};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
@@ -307,7 +307,11 @@ impl NotebookApp {
             self.selection = before;
             return;
         }
-        self.type_pieces(&typed_pieces(text));
+        let mut pieces = typed_pieces(text);
+        if pieces.is_empty() {
+            pieces.push(TypedPiece::Text(String::new()));
+        }
+        self.type_pieces(&pieces);
         self.keep_input_stretch_after_typing();
         self.caret_blink.restart(self.last_event_time);
         if let Some(selection) = self.selection {

@@ -1,0 +1,38 @@
+# Replacing a range of the input text changes only that range, wherever the selection is, as macOS's and iOS's
+# input systems replace ranges: a correction in the middle of a word, text added at a block's end, text cut from
+# it. A range that ends inside a character ends at that character's start, so a replacement never splits one.
+# Taking away the line break between two blocks joins them, and a line break put between two letters splits the
+# block there, keeping the text on both sides. These are the cases of the old app's reconciling, which found the
+# changed middle of a block itself (Reconcile.test.ts); here the input method names it.
+
+note
+  body "teh "
+  body "hello"
+  body "cut this"
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect input text "teh \nhello\ncut this"
+input method replaces 1 to 3 with "he"
+expect note 1 blocks body "the ", body "hello", body "cut this"
+expect caret at note 1 block 1 offset 3
+input method replaces 10 to 10 with "!"
+expect note 1 blocks body "the ", body "hello!", body "cut this"
+input method replaces 15 to 20 with ""
+expect note 1 blocks body "the ", body "hello!", body "cut"
+expect caret at note 1 block 3 offset 3
+
+input method replaces 4 to 5 with ""
+expect note 1 blocks body "the hello!", body "cut"
+expect caret at note 1 block 1 offset 4
+input method replaces 6 to 6 with "\n"
+expect note 1 blocks body "the he", body "llo!", body "cut"
+expect caret at note 1 block 2 offset 0
+
+input method replaces 0 to 0 with "a😀"
+expect note 1 blocks body "a😀the he", body "llo!", body "cut"
+# Offset 3 lies inside the emoji, which starts at 1.
+input method replaces 1 to 3 with "😁"
+expect note 1 blocks body "a😁😀the he", body "llo!", body "cut"

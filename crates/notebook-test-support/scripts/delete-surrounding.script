@@ -1,0 +1,35 @@
+# Wayland's input methods delete text around the selection, measured in bytes from its ends: before it, after it,
+# or both. Deleting around the selection while composing keeps the composition, as winit asks, and the composing
+# text moves with the text around it.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type "Ωab"
+expect note 1 blocks body "MilkΩab"
+expect caret at note 1 block 1 offset 8
+input method deletes 1 bytes before and 0 bytes after
+expect note 1 blocks body "MilkΩa"
+press keys for move left
+press keys for move left
+expect caret at note 1 block 1 offset 4
+input method deletes 1 bytes before and 2 bytes after
+expect note 1 blocks body "Mila"
+expect caret at note 1 block 1 offset 3
+
+input method composes "xy"
+expect input text "Milxya"
+input method deletes 2 bytes before and 0 bytes after
+expect input text "Mxya"
+expect composing range 1 to 3
+expect note 1 blocks body "Ma"
+input method deletes 0 bytes before and 1 bytes after
+expect input text "Mxy"
+expect composing range 1 to 3
+input method commits "xyz"
+expect note 1 blocks body "Mxyz"
+expect caret at note 1 block 1 offset 4

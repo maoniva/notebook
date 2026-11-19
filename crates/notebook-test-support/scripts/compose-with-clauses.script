@@ -1,0 +1,33 @@
+# Composing text in clauses, as macOS's input methods give it, is underlined clause by clause, with a gap between
+# them and the clause being converted heavier. Each new composing text replaces the last, clauses and all.
+
+note
+  body "Notes"
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 1 offset 5
+type " "
+
+input method composes "kana kanji" in clauses 0 to 5 active, 5 to 10
+expect input text "Notes kana kanji"
+expect composing range 6 to 16
+expect caret at note 1 block 1 offset 16
+refresh
+expect frame like compose-with-clauses-first-active
+
+input method composes "kana kanji" in clauses 0 to 5, 5 to 10 active
+expect composing range 6 to 16
+refresh
+expect frame like compose-with-clauses-second-active
+
+input method composes "kanji" in clauses 0 to 5 active
+expect input text "Notes kanji"
+expect composing range 6 to 11
+input method ends composing
+expect no composing range
+expect note 1 blocks body "Notes kanji"
+refresh
+expect frame

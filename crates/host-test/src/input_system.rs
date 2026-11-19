@@ -57,14 +57,16 @@ impl<A: App> TestHost<A> {
         self.change_document(|document| document.end_composing());
     }
 
-    /// Deletes `before_bytes` before the selection and `after_bytes` after it, as Wayland's input method does.
+    /// Deletes `before_bytes` before the selection and `after_bytes` after it, as Wayland's input method does,
+    /// measured from the composing text's ends while there is any, since Wayland's input methods see the text
+    /// without it.
     ///
     /// # Panics
     ///
     /// Panics unless text input is started.
     pub fn delete_surrounding(&mut self, before_bytes: usize, after_bytes: usize) {
         self.change_document(|document| {
-            let selection = CheckedDocument::new(document).selection().range();
+            let selection = composing_range_or_selection(document);
             let after = InputRange {
                 start: selection.end,
                 end: InputOffset(selection.end.0 + after_bytes),
