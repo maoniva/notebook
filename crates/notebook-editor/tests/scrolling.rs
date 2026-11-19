@@ -1,5 +1,6 @@
 use geometry::Vector;
-use host_contract::ScrollDelta;
+use host_contract::{HostTime, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling};
+use std::time::Duration;
 use notebook_editor::ViewportScrolling;
 use notebook_model::{Id, NoteId, Time};
 use notebook_view::{NoteEntry, NoteViewMargins, NotebookView};
@@ -23,20 +24,35 @@ fn tall_notebook_view() -> NotebookView {
     )
 }
 
-const fn lines(y: f32) -> ScrollDelta {
-    ScrollDelta::Lines(Vector::new(0.0, y))
+const AT_START: HostTime = HostTime(Duration::ZERO);
+
+const fn wheel(delta: ScrollDelta) -> ScrollEvent {
+    ScrollEvent {
+        delta,
+        phase: ScrollPhase::Wheel,
+        position: geometry::Point::new(0.0, 0.0),
+        modifiers: Modifiers::NONE,
+    }
 }
 
-const fn pixels(y: f32) -> ScrollDelta {
-    ScrollDelta::Pixels(Vector::new(0.0, y))
+const fn lines(y: f32) -> ScrollEvent {
+    wheel(ScrollDelta::Lines(Vector::new(0.0, y)))
+}
+
+const fn pixels(y: f32) -> ScrollEvent {
+    wheel(ScrollDelta::Pixels(Vector::new(0.0, y)))
+}
+
+fn linux_scrolling() -> ViewportScrolling {
+    ViewportScrolling::new(Scrolling::AppMomentum, LINE_HEIGHT)
 }
 
 #[test]
 fn a_click_of_the_wheel_moves_the_viewport_three_text_lines() {
     let mut view = tall_notebook_view();
-    let mut scrolling = ViewportScrolling::default();
+    let mut scrolling = linux_scrolling();
 
-    let moved = scrolling.scroll(&mut view, lines(1.0), LINE_HEIGHT);
+    let moved = scrolling.scroll(&mut view, lines(1.0), AT_START);
 
     assert!(moved);
     assert_eq!(view.viewport_offset(), 78);
@@ -45,11 +61,11 @@ fn a_click_of_the_wheel_moves_the_viewport_three_text_lines() {
 #[test]
 fn fractions_of_a_pixel_are_carried_until_they_make_a_whole_one() {
     let mut view = tall_notebook_view();
-    let mut scrolling = ViewportScrolling::default();
+    let mut scrolling = linux_scrolling();
 
-    let first = scrolling.scroll(&mut view, pixels(0.75), LINE_HEIGHT);
+    let first = scrolling.scroll(&mut view, pixels(0.75), AT_START);
     let first_offset = view.viewport_offset();
-    let second = scrolling.scroll(&mut view, pixels(0.75), LINE_HEIGHT);
+    let second = scrolling.scroll(&mut view, pixels(0.75), AT_START);
 
     assert!(!first);
     assert_eq!(first_offset, 0);
@@ -60,9 +76,9 @@ fn fractions_of_a_pixel_are_carried_until_they_make_a_whole_one() {
 #[test]
 fn scrolling_up_at_the_start_does_not_move_the_viewport() {
     let mut view = tall_notebook_view();
-    let mut scrolling = ViewportScrolling::default();
+    let mut scrolling = linux_scrolling();
 
-    let moved = scrolling.scroll(&mut view, lines(-1.0), LINE_HEIGHT);
+    let moved = scrolling.scroll(&mut view, lines(-1.0), AT_START);
 
     assert!(!moved);
     assert_eq!(view.viewport_offset(), 0);
