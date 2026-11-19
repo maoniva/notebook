@@ -3,6 +3,7 @@
 mod across;
 mod adding_notes;
 mod formatting;
+mod fragment_bytes;
 mod fragments;
 mod indents;
 mod kinds;

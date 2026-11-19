@@ -16,6 +16,7 @@ mod across;
 mod adding_notes;
 mod edit;
 mod formatting;
+mod fragment_bytes;
 mod fragments;
 mod indents;
 mod kinds;
@@ -25,6 +26,9 @@ mod spans;
 mod undo_steps;
 
 pub use edit::{Edit, IndentStep, LoadedRun, NotePlace, Patch, PlannedEdit, PutNote, Refusal};
+pub use fragment_bytes::{
+    FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes, fragment_plain_text,
+};
 pub use fragments::lift_fragment;
 pub use plan::plan_edit;
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps};
