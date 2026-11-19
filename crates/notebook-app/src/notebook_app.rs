@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::collections::hash_map::Entry;
 use std::path::PathBuf;
 
 use geometry::{Point, pixels_from_f64, whole_pixels_at_most, whole_pixels_covering};
@@ -8,8 +7,8 @@ use host_contract::{
     HostRequest, HostState, Lifecycle, ScrollEvent, ScrollReason, Scrolling, TextInputDocument,
 };
 use notebook_drawing::{
-    BlockLayout, ListNumbering, NoteContents, Theme, Typography, ViewportPicture, draw_paper,
-    draw_viewport, estimated_note_height, lay_out_block,
+    BlockLayout, NoteContents, Theme, Typography, ViewportPicture, draw_paper, draw_viewport,
+    estimated_note_height,
 };
 use notebook_editor::ViewportScrolling;
 use notebook_library::OpenLibrary;
@@ -18,6 +17,7 @@ use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchReques
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
+use crate::block_layouts::lay_out_loaded_blocks;
 use crate::settings::{
     LONGEST_TEXT_WIDTH, NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT,
     SCREENS_LOADED_AROUND_VIEWPORT, SIDE_MARGIN, TEXT_SIZE,
@@ -221,22 +221,12 @@ impl NotebookApp {
             return;
         };
         let environment = text_layout_environment(state);
-        let fonts = &mut self.fonts;
-        let mut numbering = ListNumbering::default();
-        for note_block in self.library.loaded_blocks() {
-            let block = &note_block.block;
-            let list_number = numbering.number(note_block.note, block);
-            let layout = self.layouts.entry(block.id());
-            match layout {
-                Entry::Occupied(mut laid_out) if laid_out.get().list_number() != list_number => {
-                    laid_out.insert(lay_out_block(fonts, block, list_number, environment));
-                }
-                Entry::Occupied(_) => {}
-                Entry::Vacant(vacant) => {
-                    vacant.insert(lay_out_block(fonts, block, list_number, environment));
-                }
-            }
-        }
+        lay_out_loaded_blocks(
+            &mut self.fonts,
+            &mut self.layouts,
+            self.library.loaded_blocks(),
+            environment,
+        );
         let run = self.laid_out_run();
         if let Some(view) = self.view.as_mut() {
             view.set_laid_out_run(run);

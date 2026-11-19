@@ -77,7 +77,9 @@ fn drawn_block(block: &Block, list_number: Option<u32>) -> Vec<String> {
         reaches_start: true,
         reaches_end: true,
     });
-    let block_top = view.blocks_in_viewport()[0].block_top as f32;
+    let block_top = f32::from(
+        u16::try_from(view.blocks_in_viewport()[0].block_top).expect("a block top near 0"),
+    );
     let layouts = HashMap::from([(block.id(), layout)]);
     draw_viewport(&view, &layouts, PICTURE).items()[1..]
         .iter()

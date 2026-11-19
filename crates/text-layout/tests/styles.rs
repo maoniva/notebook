@@ -60,7 +60,7 @@ fn filled_rects(items: &[DisplayItem]) -> Vec<(Rect, Colour)> {
         .collect()
 }
 
-fn whole(styled: TextStyle, text: &str) -> [StyledRange; 1] {
+const fn whole(styled: TextStyle, text: &str) -> [StyledRange; 1] {
     [StyledRange {
         range: 0..text.len(),
         style: styled,
@@ -72,7 +72,7 @@ fn bold_text_is_set_on_the_weight_axis_and_takes_more_room() {
     let plain = lay_out("Notebook", &[], BODY);
     let bold = lay_out("Notebook", &whole(BOLD, "Notebook"), BODY);
 
-    assert_eq!((plain.width(), bold.width()), (78.43408, 80.99902));
+    assert_eq!((plain.width(), bold.width()), (78.434_08, 80.999_02));
     let DisplayItem::GlyphRun(glyph_run) = &drawn(&bold)[0] else {
         panic!("bold text draws glyphs");
     };
@@ -166,18 +166,19 @@ fn underline_and_strikethrough_draw_in_the_ink_over_the_glyphs_and_change_no_lin
     let text = "Under struck";
     let paragraph = lay_out(text, &whole(decorated, text), BODY);
 
-    assert_eq!(line_ranges(&paragraph), [0..12]);
+    let lines = line_ranges(&paragraph);
+    assert_eq!((lines.len(), lines[0].clone()), (1, 0..12));
     let items = drawn(&paragraph);
     assert!(matches!(items[0], DisplayItem::GlyphRun(_)));
     assert_eq!(
         filled_rects(&items),
         [
             (
-                Rect::new(Point::new(10.0, 42.0), Size::new(104.22461, 1.0)),
+                Rect::new(Point::new(10.0, 42.0), Size::new(104.224_61, 1.0)),
                 COLOURS.ink
             ),
             (
-                Rect::new(Point::new(10.0, 33.0), Size::new(104.22461, 1.0)),
+                Rect::new(Point::new(10.0, 33.0), Size::new(104.224_61, 1.0)),
                 COLOURS.ink
             ),
         ]
@@ -198,7 +199,7 @@ fn a_highlight_fills_the_line_behind_its_text_before_the_glyphs_are_drawn() {
     assert_eq!(
         filled_rects(&items[..1]),
         [(
-            Rect::new(Point::new(53.01465, 20.0), Size::new(13.795898, 26.0)),
+            Rect::new(Point::new(53.014_65, 20.0), Size::new(13.795_898, 26.0)),
             COLOURS.highlight
         )]
     );
@@ -226,11 +227,11 @@ fn a_highlight_that_wraps_fills_each_line_it_covers() {
         rects,
         [
             (
-                Rect::new(Point::new(191.08154, 20.0), Size::new(98.978516, 26.0)),
+                Rect::new(Point::new(191.081_54, 20.0), Size::new(98.978_516, 26.0)),
                 COLOURS.highlight
             ),
             (
-                Rect::new(Point::new(10.0, 46.0), Size::new(59.72412, 26.0)),
+                Rect::new(Point::new(10.0, 46.0), Size::new(59.724_12, 26.0)),
                 COLOURS.highlight
             ),
         ]

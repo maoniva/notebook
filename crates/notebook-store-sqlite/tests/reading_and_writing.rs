@@ -44,6 +44,25 @@ fn texts(blocks: &[NoteBlock]) -> Vec<&str> {
         .collect()
 }
 
+type SummaryValues = (notebook_model::NoteId, u64, u64, u64, u64, Option<u32>);
+
+fn note_summaries(notebook: &LaunchedNotebook) -> Vec<SummaryValues> {
+    notebook
+        .notes
+        .iter()
+        .map(|note| {
+            (
+                note.id,
+                note.block_count,
+                note.text_bytes,
+                note.large_heading_count,
+                note.small_heading_count,
+                note.height,
+            )
+        })
+        .collect()
+}
+
 #[test]
 fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
     let path = new_library_path();
@@ -78,20 +97,7 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
         ]
     );
     assert_eq!(notebook.blocks, written.blocks);
-    let summaries: Vec<_> = notebook
-        .notes
-        .iter()
-        .map(|note| {
-            (
-                note.id,
-                note.block_count,
-                note.text_bytes,
-                note.large_heading_count,
-                note.small_heading_count,
-                note.height,
-            )
-        })
-        .collect();
+    let summaries = note_summaries(&notebook);
     assert_eq!(
         summaries,
         [

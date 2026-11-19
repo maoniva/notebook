@@ -45,7 +45,7 @@ struct Decoration {
 
 /// The brush parley carries through a layout for each stretch of text: whether it is highlighted.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Highlighted(pub(crate) bool);
+pub struct Highlighted(pub bool);
 
 /// A paragraph laid out in a text layout environment: its lines, and the glyphs and decorations that draw it.
 #[derive(Clone, Debug, PartialEq)]
@@ -145,14 +145,19 @@ impl ParagraphLayout {
 
     /// How wide the paragraph's longest line is, in pixels.
     #[must_use]
-    pub fn width(&self) -> f32 {
+    pub const fn width(&self) -> f32 {
         self.width
     }
 
     /// Adds the paragraph to a display list with its top left corner at `origin`: the highlights first, then the
     /// glyphs, then the underlines and strikethroughs over them.
     pub fn draw(&self, origin: Point, colours: TextColours, display_list: &mut DisplayList) {
-        self.draw_decorations(origin, colours, true, display_list);
+        for rect in self.decoration_rects(origin, true) {
+            display_list.push(DisplayItem::FillRect {
+                rect,
+                colour: colours.highlight,
+            });
+        }
         for glyph_run in &self.glyph_runs {
             display_list.push(DisplayItem::GlyphRun(GlyphRun {
                 origin,
@@ -160,37 +165,27 @@ impl ParagraphLayout {
                 ..glyph_run.clone()
             }));
         }
-        self.draw_decorations(origin, colours, false, display_list);
+        for rect in self.decoration_rects(origin, false) {
+            display_list.push(DisplayItem::FillRect {
+                rect,
+                colour: colours.ink,
+            });
+        }
     }
 
-    fn draw_decorations(
-        &self,
-        origin: Point,
-        colours: TextColours,
-        highlights: bool,
-        display_list: &mut DisplayList,
-    ) {
-        let drawn = self
-            .decorations
+    fn decoration_rects(&self, origin: Point, highlights: bool) -> impl Iterator<Item = Rect> {
+        self.decorations
             .iter()
-            .filter(|decoration| (decoration.kind == DecorationKind::Highlight) == highlights);
-        for decoration in drawn {
-            let colour: Colour = if highlights {
-                colours.highlight
-            } else {
-                colours.ink
-            };
-            display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(
+            .filter(move |decoration| (decoration.kind == DecorationKind::Highlight) == highlights)
+            .map(move |decoration| {
+                Rect::new(
                     Point::new(
                         origin.x + decoration.rect.origin.x,
                         origin.y + decoration.rect.origin.y,
                     ),
                     decoration.rect.size,
-                ),
-                colour,
-            });
-        }
+                )
+            })
     }
 }
 

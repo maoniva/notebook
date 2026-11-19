@@ -41,10 +41,10 @@ fn a_body_block_is_its_lines_and_the_space_below_them() {
 
 #[test]
 fn an_empty_body_block_is_one_line_tall() {
-    assert_eq!(
-        shape(&laid_out(&block(Kind::Body, 0, ""), None)),
-        (34, 0, 0, vec![0..0])
-    );
+    let (height, text_left, text_top, lines) = shape(&laid_out(&block(Kind::Body, 0, ""), None));
+
+    assert_eq!((height, text_left, text_top, lines.len()), (34, 0, 0, 1));
+    assert_eq!(lines[0], 0..0);
 }
 
 #[test]

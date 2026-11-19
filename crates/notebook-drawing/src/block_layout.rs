@@ -85,7 +85,10 @@ impl BlockLayout {
         match &self.look {
             Look::Text => {}
             Look::SectionBreak { divider_width } => {
-                self.draw_divider(text_origin, *divider_width, theme, display_list);
+                display_list.push(DisplayItem::FillRect {
+                    rect: self.divider(text_origin, *divider_width),
+                    colour: theme.separator,
+                });
                 return;
             }
             Look::Bullet { marker } | Look::Numbered { marker, .. } => marker.draw(
@@ -94,12 +97,13 @@ impl BlockLayout {
                 display_list,
             ),
             Look::Checkbox { checked } => {
-                self.draw_checkbox(
-                    Point::new(marker_right, text_origin.y),
-                    *checked,
-                    theme,
-                    display_list,
-                );
+                let box_right_top = Point::new(marker_right, text_origin.y);
+                for rect in self.checkbox(box_right_top, *checked) {
+                    display_list.push(DisplayItem::FillRect {
+                        rect,
+                        colour: theme.ink,
+                    });
+                }
             }
         }
         let checked = matches!(self.look, Look::Checkbox { checked: true });
@@ -107,58 +111,39 @@ impl BlockLayout {
             .draw(text_origin, theme.text_colours(checked), display_list);
     }
 
-    fn draw_divider(
-        &self,
-        text_origin: Point,
-        divider_width: u16,
-        theme: Theme,
-        display_list: &mut DisplayList,
-    ) {
+    fn divider(&self, text_origin: Point, divider_width: u16) -> Rect {
         let room = self.text_width;
         let width = f32::from(divider_width.min(room));
         let left = text_origin.x + ((f32::from(room) - width) / 2.0).floor();
         let top = text_origin.y + f32::from(self.line_height / 2);
-        display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(Point::new(left, top), Size::new(width, 1.0)),
-            colour: theme.separator,
-        });
+        Rect::new(Point::new(left, top), Size::new(width, 1.0))
     }
 
-    fn draw_checkbox(
-        &self,
-        right_top: Point,
-        checked: bool,
-        theme: Theme,
-        display_list: &mut DisplayList,
-    ) {
+    fn checkbox(&self, right_top: Point, checked: bool) -> Vec<Rect> {
         let size = f32::from(self.checkbox_size);
         let top = right_top.y + f32::from((self.line_height - self.checkbox_size) / 2);
         let left = right_top.x - size;
-        let mut fill = |x: f32, y: f32, width: f32, height: f32| {
-            display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(Point::new(x, y), Size::new(width, height)),
-                colour: theme.ink,
-            });
+        let rect = |x: f32, y: f32, width: f32, height: f32| {
+            Rect::new(Point::new(x, y), Size::new(width, height))
         };
         if checked {
-            fill(left, top, size, size);
-            return;
+            return vec![rect(left, top, size, size)];
         }
         let border = (size / 10.0).max(1.0);
-        fill(left, top, size, border);
-        fill(left, top + size - border, size, border);
-        fill(left, top + border, border, size - border * 2.0);
-        fill(
-            left + size - border,
-            top + border,
-            border,
-            size - border * 2.0,
-        );
+        let inside = size - (border + border);
+        vec![
+            rect(left, top, size, border),
+            rect(left, top + size - border, size, border),
+            rect(left, top + border, border, inside),
+            rect(left + size - border, top + border, border, inside),
+        ]
     }
 }
 
 /// Lays out a block in `environment`, with its type and spacing from the typography of the environment's text
-/// size, moved right and narrowed by its indent and, for a list item, by the step its list marker sits in.
+/// size.
+///
+/// The block is moved right and narrowed by its indent and, for a list item, by the step its list marker sits in.
 ///
 /// A numbered item draws `list_number`; a block of another kind ignores it. An indent never takes more than half
 /// the width given to text.
