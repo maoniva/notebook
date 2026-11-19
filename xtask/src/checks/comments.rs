@@ -20,7 +20,7 @@ pub const CHECK: Check = Check {
 const SAFETY_NOTE: &str = "// SAFETY:";
 const ALLOWED: &str = "the only comments are /// docs on public items, //! docs at the top of a crate's root file and \
                        // SAFETY: notes";
-const CRATE_ROOT_FILES: [&str; 3] = ["src/lib.rs", "src/main.rs", "tests/main.rs"];
+const CRATE_ROOT_FILES: [&str; 4] = ["src/lib.rs", "src/main.rs", "tests/main.rs", "build.rs"];
 const PROGRAM_FOLDER: &str = "src/bin/";
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {

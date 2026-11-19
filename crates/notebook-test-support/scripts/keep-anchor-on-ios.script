@@ -1,0 +1,94 @@
+# On iOS, when blocks laid out above the viewport turn out taller or shorter than their estimate, the app moves the
+# host's scroller to keep the viewport anchor's block where it is on screen. The scroller then goes on from where the
+# app moved it.
+
+library small
+host ios
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect scroller moves 4203 of 4563 for jump
+
+move scroller to 3969 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 3735 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 3501 decelerating
+refresh
+expect scroller moves 3345 of 4407 for keep anchor
+
+move scroller to 3111 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 2877 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 2643 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 2409 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 2175 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 1941 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 1707 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 1473 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 1239 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 1005 decelerating
+refresh
+expect scroller moves 875 of 4277 for keep anchor
+
+move scroller to 641 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 407 decelerating
+refresh
+expect scroller moves none
+
+move scroller to 173 decelerating
+refresh
+expect scroller moves none
+
+move scroller to -61 decelerating
+refresh
+expect scroller moves none
+
+move scroller to -295 decelerating
+refresh
+expect scroller moves none
+
+move scroller to -529 decelerating
+refresh
+expect scroller moves none
+
+move scroller to -763 decelerating
+refresh
+expect scroller moves none
+force frame
+expect viewport offset 0
+expect block tops 64 98 184

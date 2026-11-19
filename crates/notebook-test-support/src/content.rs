@@ -144,7 +144,7 @@ fn made_up_word_count(numbers: &mut SeededNumbers) -> u32 {
     }
 }
 
-fn evenly_spread_order_key(block_index: u32, block_count: u32) -> OrderKey {
+pub fn evenly_spread_order_key(block_index: u32, block_count: u32) -> OrderKey {
     let mut digit_count = 1;
     while 255_u64.pow(digit_count) < u64::from(block_count) {
         digit_count += 1;

@@ -1,0 +1,18 @@
+# On macOS the desktop host has its own momentum but owns no scroller, so a wheel scrolls the viewport offset as on
+# Linux, and the app sends no scroller moves.
+
+library small
+host macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect viewport offset 4203
+expect block tops 4147 4207 4319 4379 4413
+
+scroll 2 lines up
+expect handled
+refresh
+expect viewport offset 4047
+expect block tops 3975 4061 4147 4207 4319 4379
+expect scroller moves none

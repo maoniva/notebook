@@ -1,10 +1,8 @@
 //! Tests of `notebook-app` through its public interface, run on the test host against generated libraries.
+//!
+//! What a person sees and does is tested by the scripts in `notebook-test-support`; these are the tests a script
+//! cannot write.
 
-mod first_frame;
-mod host_scroller;
 mod library_file;
 mod loading;
-mod resizing;
-mod scrolling;
-mod stored_image;
 mod support;

@@ -1,0 +1,165 @@
+use std::fmt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
+
+mod launch_time;
+mod run;
+mod scene;
+mod steps;
+mod stored_image;
+mod words;
+mod written_library;
+
+use crate::script::run::ScriptRun;
+use crate::script::scene::{SceneLines, is_scene_line};
+use crate::script::steps::{Step, read_step};
+use crate::script::words::split_into_words;
+
+/// A script that did not pass: its file, the line that failed, and what differed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScriptFailure {
+    /// The script's file.
+    pub file: PathBuf,
+    /// The line that failed, counted from 1.
+    pub line: usize,
+    /// What differed from what the line expects, or why the line could not be taken.
+    pub message: String,
+}
+
+impl fmt::Display for ScriptFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}: {}", self.file.display(), self.line, self.message)
+    }
+}
+
+impl std::error::Error for ScriptFailure {}
+
+#[derive(Debug)]
+struct Failure {
+    line: usize,
+    message: String,
+}
+
+/// Runs the script in the file at `path`.
+///
+/// # Errors
+///
+/// Returns the failure of the first line that is not met, or of the file if it cannot be read.
+pub fn run_script_file(path: &Path) -> Result<(), ScriptFailure> {
+    let text = std::fs::read_to_string(path).map_err(|error| ScriptFailure {
+        file: path.to_path_buf(),
+        line: 0,
+        message: format!("the script cannot be read: {error}"),
+    })?;
+    run_script(path, &text)
+}
+
+/// Runs the script `text`, as if it were the file at `path`: failures name that file, and its stored images are
+/// in the folder `stored-images` beside it. `docs/design/scripts.md` gives the format.
+///
+/// # Errors
+///
+/// Returns the failure of the first line that is not met.
+pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
+    let stored_images = path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("stored-images");
+    run_lines(text, &stored_images).map_err(|failure| ScriptFailure {
+        file: path.to_path_buf(),
+        line: failure.line,
+        message: failure.message,
+    })
+}
+
+/// Runs the script in the file at `path`, as one test of the test program that runs every script.
+///
+/// # Panics
+///
+/// Panics with the script's failure, naming its file and line, when it does not pass.
+pub fn assert_script_file_passes(path: &Path) {
+    if let Err(failure) = run_script_file(path) {
+        panic!("{failure}");
+    }
+}
+
+fn run_lines(text: &str, stored_images: &Path) -> Result<(), Failure> {
+    let mut scene = Some(SceneLines::default());
+    let mut steps = Vec::new();
+    let mut last_line = 0;
+    for (line, line_text) in (1..).zip(text.lines()) {
+        last_line = line;
+        let line_text = line_text.trim();
+        if line_text.is_empty() || line_text.starts_with('#') {
+            continue;
+        }
+        let failure = |message: String| Failure { line, message };
+        let words = split_into_words(line_text).map_err(failure)?;
+        if let Some(scene_lines) = scene.as_mut().filter(|_| is_scene_line(&words)) {
+            scene_lines.read(line, &words).map_err(failure)?;
+            continue;
+        }
+        let step = match read_step(&words) {
+            Some(step) => step.map_err(failure)?,
+            None if is_scene_line(&words) => {
+                return Err(failure(format!(
+                    "\"{line_text}\" sets the scene, which ends at the first step"
+                )));
+            }
+            None => return Err(failure(format!("\"{line_text}\" is not a step"))),
+        };
+        if let Some(scene_lines) = scene.take() {
+            steps.push((line, StepOrStart::Start(scene_lines)));
+        }
+        steps.push((line, StepOrStart::Step(step)));
+    }
+    if let Some(scene_lines) = scene {
+        scene_lines.complete(last_line)?;
+        return Err(Failure {
+            line: last_line,
+            message: "the script has no steps".to_owned(),
+        });
+    }
+    take_steps(steps, stored_images)
+}
+
+#[derive(Debug)]
+enum StepOrStart {
+    Start(SceneLines),
+    Step(Step),
+}
+
+fn take_steps(steps: Vec<(usize, StepOrStart)>, stored_images: &Path) -> Result<(), Failure> {
+    let mut run = None;
+    for (line, step) in steps {
+        match step {
+            StepOrStart::Start(scene_lines) => {
+                let scene = scene_lines.complete(line)?;
+                run = Some(ScriptRun::start(&scene, line, stored_images)?);
+            }
+            StepOrStart::Step(step) => {
+                let run = run
+                    .as_mut()
+                    .expect("the scene starts the run before the first step");
+                catch_unwind(AssertUnwindSafe(|| run.take(&step)))
+                    .unwrap_or_else(|panic| {
+                        Err(format!("the app panicked: {}", panic_message(&*panic)))
+                    })
+                    .map_err(|message| Failure { line, message })?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
+    panic
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| {
+            panic
+                .downcast_ref::<&str>()
+                .map(|message| (*message).to_owned())
+        })
+        .unwrap_or_else(|| "a panic without a message".to_owned())
+}

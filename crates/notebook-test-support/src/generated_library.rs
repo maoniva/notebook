@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use notebook_store::{
-    RequestNumber, StorageAnswer, StorageRequest, StoreError, app_data_folders_holding,
+    RequestNumber, Save, StorageAnswer, StorageRequest, StoreError, app_data_folders_holding,
 };
 use notebook_store_sqlite::start_storage_thread;
 
@@ -56,6 +56,10 @@ impl From<io::Error> for GeneratedLibraryError {
 /// Returns an error when `path` is inside an app's data folder, by its name or through a link, when the file cannot be written, or when storage
 /// refuses the library.
 pub fn make_generated_library(recipe: &Recipe, path: &Path) -> Result<(), GeneratedLibraryError> {
+    make_library_file(recipe.content(), path)
+}
+
+pub fn make_library_file(content: Save, path: &Path) -> Result<(), GeneratedLibraryError> {
     let path = std::path::absolute(path)?;
     let refuse_in_app_data_folder = || {
         if app_data_folders_holding(&path).is_empty() {
@@ -71,17 +75,17 @@ pub fn make_generated_library(recipe: &Recipe, path: &Path) -> Result<(), Genera
     refuse_in_app_data_folder()?;
     let partial_path = with_suffix(&path, ".partial");
     remove_library_file_and_sqlite_files(&partial_path)?;
-    write_library_file(recipe, &partial_path)?;
+    write_library_file(content, &partial_path)?;
     remove_library_file_and_sqlite_files(&path)?;
     std::fs::rename(&partial_path, &path)?;
     Ok(())
 }
 
-fn write_library_file(recipe: &Recipe, path: &Path) -> Result<(), GeneratedLibraryError> {
+fn write_library_file(content: Save, path: &Path) -> Result<(), GeneratedLibraryError> {
     let storage = start_storage_thread()?;
     let requests = [
         StorageRequest::Open(path.to_path_buf()),
-        StorageRequest::Save(Box::new(recipe.content())),
+        StorageRequest::Save(Box::new(content)),
         StorageRequest::Close,
     ];
     let request_count = requests.len();

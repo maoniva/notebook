@@ -1,6 +1,6 @@
 [package]
 name = "notebook-test-support"
-description = "Generated libraries, and the programs that make one and time reading it."
+description = "Generated libraries, the programs that make one and time reading it, and the script runner."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -29,10 +29,16 @@ name = "notebook-test-support"
 path = "tests/main.rs"
 
 [dependencies]
+drawing-cpu = { path = "../drawing-cpu" }
+geometry = { path = "../geometry" }
+host-contract = { path = "../host-contract" }
+host-test = { path = "../host-test" }
+notebook-app = { path = "../notebook-app" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
+png = "=0.18.1"
 
 [lints]
 workspace = true

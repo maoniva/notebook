@@ -1,0 +1,52 @@
+# A wheel moves the viewport offset by three text lines a click, and draws each block at its block top in whole
+# pixels. Each turn up is turned back down before the next, so each starts from the end of the notebook.
+
+library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect viewport offset 4203
+
+scroll 2 lines up
+expect handled
+refresh
+expect frame
+expect viewport offset 4047
+expect block tops 3975 4061 4147 4207 4319 4379
+
+scroll 2 lines down
+refresh
+expect viewport offset 4203
+expect block tops 4147 4207 4319 4379 4413
+
+# Scrolling up draws the blocks above.
+scroll 6 lines up
+refresh
+expect viewport offset 3735
+expect block tops 3596 3786 3975 4061
+expect frame like small-library-six-clicks-up
+
+scroll 6 lines down
+refresh
+expect viewport offset 4203
+
+# Half a click lands on a whole pixel.
+scroll 1.5 lines up
+refresh
+expect viewport offset 4086
+expect block tops 4061 4147 4207 4319 4379 4413
+
+scroll 1.5 lines down
+refresh
+expect viewport offset 4203
+
+# Scrolling past the end leaves the viewport at the end, and asks for no frame.
+scroll 5 lines down
+expect handled
+refresh
+expect no frame
+force frame
+expect viewport offset 4203
+expect block tops 4147 4207 4319 4379 4413

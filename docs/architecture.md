@@ -38,6 +38,7 @@ These are words for how the code is built. They are defined here and kept out of
   and interface kit crates are kit crates.
 - **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
 - **Script**: a text file of input and actions that is run against the app through the test host.
+  `docs/design/scripts.md` gives its format.
 
 ## Crates
 
@@ -114,7 +115,7 @@ which crates may see each heavy library, and the folders where `unsafe` may appe
 9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with
    every warning treated as an error.
 10. Comments are only `///` docs on public items, the `//!` doc at the top of a crate's root file (a library's
-    `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`), which `missing_docs` asks
+    `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`, a build script's `build.rs`), which `missing_docs` asks
     for, and `// SAFETY:` notes on `unsafe` blocks. A `//!` anywhere else fails.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
