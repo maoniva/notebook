@@ -25,7 +25,8 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         self.library.load_note(note, part);
-        self.bring_view_up_to_date();
+        self.far_read_top_in_note = None;
+        self.wait_for_storage();
         self.let_go_of_layouts_not_loaded();
         let loaded = self.library.loaded_blocks();
         let caret = match end {
@@ -65,7 +66,8 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         self.library.load_note(note, NotePart::Whole);
-        self.bring_view_up_to_date();
+        self.far_read_top_in_note = None;
+        self.wait_for_storage();
         self.let_go_of_layouts_not_loaded();
         let loaded = self.library.loaded_blocks();
         let in_note = || loaded.iter().filter(|note_block| note_block.note == note);

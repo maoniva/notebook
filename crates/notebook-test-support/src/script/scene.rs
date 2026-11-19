@@ -54,7 +54,16 @@ pub struct Scene {
     pub app_area: Size,
     pub launched_at: Time,
     pub default_text_size: DefaultTextSize,
+    pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub first_step_line: usize,
+}
+
+/// How many blocks read from storage the app lays out in one frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlocksLaidOutInAFrame {
+    Every,
+    Blocks(usize),
+    TheApps,
 }
 
 /// The text size the app opens at when the library holds none, and goes back to with the key for the default text
@@ -75,6 +84,7 @@ enum SceneWord {
     AppArea,
     LaunchedAt,
     DefaultTextSize,
+    BlocksLaidOutInAFrame,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -84,6 +94,10 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("app area", SceneWord::AppArea),
     ("launched at", SceneWord::LaunchedAt),
     ("default text size", SceneWord::DefaultTextSize),
+    (
+        "blocks laid out in a frame",
+        SceneWord::BlocksLaidOutInAFrame,
+    ),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -115,6 +129,7 @@ pub struct SceneLines {
     app_area: Option<Size>,
     launched_at: Option<Time>,
     default_text_size: Option<DefaultTextSize>,
+    blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
 }
 
 impl SceneLines {
@@ -168,6 +183,11 @@ impl SceneLines {
                 read_default_text_size(&mut values)?,
                 "a default text size",
             )?,
+            SceneWord::BlocksLaidOutInAFrame => set_once(
+                &mut self.blocks_laid_out_in_a_frame,
+                read_blocks_laid_out_in_a_frame(&mut values)?,
+                "how many blocks are laid out in a frame",
+            )?,
         }
         values.end()
     }
@@ -219,6 +239,9 @@ impl SceneLines {
             default_text_size: self
                 .default_text_size
                 .unwrap_or(DefaultTextSize::Pixels(UNNAMED_DEFAULT_TEXT_SIZE)),
+            blocks_laid_out_in_a_frame: self
+                .blocks_laid_out_in_a_frame
+                .unwrap_or(BlocksLaidOutInAFrame::Every),
             first_step_line: line,
         })
     }
@@ -233,6 +256,20 @@ fn read_default_text_size(values: &mut Values<'_>) -> Result<DefaultTextSize, St
     }
     Ok(DefaultTextSize::Pixels(
         values.number("a whole number of pixels, or \"of the app\"")?,
+    ))
+}
+
+fn read_blocks_laid_out_in_a_frame(
+    values: &mut Values<'_>,
+) -> Result<BlocksLaidOutInAFrame, String> {
+    if values.next_is("of") {
+        values.exactly("of")?;
+        values.exactly("the")?;
+        values.exactly("app")?;
+        return Ok(BlocksLaidOutInAFrame::TheApps);
+    }
+    Ok(BlocksLaidOutInAFrame::Blocks(
+        values.number("a whole number of blocks, or \"of the app\"")?,
     ))
 }
 

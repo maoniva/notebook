@@ -54,6 +54,10 @@ impl ScriptHost for WatchedHost {
         Ok(())
     }
 
+    fn pass_thread_wakes(&mut self) {
+        self.host.pass_thread_wakes();
+    }
+
     fn advance_time(&mut self, duration: Duration) {
         self.host.advance_time(duration);
     }

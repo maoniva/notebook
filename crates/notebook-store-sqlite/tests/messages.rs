@@ -56,3 +56,26 @@ fn requests_are_sent_without_waiting_and_answered_in_order_with_their_numbers() 
         Err("the storage thread has ended".to_owned())
     );
 }
+
+#[test]
+fn the_storage_thread_wakes_the_caller_once_when_asked_and_after_every_reply() {
+    let storage = start_storage_thread().expect("the storage thread starts");
+    let wakes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = std::sync::Arc::clone(&wakes);
+    storage.wake_on_reply(notebook_store::ReplyWake::new(move || {
+        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }));
+    assert_eq!(wakes.load(std::sync::atomic::Ordering::SeqCst), 1);
+    for (number, request) in [
+        (RequestNumber(1), StorageRequest::Open(new_library_path())),
+        (RequestNumber(2), StorageRequest::ReadTextSize),
+        (RequestNumber(3), StorageRequest::Close),
+    ] {
+        storage
+            .send(number, request)
+            .expect("the storage thread takes requests");
+    }
+    while storage.wait_for_reply().is_some() {}
+
+    assert_eq!(wakes.load(std::sync::atomic::Ordering::SeqCst), 4);
+}

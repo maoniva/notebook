@@ -104,6 +104,8 @@ impl<A: App> DesktopLoop<A> {
             frame_log.window_opened();
         }
         let mut host = WindowHost::new(app, surface_size(&*window), self.now());
+        let proxy = event_loop.create_proxy();
+        host.signal_thread_wakes_with(move || proxy.wake_up());
         if let Some(clipboard) = X11Clipboard::connect() {
             host.use_clipboard(Box::new(clipboard));
         }
@@ -215,6 +217,14 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
         {
             open.host.wake_if_due(now);
         }
+    }
+
+    fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
+        let now = self.now();
+        if let Some(open) = self.open_window.as_mut() {
+            open.host.pass_thread_wakes(now);
+        }
+        self.after_events(event_loop);
     }
 
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {

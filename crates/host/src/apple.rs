@@ -1,10 +1,14 @@
 #[cfg(any(target_os = "macos", target_os = "ios"))]
+mod main_thread_wake;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod presenting;
 mod scroller_host;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::path::PathBuf;
 
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub(crate) use main_thread_wake::MainThreadWake;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) use presenting::present;
 pub use scroller_host::{ScrollerChange, ScrollerHost, StartingState, ViewSize};

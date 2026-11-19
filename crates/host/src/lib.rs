@@ -49,6 +49,7 @@ pub mod ios;
 pub mod macos;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod platform_input;
+mod thread_wakes;
 /// The driven window of the desktop program's host on its platform, for running a script against the real program.
 ///
 /// It is [`desktop::DrivenWindow`] on Linux and [`macos::DrivenWindow`] on macOS, with the same calls, beside the

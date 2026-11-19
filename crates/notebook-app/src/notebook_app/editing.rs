@@ -7,7 +7,7 @@ use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
 
 use super::NotebookApp;
-use crate::block_layouts::lay_out_loaded_blocks;
+use crate::block_layouts::LayingOut;
 use crate::environment::text_layout_environment;
 
 impl NotebookApp {
@@ -172,11 +172,9 @@ impl NotebookApp {
         apply(&mut self.library, edit_time);
         self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
-            lay_out_loaded_blocks(
-                &mut self.fonts,
-                &mut self.layouts,
-                self.library.loaded_blocks(),
+            self.lay_out_loaded_blocks(
                 text_layout_environment(state, self.text_size),
+                LayingOut::EveryLoadedBlock,
             );
         }
         for put in &patch.put {

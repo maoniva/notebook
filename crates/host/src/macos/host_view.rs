@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use host_contract::{App, HostTime, Lifecycle};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{NSResponder, NSView};
 use objc2_foundation::{NSObject, NSPoint, NSRect};
@@ -11,7 +11,7 @@ use super::MACOS_ABILITIES;
 use super::application::stop_application;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
 use super::scroll_view::HostScrollView;
-use crate::apple::{ScrollerHost, StartingState};
+use crate::apple::{MainThreadWake, ScrollerHost, StartingState};
 use crate::frame_log::FrameLog;
 
 /// When the program started, and the frame log, if there is one.
@@ -168,6 +168,23 @@ impl HostContentView {
         }
     }
 
+    fn start_host(
+        &self,
+        app: Box<dyn App>,
+        starting: StartingState,
+        now: HostTime,
+    ) -> ScrollerHost<Box<dyn App>> {
+        let host = ScrollerHost::new(app, starting, now);
+        let content_view = Weak::new(self);
+        let wake = MainThreadWake::new(self.mtm(), move || {
+            if let Some(content_view) = content_view.load() {
+                content_view.with_host(ScrollerHost::pass_thread_wakes);
+            }
+        });
+        host.signal_thread_wakes_with(move || wake.wake());
+        host
+    }
+
     fn lay_out_running(&self, running: &mut Running) -> bool {
         let Some(view) = view_size_of(self) else {
             return false;
@@ -180,7 +197,7 @@ impl HostContentView {
                 host.set_preferences(preferences, now);
                 host
             }
-            (None, Some(app)) => running.host.insert(ScrollerHost::new(
+            (None, Some(app)) => running.host.insert(self.start_host(
                 app,
                 StartingState {
                     view,

@@ -1,0 +1,47 @@
+# While storage holds its replies back, each frame of a scroll moves the viewport offset by the whole scroll, 780
+# pixels for 10 clicks, and draws paper where the blocks are not in. When the replies are let through, the blocks
+# appear at their block tops, and nothing that was on screen moves.
+
+library large
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+expect viewport offset 2707043
+expect block reads at launch
+
+storage holds replies back
+scroll 10 lines up
+refresh
+expect viewport offset 2706263
+expect paper in place of blocks 0 pixels
+scroll 10 lines up
+refresh
+expect viewport offset 2705483
+expect paper in place of blocks 0 pixels
+scroll 10 lines up
+refresh
+expect viewport offset 2704703
+expect paper in place of blocks 0 pixels
+scroll 10 lines up
+refresh
+expect viewport offset 2703923
+expect paper in place of blocks 402 pixels
+scroll 10 lines up
+refresh
+expect viewport offset 2703143
+expect paper in place of blocks 720 pixels
+expect block tops none
+expect block reads backward of 29 blocks
+
+# The read the app sent once the laid out blocks reached less than a screen above the viewport is let through, and
+# storage answers at once again. Its blocks reach past the viewport and a screen above it, so nothing more is read,
+# and they come in at their block tops while the viewport offset stays where the scroll put it.
+storage answers at once
+refresh
+expect frame
+expect viewport offset 2703143
+expect paper in place of blocks 0 pixels
+expect block tops 2703011 2703227 2703313
+expect block reads none
