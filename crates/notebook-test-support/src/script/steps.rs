@@ -50,6 +50,7 @@ pub enum Step {
     ExpectBounce(i32),
     ExpectNoDrift,
     ExpectCaret(PositionName),
+    ExpectBlocksLoaded(BlockName, BlockName),
     ExpectSelection {
         anchor: PositionName,
         head: PositionName,
@@ -65,6 +66,7 @@ pub enum PointerStep {
     Press,
     Release,
     Click,
+    ShiftClick,
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -156,6 +158,9 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("click at", |values| {
         Ok(Step::Pointer(PointerStep::Click, point(values)?))
     }),
+    ("shift click at", |values| {
+        Ok(Step::Pointer(PointerStep::ShiftClick, point(values)?))
+    }),
     ("window gains focus", |_| Ok(Step::WindowFocus(true))),
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
     ("launch again", read_launch_again),
@@ -192,6 +197,11 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::ExpectCaret(position_name(values)?))
     }),
     ("expect selection from", read_expect_selection),
+    ("expect blocks loaded from", |values| {
+        let first = block_name(values)?;
+        values.exactly("to")?;
+        Ok(Step::ExpectBlocksLoaded(first, block_name(values)?))
+    }),
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
     }),

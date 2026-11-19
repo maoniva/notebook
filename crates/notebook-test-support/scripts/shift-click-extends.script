@@ -1,0 +1,36 @@
+# A press with Shift held extends the selection: the selection anchor stays where it was, and the selection head
+# goes to the text position of the press, before or after the anchor.
+#
+# The note is that of click-places-caret: the text starts 80 from the left, the blocks' tops are 192, 250 and 310,
+# and the body block's first line starts "Eggs, milk".
+
+note
+  large heading "Groceries"
+  body "Eggs, milk and a loaf of bread from the market on the corner, and something sweet for after dinner on Sunday."
+  bullet "Apples"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 100 260
+expect caret at note 1 block 2 offset 2
+
+# After the caret, in the bullet.
+shift click at 120 320
+expect handled
+expect selection from note 1 block 2 offset 2 to note 1 block 3 offset 1
+
+# Before the anchor, in the heading: the anchor stays.
+shift click at 120 220
+expect selection from note 1 block 2 offset 2 to note 1 block 1 offset 3
+
+# Quick Shift presses at one place are not a double click: each extends to a text position.
+shift click at 120 220
+expect selection from note 1 block 2 offset 2 to note 1 block 1 offset 3
+
+# A plain click afterwards puts a caret.
+wait 600 ms
+click at 150 260
+expect caret at note 1 block 2 offset 8
+refresh

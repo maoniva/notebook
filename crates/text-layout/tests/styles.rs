@@ -260,3 +260,68 @@ fn every_style_on_one_stretch_is_drawn() {
     assert_eq!(glyph_run.normalized_coords, [0, 8848]);
     assert_eq!(glyph_run.font.bytes().len(), 132_056);
 }
+
+#[test]
+fn a_selection_drawn_between_the_highlights_and_the_glyphs_covers_the_line_it_selects() {
+    let text = "plain lit plain";
+    let ranges = [StyledRange {
+        range: 6..9,
+        style: TextStyle::HIGHLIGHT,
+    }];
+    let paragraph = lay_out(text, &ranges, BODY);
+    let selection_colour = Colour::opaque(200, 220, 250);
+    let rects = paragraph.selection_rects(0..15, false, 360.0);
+
+    let mut display_list = DisplayList::new();
+    let origin = Point::new(10.0, 20.0);
+    paragraph.draw_highlights(origin, COLOURS, &mut display_list);
+    for rect in rects {
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(
+                Point::new(origin.x + rect.origin.x, origin.y + rect.origin.y),
+                rect.size,
+            ),
+            colour: selection_colour,
+        });
+    }
+    paragraph.draw_over_highlights(origin, COLOURS, &mut display_list);
+    let items = display_list.items();
+    assert_eq!(
+        filled_rects(&items[..2]),
+        [
+            (
+                Rect::new(Point::new(53.014_65, 20.0), Size::new(13.795_898, 26.0)),
+                COLOURS.highlight
+            ),
+            (
+                Rect::new(Point::new(10.0, 20.0), Size::new(99.825_195, 26.0)),
+                selection_colour
+            ),
+        ]
+    );
+    assert!(
+        items[2..]
+            .iter()
+            .all(|item| matches!(item, DisplayItem::GlyphRun(_)))
+    );
+}
+
+#[test]
+fn the_caret_on_a_line_split_by_a_format_sits_where_the_format_starts_and_ends() {
+    let text = "plain lit plain";
+    let ranges = [StyledRange {
+        range: 6..9,
+        style: TextStyle::HIGHLIGHT,
+    }];
+    let paragraph = lay_out(text, &ranges, BODY);
+
+    let highlight_left = 43.014_65;
+    let highlight_right = 56.810_547;
+    assert_eq!(paragraph.caret_place(0).x, 0.0);
+    assert_eq!(paragraph.caret_place(6).x, highlight_left);
+    assert_eq!(paragraph.caret_place(9).x, highlight_right);
+    assert_eq!(
+        paragraph.text_offset_at(Point::new(highlight_right, 10.0)),
+        9
+    );
+}

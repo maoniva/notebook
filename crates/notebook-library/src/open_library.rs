@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
-use notebook_model::NotebookId;
+use notebook_model::{NotebookId, Selection};
 use notebook_store::{
     BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock,
     NoteSummary, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
@@ -125,11 +125,42 @@ impl OpenLibrary {
         );
     }
 
-    /// Drops `count` loaded blocks from one end of the loaded blocks.
-    pub fn unload(&mut self, direction: Direction, count: usize) {
-        let count = count.min(self.loaded_blocks.len());
+    /// Drops up to `count` loaded blocks from one end of the loaded blocks, and says how many it dropped.
+    ///
+    /// It keeps every block between the selection anchor and the selection head of `selection` loaded, unless the
+    /// selection is a caret: it stops before the first block it meets that holds either end. Since the loaded blocks
+    /// are next to each other, the blocks between the two stay loaded too, and so do those between the selection and
+    /// the other end. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
+    /// caret to wherever the viewport goes.
+    pub fn unload(
+        &mut self,
+        direction: Direction,
+        count: usize,
+        selection: Option<Selection>,
+    ) -> usize {
+        let kept = selection.filter(|selection| !selection.is_caret());
+        let holds_an_end = |note_block: &NoteBlock| {
+            kept.is_some_and(|selection| {
+                note_block.block.id() == selection.anchor.block
+                    || note_block.block.id() == selection.head.block
+            })
+        };
+        let droppable = match direction {
+            Direction::Forward => self
+                .loaded_blocks
+                .iter()
+                .rev()
+                .take_while(|note_block| !holds_an_end(note_block))
+                .count(),
+            Direction::Backward => self
+                .loaded_blocks
+                .iter()
+                .take_while(|note_block| !holds_an_end(note_block))
+                .count(),
+        };
+        let count = count.min(droppable);
         if count == 0 {
-            return;
+            return 0;
         }
         match direction {
             Direction::Forward => {
@@ -142,6 +173,7 @@ impl OpenLibrary {
                 self.reaches_start = false;
             }
         }
+        count
     }
 
     /// Waits for the reply to every request sent, and takes each in.

@@ -1,0 +1,53 @@
+# A second press within the double click interval of the first, at the same place, selects the word under the
+# pointer: the selection anchor at its start and the selection head at its end. Dragging after it selects by whole
+# words, keeping the first word selected whichever way the pointer goes. Presses further apart in time than the
+# interval, 500 ms on the Linux desktop's fallback, or further apart in space than 4 pixels, are each a single click and put a caret.
+#
+# The note is that of click-places-caret: the body block's first line starts "Eggs, milk and a loaf of bread", 80
+# pixels from the left, with its top at 250.
+
+note
+  large heading "Groceries"
+  body "Eggs, milk and a loaf of bread from the market on the corner, and something sweet for after dinner on Sunday."
+  bullet "Apples"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 192 250 310
+
+# Two clicks on "milk", 200 ms apart.
+click at 150 260
+expect caret at note 1 block 2 offset 8
+wait 200 ms
+click at 150 260
+expect handled
+expect selection from note 1 block 2 offset 6 to note 1 block 2 offset 10
+refresh
+expect frame
+expect no caret drawn
+
+# 501 ms after that click, the next is a single click again.
+wait 501 ms
+click at 150 260
+expect caret at note 1 block 2 offset 8
+
+# A second press within the interval but far from the first is a single click too.
+wait 100 ms
+click at 250 260
+expect caret at note 1 block 2 offset 22
+
+# Double clicking on "milk" and dragging right to "loaf" selects whole words up to the end of "loaf".
+wait 600 ms
+click at 150 260
+wait 100 ms
+press at 150 260
+move pointer to 232 260
+expect selection from note 1 block 2 offset 6 to note 1 block 2 offset 21
+
+# Dragging left to "Eggs" keeps "milk" and selects back to the start of "Eggs".
+move pointer to 85 260
+expect selection from note 1 block 2 offset 10 to note 1 block 2 offset 0
+release at 85 260
+refresh
