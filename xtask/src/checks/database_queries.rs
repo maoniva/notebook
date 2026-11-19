@@ -1,0 +1,91 @@
+use crate::checks::{Check, Violation, line_violation};
+use crate::source_files::has_extension;
+use crate::workspace::Workspace;
+
+pub const CHECK: Check = Check {
+    name: "database-queries",
+    rule: 4,
+    summary: "database queries appear only in notebook-store",
+    limits: Some("queries built from pieces at run time or written in a macro (docs/not-yet.md)"),
+    run,
+};
+
+const QUERY_CRATE: &str = "notebook-store";
+const QUERY_FILE_EXTENSION: &str = "sql";
+const TRANSACTION_WORDS: &[&str] = &[
+    "begin",
+    "commit",
+    "rollback",
+    "savepoint",
+    "release",
+    "vacuum",
+    "analyze",
+    "reindex",
+    "attach",
+    "detach",
+];
+const SCHEMA_OBJECTS: &[&str] = &[
+    "table",
+    "index",
+    "unique",
+    "view",
+    "trigger",
+    "virtual",
+    "temp",
+    "temporary",
+    "if",
+];
+
+fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
+    let files = workspace.source_files()?;
+    let mut violations = Vec::new();
+    let problem = format!("holds a database query; queries appear only in {QUERY_CRATE}");
+    for file in files
+        .rust
+        .iter()
+        .filter(|file| !file.is_in_crate(QUERY_CRATE))
+    {
+        for token in &file.tokens {
+            if file.string_contents(token).is_some_and(is_query) {
+                violations.push(line_violation(4, &file.path, token.line, &problem));
+            }
+        }
+    }
+    for file in files.other.iter().filter(|file| {
+        has_extension(&file.path, QUERY_FILE_EXTENSION) && !file.is_in_crate(QUERY_CRATE)
+    }) {
+        let problem =
+            format!("is a file of database queries; queries appear only in {QUERY_CRATE}");
+        violations.push(line_violation(4, &file.path, 1, &problem));
+    }
+    Ok(violations)
+}
+
+fn is_query(text: &str) -> bool {
+    let words: Vec<String> = text
+        .split(|character: char| !character.is_alphanumeric() && character != '_')
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let Some((first, rest)) = words.split_first() else {
+        return false;
+    };
+    let second = rest.first().map_or("", String::as_str);
+    let has = |word: &str| rest.iter().any(|other| other == word);
+    match first.as_str() {
+        "select" => has("from"),
+        "insert" => matches!(second, "into" | "or"),
+        "replace" => second == "into",
+        "update" => has("set"),
+        "delete" => second == "from",
+        "create" | "drop" => SCHEMA_OBJECTS.contains(&second),
+        "alter" => second == "table",
+        "pragma" => !second.is_empty(),
+        "with" => has("select"),
+        word => TRANSACTION_WORDS.contains(&word) && starts_with_capitals(text, word),
+    }
+}
+
+fn starts_with_capitals(text: &str, word: &str) -> bool {
+    text.trim_start().starts_with(word.to_uppercase().as_str())
+}

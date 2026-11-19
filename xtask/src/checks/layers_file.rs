@@ -6,6 +6,7 @@ pub const CHECK: Check = Check {
     name: "layers-file",
     rule: 1,
     summary: "layers.toml places every crate of the workspace once and lists no other crate",
+    limits: None,
     run,
 };
 

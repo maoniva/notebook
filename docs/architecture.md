@@ -90,7 +90,7 @@ used only by tests and tools:
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
 and `notebook-ios` are the programs in `apps/`, and `xtask` holds the checks. The file also lists the kit crates and
-which crates may see each heavy library.
+which crates may see each heavy library, and the folders where `unsafe` may appear.
 
 ### Rules a check enforces
 
@@ -102,8 +102,12 @@ which crates may see each heavy library.
 4. Database queries appear only in `notebook-store`.
 5. A check for the platform (`cfg(target_os)` and the like) appears only in `host`. Everything else asks about a
    host ability (ADR 0006).
-6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name.
+6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.
 7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
+   The check runs the linter for `wasm32-unknown-unknown` and `aarch64-linux-android`, and for
+   `aarch64-apple-darwin` and `aarch64-apple-ios` with the adapters added, so the host's Apple code is checked from
+   Linux. It leaves out the programs, the tools and the test-only crate, which never ship there, and what
+   `docs/research/apple-check-from-linux.md` says cannot be checked without a Mac.
 8. A source file stays under about 500 lines and a test file under about 800. A crate stays under about 20,000
    lines; one that passes that is split along a concept.
 9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with

@@ -5,6 +5,7 @@ mod dependency_graph;
 mod exceptions;
 mod layers_file;
 mod runner;
+mod source_files;
 mod workspace;
 
 use std::process::ExitCode;

@@ -7,6 +7,7 @@ pub const CHECK: Check = Check {
     name: "layer-order",
     rule: 1,
     summary: "a crate depends only on crates in a lower layer, adapters only by the top layer and tests",
+    limits: None,
     run,
 };
 

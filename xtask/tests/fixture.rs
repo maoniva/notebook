@@ -160,6 +160,7 @@ impl Fixture {
             .arg("check")
             .args(checks)
             .current_dir(&self.root)
+            .env("CARGO_TARGET_DIR", self.root.join("target"))
             .output()
             .unwrap();
         CheckOutcome {
