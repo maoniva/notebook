@@ -18,7 +18,7 @@ There are two sides and three paths between them.
 - **The host** owns the window, the drawing target and the platform's input system, and calls the app.
 
 1. **Events in.** The host calls `App::handle_event` with one `HostEvent` at a time: input, changes to what the host
-   reports, replies from host services, wake-ups and the lifecycle.
+   reports, replies from host services, wake-ups, wakes from another thread and the lifecycle.
 2. **Requests out.** The app never calls the host. It queues `HostRequest`s, and the host takes them with
    `App::drain_requests` after every call it makes to the app. A request is a message: a frame wanted, a wake-up, a
    host service, a change to text input, a move of a scroller the host owns.
@@ -125,12 +125,49 @@ gains a trackpad, a laptop's touch screen is touched.
 | `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
 | `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus. | Blinks the caret only while focused, and shows it steadily while unfocused |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
+| `WokenByThread` | A thread of the app's called the `ThreadWaker` the host gave it (below) | Takes in what its threads left, such as replies from storage, and asks for a frame if that changes what it draws |
 
 - **`WakeAt(HostTime)`** asks for one `Wake` event at or after that time. The app keeps its own timers and asks only
   for the earliest. A later `WakeAt` replaces the one before. `Wake` is not used for animation: an animation asks
   for frames.
 - **The host's clock is the only clock** the app sees for anything that moves on screen, so a test that advances the
   test host's clock gets the same frames on every run.
+
+### Wakes from another thread
+
+The app has threads of its own, such as the storage thread (ADR 0008), whose answers it takes in on the main thread.
+A thread that has an answer ready must be able to wake the app without waiting for the person's next input, so the
+host hands the app a way to be woken from any thread:
+
+```
+App::wake_from_threads_with(&mut self, waker: ThreadWaker)    // called once, before Started
+ThreadWaker::wake(&self)                                      // from any thread, at any time
+HostEventKind::WokenByThread                                  // on the main thread, later
+```
+
+- **`ThreadWaker`** is `Clone`, `Send` and `Sync`. Its `wake` never waits and never calls the app: it only asks the
+  host's main thread to deliver `WokenByThread` soon. It may be called before `Started`, from inside a call the host
+  made to the app, and after the window has closed, when it does nothing.
+- **Wakes are merged.** Any number of `wake` calls since the last `WokenByThread` make one `WokenByThread`, and a
+  `wake` is never lost: at least one `WokenByThread` comes after the last `wake`. The app treats the event as "look
+  at what your threads left for you", so a merged or a spare event costs it nothing.
+- **Never inside another call.** The host delivers `WokenByThread` as it delivers any event: on the main thread,
+  between the platform's own calls, never from inside a call to the app. A wake made during a call to the app is
+  delivered after that call returns.
+- **No reply and no time.** The event carries nothing. The app answers it as any event, with requests: a frame when
+  what it took in changes what it draws.
+
+Each host builds the waker from its platform's own way of waking the main thread:
+
+| Host | `wake` | `WokenByThread` is delivered from |
+|---|---|---|
+| Linux desktop | sets a flag and calls winit's `EventLoopProxy::wake_up`, which merges its own calls | `ApplicationHandler::proxy_wake_up`, when the flag is set |
+| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set; the host then asks for its layout pass if the app asked for a frame or a move of the scroller |
+| Test host | sets a flag | right after the call to the app during which the flag was set, and whenever the test passes the wakes made outside a call (`TestHost::pass_thread_wakes`), so a test sees every wake at a point of its own choosing |
+
+A host that also checks the flag after each call it makes to the app, as the test host does, delivers a wake made
+inside that call without a round trip through the platform; the Linux host's driven window does this too, so a
+script runs the same on it.
 
 ## The window's place
 
@@ -785,8 +822,12 @@ pub trait App {
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
     fn hit_kind(&self, point: Point) -> HitKind;
     fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {}
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
 }
+
+pub struct ThreadWaker { /* a shared function that any thread may call */ }
+impl ThreadWaker { pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self; pub fn wake(&self); }
 
 pub trait TextInputDocument {
     fn text_len(&self) -> InputOffset;
@@ -823,6 +864,7 @@ pub enum HostEventKind {
     Lifecycle(Lifecycle),                       // Background, Foreground, CloseRequested
     WindowFocus(bool),
     Wake,
+    WokenByThread,
     Pointer(PointerEvent),
     Key(KeyEvent),
     Scroll(ScrollEvent),
@@ -886,6 +928,8 @@ against the same promises a real host keeps:
 - **It is built from the app and a `HostState`**, asks the app for its window place before anything else and keeps
   the answer for the test to read, sends `Started` at time zero, and drains requests after every call.
 - **Time moves only when the test says.** Advancing the clock delivers `Wake` when a requested time is reached.
+- **Wakes from another thread** are delivered right after the call to the app in which they were made, and those made
+  between calls when the test passes them, so they come at the same point on every run.
 - **Input in:** pointer events, key presses and releases (dropping a release whose press it did not send), scroll
   events, scroller moves, text commands, and the input system's side of text input: typing text as
   `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret, moving
