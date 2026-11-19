@@ -1,0 +1,271 @@
+# Architecture
+
+How the Rust code is divided, and the rules that keep it that way. `GLOSSARY.md` defines the words for what Notebook
+is, `docs/adr/` records why the large choices were made, `docs/roadmap.md` holds the phases, and `docs/not-yet.md`
+lists what is deliberately unbuilt. This document covers Phases 0 and 1 only.
+
+## What we are building
+
+One Rust codebase that lays out, draws and edits a notebook itself. Each platform contributes a thin layer that owns
+the window, the drawing target and the platform's text input. Everything a person sees or does is shared Rust above
+that line (ADR 0005).
+
+Four things shape every choice below:
+
+- **Most work happens on Linux.** The Mac is only sometimes free, so behaviour lives in shared code, where it can be
+  tested with no screen. Linux is a test bench, not a second-class product: a feature is built once, above the
+  platform line, and never skipped as "Linux only".
+- **Speed is a requirement.** Starting, typing and scrolling have budgets that a check enforces.
+- **Later phases must not force a rewrite.** Sync is far off, but it constrains ids, order and the way content
+  changes from the first commit (ADR 0003).
+- **Nothing is here because an old app had it** (ADR 0001).
+
+## Words this document uses
+
+These are words for how the code is built. They are defined here and kept out of the glossary.
+
+- **Platform**: an operating system the app runs on: Linux, macOS or iOS now; Android, the web and Windows later.
+- **Host**: our code for one platform. It opens the window, passes input in, and presents what the app draws.
+- **Host contract**: the one interface between the shared code and every host (ADR 0006).
+- **Host service**: one thing a host does for the app on request, such as the clipboard or opening a link.
+- **Host ability**: one fact about what a host does itself, such as "draws the caret", "scrolls with its own
+  momentum" or "the pointer is a finger". Shared code asks about abilities and never about platforms.
+- **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
+- **Display list**: plain data that lists what to draw: runs of glyphs, fills, lines and clips. Shared code produces
+  display lists and a renderer turns them into pixels.
+- **Frame**: one drawn result, presented to the screen once.
+- **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout
+  and interface kit crates are kit crates.
+- **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
+- **Script**: a text file of input and actions that is run against the app through the test host.
+
+## Crates
+
+Libraries live in `crates/`, the programs in `apps/desktop` and `apps/ios`, the checks in `xtask/`, and developer
+tools in `tools/`. Crates that know what a note is carry the `notebook-` prefix. Crates without it are kit crates.
+
+| Crate | Owns | Must not contain |
+|---|---|---|
+| `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
+| `drawing` | The display list, as plain data | A renderer |
+| `drawing-gpu`, `drawing-cpu` | Turning a display list into pixels: on the graphics card for the apps, on the processor for tests. Phase 0 measures the candidates and fixes this set. | Anything else |
+| `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, and where a line starts and ends. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
+| `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
+| `host` | One folder per platform: `desktop/` for Linux and, at first, macOS; `ios/`; `apple/` for what the Apple platforms share. Runs any app that implements the contract. | Notebook types |
+| `host-test` | The test host | A window |
+| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them | Notebook types |
+| `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments. Pure values. | Input or output, time, randomness |
+| `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
+| `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
+| `notebook-store-sqlite` | SQLite, on the storage thread | Queries of its own |
+| `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch is applied (ADR 0003). | Layout, drawing, platform types |
+| `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
+| `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
+| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement and list drag. It is also the document that the platform's text input queries (ADR 0007). | Storage, drawing, platform calls |
+| `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
+| `notebook-app` | Puts the parts together and implements the app side of the host contract. The only crate that sees all of them. | Platform calls |
+| `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
+
+The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
+
+### Layers
+
+A crate depends only on crates in a lower layer.
+
+```
+6  apps/desktop        apps/ios             tools
+5  notebook-app
+4  notebook-toolbar
+3  notebook-editor     notebook-drawing     interface-kit
+2  notebook-library    notebook-view        text-layout     host-contract
+1  notebook-editing    notebook-store       drawing
+0  notebook-model      geometry
+
+adapters, used only by layer 6 and by tests:
+   host    host-test    drawing-gpu    drawing-cpu    notebook-store-sqlite
+
+used only by tests and tools:
+   notebook-test-support
+```
+
+This picture is the design. Once Phase 0 has created `layers.toml`, that file is the authority, a check enforces
+it, and this picture is corrected to match in the same change.
+
+### Rules a check enforces
+
+1. A crate depends only on crates in a lower layer.
+2. A kit crate never depends on a `notebook-` crate.
+3. Heavy libraries appear only in the adapters: graphics and windowing libraries in `host`, `drawing-gpu` and
+   `drawing-cpu`; Apple bindings in `host`; the SQLite driver in `notebook-store-sqlite`. The heavy libraries and
+   the Notebook code are two trees that meet only in the programs, which keeps builds fast.
+4. Database queries appear only in `notebook-store`.
+5. A check for the platform (`cfg(target_os)` and the like) appears only in `host`. Everything else asks about a
+   host ability (ADR 0006).
+6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name.
+7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
+8. A source file stays under about 500 lines and a test file under about 800. A crate stays under about 20,000
+   lines; one that passes that is split along a concept.
+9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with
+   every warning treated as an error.
+10. Comments are only `///` docs on public items and `// SAFETY:` notes on `unsafe` blocks.
+
+An exception to any rule is one line in a single file, naming the rule, the place and the reason. Nothing is
+switched off at the spot in the code.
+
+## How a change flows
+
+One keystroke, from the key to the screen:
+
+1. The platform tells the host that text was typed. The host passes it to `notebook-app` through the host contract,
+   as a request to replace a range of text.
+2. `notebook-editor` turns that into an edit.
+3. `notebook-editing` plans the edit into a patch and its inverse. This is a pure function of the loaded blocks.
+4. `notebook-library` applies the patch, records the undo step, marks the blocks unsaved and schedules a save.
+5. `text-layout` lays out the changed block, and `notebook-view` updates its note height and the block tops below
+   it.
+6. `notebook-drawing` builds display lists for what the viewport shows, and the host presents one frame.
+7. Later, on the storage thread, `notebook-store` writes the unsaved blocks.
+
+An action follows the same path from step 2. Undo applies an inverse patch at step 4. Sync will arrive at step 4
+too, with a patch that some other device planned.
+
+Time and randomness are passed in from outside, so a test can run the whole path with a fixed clock and fixed ids.
+
+## The host contract
+
+`docs/design/host-contract.md` fixes the details in Phase 0, before any host is written. These points are settled:
+
+- **Frames on demand.** The app draws when the host asks, once per screen refresh that needs it. There is no loop
+  that redraws while nothing changes.
+- **Text input is a document the platform queries** (ADR 0007). A focused text field in the interface kit uses the
+  same path, so it gets input methods the same way the editor does.
+- **Scrolling.** A host that has its own momentum scrolling uses it and reports where the viewport is. Otherwise
+  the shared code supplies the momentum. Either way, only the app moves the viewport offset on its own initiative,
+  and each such move states its reason.
+- **Host services answer by message.** Anything that answers later, such as a file dialog, is a request out and an
+  event back, which keeps the app predictable under test.
+- **Host abilities replace platform checks.** Touch behaviour, for example, depends on "the pointer is a finger",
+  so it can be tested on Linux.
+
+## The interface kit
+
+- **Small and retained.** A tree of controls with layout, hit testing, focus and animation. It is not a general
+  framework (ADR 0009).
+- **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A control
+  reads the theme and never a literal value.
+- **One place per control.** A part of the app never draws its own button.
+
+## Threads and launch
+
+Two threads and no async runtime (ADR 0008):
+
+- **Interface thread:** the host's main thread. The open library, the editor, layout and display lists live here.
+- **Storage thread:** owns the one database connection. Requests go in and replies come back as messages.
+
+Launch runs the slow things side by side. The storage thread opens the file and reads the first screen of blocks
+while the host opens the window and prepares the renderer. The interface thread then lays out one screen and
+presents it once, with the viewport where it was left.
+
+The launch path never scans the system's fonts, loads a spelling dictionary or builds anything that is not on
+screen.
+
+## Geometry
+
+Owning the layout engine makes these promises possible, and `notebook-view` exists to keep them:
+
+- **Text a person is looking at never moves because of something off screen.** When heights above the viewport
+  change, the viewport anchor keeps its block where it was.
+- **A block is laid out before it can be seen,** so what is on screen is always exact.
+- **Note heights are saved** for each text layout environment, so the notebook height is known at launch without
+  loading every block.
+- **Heights and offsets are whole pixels.**
+
+## Storage
+
+`docs/design/storage.md` holds the design and comes before the code. These points are settled:
+
+- SQLite, with one row per block.
+- Each row has a small number as its key for speed, beside the id made on the device. The number never leaves
+  `notebook-store`.
+- Text offsets are stored as UTF-8 bytes (ADR 0004).
+- A version number is stored in the file and raised by hand whenever the tables change. A test fails if the tables
+  change and the number does not. A file with a different number is refused, never misread. There are no upgrades
+  from one version to the next until real data exists (`docs/not-yet.md`).
+- Only the tables that Phase 1 uses are created.
+- Anything worked out from blocks, such as a saved note height, can be rebuilt from the blocks.
+
+## Identity
+
+- **Name shown to people:** "Notebook Rust" while it is in development.
+- **Identifier:** `com.avinoam.notebook-rust`.
+- **Data folder:** named after the identifier, in each platform's usual place: `~/.local/share/` on Linux and
+  `~/Library/Application Support/` on the Mac.
+
+The identifier is new on purpose. `com.avinoam.notebook` belongs to the Swift app and holds the owner's real notes,
+and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never reads or writes either folder.
+
+## Libraries
+
+`docs/research/rust-stack.md` holds the survey behind these choices, with versions.
+
+| Job | Choice | Seen only by |
+|---|---|---|
+| Text layout | parley | `text-layout` |
+| Renderer | chosen in Phase 0 from the vello family, by measurement | `drawing-gpu`, `drawing-cpu` |
+| Windows on the desktop | winit | `host` |
+| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host` |
+| Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
+
+A library that has not reached version 1.0 is pinned to an exact version and seen by one crate of ours, so an
+upgrade touches one crate.
+
+## Tests, and what each machine is for
+
+The aim is that time on the Mac finds host bugs only. Everything else fails on Linux first.
+
+| Level | What it proves | Where |
+|---|---|---|
+| Unit tests and tests with generated input | Edits, undo, order keys and row conversion. For any generated edit, applying the inverse patch restores the blocks exactly. | Linux |
+| Storage tests | Every query, on real SQLite | Linux |
+| Layout tests | Line breaks, caret places and hit tests as literal values, on the bundled fonts | Linux |
+| Display list tests | What a view draws, as data. Pixels through `drawing-cpu` for the few cases where pixels matter. | Linux |
+| Scripts on the test host | The whole app with no screen: keys, pointer, touch and scrolling in; display lists, requests and database rows out. Most behaviour tests live here. | Linux |
+| Checks for other platforms | The shared code compiles for Apple, Android and the web | Linux |
+| The real Linux app | Input methods, speed budgets and screenshots, under a virtual screen | Linux |
+| The Mac | The macOS app and the iOS simulator | Mac, when it is free |
+
+The first six levels need no screen, no graphics card and no waiting, so they run on every change. The last two
+run only when a change could affect them.
+
+## Speed budgets
+
+These numbers are provisional. The last ticket of Phase 0 replaces them with numbers measured on the walking
+skeleton, and from then on a check enforces them.
+
+| What | Budget |
+|---|---|
+| The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms |
+| A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame |
+| Scrolling fast through 200 notes | at most 1 frame in 100 over 16.7 ms |
+| Drift while scrolling | 0 pixels: no block moves except by the scroll itself |
+| Cold open on Linux, from process start to a presented frame | 150 ms |
+| Reading one screen of blocks from storage | 3 ms |
+| Saving 3 unsaved blocks | 5 ms |
+
+## Build speed
+
+- **Heavy and stable below, edited and light above.** The graphics and windowing libraries compile once and are not
+  rebuilt for a change to Notebook code (rule 3).
+- **Wide, not deep.** Crates that sit beside each other build in parallel.
+- **The daily loop never links a graphics library.** Tests of shared code run on the test host and `drawing-cpu`.
+- **One test program per crate,** because each test file is otherwise a separate link.
+
+## Risks
+
+| Risk | What we do about it |
+|---|---|
+| The renderer starts slowly the first time it runs | Phase 0 measures three candidates and the cold open before anything is built on one |
+| Input methods on the Linux desktop | Phase 0 tries the windowing library's support under a real input method |
+| We own the caret, selection and scrolling everywhere except where a host does them | It is Phase 1's main work, built once in shared code and tested on the test host |
+| The layout and drawing libraries are young and change often | Exact versions, one wrapping crate each, and an upgrade as its own ticket |
+| The Mac is rarely free | Everything that can be proven on Linux is; Mac work waits in a queue and blocks nothing |

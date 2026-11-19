@@ -1,0 +1,54 @@
+# Not built yet
+
+What the code deliberately leaves out, so that nothing is missing by accident.
+
+- A ticket that skips, stubs or simplifies something adds a row here in the same change.
+- A row says what is missing and where it would plug in.
+- The change that builds the thing deletes its row and adds a test.
+- A known bug is not a row. Fix it, or record it as an issue.
+
+## Text
+
+| Missing | Where it plugs in |
+|---|---|
+| Right-to-left text: layout, caret movement and hit testing where the direction changes | `text-layout` |
+| Chinese, Japanese, Indic and Thai layout and line breaks, and their fonts | `text-layout` |
+| Font fallback beyond one fallback font per platform | `text-layout` |
+| Input methods beyond plain composing and committing | `host-contract`, `host` |
+| Spell checking | a host service |
+
+## Platforms
+
+| Missing | Where it plugs in |
+|---|---|
+| A native host for macOS. It starts on the shared desktop code, and a native one can replace that later without changes outside `host`. | `host` |
+| Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
+| Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
+| Hosts for Android, the web and Windows | `host` |
+| Anything measured on a real iPhone. iOS means the simulator. | none |
+
+## Storage
+
+| Missing | Where it plugs in |
+|---|---|
+| Upgrading a library file from one version to the next. Until real data exists, a file with a different version number is refused. | `notebook-store` |
+| Undo that survives closing the app | `notebook-editing`, `notebook-store` |
+
+## Content
+
+| Missing | Where it plugs in |
+|---|---|
+| Blocks that hold other blocks, such as a table (ADR 0002) | `notebook-model`, with a new decision |
+| Marks on text beyond the five formats, such as a link or a date | `notebook-model` |
+| A title or a preview for a note. Defined when the list of notes is planned. | `notebook-model` |
+| Formatting kept when pasting from other apps | `notebook-editing` |
+
+## Checks
+
+| Missing | Where it plugs in |
+|---|---|
+| A check for duplicated code | `xtask` |
+
+## Later phases
+
+Everything under "After Phase 1" in `docs/roadmap.md`.

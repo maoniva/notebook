@@ -1,0 +1,17 @@
+# Research
+
+Evidence gathered before the plan was written. These reports describe other code, in that code's own words, so
+their terms differ from `GLOSSARY.md`: "command" here is an edit, and "spine" is the list of note heights. A report
+is a record of how something behaved or what was available. It is never a reason for a design (ADR 0001).
+
+| Report | What it describes |
+|---|---|
+| `ts-editor.md` | The TypeScript editor: its data, edits, undo, geometry, input and tests. The behaviour Phase 1 matches. |
+| `old-app-library.md` | The Swift app around its editor: notes list, notebooks, search and settings |
+| `old-app-sync-transcription.md` | How the old apps synced and turned photographs into notes |
+| `prototype.md` | The Rust prototype for iOS: what it proved about layout, drawing and text input |
+| `rust-stack.md` | A survey of Rust libraries for text, drawing, windows and storage, with versions, on 18 November 2026 |
+| `wordcraft-style-build.md` | How two large Rust apps are structured, and what keeps Rust builds fast |
+
+The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
+here.

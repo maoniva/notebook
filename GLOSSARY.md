@@ -1,0 +1,194 @@
+# Notebook
+
+The language of Notebook: an app for writing notes that read as one continuous scroll, built as one Rust codebase
+behind a thin host per platform.
+
+## Language
+
+### What you write
+
+**Library**:
+Everything a person keeps in Notebook: all their notebooks and the notes in them. Each device holds a copy, and sync
+keeps the copies the same.
+_Avoid_: Database, store, vault
+
+**Notebook**:
+A named collection of notes that reads as one continuous scroll.
+_Avoid_: Journal, book; "Notebook" for the app itself, which is "the app"
+
+**Note**:
+One piece of writing in a notebook: a flat sequence of blocks in order, always holding at least one. A note has no
+title.
+_Avoid_: Entry, document, page
+
+**Block**:
+One paragraph-sized piece of a note: text with a kind, an indent and formats. It is the smallest thing that is
+saved, laid out, undone and synced on its own.
+_Avoid_: Paragraph, line, item, node
+
+**Kind**:
+What sort of block a block is: body, large heading, small heading, bullet, numbered or task.
+_Avoid_: Type; paragraph for body; title for heading; checklist item or to-do for task
+
+**List item**:
+A block whose kind is bullet, numbered or task.
+
+**List**:
+Consecutive list items in one note. A numbered item's number comes from its place in the list.
+_Avoid_: Checklist
+
+**Indent**:
+How deeply a block is nested: a whole number from 0 to 8, on a block of any kind. A list item is never more than one
+deeper than the block before it, and is at 0 when it is the first block of its note. Other blocks can take any
+indent.
+_Avoid_: Level, depth
+
+**Parent block**:
+The nearest list item that a block sits under. A block sits under a list item when it comes later in the same note,
+has a deeper indent, and every block between them is deeper than the item too. Only a list item can be a parent
+block. It is read from the kinds and indents, never stored.
+_Avoid_: Parent on its own
+
+**Child block**:
+A block whose parent block is the list item in question. It can be of any kind.
+_Avoid_: Sub-block, sub-item; child on its own
+
+**Section break**:
+A body block whose entire text is `***`, `...`, `•••` or `…`, drawn as a centred divider inside a note.
+_Avoid_: Divider, rule, separator
+
+**Format**:
+Bold, italic, underline, strikethrough or highlight on a stretch of text. A stretch can carry several at once.
+_Avoid_: Style, attribute, annotation
+
+**Typing format**:
+The formats the next typed character will take.
+
+**Span**:
+A stretch of a block's text that carries the same formats. A range, by contrast, is only a start and an end.
+_Avoid_: Run, segment
+
+**Text offset**:
+A place between two characters of a block's text, counted from the block's start.
+_Avoid_: Offset on its own, character offset, position, index
+
+**Order key**:
+The value that fixes a block's place among the blocks of its note. A new key can always be made between two
+neighbours without changing theirs.
+_Avoid_: Position, index, rank
+
+**Blank note**:
+A note whose blocks hold nothing but whitespace.
+_Avoid_: Empty note
+
+**Created**:
+When a person began a note. Notes appear in a notebook in the order they were created.
+_Avoid_: Started
+
+**Modified**:
+When a person last changed a note.
+_Avoid_: Edited, updated
+
+### Editing
+
+**Text position**:
+A place in a notebook's text: a block and a text offset in it.
+_Avoid_: Position on its own, notebook position, location, point, cursor
+
+**Selection**:
+A stretch of a notebook's text between two text positions, the selection anchor and the selection head. It can
+cross blocks and notes but never notebooks, and a notebook has exactly one at a time.
+
+**Selection anchor**:
+The text position where a selection began.
+_Avoid_: Anchor on its own
+
+**Selection head**:
+The text position at the end of a selection that moves. It can come before the selection anchor.
+_Avoid_: Focus; head on its own
+
+**Caret**:
+A selection that begins and ends at the same text position; where typed text goes.
+_Avoid_: Cursor, insertion point
+
+**Edit**:
+One change to a notebook's content, stated as data. The same edit on the same blocks always gives the same result.
+_Avoid_: Command, operation, mutation
+
+**Patch**:
+The change an edit produces: blocks to put, blocks to remove and the selection afterwards. Every patch has an
+inverse.
+_Avoid_: Diff, delta, transaction
+
+**Undo step**:
+What one Undo reverses: one edit, or a burst of typing joined into one. Undoing it also restores the selection from
+before the step.
+_Avoid_: History entry, undo group
+
+**Fragment**:
+A piece of content lifted out of a notebook: a flat run of whole blocks with part-blocks at the ends, keeping kinds,
+indents and formats but not the boundaries between notes. What cut, copy and paste carry.
+_Avoid_: Clip, snippet
+
+**Action**:
+Something a person can ask the app to do by name, such as bold, undo, new note, paste or move the caret left. Keys,
+toolbar buttons, menus and scripts all name actions. Typed text and pointer gestures are input, not actions. An
+action may produce an edit or none.
+_Avoid_: Command, shortcut
+
+### On screen
+
+**Notebook view**:
+A notebook as laid out for display: its note views in order from top to bottom, with a note separator between each
+two.
+_Avoid_: Scroll (as a name for this), scroll view, canvas, document
+
+**Note view**:
+A note as laid out in a notebook view: its blocks, with a top margin above them and a bottom margin below. A note
+shorter than the viewport gets margins large enough for it to be seen alone.
+_Avoid_: Note page, slot
+
+**Top margin**:
+The blank space in a note view above its first block.
+
+**Bottom margin**:
+The blank space in a note view below its last block.
+_Avoid_: Gap, padding, spacing
+
+**Note separator**:
+The line drawn between two note views. It is not stored: it appears wherever one note ends and the next begins.
+_Avoid_: Divider, rule, notebook separator
+
+**Viewport**:
+The part of a notebook view that is on screen.
+_Avoid_: Window, screen, visible area
+
+**Note height**:
+The height of a note's blocks as laid out, without its margins.
+
+**Notebook height**:
+The height of a whole notebook view: every note view and note separator.
+_Avoid_: Spine, height map
+
+**Viewport offset**:
+How far the top edge of the viewport is from the top of the notebook view: how far a notebook is scrolled.
+_Avoid_: Scroll offset, scroll position, viewport top
+
+**Block top**:
+How far the top of a block is from the top of the notebook view.
+_Avoid_: Block offset, block position
+
+**Viewport anchor**:
+A block, and how far its top sits below the top of the viewport. When the layout changes, the viewport offset is set
+so that the block keeps that distance. It is also what is saved so that a notebook reopens at the same place.
+_Avoid_: Scroll anchor, pin; anchor on its own
+
+**Text layout environment**:
+Everything outside a notebook's content that changes where lines break and how tall blocks are: the width given to
+text, the text size and the fonts. The same content in the same text layout environment always lays out the same
+way.
+_Avoid_: Layout key, layout context, metrics
+
+**Toolbar**:
+The bar of controls that floats over a notebook view.
+_Avoid_: Pill, capsule, formatting bar

@@ -1,0 +1,69 @@
+# Notebook
+
+An app for writing notes that read as one continuous scroll, being rebuilt in Rust. Phases 0 and 1 of
+`docs/roadmap.md` are the whole of the current work.
+
+## Read before you act
+
+- `GLOSSARY.md`: the words for what Notebook is. Use its terms in code, tests, issues and docs. Each entry lists
+  the words it replaces.
+- `docs/architecture.md`: before adding a crate, a dependency between crates or a library, and before touching the
+  host contract. It also defines the words for how the code is built, such as host and kit crate.
+- `docs/adr/`: before changing how something fundamental works. A change that contradicts a record says so.
+- `docs/not-yet.md`: before building something that looks missing.
+- `docs/design/`: the design note for a contract or for storage, which is written before its code.
+- `docs/research/`: how the old apps behaved, for a behaviour that should match.
+
+## Rules
+
+- **Clean slate.** Justify every rule, table and crate on its own merits. The old apps are in `maoniva/notebook-v0`
+  and are for reading: "the old app did it" is evidence about behaviour and never a reason for a design (ADR 0001).
+- **Names.** Build a name from glossary terms and plain words, such as `note_height` or `viewport_offset`. Qualify
+  a general word with what it belongs to.
+- **Comments.** The only comments are `///` docs on public items and `// SAFETY:` notes on `unsafe` blocks. What
+  another comment would say goes into a name or a test.
+- **`unsafe`** belongs only where Rust talks to code outside Rust.
+- **Platform differences** go through a host ability (ADR 0006).
+- **Deferrals.** A change that skips, stubs or simplifies something adds a row to `docs/not-yet.md`.
+- **Exceptions to a check** are one line in the exceptions file, with the reason. Leave the code free of markers
+  that switch a check off.
+- **Tests** check behaviour through the highest seam that shows it, against literal values, with a fixed clock.
+  Most belong in scripts on the test host.
+- **Style.** rustfmt with default settings, the Rust API Guidelines and Microsoft's Pragmatic Rust Guidelines.
+
+Phase 0's first ticket creates the checks and adds their commands here.
+
+## The machines
+
+- Run builds, tests and other heavy commands through `livetree task`, on Linux and on the Mac, for example
+  `livetree task --heavy -- cargo test`. It queues work so the machine stays usable.
+- iOS means the simulator.
+- Scratch data and generated libraries go under `/var/tmp`.
+- Use free services only.
+- The app's data folder is named `com.avinoam.notebook-rust`. The folders of `com.avinoam.notebook` and
+  `com.avinoam.notebook2` belong to the old apps and hold the owner's real notes: never read or write them.
+- The Mac is only sometimes free. Queue what needs it and carry on with Linux work.
+
+## How work moves
+
+- One spec per phase, and tickets that are vertical slices with blocking edges, all as GitHub issues.
+- A ticket is built test first, in its own worktree, on a branch off the phase branch.
+- A phase lands as one pull request from its phase branch into `main`, after code review.
+- The process runs on the mattpocock skills: `grilling` and `domain-modeling` for decisions, `prototype` for
+  experiments, `research`, `codebase-design` for a crate's interface, `tdd`, `code-review` and `pr`.
+- A ticket says what to build and leaves the choice of model to whoever picks it up.
+- The owner approves Phase 1's tickets before they start, and work pauses after Phase 1.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as GitHub issues on `maoniva/notebook`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` at the repo root and decisions in `docs/adr/`. See `docs/agents/domain.md`.

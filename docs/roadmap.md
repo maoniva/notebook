@@ -1,0 +1,88 @@
+# Roadmap
+
+Phases 0 and 1 are planned and approved. Work pauses after Phase 1 for the owner to decide what comes next.
+Everything after that is a list of intentions, not a plan. `docs/architecture.md` holds the crates and rules this
+refers to.
+
+| Phase | Result | Where it is proven |
+|---|---|---|
+| 0. Foundations | The workspace, its checks, the host contract, and a tiny app that goes through every layer and has been measured | Linux |
+| 1. The editor | A notebook you can read, write in and format, on Linux, macOS and the iOS simulator | Linux, then the Mac when it is free |
+
+## Scope of both phases
+
+- **Architecture comes first.** The layers, the host contract and the one way to change content cannot be repaired
+  cheaply later. A ticket that cannot meet one of them stops and asks.
+- **Text is Latin for now.** English text in the bundled font. Right-to-left text, Chinese, Japanese, Indic and Thai
+  layout, and input methods beyond plain composing are deferred. The contracts still leave room for them.
+- **The common path first.** Build each behaviour's ordinary case well before chasing rare ones.
+- **Everything deferred is written down.** A ticket that skips, stubs or simplifies something adds a row to
+  `docs/not-yet.md` in the same change.
+- **Linux work never waits for the Mac.** Mac work goes into a queue and is done when the Mac is free.
+
+## Phase 0: foundations
+
+Goal: settle the open questions about the libraries, fix the contracts, and leave a workspace in which every later
+ticket is a change inside a layer.
+
+**1. The workspace and its checks.** The crates of `docs/architecture.md`, empty, in their layers. `layers.toml` and
+the checks for every rule in that document, run by one command. The named tasks for building, testing and checking.
+`AGENTS.md` gains the commands.
+
+**2. Five experiments.** Each is throwaway code that ends in a written verdict in `docs/research/`.
+
+| Experiment | Question | Ends with |
+|---|---|---|
+| Renderer and cold open | From process start to the first frame on Linux, where does the time go, for each of three renderers? | A chosen renderer, recorded as a decision, and a cold open budget |
+| Text input on the desktop | Does the windowing library deliver composing and committed text under a real input method? | A working path, or a row in `docs/not-yet.md` and the way out |
+| Apple code checked from Linux | Does the host's Apple code pass the compiler's checks on Linux, without Apple's own tools? | Yes or no, and what has to be left out |
+| Fonts | The bundled font with no scan of the system at launch. Does a character outside it fall back to another font? | Literal layout values for Latin text, and the place where fallback plugs in |
+| The iOS host in Rust | Can the host for iOS be written in Rust and pass the prototype's input scenarios? Needs the Mac. | Hosts in Rust, or a small Swift layer stays |
+
+**3. The contracts.** `docs/design/host-contract.md`, with the text input part checked call by call against the
+input systems of iOS, macOS, Android, Linux and the web. Then the `host-contract` crate. `docs/design/storage.md`,
+then the tables.
+
+**4. The walking skeleton.** The thinnest path through every layer: `apps/desktop` opens a generated library, reads
+one screen of blocks, lays them out and presents them in a window, and the wheel scrolls. The same frame comes out
+of the test host as an image.
+
+**Done when:** the skeleton runs on Linux, its cold open is measured, the provisional budgets in
+`docs/architecture.md` are replaced by measured ones, and the owner has approved Phase 1's tickets.
+
+## Phase 1: the editor
+
+Goal: a notebook you can write in. Each slice ends in something you can see in the app or run as a script.
+
+| Slice | What you can do at the end |
+|---|---|
+| 1. A read-only notebook view | Scroll a large generated notebook, with every block exactly where it should be |
+| 2. Caret and selection | Click, drag and use the arrow keys to place the caret and select across blocks and notes |
+| 3. Typing, undo and saving | Write in it, undo and redo, quit, and find the text there on reopening |
+| 4. Formats, kinds and lists | Bold and the other formats, headings, bullets, numbered items, tasks and indents |
+| 5. Cut, copy and paste | Move fragments within the app, and plain text to and from other apps |
+| 6. Notes | Make a new note, and see note views with their margins and note separators |
+| 7. The interface kit and the toolbar | Press toolbar controls, with every one of them naming an action from one table |
+| 8. Touch and list drag | Use it with a finger, and drag a list item with its child blocks |
+| 9. Input methods and text size | Compose text with an input method, and change the text size without losing your place |
+| 10. Desktop window behaviour | Resize, move and reopen the window where it was, in shared code |
+| 11. Checks on the real app | The speed budgets and the behaviour scripts pass on Linux, macOS and the iOS simulator |
+
+The old TypeScript editor's tests, about 230 of them, are ported by hand wherever behaviour should match.
+`docs/research/ts-editor.md` describes that behaviour.
+
+**Done when:** every slice's scripts and the speed budgets pass on Linux. The macOS and iOS simulator checks in
+slice 11 run when the Mac is free; any that have not run are listed as outstanding. Then work pauses.
+
+## After Phase 1
+
+Not planned and not approved. In rough order of interest:
+
+- The library around the editor: a list of notes, several notebooks, search and settings.
+- Sync between devices. It may use a real Convex deployment on the free tier.
+- Turning photographs into notes, as the Swift app does.
+- More platforms: Android, the web and Windows.
+- Taking over the name "Notebook" and importing the owner's real notes from the Swift app.
+
+`docs/research/old-app-library.md` and `docs/research/old-app-sync-transcription.md` describe how the old apps did
+the first three.
