@@ -44,6 +44,7 @@ Run these from the repository root. The tasks are named in `.ltconf`.
 | `livetree task lint` | Checks formatting, then runs clippy with every warning treated as an error |
 | `livetree task format` | Formats the workspace |
 | `livetree task screenshot` | Runs the program on a copy of the large generated library under a virtual X screen, saves screenshots of the first screen and of the screen after ten clicks of the wheel to `/var/tmp/notebook-rust/screenshots/`, and fails if a frame is presented while nothing happens |
+| `livetree task speed` | Builds the program in release and measures it under a virtual X screen of its own, against the budgets in `docs/architecture.md`: the cold open, scrolling fast and reading from storage. Fails when one is over its budget. `speed-cold-open`, `speed-scrolling` and `speed-reading` measure one each. Run it only when a change could affect speed: it takes about two and a half minutes under a quiet lease. `cargo xtask speed <measurement> --logs <folder>` reports logs already taken. |
 | `livetree task large-library` | Makes the large generated library at `/var/tmp/notebook-rust/generated-libraries/large.sqlite`. `cargo run -p notebook-test-support --bin generate-library -- <small\|large> [--path <file>]` makes either recipe anywhere outside an app's data folder. |
 
 - The toolchain is pinned in `rust-toolchain.toml`. The lint settings are in `[workspace.lints]` in `Cargo.toml`,
