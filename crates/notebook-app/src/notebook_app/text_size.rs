@@ -16,11 +16,23 @@ impl NotebookApp {
         self.text_size
     }
 
+    /// The same app, opening at the text size of the steps nearest `default_text_size` when the library holds none
+    /// and going back to it with the key for the default text size, in place of the app's own default.
+    ///
+    /// A script is written at the text size its literals were worked out at, so this is how it keeps them when the
+    /// app's own default changes.
+    #[must_use]
+    pub fn with_default_text_size(mut self, default_text_size: u16) -> Self {
+        self.default_text_size = nearest_text_size(u32::from(default_text_size));
+        self.text_size = self.default_text_size;
+        self
+    }
+
     pub(super) fn text_size_at_start(&mut self) -> u16 {
         self.library.wait_for_replies();
         self.library
             .text_size()
-            .map_or(DEFAULT_TEXT_SIZE, nearest_text_size)
+            .map_or(self.default_text_size, nearest_text_size)
     }
 
     pub(super) fn change_text_size(
@@ -28,7 +40,7 @@ impl NotebookApp {
         change: TextSizeChange,
         time: HostTime,
     ) -> EventOutcome {
-        let text_size = stepped_text_size(self.text_size, change);
+        let text_size = stepped_text_size(self.text_size, change, self.default_text_size);
         if text_size == self.text_size {
             return EventOutcome::Handled;
         }
@@ -90,12 +102,12 @@ fn nearest_text_size(saved: u32) -> u16 {
         .unwrap_or(DEFAULT_TEXT_SIZE)
 }
 
-fn stepped_text_size(text_size: u16, change: TextSizeChange) -> u16 {
+fn stepped_text_size(text_size: u16, change: TextSizeChange, default_text_size: u16) -> u16 {
     let larger = TEXT_SIZES.into_iter().find(|size| *size > text_size);
     let smaller = TEXT_SIZES.into_iter().rev().find(|size| *size < text_size);
     match change {
         TextSizeChange::Larger => larger.unwrap_or(text_size),
         TextSizeChange::Smaller => smaller.unwrap_or(text_size),
-        TextSizeChange::Default => DEFAULT_TEXT_SIZE,
+        TextSizeChange::Default => default_text_size,
     }
 }

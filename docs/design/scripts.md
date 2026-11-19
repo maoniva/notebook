@@ -41,8 +41,14 @@ host starts the app there, at host time zero:
 | `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. |
 | `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
+| `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
 
-Each scene line is required once, except that a script names a library or writes notes, never both.
+Each scene line is required once, except that a script names a library or writes notes, never both, and the default
+text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
+written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
+images stay the literals they were worked out at whatever the app's default is. A script about the app's own
+default, such as `default-text-size`, names `default text size of the app`. The script driver runs each script at the
+default text size its scene says, too; the real program run by `screenshot` and `speed` opens at the app's own.
 
 ### A library written in the script
 
