@@ -64,9 +64,11 @@ use toolbar::ShownToolbar;
 /// It is given the storage thread and the path of the library file when it is made, the time it launched and a random
 /// seed, since it reads no clock and makes no random numbers of its own: a block an edit makes takes its id from the
 /// launch time plus the host's time since it started, and from numbers made from the seed. It reads at launch once the host has started and reported the app area's
-/// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
-/// It waits for the replies to its reads when it draws a frame, handles a scroll or the app area changes size, and
-/// right after sending one only when a key needs blocks that are not loaded.
+/// size, and from then on reads blocks ahead of the scroll, further ahead the faster it goes. It never waits for a
+/// read while it scrolls or draws a frame: the storage thread wakes it through the host when a reply is ready, it
+/// lays out at most a frame's amount of the blocks that came in each frame, nearest the viewport first, and where
+/// blocks are not in yet a frame draws the paper of their notes. It waits for storage only at launch, for a save, at
+/// close, and when a key needs blocks that are not loaded.
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of

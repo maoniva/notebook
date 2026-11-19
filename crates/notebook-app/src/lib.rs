@@ -2,7 +2,8 @@
 //!
 //! [`NotebookApp`] opens a library through the storage thread it is given, lays out the blocks near the viewport,
 //! places them in a notebook view and draws the viewport when the host asks for a frame. Scrolling input moves the
-//! viewport offset, and the blocks it brings near the viewport are read from storage before they are drawn. A
+//! viewport offset, and the blocks it brings near the viewport are read from storage ahead of the scroll, without
+//! the interface thread waiting for them. A
 //! primary press puts the caret at the nearest text position, and the caret blinks while the window has focus.
 //! Dragging, double and triple clicks and Shift with a press select with the mouse.
 //!
