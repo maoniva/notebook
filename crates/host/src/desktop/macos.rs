@@ -1,5 +1,8 @@
-use std::path::PathBuf;
 use std::time::Duration;
+
+use winit::error::EventLoopError;
+use winit::event_loop::EventLoop;
+use winit::platform::macos::EventLoopBuilderExtMacOS;
 
 use host_contract::{
     Appearance, HostAbilities, KeyConventions, PointerKind, Preferences, Scrolling,
@@ -23,18 +26,11 @@ pub const fn preferences(appearance: Appearance) -> Preferences {
     }
 }
 
-/// The data folder of the app named `identifier`, such as `com.example.app`: the folder of that name under
-/// `~/Library/Application Support`.
-///
-/// Gives `None` when `HOME` is not an absolute path. Nothing is read or made on disk.
-#[must_use]
-pub fn data_folder(identifier: &str) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())?;
-    Some(
-        home.join("Library")
-            .join("Application Support")
-            .join(identifier),
-    )
+/// The event loop, which leaves the app in the background when it is launched while another app is active, as
+/// macOS asks of apps since activation became cooperative. Launched from the Finder or the Dock, the system
+/// activates it.
+pub fn event_loop() -> Result<EventLoop, EventLoopError> {
+    EventLoop::builder()
+        .with_activate_ignoring_other_apps(false)
+        .build()
 }

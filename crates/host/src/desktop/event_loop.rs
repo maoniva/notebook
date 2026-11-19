@@ -7,14 +7,14 @@ use host_contract::{App, Appearance, HostTime, ModifierKey, Modifiers, ScrollPha
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{MouseScrollDelta, ScrollSource, StartCause, TouchPhase, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
-use super::frame_log::FrameLog;
 use super::presenting::Presenter;
 use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
-use super::{DesktopError, WindowOptions};
+use super::{DesktopError, WindowOptions, platform};
+use crate::frame_log::FrameLog;
 
 /// Opens one window and runs `app` in it until the app closes it.
 ///
@@ -28,7 +28,7 @@ use super::{DesktopError, WindowOptions};
 /// or presented to.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), DesktopError> {
     let app_made = Instant::now();
-    let event_loop = EventLoop::new().map_err(DesktopError::from_platform)?;
+    let event_loop = platform::event_loop().map_err(DesktopError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
     if let Some(frame_log) = &frame_log {

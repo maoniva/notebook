@@ -541,14 +541,39 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
-- The values in the iOS column are what the prototype did. Ticket #10 may change them (below).
+- The values in the iOS column are what the prototype did, and what the iOS skeleton reports. They may still change
+  (below).
 
 ## What the iOS experiment could change
 
 Ticket #10's verdict is in (`docs/research/ios-host-in-rust.md`): the iOS host can be written in Rust, with no
 Swift layer. The experiment ported the prototype's host as it was, linked to the prototype's own core, so it tested
-the host's language and none of the parts below. They stay open until the iOS host is built to this contract
-(ticket #20), and a change to any of them is a change to this note first:
+the host's language and none of the parts below. Each stays open until the iOS host is built to this contract far
+enough to show it, and a change to any of them is a change to this note first.
+
+### Settled by the iOS skeleton
+
+Ticket #20 built the iOS host to this contract for the walking skeleton: one scene, a `UIScrollView` the host owns
+(`Scrolling::HostScroller`), and frames drawn on the processor. It settled two points, with no change to the
+contract (`docs/research/apple-skeleton.md` has the run):
+
+- **`KeepAnchor` on `UIScrollView`.** The host applies `KeepAnchor` by setting the scroll view's `contentOffset`
+  property, and the platform's momentum carries on from the new offset. Over 40 fast swipes through the large
+  generated library, the app moved the scroll view 552 times to keep the viewport anchor while it decelerated, and
+  it was still decelerating after every one of them. Of the 305 moves larger than one step of the momentum, the
+  next place the scroll view reported was one step on from the new offset 241 times and from the old one 11 times;
+  the rest fit neither, mostly where a new swipe began. `Jump` uses `setContentOffset:animated:` with `NO`, which stops the motion, and `Reveal` the same with
+  `YES`.
+- **Frames inside the platform's commit.** The host draws in the scroll view's `layoutSubviews`, which UIKit runs
+  for every change of the offset, and sets the drawn image as a layer's contents there, so a frame reaches the
+  screen in the same commit as the offset it was drawn for. The order inside one pass is: report the scroll view's
+  place with `ScrollerMoved`, draw the frame if one is wanted, then apply the app's `SetScroller`. The app sends
+  `SetScroller` from `draw_frame`, after its layout and before it draws, so the frame is drawn for the offset the
+  host applies straight after. The frame needs no other form, and nothing in the contract changed.
+
+### Still open
+
+The skeleton takes no touches, keys or text, so these wait for the iOS text input work (Phase 1):
 
 - **Telling UIKit about the app's own changes.** The prototype bracketed each of its own changes with
   `textWillChange:` and `textDidChange:` around the call. Here the host learns of a change only after it, from
@@ -559,16 +584,12 @@ the host's language and none of the parts below. They stay open until the iOS ho
   for example during a long handle drag, input offsets may need to stay valid across a move, which would change
   `InputOffset`.
 - **The iOS abilities.** Whether `UITextInteraction` stays, and with it the values of `draws_caret`,
-  `draws_selection` and `handles_selection_gestures`, and whether they should be one ability or three.
+  `draws_selection` and `handles_selection_gestures`, and whether they should be one ability or three. The skeleton
+  reports the values in the table above.
 - **`hit_kind` and the touch `Cancel` rule**, which are how the app's touches and UIKit's gestures share the screen.
-- **`KeepAnchor` on `UIScrollView`**: whether the scroller can take a new offset during deceleration without stopping
-  it.
 - **The keyboard**: whether reporting its rectangle each frame is enough to follow an interactive dismissal.
 - **Paste.** Reading the clipboard without the system's permission prompt needs `UIPasteControl`, a control the
   platform draws. That would bring a host ability, and perhaps a request to place the control.
-- **Frames inside the platform's commit.** The prototype drew inside the scroll view's layout pass so that frames
-  stayed in step with UIKit. That is the host's own timing, and changes nothing here unless the host needs the frame
-  in a different form.
 
 Nothing above affects the desktop host or the test host, so ticket #12 builds them as written.
 

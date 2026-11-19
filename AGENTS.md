@@ -39,6 +39,8 @@ Run these from the repository root. The tasks are named in `.ltconf`.
 | Command | What it does |
 |---|---|
 | `tools/setup-linux.sh` | Installs what the Linux machine lacks: system packages, the pinned toolchain and `cargo-nextest`. Safe to run again. |
+| `tools/setup-mac.sh` | Installs what the Mac lacks: the pinned toolchain with the simulator target, and `cargo-nextest`. It prints the `PATH` to build with, since the Mac's own `cargo` is not rustup's. Safe to run again. |
+| `tools/bundle-ios.sh <binary> <bundle.app>` | Makes the simulator app from a `notebook-ios` built with `IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --heavy -- cargo build --release -p notebook-ios --target aarch64-apple-ios-sim` on the Mac |
 | `livetree task build` | Builds every crate and target |
 | `livetree task test` | Runs the tests through `cargo-nextest`. Arguments after `--` go to `cargo nextest run`. |
 | `livetree task check` | Runs every check of the architecture's rules (`cargo xtask check`). `cargo xtask check <name>` runs one, and `cargo xtask` lists them. |

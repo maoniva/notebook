@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use winit::error::EventLoopError;
+use winit::event_loop::EventLoop;
+
 use host_contract::{
     Appearance, HostAbilities, KeyConventions, PointerKind, Preferences, Scrolling,
 };
@@ -37,4 +40,9 @@ pub fn data_folder(identifier: &str) -> Option<PathBuf> {
     let data_home = absolute("XDG_DATA_HOME")
         .or_else(|| absolute("HOME").map(|home| home.join(".local").join("share")))?;
     Some(data_home.join(identifier))
+}
+
+/// The event loop.
+pub fn event_loop() -> Result<EventLoop, EventLoopError> {
+    EventLoop::new()
 }

@@ -130,6 +130,11 @@ impl NotebookView {
         self.move_viewport_to(moved);
     }
 
+    /// Moves the viewport offset to `viewport_offset`, or to the end when that lies past it.
+    pub fn scroll_to(&mut self, viewport_offset: u64) {
+        self.move_viewport_to(viewport_offset);
+    }
+
     /// Moves the viewport to the end of the notebook view.
     pub fn scroll_to_end(&mut self) {
         self.move_viewport_to(u64::MAX);

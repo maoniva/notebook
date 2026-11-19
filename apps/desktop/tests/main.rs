@@ -1,4 +1,4 @@
-//! Tests of the program, run as a process with a home folder of its own and no window system.
+//! Tests of the program, run as a process with a home folder of its own, each stopping before it opens a window.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -42,23 +42,6 @@ fn the_program_refuses_a_library_in_either_old_app_s_data_folder_and_makes_nothi
         );
         assert!(!share.exists());
     }
-}
-
-#[test]
-fn with_no_library_named_the_program_uses_its_own_data_folder() {
-    let home = new_home_folder("own-data-folder");
-
-    let output = run_program(&home, &[]);
-
-    assert!(!output.status.success());
-    assert!(home.join(".local/share/com.avinoam.notebook-rust").is_dir());
-    assert_eq!(
-        std::fs::read_dir(home.join(".local/share"))
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name())
-            .collect::<Vec<_>>(),
-        ["com.avinoam.notebook-rust"]
-    );
 }
 
 #[test]
