@@ -185,9 +185,10 @@ fn a_body_block_whose_whole_text_is_one_of_the_four_marks_is_a_section_break() {
     };
     let marks = ["***", "...", "•••", "…"].map(|text| section_break(Kind::Body, text));
     assert_eq!(marks, [true; 4]);
-    let others = ["**", "****", " ***", "*** ", "..", "·", ""].map(|text| section_break(Kind::Body, text));
+    let others =
+        ["**", "****", " ***", "*** ", "..", "·", ""].map(|text| section_break(Kind::Body, text));
     assert_eq!(others, [false; 7]);
-    let other_kinds = [Kind::LargeHeading, Kind::Bullet, Kind::Numbered]
-        .map(|kind| section_break(kind, "***"));
+    let other_kinds =
+        [Kind::LargeHeading, Kind::Bullet, Kind::Numbered].map(|kind| section_break(kind, "***"));
     assert_eq!(other_kinds, [false; 3]);
 }

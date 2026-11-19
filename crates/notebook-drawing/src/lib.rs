@@ -5,9 +5,13 @@
 //! separators, over the paper.
 
 mod block_layout;
+mod estimate;
+mod list_numbering;
+mod theme;
 mod viewport;
 
-pub use block_layout::{
-    BLOCK_SPACING, BlockLayout, INDENT_STEP, estimated_note_height, lay_out_block,
-};
-pub use viewport::{Theme, ViewportPicture, draw_paper, draw_viewport};
+pub use block_layout::{BlockLayout, lay_out_block};
+pub use estimate::{NoteContents, estimated_note_height};
+pub use list_numbering::ListNumbering;
+pub use theme::{KindTypography, Theme, Typography};
+pub use viewport::{ViewportPicture, draw_paper, draw_viewport};

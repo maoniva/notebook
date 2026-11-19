@@ -1,0 +1,30 @@
+use notebook_drawing::{NoteContents, estimated_note_height};
+use text_layout::TextLayoutEnvironment;
+
+const NARROW: TextLayoutEnvironment = TextLayoutEnvironment {
+    text_width: 360,
+    text_size: 17,
+};
+
+#[test]
+fn a_note_of_body_blocks_is_estimated_as_a_line_per_block_and_per_width_of_text() {
+    let contents = NoteContents {
+        block_count: 3,
+        text_bytes: 84,
+        ..NoteContents::default()
+    };
+
+    assert_eq!(estimated_note_height(contents, NARROW), 5 * 26 + 3 * 8);
+}
+
+#[test]
+fn each_heading_adds_how_much_taller_it_is_than_a_body_line() {
+    let contents = NoteContents {
+        block_count: 3,
+        text_bytes: 84,
+        large_heading_count: 1,
+        small_heading_count: 1,
+    };
+
+    assert_eq!(estimated_note_height(contents, NARROW), 154 + 24 + 10);
+}
