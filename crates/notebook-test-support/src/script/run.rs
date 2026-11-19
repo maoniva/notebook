@@ -6,11 +6,9 @@ use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerShape, ScrollDelta,
     ScrollEvent, ScrollPhase, Scrolling,
 };
-use notebook_app::NotebookApp;
 use notebook_editor::ActionRow;
 use notebook_model::{NoteId, Time};
 use notebook_store::{Save, ViewportAnchorToSave};
-use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::{make_library_file, write_library_file};
 use crate::script::clipboard_steps::ScriptClipboard;
@@ -18,18 +16,20 @@ use crate::script::drawn_frames::DrawnFrames;
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::{HostKind, Scene, SceneLibrary};
+use crate::script::scene::{DefaultTextSize, HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::steps::{POINTER_SHAPES, SavedAnchor, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
+use launching::launched_app;
 
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
 mod drawn_checks;
 mod input_method_checks;
+mod launching;
 mod loading_checks;
 mod pointer_steps;
 mod saving_checks;
@@ -41,8 +41,6 @@ mod window_checks;
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
 const MOST_REPEATS: u32 = 100_000;
-
-const RANDOM_SEED: u64 = 32;
 
 static NEXT_LIBRARY: AtomicU32 = AtomicU32::new(0);
 
@@ -57,6 +55,7 @@ pub struct ScriptRun {
     names: LibraryNames,
     library_path: PathBuf,
     launched_at: Time,
+    default_text_size: DefaultTextSize,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
     haptics: ScriptHaptics,
@@ -90,7 +89,8 @@ impl ScriptRun {
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
         let storage = RecordedStorage::default();
-        let app = launched_app(&path, scene.launched_at, &storage).map_err(failure)?;
+        let app = launched_app(&path, scene.launched_at, scene.default_text_size, &storage)
+            .map_err(failure)?;
         let Some(host) =
             open_host(app, host.state(scene.app_area), host.words()).map_err(failure)?
         else {
@@ -106,6 +106,7 @@ impl ScriptRun {
             names,
             library_path: path,
             launched_at: scene.launched_at,
+            default_text_size: scene.default_text_size,
             pointer_shape: None,
             storage,
             haptics: ScriptHaptics::default(),
@@ -242,7 +243,12 @@ impl ScriptRun {
             write_library_file(save, &self.library_path)
                 .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))?;
         }
-        let app = launched_app(&self.library_path, self.launched_at, &self.storage)?;
+        let app = launched_app(
+            &self.library_path,
+            self.launched_at,
+            self.default_text_size,
+            &self.storage,
+        )?;
         self.requests.clear();
         self.last_refresh_drew = None;
         self.last_outcome = None;
@@ -279,7 +285,7 @@ impl ScriptRun {
             Step::ExpectNoFrame => self.check_refresh(false),
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
-            Step::ExpectBlockTops(expected) => self.check_block_tops(expected),
+            Step::ExpectBlockTops(_) | Step::ExpectBlocksDrawn => self.check_drawn_blocks(step),
             Step::ExpectTextSize(expected) => self.check_text_size(*expected),
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
@@ -303,6 +309,7 @@ impl ScriptRun {
             Step::ExpectNotebookHeight(expected) => self.check_notebook_height(*expected),
             Step::ExpectHaptics(expected) => self.haptics.check(expected, self.host.state()),
             Step::ExpectSaveAnswers(_)
+            | Step::ExpectBlockReads(_)
             | Step::ExpectWindowCloses(_)
             | Step::ExpectNoteModified { .. }
             | Step::ExpectNoteCreated { .. }
@@ -437,21 +444,6 @@ impl ScriptRun {
             )),
         }
     }
-}
-
-fn launched_app(
-    library_path: &Path,
-    launched_at: Time,
-    recorded: &RecordedStorage,
-) -> Result<NotebookApp, String> {
-    let storage = start_storage_thread()
-        .map_err(|error| format!("the storage thread cannot start: {error}"))?;
-    Ok(NotebookApp::new(
-        recorded.link(storage)?,
-        library_path.to_path_buf(),
-        launched_at,
-        RANDOM_SEED,
-    ))
 }
 
 pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {

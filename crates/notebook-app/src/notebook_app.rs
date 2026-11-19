@@ -29,6 +29,7 @@ mod caret;
 mod clipboard;
 mod editing;
 mod far_places;
+mod far_viewport;
 mod formatting;
 mod keys;
 mod kinds;
@@ -124,6 +125,7 @@ pub struct NotebookApp {
     last_event_time: HostTime,
     host_state: Option<HostState>,
     text_size: u16,
+    default_text_size: u16,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
@@ -177,6 +179,7 @@ impl NotebookApp {
             last_event_time: HostTime::default(),
             host_state: None,
             text_size: DEFAULT_TEXT_SIZE,
+            default_text_size: DEFAULT_TEXT_SIZE,
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),

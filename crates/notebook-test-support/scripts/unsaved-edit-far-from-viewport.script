@@ -1,0 +1,163 @@
+# An edit that is not saved yet stays when the viewport goes far from it: the read there sends it to be saved first,
+# and when storage refuses that save, the blocks read again on coming back get the unsaved edit put over them in place
+# of what storage holds.
+
+note
+  body "Note 1 block 1"
+  body "Note 1 block 2"
+  body "Note 1 block 3"
+  body "Note 1 block 4"
+  body "Note 1 block 5"
+  body "Note 1 block 6"
+  body "Note 1 block 7"
+  body "Note 1 block 8"
+note
+  body "Note 2 block 1"
+  body "Note 2 block 2"
+  body "Note 2 block 3"
+  body "Note 2 block 4"
+  body "Note 2 block 5"
+  body "Note 2 block 6"
+  body "Note 2 block 7"
+  body "Note 2 block 8"
+note
+  body "Note 3 block 1"
+  body "Note 3 block 2"
+  body "Note 3 block 3"
+  body "Note 3 block 4"
+  body "Note 3 block 5"
+  body "Note 3 block 6"
+  body "Note 3 block 7"
+  body "Note 3 block 8"
+note
+  body "Note 4 block 1"
+  body "Note 4 block 2"
+  body "Note 4 block 3"
+  body "Note 4 block 4"
+  body "Note 4 block 5"
+  body "Note 4 block 6"
+  body "Note 4 block 7"
+  body "Note 4 block 8"
+note
+  body "Note 5 block 1"
+  body "Note 5 block 2"
+  body "Note 5 block 3"
+  body "Note 5 block 4"
+  body "Note 5 block 5"
+  body "Note 5 block 6"
+  body "Note 5 block 7"
+  body "Note 5 block 8"
+note
+  body "Note 6 block 1"
+  body "Note 6 block 2"
+  body "Note 6 block 3"
+  body "Note 6 block 4"
+  body "Note 6 block 5"
+  body "Note 6 block 6"
+  body "Note 6 block 7"
+  body "Note 6 block 8"
+note
+  body "Note 7 block 1"
+  body "Note 7 block 2"
+  body "Note 7 block 3"
+  body "Note 7 block 4"
+  body "Note 7 block 5"
+  body "Note 7 block 6"
+  body "Note 7 block 7"
+  body "Note 7 block 8"
+note
+  body "Note 8 block 1"
+  body "Note 8 block 2"
+  body "Note 8 block 3"
+  body "Note 8 block 4"
+  body "Note 8 block 5"
+  body "Note 8 block 6"
+  body "Note 8 block 7"
+  body "Note 8 block 8"
+note
+  body "Note 9 block 1"
+  body "Note 9 block 2"
+  body "Note 9 block 3"
+  body "Note 9 block 4"
+  body "Note 9 block 5"
+  body "Note 9 block 6"
+  body "Note 9 block 7"
+  body "Note 9 block 8"
+note
+  body "Note 10 block 1"
+  body "Note 10 block 2"
+  body "Note 10 block 3"
+  body "Note 10 block 4"
+  body "Note 10 block 5"
+  body "Note 10 block 6"
+  body "Note 10 block 7"
+  body "Note 10 block 8"
+note
+  body "Note 11 block 1"
+  body "Note 11 block 2"
+  body "Note 11 block 3"
+  body "Note 11 block 4"
+  body "Note 11 block 5"
+  body "Note 11 block 6"
+  body "Note 11 block 7"
+  body "Note 11 block 8"
+note
+  body "Note 12 block 1"
+  body "Note 12 block 2"
+  body "Note 12 block 3"
+  body "Note 12 block 4"
+  body "Note 12 block 5"
+  body "Note 12 block 6"
+  body "Note 12 block 7"
+  body "Note 12 block 8"
+note
+  body "Note 13 block 1"
+  body "Note 13 block 2"
+  body "Note 13 block 3"
+  body "Note 13 block 4"
+  body "Note 13 block 5"
+  body "Note 13 block 6"
+  body "Note 13 block 7"
+  body "Note 13 block 8"
+note
+  body "Note 14 block 1"
+  body "Note 14 block 2"
+  body "Note 14 block 3"
+  body "Note 14 block 4"
+  body "Note 14 block 5"
+  body "Note 14 block 6"
+  body "Note 14 block 7"
+  body "Note 14 block 8"
+host ios
+app area 480 by 360
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 14 block 8 offset 15
+expect block reads at launch
+storage refuses saves
+type "!"
+refresh
+expect note 14 blocks body "Note 14 block 1", body "Note 14 block 2", body "Note 14 block 3", body "Note 14 block 4", body "Note 14 block 5", body "Note 14 block 6", body "Note 14 block 7", body "Note 14 block 8!"
+
+move scroller to 0 dragging
+refresh
+expect frame
+expect block reads around a place
+expect saves refused
+expect blocks loaded from note 1 block 1 to note 4 block 6 and no others
+
+move scroller to 9999 dragging
+refresh
+expect frame
+expect block reads around a place
+expect saves refused
+expect caret at note 14 block 8 offset 16
+expect note 14 blocks body "Note 14 block 1", body "Note 14 block 2", body "Note 14 block 3", body "Note 14 block 4", body "Note 14 block 5", body "Note 14 block 6", body "Note 14 block 7", body "Note 14 block 8!"
+
+storage accepts saves
+wait 5000 ms
+expect saves saved
+launch again
+refresh
+expect note 14 blocks body "Note 14 block 1", body "Note 14 block 2", body "Note 14 block 3", body "Note 14 block 4", body "Note 14 block 5", body "Note 14 block 6", body "Note 14 block 7", body "Note 14 block 8!"

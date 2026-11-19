@@ -53,8 +53,19 @@ pub struct Scene {
     pub hosts: Vec<HostKind>,
     pub app_area: Size,
     pub launched_at: Time,
+    pub default_text_size: DefaultTextSize,
     pub first_step_line: usize,
 }
+
+/// The text size the app opens at when the library holds none, and goes back to with the key for the default text
+/// size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefaultTextSize {
+    Pixels(u16),
+    TheApps,
+}
+
+const UNNAMED_DEFAULT_TEXT_SIZE: u16 = 17;
 
 #[derive(Clone, Copy, Debug)]
 enum SceneWord {
@@ -63,6 +74,7 @@ enum SceneWord {
     Host,
     AppArea,
     LaunchedAt,
+    DefaultTextSize,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -71,6 +83,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("host", SceneWord::Host),
     ("app area", SceneWord::AppArea),
     ("launched at", SceneWord::LaunchedAt),
+    ("default text size", SceneWord::DefaultTextSize),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -101,6 +114,7 @@ pub struct SceneLines {
     hosts: Option<Vec<HostKind>>,
     app_area: Option<Size>,
     launched_at: Option<Time>,
+    default_text_size: Option<DefaultTextSize>,
 }
 
 impl SceneLines {
@@ -149,6 +163,11 @@ impl SceneLines {
                     "a launch time",
                 )?;
             }
+            SceneWord::DefaultTextSize => set_once(
+                &mut self.default_text_size,
+                read_default_text_size(&mut values)?,
+                "a default text size",
+            )?,
         }
         values.end()
     }
@@ -197,9 +216,24 @@ impl SceneLines {
             hosts: self.hosts.ok_or_else(|| missing("host"))?,
             app_area: self.app_area.ok_or_else(|| missing("app area"))?,
             launched_at: self.launched_at.ok_or_else(|| missing("launch time"))?,
+            default_text_size: self
+                .default_text_size
+                .unwrap_or(DefaultTextSize::Pixels(UNNAMED_DEFAULT_TEXT_SIZE)),
             first_step_line: line,
         })
     }
+}
+
+fn read_default_text_size(values: &mut Values<'_>) -> Result<DefaultTextSize, String> {
+    if values.next_is("of") {
+        values.exactly("of")?;
+        values.exactly("the")?;
+        values.exactly("app")?;
+        return Ok(DefaultTextSize::TheApps);
+    }
+    Ok(DefaultTextSize::Pixels(
+        values.number("a whole number of pixels, or \"of the app\"")?,
+    ))
 }
 
 fn set_once<T>(place: &mut Option<T>, value: T, what: &str) -> Result<(), String> {

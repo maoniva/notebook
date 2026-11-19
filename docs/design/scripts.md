@@ -41,8 +41,14 @@ host starts the app there, at host time zero:
 | `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. |
 | `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
+| `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
 
-Each scene line is required once, except that a script names a library or writes notes, never both.
+Each scene line is required once, except that a script names a library or writes notes, never both, and the default
+text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
+written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
+images stay the literals they were worked out at whatever the app's default is. A script about the app's own
+default, such as `default-text-size`, names `default text size of the app`. The script driver runs each script at the
+default text size its scene says, too; the real program run by `screenshot` and `speed` opens at the app's own.
 
 ### A library written in the script
 
@@ -127,6 +133,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect no frame` | The last `refresh` drew none, because the app asked for none |
 | `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
 | `expect viewport offset <n>` | The viewport offset now, in whole pixels |
+| `expect blocks drawn` | The last frame drew at least one block |
 | `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom |
 | `expect text size <n>` | The text size blocks are laid out in now, in whole pixels |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
@@ -148,6 +155,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
 | `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
+| `expect block reads <read>, ...` | The reads of blocks the app sent storage since the last such expectation, in order, each `at launch`, `forward`, `backward`, `of a note` or `around a place`, and each written with a count before it, as in `20 around a place`, when it comes that many times in a row; `expect block reads none` when it sent none |
 | `expect haptics <haptic> at <t> ms, ...` | The haptics the app asked the host to play since the last such expectation, each `armed` or `disarmed`, with the host's time when it asked, counted from the start in the script's waits; `expect haptics none` when there were none. Under a host that plays no haptics it expects none whatever it lists, since such a host gets no request, so one script checks both. |
 | `expect saves <answer>, ...` | Storage's answers to the saves the app sent since the last such expectation, in order, each `saved` or `refused`; `expect saves none` when it sent none. Every save the app sends is answered before the step that sent it ends. |
 | `expect window closes`, `expect window stays open` | Whether the app has asked the host to close the window since it was launched |
