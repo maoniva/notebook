@@ -189,6 +189,14 @@ impl HostContentView {
         }
     }
 
+    fn note_happening(&self, happening: &str, details: &str) {
+        if let Ok(running) = self.ivars().running.try_borrow()
+            && let Some(frame_log) = running.timing.frame_log.as_ref()
+        {
+            frame_log.happening(happening, details);
+        }
+    }
+
     fn start_host(
         &self,
         app: Box<dyn App>,
@@ -199,6 +207,7 @@ impl HostContentView {
         let content_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {
+                content_view.note_happening("woken by a thread", "");
                 content_view.with_host(ScrollerHost::pass_thread_wakes);
             }
         });
