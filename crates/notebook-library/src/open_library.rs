@@ -56,6 +56,7 @@ pub struct OpenNotebook {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AwaitedAnswer {
     Opened,
+    TextSize,
     Launch {
         blocks_before: u32,
         blocks_after: u32,
@@ -83,7 +84,8 @@ pub struct OpenLibrary {
 }
 
 impl OpenLibrary {
-    /// Asks the storage thread at the end of `storage` to open the library file at `path`, without waiting.
+    /// Asks the storage thread at the end of `storage` to open the library file at `path` and read its text size,
+    /// without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -100,6 +102,7 @@ impl OpenLibrary {
             saving: Saving::default(),
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
+        library.send(StorageRequest::ReadTextSize, AwaitedAnswer::TextSize);
         library
     }
 
@@ -296,8 +299,9 @@ impl OpenLibrary {
         }
     }
 
-    /// When the unsaved blocks are next due to be saved: a short delay after the last edit, or later when storage
-    /// refused the last save and it waits to be tried again. `None` when nothing is unsaved.
+    /// When the unsaved blocks and text size are next due to be saved: a short delay after the last edit or change of
+    /// the text size, or later when storage refused the last save and it waits to be tried again. `None` when nothing
+    /// is unsaved.
     #[must_use]
     pub fn save_due(&self) -> Option<Time> {
         self.saving.due()
@@ -315,6 +319,19 @@ impl OpenLibrary {
         self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
         self.wait_for_replies();
         true
+    }
+
+    /// The text size the person chose on this device, in whole pixels: the one changed last, saved or not, or the
+    /// one read from the library file when it opened. `None` until that read is taken in, and when the person never
+    /// changed it.
+    #[must_use]
+    pub fn text_size(&self) -> Option<u32> {
+        self.saving.text_size()
+    }
+
+    /// Records that the person chose `text_size` at `time`, to be saved a short delay after, as an edit is.
+    pub fn change_text_size(&mut self, text_size: u32, time: Time) {
+        self.saving.note_text_size(text_size, time);
     }
 
     /// Whether the first loaded block is the first of the notebook.
@@ -355,6 +372,9 @@ impl OpenLibrary {
     fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
         match (awaited, answer) {
             (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
+            (AwaitedAnswer::TextSize, StorageAnswer::TextSize(text_size)) => {
+                self.saving.take_in_saved_text_size(text_size);
+            }
             (
                 AwaitedAnswer::Launch {
                     blocks_before,
