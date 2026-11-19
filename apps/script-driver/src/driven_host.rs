@@ -8,7 +8,8 @@ use geometry::{Point, Scale, Size};
 use host::desktop::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
-    PointerButton, PointerPhase, ScrollDelta, ScrollEvent, ScrollerMotion, WindowPlace,
+    PointerButton, PointerPhase, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion,
+    ServiceResult, WindowPlace,
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{InputMethodInput, ScriptHost};
@@ -329,6 +330,17 @@ impl ScriptHost for DrivenHost {
 
     fn take_requests(&mut self) -> Vec<HostRequest> {
         self.window.take_requests()
+    }
+
+    fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+    ) -> Result<EventOutcome, String> {
+        let reply = format!("  input: the reply {result:?} to {id:?}");
+        let outcome = self.window.answer_service(id, result);
+        self.write_report(&reply);
+        Ok(outcome)
     }
 
     fn has_drawn_frame(&self) -> bool {

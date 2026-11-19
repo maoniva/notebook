@@ -1,5 +1,8 @@
 use notebook_app::{DrawnPlaces, NotebookApp};
 
+use crate::script::steps::Step;
+use crate::script::words::Values;
+
 /// The last two frames a script saw drawn, as much of them as `expect no drift` compares.
 #[derive(Default)]
 pub struct DrawnFrames {
@@ -32,4 +35,24 @@ impl DrawnFrames {
             if drift.scrolled < 0 { "up" } else { "down" },
         ))
     }
+}
+
+pub fn read_block_tops(values: &mut Values) -> Result<Step, String> {
+    let mut block_tops = vec![values.number("a block top")?];
+    while !values.rest_is_empty() {
+        block_tops.push(values.number("a block top")?);
+    }
+    Ok(Step::ExpectBlockTops(block_tops))
+}
+
+pub fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::ExpectListNumbers(Vec::new()));
+    }
+    let mut list_numbers = vec![values.number("a list number")?];
+    while !values.rest_is_empty() {
+        list_numbers.push(values.number("a list number")?);
+    }
+    Ok(Step::ExpectListNumbers(list_numbers))
 }

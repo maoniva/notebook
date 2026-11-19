@@ -1,0 +1,32 @@
+# Whole blocks copied and pasted keep their kinds, indents and formats. Pasted at the start of an empty block, the
+# block takes the kind of the fragment's first block; each block after it is a new block of its own kind.
+
+note
+  large heading "Groceries"
+  checkbox checked "Eggs" bold 0 to 4
+  bullet "Bread"
+  numbered indent 1 "Whole wheat" italic 0 to 5
+  body ""
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 1 offset 0 to note 1 block 4 offset 11
+press keys for copy
+clipboard answers
+
+press keys for move down
+expect caret at note 1 block 5 offset 0
+press keys for paste
+clipboard answers
+expect note 1 blocks large heading "Groceries", checkbox checked "Eggs" bold 0 to 4, bullet "Bread", numbered indent 1 "Whole wheat" italic 0 to 5, large heading "Groceries", checkbox checked "Eggs" bold 0 to 4, bullet "Bread", numbered indent 1 "Whole wheat" italic 0 to 5
+expect caret at note 1 block 8 offset 11
+refresh
+expect frame
+expect list numbers 1 1

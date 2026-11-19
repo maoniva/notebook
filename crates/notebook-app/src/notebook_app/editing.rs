@@ -142,7 +142,7 @@ impl NotebookApp {
         })
     }
 
-    fn new_block_id(&mut self) -> BlockId {
+    pub(super) fn new_block_id(&mut self) -> BlockId {
         let since_launch = i64::try_from(self.last_event_time.0.as_millis()).unwrap_or(i64::MAX);
         let time =
             Time::from_unix_millis(self.launch_time.unix_millis().saturating_add(since_launch));
@@ -157,14 +157,15 @@ impl NotebookApp {
         let mut height_changes: HashMap<NoteId, i64> = HashMap::new();
         let mut changed_blocks = patch.remove.clone();
         changed_blocks.extend(patch.put.iter().map(|put| put.block.id()));
+        let note_of: HashMap<BlockId, NoteId> = self
+            .library
+            .loaded_blocks()
+            .iter()
+            .map(|note_block| (note_block.block.id(), note_block.note))
+            .collect();
         for block in &changed_blocks {
-            let note = self
-                .library
-                .loaded_blocks()
-                .iter()
-                .find(|note_block| note_block.block.id() == *block);
-            if let (Some(note_block), Some(layout)) = (note, self.layouts.remove(block)) {
-                *height_changes.entry(note_block.note).or_default() -= i64::from(layout.height());
+            if let (Some(note), Some(layout)) = (note_of.get(block), self.layouts.remove(block)) {
+                *height_changes.entry(*note).or_default() -= i64::from(layout.height());
             }
         }
         let edit_time = self.wall_time(self.last_event_time);
