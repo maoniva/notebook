@@ -1,10 +1,11 @@
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use notebook_store::{
-    DatabaseError, Direction, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
-    storage_link,
+    DatabaseError, Direction, ReplyWake, RequestNumber, Storage, StorageAnswer, StorageEnded,
+    StorageLink, StorageReply, StorageRequest, StoreError,
 };
 
 /// What storage answered to one save.
@@ -19,6 +20,13 @@ pub const SAVE_ANSWERS: &[(&str, SaveAnswer)] = &[
     ("saved", SaveAnswer::Saved),
     ("refused", SaveAnswer::Refused),
 ];
+
+/// Which read of blocks the app sent storage, and how many blocks it asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SentBlockRead {
+    pub read: BlockRead,
+    pub count: Option<u32>,
+}
 
 /// Which read of blocks the app sent storage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,33 +50,40 @@ pub const BLOCK_READS: &[(&str, BlockRead)] = &[
 #[derive(Debug, Default)]
 struct Recording {
     save_answers: Vec<SaveAnswer>,
-    block_reads: Vec<BlockRead>,
+    block_reads: Vec<SentBlockRead>,
     refusing_saves: bool,
     save_time: Duration,
+    holding_replies: bool,
+    ready: VecDeque<StorageReply>,
+    held: VecDeque<StorageReply>,
+    wake: Option<ReplyWake>,
 }
 
-/// The storage a script's app talks to: every request goes on to the real storage thread, and the answers to saves
-/// are recorded. The script can make storage refuse saves, or take longer over each.
+/// The storage a script's app talks to: every request goes on to the real storage thread, whose reply the link
+/// waits for, so that each reply is ready by the time the app next looks, unless the script holds replies back.
+/// The answers to saves and the reads of blocks are recorded. The script can make storage refuse saves, or take
+/// longer over each.
 #[derive(Clone, Debug, Default)]
 pub struct RecordedStorage(Arc<Mutex<Recording>>);
 
+#[derive(Debug)]
+struct RecordedLink {
+    real: Storage,
+    recording: RecordedStorage,
+}
+
 impl RecordedStorage {
-    /// Starts a thread that passes every request on to `real` and its reply back, and returns the end the app
-    /// talks to.
+    /// The end the app talks to, passing every request on to `real`.
     pub fn link(&self, real: Storage) -> Result<Storage, String> {
-        let (storage, server) = storage_link();
-        let recording = self.clone();
-        thread::Builder::new()
-            .name("recorded storage".to_owned())
-            .spawn(move || {
-                let mut next_number = 0;
-                server.serve_with(|request| {
-                    next_number += 1;
-                    recording.answer(&real, RequestNumber(next_number), request)
-                });
-            })
-            .map_err(|error| format!("the recorded storage thread cannot start: {error}"))?;
-        Ok(storage)
+        self.with(|recording| {
+            recording.ready.clear();
+            recording.held.clear();
+            recording.wake = None;
+        });
+        Ok(Storage::over(RecordedLink {
+            real,
+            recording: self.clone(),
+        }))
     }
 
     /// Makes storage refuse every save from now on, or write them again.
@@ -81,13 +96,31 @@ impl RecordedStorage {
         self.with(|recording| recording.save_time = time);
     }
 
+    /// Makes storage keep each reply from now on until [`Self::let_replies_through`], unless the app waits for it.
+    pub fn hold_replies_back(&self, holding: bool) {
+        self.with(|recording| recording.holding_replies = holding);
+    }
+
+    /// Makes every reply held back ready, in order, and wakes the app if there was any.
+    pub fn let_replies_through(&self) {
+        let wake = self.with(|recording| {
+            let any = !recording.held.is_empty();
+            let held = std::mem::take(&mut recording.held);
+            recording.ready.extend(held);
+            recording.wake.clone().filter(|_| any)
+        });
+        if let Some(wake) = wake {
+            wake.wake();
+        }
+    }
+
     /// The answers to saves since the last call, in order.
     pub fn take_save_answers(&self) -> Vec<SaveAnswer> {
         self.with(|recording| std::mem::take(&mut recording.save_answers))
     }
 
     /// The reads of blocks sent since the last call, in order.
-    pub fn take_block_reads(&self) -> Vec<BlockRead> {
+    pub fn take_block_reads(&self) -> Vec<SentBlockRead> {
         self.with(|recording| std::mem::take(&mut recording.block_reads))
     }
 
@@ -132,15 +165,65 @@ impl RecordedStorage {
     }
 }
 
-const fn block_read(request: &StorageRequest) -> Option<BlockRead> {
-    match request {
-        StorageRequest::ReadAtLaunch(_) => Some(BlockRead::AtLaunch),
-        StorageRequest::ReadBlocks(read) => Some(match read.direction {
-            Direction::Forward => BlockRead::Forward,
-            Direction::Backward => BlockRead::Backward,
-        }),
-        StorageRequest::ReadNote(_) => Some(BlockRead::Note),
-        StorageRequest::ReadAround(_) => Some(BlockRead::AroundPlace),
-        _ => None,
+impl StorageLink for RecordedLink {
+    fn send(
+        &self,
+        request_number: RequestNumber,
+        request: StorageRequest,
+    ) -> Result<(), StorageEnded> {
+        let answer = self.recording.answer(&self.real, request_number, request);
+        let reply = StorageReply {
+            request_number,
+            answer,
+        };
+        let wake = self.recording.with(|recording| {
+            if recording.holding_replies {
+                recording.held.push_back(reply);
+                None
+            } else {
+                recording.ready.push_back(reply);
+                recording.wake.clone()
+            }
+        });
+        if let Some(wake) = wake {
+            wake.wake();
+        }
+        Ok(())
     }
+
+    fn try_reply(&self) -> Option<StorageReply> {
+        self.recording.with(|recording| recording.ready.pop_front())
+    }
+
+    fn wait_for_reply(&self) -> Option<StorageReply> {
+        self.recording.with(|recording| {
+            recording
+                .ready
+                .pop_front()
+                .or_else(|| recording.held.pop_front())
+        })
+    }
+
+    fn wake_on_reply(&self, wake: ReplyWake) {
+        self.recording
+            .with(|recording| recording.wake = Some(wake.clone()));
+        wake.wake();
+    }
+}
+
+const fn block_read(request: &StorageRequest) -> Option<SentBlockRead> {
+    let (read, count) = match request {
+        StorageRequest::ReadAtLaunch(_) => (BlockRead::AtLaunch, None),
+        StorageRequest::ReadBlocks(read) => (
+            match read.direction {
+                Direction::Forward => BlockRead::Forward,
+                Direction::Backward => BlockRead::Backward,
+            },
+            Some(read.count),
+        ),
+        StorageRequest::ReadNote(_) => (BlockRead::Note, None),
+        StorageRequest::ReadAround(_) => (BlockRead::AroundPlace, None),
+        _ => return None,
+    };
+    Some(SentBlockRead { read, count })
 }

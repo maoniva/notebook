@@ -4,6 +4,7 @@ use notebook_drawing::ViewportPicture;
 use notebook_view::NotebookView;
 
 use super::NotebookApp;
+use crate::block_layouts::LayingOut;
 use crate::environment::picture;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -96,7 +97,7 @@ impl NotebookApp {
     }
 
     pub(super) fn follow_scroller(&mut self, offset: f64) {
-        self.bring_view_up_to_date();
+        self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let Some(view) = self.view.as_mut() else {
             return;
         };

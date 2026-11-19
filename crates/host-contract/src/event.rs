@@ -31,6 +31,9 @@ pub enum HostEventKind {
     WindowFocus(bool),
     /// The time the app asked for with [`HostRequest::WakeAt`](crate::HostRequest::WakeAt) has come.
     Wake,
+    /// A thread of the app's called the [`ThreadWaker`](crate::ThreadWaker) the host gave it, once or more since the
+    /// last such event.
+    WokenByThread,
     /// A mouse, a finger or a pen.
     Pointer(PointerEvent),
     /// A key went down or up.

@@ -17,6 +17,7 @@ mod open_library;
 mod patches;
 mod saving;
 mod summaries;
+mod taking_in;
 mod undoing;
 mod window_place;
 

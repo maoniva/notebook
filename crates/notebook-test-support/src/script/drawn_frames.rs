@@ -38,6 +38,10 @@ impl DrawnFrames {
 }
 
 pub fn read_block_tops(values: &mut Values) -> Result<Step, String> {
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::ExpectBlockTops(Vec::new()));
+    }
     let mut block_tops = vec![values.number("a block top")?];
     while !values.rest_is_empty() {
         block_tops.push(values.number("a block top")?);

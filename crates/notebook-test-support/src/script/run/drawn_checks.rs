@@ -10,6 +10,21 @@ impl ScriptRun {
         }
     }
 
+    pub(super) fn check_paper_in_place_of_blocks(&self, expected: u32) -> Result<(), String> {
+        if !self.host.has_drawn_frame() {
+            return Err(format!(
+                "expected paper in place of blocks {expected} pixels, but no frame has been drawn"
+            ));
+        }
+        let drawn = self.host.app().drawn_paper_in_place_of_blocks();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected paper in place of blocks {expected} pixels, but the last frame drew {drawn}"
+        ))
+    }
+
     fn check_blocks_drawn(&self) -> Result<(), String> {
         if !self.host.has_drawn_frame() {
             return Err("expected blocks drawn, but no frame has been drawn".to_owned());

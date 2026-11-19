@@ -1,0 +1,35 @@
+# A reply from storage wakes the app with no input: the frame that shows its blocks is one the host draws because
+# the wake asked for it. Until the reply comes, the frame draws paper where the blocks belong, and the viewport stays
+# where the person left it.
+
+library small
+host linux desktop, macos desktop, ios
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect viewport offset 4761
+expect paper in place of blocks 0 pixels
+expect block reads at launch
+
+# A taller app area shows more of the notebook above than is read.
+storage holds replies back
+app area 480 by 1600
+refresh
+expect frame
+expect viewport offset 5051
+expect paper in place of blocks 100 pixels
+expect block tops 5151 5419 5479 5513 5573 5633 5667 5727 5955 5989 6179 6239
+expect block reads backward of 63 blocks
+refresh
+expect no frame
+
+# The reply wakes the app, which asks for a frame with no input. The blocks above come in taller than their estimate,
+# and those that were on screen stay where they were, 108 pixels further down the notebook view.
+storage lets replies through
+refresh
+expect frame
+expect paper in place of blocks 0 pixels
+expect no drift
+expect viewport offset 5159
+expect block tops 5259 5527 5587 5621 5681 5741 5775 5835 6063 6097 6287 6347

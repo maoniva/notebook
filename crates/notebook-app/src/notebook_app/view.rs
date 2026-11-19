@@ -72,10 +72,14 @@ impl NotebookApp {
                 })
             })
             .collect();
+        let loaded = self.library.loaded_blocks();
+        let is_laid_out = |note_block: Option<&notebook_store::NoteBlock>| {
+            note_block.is_some_and(|note_block| self.layouts.contains_key(&note_block.block.id()))
+        };
         LaidOutRun {
             blocks,
-            reaches_start: self.library.reaches_start(),
-            reaches_end: self.library.reaches_end(),
+            reaches_start: self.library.reaches_start() && is_laid_out(loaded.first()),
+            reaches_end: self.library.reaches_end() && is_laid_out(loaded.last()),
         }
     }
 }

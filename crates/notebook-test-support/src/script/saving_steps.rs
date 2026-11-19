@@ -3,8 +3,8 @@ use std::time::Duration;
 use host_contract::Lifecycle;
 
 use crate::script::block_lines::quoted;
-use crate::script::recorded_storage::{BLOCK_READS, SAVE_ANSWERS};
-use crate::script::steps::{ReadStep, SavedAnchor, Step, block_name};
+use crate::script::recorded_storage::{BLOCK_READS, SAVE_ANSWERS, SentBlockRead};
+use crate::script::steps::{ReadStep, SavedAnchor, Step, StorageReplies, block_name};
 use crate::script::words::Values;
 
 /// The steps about the lifecycle, storage and the person's own state that storage keeps, read beside the others.
@@ -25,6 +25,15 @@ pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("storage refuses saves", |_| Ok(Step::RefuseSaves(true))),
     ("storage accepts saves", |_| Ok(Step::RefuseSaves(false))),
+    ("storage holds replies back", |_| {
+        Ok(Step::StorageReplies(StorageReplies::HeldBack))
+    }),
+    ("storage lets replies through", |_| {
+        Ok(Step::StorageReplies(StorageReplies::LetThrough))
+    }),
+    ("storage answers at once", |_| {
+        Ok(Step::StorageReplies(StorageReplies::AtOnce))
+    }),
     ("storage takes", read_storage_takes),
     ("expect saves", read_expect_saves),
     ("expect block reads", read_expect_block_reads),
@@ -80,7 +89,21 @@ fn read_expect_block_reads(values: &mut Values) -> Result<Step, String> {
             "at launch, forward, backward, of a note or around a place",
             BLOCK_READS,
         )?;
-        reads.extend(std::iter::repeat_n(read, count));
+        let block_count = if read_values.next_is("of") {
+            read_values.exactly("of")?;
+            let block_count = read_values.number("a number of blocks")?;
+            read_values.exactly("blocks")?;
+            Some(block_count)
+        } else {
+            None
+        };
+        reads.extend(std::iter::repeat_n(
+            SentBlockRead {
+                read,
+                count: block_count,
+            },
+            count,
+        ));
         read_values.end()?;
     }
     Ok(Step::ExpectBlockReads(reads))

@@ -47,6 +47,7 @@ pub mod ios;
 /// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
 /// [`macos::run`] returns [`macos::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
 pub mod macos;
+mod thread_wakes;
 /// The one window of a desktop program, on its platform's own host: [`desktop`] on Linux and [`macos`] on macOS.
 ///
 /// A program that runs on both calls [`window::run`] with [`window::WindowOptions`] and finds its data folder with

@@ -162,6 +162,10 @@ impl ScriptHost for DrivenHost {
         self.save_presented_frame()
     }
 
+    fn pass_thread_wakes(&mut self) {
+        self.window.pass_thread_wakes();
+    }
+
     fn advance_time(&mut self, duration: Duration) {
         self.window.advance_time(duration);
         self.write_report(&format!(

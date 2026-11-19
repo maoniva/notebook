@@ -5,14 +5,21 @@ use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::DefaultTextSize;
+use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize};
 
 const RANDOM_SEED: u64 = 32;
+
+/// What the scene sets of the app it launches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct AppSettings {
+    pub default_text_size: DefaultTextSize,
+    pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
+}
 
 pub(super) fn launched_app(
     library_path: &Path,
     launched_at: Time,
-    default_text_size: DefaultTextSize,
+    settings: AppSettings,
     recorded: &RecordedStorage,
 ) -> Result<NotebookApp, String> {
     let storage = start_storage_thread()
@@ -23,8 +30,13 @@ pub(super) fn launched_app(
         launched_at,
         RANDOM_SEED,
     );
-    Ok(match default_text_size {
+    let app = match settings.default_text_size {
         DefaultTextSize::Pixels(default_text_size) => app.with_default_text_size(default_text_size),
         DefaultTextSize::TheApps => app,
+    };
+    Ok(match settings.blocks_laid_out_in_a_frame {
+        BlocksLaidOutInAFrame::Every => app.with_blocks_laid_out_in_a_frame(usize::MAX),
+        BlocksLaidOutInAFrame::Blocks(amount) => app.with_blocks_laid_out_in_a_frame(amount),
+        BlocksLaidOutInAFrame::TheApps => app,
     })
 }

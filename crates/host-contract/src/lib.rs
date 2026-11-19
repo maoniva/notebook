@@ -9,6 +9,7 @@ mod input;
 mod request;
 mod state;
 mod text_input;
+mod thread_waker;
 mod utf16;
 mod window_place;
 
@@ -31,5 +32,6 @@ pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,
     TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
+pub use thread_waker::ThreadWaker;
 pub use utf16::{input_offset_from_utf16, utf16_from_input_offset};
 pub use window_place::{ScreenPosition, WindowPlace};

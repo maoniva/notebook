@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 use host_contract::{App, Appearance, HostTime, Lifecycle, Preferences};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
@@ -14,7 +14,7 @@ use objc2_quartz_core::{CALayer, CATransaction, kCAGravityTopLeft};
 
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
 use super::{MACOS_ABILITIES, covered_by_title_bar};
-use crate::apple::{ScrollerHost, StartingState, ViewSize, present};
+use crate::apple::{MainThreadWake, ScrollerHost, StartingState, ViewSize, present};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 
@@ -199,15 +199,25 @@ impl HostContentView {
                 host.set_preferences(preferences, now);
                 host
             }
-            (None, Some(app)) => running.host.insert(ScrollerHost::new(
-                app,
-                StartingState {
-                    view,
-                    abilities: MACOS_ABILITIES,
-                    preferences,
-                },
-                now,
-            )),
+            (None, Some(app)) => {
+                let host = running.host.insert(ScrollerHost::new(
+                    app,
+                    StartingState {
+                        view,
+                        abilities: MACOS_ABILITIES,
+                        preferences,
+                    },
+                    now,
+                ));
+                let content_view = Weak::new(self);
+                let wake = MainThreadWake::new(self.mtm(), move || {
+                    if let Some(content_view) = content_view.load() {
+                        content_view.with_host(ScrollerHost::pass_thread_wakes);
+                    }
+                });
+                host.signal_thread_wakes_with(move || wake.wake());
+                host
+            }
             (None, None) => return false,
         };
         let clip_bounds = running.scroll_view.contentView().bounds();

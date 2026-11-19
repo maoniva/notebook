@@ -343,6 +343,13 @@ impl<A: App> DrivenWindow<A> {
         outcome
     }
 
+    /// Tells the app a thread woke it, if one did outside a call to the app since the last time, as the platform's
+    /// wake of the event loop would. A wake made during a call is passed on when that call returns.
+    pub fn pass_thread_wakes(&mut self) {
+        self.parts.host.pass_thread_wakes(self.parts.time);
+        self.end_turn();
+    }
+
     /// Every request the app made since the last call, in order.
     pub fn take_requests(&mut self) -> Vec<HostRequest> {
         self.parts.host.take_kept_requests()

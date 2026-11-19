@@ -1,22 +1,21 @@
+use notebook_drawing::lay_out_block;
 use notebook_store::PlaceRequest;
 use notebook_view::NotebookView;
 
 use super::NotebookApp;
-use crate::block_layouts::lay_out_loaded_blocks;
+use crate::block_layouts::list_numbers;
 use crate::environment::text_layout_environment;
 use crate::settings::SCREENS_KEPT_AROUND_VIEWPORT;
 
 impl NotebookApp {
-    pub(super) fn load_around_far_viewport(&mut self) {
-        self.bring_view_up_to_date();
+    pub(super) fn read_far_viewport(&mut self) {
         let holds_a_selection = self
             .selection
             .is_some_and(|selection| !selection.is_caret());
-        let Some(view) = self
-            .view
-            .as_ref()
-            .filter(|view| is_far(view) && !holds_a_selection)
-        else {
+        if holds_a_selection || self.library.is_loading_in_place() {
+            return;
+        }
+        let Some(view) = self.view.as_ref().filter(|view| is_far(view)) else {
             return;
         };
         let Some(place) = view.estimated_place(view.viewport_offset()) else {
@@ -29,21 +28,77 @@ impl NotebookApp {
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen * 2,
         });
-        self.library.wait_for_replies();
+        self.far_read_top_in_note = Some(place.top_in_note);
+    }
+
+    pub(super) fn far_read_has_come(&self) -> bool {
+        self.far_read_top_in_note.is_some() && !self.library.is_loading_in_place()
+    }
+
+    /// Lays out the block at the place the far read was sent for and, up to `amount` blocks in all (every one when
+    /// `None`), those nearest the viewport around it, and places them where the note heights estimated the place.
+    /// Says how many it laid out.
+    pub(super) fn place_far_read(&mut self, amount: Option<usize>) -> usize {
+        let Some(top_in_note) = self.far_read_top_in_note.take() else {
+            return 0;
+        };
         self.let_go_of_layouts_not_loaded();
         let (Some(state), Some(block)) = (self.host_state, self.library.block_at_place()) else {
-            return;
+            return 0;
         };
-        lay_out_loaded_blocks(
-            &mut self.fonts,
-            &mut self.layouts,
-            self.library.loaded_blocks(),
-            text_layout_environment(state, self.text_size),
-        );
+        let environment = text_layout_environment(state, self.text_size);
+        let viewport_height = i64::from(self.viewport_height());
+        let loaded = self.library.loaded_blocks();
+        let numbers = list_numbers(loaded);
+        let Some(place) = loaded
+            .iter()
+            .position(|note_block| note_block.block.id() == block)
+        else {
+            return 0;
+        };
+        let amount = amount.unwrap_or(loaded.len()).max(1);
+        let (mut first, mut last) = (place, place);
+        let (mut above, mut below) = (0, -viewport_height);
+        let mut laid_out = 0;
+        let mut index = place;
+        loop {
+            let note_block = &loaded[index];
+            let layout = lay_out_block(
+                &mut self.fonts,
+                &note_block.block,
+                numbers[index],
+                environment,
+            );
+            let height = i64::from(layout.height());
+            if index < place {
+                above += height;
+            } else {
+                below += height;
+            }
+            self.layouts.insert(note_block.block.id(), layout);
+            laid_out += 1;
+            let upward = match (first > 0, last + 1 < loaded.len()) {
+                (false, false) => break,
+                (true, false) => true,
+                (false, true) => false,
+                (true, true) => above < below,
+            };
+            if laid_out >= amount {
+                break;
+            }
+            index = if upward {
+                first -= 1;
+                first
+            } else {
+                last += 1;
+                last
+            };
+        }
         let run = self.laid_out_run();
         if let Some(view) = self.view.as_mut() {
-            view.set_laid_out_run_at(run, block, place.top_in_note);
+            view.set_laid_out_run_at(run, block, top_in_note);
         }
+        laid_out
     }
 }
 

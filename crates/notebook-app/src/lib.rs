@@ -21,6 +21,7 @@ mod environment;
 mod library_file;
 mod new_ids;
 mod notebook_app;
+mod scroll_speed;
 mod service_ids;
 mod settings;
 mod text_units;

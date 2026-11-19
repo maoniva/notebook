@@ -42,12 +42,13 @@ host starts the app there, at host time zero:
 | `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
+| `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
 text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
-default, such as `default-text-size`, names `default text size of the app`. The script driver runs each script at the
+default, such as `default-text-size`, names `default text size of the app`. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
 default text size its scene says, too; the real program run by `screenshot` and `speed` opens at the app's own.
 
 ### A library written in the script
@@ -137,7 +138,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
 | `expect viewport offset <n>` | The viewport offset now, in whole pixels |
 | `expect blocks drawn` | The last frame drew at least one block |
-| `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom |
+| `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom; `expect block tops none` when it drew none |
 | `expect text size <n>` | The text size blocks are laid out in now, in whole pixels |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |

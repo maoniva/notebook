@@ -4,7 +4,7 @@ use std::io::Write;
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, TextInputDocument,
-    WindowPlace,
+    ThreadWaker, WindowPlace,
 };
 
 use crate::{DrawnPlaces, Drift, NotebookApp};
@@ -12,7 +12,9 @@ use crate::{DrawnPlaces, Drift, NotebookApp};
 /// A [`NotebookApp`] that writes how far a block drifted in each frame it draws.
 ///
 /// For each frame after its first, it writes how far the block that drifted most moved on screen by other than the
-/// scroll since the frame before: a line `frame drift: pixels=<n>`, 0 when none drifted.
+/// scroll since the frame before: a line `frame drift: pixels=<n>`, 0 when none drifted. For every frame it writes
+/// how much of the viewport's height it drew as paper in place of blocks not laid out yet: a line
+/// `frame paper in place of blocks: pixels=<n>`.
 ///
 /// A host runs it as it runs the app. It changes nothing the app does, so a program can write the lines beside the
 /// host's frame log to measure drift in the real program.
@@ -60,6 +62,12 @@ impl App for DriftLog {
                 .unwrap_or(0);
             writeln!(self.destination, "frame drift: pixels={pixels}").unwrap_or_default();
         }
+        writeln!(
+            self.destination,
+            "frame paper in place of blocks: pixels={}",
+            self.app.drawn_paper_in_place_of_blocks()
+        )
+        .unwrap_or_default();
         self.last_places = Some(places);
         frame
     }
@@ -78,5 +86,9 @@ impl App for DriftLog {
 
     fn window_place_at_open(&mut self) -> Option<WindowPlace> {
         self.app.window_place_at_open()
+    }
+
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        self.app.wake_from_threads_with(waker);
     }
 }

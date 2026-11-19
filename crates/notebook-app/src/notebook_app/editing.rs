@@ -7,7 +7,7 @@ use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
 
 use super::NotebookApp;
-use crate::block_layouts::lay_out_loaded_blocks;
+use crate::block_layouts::{LayingOut, lay_out_loaded_blocks};
 use crate::environment::text_layout_environment;
 
 impl NotebookApp {
@@ -177,6 +177,7 @@ impl NotebookApp {
                 &mut self.layouts,
                 self.library.loaded_blocks(),
                 text_layout_environment(state, self.text_size),
+                LayingOut::EveryLoadedBlock,
             );
         }
         for put in &patch.put {
