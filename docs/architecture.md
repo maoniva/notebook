@@ -279,21 +279,21 @@ other than the scroll.
 |---|---|---|---|
 | The work for one keystroke: edit, layout and display list, from the key arriving to the end of the app's part of its frame | 95 in 100 within 3 ms | 95 in 100 within 1.57 to 1.67 ms over five runs of 200 keys; the slowest 2.4 ms | 95 in 100 within 1.72 ms; the slowest 2.11 ms |
 | A key press to its frame: from the key arriving to its frame presented, and how many frames it took | 99 in 100 within 16.7 ms, each in one frame with its glyph and its caret | 99 in 100 within 12.1 to 14.3 ms over five runs, every key in one frame; the slowest 15.0 ms | 99 in 100 within 14.51 ms, every key in one frame |
-| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, three body lines each, 78 px at 17 px and 60 px at 13 px, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 0.5 frames in 100 over 16.7 ms | 0.28 to 0.43 in 100 over five runs of about 22,500 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton | **over budget**: 1.37 in 100, in 15,126 frames |
-| Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | 0 pixels: no block moves except by the scroll itself | 0 pixels in every one of 112,271 frames over five runs | 0 pixels in every one of 15,126 frames |
-| Paper in place of blocks while scrolling fast: frames of the scrolling run that drew paper where blocks belong that storage had not sent yet or that were not laid out yet | 0 frames | not measured | 0 of 15,743 frames |
-| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | 10 ms | not measured | 7.3 ms |
-| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 53.8 ms with kinds and formats drawn; 49.2 to 50.0 ms over four runs from the skeleton | **over budget**: 74.5 ms, its launches from 53.4 to 117.3 ms |
+| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, three body lines each, 78 px at 17 px and 60 px at 13 px, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 0.5 frames in 100 over 16.7 ms | 0.28 to 0.43 in 100 over five runs of about 22,500 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton | 0.00 in 100, in 15,691 frames, reading ahead without waiting (ticket #77); 1.37 in 100 in 15,126 frames before it |
+| Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | 0 pixels: no block moves except by the scroll itself | 0 pixels in every one of 112,271 frames over five runs | 0 pixels in every one of 15,691 frames |
+| Paper in place of blocks while scrolling fast: frames of the scrolling run that drew paper where blocks belong that storage had not sent yet or that were not laid out yet | 0 frames | not measured at 17 px | 0 frames in each of three runs of about 15,700 |
+| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | 10 ms | not measured at 17 px | 7.2 to 7.4 ms over three runs |
+| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 53.8 ms with kinds and formats drawn; 49.2 to 50.0 ms over four runs from the skeleton | 57.2 to 57.6 ms over three runs; one earlier run measured 74.5 ms, its launches from 53.4 to 117.3 ms |
 | Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 41.4 ms with kinds and formats drawn; 35.8 to 37.6 ms over four runs from the skeleton | 46.8 ms |
 | Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 80 ms | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms |
-| Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 2.32 ms, reading 46 blocks a screen; the slowest read 5.03 ms |
+| Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run |
 | Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save |
 
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
   because its launch read adds the library file's text layout environment, which writes to the file and waits for
   the disk.
 - The provisional budget for scrolling was at most 1 frame in 100 over 16.7 ms. The runs vary about fivefold, from
-  0.04 to 0.23 in 100, because each slow frame is a frame that waited for storage (`docs/not-yet.md`), so the
+  0.04 to 0.23 in 100, because each slow frame was then a frame that waited for storage, so the
   measured budget of 0.5 in 100 leaves about twice the slowest run, which holds a run on noise and still fails one
   that doubles the slow frames.
 - The provisional budget for reading one screen was 3 ms for every read. The measured budget lets 5 reads in 100
@@ -315,21 +315,21 @@ other than the scroll.
   program, whose save shows only as part of a wake.
 - Scrolling is slower with kinds and formats drawn, 0.28 to 0.43 frames in 100 against 0.04 to 0.23 from the
   skeleton, and still within its budget, though with less room than the budget was set to leave. Every slow frame was still one that read and laid out blocks while waiting
-  for storage (`docs/not-yet.md`).
+  for storage.
 - Select All in the 8,200-block note has no budget. It takes 1.02 to 1.08 s from the key to its frame over five
   runs, nearly all of it in handling the key, which reads the whole note and lays out every block of it; a profile
   puts about three quarters of that in shaping and breaking the text into lines, and under 1 in 100 in SQLite
   (`docs/not-yet.md`).
-- Two budgets fail at 13 px, and neither is raised. Scrolling fast: every one of the 207 frames over 16.7 ms was one
-  of the 635 in which the app read and laid out blocks while waiting for storage (`docs/not-yet.md`), whose app part
-  had a median of 7.3 ms, against 5.4 to 5.7 ms at 17 px. A screen at 13 px holds 46 blocks to read and lay out
-  where one at 17 px held 36, and a wheel click moves 60 px instead of 78, so the run takes 20,400 clicks and passes
-  more of those frames. 95 in 100 screen reads take within 2.4 ms, so most of the app part is its own work in the frame, which
-  the frame log does not divide: laying out the blocks read, and handing the input method its surrounding text,
-  which an earlier run at 13 px logged in 14,032 of 15,393 frames. The cold open on a first launch: the medians of
-  its steps add up to about 59 ms, of which 21.9 ms is the first frame's app part with the launch read (the launch read of 46 blocks either
-  side takes 18.5 ms on the storage thread), but its ten launches ranged from 53.4 to 117.3 ms, so the median total of
-  74.5 ms carries a few slow launches; an earlier run at 13 px measured 57.5 ms.
+- Two budgets failed at 13 px in one run, and neither was raised. Scrolling fast: every one of the 207 frames over
+  16.7 ms was one of the 635 in which the app read and laid out a screen of blocks while waiting for storage, whose
+  app part had a median of 7.3 ms. Since the app reads ahead of the scroll without waiting and lays out at most 16
+  blocks in a frame (`docs/design/storage.md`, "Reading ahead of a scroll"), no frame of three runs went over
+  16.7 ms, none drew paper in place of blocks, and the app's part of a frame took 7.4 ms at the longest. The budget
+  for paper is 0 frames, since none of about 47,000 frames drew any; the budget for the app's part is 10 ms, a third
+  above the slowest. Handing the input method its surrounding text and caret, which happens in about 9 frames in 10
+  while scrolling, takes 0.02 ms a frame on average and 0.1 ms at most, so it costs nothing worth cutting. The cold
+  open on a first launch: three runs measured 57.2 to 57.6 ms, so the one run at 74.5 ms carried a few slow launches
+  and the budget holds.
 - What the measurements leave out is in `docs/not-yet.md`: Wayland, the Mac, a real reboot and screens beyond
   1200 × 900.
 
