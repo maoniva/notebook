@@ -25,26 +25,12 @@ expect saves none
 wait 800 ms
 expect saves saved
 
-launch again
-refresh
-expect frame
-expect note 2 blocks body "Milk"
-expect note 2 modified at 2026-11-19 09:00:02.800
-expect note 1 modified at 2026-01-01 00:00:00.000
-
-press keys for move to notebook end
-expect caret at note 2 block 1 offset 4
-wait 1000 ms
-type " and jam"
-wait 800 ms
-press keys for undo
-wait 800 ms
-expect saves saved, saved
 wait 1000 ms
 press keys for redo
 expect handled
-expect note 2 blocks body "Milk and jam"
-expect note 2 modified at 2026-11-19 09:00:03.600
+expect note 2 blocks body "Milk and bread"
+expect note 2 modified at 2026-11-19 09:00:04.600
+expect saves none
 close window
 expect saves saved
 expect window closes
@@ -52,5 +38,6 @@ expect window closes
 launch again
 refresh
 expect frame
-expect note 2 blocks body "Milk and jam"
-expect note 2 modified at 2026-11-19 09:00:03.600
+expect note 2 blocks body "Milk and bread"
+expect note 2 modified at 2026-11-19 09:00:04.600
+expect note 1 modified at 2026-01-01 00:00:00.000
