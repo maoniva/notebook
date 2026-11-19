@@ -131,7 +131,7 @@ fn a_block_that_becomes_a_list_item_is_lowered_to_keep_the_list_item_rule_with_i
 #[test]
 fn a_checkbox_list_item_given_the_kind_checkbox_keeps_whether_it_is_checked() {
     let before = blocks(&[
-        written((1, 1, 0x40), CHECKED, "done"),
+        written((1, 1, 0x40), CHECKED, "eggs"),
         written((1, 2, 0x80), Kind::Bullet, "open"),
     ]);
 
@@ -139,7 +139,7 @@ fn a_checkbox_list_item_given_the_kind_checkbox_keeps_whether_it_is_checked() {
 
     assert_eq!(
         after(&before, &planned),
-        kinds(&[(CHECKED, 0, "done"), (UNCHECKED, 0, "open")])
+        kinds(&[(CHECKED, 0, "eggs"), (UNCHECKED, 0, "open")])
     );
 }
 
