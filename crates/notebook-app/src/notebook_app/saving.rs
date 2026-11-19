@@ -64,7 +64,7 @@ impl NotebookApp {
     fn view_to_save(&self) -> Option<ViewToSave> {
         let state = self.host_state?;
         let view = self.view.as_ref()?;
-        let environment = self.storage_environment(text_layout_environment(state));
+        let environment = self.storage_environment(text_layout_environment(state, self.text_size));
         let note_heights = view
             .notes()
             .iter()

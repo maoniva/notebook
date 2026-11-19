@@ -45,6 +45,7 @@ pub enum Step {
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
     ExpectViewportOffset(u64),
+    ExpectTextSize(u16),
     ExpectBlockTops(Vec<u64>),
     ExpectListNumbers(Vec<u32>),
     ExpectFrameLike(String),
@@ -209,6 +210,11 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect viewport offset", |values| {
         Ok(Step::ExpectViewportOffset(
+            values.number("a whole number of pixels")?,
+        ))
+    }),
+    ("expect text size", |values| {
+        Ok(Step::ExpectTextSize(
             values.number("a whole number of pixels")?,
         ))
     }),

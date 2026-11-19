@@ -257,6 +257,7 @@ impl ScriptRun {
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
             Step::ExpectBlockTops(expected) => self.check_block_tops(expected),
+            Step::ExpectTextSize(expected) => self.check_text_size(*expected),
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),

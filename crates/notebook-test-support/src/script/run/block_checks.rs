@@ -108,4 +108,15 @@ impl ScriptRun {
             })
             .collect()
     }
+
+    pub(super) fn check_text_size(&self, expected: u16) -> Result<(), String> {
+        let text_size = self.host.app().text_size();
+        if text_size == expected {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected the text size {expected}, but it is {text_size}"
+            ))
+        }
+    }
 }
