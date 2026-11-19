@@ -22,7 +22,7 @@ pub use database::{Database, DatabaseError, Row, Value};
 pub use error::StoreError;
 pub use library_file::LIBRARY_FILE_VERSION;
 pub use requests::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, LayoutEnvironment,
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, FingerprintedTextLayoutEnvironment,
     NoteBlock, NoteHeight, NoteSummary, NoteToPut, NotebookToPut, Save, StorageAnswer,
     StorageRequest, ViewportAnchorToSave,
 };

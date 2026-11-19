@@ -11,7 +11,7 @@ use notebook_drawing::{
 };
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
-use notebook_store::{Direction, LaunchRequest, LayoutEnvironment, Storage};
+use notebook_store::{Direction, LaunchRequest, FingerprintedTextLayoutEnvironment, Storage};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
@@ -288,8 +288,8 @@ impl NotebookApp {
             + 1
     }
 
-    fn storage_environment(&self, environment: TextLayoutEnvironment) -> LayoutEnvironment {
-        LayoutEnvironment {
+    fn storage_environment(&self, environment: TextLayoutEnvironment) -> FingerprintedTextLayoutEnvironment {
+        FingerprintedTextLayoutEnvironment {
             text_width: u32::from(environment.text_width),
             text_size: u32::from(environment.text_size),
             layout_fingerprint: self.layout_fingerprint,
@@ -343,9 +343,10 @@ impl App for NotebookApp {
 
     fn hit_kind(&self, point: Point) -> HitKind {
         let over_a_block = self.drawn_blocks.iter().any(|placed| {
-            let offset = self.viewport_offset().unwrap_or(0);
-            let top = placed.block_top.saturating_sub(offset);
-            let bottom = (placed.block_top + u64::from(placed.height)).saturating_sub(offset);
+            let viewport_offset = self.viewport_offset().unwrap_or(0);
+            let top = placed.block_top.saturating_sub(viewport_offset);
+            let bottom =
+                (placed.block_top + u64::from(placed.height)).saturating_sub(viewport_offset);
             let y = u64::try_from(whole_at_most(point.y)).unwrap_or(0);
             (top..bottom).contains(&y)
         });

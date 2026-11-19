@@ -220,8 +220,8 @@ impl NotebookView {
         self.move_viewport_to(anchored_offset.unwrap_or(self.viewport_offset));
     }
 
-    fn move_viewport_to(&mut self, offset: u64) {
-        self.viewport_offset = offset.min(self.largest_viewport_offset());
+    fn move_viewport_to(&mut self, viewport_offset: u64) {
+        self.viewport_offset = viewport_offset.min(self.largest_viewport_offset());
         self.anchor = self.anchor_at_viewport_top();
     }
 

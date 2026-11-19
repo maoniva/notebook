@@ -1,12 +1,12 @@
 use crate::database::{Database, Value};
 use crate::error::StoreError;
-use crate::requests::LayoutEnvironment;
+use crate::requests::FingerprintedTextLayoutEnvironment;
 use crate::rows::{integer, number_value, time_value};
 use notebook_model::Time;
 
 const ENVIRONMENTS_KEPT: i64 = 4;
 
-fn environment_values(environment: &LayoutEnvironment) -> Vec<(&'static str, Value)> {
+fn environment_values(environment: &FingerprintedTextLayoutEnvironment) -> Vec<(&'static str, Value)> {
     vec![
         (":text_width", number_value(environment.text_width)),
         (":text_size", number_value(environment.text_size)),
@@ -20,7 +20,7 @@ fn environment_values(environment: &LayoutEnvironment) -> Vec<(&'static str, Val
 /// The row of `environment`, if the library file holds it.
 pub fn find_environment(
     database: &mut impl Database,
-    environment: &LayoutEnvironment,
+    environment: &FingerprintedTextLayoutEnvironment,
 ) -> Result<Option<i64>, StoreError> {
     let rows = database.run(
         "SELECT environment_row FROM layout_environments \
@@ -34,7 +34,7 @@ pub fn find_environment(
 /// four, the one used longest ago is dropped with its heights.
 pub fn use_environment(
     database: &mut impl Database,
-    environment: &LayoutEnvironment,
+    environment: &FingerprintedTextLayoutEnvironment,
     now: Time,
 ) -> Result<i64, StoreError> {
     let mut values = environment_values(environment);

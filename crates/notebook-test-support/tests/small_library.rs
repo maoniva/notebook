@@ -1,6 +1,6 @@
 use notebook_model::{Kind, Time};
 use notebook_store::{
-    LaunchRequest, LayoutEnvironment, RequestNumber, StorageAnswer, StorageRequest,
+    LaunchRequest, FingerprintedTextLayoutEnvironment, RequestNumber, StorageAnswer, StorageRequest,
 };
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::{GeneratedLibraryError, Recipe, make_generated_library};
@@ -9,7 +9,7 @@ use crate::support::new_test_folder;
 
 const fn launch_request() -> LaunchRequest {
     LaunchRequest {
-        environment: LayoutEnvironment {
+        environment: FingerprintedTextLayoutEnvironment {
             text_width: 640,
             text_size: 17,
             layout_fingerprint: *b"fonts-01",
