@@ -24,7 +24,8 @@ There are two sides and three paths between them.
    host service, a change to text input, a move of a scroller the host owns.
 3. **Queries in.** A few questions need an answer at once, because the platform asks them and waits: everything the
    platform's input system asks of the text (`App::text_input`, which hands out a `TextInputDocument`), the frame
-   itself (`App::draw_frame`) and what lies under a point (`App::hit_kind`). The host is the only one that asks.
+   itself (`App::draw_frame`), what lies under a point (`App::hit_kind`) and, once before the window opens, where to
+   open it (`App::window_place_at_open`). The host is the only one that asks.
 
 Everything runs on the host's main thread, which is the interface thread of `docs/architecture.md`. The app need not
 be `Send`. The host never calls the app from inside another call to the app, and it handles the requests it drains
@@ -130,6 +131,63 @@ gains a trackpad, a laptop's touch screen is touched.
   for frames.
 - **The host's clock is the only clock** the app sees for anything that moves on screen, so a test that advances the
   test host's clock gets the same frames on every run.
+
+## The window's place
+
+On the desktop the person resizes and moves the window, and expects it to open where they left it. The app keeps
+the place, since it is the person's own state on this device and lives in the library file beside the saved
+viewport anchor (`docs/design/storage.md`). The host knows the place and opens the window, so the place crosses
+the contract twice: the host asks for it once before the window exists, and reports it whenever it changes.
+
+```
+WindowPlace    { size: Size, position: Option<ScreenPosition>, maximised: bool }
+ScreenPosition { x: i32, y: i32 }
+
+App::window_place_at_open(&mut self) -> Option<WindowPlace>      // a query, asked once
+HostEventKind::WindowPlaced(WindowPlace)                         // an event, whenever it changes
+```
+
+| Field | What it is | Linux desktop |
+|---|---|---|
+| `size` | The size of the window's inside, in pixels, as `AppArea::size`. While the window is maximised, the size it had before, which it takes again when it is no longer maximised. | the surface size divided by the scale |
+| `position` | Where the top left corner of the window's frame is, in the platform's own screen coordinates. The app keeps it and gives it back, and never reads it, so it may be in device pixels or in points, with the origin wherever the platform puts it. `None` where a program cannot learn or choose where its window is. While maximised, the position it had before. | winit's outer position, in device pixels; `None` on Wayland |
+| `maximised` | Whether the window fills the screen's work area at the platform's request | winit's `is_maximized` |
+
+- **A query before the window, not a request after it.** The window must open at its place, never open at
+  another size and then jump, and the first frame is drawn for the size it opens at. The host therefore needs the
+  place before it makes the window, which is before `Started`, before any event, and so before the app could send
+  a request. It is the only call a host makes before `Started`. A host with no window of its own, such as iOS, never
+  asks.
+- **Without slowing the cold open.** The app reads the place from the library file, and it asked storage to open
+  the file when it was made, which the program does before it starts the host. Storage therefore opens the file and
+  reads the one row while the host connects to the window system and makes its event loop, and the answer waits
+  only for what is left of that. `livetree task speed-cold-open` measures it.
+- **`None` means the host's own choice**: the size the program gave the host and the position the platform picks.
+  The app answers `None` when nothing is saved, and the trait's default answers `None` for every other app.
+- **What the host does with the answer.** It opens the window with its inside at `size`, at `position` where the
+  platform lets a program place its window, and maximised when `maximised` says so. A position the host cannot
+  honour is left to the platform: on Wayland the size alone is restored, and maximising, which the compositor does
+  on request. A position on a screen that is no longer connected is the platform's to correct, as X11 window
+  managers do.
+- **`WindowPlaced`** is sent once after `Started`, and again whenever any field changes: a move, a resize, a
+  maximise, the end of one. A resize also changes `AppArea` and is reported in `StateChanged` first, so the app lays
+  out for the new size before it learns the place. Moving the window draws nothing, so the app requests no frame
+  for it.
+- **The app saves the latest place** with its next save, which it always makes when it goes to the background and
+  before it closes, so the place is never written on every step of a drag.
+
+### Resizing draws for the size shown
+
+While the person drags an edge of the window, every frame presented must be drawn for the size it is shown at, and
+what is on screen stays still. The host keeps it this way:
+
+- It passes each new surface size to the app in `StateChanged` as soon as the platform reports it, before it draws.
+- It asks the app for a frame only at a screen refresh, after every event of the batch has been passed in, and
+  renders that frame into the size the surface has then, so the frame's `Frame::size` and the surface agree.
+- The frame log records, for each frame presented, the size it was drawn for and the size of the surface it was
+  presented to, in device pixels, so a run can check that they never differ.
+
+The app keeps the viewport anchor still across a change of size, as it does for any change of heights.
 
 ## Frames
 
@@ -683,6 +741,7 @@ pub trait App {
     fn draw_frame(&mut self, request: FrameRequest) -> Frame;
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
     fn hit_kind(&self, point: Point) -> HitKind;
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
 }
 
@@ -727,6 +786,7 @@ pub enum HostEventKind {
     ScrollerMoved { offset: f64, motion: ScrollerMotion },
     TextCommand(TextCommand),
     ServiceReply { id: RequestId, result: ServiceResult },
+    WindowPlaced(WindowPlace),
 }
 pub enum EventOutcome { Handled, Ignored }
 
@@ -746,6 +806,9 @@ pub struct Preferences {
     pub caret_blink_interval: Option<Duration>,
     pub reduce_motion: bool,
 }
+
+pub struct WindowPlace { pub size: Size, pub position: Option<ScreenPosition>, pub maximised: bool }
+pub struct ScreenPosition { pub x: i32, pub y: i32 }
 
 pub struct FrameRequest { pub time: HostTime }
 pub struct Frame { pub size: Size, pub scale: Scale, pub display_list: DisplayList }
@@ -776,12 +839,14 @@ Two pure functions: `utf16_from_input_offset(text: &str, offset: InputOffset) ->
 `host-test` drives any `App` with no window. It plays the host's side of every rule in this note, so a script runs
 against the same promises a real host keeps:
 
-- **It is built from the app and a `HostState`**, sends `Started` at time zero, and drains requests after every call.
+- **It is built from the app and a `HostState`**, asks the app for its window place before anything else and keeps
+  the answer for the test to read, sends `Started` at time zero, and drains requests after every call.
 - **Time moves only when the test says.** Advancing the clock delivers `Wake` when a requested time is reached.
 - **Input in:** pointer events, key presses and releases (dropping a release whose press it did not send), scroll
   events, scroller moves, text commands, and the input system's side of text input: typing text as
   `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret, moving
   the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
+- **The window's place:** the test can send `WindowPlaced` with any place.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for
