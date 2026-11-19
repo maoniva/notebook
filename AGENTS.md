@@ -13,6 +13,8 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
 - `docs/not-yet.md`: before building something that looks missing.
 - `docs/design/`: the design note for a contract or for storage, which is written before its code.
 - `docs/research/`: how the old apps behaved, for a behaviour that should match.
+- `docs/machines.md`: before running anything on the Mac, anything that opens a window or needs a display, or
+  anything outside your worktree. It holds each machine's traps.
 
 ## Rules
 
@@ -66,7 +68,7 @@ Run these from the repository root. The tasks are named in `.ltconf`.
 ## The machines
 
 - Run builds, tests and other heavy commands through `livetree task`, on Linux and on the Mac, for example
-  `livetree task --heavy -- cargo test`. It queues work so the machine stays usable.
+  `livetree task --heavy -- cargo test`. It queues work so the machine stays usable. `docs/machines.md` has the rest.
 - iOS means the simulator.
 - Scratch data and generated libraries go under `/var/tmp`.
 - Use free services only.
