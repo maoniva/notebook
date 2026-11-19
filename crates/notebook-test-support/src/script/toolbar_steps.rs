@@ -23,7 +23,7 @@ pub struct ExpectedControl {
 }
 
 pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
-    ("app area covered", |values| {
+    ("covered insets", |values| {
         let mut inset = || values.number("a distance in pixels");
         let (top, right, bottom, left) = (inset()?, inset()?, inset()?, inset()?);
         Ok(Step::Toolbar(ToolbarStep::Covered(Insets::new(

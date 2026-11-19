@@ -1,0 +1,56 @@
+# With a finger the toolbar floats below the selection handles, and above the selection, past the room the
+# platform's edit menu takes, when the on-screen keyboard covers the room below. It never sits under the keyboard or
+# in the parts of the app area the platform covers: when neither side has room, it is not shown.
+#
+# The note's one block has its top at 336 and a line 26 tall. The app area is 390 wide, so the toolbar's 15
+# controls, undo and redo among them, take two rows: bold to checkbox in one, 11 * 28 + 8 = 316 wide, and outdent to
+# redo in the next, 4 * 28 + 8 = 120 wide and centred under it, 4 below. It is 36 + 4 + 36 = 76 tall.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+covered insets 47 0 34 0
+keyboard shows 400 pixels tall
+refresh
+expect no toolbar
+
+# The platform selects "Lunch" as its selection gestures do. Below, 362 + 24 + 8 = 394, it would reach past the
+# keyboard's top at 444, so it floats above: 336 - 8 - 76 - 66 = 186.
+platform selects 0 to 5
+expect handled
+refresh
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+expect toolbar at 12 186 316 by 76
+expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo disabled, redo disabled
+
+# The keyboard going down and coming back leaves the toolbar where it is, since its place still fits.
+keyboard hides
+refresh
+expect toolbar at 12 186 316 by 76
+keyboard shows 300 pixels tall
+refresh
+expect toolbar at 12 186 316 by 76
+
+# Once the covered top reaches past the toolbar's top, it moves below the selection handles. With no room for the
+# edit menu above the selection, the platform puts the menu below it, so the toolbar leaves 66 for it too:
+# 362 + 24 + 8 + 66 = 460, which fits above the keyboard's top at 544.
+covered insets 300 0 34 0
+refresh
+expect toolbar at 12 460 316 by 76
+
+# A keyboard whose top is at 344 leaves no room on either side between it and the covered top, so the toolbar is
+# not shown. It keeps the place it was given below the selection, 300, and shows again once there is room, moved
+# down only to clear the selection handles: 362 + 24 = 386.
+keyboard shows 500 pixels tall
+refresh
+expect no toolbar
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+keyboard hides
+covered insets 47 0 34 0
+refresh
+expect toolbar at 12 386 316 by 76
+refresh
