@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, NoteId};
+use notebook_model::{BlockId, NoteBlock, NoteId};
 
 use crate::database::{Database, Value};
 use crate::environments::use_environment;
@@ -7,6 +7,7 @@ use crate::library_file::in_write_transaction;
 use crate::requests::{NoteToPut, NotebookToPut, Save, ViewportAnchorToSave};
 use crate::rows::{block_values, id_value, number_value, time_value};
 use crate::text_size::save_text_size;
+use crate::window_place::save_window_place;
 
 /// Writes `save` in one transaction, which rolls back whole when any step fails.
 pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), StoreError> {
@@ -19,6 +20,9 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         }
         for &block in &save.blocks_to_remove {
             remove_block(database, block)?;
+        }
+        for note_block in &save.blocks {
+            free_block_place(database, note_block)?;
         }
         for note_block in &save.blocks {
             database.run(PUT_BLOCK, &block_values(note_block.note, &note_block.block))?;
@@ -41,9 +45,15 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         if let Some(text_size) = save.text_size {
             save_text_size(database, text_size)?;
         }
+        if let Some(place) = &save.window_place {
+            save_window_place(database, place)?;
+        }
         Ok(())
     })
 }
+
+const FREE_BLOCK_PLACE: &str = "DELETE FROM blocks WHERE id = :id \
+     AND (order_key <> :order_key OR note_row IS NOT (SELECT note_row FROM notes WHERE id = :note_id))";
 
 const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans) \
      VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :checkbox_checked, :indent, :text, \
@@ -76,6 +86,24 @@ fn put_note(database: &mut impl Database, note: &NoteToPut) -> Result<(), StoreE
             (":notebook_id", id_value(note.notebook.id())),
             (":created", time_value(note.created)),
             (":modified", time_value(note.modified)),
+        ],
+    )?;
+    Ok(())
+}
+
+fn free_block_place(
+    database: &mut impl Database,
+    note_block: &NoteBlock,
+) -> Result<(), StoreError> {
+    database.run(
+        FREE_BLOCK_PLACE,
+        &[
+            (":id", id_value(note_block.block.id().id())),
+            (":note_id", id_value(note_block.note.id())),
+            (
+                ":order_key",
+                Value::Bytes(note_block.block.order_key().as_bytes().to_vec()),
+            ),
         ],
     )?;
     Ok(())

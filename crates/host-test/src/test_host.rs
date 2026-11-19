@@ -6,7 +6,7 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
     RequestId, ScrollEvent, ScrollerMotion, Scrolling, ServiceResult, TextCommand,
-    TextInputRequest,
+    TextInputRequest, WindowPlace,
 };
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
@@ -39,6 +39,7 @@ pub struct TestHost<A: App> {
     unanswered_request_ids: Vec<RequestId>,
     window: WindowState,
     scroller: ScrollerPlace,
+    window_place_at_open: Option<WindowPlace>,
 }
 
 /// Where the scroller of a host that owns one is, as the platform's scroller holds it.
@@ -54,8 +55,10 @@ pub struct ScrollerPlace {
 }
 
 impl<A: App> TestHost<A> {
-    /// Starts `app` with `state`, at time zero.
-    pub fn new(app: A, state: HostState) -> Self {
+    /// Asks `app` where to open its window, as a desktop host does before it makes the window, and starts it with
+    /// `state`, at time zero.
+    pub fn new(mut app: A, state: HostState) -> Self {
+        let window_place_at_open = app.window_place_at_open();
         let mut host = Self {
             app,
             time: HostTime(Duration::ZERO),
@@ -72,6 +75,7 @@ impl<A: App> TestHost<A> {
             unanswered_request_ids: Vec::new(),
             window: WindowState::Open,
             scroller: ScrollerPlace::default(),
+            window_place_at_open,
         };
         host.deliver(HostEventKind::Started(state));
         host
@@ -122,6 +126,16 @@ impl<A: App> TestHost<A> {
     pub fn set_state(&mut self, state: HostState) -> EventOutcome {
         self.state = state;
         self.deliver(HostEventKind::StateChanged(state))
+    }
+
+    /// What the app answered when asked where to open its window.
+    pub const fn window_place_at_open(&self) -> Option<WindowPlace> {
+        self.window_place_at_open
+    }
+
+    /// Sends the window's place, as a desktop host does after starting the app and whenever the window moves.
+    pub fn place_window(&mut self, place: WindowPlace) -> EventOutcome {
+        self.deliver(HostEventKind::WindowPlaced(place))
     }
 
     /// Sends a change in the app's lifecycle.

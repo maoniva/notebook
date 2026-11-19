@@ -1,0 +1,21 @@
+# Mod+Alt+Up moves the block the caret is in one place up in its note, before the block before it. The block keeps
+# its id, and the caret stays on its text.
+
+note
+  body "Milk"
+  body "Bread"
+  body "Eggs"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 3 offset 4
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484"
+press keys for move blocks up
+expect handled
+expect note 1 blocks body "Milk", body "Eggs", body "Bread"
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a801-7a81-928a-f8fe9ad61584"
+expect caret at note 1 block 2 offset 4
+refresh
+expect frame

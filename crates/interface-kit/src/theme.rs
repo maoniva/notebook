@@ -20,6 +20,10 @@ pub struct Theme {
     pub row_edge_width: u16,
     /// How thick the ring around a focused control is, in pixels.
     pub focus_ring_width: u16,
+    /// How long a control takes to fade in, in milliseconds.
+    pub fade_in_millis: u16,
+    /// How long a control takes to fade out, in milliseconds.
+    pub fade_out_millis: u16,
     /// The type of a control's label.
     pub label: ParagraphStyle,
     /// A row's edge.
@@ -71,6 +75,26 @@ impl Theme {
         ..SIZES
     };
 
+    /// This theme with every colour mixed toward `backdrop`, keeping `opacity` 255ths of its own, from 0 for the
+    /// backdrop alone to 255 for the colour alone: how a control looks part way through a fade over that backdrop.
+    /// Its sizes stay.
+    #[must_use]
+    pub fn faded_toward(&self, backdrop: Colour, opacity: u8) -> Self {
+        let mix = |colour: Colour| mixed(backdrop, colour, opacity);
+        Self {
+            row_edge: mix(self.row_edge),
+            row_fill: mix(self.row_fill),
+            hovered_fill: mix(self.hovered_fill),
+            on_fill: mix(self.on_fill),
+            held_fill: mix(self.held_fill),
+            focus_ring: mix(self.focus_ring),
+            ink: mix(self.ink),
+            disabled_ink: mix(self.disabled_ink),
+            label_highlight: mix(self.label_highlight),
+            ..*self
+        }
+    }
+
     pub(crate) const fn label_colours(&self, enabled: bool) -> TextColours {
         TextColours {
             ink: if enabled { self.ink } else { self.disabled_ink },
@@ -88,6 +112,8 @@ const SIZES: Theme = Theme {
     control_corner_radius: 13,
     row_edge_width: 1,
     focus_ring_width: 2,
+    fade_in_millis: 150,
+    fade_out_millis: 200,
     label: ParagraphStyle {
         font_size: 14,
         line_height: 18,
@@ -104,3 +130,17 @@ const SIZES: Theme = Theme {
     disabled_ink: Colour::BLACK,
     label_highlight: Colour::WHITE,
 };
+
+fn mixed(backdrop: Colour, colour: Colour, opacity: u8) -> Colour {
+    let channel = |under: u8, over: u8| {
+        let kept = u32::from(opacity);
+        let value = (u32::from(under) * (255 - kept) + u32::from(over) * kept + 127) / 255;
+        u8::try_from(value).unwrap_or(u8::MAX)
+    };
+    Colour {
+        red: channel(backdrop.red, colour.red),
+        green: channel(backdrop.green, colour.green),
+        blue: channel(backdrop.blue, colour.blue),
+        alpha: channel(backdrop.alpha, colour.alpha),
+    }
+}

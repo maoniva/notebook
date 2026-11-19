@@ -78,6 +78,18 @@ impl FrameLog {
         ));
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn frame_sizes(&self, drawn_for: (u32, u32), presented: (u32, u32), window: (u32, u32)) {
+        let size = |(width, height): (u32, u32)| format!("{width}x{height}");
+        self.write_line(&format!(
+            "frame {} sizes: drawn_for={} presented={} window={}",
+            self.presented_frames,
+            size(drawn_for),
+            size(presented),
+            size(window)
+        ));
+    }
+
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub fn happening(&self, happening: &str, details: &str) {
         self.write_line(&format!(

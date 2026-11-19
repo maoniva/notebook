@@ -5,7 +5,7 @@ use notebook_editing::Patch;
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
-    NotebookToPut, Save, StorageAnswer, StoreError, ViewportAnchorToSave,
+    NotebookToPut, Save, SavedWindowPlace, StorageAnswer, StoreError, ViewportAnchorToSave,
 };
 
 use crate::open_library::OpenNotebook;
@@ -101,6 +101,7 @@ struct SentSave {
     environment: Option<FingerprintedTextLayoutEnvironment>,
     note_heights: Vec<NoteHeight>,
     viewport_anchor: Option<ViewportAnchorToSave>,
+    window_place: Option<SavedWindowPlace>,
     text_size: Option<u32>,
     sent_at: Time,
 }
@@ -115,6 +116,8 @@ pub struct Saving {
     heights_environment: Option<FingerprintedTextLayoutEnvironment>,
     saved_heights: HashMap<NoteId, u32>,
     saved_anchor: Option<ViewportAnchorToSave>,
+    window_place: Option<SavedWindowPlace>,
+    saved_window_place: Option<SavedWindowPlace>,
     saved_text_size: Option<u32>,
     unsaved_text_size: Option<(u32, Time)>,
 }
@@ -139,6 +142,18 @@ impl Saving {
                 height_above_in_note: anchor.height_above_in_note,
             })
         });
+    }
+
+    pub const fn take_in_window_place(&mut self, place: Option<SavedWindowPlace>) {
+        self.saved_window_place = place;
+    }
+
+    pub const fn saved_window_place(&self) -> Option<SavedWindowPlace> {
+        self.saved_window_place
+    }
+
+    pub const fn place_window(&mut self, place: SavedWindowPlace) {
+        self.window_place = Some(place);
     }
 
     pub fn note_new_notebook(&mut self, notebook: NotebookToPut) {
@@ -227,10 +242,12 @@ impl Saving {
             .and_then(|view| view.viewport_anchor)
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
         let text_size = self.text_size_to_send();
+        let window_place = self.window_place_to_send();
         if changes.is_empty()
             && note_heights.is_empty()
             && viewport_anchor.is_none()
             && text_size.is_none()
+            && window_place.is_none()
         {
             return None;
         }
@@ -259,6 +276,7 @@ impl Saving {
             }),
             note_heights: note_heights.clone(),
             viewport_anchor,
+            window_place,
             text_size,
         };
         self.sent = Some(SentSave {
@@ -266,6 +284,7 @@ impl Saving {
             environment,
             note_heights,
             viewport_anchor,
+            window_place,
             text_size,
             sent_at: now,
         });
@@ -293,6 +312,11 @@ impl Saving {
             .filter(|text_size| self.saved_text_size != Some(*text_size))
     }
 
+    fn window_place_to_send(&self) -> Option<SavedWindowPlace> {
+        self.window_place
+            .filter(|place| self.saved_window_place != Some(*place))
+    }
+
     pub fn take_in_answer(&mut self, answer: &Result<StorageAnswer, StoreError>) {
         let Some(sent) = self.sent.take() else {
             return;
@@ -318,6 +342,9 @@ impl Saving {
         }
         if sent.viewport_anchor.is_some() {
             self.saved_anchor = sent.viewport_anchor;
+        }
+        if sent.window_place.is_some() {
+            self.saved_window_place = sent.window_place;
         }
         if sent.text_size.is_some() {
             self.saved_text_size = sent.text_size;

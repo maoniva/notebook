@@ -1,6 +1,7 @@
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, TextInputDocument,
+    WindowPlace,
 };
 use notebook_app::{DrawnPlaces, NotebookApp};
 
@@ -51,5 +52,9 @@ impl App for DriftLog {
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.app.drain_requests(requests);
+    }
+
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+        self.app.window_place_at_open()
     }
 }

@@ -91,6 +91,7 @@ pub struct NotebookView {
     notes: Vec<NoteEntry>,
     margins: NoteViewMargins,
     viewport_height: u32,
+    room_below_last_note: u32,
     run: LaidOutRun,
     held_margins: Vec<HeldMargins>,
     placed_without_paper: Placed,
@@ -110,6 +111,7 @@ impl NotebookView {
             notes,
             margins,
             viewport_height,
+            room_below_last_note: 0,
             run: LaidOutRun::default(),
             held_margins: Vec::new(),
             placed_without_paper: Placed::default(),
@@ -216,6 +218,21 @@ impl NotebookView {
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
+    /// Keeps `room` pixels at the end of the notebook view, below the last note, for a control there. The room is
+    /// the end of the last note view's bottom margin when that margin is at least as tall as the room; otherwise
+    /// the notebook view goes on below the last note view by as much as the room needs. The viewport anchor keeps
+    /// its block where it was on screen.
+    pub fn set_room_below_last_note(&mut self, room: u32) {
+        self.room_below_last_note = room;
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
+    }
+
+    /// The room kept at the end of the notebook view, below the last note, in whole pixels.
+    #[must_use]
+    pub const fn room_below_last_note(&self) -> u32 {
+        self.room_below_last_note
+    }
+
     /// Moves the viewport so that the anchor's block sits where the anchor says, as far as the notebook view's ends
     /// allow. Any blank paper above the first note goes.
     pub fn set_viewport_anchor(&mut self, anchor: ViewportAnchor) {
@@ -284,8 +301,8 @@ impl NotebookView {
         self.anchor
     }
 
-    /// The height of the whole notebook view: every note view and note separator, and any blank paper above the
-    /// first note.
+    /// The height of the whole notebook view: every note view and note separator, any blank paper above the first
+    /// note, and any room the notebook view goes on by below the last note view.
     #[must_use]
     pub const fn notebook_height(&self) -> u64 {
         self.placed.notebook_height
@@ -362,6 +379,7 @@ impl NotebookView {
             held: &self.held_margins,
             margins: self.margins,
             viewport_height: self.viewport_height,
+            room_below_last_note: self.room_below_last_note,
         }
     }
 

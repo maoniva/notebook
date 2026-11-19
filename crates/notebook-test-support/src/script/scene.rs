@@ -6,7 +6,7 @@ use notebook_model::Time;
 use crate::recipe::Recipe;
 use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
-use crate::script::steps::app_area_size;
+use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
 use crate::script::{Failure, written_library::WrittenBlock, written_library::WrittenNote};
 

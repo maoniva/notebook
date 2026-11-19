@@ -105,6 +105,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
 | `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would, for a script that wants an anchor it did not scroll to |
+| `window placed <w> by <h>`, `window placed <w> by <h> at <x> <y>` | The host reports the window's place: a `WindowPlaced` with its inside `w` by `h` pixels and its frame's top left corner at `x`, `y` of the screen, or with no position, as on Wayland. The app area takes the size first, as a resize does. With `maximised` after it, the place is one the window returns to and the app area is left as it is. |
 | `app goes to background`, `app comes to foreground` | The app leaves the screen or comes back: a `Lifecycle(Background)` or `Lifecycle(Foreground)` |
 | `close window` | The person asks to close the window: a `Lifecycle(CloseRequested)`. The test host closes it once the app asks to close, and `launch again` opens it again. |
 | `storage refuses saves`, `storage accepts saves` | From now on, storage answers every save as failed without writing it, or writes them again. Every other request is answered as before. |
@@ -143,6 +144,10 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect note <n> created at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n` was created, as the app holds it, in the same form |
 | `expect notebook named "<name>"` | The name of the open notebook, as the app holds it |
 | `expect viewport anchor at note <n> block <n>, <d> pixels below the viewport top` | The viewport anchor now: its block, and how far its top sits below the top of the viewport, negative when above it |
+| `expect control for <action> at <x> <y>, <w> by <h>` | The last frame drew the control that names the action, such as `new note`, with its top left corner at that point of the app area and that size; `expect no control for <action>` when it drew none |
+| `expect notebook height <n>` | The notebook height now, in whole pixels |
+| `expect window opens <w> by <h>`, `... at <x> <y>`, `... maximised` | What the app answered when the host last asked where to open the window, at launch or `launch again`, written as in `window placed`; `expect window opens where the host chooses` when it answered none |
+| `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
 ## On the script driver
@@ -166,6 +171,9 @@ Every step means what it means on the test host, with these differences:
   `close window` the platform's request to close it; the window stays open for a `launch again`. The storage steps
   and `expect saves` are the runner's own, between the app and the storage thread, and mean the same there.
 - `app area` asks the platform for a window of that size.
+- `window placed` asks the platform to move the window and to give its inside that size, or to maximise it, and
+  gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
+  leaves the window where it is, since it is the same window.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest.

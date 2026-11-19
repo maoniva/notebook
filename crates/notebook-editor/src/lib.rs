@@ -9,8 +9,8 @@
 //! and line breaks, [`typing_formats`] gives the formats typed text takes, and [`deletion`] the edit that deleting
 //! by a character or a word makes, joining blocks at their ends. [`format_toggled`] is the edit a format action
 //! makes over a selection, [`formats_throughout`] the formats a selection has throughout, [`kind_edit`] the edit a
-//! kind action makes on the blocks the selection touches, and [`indent_edit`] the edit indent and outdent make on
-//! them.
+//! kind action makes on the blocks the selection touches, [`indent_edit`] the edit indent and outdent make on them,
+//! and [`move_edit`] the edit moving them up or down makes.
 //!
 //! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
@@ -41,7 +41,7 @@ pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, Dra
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use key_chords::{ChordKey, KeyChord};
-pub use kinds::{indent_edit, kind_edit};
+pub use kinds::{indent_edit, kind_edit, move_edit};
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 
 pub use viewport_scrolling::{
