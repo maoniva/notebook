@@ -23,7 +23,8 @@ when written; check it still holds before relying on it, and fix this file when 
 - The one real display is the owner's and is asleep, and `livetree` will not wake it, so a display lease
   (`--requires-display`, or `requiresDisplay` in `.ltconf`) is never granted and waits without end. A program run
   under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
-  `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place` and `speed` tasks do this already.
+  `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place`, `clipboard`, `end-to-end` and `speed`
+  tasks do this already.
 - Each worktree has its own `target` folder of several GB, so the first build in a new worktree is slow.
 - `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
   worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
