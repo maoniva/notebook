@@ -540,8 +540,10 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 
 ## What the iOS experiment could change
 
-Ticket #10 is running on the Mac and has no verdict. This note does not wait for it. Its verdict could change these
-parts, and a change to any of them is a change to this note first:
+Ticket #10's verdict is in (`docs/research/ios-host-in-rust.md`): the iOS host can be written in Rust, with no
+Swift layer. The experiment ported the prototype's host as it was, linked to the prototype's own core, so it tested
+the host's language and none of the parts below. They stay open until the iOS host is built to this contract
+(ticket #20), and a change to any of them is a change to this note first:
 
 - **Telling UIKit about the app's own changes.** The prototype bracketed each of its own changes with
   `textWillChange:` and `textDidChange:` around the call. Here the host learns of a change only after it, from
