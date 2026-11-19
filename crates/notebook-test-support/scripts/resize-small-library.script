@@ -1,5 +1,5 @@
 # A wider app area lays the blocks out again and keeps the block at the top of the viewport where it was on screen,
-# 84 pixels below the top.
+# 30 pixels below the top.
 
 library small
 host linux desktop
@@ -9,12 +9,12 @@ launched at 2026-09-21 14:13:20
 refresh
 scroll 4 lines up
 refresh
-expect viewport offset 3891
-expect block tops 3975 4061 4147 4207
+expect viewport offset 4449
+expect block tops 4251 4479 4513 4703 4763
 
 app area 720 by 360
 expect handled
 refresh
 expect frame
-expect viewport offset 3085
-expect block tops 3169 3255 3315 3349 3435
+expect viewport offset 3535
+expect block tops 3531 3565 3703 3763

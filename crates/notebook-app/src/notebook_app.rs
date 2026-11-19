@@ -462,7 +462,10 @@ fn text_layout_environment(state: HostState) -> TextLayoutEnvironment {
 }
 
 fn body_line_height() -> u16 {
-    Typography::at_text_size(TEXT_SIZE).body.paragraph.line_height
+    Typography::at_text_size(TEXT_SIZE)
+        .body
+        .paragraph
+        .line_height
 }
 
 fn laid_out_reach(view: &NotebookView) -> (u64, u64) {

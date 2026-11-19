@@ -25,7 +25,7 @@ fn failure_of(name: &str, text: &str) -> String {
 
 #[test]
 fn a_script_whose_expectations_hold_passes() {
-    let text = format!("{SCENE}refresh\nexpect viewport offset 4203\n");
+    let text = format!("{SCENE}refresh\nexpect viewport offset 4761\n");
 
     assert_eq!(run_script(&script_path("passing"), &text), Ok(()));
 }
@@ -36,7 +36,7 @@ fn a_wrong_expectation_names_the_file_the_line_and_what_differed() {
 
     assert_eq!(
         failure_of("wrong-offset", &text),
-        "7: expected the viewport offset 4180, but it is 4203"
+        "7: expected the viewport offset 4180, but it is 4761"
     );
 }
 
@@ -46,7 +46,7 @@ fn wrong_block_tops_are_shown_beside_the_drawn_ones() {
 
     assert_eq!(
         failure_of("wrong-block-tops", &text),
-        "6: expected the block tops 4147 4207, but the last frame drew 4147 4207 4319 4379 4413"
+        "6: expected the block tops 4147 4207, but the last frame drew 4703 4763"
     );
 }
 
@@ -141,7 +141,7 @@ expect block tops 504
 scroll 20 lines up
 refresh
 expect viewport offset 0
-expect block tops 116 150 184
+expect block tops 106 164 198
 ";
 
     assert_eq!(run_script(&script_path("written-library"), text), Ok(()));

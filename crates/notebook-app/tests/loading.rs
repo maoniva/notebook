@@ -7,7 +7,7 @@ fn launch_loads_only_the_blocks_near_the_viewport() {
 
     assert_eq!(
         places(host.app().loaded_blocks()),
-        (22..=37).collect::<Vec<_>>()
+        (24..=35).collect::<Vec<_>>()
     );
 }
 
@@ -16,16 +16,19 @@ fn scrolling_up_loads_the_blocks_above_and_lets_go_of_those_far_below() {
     let mut host = open_small_library(WINDOW);
     host.refresh();
 
-    for _ in 0..20 {
+    for _ in 0..40 {
         host.send_scroll(wheel(-3.0));
         host.refresh();
     }
 
-    assert_eq!(glyph_run_tops(host.force_frame()), [64.0, 98.0, 184.0]);
+    assert_eq!(
+        glyph_run_tops(host.force_frame()),
+        [76.0, 164.0, 250.0, 310.0]
+    );
     host.send_scroll(wheel(-1.0));
     assert_eq!(host.refresh(), None);
     assert_eq!(
         places(host.app().loaded_blocks()),
-        (0..=16).collect::<Vec<_>>()
+        (0..=3).collect::<Vec<_>>()
     );
 }

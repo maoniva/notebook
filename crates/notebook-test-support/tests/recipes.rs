@@ -90,7 +90,7 @@ fn the_large_recipe_holds_every_kind_indent_and_format() {
 fn the_small_recipe_holds_every_kind_and_format_in_four_notes() {
     let content = Recipe::SMALL.content();
 
-    assert_eq!(block_counts(&content), [10, 11, 10, 11]);
+    assert_eq!(block_counts(&content), [9, 7, 8, 12]);
     assert_eq!(
         kind_names(&content).into_iter().collect::<Vec<_>>(),
         EVERY_KIND

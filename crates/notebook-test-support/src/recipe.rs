@@ -29,10 +29,11 @@ pub struct Recipe {
 }
 
 impl Recipe {
-    /// A small library for tests: a few short notes that hold every kind, indents and formats.
+    /// A small library for tests: a few short notes that hold every kind, indents and formats, all of them in its
+    /// newest note.
     pub const SMALL: Self = Self {
         name: "small",
-        seed: 15,
+        seed: 14_498,
         notebook_name: "Small generated notebook",
         note_count: 4,
         fewest_blocks: 6,

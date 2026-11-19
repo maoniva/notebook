@@ -7,12 +7,12 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 4203
-expect block tops 4147 4207 4319 4379 4413
+expect viewport offset 4761
+expect block tops 4703 4763
 
 scroll 2 lines up
 expect handled
 refresh
-expect viewport offset 4047
-expect block tops 3975 4061 4147 4207 4319 4379
+expect viewport offset 4605
+expect block tops 4513 4703 4763
 expect scroller moves none
