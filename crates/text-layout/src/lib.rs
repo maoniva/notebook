@@ -1,9 +1,11 @@
-//! Lays out a paragraph's text into lines, says where the caret sits, which text offset a point hits and which
-//! word lies under it, and fingerprints the fonts and rules a layout depends on.
+//! Lays out a paragraph's text into lines, says where the caret sits, which text offset a point hits, which word
+//! lies under it and where lines, characters and words begin and end, and fingerprints the fonts and rules a layout
+//! depends on.
 
 mod caret;
 mod fingerprint;
 mod fonts;
+mod moving;
 mod paragraph;
 mod selection;
 mod style;

@@ -1,31 +1,18 @@
-use notebook_model::TextPosition;
+use notebook_model::{Selection, TextPosition};
 
 use super::ScriptRun;
 use crate::script::steps::{BlockName, PositionName};
 
 impl ScriptRun {
-    pub(super) fn check_caret(&self, block: BlockName, offset: usize) -> Result<(), String> {
-        let expected = format!("the caret at {block} offset {offset}");
-        let expected_block = self.names.block(block)?;
+    pub(super) fn check_caret(&self, position: PositionName) -> Result<(), String> {
+        let expected = format!("the caret at {position}");
         let Some(selection) = self.host.app().selection() else {
             return Err(format!("expected {expected}, but there is no selection"));
         };
-        let Some(caret) = selection.caret_position() else {
-            return Err(format!(
-                "expected {expected}, but the selection is not a caret"
-            ));
-        };
-        if caret.block == expected_block && caret.offset.get() == offset {
+        if self.is_at(selection.head, position)? && selection.is_caret() {
             return Ok(());
         }
-        let found = self.names.name_of(caret.block).map_or_else(
-            || "a block the library does not name".to_owned(),
-            |name| name.to_string(),
-        );
-        Err(format!(
-            "expected {expected}, but it is at {found} offset {}",
-            caret.offset.get()
-        ))
+        Err(format!("expected {expected}, but {}", self.said(selection)))
     }
 
     pub(super) fn check_selection(
@@ -37,28 +24,10 @@ impl ScriptRun {
         let Some(selection) = self.host.app().selection() else {
             return Err(format!("expected {expected}, but there is no selection"));
         };
-        let expected_ends = (
-            (self.names.block(anchor.block)?, anchor.offset),
-            (self.names.block(head.block)?, head.offset),
-        );
-        let found_ends = (
-            (selection.anchor.block, selection.anchor.offset.get()),
-            (selection.head.block, selection.head.offset.get()),
-        );
-        if found_ends == expected_ends {
+        if self.is_at(selection.anchor, anchor)? && self.is_at(selection.head, head)? {
             return Ok(());
         }
-        let said = |position: TextPosition| {
-            self.names.name_of(position.block).map_or_else(
-                || "a block the library does not name".to_owned(),
-                |name| format!("{name} offset {}", position.offset.get()),
-            )
-        };
-        Err(format!(
-            "expected {expected}, but it is from {} to {}",
-            said(selection.anchor),
-            said(selection.head)
-        ))
+        Err(format!("expected {expected}, but {}", self.said(selection)))
     }
 
     pub(super) fn check_blocks_loaded(
@@ -81,5 +50,29 @@ impl ScriptRun {
                 "expected every block from {first} to {last} loaded, but {name} is not"
             ))
         })
+    }
+
+    fn is_at(&self, position: TextPosition, named: PositionName) -> Result<bool, String> {
+        let block = self.names.block(named.block)?;
+        Ok(position.block == block && position.offset.get() == named.offset)
+    }
+
+    fn said(&self, selection: Selection) -> String {
+        let named = |position: TextPosition| {
+            let block = self.names.name_of(position.block).map_or_else(
+                || "a block the library does not name".to_owned(),
+                |name| name.to_string(),
+            );
+            format!("{block} offset {}", position.offset.get())
+        };
+        if selection.is_caret() {
+            format!("it is a caret at {}", named(selection.head))
+        } else {
+            format!(
+                "it is a selection from {} to {}",
+                named(selection.anchor),
+                named(selection.head)
+            )
+        }
     }
 }

@@ -34,6 +34,7 @@ geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-test = { path = "../host-test" }
 notebook-app = { path = "../notebook-app" }
+notebook-editor = { path = "../notebook-editor" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }

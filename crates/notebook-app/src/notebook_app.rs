@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use geometry::{Point, Rect, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, TextInputDocument,
+    HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
 };
 use notebook_drawing::{
     BlockLayout, NoteContents, draw_caret, draw_paper, draw_viewport, estimated_note_height,
@@ -24,6 +24,7 @@ use crate::settings::{
 use crate::wakes::Wakes;
 
 mod caret;
+mod keys;
 mod pointer;
 mod scroller;
 mod selecting;
@@ -41,9 +42,11 @@ use selecting::PointerSelecting;
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
-/// the mouse moves it, dragging selects, a double or triple click selects a word or a block, and Shift with a press
-/// extends the selection; dragging past the viewport scrolls toward the pointer. It draws the caret unless the host
-/// does, blinking while the window has the keyboard's focus, and the selection unless the host does.
+/// the mouse moves it, and so do the keys and text commands that name the actions that move the caret or extend the
+/// selection, after which the viewport moves as little as it must to show the selection head. Dragging selects, a
+/// double or triple click selects a word or a block, Shift with a press extends the selection, and dragging past the
+/// viewport scrolls toward the pointer. It draws the caret unless the host does, blinking while the window has the
+/// keyboard's focus, and the selection unless the host does.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -61,7 +64,8 @@ pub struct NotebookApp {
     selection: Option<Selection>,
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
-    revealing: bool,
+    caret_goal: Option<f32>,
+    scroller_move_reason: Option<ScrollReason>,
     caret_blink: CaretBlink,
     drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
@@ -93,7 +97,8 @@ impl NotebookApp {
             selection: None,
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
-            revealing: false,
+            caret_goal: None,
+            scroller_move_reason: None,
             caret_blink: CaretBlink::new(None),
             drawn_caret: None,
             pointer_shape: None,
@@ -391,6 +396,10 @@ impl App for NotebookApp {
             HostEventKind::Wake => return self.wake(event.time),
             HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),
             HostEventKind::Pointer(pointer) => return self.handle_pointer(pointer, event.time),
+            HostEventKind::Key(ref key) => return self.handle_key(key, event.time),
+            HostEventKind::TextCommand(command) => {
+                return self.handle_text_command(command, event.time);
+            }
             HostEventKind::ScrollerMoved { offset, .. } if self.owns_scroller() => {
                 self.follow_scroller(offset);
             }

@@ -28,7 +28,7 @@ fn loaded_at_each_frame(text: &str) -> Vec<Vec<BlockId>> {
             loaded_at_each_frame: Rc::clone(&loaded),
             finish_failure: None,
         });
-        Ok(host)
+        Ok(Some(host))
     });
     assert_eq!(result.map_err(|failure| failure.to_string()), Ok(()));
     loaded.take()

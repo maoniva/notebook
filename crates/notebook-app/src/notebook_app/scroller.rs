@@ -37,21 +37,17 @@ impl NotebookApp {
         let Some(view) = self.view.as_ref().filter(|_| self.owns_scroller()) else {
             return;
         };
+        let move_reason = self
+            .scroller_move_reason
+            .take()
+            .unwrap_or(ScrollReason::KeepAnchor);
         let (place, reason) = self.scroller.map_or_else(
             || {
                 let offset = whole_pixels_as_f64(view.viewport_offset());
                 (KnownScroller::of_view(view, offset), ScrollReason::Jump)
             },
-            |known| {
-                let reason = if self.revealing {
-                    ScrollReason::Reveal
-                } else {
-                    ScrollReason::KeepAnchor
-                };
-                (known.moved_with(view), reason)
-            },
+            |known| (known.moved_with(view), move_reason),
         );
-        self.revealing = false;
         if self.scroller.replace(place) == Some(place) {
             return;
         }

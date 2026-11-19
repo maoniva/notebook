@@ -1,0 +1,44 @@
+# The line start and end keys move the caret to the start and end of the line it sits on, as laid out: a line that
+# wraps ends before the space it breaks at, and the next line starts after it.
+#
+# The app area is 800 pixels wide, so the text is 640 wide. The body block wraps after "corner, and something",
+# whose space at offset 75 is the last character of its first line. The note is 118 pixels tall, so the body
+# block's top is at 263.
+
+note
+  large heading "Groceries"
+  body "Eggs, milk and a loaf of bread from the market on the corner, and something sweet for after dinner on Sunday."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 109
+expect block tops 205 263
+
+press keys for move to line start
+expect handled
+expect caret at note 1 block 2 offset 76
+press keys for move to line start
+expect caret at note 1 block 2 offset 76
+press keys for move to line end
+expect caret at note 1 block 2 offset 109
+
+press keys for move left
+press keys for move to line end
+expect caret at note 1 block 2 offset 109
+
+click at 200 275
+press keys for move to line end
+expect caret at note 1 block 2 offset 75
+press keys for move to line start
+expect caret at note 1 block 2 offset 0
+refresh
+expect caret drawn at 79 263
+
+press keys for move left
+expect caret at note 1 block 1 offset 9
+press keys for move to line start
+expect caret at note 1 block 1 offset 0
+refresh
+expect frame

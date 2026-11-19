@@ -6,6 +6,8 @@ use host_contract::{
     EventOutcome, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
 };
 
+use notebook_editor::{ActionRow, action_named};
+
 use crate::script::words::{Values, Word, match_phrase};
 
 /// One line of a script after its scene: input to the app, or an expectation of what it did.
@@ -28,6 +30,7 @@ pub enum Step {
     Pointer(PointerStep, Point),
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),
+    PressKeysFor(&'static ActionRow),
     ExpectFrame,
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
@@ -37,7 +40,7 @@ pub enum Step {
     ExpectFrameLike(String),
     ExpectScrollerMoves(Vec<ScrollerMove>),
     ExpectNoDrift,
-    ExpectCaret(BlockName, usize),
+    ExpectCaret(PositionName),
     ExpectBlocksLoaded(BlockName, BlockName),
     ExpectSelection {
         anchor: PositionName,
@@ -151,6 +154,7 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("window gains focus", |_| Ok(Step::WindowFocus(true))),
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
     ("launch again", read_launch_again),
+    ("press keys for", read_press_keys_for),
     ("expect frame", |_| Ok(Step::ExpectFrame)),
     ("expect no frame", |_| Ok(Step::ExpectNoFrame)),
     ("expect handled", |_| {
@@ -173,7 +177,9 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect scroller moves", read_scroller_moves),
     ("expect no drift", |_| Ok(Step::ExpectNoDrift)),
-    ("expect caret at", read_expect_caret),
+    ("expect caret at", |values| {
+        Ok(Step::ExpectCaret(position_name(values)?))
+    }),
     ("expect selection from", read_expect_selection),
     ("expect blocks loaded from", |values| {
         let first = block_name(values)?;
@@ -256,13 +262,6 @@ fn block_name(values: &mut Values) -> Result<BlockName, String> {
     Ok(BlockName { note, block })
 }
 
-fn read_expect_caret(values: &mut Values) -> Result<Step, String> {
-    let block = block_name(values)?;
-    values.exactly("offset")?;
-    let offset = values.number("a text offset in bytes")?;
-    Ok(Step::ExpectCaret(block, offset))
-}
-
 fn position_name(values: &mut Values) -> Result<PositionName, String> {
     let block = block_name(values)?;
     values.exactly("offset")?;
@@ -275,6 +274,18 @@ fn read_expect_selection(values: &mut Values) -> Result<Step, String> {
     values.exactly("to")?;
     let head = position_name(values)?;
     Ok(Step::ExpectSelection { anchor, head })
+}
+
+fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {
+    let name = values
+        .rest()
+        .iter()
+        .map(|word| word.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    action_named(&name)
+        .map(Step::PressKeysFor)
+        .ok_or_else(|| format!("expected the name of an action, but found \"{name}\""))
 }
 
 fn read_launch_again(values: &mut Values) -> Result<Step, String> {

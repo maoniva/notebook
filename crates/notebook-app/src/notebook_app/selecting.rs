@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use geometry::{Point, pixels_from_whole};
-use host_contract::{EventOutcome, HostRequest, HostTime, ModifierKey, Modifiers};
+use host_contract::{EventOutcome, HostRequest, HostTime, ModifierKey, Modifiers, ScrollReason};
 use notebook_editor::{DragScrolling, SelectingBy};
 use notebook_model::{Selection, TextPosition};
 
@@ -60,6 +60,7 @@ impl NotebookApp {
             ),
         };
         self.selection = Some(selection);
+        self.caret_goal = None;
         self.pointer_selecting = Some(PointerSelecting {
             first_unit,
             by,
@@ -95,7 +96,7 @@ impl NotebookApp {
         let distance_past = distance_past_viewport(selecting.pointer.y, view.viewport_height());
         selecting.scrolling.follow(view, distance_past, time);
         if view.viewport_offset() != viewport_offset_before {
-            self.revealing = true;
+            self.scroller_move_reason = Some(ScrollReason::Reveal);
         }
     }
 

@@ -1,0 +1,54 @@
+# Left and right move the caret one character, over a letter with an accent as one character, from one block to
+# the next and back, and stay put at the notebook's ends. The caret starts at the end of the newest note.
+
+note
+  body "Café"
+  body "au lait"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 7
+
+press keys for move left
+expect handled
+expect caret at note 1 block 2 offset 6
+refresh
+expect frame
+
+press keys for move right
+expect caret at note 1 block 2 offset 7
+press keys for move right
+expect caret at note 1 block 2 offset 7
+
+# The start of the second block, then the end of the first.
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+expect caret at note 1 block 2 offset 0
+press keys for move left
+expect caret at note 1 block 1 offset 5
+
+# "é" is two bytes, and one character.
+press keys for move left
+expect caret at note 1 block 1 offset 3
+press keys for move right
+expect caret at note 1 block 1 offset 5
+press keys for move right
+expect caret at note 1 block 2 offset 0
+
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+expect caret at note 1 block 1 offset 0
+press keys for move left
+expect caret at note 1 block 1 offset 0
+refresh
+expect caret drawn at 79 225

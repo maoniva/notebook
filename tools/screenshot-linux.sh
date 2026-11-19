@@ -1,9 +1,11 @@
 #!/bin/sh
-# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves four
+# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves five
 # screenshots: the first screen, the screen after ten clicks of the wheel, the screen after a click on the text,
-# which puts the caret where it was clicked, and the screen after a drag across the text, which selects it. It also
-# counts the frames presented at launch, while nothing happens, after the wheel, after the click and after the drag.
-# Run it through `livetree task screenshot`.
+# which puts the caret where it was clicked, the screen after the arrow keys move the caret, and the screen after a
+# drag across the text, which selects it. With no window manager the window has no keyboard focus, so it is given
+# the focus before the keys, which starts the caret blinking. It also counts the frames presented at launch, while
+# nothing happens, after the wheel, after the click, after the keys and after the drag. Run it through
+# `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
 set -eu
@@ -14,6 +16,7 @@ large_library=/var/tmp/notebook-rust/generated-libraries/large.sqlite
 screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"
+arrow_keys="Right Right Right Right Right Down Down Down"
 drag_start="300 250"
 drag_end="900 650"
 
@@ -88,10 +91,20 @@ sleep 0.2
 frames_after_click=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel))
 screenshot after-click.png
 
+DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" windowfocus --sync
+sleep 0.2
+frames_on_focus=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click))
+DISPLAY="$display" xdotool key --delay 50 $arrow_keys
+sleep 0.2
+frames_after_keys=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click -
+    frames_on_focus))
+screenshot after-keys.png
+
 sleep 0.6
 DISPLAY="$display" xdotool mousemove $drag_start mousedown 1 mousemove $drag_end mouseup 1
 sleep 0.2
-frames_after_drag=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click))
+frames_after_drag=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click -
+    frames_on_focus - frames_after_keys))
 screenshot after-drag.png
 
 kill "$app_pid"
@@ -102,10 +115,12 @@ echo "Frames presented at launch: $frames_at_launch"
 echo "Frames presented in 2 s with nothing happening: $frames_while_idle"
 echo "Frames presented after $wheel_clicks clicks of the wheel: $frames_after_wheel"
 echo "Frames presented in 0.2 s after a click at $click_place: $frames_after_click"
-echo "Frames presented in 0.2 s after a drag from $drag_start to $drag_end: $frames_after_drag"
+echo "Frames presented in 0.2 s after the keys $arrow_keys: $frames_after_keys"
+echo "Frames presented in 0.8 s around a drag from $drag_start to $drag_end, with the caret blinking before it: \
+$frames_after_drag"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
 echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png $output_folder/after-click.png" \
-    "$output_folder/after-drag.png"
+    "$output_folder/after-keys.png $output_folder/after-drag.png"
 echo "Frame log: $output_folder/frames.log"
 if [ "$frames_while_idle" -ne 0 ]; then
     echo "The program presented frames while nothing happened" >&2
@@ -119,7 +134,11 @@ if [ "$frames_after_click" -eq 0 ] || cmp -s "$output_folder/after-wheel.png" "$
     echo "The click did not move the caret" >&2
     exit 1
 fi
-if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-click.png" "$output_folder/after-drag.png"; then
+if [ "$frames_after_keys" -eq 0 ] || cmp -s "$output_folder/after-click.png" "$output_folder/after-keys.png"; then
+    echo "The arrow keys did not move the caret" >&2
+    exit 1
+fi
+if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-keys.png" "$output_folder/after-drag.png"; then
     echo "The drag did not select" >&2
     exit 1
 fi

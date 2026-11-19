@@ -1,0 +1,285 @@
+use std::fmt;
+
+use host_contract::{
+    Key, KeyConventions, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, TextCommand,
+    TextDirection, TextUnit,
+};
+
+/// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
+/// all name actions from [`ACTIONS`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Action {
+    /// Moves the caret, making the selection a caret wherever it was.
+    Move(CaretMovement),
+    /// Moves the selection head, keeping the selection anchor where it is.
+    Extend(CaretMovement),
+}
+
+/// Where a move of the caret or of the selection head goes, in left to right text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CaretMovement {
+    /// One character towards the start.
+    Left,
+    /// One character towards the end.
+    Right,
+    /// To the start of the word before.
+    WordLeft,
+    /// To the end of the word after.
+    WordRight,
+    /// One line up, keeping the caret goal.
+    Up,
+    /// One line down, keeping the caret goal.
+    Down,
+    /// To the start of the line as laid out.
+    LineStart,
+    /// To the end of the line as laid out.
+    LineEnd,
+}
+
+/// A key held with modifier keys that names an action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct KeyChord {
+    /// The key pressed.
+    pub key: NamedKey,
+    /// Exactly the modifier keys held with it.
+    pub modifiers: Modifiers,
+}
+
+impl KeyChord {
+    const fn plain(key: NamedKey) -> Self {
+        Self {
+            key,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    const fn with(self, modifier: ModifierKey) -> Self {
+        Self {
+            key: self.key,
+            modifiers: self.modifiers.with(modifier),
+        }
+    }
+
+    /// The key event a person makes by pressing the chord.
+    #[must_use]
+    pub const fn pressed(self) -> KeyEvent {
+        KeyEvent {
+            key: Key::Named(self.key),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: self.modifiers,
+            text: None,
+        }
+    }
+}
+
+impl fmt::Display for KeyChord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (modifier, word) in MODIFIER_WORDS {
+            if self.modifiers.contains(modifier) {
+                write!(f, "{word}+")?;
+            }
+        }
+        write!(f, "{:?}", self.key)
+    }
+}
+
+const MODIFIER_WORDS: [(ModifierKey, &str); 4] = [
+    (ModifierKey::Shift, "Shift"),
+    (ModifierKey::Control, "Control"),
+    (ModifierKey::Alt, "Alt"),
+    (ModifierKey::Command, "Command"),
+];
+
+/// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ActionRow {
+    /// The action.
+    pub action: Action,
+    /// Its name, in plain words, which scripts use.
+    pub name: &'static str,
+    /// The keys that name it under [`KeyConventions::ControlKey`].
+    pub control_key: &'static [KeyChord],
+    /// The keys that name it under [`KeyConventions::CommandKey`].
+    pub command_key: &'static [KeyChord],
+}
+
+impl ActionRow {
+    /// The keys that name the action under `conventions`.
+    #[must_use]
+    pub const fn keys(&self, conventions: KeyConventions) -> &'static [KeyChord] {
+        match conventions {
+            KeyConventions::ControlKey => self.control_key,
+            KeyConventions::CommandKey => self.command_key,
+        }
+    }
+}
+
+const fn row(
+    action: Action,
+    name: &'static str,
+    control_key: &'static [KeyChord],
+    command_key: &'static [KeyChord],
+) -> ActionRow {
+    ActionRow {
+        action,
+        name,
+        control_key,
+        command_key,
+    }
+}
+
+const LEFT: KeyChord = KeyChord::plain(NamedKey::ArrowLeft);
+const RIGHT: KeyChord = KeyChord::plain(NamedKey::ArrowRight);
+const UP: KeyChord = KeyChord::plain(NamedKey::ArrowUp);
+const DOWN: KeyChord = KeyChord::plain(NamedKey::ArrowDown);
+const HOME: KeyChord = KeyChord::plain(NamedKey::Home);
+const END: KeyChord = KeyChord::plain(NamedKey::End);
+
+const fn shift(chord: KeyChord) -> KeyChord {
+    chord.with(ModifierKey::Shift)
+}
+
+const fn control(chord: KeyChord) -> KeyChord {
+    chord.with(ModifierKey::Control)
+}
+
+const fn alt(chord: KeyChord) -> KeyChord {
+    chord.with(ModifierKey::Alt)
+}
+
+const fn command(chord: KeyChord) -> KeyChord {
+    chord.with(ModifierKey::Command)
+}
+
+use Action::{Extend, Move};
+use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
+
+/// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
+pub const ACTIONS: &[ActionRow] = &[
+    row(Move(Left), "move left", &[LEFT], &[LEFT]),
+    row(Move(Right), "move right", &[RIGHT], &[RIGHT]),
+    row(
+        Move(WordLeft),
+        "move word left",
+        &[control(LEFT)],
+        &[alt(LEFT)],
+    ),
+    row(
+        Move(WordRight),
+        "move word right",
+        &[control(RIGHT)],
+        &[alt(RIGHT)],
+    ),
+    row(Move(Up), "move up", &[UP], &[UP]),
+    row(Move(Down), "move down", &[DOWN], &[DOWN]),
+    row(
+        Move(LineStart),
+        "move to line start",
+        &[HOME],
+        &[command(LEFT)],
+    ),
+    row(Move(LineEnd), "move to line end", &[END], &[command(RIGHT)]),
+    row(
+        Extend(Left),
+        "extend selection left",
+        &[shift(LEFT)],
+        &[shift(LEFT)],
+    ),
+    row(
+        Extend(Right),
+        "extend selection right",
+        &[shift(RIGHT)],
+        &[shift(RIGHT)],
+    ),
+    row(
+        Extend(WordLeft),
+        "extend selection word left",
+        &[shift(control(LEFT))],
+        &[shift(alt(LEFT))],
+    ),
+    row(
+        Extend(WordRight),
+        "extend selection word right",
+        &[shift(control(RIGHT))],
+        &[shift(alt(RIGHT))],
+    ),
+    row(
+        Extend(Up),
+        "extend selection up",
+        &[shift(UP)],
+        &[shift(UP)],
+    ),
+    row(
+        Extend(Down),
+        "extend selection down",
+        &[shift(DOWN)],
+        &[shift(DOWN)],
+    ),
+    row(
+        Extend(LineStart),
+        "extend selection to line start",
+        &[shift(HOME)],
+        &[shift(command(LEFT))],
+    ),
+    row(
+        Extend(LineEnd),
+        "extend selection to line end",
+        &[shift(END)],
+        &[shift(command(RIGHT))],
+    ),
+];
+
+/// The row of the action named `name`, or `None` when the table has none by that name.
+#[must_use]
+pub fn action_named(name: &str) -> Option<&'static ActionRow> {
+    ACTIONS.iter().find(|row| row.name == name)
+}
+
+/// The action a pressed key names under `conventions`: the one whose chord is its key with exactly its modifiers
+/// held. A released key names none.
+#[must_use]
+pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Action> {
+    let Key::Named(named) = key.key else {
+        return None;
+    };
+    if key.state != KeyState::Pressed {
+        return None;
+    }
+    let chord = KeyChord {
+        key: named,
+        modifiers: key.modifiers,
+    };
+    ACTIONS
+        .iter()
+        .find(|row| row.keys(conventions).contains(&chord))
+        .map(|row| row.action)
+}
+
+/// The action a command from the platform's input system names: a move by a character, a word or a line, where
+/// a line backward is up and forward is down. Other commands name none yet.
+#[must_use]
+pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
+    let TextCommand::Move {
+        direction,
+        unit,
+        extend,
+    } = command
+    else {
+        return None;
+    };
+    let movement = match (unit, direction) {
+        (TextUnit::Character, TextDirection::Backward) => Left,
+        (TextUnit::Character, TextDirection::Forward) => Right,
+        (TextUnit::Word, TextDirection::Backward) => WordLeft,
+        (TextUnit::Word, TextDirection::Forward) => WordRight,
+        (TextUnit::Line, TextDirection::Backward) => Up,
+        (TextUnit::Line, TextDirection::Forward) => Down,
+        _ => return None,
+    };
+    Some(if extend {
+        Extend(movement)
+    } else {
+        Move(movement)
+    })
+}

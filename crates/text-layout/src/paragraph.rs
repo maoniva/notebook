@@ -58,6 +58,7 @@ pub struct ParagraphLayout {
     decorations: Vec<Decoration>,
     pub(crate) caret_stops: Vec<Vec<CaretStop>>,
     pub(crate) word_boundaries: Vec<usize>,
+    pub(crate) words: Vec<Range<usize>>,
 }
 
 type FontDataByBlob = HashMap<(u64, u32), FontData>;
@@ -76,6 +77,7 @@ impl ParagraphLayout {
             decorations: Vec::new(),
             caret_stops: Vec::new(),
             word_boundaries: Vec::new(),
+            words: Vec::new(),
         };
         for (line, index) in layout.lines().zip(0..) {
             let top = index * line_height;

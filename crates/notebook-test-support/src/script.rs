@@ -24,10 +24,12 @@ use crate::script::words::split_into_words;
 
 pub use crate::script::script_host::ScriptHost;
 
-/// Opens the host a script runs against, given the app, the state the script's scene names and the scene's host in
-/// the script's words, such as `linux desktop`, or says why it cannot.
+/// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
+///
+/// It is given the app, the state one of the script's hosts reports and that host in the script's words, such as
+/// `linux desktop`, and says why when it cannot open the host.
 pub type OpenScriptHost<'a> =
-    dyn FnMut(NotebookApp, HostState, &str) -> Result<Box<dyn ScriptHost>, String> + 'a;
+    dyn FnMut(NotebookApp, HostState, &str) -> Result<Option<Box<dyn ScriptHost>>, String> + 'a;
 
 /// A script that did not pass: its file, the line that failed, and what differed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,7 +62,7 @@ struct Failure {
 ///
 /// Returns the failure of the first line that is not met, or of the file if it cannot be read.
 pub fn run_script_file(path: &Path) -> Result<(), ScriptFailure> {
-    run_script_file_on(path, &mut |app, state, _| Ok(test_host(app, state)))
+    run_script_file_on(path, &mut |app, state, _| Ok(Some(test_host(app, state))))
 }
 
 /// Runs the script in the file at `path` on the host `open_host` opens.
@@ -89,7 +91,9 @@ pub fn run_script_file_on(
 ///
 /// Returns the failure of the first line that is not met.
 pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
-    run_script_on(path, text, &mut |app, state, _| Ok(test_host(app, state)))
+    run_script_on(path, text, &mut |app, state, _| {
+        Ok(Some(test_host(app, state)))
+    })
 }
 
 /// Runs the script `text` on the host `open_host` opens, as if it were the file at `path`, as [`run_script`] does
@@ -180,31 +184,44 @@ enum StepOrStart {
 }
 
 fn take_steps(
-    steps: Vec<(usize, StepOrStart)>,
+    mut steps: Vec<(usize, StepOrStart)>,
     stored_images: &Path,
     open_host: &mut OpenScriptHost<'_>,
 ) -> Result<(), Failure> {
-    let mut run = None;
-    let mut last_line = 0;
-    for (line, step) in steps {
-        last_line = line;
-        match step {
-            StepOrStart::Start(scene_lines) => {
-                let scene = scene_lines.complete(line)?;
-                run = Some(ScriptRun::start(&scene, line, stored_images, open_host)?);
-            }
-            StepOrStart::Step(step, text) => {
-                let run = run
-                    .as_mut()
-                    .expect("the scene starts the run before the first step");
-                caught(|| run.take(line, &text, &step))
-                    .map_err(|message| Failure { line, message })?;
-            }
-        }
+    let (line, StepOrStart::Start(scene_lines)) = steps.remove(0) else {
+        unreachable!("the scene comes before the first step");
+    };
+    let scene = scene_lines.complete(line)?;
+    let several_hosts = scene.hosts.len() > 1;
+    for host in &scene.hosts {
+        let Some(run) = ScriptRun::start(&scene, *host, stored_images, open_host)? else {
+            continue;
+        };
+        take_every_step(run, line, &steps).map_err(|failure| Failure {
+            line: failure.line,
+            message: if several_hosts {
+                format!("on {}: {}", host.words(), failure.message)
+            } else {
+                failure.message
+            },
+        })?;
     }
-    let run = run
-        .as_mut()
-        .expect("a script with steps starts its run at the first");
+    Ok(())
+}
+
+fn take_every_step(
+    mut run: ScriptRun,
+    first_line: usize,
+    steps: &[(usize, StepOrStart)],
+) -> Result<(), Failure> {
+    let mut last_line = first_line;
+    for (line, step) in steps {
+        let (line, StepOrStart::Step(step, text)) = (*line, step) else {
+            unreachable!("only the first entry starts the run");
+        };
+        last_line = line;
+        caught(|| run.take(line, text, step)).map_err(|message| Failure { line, message })?;
+    }
     caught(|| run.finish()).map_err(|message| Failure {
         line: last_line,
         message: format!("after the last step, {message}"),
