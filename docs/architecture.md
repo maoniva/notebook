@@ -73,7 +73,7 @@ The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and n
 A crate depends only on crates in a lower layer.
 
 ```
-6  apps/desktop        apps/ios             tools
+6  notebook-desktop    notebook-ios         xtask
 5  notebook-app
 4  notebook-toolbar
 3  notebook-editor     notebook-drawing     interface-kit
@@ -88,8 +88,9 @@ used only by tests and tools:
    notebook-test-support
 ```
 
-This picture is the design. Once Phase 0 has created `layers.toml`, that file is the authority, a check enforces
-it, and this picture is corrected to match in the same change.
+`layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
+and `notebook-ios` are the programs in `apps/`, and `xtask` holds the checks. The file also lists the kit crates and
+which crates may see each heavy library.
 
 ### Rules a check enforces
 
@@ -109,8 +110,8 @@ it, and this picture is corrected to match in the same change.
    every warning treated as an error.
 10. Comments are only `///` docs on public items and `// SAFETY:` notes on `unsafe` blocks.
 
-An exception to any rule is one line in a single file, naming the rule, the place and the reason. Nothing is
-switched off at the spot in the code.
+An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
+switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
 
 ## How a change flows
 
