@@ -58,6 +58,12 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("delete word forward", &["Control+Delete"]),
             ("undo", &["Control+Z"]),
             ("redo", &["Shift+Control+Z", "Control+Y"]),
+            (
+                "larger text size",
+                &["Control+=", "Shift+Control++", "Control++"]
+            ),
+            ("smaller text size", &["Control+-", "Shift+Control+_"]),
+            ("default text size", &["Control+0"]),
         ])
     );
 }
@@ -105,6 +111,12 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
             ("delete word forward", &["Alt+Delete"]),
             ("undo", &["Command+Z"]),
             ("redo", &["Shift+Command+Z"]),
+            (
+                "larger text size",
+                &["Command+=", "Shift+Command++", "Command++"]
+            ),
+            ("smaller text size", &["Command+-", "Shift+Command+_"]),
+            ("default text size", &["Command+0"]),
         ])
     );
 }

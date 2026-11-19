@@ -27,6 +27,20 @@ pub enum Action {
     Undo,
     /// Makes the latest undo step undone again, with the selection after it.
     Redo,
+    /// Steps the text size, keeping the caret's block where it is on screen when the caret is in view, and the
+    /// viewport anchor otherwise.
+    ChangeTextSize(TextSizeChange),
+}
+
+/// Which way a change of the text size steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextSizeChange {
+    /// To the next larger size.
+    Larger,
+    /// To the next smaller size.
+    Smaller,
+    /// To the size the app starts at.
+    Default,
 }
 
 /// The start or the end of the notebook.
@@ -64,7 +78,8 @@ pub enum CaretMovement {
 pub enum ChordKey {
     /// A key with a name.
     Named(NamedKey),
-    /// A letter key, as a small letter. It matches whatever case the platform reports.
+    /// A key that types one character, such as a letter or `=`, as a small letter when it is a letter. It matches
+    /// whatever case the platform reports.
     Letter(char),
 }
 
@@ -204,8 +219,15 @@ const fn command(chord: KeyChord) -> KeyChord {
 const A: KeyChord = KeyChord::letter('a');
 const Y: KeyChord = KeyChord::letter('y');
 const Z: KeyChord = KeyChord::letter('z');
+const EQUALS: KeyChord = KeyChord::letter('=');
+const PLUS: KeyChord = KeyChord::letter('+');
+const MINUS: KeyChord = KeyChord::letter('-');
+const UNDERSCORE: KeyChord = KeyChord::letter('_');
+const ZERO_FOR_TEXT_SIZE: KeyChord = KeyChord::letter('0');
 
-use Action::{Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SplitBlock, Undo};
+use Action::{
+    ChangeTextSize, Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SplitBlock, Undo,
+};
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
@@ -315,6 +337,24 @@ pub const ACTIONS: &[ActionRow] = &[
         "redo",
         &[shift(control(Z)), control(Y)],
         &[shift(command(Z))],
+    ),
+    row(
+        ChangeTextSize(TextSizeChange::Larger),
+        "larger text size",
+        &[control(EQUALS), shift(control(PLUS)), control(PLUS)],
+        &[command(EQUALS), shift(command(PLUS)), command(PLUS)],
+    ),
+    row(
+        ChangeTextSize(TextSizeChange::Smaller),
+        "smaller text size",
+        &[control(MINUS), shift(control(UNDERSCORE))],
+        &[command(MINUS), shift(command(UNDERSCORE))],
+    ),
+    row(
+        ChangeTextSize(TextSizeChange::Default),
+        "default text size",
+        &[control(ZERO_FOR_TEXT_SIZE)],
+        &[command(ZERO_FOR_TEXT_SIZE)],
     ),
 ];
 
