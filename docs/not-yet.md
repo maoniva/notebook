@@ -26,6 +26,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
 | Anything measured on a real iPhone. iOS means the simulator. | none |
+| The programs. `apps/desktop` and `apps/ios` hold an empty `main` until a host and `notebook-app` exist. | `apps/` |
 
 ## Storage
 
@@ -52,6 +53,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | A check for duplicated code | `xtask` |
+| Failing a test run that runs no tests. The workspace has none yet, so the `test` task passes `--no-tests=warn`; the first ticket that adds a test removes it. | `.ltconf` |
+| The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
 
 ## Later phases
 
