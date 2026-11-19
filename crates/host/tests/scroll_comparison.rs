@@ -111,7 +111,7 @@ fn the_same_scroll_shows_no_difference() {
     let native = trace(&[
         REFRESHES,
         DRAG_TOWARDS_THE_END,
-        "scroller-moved 1.500 to 70.00\ncommitted 3.000 at 70.00 knob 0.7000\n",
+        "scroller-moved 1.500 to 70.00\ncommitted 3.000 at 70.00 knob 0.7000 took 0.500\n",
     ]);
 
     let comparison = compare(&native, &native);
@@ -146,7 +146,7 @@ committed 19.667 at 0.00 knob 0.0000 took 0.500
 fn a_wheel_scroll_starts_at_the_end_and_clicks_towards_the_start() {
     let wheel = named_scroll("wheel").expect("the wheel is a named scroll");
 
-    assert_eq!(wheel.len(), 302);
+    assert_eq!(wheel.len(), 301);
     assert_eq!(wheel[0], ScrollInputStep::JumpToEnd);
     assert_eq!(wheel[181], ScrollInputStep::WheelClick { lines: 1 });
     assert_eq!(named_scroll("a-spin"), None);
