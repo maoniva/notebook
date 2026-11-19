@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 mod block_lines;
 mod drawn_frames;
+mod haptic_steps;
 mod input_method_steps;
 mod launch_time;
 mod library_names;

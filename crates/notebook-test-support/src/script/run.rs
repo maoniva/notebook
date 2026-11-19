@@ -54,6 +54,7 @@ pub struct ScriptRun {
     launched_at: Time,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
+    haptics: crate::script::haptic_steps::ScriptHaptics,
 }
 
 impl ScriptRun {
@@ -101,6 +102,7 @@ impl ScriptRun {
             launched_at: scene.launched_at,
             pointer_shape: None,
             storage,
+            haptics: Default::default(),
         };
         run.take_requests();
         Ok(Some(run))
@@ -150,6 +152,7 @@ impl ScriptRun {
                 self.pointer_shape = Some(*shape);
             }
         }
+        self.haptics.take_requests(&requests);
         self.requests.extend(requests);
     }
 
@@ -168,6 +171,7 @@ impl ScriptRun {
             }
             Step::Wait(duration) => {
                 self.host.advance_time(duration);
+                self.haptics.wait(duration);
                 return Some(Ok(()));
             }
             Step::Scroll(delta) => self.scroll(delta, ScrollPhase::Wheel),
@@ -286,6 +290,7 @@ impl ScriptRun {
             Step::ExpectNoteCount(count) => self.check_note_count(*count),
             Step::ExpectControl(row, rect) => self.check_control(row, *rect),
             Step::ExpectNotebookHeight(expected) => self.check_notebook_height(*expected),
+            Step::ExpectHaptics(expected) => self.haptics.check(expected, self.host.state()),
             Step::ExpectSaveAnswers(_)
             | Step::ExpectWindowCloses(_)
             | Step::ExpectNoteModified { .. }

@@ -10,6 +10,7 @@ use host_contract::{
 use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
+use crate::script::haptic_steps::{HAPTIC_STEPS, PlayedHaptic};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
@@ -103,6 +104,7 @@ pub enum Step {
     ExpectNotebookName(String),
     ExpectControl(&'static ActionRow, Option<Rect>),
     ExpectNotebookHeight(u64),
+    ExpectHaptics(Vec<PlayedHaptic>),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -322,7 +324,8 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let (read, rest) = match_phrase(STEPS, words)
         .or_else(|| match_phrase(SAVING_STEPS, words))
         .or_else(|| match_phrase(CONTROL_STEPS, words))
-        .or_else(|| match_phrase(WINDOW_STEPS, words))?;
+        .or_else(|| match_phrase(WINDOW_STEPS, words))
+        .or_else(|| match_phrase(HAPTIC_STEPS, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
