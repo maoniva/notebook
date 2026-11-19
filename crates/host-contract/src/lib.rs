@@ -19,9 +19,9 @@ pub use input::{
     PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand,
 };
 pub use request::{
-    AppData, Capitalize, ClipboardContent, HostRequest, InputChanges, InputContentType,
-    PointerShape, RequestId, ReturnKey, ScrollReason, ServiceFailure, ServiceRequest,
-    ServiceResult, TextInputRequest,
+    Capitalize, ClipboardContent, ClipboardRepresentation, HostRequest, InputChanges,
+    InputContentType, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, ScrollReason,
+    ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
 };
 pub use state::{
     AppArea, Appearance, HostAbilities, HostState, KeyConventions, PointerKind, Preferences,

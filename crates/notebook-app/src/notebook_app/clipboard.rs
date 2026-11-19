@@ -1,10 +1,10 @@
 use host_contract::{
-    AppData, ClipboardContent, EventOutcome, HostRequest, HostTime, RequestId, ServiceRequest,
-    ServiceResult,
+    ClipboardContent, ClipboardRepresentation, EventOutcome, HostRequest, HostTime,
+    PLAIN_TEXT_FORMAT, RequestId, ServiceRequest, ServiceResult,
 };
 use notebook_editing::{
     Edit, FRAGMENT_FORMAT, FragmentPut, StepJoining, fragment_bytes, fragment_from_bytes,
-    fragment_plain_text, lift_fragment, selection_in_order,
+    fragment_from_plain_text, fragment_plain_text, lift_fragment, selection_in_order,
 };
 use notebook_model::{Formats, Fragment};
 
@@ -32,11 +32,13 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         let content = ClipboardContent {
-            plain_text: Some(fragment_plain_text(&fragment)),
-            app_data: Some(AppData {
-                format: FRAGMENT_FORMAT.to_owned(),
-                bytes: fragment_bytes(&fragment),
-            }),
+            representations: vec![
+                ClipboardRepresentation {
+                    format: FRAGMENT_FORMAT.to_owned(),
+                    bytes: fragment_bytes(&fragment),
+                },
+                ClipboardRepresentation::plain_text(&fragment_plain_text(&fragment)),
+            ],
         };
         let id = self.clipboard.new_id();
         self.requests.push(HostRequest::Service {
@@ -73,7 +75,9 @@ impl NotebookApp {
         self.clipboard.paste = Some(id);
         self.requests.push(HostRequest::Service {
             id,
-            service: ServiceRequest::ReadClipboard,
+            service: ServiceRequest::ReadClipboard {
+                formats: vec![FRAGMENT_FORMAT.to_owned(), PLAIN_TEXT_FORMAT.to_owned()],
+            },
         });
         EventOutcome::Handled
     }
@@ -91,11 +95,7 @@ impl NotebookApp {
         let ServiceResult::ClipboardRead(content) = result else {
             return EventOutcome::Handled;
         };
-        let Some(fragment) = content
-            .app_data
-            .filter(|app_data| app_data.format == FRAGMENT_FORMAT)
-            .and_then(|app_data| fragment_from_bytes(&app_data.bytes).ok())
-        else {
+        let Some(fragment) = pasted_fragment(&content) else {
             return EventOutcome::Handled;
         };
         self.bring_view_up_to_date();
@@ -127,4 +127,11 @@ impl NotebookApp {
         });
         self.apply_edit_joining(&edit, StepJoining::Alone)
     }
+}
+
+fn pasted_fragment(content: &ClipboardContent) -> Option<Fragment> {
+    content
+        .representation(FRAGMENT_FORMAT)
+        .and_then(|bytes| fragment_from_bytes(bytes).ok())
+        .or_else(|| content.plain_text().and_then(fragment_from_plain_text))
 }

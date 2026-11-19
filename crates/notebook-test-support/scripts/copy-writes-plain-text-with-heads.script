@@ -1,0 +1,48 @@
+# Copy writes plain text beside the app's own format, for other apps: one line for each block, a tab for each indent,
+# and the heads "- ", "1. ", "[ ] " and "[x] " for bullet, numbered and checkbox list items. Headings and body text
+# have no head, and formats do not cross.
+
+note
+  large heading "Plans"
+  bullet "Bread"
+  bullet indent 1 "Whole wheat"
+  numbered "Call Sam"
+  numbered indent 1 "About Friday"
+  numbered "Book a table"
+  checkbox unchecked "Eggs"
+  checkbox checked "Milk" bold 0 to 4
+  small heading "Later"
+  body "Done."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for select all
+press keys for copy
+clipboard answers
+expect clipboard plain text "Plans\n- Bread\n\t- Whole wheat\n1. Call Sam\n\t1. About Friday\n1. Book a table\n[ ] Eggs\n[x] Milk\nLater\nDone."
+
+# Part of one block copies as its text alone, with no head. A selection across blocks heads every block it touches,
+# the first included.
+press keys for move to notebook start
+press keys for move down
+press keys for move down
+press keys for move down
+press keys for move word right
+press keys for extend selection word right
+expect selection from note 1 block 4 offset 4 to note 1 block 4 offset 8
+press keys for copy
+clipboard answers
+expect clipboard plain text " Sam"
+
+press keys for move to notebook start
+press keys for move down
+press keys for move right
+press keys for move right
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 2 offset 2 to note 1 block 3 offset 11
+press keys for copy
+clipboard answers
+expect clipboard plain text "- ead\n\t- Whole wheat"
