@@ -16,6 +16,7 @@ expect handled
 refresh
 expect frame
 expect caret at note 240 block 32 offset 90
+expect caret drawn at 435 622
 expect viewport offset 2706311
 expect blocks loaded from note 240 block 21 to note 240 block 32 and no others
 refresh
