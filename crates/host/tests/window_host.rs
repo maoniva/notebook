@@ -327,6 +327,38 @@ fn a_host_keeping_requests_gives_each_request_the_app_made_once_in_order() {
 }
 
 #[test]
+fn a_host_keeping_requests_leaves_its_host_services_for_the_caller_to_answer() {
+    let mut host = WindowHost::keeping_requests(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::Service {
+                id: RequestId(7),
+                service: ServiceRequest::ReadClipboard,
+            }],
+            _ => Vec::new(),
+        }),
+        SMALL_SURFACE,
+        AT_START,
+    );
+
+    host.end_turn(HostTime(Duration::from_millis(3)));
+    let answered_by_the_turn = host.app().events.len();
+    host.answer_service(
+        RequestId(7),
+        ServiceResult::Failed(ServiceFailure::Refused),
+        HostTime(Duration::from_millis(5)),
+    );
+
+    assert_eq!(answered_by_the_turn, 1);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::ServiceReply {
+            id: RequestId(7),
+            result: ServiceResult::Failed(ServiceFailure::Refused),
+        }]
+    );
+}
+
+#[test]
 fn a_host_not_keeping_requests_gives_none() {
     let mut host = WindowHost::new(asking_a_frame_at_start(), SMALL_SURFACE, AT_START);
 

@@ -34,10 +34,11 @@ driver program, which runs one script.
 | Launching again | The host drops the app and starts a new one in the same window, at the clock's time, as a program quit and launched again would. winit allows one event loop in a process, so the window stays. |
 | A new app area | The host asks the platform for a surface of the new size, and tells the app of it as it would the platform's report |
 | Requests | Every request the app made, kept in order for the driver to read, beside the host acting on each as usual |
+| Host services | Left to the driver: the host answers none of the app's service requests itself, and passes on the reply the driver gives, as the platform's service would, so a script decides when and how the clipboard answers |
 | The frame log | The host writes its frame log to a file the driver names, and the driver writes each step it takes into the same file, so the log reads as steps and the frames each one caused |
 
 While a window is driven, the host passes on none of the platform's own input, resizes, focus, occlusion,
-appearance or redraws: the script owns them all, so a stray event cannot change what a script sees. The host
+appearance, redraws or services: the script owns them all, so a stray event cannot change what a script sees. The host
 notes each one it drops in the frame log, a request to close the window among them.
 
 Nothing in the app or the host contract changes for a driven window, and the code that turns the platform's units
@@ -65,7 +66,7 @@ The steps of a script mean one thing on every host. The script runner in `notebo
 a **script host**, a trait with the few things a step needs: the app to read, the state the host reports, a
 refresh and a forced frame, the clock, scrolling input at the middle of the app area, a move of the host's
 scroller, a new app area, the mouse moved, pressed or released at a point, a key pressed or released, the window's focus, a new app in place of
-the old, the requests the app made and an image of the last frame. The test host is one script
+the old, the requests the app made, the answer to a service request and an image of the last frame. The test host is one script
 host, built in `notebook-test-support`. The driven window is the other, built in the driver program,
 `notebook-script-driver` in `apps/script-driver`, so that `notebook-test-support` never reaches the host's
 windowing libraries and `notebook-desktop` never reaches the runner.

@@ -26,6 +26,7 @@ use crate::wakes::Wakes;
 
 mod around_viewport;
 mod caret;
+mod clipboard;
 mod editing;
 mod far_places;
 mod formatting;
@@ -45,6 +46,7 @@ mod undoing;
 mod view;
 mod window_place;
 
+use clipboard::ClipboardRequests;
 use formatting::HeldTypingFormat;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
@@ -81,6 +83,11 @@ use toolbar::ShownToolbar;
 /// lasts while typing moves the caret and ends when anything else moves it. While the selection holds characters,
 /// the toolbar floats over the notebook view, and releasing a press on one of its controls runs that control's action
 /// as its key does.
+///
+/// Copy and cut write the selection to the clipboard as a fragment in the app's own format, with its plain text
+/// beside it, and cut deletes the selection as an undo step of its own. Paste asks the host to read the clipboard,
+/// and once the reply comes puts the fragment it holds in place of the selection then, in the note at the caret, as
+/// one undo step whatever its size.
 ///
 /// The new note action adds a note with one empty body block at the end of the notebook, or goes to the newest note
 /// when it is blank, and jumps the viewport so that the note's view starts at the top of the viewport. A library that
@@ -140,6 +147,7 @@ pub struct NotebookApp {
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
+    clipboard: ClipboardRequests,
     service_ids: ServiceIds,
     requests: Vec<HostRequest>,
 }
@@ -192,6 +200,7 @@ impl NotebookApp {
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
+            clipboard: ClipboardRequests::default(),
             service_ids: ServiceIds::default(),
             requests: Vec::new(),
         }
@@ -369,6 +378,9 @@ impl App for NotebookApp {
             HostEventKind::Key(ref key) => return self.handle_key(key, event.time),
             HostEventKind::TextCommand(command) => {
                 return self.handle_text_command(command, event.time);
+            }
+            HostEventKind::ServiceReply { id, result } => {
+                return self.take_service_reply(id, result, event.time);
             }
             HostEventKind::ScrollerMoved { offset, motion } if self.owns_scroller() => {
                 self.follow_scroller(offset);

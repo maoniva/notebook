@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+zero_commit=0000000000000000000000000000000000000000
+verified_commit=
+while read -r local_ref local_commit remote_ref remote_commit; do
+    case "$remote_ref" in
+        refs/heads/main | refs/heads/phase-*) ;;
+        *) continue ;;
+    esac
+    [ "$local_commit" = "$zero_commit" ] && continue
+    [ "$local_commit" = "$verified_commit" ] && continue
+    if [ "$local_commit" != "$(git rev-parse HEAD)" ]; then
+        echo "pre-push: ${remote_ref#refs/heads/} is checked by running livetree task verify on it, so push it from a" >&2
+        echo "worktree where it is checked out" >&2
+        exit 1
+    fi
+    if ! git diff --quiet HEAD --; then
+        echo "pre-push: the worktree has changes that are not committed; commit or stash them so verify checks" >&2
+        echo "what is pushed" >&2
+        exit 1
+    fi
+    echo "pre-push: running livetree task verify before pushing ${remote_ref#refs/heads/}"
+    livetree task verify
+    verified_commit=$local_commit
+done
