@@ -11,8 +11,16 @@ use host_contract::{
 };
 
 use super::linux;
+
+mod input_method;
+
 use super::pixels::device_pixels;
 use crate::fallback_preferences::fallback_preferences;
+use input_method::InputMethodPushes;
+pub use input_method::{
+    InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
+    SurroundingText, surrounding_text,
+};
 
 const RENDERER_WORKER_THREADS: u16 = 4;
 
@@ -79,6 +87,7 @@ pub struct WindowHost<A: App> {
     pressed_keys: HashSet<Key>,
     pointer_shape_wanted: Option<PointerShape>,
     text_input: Option<InputContentType>,
+    input_method: InputMethodPushes,
     kept_requests: Option<Vec<HostRequest>>,
 }
 
@@ -119,6 +128,7 @@ impl<A: App> WindowHost<A> {
             pressed_keys: HashSet::new(),
             pointer_shape_wanted: None,
             text_input: None,
+            input_method: InputMethodPushes::default(),
             kept_requests,
         };
         host.deliver(now, HostEventKind::Started(state));
@@ -291,10 +301,10 @@ impl<A: App> WindowHost<A> {
         outcome
     }
 
-    /// Commits text from an input method over the selection, through the app's text input document, when the app
-    /// has started text input.
+    /// Commits text from an input method over the composing text, or else the selection, through the app's text
+    /// input document, when the app has started text input.
     pub fn commit_text(&mut self, text: &str) {
-        self.type_over_selection(text);
+        self.pass_input_method_event(InputMethodEvent::Commit(text.to_owned()));
     }
 
     fn type_over_selection(&mut self, text: &str) {
@@ -305,6 +315,7 @@ impl<A: App> WindowHost<A> {
             let selection = document.selection().range();
             document.replace_range(selection, text);
         }
+        self.input_method.stale = true;
         self.take_app_requests();
     }
 
@@ -395,6 +406,7 @@ impl<A: App> WindowHost<A> {
     fn take_app_requests(&mut self) {
         let mut requests = Vec::new();
         self.app.drain_requests(&mut requests);
+        let mut end_composing = false;
         if let Some(kept) = self.kept_requests.as_mut() {
             kept.extend(requests.iter().cloned());
         }
@@ -406,11 +418,19 @@ impl<A: App> WindowHost<A> {
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
                 HostRequest::TextInput(TextInputRequest::Start(content_type)) => {
-                    self.text_input = Some(content_type);
+                    self.start_input_method(content_type);
                 }
-                HostRequest::TextInput(TextInputRequest::Stop) => self.text_input = None,
-                HostRequest::TextInput(_) | HostRequest::SetScroller { .. } => {}
+                HostRequest::TextInput(TextInputRequest::Stop) => self.stop_input_method(),
+                HostRequest::TextInput(TextInputRequest::Changed(_)) => {
+                    self.input_method.stale = true;
+                }
+                HostRequest::TextInput(TextInputRequest::EndComposing) => end_composing = true,
+                HostRequest::SetScroller { .. } => {}
             }
+        }
+        if end_composing {
+            self.end_platform_composition();
+            self.take_app_requests();
         }
     }
 }
