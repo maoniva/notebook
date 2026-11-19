@@ -11,7 +11,9 @@ use notebook_model::{NoteId, Time};
 use notebook_store::{Save, ViewportAnchorToSave};
 
 use crate::generated_library::{make_library_file, write_library_file};
+use crate::script::clipboard_steps::ScriptClipboard;
 use crate::script::drawn_frames::DrawnFrames;
+use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{DefaultTextSize, HostKind, Scene, SceneLibrary};
@@ -23,7 +25,9 @@ use crate::script::{Failure, OpenScriptHost};
 use launching::launched_app;
 
 mod block_checks;
+mod clipboard_checks;
 mod control_checks;
+mod drawn_checks;
 mod input_method_checks;
 mod launching;
 mod loading_checks;
@@ -31,6 +35,7 @@ mod pointer_steps;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod toolbar_checks;
 mod window_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
@@ -53,6 +58,8 @@ pub struct ScriptRun {
     default_text_size: DefaultTextSize,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
+    haptics: ScriptHaptics,
+    clipboard: ScriptClipboard,
 }
 
 impl ScriptRun {
@@ -102,6 +109,8 @@ impl ScriptRun {
             default_text_size: scene.default_text_size,
             pointer_shape: None,
             storage,
+            haptics: ScriptHaptics::default(),
+            clipboard: ScriptClipboard::default(),
         };
         run.take_requests();
         Ok(Some(run))
@@ -151,6 +160,8 @@ impl ScriptRun {
                 self.pointer_shape = Some(*shape);
             }
         }
+        self.haptics.take_requests(&requests);
+        self.clipboard.take_requests(&requests);
         self.requests.extend(requests);
     }
 
@@ -169,6 +180,7 @@ impl ScriptRun {
             }
             Step::Wait(duration) => {
                 self.host.advance_time(duration);
+                self.haptics.wait(duration);
                 return Some(Ok(()));
             }
             Step::Scroll(delta) => self.scroll(delta, ScrollPhase::Wheel),
@@ -186,6 +198,10 @@ impl ScriptRun {
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
             Step::PlaceWindow(place) => self.host.place_window(place),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
+            Step::Toolbar(ref toolbar_step) => return Some(self.take_toolbar_step(toolbar_step)),
+            Step::Clipboard(ref clipboard) if clipboard.is_input() => {
+                return Some(self.take_clipboard_input(clipboard));
+            }
             _ => return self.take_saving_input(step),
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
@@ -237,6 +253,7 @@ impl ScriptRun {
         self.last_refresh_drew = None;
         self.last_outcome = None;
         self.pointer_shape = None;
+        self.clipboard.forget_requests();
         self.host.launch_again(app)
     }
 
@@ -281,9 +298,7 @@ impl ScriptRun {
             Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
-            Step::ExpectOnlyBlocksLoaded(first, last) => {
-                self.check_only_blocks_loaded(*first, *last)
-            }
+            Step::ExpectOnlyBlocksLoaded(from, to) => self.check_only_blocks_loaded(*from, *to),
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::ExpectNoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
             Step::ExpectNoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
@@ -292,12 +307,15 @@ impl ScriptRun {
             Step::ExpectNoteCount(count) => self.check_note_count(*count),
             Step::ExpectControl(row, rect) => self.check_control(row, *rect),
             Step::ExpectNotebookHeight(expected) => self.check_notebook_height(*expected),
+            Step::ExpectHaptics(expected) => self.haptics.check(expected, self.host.state()),
             Step::ExpectSaveAnswers(_)
             | Step::ExpectWindowCloses(_)
             | Step::ExpectNoteModified { .. }
             | Step::ExpectNoteCreated { .. }
             | Step::ExpectNotebookName(_)
             | Step::ExpectViewportAnchor(_) => self.check_saving(step),
+            Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
+            Step::ExpectNoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Step::ExpectWindowOpens(expected) => self.check_window_opens(*expected),
             Step::ExpectSavedWindowPlace(expected) => self.check_saved_window_place(*expected),
             Step::Refresh
@@ -315,6 +333,7 @@ impl ScriptRun {
             | Step::Type(_)
             | Step::InputMethodCommits(_)
             | Step::InputMethod(_)
+            | Step::Toolbar(_)
             | Step::Lifecycle(_)
             | Step::RefuseSaves(_)
             | Step::StorageTakesTime(_)
@@ -367,58 +386,6 @@ impl ScriptRun {
                 "expected the viewport offset {expected}, but it is {offset}"
             )),
         }
-    }
-
-    fn check_block_tops(&self, expected: &[u64]) -> Result<(), String> {
-        let expected_text = joined(expected.iter());
-        if !self.host.has_drawn_frame() {
-            return Err(format!(
-                "expected the block tops {expected_text}, but no frame has been drawn"
-            ));
-        }
-        let drawn: Vec<u64> = self
-            .host
-            .app()
-            .drawn_blocks()
-            .iter()
-            .map(|placed| placed.block_top)
-            .collect();
-        if drawn == expected {
-            return Ok(());
-        }
-        let drawn_text = if drawn.is_empty() {
-            "no blocks".to_owned()
-        } else {
-            joined(drawn.iter())
-        };
-        Err(format!(
-            "expected the block tops {expected_text}, but the last frame drew {drawn_text}"
-        ))
-    }
-
-    fn check_list_numbers(&self, expected: &[u32]) -> Result<(), String> {
-        let shown = |numbers: &[u32]| {
-            if numbers.is_empty() {
-                "none".to_owned()
-            } else {
-                joined(numbers.iter())
-            }
-        };
-        if !self.host.has_drawn_frame() {
-            return Err(format!(
-                "expected the list numbers {}, but no frame has been drawn",
-                shown(expected)
-            ));
-        }
-        let drawn = self.host.app().drawn_list_numbers();
-        if drawn == expected {
-            return Ok(());
-        }
-        Err(format!(
-            "expected the list numbers {}, but the last frame drew {}",
-            shown(expected),
-            shown(&drawn)
-        ))
     }
 
     fn check_frame_like(&self, name: &str) -> Result<(), String> {
@@ -478,7 +445,7 @@ impl ScriptRun {
     }
 }
 
-fn joined(values: impl Iterator<Item = impl ToString>) -> String {
+pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {
     values
         .map(|value| value.to_string())
         .collect::<Vec<_>>()

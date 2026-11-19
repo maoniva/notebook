@@ -70,6 +70,15 @@ impl FrameLog {
     }
 
     #[cfg(target_os = "linux")]
+    pub fn key_pressed(&self, arrived: Instant, handled: Instant) {
+        self.write_line(&format!(
+            "key pressed: {} handled_ms={:.3}",
+            self.times_of(arrived),
+            milliseconds_between(arrived, handled)
+        ));
+    }
+
+    #[cfg(target_os = "linux")]
     pub fn frame_sizes(&self, drawn_for: (u32, u32), presented: (u32, u32), window: (u32, u32)) {
         let size = |(width, height): (u32, u32)| format!("{width}x{height}");
         self.write_line(&format!(

@@ -1,0 +1,61 @@
+# With a finger, pulling the notebook past its end by 140 pixels or more arms a new note, and letting go while it is
+# armed makes the note as the new note action does: the new note's view jumps to the top of the viewport. A haptic
+# plays as the pull arms, and none as the finger lets go. A host that plays no haptics gets no request, and the pull
+# makes the note all the same.
+#
+# Both notes are shorter than the viewport, so the notebook view is 800 + 1 + 800 pixels tall and the scroller's end
+# is at 801, as in `new-note-on-ios`. The host reports the offsets past the end while the finger drags, and the
+# first move once it lifts is decelerating.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios, ios without haptics
+app area 400 by 800
+launched at 2026-11-19 09:00:00
+
+refresh
+expect scroller moves 801 of 1601 for jump
+
+wait 100 ms
+move scroller by 80 dragging
+expect handled
+refresh
+expect frame
+expect bounce 80
+expect haptics none
+
+wait 100 ms
+move scroller by 59 dragging
+refresh
+expect frame
+expect bounce 139
+expect haptics none
+
+wait 100 ms
+move scroller by 1 dragging
+refresh
+expect frame
+expect bounce 140
+expect haptics armed at 300 ms
+expect frame like pull-past-end-armed
+
+wait 100 ms
+move scroller by 30 dragging
+refresh
+expect haptics none
+expect note count 2
+
+wait 100 ms
+move scroller by -10 decelerating
+expect handled
+expect note count 3
+expect note 3 created at 2026-11-19 09:00:00.500
+expect caret at note 3 block 1 offset 0
+expect haptics none
+refresh
+expect frame
+expect scroller moves 1602 of 2402 for jump
+expect bounce 0
+expect no control for new note

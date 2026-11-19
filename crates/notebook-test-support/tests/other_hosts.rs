@@ -6,8 +6,8 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerPhase,
-    ScrollEvent, ScrollerMotion, WindowPlace,
+    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerPhase, RequestId,
+    ScrollEvent, ScrollerMotion, ServiceResult, WindowPlace,
 };
 use host_test::TestHost;
 use notebook_app::NotebookApp;
@@ -110,6 +110,14 @@ impl ScriptHost for WatchedHost {
 
     fn launch_again(&mut self, _app: NotebookApp) -> Result<(), String> {
         Err("this host launches once".to_owned())
+    }
+
+    fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+    ) -> Result<EventOutcome, String> {
+        Ok(self.host.answer_service(id, result))
     }
 
     fn take_requests(&mut self) -> Vec<HostRequest> {
