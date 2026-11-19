@@ -1,6 +1,8 @@
 """Cold opens of notebook-desktop: from just before the process is spawned to the frame log's first frame presented.
 
-Usage: cold_open.py <binary> <library> <launches> <variant-label> [--first]
+Usage: cold-open.py <binary> <library> <launches> <variant-label> [--first]
+Run it inside a lease of the display marked for agents, with NOTEBOOK_WINDOW_REGION set from it
+(tools/mac-agent-display.sh): a launch counts only when its window was on that display.
 With --first, the bundled app's own Metal shader cache is deleted before each launch, as after an install.
 """
 import os, re, shutil, signal, statistics, subprocess, sys, time
@@ -9,7 +11,7 @@ binary, library, launches, label = sys.argv[1], sys.argv[2], int(sys.argv[3]), s
 first = "--first" in sys.argv
 cache_root = subprocess.run(["getconf", "DARWIN_USER_CACHE_DIR"], capture_output=True, text=True).stdout.strip()
 app_metal_cache = os.path.join(cache_root, "com.avinoam.notebook-rust", "com.apple.metal")
-scratch = f"/var/tmp/notebook-rust/ticket-78/cold-open/{label}"
+scratch = f"/var/tmp/notebook-rust/cold-open/{label}"
 os.makedirs(scratch, exist_ok=True)
 totals, lines_kept = [], []
 for launch in range(launches + 1):
@@ -29,12 +31,18 @@ for launch in range(launches + 1):
         log.append(line.rstrip())
         if line.startswith("frame 1 presented"):
             break
+    check = subprocess.run(["livetree", "display", "check", "--pid", str(process.pid), "--json"],
+                           capture_output=True, text=True).stdout
+    placed = os.environ.get("LIVETREE_DISPLAY_UUID", "?") in check
     time.sleep(0.5)
     process.send_signal(signal.SIGTERM)
     process.wait()
     presented = [l for l in log if l.startswith("frame 1 presented")]
     if not presented:
         print("no frame presented:", log[-5:])
+        continue
+    if not placed:
+        print(f"{label} launch {launch}: its window was not on the leased display; not counted")
         continue
     unix_ms = float(re.search(r"unix_ms=([0-9.]+)", presented[0]).group(1))
     total = unix_ms - started_ms
