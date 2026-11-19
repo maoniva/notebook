@@ -81,9 +81,12 @@ windowing libraries and `notebook-desktop` never reaches the runner.
   script whose abilities and preferences differ from what the real host reports, since a driven window cannot
   pretend to be another platform. A script that names several hosts runs under the one this host is, and a script
   that names none of them is reported as not run on this host, not as failed.
-- **Images.** The driver keeps every image the host presents, as `frame-<n>.png`, numbered in the order presented.
-  `expect frame like` compares the last one with the stored image. Stored images are drawn at one image pixel per
-  pixel, so the driver compares only at a scale of 1 and fails the expectation at another (`docs/not-yet.md`).
+- **Images.** The driver saves the images the host presents, as `frame-<n>.png`, numbered in the order presented:
+  the first 100 as they come, and of a script that presents more, such as a scroll across the large library, only
+  the last 10 besides, kept in memory and saved when the script ends, passed or failed. The report names every frame
+  and says which were saved. `expect frame like` compares the last one with the stored image. Stored images are
+  drawn at one image pixel per pixel, so the driver compares only at a scale of 1 and fails the expectation at
+  another (`docs/not-yet.md`).
 - **Frames only when something changed.** After the last step, the driver turns the event loop for half a second
   with nothing happening, refreshing as the screen would, and fails if a frame is presented then. A script ends with
   the app at rest.

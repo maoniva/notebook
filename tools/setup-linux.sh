@@ -19,6 +19,7 @@ ibus
 ibus-libpinyin
 gnome-shell
 python3-gi
+python3-pil
 "
 
 nextest_version=0.9.152
