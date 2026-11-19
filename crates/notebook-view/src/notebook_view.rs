@@ -244,7 +244,8 @@ impl NotebookView {
     }
 
     fn place_again(&mut self, anchoring: Anchoring) {
-        self.placed_without_paper = place(&self.notes, &self.run, self.margins, self.viewport_height);
+        self.placed_without_paper =
+            place(&self.notes, &self.run, self.margins, self.viewport_height);
         for (index, height) in &self.placed_without_paper.exact_heights {
             self.notes[*index].exact_height = Some(*height);
         }

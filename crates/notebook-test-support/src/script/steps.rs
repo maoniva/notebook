@@ -18,7 +18,7 @@ pub enum Step {
     MoveScroller { offset: f64, motion: ScrollerMotion },
     AppArea(Size),
     Wait(Duration),
-    RepeatUntilNoFrame(Vec<Step>),
+    RepeatUntilNoFrame(Vec<Self>),
     Pointer(PointerStep, Point),
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),

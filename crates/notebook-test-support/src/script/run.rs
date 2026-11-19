@@ -7,12 +7,12 @@ use host_contract::{
     ScrollPhase, Scrolling,
 };
 use notebook_app::NotebookApp;
-use notebook_model::BlockId;
 use notebook_model::Time;
 use notebook_store::{Save, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::{make_library_file, write_library_file};
+use crate::script::drawn_frames::DrawnFrames;
 use crate::script::library_names::LibraryNames;
 use crate::script::scene::{Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
@@ -36,17 +36,11 @@ pub struct ScriptRun {
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     requests: Vec<HostRequest>,
-    frame_before_last: Option<DrawnFrame>,
-    last_frame: Option<DrawnFrame>,
+    drawn_frames: DrawnFrames,
     names: LibraryNames,
     library_path: PathBuf,
     launched_at: Time,
     pointer_shape: Option<PointerShape>,
-}
-
-struct DrawnFrame {
-    places_on_screen: Vec<(BlockId, i64)>,
-    scrolled_distance: i64,
 }
 
 impl ScriptRun {
@@ -81,8 +75,7 @@ impl ScriptRun {
             last_refresh_drew: None,
             last_outcome: None,
             requests: Vec::new(),
-            frame_before_last: None,
-            last_frame: None,
+            drawn_frames: DrawnFrames::default(),
             names,
             library_path: path,
             launched_at: scene.launched_at,
@@ -123,20 +116,7 @@ impl ScriptRun {
     }
 
     fn note_frame_drawn(&mut self) {
-        let app = self.host.app();
-        let viewport_offset = app.viewport_offset().unwrap_or(0);
-        let frame = DrawnFrame {
-            places_on_screen: app
-                .drawn_blocks()
-                .iter()
-                .map(|placed| {
-                    let place = i128::from(placed.block_top) - i128::from(viewport_offset);
-                    (placed.block, i64::try_from(place).unwrap_or(i64::MAX))
-                })
-                .collect(),
-            scrolled_distance: app.drawn_scrolled_distance(),
-        };
-        self.frame_before_last = self.last_frame.replace(frame);
+        self.drawn_frames.note(self.host.app());
     }
 
     fn take_requests(&mut self) {
@@ -257,7 +237,7 @@ impl ScriptRun {
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
-            Step::ExpectNoDrift => self.check_no_drift(),
+            Step::ExpectNoDrift => self.drawn_frames.check_no_drift(),
             Step::RepeatUntilNoFrame(_) => unreachable!("a repeat takes the steps it holds"),
             Step::ExpectCaret(block, offset) => self.check_caret(*block, *offset),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
@@ -372,34 +352,6 @@ impl ScriptRun {
             shown(expected),
             shown(&drawn)
         ))
-    }
-
-    fn check_no_drift(&self) -> Result<(), String> {
-        let (Some(before), Some(last)) = (&self.frame_before_last, &self.last_frame) else {
-            return Err("expected no drift, but fewer than two frames have been drawn".to_owned());
-        };
-        let scrolled = last.scrolled_distance - before.scrolled_distance;
-        for (index, (block, place)) in (1..).zip(&last.places_on_screen) {
-            let Some((_, place_before)) = before
-                .places_on_screen
-                .iter()
-                .find(|(block_before, _)| block_before == block)
-            else {
-                continue;
-            };
-            let moved_up = place_before - place;
-            if moved_up != scrolled {
-                return Err(format!(
-                    "expected no drift, but block {index} of the last frame moved {} pixels {} on screen while \
-                     scrolling moved the viewport {} pixels {}",
-                    moved_up.unsigned_abs(),
-                    if moved_up < 0 { "down" } else { "up" },
-                    scrolled.unsigned_abs(),
-                    if scrolled < 0 { "up" } else { "down" },
-                ));
-            }
-        }
-        Ok(())
     }
 
     fn check_frame_like(&self, name: &str) -> Result<(), String> {
