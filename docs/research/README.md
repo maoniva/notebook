@@ -12,6 +12,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `prototype.md` | The Rust prototype for iOS: what it proved about layout, drawing and text input |
 | `rust-stack.md` | A survey of Rust libraries for text, drawing, windows and storage, with versions, on 18 November 2026 |
 | `wordcraft-style-build.md` | How two large Rust apps are structured, and what keeps Rust builds fast |
+| `apple-check-from-linux.md` | Verdict: Apple host code passes `cargo check` and clippy for macOS and iOS on Linux, without linking |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.
