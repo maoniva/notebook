@@ -38,16 +38,16 @@ impl FontData {
 
 impl PartialEq for FontData {
     fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(Arc::as_ptr(&self.bytes), Arc::as_ptr(&other.bytes)) && self.index == other.index
+        std::ptr::addr_eq(Arc::as_ptr(&self.bytes), Arc::as_ptr(&other.bytes))
+            && self.index == other.index
     }
 }
 
 impl Eq for FontData {}
 
 impl std::fmt::Debug for FontData {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("FontData")
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FontData")
             .field("bytes", &self.bytes().len())
             .field("index", &self.index)
             .finish()

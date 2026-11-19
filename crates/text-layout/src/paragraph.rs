@@ -10,16 +10,16 @@ use parley::PositionedLayoutItem;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TextLayoutEnvironment {
     /// The width given to text, in whole pixels.
-    pub text_width: u32,
+    pub text_width: u16,
     /// The text size, in whole pixels.
-    pub text_size: u32,
+    pub text_size: u16,
 }
 
 impl TextLayoutEnvironment {
     /// The height of every line: one and a half times the text size, rounded up to a whole pixel.
     #[must_use]
-    pub const fn line_height(self) -> u32 {
-        (self.text_size * 3).div_ceil(2)
+    pub fn line_height(self) -> u16 {
+        u16::try_from((u32::from(self.text_size) * 3).div_ceil(2)).unwrap_or(u16::MAX)
     }
 }
 
@@ -51,7 +51,7 @@ impl ParagraphLayout {
         environment: TextLayoutEnvironment,
         font_data_by_blob: &FontDataByBlob,
     ) -> Self {
-        let line_height = environment.line_height();
+        let line_height = u32::from(environment.line_height());
         let lines = layout
             .lines()
             .zip(0..)
@@ -66,7 +66,9 @@ impl ParagraphLayout {
             .lines()
             .flat_map(|line| line.items())
             .filter_map(|item| match item {
-                PositionedLayoutItem::GlyphRun(glyph_run) => glyph_run_of(&glyph_run, font_data_by_blob),
+                PositionedLayoutItem::GlyphRun(glyph_run) => {
+                    glyph_run_of(&glyph_run, font_data_by_blob)
+                }
                 PositionedLayoutItem::InlineBox(_) => None,
             })
             .collect();
@@ -98,14 +100,21 @@ impl ParagraphLayout {
     }
 }
 
-fn glyph_run_of(glyph_run: &parley::GlyphRun<'_, ()>, font_data_by_blob: &FontDataByBlob) -> Option<GlyphRun> {
+fn glyph_run_of(
+    glyph_run: &parley::GlyphRun<'_, ()>,
+    font_data_by_blob: &FontDataByBlob,
+) -> Option<GlyphRun> {
     let run = glyph_run.run();
     let font = run.font();
     let font_data = font_data_by_blob.get(&(font.data.id(), font.index))?;
     Some(GlyphRun {
         font: font_data.clone(),
         font_size: run.font_size(),
-        normalized_coords: run.normalized_coords().iter().map(|coord| coord.to_bits()).collect(),
+        normalized_coords: run
+            .normalized_coords()
+            .iter()
+            .map(|coord| coord.to_bits())
+            .collect(),
         colour: Colour::BLACK,
         origin: Point::default(),
         glyphs: glyph_run

@@ -10,15 +10,14 @@ use crate::Image;
 pub struct Renderer {
     worker_threads: u16,
     resources: Resources,
-    renderer_fonts: Vec<(FontData, peniko::FontData)>,
+    prepared_fonts: Vec<(FontData, peniko::FontData)>,
 }
 
 impl std::fmt::Debug for Renderer {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("Renderer")
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Renderer")
             .field("worker_threads", &self.worker_threads)
-            .field("font_count", &self.renderer_fonts.len())
+            .field("font_count", &self.prepared_fonts.len())
             .finish_non_exhaustive()
     }
 }
@@ -31,7 +30,7 @@ impl Renderer {
         Self {
             worker_threads,
             resources: Resources::new(),
-            renderer_fonts: Vec::new(),
+            prepared_fonts: Vec::new(),
         }
     }
 
@@ -80,11 +79,17 @@ impl Renderer {
     }
 
     fn renderer_font(&mut self, font: &FontData) -> peniko::FontData {
-        if let Some((_, renderer_font)) = self.renderer_fonts.iter().find(|(known, _)| known == font) {
+        if let Some((_, renderer_font)) =
+            self.prepared_fonts.iter().find(|(known, _)| known == font)
+        {
             return renderer_font.clone();
         }
-        let renderer_font = peniko::FontData::new(Blob::new(std::sync::Arc::clone(font.shared_bytes())), font.index());
-        self.renderer_fonts.push((font.clone(), renderer_font.clone()));
+        let renderer_font = peniko::FontData::new(
+            Blob::new(std::sync::Arc::clone(font.shared_bytes())),
+            font.index(),
+        );
+        self.prepared_fonts
+            .push((font.clone(), renderer_font.clone()));
         renderer_font
     }
 }
@@ -99,6 +104,6 @@ fn fill_rect(context: &mut RenderContext, rect: Rect, colour: Colour) {
     ));
 }
 
-fn paint_of(colour: Colour) -> peniko::Color {
+const fn paint_of(colour: Colour) -> peniko::Color {
     peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)
 }

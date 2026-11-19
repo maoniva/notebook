@@ -5,7 +5,7 @@ const LAYOUT_RULES_VERSION: u64 = 1;
 const FNV_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
-fn mix(hash: u64, word: u64) -> u64 {
+const fn mix(hash: u64, word: u64) -> u64 {
     (hash ^ word).wrapping_mul(FNV_PRIME)
 }
 
@@ -14,7 +14,9 @@ fn mix_bytes(hash: u64, bytes: &[u8]) -> u64 {
     let hash = words
         .iter()
         .fold(hash, |hash, word| mix(hash, u64::from_le_bytes(*word)));
-    let hash = rest.iter().fold(hash, |hash, &byte| mix(hash, u64::from(byte)));
+    let hash = rest
+        .iter()
+        .fold(hash, |hash, &byte| mix(hash, u64::from(byte)));
     mix(hash, bytes.len() as u64)
 }
 

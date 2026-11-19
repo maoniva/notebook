@@ -37,8 +37,18 @@ kit = [
 
 [[heavy]]
 kind = "graphics and windowing"
-libraries = ["wgpu", "wgpu-*", "naga", "vello", "vello_*", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
+libraries = ["wgpu", "wgpu-*", "naga", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
 crates = ["host", "drawing-cpu"]
+
+[[heavy]]
+kind = "renderer"
+libraries = ["vello", "vello_*", "glifo"]
+crates = ["drawing-cpu"]
+
+[[heavy]]
+kind = "text layout"
+libraries = ["parley", "parley_*", "fontique", "harfrust"]
+crates = ["text-layout"]
 
 [[heavy]]
 kind = "Apple binding"

@@ -25,12 +25,19 @@ fn glyph_runs_of(text: &str, origin: Point) -> Vec<drawing::GlyphRun> {
 
 #[test]
 fn a_paragraph_draws_its_glyphs_on_each_line_baseline_from_the_origin() {
-    let glyph_runs = glyph_runs_of("Wrap me round. Wrap me round. Wrap me round. Wrap me round.", Point::new(10.0, 20.0));
+    let glyph_runs = glyph_runs_of(
+        "Wrap me round. Wrap me round. Wrap me round. Wrap me round.",
+        Point::new(10.0, 20.0),
+    );
     let baselines: Vec<Vec<f32>> = glyph_runs
         .iter()
         .map(|glyph_run| {
-            assert_eq!((glyph_run.origin, glyph_run.font_size), (Point::new(10.0, 20.0), 17.0));
-            let mut baselines: Vec<f32> = glyph_run.glyphs.iter().map(|glyph| glyph.place.y).collect();
+            assert_eq!(
+                (glyph_run.origin, glyph_run.font_size),
+                (Point::new(10.0, 20.0), 17.0)
+            );
+            let mut baselines: Vec<f32> =
+                glyph_run.glyphs.iter().map(|glyph| glyph.place.y).collect();
             baselines.dedup();
             baselines
         })
@@ -42,7 +49,11 @@ fn a_paragraph_draws_its_glyphs_on_each_line_baseline_from_the_origin() {
 #[test]
 fn a_character_no_bundled_font_covers_is_drawn_as_glyph_zero_instead_of_from_a_system_font() {
     let glyph_runs = glyph_runs_of("AΩ", Point::default());
-    let ids: Vec<u32> = glyph_runs.iter().flat_map(|glyph_run| &glyph_run.glyphs).map(|glyph| glyph.id).collect();
+    let ids: Vec<u32> = glyph_runs
+        .iter()
+        .flat_map(|glyph_run| &glyph_run.glyphs)
+        .map(|glyph| glyph.id)
+        .collect();
     assert_eq!(ids.len(), 2);
     assert_ne!(ids[0], 0);
     assert_eq!(ids[1], 0);

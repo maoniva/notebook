@@ -23,7 +23,11 @@ fn a_paragraph_draws_as_the_stored_image() {
         rect: Rect::new(Point::default(), Size::new(400.0, 128.0)),
         colour: Colour::WHITE,
     });
-    paragraph.draw(Point::new(20.0, 12.0), Colour::opaque(30, 30, 40), &mut display_list);
+    paragraph.draw(
+        Point::new(20.0, 12.0),
+        Colour::opaque(30, 30, 40),
+        &mut display_list,
+    );
     let image = Renderer::new(0).draw(&display_list, 400, 128);
     assert_matches_stored_image(image, "paragraph");
 }
