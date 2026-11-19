@@ -95,7 +95,11 @@ A step the app panics on is reported the same way, with the panic's message.
 | `input method commits "<text>"` | An input method commits the text over the composing text if there is any and the selection otherwise, through the text input document; the text may hold line breaks, written `\n` |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
-| `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would. The app saves nothing itself yet (`docs/not-yet.md`). |
+| `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would, for a script that wants an anchor it did not scroll to |
+| `app goes to background`, `app comes to foreground` | The app leaves the screen or comes back: a `Lifecycle(Background)` or `Lifecycle(Foreground)` |
+| `close window` | The person asks to close the window: a `Lifecycle(CloseRequested)`. The test host closes it once the app asks to close, and `launch again` opens it again. |
+| `storage refuses saves`, `storage accepts saves` | From now on, storage answers every save as failed without writing it, or writes them again. Every other request is answered as before. |
+| `storage takes <n> ms over each save` | From now on, storage takes `n` more milliseconds of the wall clock over each save, not of the host's clock. An app that waits for a save is then seen waiting, and one that does not is seen asking for more before the save is answered. |
 | `repeat until no frame, <step>, <step>, ...` | Takes the steps after it in turn, again and again, until a `refresh` among them draws no frame, which ends the repeat at once. The steps must hold a `refresh`, and cannot hold another repeat. A step that is not met fails the line, naming the round. It fails after 100,000 rounds. |
 
 ### Expectations
@@ -121,6 +125,10 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
 | `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
+| `expect saves <answer>, ...` | Storage's answers to the saves the app sent since the last such expectation, in order, each `saved` or `refused`; `expect saves none` when it sent none. Every save the app sends is answered before the step that sent it ends. |
+| `expect window closes`, `expect window stays open` | Whether the app has asked the host to close the window since it was launched |
+| `expect note <n> modified at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n`, from 1, was last modified, as the app holds it, in UTC with milliseconds |
+| `expect viewport anchor at note <n> block <n>, <d> pixels below the viewport top` | The viewport anchor now: its block, and how far its top sits below the top of the viewport, negative when above it |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
 ## On the script driver
@@ -137,6 +145,9 @@ Every step means what it means on the test host, with these differences:
   the pointer's place in device pixels and the primary button going down or up there; `window gains focus` and
   `window loses focus` give it the focus.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.
+- `app goes to background` and `app comes to foreground` give the host the window hidden and shown again, and
+  `close window` the platform's request to close it; the window stays open for a `launch again`. The storage steps
+  and `expect saves` are the runner's own, between the app and the storage thread, and mean the same there.
 - `app area` asks the platform for a window of that size.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so

@@ -19,19 +19,6 @@ fn environment_values(
     ]
 }
 
-/// The row of `environment`, if the library file holds it.
-pub fn find_environment(
-    database: &mut impl Database,
-    environment: &FingerprintedTextLayoutEnvironment,
-) -> Result<Option<i64>, StoreError> {
-    let rows = database.run(
-        "SELECT environment_row FROM layout_environments \
-         WHERE text_width = :text_width AND text_size = :text_size AND layout_fingerprint = :layout_fingerprint",
-        &environment_values(environment),
-    )?;
-    rows.first().map(|row| integer(row, 0)).transpose()
-}
-
 /// The row of `environment`, added when it is missing and marked as used at `now`. When there are then more than
 /// four, the one used longest ago is dropped with its heights.
 pub fn use_environment(

@@ -1,0 +1,270 @@
+use std::collections::HashMap;
+use std::time::Duration;
+
+use notebook_editing::Patch;
+use notebook_model::{BlockId, NoteBlock, NoteId, Time};
+use notebook_store::{
+    FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
+    Save, StorageAnswer, StoreError, ViewportAnchorToSave,
+};
+
+use crate::open_library::OpenNotebook;
+
+/// How long after the last edit unsaved blocks are saved.
+pub const SAVE_DELAY: Duration = Duration::from_millis(800);
+
+/// How long after storage refuses a save it is tried again.
+pub const SAVE_RETRY_DELAY: Duration = Duration::from_secs(5);
+
+/// What the notebook view knows that a save carries beside the blocks: the exact note heights and the viewport
+/// anchor, in the text layout environment they were laid out in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewToSave {
+    /// The text layout environment the heights were laid out in.
+    pub environment: FingerprintedTextLayoutEnvironment,
+    /// Every exact note height known. Those already saved in this environment are left out of the save.
+    pub note_heights: Vec<NoteHeight>,
+    /// The viewport anchor, saved when it moved since the last save or when the save writes blocks.
+    pub viewport_anchor: Option<ViewportAnchorToSave>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Changes {
+    blocks: Vec<(BlockId, Option<NoteBlock>)>,
+    notes: Vec<NoteId>,
+}
+
+impl Changes {
+    const fn is_empty(&self) -> bool {
+        self.blocks.is_empty() && self.notes.is_empty()
+    }
+
+    fn change_block(&mut self, block: BlockId, put: Option<NoteBlock>) {
+        match self.blocks.iter_mut().find(|(id, _)| *id == block) {
+            Some((_, changed)) => *changed = put,
+            None => self.blocks.push((block, put)),
+        }
+    }
+
+    fn change_note(&mut self, note: NoteId) {
+        if !self.notes.contains(&note) {
+            self.notes.push(note);
+        }
+    }
+
+    fn put_under(&mut self, newer: Self) {
+        let mut merged = std::mem::take(self);
+        for (block, put) in newer.blocks {
+            merged.change_block(block, put);
+        }
+        for note in newer.notes {
+            merged.change_note(note);
+        }
+        *self = merged;
+    }
+
+    fn change_of(&self, block: BlockId) -> Option<&Option<NoteBlock>> {
+        self.blocks
+            .iter()
+            .find(|(id, _)| *id == block)
+            .map(|(_, put)| put)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SentSave {
+    changes: Changes,
+    environment: Option<FingerprintedTextLayoutEnvironment>,
+    note_heights: Vec<NoteHeight>,
+    viewport_anchor: Option<ViewportAnchorToSave>,
+    sent_at: Time,
+}
+
+/// What is unsaved, what a save sent is waiting on, and when the next save is due.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Saving {
+    unsaved: Changes,
+    sent: Option<SentSave>,
+    last_edit: Option<Time>,
+    retry_at: Option<Time>,
+    heights_environment: Option<FingerprintedTextLayoutEnvironment>,
+    saved_heights: HashMap<NoteId, u32>,
+    saved_anchor: Option<ViewportAnchorToSave>,
+}
+
+impl Saving {
+    pub fn take_in_launch(
+        &mut self,
+        notebook: &OpenNotebook,
+        environment: Option<FingerprintedTextLayoutEnvironment>,
+    ) {
+        self.heights_environment = environment;
+        self.saved_heights = notebook
+            .notes
+            .iter()
+            .filter_map(|summary| Some((summary.id, summary.height?)))
+            .collect();
+        self.saved_anchor = notebook.anchor.and_then(|anchor| {
+            Some(ViewportAnchorToSave {
+                notebook: notebook.id,
+                block: anchor.block,
+                distance_below_viewport_top: anchor.distance_below_viewport_top?,
+                height_above_in_note: anchor.height_above_in_note,
+            })
+        });
+    }
+
+    pub fn note_edit(&mut self, patch: &Patch, removed: &[NoteBlock], time: Time) {
+        for put in &patch.put {
+            self.unsaved.change_block(put.block.id(), Some(put.clone()));
+            self.unsaved.change_note(put.note);
+            self.saved_heights.remove(&put.note);
+        }
+        for old in removed {
+            self.unsaved.change_block(old.block.id(), None);
+            self.unsaved.change_note(old.note);
+            self.saved_heights.remove(&old.note);
+        }
+        self.last_edit = Some(time);
+    }
+
+    pub const fn last_edit(&self) -> Option<Time> {
+        self.last_edit
+    }
+
+    pub fn due(&self) -> Option<Time> {
+        if self.unsaved.is_empty() {
+            return None;
+        }
+        let after_edit = self.last_edit.map(|edit| later(edit, SAVE_DELAY));
+        after_edit.max(self.retry_at)
+    }
+
+    pub fn holds(&self, block: BlockId) -> bool {
+        self.unsaved.change_of(block).is_some()
+            || self
+                .sent
+                .as_ref()
+                .is_some_and(|sent| sent.changes.change_of(block).is_some())
+    }
+
+    pub fn put_over_stored(&self, blocks: &mut Vec<NoteBlock>) {
+        let change_of = |block| {
+            self.unsaved.change_of(block).or_else(|| {
+                self.sent
+                    .as_ref()
+                    .and_then(|sent| sent.changes.change_of(block))
+            })
+        };
+        blocks.retain_mut(|note_block| match change_of(note_block.block.id()) {
+            Some(Some(put)) => {
+                note_block.clone_from(put);
+                true
+            }
+            Some(None) => false,
+            None => true,
+        });
+    }
+
+    pub fn save_to_send(
+        &mut self,
+        notebook: &OpenNotebook,
+        view: Option<ViewToSave>,
+        now: Time,
+    ) -> Option<Save> {
+        let changes = std::mem::take(&mut self.unsaved);
+        let environment = view.as_ref().map(|view| view.environment);
+        let same_environment = environment == self.heights_environment;
+        let note_heights: Vec<NoteHeight> = view
+            .as_ref()
+            .map(|view| {
+                view.note_heights
+                    .iter()
+                    .filter(|height| {
+                        !same_environment
+                            || self.saved_heights.get(&height.note) != Some(&height.height)
+                    })
+                    .copied()
+                    .collect()
+            })
+            .unwrap_or_default();
+        let viewport_anchor = view
+            .and_then(|view| view.viewport_anchor)
+            .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
+        if changes.is_empty() && note_heights.is_empty() && viewport_anchor.is_none() {
+            return None;
+        }
+        let save = Save {
+            notes: changes
+                .notes
+                .iter()
+                .filter_map(|note| note_to_put(notebook, *note))
+                .collect(),
+            blocks: changes
+                .blocks
+                .iter()
+                .filter_map(|(_, put)| put.clone())
+                .collect(),
+            blocks_to_remove: changes
+                .blocks
+                .iter()
+                .filter(|(_, put)| put.is_none())
+                .map(|(block, _)| *block)
+                .collect(),
+            environment: environment.map(|environment| MeasuredEnvironment {
+                environment,
+                used_at: now,
+            }),
+            note_heights: note_heights.clone(),
+            viewport_anchor,
+            ..Save::default()
+        };
+        self.sent = Some(SentSave {
+            changes,
+            environment,
+            note_heights,
+            viewport_anchor,
+            sent_at: now,
+        });
+        Some(save)
+    }
+
+    pub fn take_in_answer(&mut self, answer: &Result<StorageAnswer, StoreError>) {
+        let Some(sent) = self.sent.take() else {
+            return;
+        };
+        if answer.is_err() {
+            let mut unsaved = sent.changes;
+            unsaved.put_under(std::mem::take(&mut self.unsaved));
+            self.unsaved = unsaved;
+            self.retry_at = Some(later(sent.sent_at, SAVE_RETRY_DELAY));
+            return;
+        }
+        self.retry_at = None;
+        if sent.environment.is_some() && sent.environment != self.heights_environment {
+            self.heights_environment = sent.environment;
+            self.saved_heights.clear();
+        }
+        for height in sent.note_heights {
+            self.saved_heights.insert(height.note, height.height);
+        }
+        if sent.viewport_anchor.is_some() {
+            self.saved_anchor = sent.viewport_anchor;
+        }
+    }
+}
+
+fn note_to_put(notebook: &OpenNotebook, note: NoteId) -> Option<NoteToPut> {
+    let summary: &NoteSummary = notebook.notes.iter().find(|summary| summary.id == note)?;
+    Some(NoteToPut {
+        id: summary.id,
+        notebook: notebook.id,
+        created: summary.created,
+        modified: summary.modified,
+    })
+}
+
+fn later(time: Time, delay: Duration) -> Time {
+    let millis = i64::try_from(delay.as_millis()).unwrap_or(i64::MAX);
+    Time::from_unix_millis(time.unix_millis().saturating_add(millis))
+}

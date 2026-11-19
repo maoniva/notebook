@@ -106,12 +106,22 @@ impl StorageServer {
         mut open_database: impl FnMut(&Path) -> Result<D, DatabaseError>,
     ) {
         let mut library: Option<D> = None;
+        self.serve_with(|request| answer(&mut library, &mut open_database, request));
+    }
+
+    /// Answers each request with what `answer` gives, in the order they came, until [`StorageRequest::Close`] comes
+    /// or the caller's end is dropped.
+    ///
+    /// A test answers requests its own way through this, such as by passing them on to another storage thread.
+    pub fn serve_with(
+        self,
+        mut answer: impl FnMut(StorageRequest) -> Result<StorageAnswer, StoreError>,
+    ) {
         for (request_number, request) in self.requests {
             let closing = request == StorageRequest::Close;
-            let answer = answer(&mut library, &mut open_database, request);
             let reply = StorageReply {
                 request_number,
-                answer,
+                answer: answer(request),
             };
             if self.replies.send(reply).is_err() || closing {
                 return;

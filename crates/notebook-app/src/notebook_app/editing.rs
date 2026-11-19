@@ -81,7 +81,9 @@ impl NotebookApp {
             return false;
         };
         let patch = planned.patch.clone();
-        self.apply_patch(&patch, |library| library.apply_edit(planned, joining));
+        self.apply_patch(&patch, |library, time| {
+            library.apply_edit(planned, joining, time);
+        });
         true
     }
 
@@ -145,7 +147,11 @@ impl NotebookApp {
         self.new_ids.block_id(time)
     }
 
-    pub(super) fn apply_patch(&mut self, patch: &Patch, apply: impl FnOnce(&mut OpenLibrary)) {
+    pub(super) fn apply_patch(
+        &mut self,
+        patch: &Patch,
+        apply: impl FnOnce(&mut OpenLibrary, Time),
+    ) {
         let mut height_changes: HashMap<NoteId, i64> = HashMap::new();
         let mut changed_blocks = patch.remove.clone();
         changed_blocks.extend(patch.put.iter().map(|put| put.block.id()));
@@ -159,7 +165,9 @@ impl NotebookApp {
                 *height_changes.entry(note_block.note).or_default() -= i64::from(layout.height());
             }
         }
-        apply(&mut self.library);
+        let edit_time = self.wall_time(self.last_event_time);
+        apply(&mut self.library, edit_time);
+        self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
             lay_out_loaded_blocks(
                 &mut self.fonts,
