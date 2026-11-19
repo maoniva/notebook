@@ -15,7 +15,6 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 output_folder=${1:-/var/tmp/notebook-rust/screenshots}
-large_library=/var/tmp/notebook-rust/generated-libraries/large.sqlite
 screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"
@@ -28,9 +27,7 @@ drag_end="900 650"
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
-if [ ! -f "$large_library" ]; then
-    target/release/generate-library large --path "$large_library"
-fi
+large_library=$(target/release/generate-library large --if-missing)
 
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.png "$output_folder"/frames.log
