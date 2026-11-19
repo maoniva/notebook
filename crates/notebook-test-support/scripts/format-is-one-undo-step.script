@@ -1,0 +1,35 @@
+# Each format edit is one undo step of its own: it ends the typing before it, Undo reverses one format edit at a time
+# and puts back the selection from before it, and Redo makes it again.
+
+note
+  body "Eggs and milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type "!"
+press keys for extend selection word left
+expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 9
+press keys for bold
+press keys for move to line start
+press keys for extend selection word right
+press keys for underline
+expect note 1 blocks body "Eggs and milk!" underline 0 to 4 bold 9 to 14
+
+press keys for undo
+expect handled
+expect note 1 blocks body "Eggs and milk!" bold 9 to 14
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 4
+press keys for undo
+expect note 1 blocks body "Eggs and milk!"
+expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 9
+press keys for undo
+expect note 1 blocks body "Eggs and milk"
+
+press keys for redo
+press keys for redo
+expect note 1 blocks body "Eggs and milk!" bold 9 to 14
+expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 9
+refresh
+expect frame

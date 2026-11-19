@@ -56,7 +56,10 @@ note
 ```
 
 A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `numbered`, `checkbox checked` or
-`checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes. Formats are not written yet (`docs/not-yet.md`). The notes are created an
+`checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then its spans, if any, in
+order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
+then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The
+notes are created an
 hour apart, in the order written, and every id and order key is fixed, so a written library is the same on every
 run.
 
@@ -120,7 +123,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
-| `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, and the text in quotes. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
+| `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
 | `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
 | `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |

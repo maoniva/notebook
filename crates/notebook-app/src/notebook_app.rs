@@ -23,6 +23,7 @@ use crate::wakes::Wakes;
 mod caret;
 mod editing;
 mod far_places;
+mod formatting;
 mod keys;
 mod pointer;
 mod saving;
@@ -32,6 +33,7 @@ mod text_input;
 mod undoing;
 mod view;
 
+use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::InputStretch;
@@ -59,7 +61,9 @@ use text_input::InputStretch;
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
 /// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again. The library
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
-/// blocks are not loaded and moving the viewport just far enough to show the selection they put back.
+/// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
+/// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
+/// lasts while typing moves the caret and ends when anything else moves it.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
@@ -85,6 +89,7 @@ pub struct NotebookApp {
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
     caret_goal: Option<f32>,
+    held_typing_format: Option<HeldTypingFormat>,
     scroller_move_reason: Option<ScrollReason>,
     drawn_bounce: i32,
     caret_blink: CaretBlink,
@@ -129,6 +134,7 @@ impl NotebookApp {
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
             caret_goal: None,
+            held_typing_format: None,
             scroller_move_reason: None,
             drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),
