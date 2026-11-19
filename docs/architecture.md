@@ -49,8 +49,9 @@ the `notebook-` prefix. Crates without it are kit crates.
 | Crate | Owns | Must not contain |
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
-| `drawing` | The display list, as plain data | A renderer |
-| `drawing-cpu` | Turning a display list into pixels on the processor, for the apps and for tests (ADR 0010) | Anything else |
+| `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target | A renderer |
+| `drawing-cpu` | Turning a display list into pixels on the processor, for tests and for the hosts not yet on the graphics card (ADR 0010) | Anything else |
+| `drawing-gpu` | Turning a display list into a frame on a surface of the graphics card, for the apps (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only when the host asks for them, which it does on macOS alone so far. | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
@@ -84,7 +85,7 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry
 
 adapters, used only by layer 6 and by tests:
-   host    host-test    drawing-cpu    notebook-store-sqlite
+   host    host-test    drawing-cpu    drawing-gpu    notebook-store-sqlite
 
 used only by tests and tools:
    notebook-test-support
@@ -100,8 +101,9 @@ kit crates and which crates may see each heavy library, and the folders where `u
 
 1. A crate depends only on crates in a lower layer.
 2. A kit crate never depends on a `notebook-` crate.
-3. Heavy libraries appear only in the crates that wrap them: graphics and windowing libraries in `host` and
-   `drawing-cpu`, and the renderer in `drawing-cpu` alone; Apple bindings in `host`; the SQLite driver in
+3. Heavy libraries appear only in the crates that wrap them: graphics and windowing libraries in `host`,
+   `drawing-cpu` and `drawing-gpu`, and the renderer in `drawing-cpu` and `drawing-gpu` alone; Apple bindings in
+   `host`, and in `drawing-gpu` only as the graphics card library reaches them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
    libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
 4. Database queries appear only in `notebook-store`.
@@ -225,7 +227,8 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Job | Choice | Seen only by |
 |---|---|---|
 | Text layout | parley | `text-layout` |
-| Renderer | vello_cpu, on the processor (ADR 0010) | `drawing-cpu` |
+| Renderer in the apps | vello on the graphics card, through wgpu: Metal on macOS, presented inside the scroll view's commit (ADR 0010) | `drawing-gpu` |
+| Renderer in tests, and in the hosts not yet on the graphics card | vello_cpu, on the processor (ADR 0010) | `drawing-cpu` |
 | Presenting pixels on Linux | softbuffer | `host` |
 | Windows on Linux | winit | `host` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host` |
@@ -337,6 +340,8 @@ other than the scroll.
   rebuilt for a change to Notebook code (rule 3).
 - **Wide, not deep.** Crates that sit beside each other build in parallel.
 - **The daily loop never links a graphics card library.** Tests of shared code run on the test host and `drawing-cpu`.
+  `drawing-gpu` builds empty unless the host asks for its graphics card libraries, which it does on macOS alone so
+  far, so a build on Linux never compiles them.
 - **One test program per crate,** because each test file is otherwise a separate link.
 - **Libraries are optimised in the dev profile** (`opt-level = 2` for every package outside the workspace). Text
   shaping and SQLite built without optimisation made a script that scrolls the large generated library take over a
@@ -347,7 +352,7 @@ other than the scroll.
 
 | Risk | What we do about it |
 |---|---|
-| Drawing on the processor cannot keep up on a 4K or 120 Hz screen | Measure it before it matters. Cache glyphs, redraw only what changed, and add a renderer on the graphics card only if both fall short (ADR 0010) |
+| A graphics card renderer's first launch compiles its shaders, a machine's graphics card may be slow or missing, and tests do not see the apps' pixels | The first launch is measured on each platform (ADR 0010). A driven window's frame is read back from the graphics card, and `docs/design/scripts.md` says how far the two renderers' pixels may differ |
 | Input methods on the Linux desktop | Phase 0 tries the windowing library's support under a real input method |
 | We own the caret, selection and scrolling everywhere except where a host does them | It is Phase 1's main work, built once in shared code and tested on the test host |
 | The layout and drawing libraries are young and change often | Exact versions, one wrapping crate each, and an upgrade as its own ticket |
