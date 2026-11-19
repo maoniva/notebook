@@ -46,3 +46,5 @@ expect selection from note 1 block 2 offset 2 to note 1 block 3 offset 11
 press keys for copy
 clipboard answers
 expect clipboard plain text "- ead\n\t- Whole wheat"
+refresh
+expect frame

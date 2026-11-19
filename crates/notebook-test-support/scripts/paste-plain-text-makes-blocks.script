@@ -53,3 +53,5 @@ press keys for paste
 clipboard answers
 expect note 1 blocks body "Shopping - today", body "Tea", body "Coffee"
 expect unanswered clipboard requests 0
+refresh
+expect frame
