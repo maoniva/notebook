@@ -3,6 +3,7 @@
 mod actions;
 mod formatting;
 mod kinds;
+mod list_drag_place;
 mod scrolling;
 mod text_size_keys;
 mod typing;

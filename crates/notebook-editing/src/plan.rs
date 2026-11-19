@@ -83,11 +83,7 @@ pub fn plan_edit(
             last,
             direction,
         } => plan_block_moves(run, (*first, *last), selection, *direction),
-        Edit::MoveListItem {
-            item,
-            landing,
-            indent,
-        } => plan_list_item_move(run, *item, *landing, *indent, selection),
+        Edit::MoveListItem { .. } => plan_list_item_move(run, edit, selection),
         Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
     }
 }

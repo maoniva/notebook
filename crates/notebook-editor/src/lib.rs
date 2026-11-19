@@ -1,4 +1,4 @@
-//! What input means: the table of actions, typing, selection gestures and caret movement.
+//! What input means: the table of actions, typing, selection gestures, caret movement and list drag.
 //!
 //! [`ACTIONS`] is the table of actions: every action's name and the keys that name it under each key convention,
 //! which [`action_for_key`] looks up, and which the platform's text commands name through
@@ -16,7 +16,7 @@
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
 //! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
-//! viewport.
+//! viewport, and [`ListDragging`] drags a list item with its child blocks to another place in its list.
 
 mod actions;
 mod caret_blink;
@@ -27,6 +27,7 @@ mod formatting;
 mod input_text;
 mod key_chords;
 mod kinds;
+mod list_dragging;
 mod typing;
 mod viewport_scrolling;
 
@@ -42,6 +43,11 @@ pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
+pub use list_dragging::{
+    BlockExtent, DragPointer, LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD,
+    ListDragFrame, ListDragPlace, ListDragRelease, ListDragScene, ListDragging, MovedBlock,
+    list_drag_place,
+};
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 
 pub use viewport_scrolling::{

@@ -103,13 +103,13 @@ impl LiftedListItem {
     /// first block of its note, and no deeper than keeps its deepest child block at 8.
     #[must_use]
     pub fn deepest_indent_at(&self, slot: usize) -> Indent {
-        let before = match slot.checked_sub(1) {
-            Some(before) => self.others.get(before).map(|(_, indent)| *indent),
-            None => self.indent_before_list,
-        };
+        let before = slot
+            .checked_sub(1)
+            .map_or(self.indent_before_list, |before| {
+                self.others.get(before).map(|(_, indent)| *indent)
+            });
         let by_rule = before.map_or(0, |indent| indent.get() + 1);
-        let deepest = by_rule.min(Indent::DEEPEST - self.depth);
-        Indent::new(deepest).expect("an indent no deeper than 8")
+        indent_at_most(by_rule.min(Indent::DEEPEST - self.depth))
     }
 
     /// The edit that drops the item in `slot` at `indent`, lowered to [`Self::deepest_indent_at`] that slot, or
@@ -136,11 +136,17 @@ impl LiftedListItem {
 
 pub fn plan_list_item_move(
     run: LoadedRun<'_>,
-    item: BlockId,
-    landing: Landing,
-    indent: Indent,
+    edit: &Edit,
     selection: Selection,
 ) -> Result<PlannedEdit, Refusal> {
+    let Edit::MoveListItem {
+        item,
+        landing,
+        indent,
+    } = *edit
+    else {
+        return Err(Refusal::ChangesNothing);
+    };
     let note = NoteBlocks::around(run, item)?;
     let blocks = note.blocks;
     let head = note.index;
@@ -149,42 +155,14 @@ pub fn plan_list_item_move(
         .iter()
         .chain(&blocks[moved.end..])
         .collect();
-    let place_in_rest = |block: BlockId| {
-        if blocks[moved.clone()]
-            .iter()
-            .any(|note_block| note_block.block.id() == block)
-        {
-            return Err(Refusal::NoLanding);
-        }
-        rest.iter()
-            .position(|note_block| note_block.block.id() == block)
-            .ok_or(Refusal::NoLanding)
-    };
-    let at = match landing {
-        Landing::InPlace => head,
-        Landing::Before(block) => place_in_rest(block)?,
-        Landing::After(block) => place_in_rest(block)? + 1,
-    };
+    let at = landing_place(&blocks[moved.clone()], &rest, landing, head)?;
     let block_before = match at.checked_sub(1) {
         Some(before) => Some(rest[before]),
         None if note.starts_note() => None,
         None => return Err(Refusal::NeighbourNotLoaded),
     };
     let item_indent = blocks[head].block.indent().get();
-    let deepest_moved = blocks[moved.clone()]
-        .iter()
-        .map(|note_block| note_block.block.indent().get())
-        .max()
-        .unwrap_or(item_indent);
-    let by_rule = if is_list_item(blocks[head].block.kind()) {
-        block_before.map_or(0, |before| before.block.indent().get() + 1)
-    } else {
-        Indent::DEEPEST
-    };
-    let landed_indent = indent
-        .get()
-        .min(by_rule)
-        .min(Indent::DEEPEST - (deepest_moved - item_indent));
+    let landed_indent = indent_landed(&blocks[moved.clone()], block_before, indent);
     let keys = if at == head {
         None
     } else {
@@ -209,6 +187,53 @@ pub fn plan_list_item_move(
     Ok(planned)
 }
 
+fn landing_place(
+    moved: &[NoteBlock],
+    rest: &[&NoteBlock],
+    landing: Landing,
+    in_place: usize,
+) -> Result<usize, Refusal> {
+    let place_in_rest = |block: BlockId| {
+        if moved
+            .iter()
+            .any(|note_block| note_block.block.id() == block)
+        {
+            return Err(Refusal::NoLanding);
+        }
+        rest.iter()
+            .position(|note_block| note_block.block.id() == block)
+            .ok_or(Refusal::NoLanding)
+    };
+    match landing {
+        Landing::InPlace => Ok(in_place),
+        Landing::Before(block) => place_in_rest(block),
+        Landing::After(block) => Ok(place_in_rest(block)? + 1),
+    }
+}
+
+fn indent_landed(moved: &[NoteBlock], block_before: Option<&NoteBlock>, wanted: Indent) -> u8 {
+    let item = &moved[0].block;
+    let deepest_moved = moved
+        .iter()
+        .map(|note_block| note_block.block.indent().get())
+        .max()
+        .unwrap_or_else(|| item.indent().get());
+    let by_rule = if is_list_item(item.kind()) {
+        block_before.map_or(0, |before| before.block.indent().get() + 1)
+    } else {
+        Indent::DEEPEST
+    };
+    wanted
+        .get()
+        .min(by_rule)
+        .min(Indent::DEEPEST - (deepest_moved - item.indent().get()))
+}
+
+fn indent_at_most(depth: u8) -> Indent {
+    Indent::new(depth.min(Indent::DEEPEST))
+        .unwrap_or_else(|_| unreachable!("an indent of 8 or shallower"))
+}
+
 fn landed_blocks(
     moved: &[NoteBlock],
     item_indent: u8,
@@ -221,7 +246,7 @@ fn landed_blocks(
         .map(|note_block| {
             let block = &note_block.block;
             let depth = block.indent().get() - item_indent + landed_indent;
-            let indent = Indent::new(depth).expect("a moved block stays at 8 or shallower");
+            let indent = indent_at_most(depth);
             let key = keys.map(|(_, high)| {
                 let key = OrderKey::between(order_key.as_ref(), high);
                 order_key = Some(key.clone());
