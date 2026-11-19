@@ -1,0 +1,38 @@
+# The caret's place at launch (spec question 13). On a first launch no viewport anchor is saved, and the caret is
+# at the end of the viewport anchor's block, which is the last block of the newest note. On a later launch the
+# library holds a saved viewport anchor, and the caret is at the start of the first block whose top is in the
+# viewport. The selection itself is not saved yet (docs/not-yet.md), and nor is the viewport anchor, so the script
+# saves one into the library file between the launches, as the app will on quitting.
+
+note
+  body "The oldest note."
+note
+  large heading "Middle"
+  body "A note in the middle, long enough to wrap onto a second line when the text is 432 pixels wide."
+  body "Its last block."
+note
+  body "The newest note's first block."
+  body "The newest note's last block."
+host linux desktop
+app area 480 by 400
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect caret at note 3 block 2 offset 29
+expect caret drawn at 257 179
+
+# The middle note's heading is saved 20 pixels above the viewport's top, so its body block is the first whose top is
+# in the viewport.
+launch again with the viewport anchor saved at note 2 block 1, -20 pixels below the viewport top
+refresh
+expect frame
+expect caret at note 2 block 2 offset 0
+expect caret drawn at 23 38
+
+# Saved 20 pixels below the viewport's top, the heading is itself the first block whose top is in the viewport.
+launch again with the viewport anchor saved at note 2 block 1, 20 pixels below the viewport top
+refresh
+expect frame
+expect caret at note 2 block 1 offset 0
+expect caret drawn at 23 38

@@ -2,8 +2,9 @@ use drawing_cpu::{Image, ImageSize, Renderer};
 use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Lifecycle, Modifiers, RequestId, ScrollDelta, ScrollEvent,
-    ScrollPhase, ServiceFailure, ServiceResult,
+    HostRequest, HostState, HostTime, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, PointerShape, RequestId, ScrollDelta, ScrollEvent, ScrollPhase,
+    ServiceFailure, ServiceResult,
 };
 
 use super::linux;
@@ -61,6 +62,7 @@ pub struct WindowHost<A: App> {
     close_wanted: bool,
     pointer_position: Point,
     modifiers: Modifiers,
+    pointer_shape_wanted: Option<PointerShape>,
     kept_requests: Option<Vec<HostRequest>>,
 }
 
@@ -98,6 +100,7 @@ impl<A: App> WindowHost<A> {
             close_wanted: false,
             pointer_position: Point::default(),
             modifiers: Modifiers::NONE,
+            pointer_shape_wanted: None,
             kept_requests,
         };
         host.deliver(now, HostEventKind::Started(state));
@@ -199,14 +202,48 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::StateChanged(self.state));
     }
 
-    /// Notes where the pointer is, in device pixels from the surface's top left corner, for the scrolling input
-    /// that follows.
-    pub fn move_pointer(&mut self, x: f64, y: f64) {
+    /// Passes the app the mouse moving to `x` and `y` device pixels from the surface's top left corner, and notes
+    /// the place for the presses and scrolling input that follow.
+    pub fn move_pointer(&mut self, x: f64, y: f64, now: HostTime) -> EventOutcome {
         let scale_factor = self.surface.scale_factor;
         self.pointer_position = Point::new(
             pixels_from_f64(x / scale_factor),
             pixels_from_f64(y / scale_factor),
         );
+        self.pass_mouse(PointerPhase::Move, None, now)
+    }
+
+    /// Passes the app a mouse button going down at the pointer.
+    pub fn press_button(&mut self, button: PointerButton, now: HostTime) -> EventOutcome {
+        self.pass_mouse(PointerPhase::Down, Some(button), now)
+    }
+
+    /// Passes the app a mouse button going up at the pointer.
+    pub fn release_button(&mut self, button: PointerButton, now: HostTime) -> EventOutcome {
+        self.pass_mouse(PointerPhase::Up, Some(button), now)
+    }
+
+    /// The pointer shape the app asked for since the last call, for the window to show, or `None` when it asked for
+    /// none.
+    pub const fn take_pointer_shape(&mut self) -> Option<PointerShape> {
+        self.pointer_shape_wanted.take()
+    }
+
+    fn pass_mouse(
+        &mut self,
+        phase: PointerPhase,
+        button: Option<PointerButton>,
+        now: HostTime,
+    ) -> EventOutcome {
+        let pointer = PointerEvent {
+            pointer: PointerId(0),
+            kind: PointerKind::Mouse,
+            phase,
+            position: self.pointer_position,
+            button,
+            modifiers: self.modifiers,
+        };
+        self.deliver(now, HostEventKind::Pointer(pointer))
     }
 
     /// Notes which modifier keys are held, for the scrolling input that follows.
@@ -267,8 +304,8 @@ impl<A: App> WindowHost<A> {
     }
 
     /// Tells the app the window gained or lost the keyboard's focus.
-    pub fn set_focus(&mut self, focused: bool, now: HostTime) {
-        self.deliver(now, HostEventKind::WindowFocus(focused));
+    pub fn set_focus(&mut self, focused: bool, now: HostTime) -> EventOutcome {
+        self.deliver(now, HostEventKind::WindowFocus(focused))
     }
 
     fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
@@ -289,9 +326,8 @@ impl<A: App> WindowHost<A> {
                 HostRequest::WakeAt(time) => self.wake_at = Some(time),
                 HostRequest::Service { id, .. } => self.services_to_answer.push(id),
                 HostRequest::Close => self.close_wanted = self.close_requested,
-                HostRequest::PointerShape(_)
-                | HostRequest::TextInput(_)
-                | HostRequest::SetScroller { .. } => {}
+                HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
+                HostRequest::TextInput(_) | HostRequest::SetScroller { .. } => {}
             }
         }
     }

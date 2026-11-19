@@ -3,10 +3,16 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use host_contract::{App, Appearance, HostTime, ModifierKey, Modifiers, ScrollPhase};
+use host_contract::{
+    App, Appearance, HostTime, ModifierKey, Modifiers, PointerButton, PointerShape, ScrollPhase,
+};
 use winit::application::ApplicationHandler;
+use winit::cursor::CursorIcon;
 use winit::dpi::LogicalSize;
-use winit::event::{MouseScrollDelta, ScrollSource, StartCause, TouchPhase, WindowEvent};
+use winit::event::{
+    ButtonSource, ElementState, MouseButton, MouseScrollDelta, ScrollSource, StartCause,
+    TouchPhase, WindowEvent,
+};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
@@ -111,10 +117,28 @@ impl<A: App> DesktopLoop<A> {
                 host.resize(surface_size(&*open.window), now);
             }
             WindowEvent::CloseRequested => host.request_close(now),
-            WindowEvent::Focused(focused) => host.set_focus(focused, now),
+            WindowEvent::Focused(focused) => {
+                host.set_focus(focused, now);
+            }
             WindowEvent::Occluded(occluded) => host.set_occluded(occluded, now),
             WindowEvent::ThemeChanged(theme) => host.set_appearance(appearance(Some(theme)), now),
-            WindowEvent::PointerMoved { position, .. } => host.move_pointer(position.x, position.y),
+            WindowEvent::PointerMoved { position, .. } => {
+                host.move_pointer(position.x, position.y, now);
+            }
+            WindowEvent::PointerButton {
+                state,
+                position,
+                button: ButtonSource::Mouse(button),
+                ..
+            } => {
+                if let Some(button) = pointer_button(button) {
+                    host.move_pointer(position.x, position.y, now);
+                    match state {
+                        ElementState::Pressed => host.press_button(button, now),
+                        ElementState::Released => host.release_button(button, now),
+                    };
+                }
+            }
             WindowEvent::ModifiersChanged(ref modifiers) => {
                 host.set_modifiers(modifiers_of(modifiers.state()));
             }
@@ -144,10 +168,13 @@ impl<A: App> DesktopLoop<A> {
         Ok(())
     }
 
-    fn after_events(&self, event_loop: &dyn ActiveEventLoop) {
-        let Some(open) = self.open_window.as_ref() else {
+    fn after_events(&mut self, event_loop: &dyn ActiveEventLoop) {
+        let Some(open) = self.open_window.as_mut() else {
             return;
         };
+        if let Some(shape) = open.host.take_pointer_shape() {
+            open.window.set_cursor(cursor_icon(shape).into());
+        }
         if open.host.wants_close() {
             event_loop.exit();
             return;
@@ -235,6 +262,27 @@ fn modifiers_of(state: ModifiersState) -> Modifiers {
     .into_iter()
     .filter(|(held, _)| *held)
     .fold(Modifiers::NONE, |modifiers, (_, key)| modifiers.with(key))
+}
+
+const fn pointer_button(button: MouseButton) -> Option<PointerButton> {
+    Some(match button {
+        MouseButton::Left => PointerButton::Primary,
+        MouseButton::Right => PointerButton::Secondary,
+        MouseButton::Middle => PointerButton::Middle,
+        MouseButton::Back => PointerButton::Back,
+        MouseButton::Forward => PointerButton::Forward,
+        _ => return None,
+    })
+}
+
+pub(super) const fn cursor_icon(shape: PointerShape) -> CursorIcon {
+    match shape {
+        PointerShape::Arrow => CursorIcon::Default,
+        PointerShape::Text => CursorIcon::Text,
+        PointerShape::Hand => CursorIcon::Pointer,
+        PointerShape::Grab => CursorIcon::Grab,
+        PointerShape::Grabbing => CursorIcon::Grabbing,
+    }
 }
 
 const fn wheel_delta(delta: MouseScrollDelta) -> Option<WheelDelta> {

@@ -81,7 +81,7 @@ pub fn make_library_file(content: Save, path: &Path) -> Result<(), GeneratedLibr
     Ok(())
 }
 
-fn write_library_file(content: Save, path: &Path) -> Result<(), GeneratedLibraryError> {
+pub fn write_library_file(content: Save, path: &Path) -> Result<(), GeneratedLibraryError> {
     let storage = start_storage_thread()?;
     let requests = [
         StorageRequest::Open(path.to_path_buf()),

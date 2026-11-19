@@ -4,10 +4,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use drawing_cpu::Image;
-use geometry::{Scale, Size};
+use geometry::{Point, Scale, Size};
 use host::desktop::{DrivenWindow, DrivenWindowOptions, WheelDelta};
 use host_contract::{
-    EventOutcome, HostAbilities, HostRequest, HostState, ScrollDelta, ScrollEvent, ScrollerMotion,
+    EventOutcome, HostAbilities, HostRequest, HostState, PointerButton, PointerPhase, ScrollDelta,
+    ScrollEvent, ScrollerMotion,
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::ScriptHost;
@@ -207,6 +208,41 @@ impl ScriptHost for DrivenHost {
             size.width, size.height
         ));
         Ok(outcome)
+    }
+
+    fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome {
+        let scale = self.scale();
+        let (x, y) = (f64::from(position.x * scale), f64::from(position.y * scale));
+        let moved = self.window.move_pointer(x, y);
+        let (outcome, call) = match phase {
+            PointerPhase::Down => (
+                self.window.press_button(PointerButton::Primary),
+                " and WindowHost::press_button(Primary)",
+            ),
+            PointerPhase::Up => (
+                self.window.release_button(PointerButton::Primary),
+                " and WindowHost::release_button(Primary)",
+            ),
+            _ => (moved, ""),
+        };
+        self.write_report(&format!(
+            "  input: WindowHost::move_pointer({x}, {y}){call}, in device pixels"
+        ));
+        outcome
+    }
+
+    fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
+        let outcome = self.window.set_focus(focused);
+        self.write_report(&format!("  input: WindowHost::set_focus({focused})"));
+        outcome
+    }
+
+    fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
+        self.window.launch_again(app);
+        self.write_report(
+            "  the app that ran was dropped, and a new one on the same library file started in the same window",
+        );
+        Ok(())
     }
 
     fn take_requests(&mut self) -> Vec<HostRequest> {

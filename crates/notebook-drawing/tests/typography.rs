@@ -49,9 +49,10 @@ fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
             typography.indent_step,
             typography.marker_gap,
             typography.checkbox_size,
-            typography.section_break_width
+            typography.section_break_width,
+            typography.caret_width
         ),
-        (28, 8, 15, 84)
+        (28, 8, 15, 84, 2)
     );
 }
 
@@ -104,8 +105,9 @@ fn every_text_size_scales_the_spacing_and_the_list_markers() {
             typography.indent_step,
             typography.marker_gap,
             typography.checkbox_size,
-            typography.section_break_width
+            typography.section_break_width,
+            typography.caret_width
         ),
-        (33, 9, 18, 99)
+        (33, 9, 18, 99, 2)
     );
 }

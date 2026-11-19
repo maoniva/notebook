@@ -4,7 +4,9 @@ use std::time::{Duration, Instant};
 
 use drawing_cpu::Image;
 use geometry::{Size, pixels_from_f64, whole_pixels_covering};
-use host_contract::{App, EventOutcome, HostRequest, HostState, HostTime, Modifiers, ScrollPhase};
+use host_contract::{
+    App, EventOutcome, HostRequest, HostState, HostTime, Modifiers, PointerButton, ScrollPhase,
+};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::WindowEvent;
@@ -12,7 +14,7 @@ use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
-use super::event_loop::{appearance, surface_size};
+use super::event_loop::{appearance, cursor_icon, surface_size};
 use super::presenting::Presenter;
 use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
 use super::{DesktopError, linux};
@@ -217,9 +219,43 @@ impl<A: App> DrivenWindow<A> {
     }
 
     /// Moves the pointer to `x` and `y` device pixels from the surface's top left corner, as the platform reports a
-    /// pointer moving.
-    pub fn move_pointer(&mut self, x: f64, y: f64) {
-        self.parts.host.move_pointer(x, y);
+    /// pointer moving, and gives what the app answered.
+    pub fn move_pointer(&mut self, x: f64, y: f64) -> EventOutcome {
+        let outcome = self.parts.host.move_pointer(x, y, self.parts.time);
+        self.end_turn();
+        outcome
+    }
+
+    /// Presses a mouse button at the pointer, as the platform reports it, and gives what the app answered.
+    pub fn press_button(&mut self, button: PointerButton) -> EventOutcome {
+        let outcome = self.parts.host.press_button(button, self.parts.time);
+        self.end_turn();
+        outcome
+    }
+
+    /// Releases a mouse button at the pointer, as the platform reports it, and gives what the app answered.
+    pub fn release_button(&mut self, button: PointerButton) -> EventOutcome {
+        let outcome = self.parts.host.release_button(button, self.parts.time);
+        self.end_turn();
+        outcome
+    }
+
+    /// Gives the window the keyboard's focus or takes it away, as the platform reports it, and gives what the app
+    /// answered.
+    pub fn set_focus(&mut self, focused: bool) -> EventOutcome {
+        let outcome = self.parts.host.set_focus(focused, self.parts.time);
+        self.end_turn();
+        outcome
+    }
+
+    /// Starts `app` in the same window in place of the app running there, as a program launched again would, at
+    /// the host's time now. The app that ran is dropped.
+    pub fn launch_again(&mut self, app: A) {
+        let mut host =
+            WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
+        host.set_appearance(appearance(self.parts.window.theme()), self.parts.time);
+        self.parts.host = host;
+        self.end_turn();
     }
 
     /// Holds the modifier keys `modifiers`, as the platform reports them changing.
@@ -260,6 +296,9 @@ impl<A: App> DrivenWindow<A> {
 
     fn end_turn(&mut self) {
         self.parts.host.end_turn(self.parts.time);
+        if let Some(shape) = self.parts.host.take_pointer_shape() {
+            self.parts.window.set_cursor(cursor_icon(shape).into());
+        }
     }
 
     fn redraw(&mut self) -> Result<&Image, DesktopError> {

@@ -73,6 +73,8 @@ pub struct Typography {
     pub checkbox_size: u16,
     /// How wide a section break's divider is, in pixels.
     pub section_break_width: u16,
+    /// How wide the caret is, in pixels.
+    pub caret_width: u16,
 }
 
 const BASE_TEXT_SIZE: u16 = 17;
@@ -112,6 +114,7 @@ const BASE: Typography = Typography {
     marker_gap: 8,
     checkbox_size: 15,
     section_break_width: 84,
+    caret_width: 2,
 };
 
 impl Typography {
@@ -137,6 +140,7 @@ impl Typography {
             marker_gap: scale(BASE.marker_gap),
             checkbox_size: scale(BASE.checkbox_size),
             section_break_width: scale(BASE.section_break_width),
+            caret_width: scale(BASE.caret_width),
         }
     }
 }

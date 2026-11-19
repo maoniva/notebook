@@ -85,6 +85,12 @@ A step the app panics on is reported the same way, with the panic's message.
 | `move scroller to <offset> dragging` | The scroller the host owns moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scroller has one. |
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
+| `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
+| `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
+| `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
+| `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
+| `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
+| `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would. The app saves nothing itself yet (`docs/not-yet.md`). |
 | `repeat until no frame, <step>, <step>, ...` | Takes the steps after it in turn, again and again, until a `refresh` among them draws no frame, which ends the repeat at once. The steps must hold a `refresh`, and cannot hold another repeat. A step that is not met fails the line, naming the round. It fails after 100,000 rounds. |
 
 ### Expectations
@@ -98,6 +104,10 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
+| `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
+| `expect caret drawn at <x> <y>` | The last frame drew the caret with its top left corner at that point of the app area |
+| `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
+| `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
@@ -108,6 +118,9 @@ Every step means what it means on the test host, with these differences:
 - `refresh` and `force frame` present the frame through the host's presenting path, and save the image presented.
 - `scroll` gives the host a wheel turned by lines or by device pixels at the middle of the app area, in the units the
   platform reports.
+- `move pointer to`, `press at`, `release at` and `click at` give the host the pointer's place in device pixels and
+  the primary button going down or up there; `window gains focus` and `window loses focus` give it the focus.
+- `launch again` starts the new app in the same window, since a process keeps one event loop.
 - `app area` asks the platform for a window of that size.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so

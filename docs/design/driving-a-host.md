@@ -30,7 +30,8 @@ driver program, which runs one script.
 | Its clock | Host time starts at zero when the app starts and moves only when the driver moves it, waking the app at each time it asked for on the way, as the test host does. Every event the driver passes in carries the clock's time. |
 | A screen refresh | When the app asked for a frame, the host asks the platform to redraw, turns the event loop until the platform asks for the window's content, and then draws and presents the frame through its usual path. It hands the driver the image it presented. When the app asked for none, nothing is drawn. |
 | A forced frame | The same, whether or not the app asked, as when the platform needs the window's content again |
-| Input | Given in the platform's units, to the same entry points the platform's events reach: on the Linux host, the pointer's place in device pixels and a wheel turned by lines or by device pixels. The host turns them into host events as it turns the platform's. |
+| Input | Given in the platform's units, to the same entry points the platform's events reach: on the Linux host, the pointer's place in device pixels, a mouse button pressed or released at it, a wheel turned by lines or by device pixels, and the window gaining or losing the keyboard's focus. The host turns them into host events as it turns the platform's, and shows the pointer shape the app asks for on the window. |
+| Launching again | The host drops the app and starts a new one in the same window, at the clock's time, as a program quit and launched again would. winit allows one event loop in a process, so the window stays. |
 | A new app area | The host asks the platform for a surface of the new size, and tells the app of it as it would the platform's report |
 | Requests | Every request the app made, kept in order for the driver to read, beside the host acting on each as usual |
 | The frame log | The host writes its frame log to a file the driver names, and the driver writes each step it takes into the same file, so the log reads as steps and the frames each one caused |
@@ -63,7 +64,8 @@ replaces, and shares everything else with it.
 The steps of a script mean one thing on every host. The script runner in `notebook-test-support` takes them against
 a **script host**, a trait with the few things a step needs: the app to read, the state the host reports, a
 refresh and a forced frame, the clock, scrolling input at the middle of the app area, a move of the host's
-scroller, a new app area, the requests the app made and an image of the last frame. The test host is one script
+scroller, a new app area, the mouse moved, pressed or released at a point, the window's focus, a new app in place of
+the old, the requests the app made and an image of the last frame. The test host is one script
 host, built in `notebook-test-support`. The driven window is the other, built in the driver program,
 `notebook-script-driver` in `apps/script-driver`, so that `notebook-test-support` never reaches the host's
 windowing libraries and `notebook-desktop` never reaches the runner.
