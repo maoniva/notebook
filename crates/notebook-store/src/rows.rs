@@ -140,8 +140,6 @@ fn kind_from_numbers(kind: i64, task_done: i64) -> Result<Kind, StoreError> {
     }
 }
 
-/// A block's spans as 9-byte records: start and end as unsigned 32-bit numbers, least significant byte first, then
-/// one bit per format.
 fn spans_to_bytes(spans: &[Span]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(spans.len() * SPAN_RECORD_BYTES);
     for span in spans {

@@ -21,7 +21,6 @@ pub const CHECK: Check = Check {
     run,
 };
 
-/// A platform the shared crates must compile for, and the target that stands for it.
 struct Platform {
     name: &'static str,
     target: &'static str,
@@ -103,7 +102,6 @@ fn failure_message(crate_name: &str, platform: &Platform, outcome: &LintOutcome)
     }
 }
 
-/// What one run of the linter for a target found.
 struct LintOutcome {
     compiled: BTreeSet<String>,
     first_errors: BTreeMap<String, String>,
