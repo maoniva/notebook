@@ -183,6 +183,26 @@ impl NotebookView {
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
+    /// Tells the view an edit removed a note, with every block of it, so its note view goes. The viewport anchor
+    /// keeps its block where it was on screen.
+    pub fn remove_note(&mut self, note: NoteId) {
+        self.notes.retain(|entry| entry.id != note);
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
+    }
+
+    /// Tells the view an edit put a note back, at `index` among the notes, holding no block until
+    /// [`Self::change_note`] says what it holds. The viewport anchor keeps its block where it was on screen.
+    pub fn insert_note(&mut self, index: usize, note: NoteId) {
+        let entry = NoteEntry {
+            id: note,
+            block_count: 0,
+            exact_height: None,
+            estimated_height: 0,
+        };
+        self.notes.insert(index.min(self.notes.len()), entry);
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
+    }
+
     /// Changes the height of the viewport, keeping the viewport anchor, and gives up every held margin.
     pub fn set_viewport_height(&mut self, viewport_height: u32) {
         self.viewport_height = viewport_height;

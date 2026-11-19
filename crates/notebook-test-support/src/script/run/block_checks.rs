@@ -84,6 +84,17 @@ impl ScriptRun {
         ))
     }
 
+    pub(super) fn check_note_count(&self, expected: usize) -> Result<(), String> {
+        let count = self.host.app().notes().len();
+        if count == expected {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected the notebook to hold {expected} notes, but it holds {count}"
+            ))
+        }
+    }
+
     fn note_blocks(&self, note: usize) -> Result<Vec<&NoteBlock>, String> {
         let named = self.names.blocks_of(note)?;
         let loaded = self.host.app().loaded_run().blocks;

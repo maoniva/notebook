@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use host_contract::{HostRequest, InputChanges, TextInputRequest};
 use notebook_editing::{Edit, Patch, plan_edit};
 use notebook_editor::{CaretMovement, TypedPiece, deletion, typing_formats};
-use notebook_model::{BlockId, NoteId, Selection, Time};
+use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
 
 use super::NotebookApp;
 use crate::block_layouts::lay_out_loaded_blocks;
@@ -16,9 +16,6 @@ impl NotebookApp {
             let Some(selection) = self.selection else {
                 break;
             };
-            if selection.anchor.block != selection.head.block {
-                break;
-            }
             let applied = match piece {
                 TypedPiece::Text(text) => self.replace_selection(selection, text),
                 TypedPiece::LineBreak => {
@@ -40,6 +37,9 @@ impl NotebookApp {
         let Some(selection) = self.selection else {
             return false;
         };
+        if selection.anchor.block != selection.head.block {
+            return self.replace_selection(selection, "");
+        }
         let Some(kind) = self
             .loaded_block(selection.head.block)
             .map(notebook_model::Block::kind)
@@ -80,7 +80,14 @@ impl NotebookApp {
     }
 
     fn replace_selection(&mut self, selection: Selection, text: &str) -> bool {
-        let (start, end) = if selection.anchor.offset <= selection.head.offset {
+        let loaded = self.library.loaded_blocks();
+        let place = |position: TextPosition| {
+            loaded
+                .iter()
+                .position(|note_block| note_block.block.id() == position.block)
+                .map(|place| (place, position.offset))
+        };
+        let (start, end) = if place(selection.anchor) <= place(selection.head) {
             (selection.anchor, selection.head)
         } else {
             (selection.head, selection.anchor)
@@ -91,12 +98,22 @@ impl NotebookApp {
         let Some(block) = self.loaded_block(start.block) else {
             return false;
         };
-        let edit = Edit::ReplaceText {
-            block: start.block,
-            start: start.offset,
-            end: end.offset,
-            text: text.to_owned(),
-            formats: typing_formats(block, start.offset),
+        let formats = typing_formats(block, start.offset);
+        let edit = if start.block == end.block {
+            Edit::ReplaceText {
+                block: start.block,
+                start: start.offset,
+                end: end.offset,
+                text: text.to_owned(),
+                formats,
+            }
+        } else {
+            Edit::ReplaceAcross {
+                start,
+                end,
+                text: text.to_owned(),
+                formats,
+            }
         };
         self.apply_edit(&edit)
     }
@@ -155,12 +172,22 @@ impl NotebookApp {
             .notebook()
             .map(|notebook| notebook.notes.clone())
             .unwrap_or_default();
+        let run = self.laid_out_run();
         if let Some(view) = self.view.as_mut() {
+            for put_note in &patch.put_notes {
+                if let Some(index) = notes.iter().position(|summary| summary.id == put_note.note) {
+                    view.insert_note(index, put_note.note);
+                }
+            }
             for (note, height_change) in height_changes {
                 view.hold_note_view_margins(note);
                 if let Some(summary) = notes.iter().find(|summary| summary.id == note) {
                     view.change_note(note, summary.block_count, height_change);
                 }
+            }
+            view.set_laid_out_run(run);
+            for removed in &patch.remove_notes {
+                view.remove_note(*removed);
             }
         }
         self.selection = Some(patch.selection);
