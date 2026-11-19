@@ -2,9 +2,11 @@
 # Makes the iOS app bundle "Notebook Rust" (com.avinoam.notebook-rust) from a notebook-ios binary, with the icon
 # from assets/icon. Without --device the bundle is for the simulator and signed ad hoc. With --device it is for an
 # iPhone and signed for development with an Xcode-managed provisioning profile whose application identifier covers
-# com.avinoam.notebook-rust, and the certificate in the keychain that the profile names.
+# com.avinoam.notebook-rust, and the certificate in the keychain that the profile names. With --identifier the bundle
+# takes another identifier, such as com.avinoam.notebook-rust.scenarios for the text input scenarios, so that it is
+# installed beside the app and never over it.
 #
-# Usage: tools/bundle-ios.sh [--device] <notebook-ios binary> <app bundle to make, ending in .app>
+# Usage: tools/bundle-ios.sh [--device] [--identifier <identifier>] <notebook-ios binary> <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.avinoam.notebook-rust
@@ -16,8 +18,12 @@ if [ "${1:-}" = "--device" ]; then
     platform=device
     shift
 fi
+if [ "${1:-}" = "--identifier" ] && [ $# -ge 2 ]; then
+    app_identifier=$2
+    shift 2
+fi
 if [ $# -ne 2 ]; then
-    echo "usage: $0 [--device] <notebook-ios binary> <app bundle to make, ending in .app>" >&2
+    echo "usage: $0 [--device] [--identifier <identifier>] <notebook-ios binary> <app bundle to make, ending in .app>" >&2
     exit 2
 fi
 binary=$1

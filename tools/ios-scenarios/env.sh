@@ -1,0 +1,10 @@
+# Sourced by the scenario scripts. The simulator is the one booted (livetree simulator holds one), unless
+# SCENARIO_UDID names another; the app is the bundle tools/bundle-ios.sh made with the scenarios' identifier.
+scenarios_folder="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export SCENARIO_BUNDLE=com.avinoam.notebook-rust.scenarios
+export SCENARIO_RESULTS="${SCENARIO_RESULTS:-/var/tmp/notebook-rust/ios-scenarios}"
+export SCENARIO_NOTE="$scenarios_folder/note.txt"
+if [ -z "${SCENARIO_UDID:-}" ]; then
+  SCENARIO_UDID="$(xcrun simctl list devices booted -j | python3 -I -c 'import json, sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["state"] == "Booted"))')"
+fi
+export SCENARIO_UDID
