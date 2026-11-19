@@ -255,7 +255,9 @@ run only when a change could affect them.
 ## Speed budgets
 
 The measured budgets were set on 19 November 2026 from the walking skeleton on the Linux machine (Intel Core
-i5-10400T, 6 cores), with the program in a 1200 × 900 window on Xvfb and the large generated library. Each budget
+i5-10400T, 6 cores), with the program in a 1200 × 900 window on Xvfb and the large generated library, at the text size
+of 17 px the app then opened at. Since the same day the app opens at 13 px (spec question 11), which fits more text on
+a screen, so the column "At 13 px" holds the numbers measured again then. Each budget
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
 speed-cold-open`, `speed-scrolling` and `speed-reading` measure one each. They run only when asked, when a change
@@ -265,17 +267,17 @@ job on the machine. The command reads its budgets from this table, by the start 
 Four budgets stay provisional until Phase 1: the skeleton has no editing and never saves, so there is nothing to
 measure them on (`docs/not-yet.md`).
 
-| What | Budget | Measured |
-|---|---|---|
-| The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms | provisional until Phase 1 |
-| A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame | provisional until Phase 1 |
-| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 0.5 frames in 100 over 16.7 ms | 0.04 to 0.23 in 100 over four runs, of about 22,800 frames each |
-| Drift while scrolling | 0 pixels: no block moves except by the scroll itself | provisional until Phase 1 |
-| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 49.2 to 50.0 ms over four runs |
-| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 35.8 to 37.6 ms over four runs |
-| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 80 ms | 56.1 to 56.5 ms over four runs |
-| Reading one screen of blocks from storage: 36 blocks on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.0 to 2.8 ms over eight runs; the slowest read 4.9 ms |
-| Saving 3 unsaved blocks | 5 ms | provisional until Phase 1 |
+| What | Budget | Measured | At 13 px |
+|---|---|---|---|
+| The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms | provisional until Phase 1 | not measured here |
+| A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame | provisional until Phase 1 | not measured here |
+| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, three body lines each, 78 px at 17 px and 60 px at 13 px, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 0.5 frames in 100 over 16.7 ms | 0.04 to 0.23 in 100 over four runs, of about 22,800 frames each | **over budget**: 1.66 in 100 in one run of 15,393 frames |
+| Drift while scrolling | 0 pixels: no block moves except by the scroll itself | provisional until Phase 1 | not measured here |
+| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 49.2 to 50.0 ms over four runs | 57.5 ms in one run |
+| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 35.8 to 37.6 ms over four runs | 44.9 ms in one run |
+| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 80 ms | 56.1 to 56.5 ms over four runs | 68.3 ms in one run |
+| Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.0 to 2.8 ms over eight runs; the slowest read 4.9 ms | 95 in 100 within 1.66 ms on a first launch and 0.79 ms on a later one; the slowest read 4.37 ms |
+| Saving 3 unsaved blocks | 5 ms | provisional until Phase 1 | not measured here |
 
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
   because its launch read adds the library file's text layout environment, which writes to the file and waits for
@@ -288,6 +290,14 @@ measure them on (`docs/not-yet.md`).
   go over it: a read is a fraction of a millisecond of work, but on a first launch, after the launch read has written to the
   file, the slowest of the 1,106 reads in a run reaches 4.9 ms, and one slow read in a thousand would otherwise fail the check
   on noise.
+- At 13 px scrolling fast is over its budget, and the budget stays. Every frame over 16.7 ms was one in which the app
+  waited for storage and laid out the blocks it read (`docs/not-yet.md`): 637 of 15,393 frames, about one in 24,
+  read and laid out a screen of blocks, and 255 of them took over 16.7 ms, with a median of 14.9 ms in the app
+  against 3.1 ms drawing the image and 0.9 ms presenting, the same as in every other frame. 95 in 100 screen reads
+  take within 1.7 ms, so most of that time is the app's own work in the frame, which the frame log does not divide:
+  laying out the 46 blocks of a screen, and handing the input method its surrounding text, which it did in 14,032
+  frames. With the skeleton at 17 px the app's part of such a frame had a median of 3 ms, and ticket #52 measured
+  0.28 to 0.43 in 100 at 17 px with kinds and formats drawn.
 - What the measurements leave out is in `docs/not-yet.md`: Wayland, the Mac, a real reboot and screens beyond
   1200 × 900.
 
