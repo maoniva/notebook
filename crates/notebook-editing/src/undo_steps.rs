@@ -36,7 +36,7 @@ impl UndoStep {
         notes
     }
 
-    fn joined(self, later: Self) -> Self {
+    fn joined(&self, later: &Self) -> Self {
         let mut patch = composed(&self.patch, &later.patch);
         let mut inverse = composed(&later.inverse, &self.inverse);
         let neither_before_nor_after: Vec<BlockId> = patch
@@ -110,7 +110,7 @@ impl UndoSteps {
         };
         let joins = typing_in.is_some() && typing_in == self.open_typing;
         match self.done.pop_back() {
-            Some(open) if joins => self.done.push_back(open.joined(step)),
+            Some(open) if joins => self.done.push_back(open.joined(&step)),
             Some(earlier) => {
                 self.done.push_back(earlier);
                 self.done.push_back(step);

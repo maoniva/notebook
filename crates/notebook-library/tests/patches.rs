@@ -31,13 +31,13 @@ fn id(time: i64, number: usize) -> Id {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct GeneratedBlock {
+pub struct GeneratedBlock {
     kind: usize,
     depth: u8,
     characters: Vec<(usize, usize)>,
 }
 
-pub(crate) fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
+pub fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
     (
         0..KINDS.len(),
         0..4_u8,
@@ -89,7 +89,7 @@ fn built_block(generated: &GeneratedBlock, number: usize, deepest: u8) -> Block 
     .expect("a generated block in canonical form")
 }
 
-pub(crate) fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
+pub fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
     let mut blocks = Vec::new();
     for (note_number, note_blocks) in notes.iter().enumerate() {
         let note = NoteId::new(id(1_600_000_000_000, note_number));
@@ -104,7 +104,7 @@ pub(crate) fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct GeneratedEdit {
+pub struct GeneratedEdit {
     which: usize,
     block: usize,
     start: usize,
@@ -114,7 +114,7 @@ pub(crate) struct GeneratedEdit {
     kind: usize,
 }
 
-pub(crate) fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
+pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
         0..4_usize,
         0..20_usize,
@@ -145,7 +145,7 @@ fn boundary_at_or_before(text: &str, byte: usize) -> TextOffset {
     TextOffset::new(text, byte).expect("a character boundary")
 }
 
-pub(crate) fn edit_on(
+pub fn edit_on(
     blocks: &[NoteBlock],
     generated: &GeneratedEdit,
     new_block: usize,
@@ -183,7 +183,7 @@ pub(crate) fn edit_on(
     (edit, selection)
 }
 
-pub(crate) fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
+fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
     blocks.iter().enumerate().all(|(index, note_block)| {
         let kind = note_block.block.kind();
         let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. });

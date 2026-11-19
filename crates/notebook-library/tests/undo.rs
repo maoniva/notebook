@@ -2,9 +2,9 @@ use notebook_editing::{LoadedRun, StepJoining, UndoSteps, plan_edit};
 use notebook_library::apply_patch;
 use proptest::prelude::*;
 
-use crate::patches::{GeneratedEdit, edit_on, generated_block, generated_edit, notebook_blocks};
+use crate::patches::{edit_on, generated_block, generated_edit, notebook_blocks};
 
-fn joining(alone: bool) -> StepJoining {
+const fn joining(alone: bool) -> StepJoining {
     if alone {
         StepJoining::Alone
     } else {
@@ -22,7 +22,6 @@ proptest! {
         let mut edited = blocks.clone();
         let mut steps = UndoSteps::default();
         for (number, (generated, alone, ends_step)) in edits.iter().enumerate() {
-            let generated: &GeneratedEdit = generated;
             let (edit, selection) = edit_on(&edited, generated, number);
             let run = LoadedRun { blocks: &edited, reaches_start: true, reaches_end: true };
             if let Ok(planned) = plan_edit(&edit, run, selection) {
