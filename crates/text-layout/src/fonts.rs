@@ -4,6 +4,11 @@ use parley::{
     StyleProperty,
 };
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use drawing::FontData;
+
 use crate::paragraph::{ParagraphLayout, TextLayoutEnvironment};
 
 const BUNDLED_FAMILY: &str = "Inter";
@@ -22,6 +27,7 @@ const BUNDLED_FONT_FILES: [&[u8]; 4] = [
 pub struct Fonts {
     font_context: FontContext,
     layout_context: LayoutContext<()>,
+    font_data_by_blob: HashMap<(u64, u32), FontData>,
 }
 
 impl std::fmt::Debug for Fonts {
@@ -41,14 +47,22 @@ impl Fonts {
             }),
             source_cache: SourceCache::default(),
         };
+        let mut font_data_by_blob = HashMap::new();
         for font_file in BUNDLED_FONT_FILES {
-            font_context
-                .collection
-                .register_fonts(Blob::new(std::sync::Arc::new(font_file)), None);
+            let shared_bytes: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(font_file);
+            let blob = Blob::new(Arc::clone(&shared_bytes));
+            let blob_id = blob.id();
+            for (_, fonts) in font_context.collection.register_fonts(blob, None) {
+                for font in fonts {
+                    let index = font.index();
+                    font_data_by_blob.insert((blob_id, index), FontData::new(Arc::clone(&shared_bytes), index));
+                }
+            }
         }
         Self {
             font_context,
             layout_context: LayoutContext::new(),
+            font_data_by_blob,
         }
     }
 
@@ -73,6 +87,6 @@ impl Fonts {
         let mut layout = builder.build(text);
         layout.set_alignment(Alignment::Start, AlignmentOptions::default());
         layout.break_all_lines(Some(environment.text_width as f32));
-        ParagraphLayout::from_parley(&layout, environment)
+        ParagraphLayout::from_parley(&layout, environment, &self.font_data_by_blob)
     }
 }
