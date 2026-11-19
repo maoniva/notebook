@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::time::Duration;
 
 use host_contract::{
@@ -21,20 +20,4 @@ pub const fn preferences(appearance: Appearance) -> Preferences {
         caret_blink_interval: Some(Duration::from_millis(500)),
         reduce_motion: false,
     }
-}
-
-/// The data folder of the app named `identifier`, such as `com.example.app`: the folder of that name under
-/// `~/Library/Application Support`.
-///
-/// Gives `None` when `HOME` is not an absolute path. Nothing is read or made on disk.
-#[must_use]
-pub fn data_folder(identifier: &str) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())?;
-    Some(
-        home.join("Library")
-            .join("Application Support")
-            .join(identifier),
-    )
 }

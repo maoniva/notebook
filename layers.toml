@@ -8,9 +8,9 @@
 # - A heavy library appears only in the crates listed beside it, which includes everything it is reached through.
 #   A name ending in `*` stands for every package that starts with the rest.
 # - `unsafe` appears only in the folders under `unsafe-folders`, which talk to code outside Rust (rule 6). Each is a
-#   path from the root and must exist. None does yet.
+#   path from the root and must exist.
 
-unsafe-folders = []
+unsafe-folders = ["crates/host/src/ios"]
 
 adapters = ["host", "host-test", "drawing-cpu", "notebook-store-sqlite"]
 test-only = ["notebook-test-support"]

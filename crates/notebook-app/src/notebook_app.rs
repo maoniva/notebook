@@ -400,7 +400,7 @@ impl App for NotebookApp {
 }
 
 fn whole_pixels_as_f64(pixels: u64) -> f64 {
-    u32::try_from(pixels).map_or(f64::from(u32::MAX), f64::from)
+    f64::from(u32::try_from(pixels).unwrap_or(u32::MAX))
 }
 
 fn area_width(state: HostState) -> u16 {

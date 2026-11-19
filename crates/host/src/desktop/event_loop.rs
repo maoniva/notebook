@@ -11,10 +11,10 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::ModifiersState;
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
-use super::frame_log::FrameLog;
 use super::presenting::Presenter;
 use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
 use super::{DesktopError, WindowOptions};
+use crate::frame_log::FrameLog;
 
 /// Opens one window and runs `app` in it until the app closes it.
 ///
