@@ -188,6 +188,23 @@ fn a_jump_stays_a_jump_when_a_later_move_keeps_the_anchor() {
 }
 
 #[test]
+fn a_reveal_is_handed_over_as_a_jump() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![set_scroller(9000.0, 6000.0, ScrollReason::Reveal)],
+        _ => Vec::new(),
+    });
+
+    assert_eq!(
+        host.take_scroller_change(),
+        Some(ScrollerChange {
+            extent: 9000.0,
+            offset: 6000.0,
+            reason: ScrollReason::Jump,
+        })
+    );
+}
+
+#[test]
 fn a_new_size_or_appearance_is_sent_as_a_new_state() {
     let mut host = asking(|_| Vec::new());
     let turned = ViewSize {

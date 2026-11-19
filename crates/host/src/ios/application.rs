@@ -13,10 +13,10 @@ use objc2_ui_kit::{
 };
 
 use super::IosOptions;
-use super::scroll_view::{HostScrollView, Launch};
+use super::scroll_view::{HostScrollView, Launch, Timing};
 use crate::frame_log::FrameLog;
 
-const APP_DELEGATE_CLASS: &str = "NotebookRustAppDelegate";
+const APP_DELEGATE_CLASS: &str = "HostAppDelegate";
 
 thread_local! {
     static WAITING_LAUNCH: RefCell<Option<Launch>> = const { RefCell::new(None) };
@@ -33,8 +33,7 @@ pub fn run(app: Box<dyn App>, options: IosOptions) -> ! {
     WAITING_LAUNCH.with(|waiting| {
         waiting.replace(Some(Launch {
             app,
-            started,
-            frame_log,
+            timing: Timing { started, frame_log },
         }));
     });
     let _ = (AppDelegate::class(), SceneDelegate::class());
@@ -44,7 +43,7 @@ pub fn run(app: Box<dyn App>, options: IosOptions) -> ! {
 define_class!(
     #[unsafe(super(UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "NotebookRustAppDelegate"]
+    #[name = "HostAppDelegate"]
     struct AppDelegate;
 
     unsafe impl NSObjectProtocol for AppDelegate {}
@@ -71,7 +70,7 @@ struct SceneIvars {
 define_class!(
     #[unsafe(super(UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "NotebookRustSceneDelegate"]
+    #[name = "HostSceneDelegate"]
     #[ivars = SceneIvars]
     struct SceneDelegate;
 
@@ -144,7 +143,7 @@ fn note_launched() {
         if let Some(frame_log) = waiting
             .borrow()
             .as_ref()
-            .and_then(|launch| launch.frame_log.as_ref())
+            .and_then(|launch| launch.timing.frame_log.as_ref())
         {
             frame_log.event_loop_made(Instant::now());
         }

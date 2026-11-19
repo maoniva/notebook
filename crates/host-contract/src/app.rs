@@ -6,7 +6,8 @@ use crate::{HostEvent, HostRequest, HostTime, TextInputDocument};
 /// The app's side of the contract, which a host runs.
 ///
 /// Every call comes from the host's main thread, and never from inside another call to the app. After every call
-/// the host takes the app's queued requests with [`App::drain_requests`].
+/// the host takes the app's queued requests with [`App::drain_requests`]. A boxed app is an app too, so a host
+/// can hold one whose type it learns only at run time.
 pub trait App {
     /// Takes one event from the host, and says whether the app used it.
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome;
@@ -22,6 +23,28 @@ pub trait App {
 
     /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
+}
+
+impl<T: App + ?Sized> App for Box<T> {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        (**self).handle_event(event)
+    }
+
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        (**self).draw_frame(request)
+    }
+
+    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        (**self).text_input()
+    }
+
+    fn hit_kind(&self, point: Point) -> HitKind {
+        (**self).hit_kind(point)
+    }
+
+    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        (**self).drain_requests(requests);
+    }
 }
 
 /// Whether the app used an event.

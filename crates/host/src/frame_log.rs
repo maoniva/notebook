@@ -55,16 +55,8 @@ impl FrameLog {
     }
 
     #[cfg(target_os = "ios")]
-    pub fn scroller_moved(&self, details: &str) {
-        eprintln!(
-            "scroller moved: {} {details}",
-            self.times_of(Instant::now())
-        );
-    }
-
-    #[cfg(target_os = "ios")]
-    pub fn scroller_set(&self, details: &str) {
-        eprintln!("scroller set: {} {details}", self.times_of(Instant::now()));
+    pub fn happening(&self, happening: &str, details: &str) {
+        eprintln!("{happening}: {} {details}", self.times_of(Instant::now()));
     }
 
     fn write_moment(&self, moment: &str, at: Instant) {
