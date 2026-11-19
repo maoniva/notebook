@@ -39,6 +39,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Saving the selection, so the caret comes back where it was on reopening. Only the viewport anchor is saved. | `notebook-store`, `notebook-library` |
 | Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |
 | Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
+| Saving note heights for a text layout environment the library file does not hold. Only the launch read adds an environment; a save's heights for any other are dropped, since heights are rebuildable. | `notebook-store` |
 
 ## Content
 
@@ -48,6 +49,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Marks on text beyond the five formats, such as a link or a date | `notebook-model` |
 | A title or a preview for a note. Defined when the list of notes is planned. | `notebook-model` |
 | Formatting kept when pasting from other apps | `notebook-editing` |
+| Which characters a block's text may hold beyond refusing NUL, such as whether it may contain a line break. `Block::new` refuses only NUL. | `notebook-model` |
+| Text positions, selections and fragments. Phase 1 builds them with the editor. | `notebook-model` |
 
 ## Checks
 
