@@ -30,6 +30,7 @@ mod control_checks;
 mod drawn_checks;
 mod input_method_checks;
 mod launching;
+mod list_drag_checks;
 mod loading_checks;
 mod pointer_steps;
 mod saving_checks;
@@ -286,6 +287,7 @@ impl ScriptRun {
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
             Step::ExpectBlockTops(_) | Step::ExpectBlocksDrawn => self.check_drawn_blocks(step),
+            Step::ListDrag(expectation) => self.check_list_drag(expectation),
             Step::ExpectTextSize(expected) => self.check_text_size(*expected),
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
@@ -317,8 +319,7 @@ impl ScriptRun {
             | Step::ExpectViewportAnchor(_) => self.check_saving(step),
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::ExpectNoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
-            Step::ExpectWindowOpens(expected) => self.check_window_opens(*expected),
-            Step::ExpectSavedWindowPlace(expected) => self.check_saved_window_place(*expected),
+            Step::ExpectWindowOpens(_) | Step::ExpectSavedWindowPlace(_) => self.check_window(step),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)

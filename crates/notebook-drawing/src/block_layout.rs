@@ -112,6 +112,23 @@ impl BlockLayout {
         })
     }
 
+    /// The rectangle of a list item's list marker, from the block's top left corner: its bullet or number on its first
+    /// line, or its checkbox. It is `None` for a block that is not a list item.
+    #[must_use]
+    pub fn list_marker_rect(&self) -> Option<Rect> {
+        match &self.look {
+            Look::Bullet { marker } | Look::Numbered { marker, .. } => {
+                let right = f32::from(self.text_left) - f32::from(self.marker_gap);
+                Some(Rect::new(
+                    Point::new(right - marker.width(), f32::from(self.text_top)),
+                    Size::new(marker.width(), f32::from(self.line_height)),
+                ))
+            }
+            Look::Checkbox { .. } => self.checkbox_rect(),
+            Look::Text | Look::SectionBreak { .. } => None,
+        }
+    }
+
     /// The caret's rectangle at `text_offset`, a UTF-8 byte offset into the block's text, from the block's top left
     /// corner: as tall as its line, as wide as the caret, and centred on a whole pixel.
     #[must_use]

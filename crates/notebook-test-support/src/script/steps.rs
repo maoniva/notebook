@@ -16,6 +16,7 @@ use crate::script::haptic_steps::{HAPTIC_STEPS, PlayedHaptic};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
+use crate::script::list_drag_steps::{LIST_DRAG_STEPS, ListDragExpectation};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::{BlockRead, SaveAnswer};
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
@@ -106,6 +107,7 @@ pub enum Step {
         time: Time,
     },
     ExpectNotebookName(String),
+    ListDrag(ListDragExpectation),
     Toolbar(ToolbarStep),
     Clipboard(ClipboardStep),
     ExpectNoteBlockCount(usize, usize),
@@ -331,6 +333,7 @@ const REASONS: &[(&str, ScrollReason)] = &[
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let tables = [
+        LIST_DRAG_STEPS,
         STEPS,
         SAVING_STEPS,
         CLIPBOARD_STEPS,

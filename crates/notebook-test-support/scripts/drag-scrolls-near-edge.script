@@ -1,0 +1,64 @@
+# While a list item is lifted with the pointer within 44 pixels of the top or bottom of the viewport, the viewport
+# scrolls toward that edge, 20 pixels a second for each pixel the pointer is into that band, as dragging a selection
+# past the viewport does. The lifted item stays under the pointer, and lands where the scrolling has brought it.
+#
+# The notebook view is 64 + 20 items of 34 + 64 pixels, and opens scrolled to its end, 600 pixels above it. Item 6's
+# top is 64 + 5 times 34, at 26 in the viewport.
+
+note
+  bullet "Item 1"
+  bullet "Item 2"
+  bullet "Item 3"
+  bullet "Item 4"
+  bullet "Item 5"
+  bullet "Item 6"
+  bullet "Item 7"
+  bullet "Item 8"
+  bullet "Item 9"
+  bullet "Item 10"
+  bullet "Item 11"
+  bullet "Item 12"
+  bullet "Item 13"
+  bullet "Item 14"
+  bullet "Item 15"
+  bullet "Item 16"
+  bullet "Item 17"
+  bullet "Item 18"
+  bullet "Item 19"
+  bullet "Item 20"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 208
+press at 96 39
+
+# 10 pixels from the top is 34 pixels into the band: 680 pixels a second, timed from the first frame.
+move pointer to 96 10
+refresh
+expect viewport offset 208
+expect lifted item drawn at 80 -3
+wait 100 ms
+refresh
+expect viewport offset 140
+expect lifted item drawn at 80 -3
+wait 100 ms
+refresh
+expect viewport offset 72
+wait 100 ms
+refresh
+expect viewport offset 4
+wait 100 ms
+refresh
+expect viewport offset 0
+wait 200 ms
+refresh
+refresh
+expect no frame
+
+release at 96 10
+expect note 1 blocks bullet "Item 6", bullet "Item 1", bullet "Item 2", bullet "Item 3", bullet "Item 4", bullet "Item 5", bullet "Item 7", bullet "Item 8", bullet "Item 9", bullet "Item 10", bullet "Item 11", bullet "Item 12", bullet "Item 13", bullet "Item 14", bullet "Item 15", bullet "Item 16", bullet "Item 17", bullet "Item 18", bullet "Item 19", bullet "Item 20"
+
+# The blocks slide to their places, and then nothing more is drawn.
+repeat until no frame, wait 100 ms, refresh

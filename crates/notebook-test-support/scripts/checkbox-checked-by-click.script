@@ -1,5 +1,6 @@
-# A press on a checkbox checks or unchecks its checkbox list item, as an undo step of its own, and leaves the caret
-# where it was. The pointer is an arrow over a checkbox. A press on the item's text places the caret as usual.
+# A click on a checkbox checks or unchecks its checkbox list item, as an undo step of its own, and leaves the caret
+# where it was. The pointer is a hand that can grab over a checkbox, since a checkbox is a list marker and a list
+# item can be dragged by it. A press on the item's text places the caret as usual.
 #
 # The app area is 800 pixels wide, so the text starts 80 from the left, and a checkbox at indent 0 is the 15 pixel
 # square from 85 to 100, 5 pixels below its block's top. The note is two items of 26 + 8 pixels, so 40 in 100 of the
@@ -17,7 +18,7 @@ expect block tops 225 259
 expect caret at note 1 block 2 offset 4
 
 move pointer to 92 237
-expect pointer shape arrow
+expect pointer shape grab
 move pointer to 120 237
 expect pointer shape text
 
