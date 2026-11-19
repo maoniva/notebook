@@ -57,37 +57,56 @@ impl Id {
     }
 }
 
-macro_rules! id_of {
-    ($(#[$doc:meta])* $name:ident) => {
-        $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-        pub struct $name(Id);
+/// The id of a notebook.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NotebookId(Id);
 
-        impl $name {
-            /// Names a thing by its id.
-            #[must_use]
-            pub const fn new(id: Id) -> Self {
-                Self(id)
-            }
+impl NotebookId {
+    /// Names a notebook by its id.
+    #[must_use]
+    pub const fn new(id: Id) -> Self {
+        Self(id)
+    }
 
-            /// The id.
-            #[must_use]
-            pub const fn id(self) -> Id {
-                self.0
-            }
-        }
-    };
+    /// The id.
+    #[must_use]
+    pub const fn id(self) -> Id {
+        self.0
+    }
 }
 
-id_of!(
-    /// The id of a notebook.
-    NotebookId
-);
-id_of!(
-    /// The id of a note.
-    NoteId
-);
-id_of!(
-    /// The id of a block.
-    BlockId
-);
+/// The id of a note.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NoteId(Id);
+
+impl NoteId {
+    /// Names a note by its id.
+    #[must_use]
+    pub const fn new(id: Id) -> Self {
+        Self(id)
+    }
+
+    /// The id.
+    #[must_use]
+    pub const fn id(self) -> Id {
+        self.0
+    }
+}
+
+/// The id of a block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct BlockId(Id);
+
+impl BlockId {
+    /// Names a block by its id.
+    #[must_use]
+    pub const fn new(id: Id) -> Self {
+        Self(id)
+    }
+
+    /// The id.
+    #[must_use]
+    pub const fn id(self) -> Id {
+        self.0
+    }
+}
