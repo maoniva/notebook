@@ -5,13 +5,13 @@ use geometry::Point;
 use host_contract::{
     EventOutcome, HostRequest, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
 };
-use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::make_library_file;
-use crate::script::Failure;
 use crate::script::scene::{Scene, SceneLibrary};
+use crate::script::script_host::ScriptHost;
+use crate::script::{Failure, OpenScriptHost};
 use crate::script::steps::{ScrollerMove, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
@@ -20,10 +20,9 @@ const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
 static NEXT_LIBRARY: AtomicU32 = AtomicU32::new(0);
 
-/// A script being run: the app on the test host, and what the steps so far saw of it.
-#[derive(Debug)]
+/// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
-    host: TestHost<NotebookApp>,
+    host: Box<dyn ScriptHost>,
     stored_images: PathBuf,
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
@@ -31,9 +30,14 @@ pub struct ScriptRun {
 }
 
 impl ScriptRun {
-    /// Makes the scene's library in a new folder and starts the app on it, failing on `line` if the library cannot
-    /// be made.
-    pub fn start(scene: &Scene, line: usize, stored_images: &Path) -> Result<Self, Failure> {
+    /// Makes the scene's library in a new folder and starts the app on it in the host `open_host` opens, failing on
+    /// `line` if the library or the host cannot be made.
+    pub fn start(
+        scene: &Scene,
+        line: usize,
+        stored_images: &Path,
+        open_host: &mut OpenScriptHost<'_>,
+    ) -> Result<Self, Failure> {
         let failure = |message: String| Failure { line, message };
         let save = match &scene.library {
             SceneLibrary::Generated(recipe) => recipe.content(),
@@ -50,8 +54,9 @@ impl ScriptRun {
         let storage = start_storage_thread()
             .map_err(|error| failure(format!("the storage thread cannot start: {error}")))?;
         let app = NotebookApp::new(storage, path, scene.launched_at);
+        let host = open_host(app, scene.host.state(scene.app_area)).map_err(failure)?;
         let mut run = Self {
-            host: TestHost::new(app, scene.host.state(scene.app_area)),
+            host,
             stored_images: stored_images.to_path_buf(),
             last_refresh_drew: None,
             last_outcome: None,
@@ -61,8 +66,9 @@ impl ScriptRun {
         Ok(run)
     }
 
-    /// Takes one step, saying what differed if it is not met.
-    pub fn take(&mut self, step: &Step) -> Result<(), String> {
+    /// Takes one step, the words `text` on `line`, saying what differed if it is not met.
+    pub fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
+        self.host.step_starting(line, text);
         let taken = self.take_input(step).unwrap_or_else(|| self.check(step));
         self.requests.extend(self.host.take_requests());
         taken
@@ -71,13 +77,13 @@ impl ScriptRun {
     fn take_input(&mut self, step: &Step) -> Option<Result<(), String>> {
         let outcome = match *step {
             Step::Refresh => {
-                self.last_refresh_drew = Some(self.host.refresh().is_some());
-                return Some(Ok(()));
+                return Some(
+                    self.host
+                        .refresh()
+                        .map(|drew| self.last_refresh_drew = Some(drew)),
+                );
             }
-            Step::ForceFrame => {
-                self.host.force_frame();
-                return Some(Ok(()));
-            }
+            Step::ForceFrame => return Some(self.host.force_frame()),
             Step::Wait(duration) => {
                 self.host.advance_time(duration);
                 return Some(Ok(()));
@@ -91,11 +97,7 @@ impl ScriptRun {
                 }
                 Ok(self.host.move_scroller(offset, motion))
             }
-            Step::AppArea(size) => {
-                let mut state = self.host.state();
-                state.area.size = size;
-                Ok(self.host.set_state(state))
-            }
+            Step::AppArea(size) => self.host.resize_app_area(size),
             _ => return None,
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
@@ -116,6 +118,11 @@ impl ScriptRun {
             position: middle,
             modifiers: Modifiers::NONE,
         }))
+    }
+
+    /// Ends the run once every step has passed.
+    pub fn finish(&mut self) -> Result<(), String> {
+        self.host.finish()
     }
 
     fn check(&mut self, step: &Step) -> Result<(), String> {
@@ -185,7 +192,7 @@ impl ScriptRun {
 
     fn check_block_tops(&self, expected: &[u64]) -> Result<(), String> {
         let expected_text = joined(expected.iter());
-        if self.host.last_frame().is_none() {
+        if !self.host.has_drawn_frame() {
             return Err(format!(
                 "expected the block tops {expected_text}, but no frame has been drawn"
             ));
@@ -211,11 +218,12 @@ impl ScriptRun {
     }
 
     fn check_frame_like(&self, name: &str) -> Result<(), String> {
-        let frame = self
+        let image = self
             .host
-            .last_frame()
+            .last_frame_image()
+            .map_err(|why| format!("expected a frame like {name}, but {why}"))?
             .ok_or_else(|| format!("expected a frame like {name}, but no frame has been drawn"))?;
-        compare_with_stored_image(draw_image(frame), &self.stored_images, name)
+        compare_with_stored_image(image, &self.stored_images, name)
     }
 
     fn check_scroller_moves(&mut self, expected: &[ScrollerMove]) -> Result<(), String> {

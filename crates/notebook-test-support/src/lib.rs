@@ -6,7 +6,8 @@
 //!
 //! A script is a text file of input and expectations run against `notebook-app` on the test host, in the format
 //! `docs/design/scripts.md` gives. [`run_script_file`] runs one, and its failure names the file, the line and what
-//! differed. The crate's test program runs every script in its `scripts` folder.
+//! differed. The crate's test program runs every script in its `scripts` folder. [`run_script_file_on`] runs one on
+//! another [`ScriptHost`], such as a real host's window that the `notebook-script-driver` program drives.
 
 mod content;
 mod generated_library;
@@ -17,4 +18,7 @@ mod text;
 
 pub use generated_library::{GeneratedLibraryError, make_generated_library};
 pub use recipe::{LongNote, Recipe};
-pub use script::{ScriptFailure, assert_script_file_passes, run_script, run_script_file};
+pub use script::{
+    OpenScriptHost, ScriptFailure, ScriptHost, assert_script_file_passes, run_script,
+    run_script_file, run_script_file_on, run_script_on,
+};
