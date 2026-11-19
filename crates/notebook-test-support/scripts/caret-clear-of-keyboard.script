@@ -64,21 +64,32 @@ expect no toolbar
 expect viewport offset 370
 expect scroller moves 370 of 1358 for reveal
 
-# When the keyboard goes, so does its room: the notebook height is 978 again, so the viewport stops at 978 - 844.
+# Composing text that wraps the caret onto a second line reveals it at once, while the text is still composing.
+input method composes " and the ink had faded into the paper over many long years"
+refresh
+expect viewport offset 396
+expect scroller moves 396 of 1384 for reveal
+input method ends composing
+refresh
+expect caret at note 1 block 21 offset 59
+expect viewport offset 396
+expect scroller moves none
+
+# When the keyboard goes, so does its room: the notebook height is 1004, so the viewport stops at 1004 - 844.
 keyboard hides
 refresh
-expect viewport offset 134
-expect scroller moves 134 of 978 for keep anchor
+expect viewport offset 160
+expect scroller moves 160 of 1004 for keep anchor
 
-# The caret at the start of Line 3, at 132, is just above the viewport: the keyboard rising and falling keeps the
+# The caret at the start of Line 3, at 132, is above the viewport: the keyboard rising and falling keeps the
 # viewport where the reader scrolled it, and gives the scroller only the room's new extent.
 platform selects 0 to 0
 expect caret at note 1 block 3 offset 0
 keyboard shows 336 pixels tall
 refresh
-expect viewport offset 134
-expect scroller moves 134 of 1358 for keep anchor
+expect viewport offset 160
+expect scroller moves 160 of 1384 for keep anchor
 keyboard hides
 refresh
-expect viewport offset 134
-expect scroller moves 134 of 978 for keep anchor
+expect viewport offset 160
+expect scroller moves 160 of 1004 for keep anchor
