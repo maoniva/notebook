@@ -3,8 +3,10 @@ use geometry::{Insets, Scale, Size, pixels_from_f64, whole_pixels_at_most};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollReason,
-    ScrollerMotion, ServiceFailure, ServiceResult,
+    ScrollerMotion, ServiceFailure, ServiceResult, TextInputRequest,
 };
+
+mod text_input;
 
 const RENDERER_WORKER_THREADS: u16 = 4;
 
@@ -73,6 +75,8 @@ pub struct ScrollerHost<A: App> {
     driven: Option<Vec<HostRequest>>,
     close_requested: bool,
     close_wanted: bool,
+    text_input_requests: Vec<TextInputRequest>,
+    platform_typing: bool,
 }
 
 impl<A: App> ScrollerHost<A> {
@@ -120,6 +124,8 @@ impl<A: App> ScrollerHost<A> {
             driven,
             close_requested: false,
             close_wanted: false,
+            text_input_requests: Vec::new(),
+            platform_typing: false,
         };
         host.deliver(now, HostEventKind::Started(state));
         host
@@ -141,9 +147,12 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Whether the host has something to do in the next layout pass: a frame to draw, a move of the scroll view
-    /// to hand over or a host service to answer.
+    /// to hand over, a host service to answer or a request of text input to follow.
     pub const fn wants_layout(&self) -> bool {
-        self.frame_wanted || self.scroller_change.is_some() || !self.services_to_answer.is_empty()
+        self.frame_wanted
+            || self.scroller_change.is_some()
+            || !self.services_to_answer.is_empty()
+            || !self.text_input_requests.is_empty()
     }
 
     /// Every request the app made since the last call, in order, for a host made with [`Self::driven`].
@@ -301,9 +310,8 @@ impl<A: App> ScrollerHost<A> {
                     });
                 }
                 HostRequest::Close => self.close_wanted = self.close_requested,
-                HostRequest::WakeAt(_)
-                | HostRequest::PointerShape(_)
-                | HostRequest::TextInput(_) => {}
+                HostRequest::TextInput(request) => self.keep_text_input_request(request),
+                HostRequest::WakeAt(_) | HostRequest::PointerShape(_) => {}
             }
         }
     }
