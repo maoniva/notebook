@@ -1,0 +1,78 @@
+use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
+use parley::{
+    Alignment, AlignmentOptions, FontContext, FontFamily, LayoutContext, LineHeight, OverflowWrap,
+    StyleProperty,
+};
+
+use crate::paragraph::{ParagraphLayout, TextLayoutEnvironment};
+
+const BUNDLED_FAMILY: &str = "Inter";
+
+const BUNDLED_FONT_FILES: [&[u8]; 4] = [
+    include_bytes!("../../../assets/fonts/Inter-Latin.ttf"),
+    include_bytes!("../../../assets/fonts/Inter-Latin-Italic.ttf"),
+    include_bytes!("../../../assets/fonts/Inter-LatinExt.ttf"),
+    include_bytes!("../../../assets/fonts/Inter-LatinExt-Italic.ttf"),
+];
+
+/// The fonts text is laid out with, and what laying out needs to keep between paragraphs.
+///
+/// The fonts are the ones bundled in `assets/fonts/`, built into the program. The system's fonts are never scanned
+/// or read.
+pub struct Fonts {
+    font_context: FontContext,
+    layout_context: LayoutContext<()>,
+}
+
+impl std::fmt::Debug for Fonts {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Fonts").finish_non_exhaustive()
+    }
+}
+
+impl Fonts {
+    /// Loads the bundled fonts.
+    #[must_use]
+    pub fn bundled() -> Self {
+        let mut font_context = FontContext {
+            collection: Collection::new(CollectionOptions {
+                shared: false,
+                system_fonts: false,
+            }),
+            source_cache: SourceCache::default(),
+        };
+        for font_file in BUNDLED_FONT_FILES {
+            font_context
+                .collection
+                .register_fonts(Blob::new(std::sync::Arc::new(font_file)), None);
+        }
+        Self {
+            font_context,
+            layout_context: LayoutContext::new(),
+        }
+    }
+
+    /// Eight bytes that change whenever the fonts or the way lines break change, so that a note height saved in
+    /// one text layout environment is never taken for a height in another.
+    #[must_use]
+    pub fn layout_fingerprint(&self) -> [u8; 8] {
+        crate::fingerprint::layout_fingerprint(&BUNDLED_FONT_FILES)
+    }
+
+    /// Lays out one paragraph of text in a text layout environment.
+    pub fn lay_out_paragraph(&mut self, text: &str, environment: TextLayoutEnvironment) -> ParagraphLayout {
+        let mut builder = self
+            .layout_context
+            .ranged_builder(&mut self.font_context, text, 1.0, true);
+        builder.push_default(StyleProperty::FontFamily(FontFamily::named(BUNDLED_FAMILY)));
+        builder.push_default(StyleProperty::FontSize(environment.text_size as f32));
+        builder.push_default(StyleProperty::LineHeight(LineHeight::Absolute(
+            environment.line_height() as f32,
+        )));
+        builder.push_default(StyleProperty::OverflowWrap(OverflowWrap::Anywhere));
+        let mut layout = builder.build(text);
+        layout.set_alignment(Alignment::Start, AlignmentOptions::default());
+        layout.break_all_lines(Some(environment.text_width as f32));
+        ParagraphLayout::from_parley(&layout, environment)
+    }
+}

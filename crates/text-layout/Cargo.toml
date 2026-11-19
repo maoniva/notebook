@@ -17,3 +17,6 @@ path = "tests/main.rs"
 
 [lints]
 workspace = true
+
+[dependencies]
+parley = { version = "=0.13.0", default-features = false, features = ["std"] }
