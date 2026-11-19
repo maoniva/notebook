@@ -19,6 +19,7 @@ fn tall_notebook_view() -> NotebookView {
             top_margin: 40,
             bottom_margin: 40,
             separator_height: 1,
+            room_above_short_note_percent: 40,
         },
         300,
     )

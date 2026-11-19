@@ -7,6 +7,7 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     top_margin: 40,
     bottom_margin: 40,
     separator_height: 1,
+    room_above_short_note_percent: 40,
 };
 
 pub fn note(number: u8) -> NoteId {
