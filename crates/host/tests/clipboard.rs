@@ -62,7 +62,7 @@ fn made_up(text: &str) -> ClipboardRepresentation {
     }
 }
 
-fn write_request(id: u64, representations: Vec<ClipboardRepresentation>) -> HostRequest {
+const fn write_request(id: u64, representations: Vec<ClipboardRepresentation>) -> HostRequest {
     HostRequest::Service {
         id: RequestId(id),
         service: ServiceRequest::WriteClipboard(ClipboardContent { representations }),
