@@ -12,7 +12,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 4203
+expect viewport offset 4761
 
 fingers down
 wait 10 ms
@@ -26,43 +26,43 @@ fingers move 20 pixels up
 expect handled
 refresh
 expect frame
-expect viewport offset 4123
+expect viewport offset 4681
 
 wait 5 ms
 fingers up
 expect handled
 refresh
 expect frame
-expect viewport offset 4123
+expect viewport offset 4681
 
 wait 16 ms
 refresh
 expect frame
-expect viewport offset 4092
+expect viewport offset 4650
 
 wait 84 ms
 refresh
 expect frame
-expect viewport offset 3942
+expect viewport offset 4500
 
 wait 400 ms
 refresh
 expect frame
-expect viewport offset 3336
+expect viewport offset 4050
 
 wait 1000 ms
 refresh
 expect frame
-expect viewport offset 3018
+expect viewport offset 3672
 
 wait 1000 ms
 refresh
 expect frame
-expect viewport offset 2978
+expect viewport offset 3632
 
 # Once stopped, it asks for no frame, and nothing moves.
 wait 1000 ms
 refresh
 expect no frame
 force frame
-expect viewport offset 2978
+expect viewport offset 3632

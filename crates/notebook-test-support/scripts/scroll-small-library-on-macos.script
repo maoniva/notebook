@@ -7,28 +7,28 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect scroller moves 4203 of 4563 for jump
+expect scroller moves 4761 of 5121 for jump
 
-move scroller to 4047 dragging
+move scroller to 4605 dragging
 expect handled
 refresh
 expect frame
-expect viewport offset 4047
-expect block tops 3975 4061 4147 4207 4319 4379
+expect viewport offset 4605
+expect block tops 4513 4703 4763
 expect scroller moves none
 
-move scroller to 4263 dragging
+move scroller to 4821 dragging
 refresh
-expect viewport offset 4203
+expect viewport offset 4761
 
-move scroller to 4230 decelerating
+move scroller to 4788 decelerating
 refresh
 expect no frame
 expect scroller moves none
 
-move scroller to 4203 settled
+move scroller to 4761 settled
 refresh
 expect no frame
 force frame
-expect viewport offset 4203
-expect block tops 4147 4207 4319 4379 4413
+expect viewport offset 4761
+expect block tops 4703 4763

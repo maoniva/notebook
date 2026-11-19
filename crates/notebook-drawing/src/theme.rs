@@ -1,0 +1,148 @@
+use drawing::Colour;
+use text_layout::{ParagraphStyle, TextColours};
+
+/// The colours a notebook view is drawn in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Theme {
+    /// The background behind everything.
+    pub paper: Colour,
+    /// The text and the list markers.
+    pub ink: Colour,
+    /// The text of a checked checkbox list item.
+    pub checked_ink: Colour,
+    /// The fill behind highlighted text.
+    pub highlight: Colour,
+    /// The note separators and section breaks.
+    pub separator: Colour,
+}
+
+impl Theme {
+    /// Dark ink on light paper.
+    pub const LIGHT: Self = Self {
+        paper: Colour::opaque(255, 254, 252),
+        ink: Colour::opaque(55, 52, 44),
+        checked_ink: Colour::opaque(150, 146, 136),
+        highlight: Colour::opaque(255, 236, 153),
+        separator: Colour::opaque(226, 223, 216),
+    };
+
+    /// Light ink on dark paper.
+    pub const DARK: Self = Self {
+        paper: Colour::opaque(18, 18, 18),
+        ink: Colour::opaque(237, 233, 223),
+        checked_ink: Colour::opaque(128, 125, 118),
+        highlight: Colour::opaque(94, 80, 24),
+        separator: Colour::opaque(60, 58, 54),
+    };
+
+    pub(crate) const fn text_colours(self, checked: bool) -> TextColours {
+        TextColours {
+            ink: if checked { self.checked_ink } else { self.ink },
+            highlight: self.highlight,
+        }
+    }
+}
+
+/// How one kind of block is set: its type, and the space above and below its text, which are part of its height.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct KindTypography {
+    /// The type of its text.
+    pub paragraph: ParagraphStyle,
+    /// The space above its text, in pixels.
+    pub space_above: u16,
+    /// The space below its text, in pixels.
+    pub space_below: u16,
+}
+
+/// The sizes a notebook view's blocks are laid out and drawn at, for one text size: the design values that decide
+/// where lines break and how tall blocks are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Typography {
+    /// Body blocks, list items and section breaks.
+    pub body: KindTypography,
+    /// Large headings.
+    pub large_heading: KindTypography,
+    /// Small headings.
+    pub small_heading: KindTypography,
+    /// How far each step of indent moves a block right, in pixels. A list item's text sits one more step right,
+    /// with its list marker in that step, so a child block's text lines up with its parent block's.
+    pub indent_step: u16,
+    /// The room between a list marker and its item's text, in pixels.
+    pub marker_gap: u16,
+    /// The width and height of a checkbox, in pixels.
+    pub checkbox_size: u16,
+    /// How wide a section break's divider is, in pixels.
+    pub section_break_width: u16,
+}
+
+const BASE_TEXT_SIZE: u16 = 17;
+
+const BASE: Typography = Typography {
+    body: KindTypography {
+        paragraph: ParagraphStyle {
+            font_size: 17,
+            line_height: 26,
+            weight: 400,
+            bold_weight: 700,
+        },
+        space_above: 0,
+        space_below: 8,
+    },
+    large_heading: KindTypography {
+        paragraph: ParagraphStyle {
+            font_size: 26,
+            line_height: 34,
+            weight: 650,
+            bold_weight: 850,
+        },
+        space_above: 18,
+        space_below: 6,
+    },
+    small_heading: KindTypography {
+        paragraph: ParagraphStyle {
+            font_size: 20,
+            line_height: 28,
+            weight: 600,
+            bold_weight: 800,
+        },
+        space_above: 12,
+        space_below: 4,
+    },
+    indent_step: 28,
+    marker_gap: 8,
+    checkbox_size: 15,
+    section_break_width: 84,
+};
+
+impl Typography {
+    /// The typography for body text of `text_size` pixels: every size of the 17 px table scaled to it and rounded
+    /// to a whole pixel.
+    #[must_use]
+    pub fn at_text_size(text_size: u16) -> Self {
+        let scale = |pixels: u16| scaled(pixels, text_size);
+        let kind = |base: KindTypography| KindTypography {
+            paragraph: ParagraphStyle {
+                font_size: scale(base.paragraph.font_size),
+                line_height: scale(base.paragraph.line_height),
+                ..base.paragraph
+            },
+            space_above: scale(base.space_above),
+            space_below: scale(base.space_below),
+        };
+        Self {
+            body: kind(BASE.body),
+            large_heading: kind(BASE.large_heading),
+            small_heading: kind(BASE.small_heading),
+            indent_step: scale(BASE.indent_step),
+            marker_gap: scale(BASE.marker_gap),
+            checkbox_size: scale(BASE.checkbox_size),
+            section_break_width: scale(BASE.section_break_width),
+        }
+    }
+}
+
+fn scaled(pixels: u16, text_size: u16) -> u16 {
+    let twice = u32::from(pixels) * u32::from(text_size) * 2;
+    let rounded = (twice + u32::from(BASE_TEXT_SIZE)) / (u32::from(BASE_TEXT_SIZE) * 2);
+    u16::try_from(rounded).unwrap_or(u16::MAX)
+}

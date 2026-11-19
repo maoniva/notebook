@@ -69,7 +69,8 @@ fn note_summaries(
     environment_row: i64,
 ) -> Result<Vec<NoteSummary>, StoreError> {
     let rows = database.run(
-        "SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, h.height \
+        "SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, n.large_heading_count, \
+         n.small_heading_count, h.height \
          FROM notes AS n \
          LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row \
          WHERE n.notebook_row = :notebook_row \
@@ -87,7 +88,9 @@ fn note_summaries(
                 modified: time(row, 2)?,
                 block_count: whole_number(row, 3)?,
                 text_bytes: whole_number(row, 4)?,
-                height: optional_integer(row, 5)?
+                large_heading_count: whole_number(row, 5)?,
+                small_heading_count: whole_number(row, 6)?,
+                height: optional_integer(row, 7)?
                     .map(u32::try_from)
                     .transpose()
                     .map_err(|error| {

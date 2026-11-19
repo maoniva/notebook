@@ -1,0 +1,15 @@
+# The newest note of the small generated library holds every kind and every format: headings, body text, a section
+# break, bullets, numbered items, checkbox list items checked and unchecked, at several indents, and bold, italic,
+# underline, strikethrough and highlight. The library opens at it, and the app area is tall enough to show it whole.
+
+library small
+host linux desktop
+app area 480 by 1600
+launched at 2026-09-21 14:13:20
+
+refresh
+expect frame
+expect viewport offset 5159
+expect block tops 5259 5527 5587 5621 5681 5741 5775 5835 6063 6097 6287 6347
+expect list numbers 1 2 1
+expect frame like small-library-every-kind

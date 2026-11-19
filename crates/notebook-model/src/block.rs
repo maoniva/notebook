@@ -23,6 +23,8 @@ pub enum Kind {
     },
 }
 
+const SECTION_BREAK_TEXTS: [&str; 4] = ["***", "...", "•••", "…"];
+
 /// The values a [`Block`] is built from, before they are checked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockParts {
@@ -127,6 +129,12 @@ impl Block {
     #[must_use]
     pub fn spans(&self) -> &[Span] {
         &self.0.spans
+    }
+
+    /// Whether the block is a section break: a body block whose entire text is `***`, `...`, `•••` or `…`.
+    #[must_use]
+    pub fn is_section_break(&self) -> bool {
+        self.0.kind == Kind::Body && SECTION_BREAK_TEXTS.contains(&self.0.text.as_str())
     }
 
     /// The values the block was built from.

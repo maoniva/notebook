@@ -5,7 +5,7 @@ use notebook_store::{NoteBlock, NoteToPut, NotebookToPut, Save};
 
 use crate::random::SeededNumbers;
 use crate::recipe::Recipe;
-use crate::text::made_up_text;
+use crate::text::{made_up_section_break, made_up_text};
 
 const NOTEBOOK_CREATED: Time = Time::from_unix_millis(1_767_225_600_000);
 const HOUR_MILLIS: i64 = 3_600_000;
@@ -70,8 +70,12 @@ fn made_up_blocks(
             previous_kind = Some(kind);
             let indent = indent_after(numbers, kind, previous_indent);
             previous_indent = Some(indent);
-            let word_count = made_up_word_count(numbers);
-            let made_up = made_up_text(numbers, word_count);
+            let made_up = if kind == Kind::Body && numbers.chance(1, 12) {
+                made_up_section_break(numbers)
+            } else {
+                let word_count = made_up_word_count(numbers);
+                made_up_text(numbers, word_count)
+            };
             let created =
                 Time::from_unix_millis(note_created.unix_millis() + i64::from(block_index));
             let block = Block::new(BlockParts {

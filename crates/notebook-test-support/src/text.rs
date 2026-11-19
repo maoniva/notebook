@@ -119,6 +119,15 @@ pub fn made_up_text(numbers: &mut SeededNumbers, word_count: u32) -> MadeUpText 
     MadeUpText { text, spans }
 }
 
+/// Makes up the text of a section break: one of the four texts that make a body block one.
+pub fn made_up_section_break(numbers: &mut SeededNumbers) -> MadeUpText {
+    const SECTION_BREAK_TEXTS: [&str; 4] = ["***", "...", "•••", "…"];
+    MadeUpText {
+        text: SECTION_BREAK_TEXTS[numbers.number_from(0, 3) as usize].to_owned(),
+        spans: Vec::new(),
+    }
+}
+
 fn push_capitalised(text: &mut String, word: &str) {
     let mut characters = word.chars();
     if let Some(first) = characters.next() {

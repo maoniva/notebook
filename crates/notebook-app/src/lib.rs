@@ -8,6 +8,8 @@
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
 //! inside another app's data folder.
 
+mod block_layouts;
+mod environment;
 mod library_file;
 mod notebook_app;
 mod settings;

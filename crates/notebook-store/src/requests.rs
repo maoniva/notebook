@@ -69,6 +69,10 @@ pub struct NoteSummary {
     pub block_count: u64,
     /// The total length in UTF-8 bytes of its block texts.
     pub text_bytes: u64,
+    /// How many of its blocks are large headings.
+    pub large_heading_count: u64,
+    /// How many of its blocks are small headings.
+    pub small_heading_count: u64,
     /// Its saved note height in the launch's text layout environment, when one is saved.
     pub height: Option<u32>,
 }

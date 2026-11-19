@@ -3,13 +3,11 @@ use std::path::PathBuf;
 
 use geometry::{Point, pixels_from_f64, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
-    App, Appearance, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Lifecycle, ScrollEvent, ScrollReason, Scrolling,
-    TextInputDocument,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
+    HostState, HostTime, Lifecycle, ScrollEvent, ScrollReason, Scrolling, TextInputDocument,
 };
 use notebook_drawing::{
-    BlockLayout, Theme, ViewportPicture, draw_paper, draw_viewport, estimated_note_height,
-    lay_out_block,
+    BlockLayout, NoteContents, draw_paper, draw_viewport, estimated_note_height,
 };
 use notebook_editor::ViewportScrolling;
 use notebook_library::OpenLibrary;
@@ -18,9 +16,10 @@ use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchReques
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
+use crate::block_layouts::lay_out_loaded_blocks;
+use crate::environment::{body_line_height, picture, text_layout_environment};
 use crate::settings::{
-    LONGEST_TEXT_WIDTH, NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT,
-    SCREENS_LOADED_AROUND_VIEWPORT, SIDE_MARGIN, TEXT_SIZE,
+    NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
 };
 
 /// Notebook, as an app any host can run.
@@ -124,6 +123,17 @@ impl NotebookApp {
         &self.drawn_blocks
     }
 
+    /// The numbers the last frame drew before its numbered items, top to bottom.
+    ///
+    /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.
+    #[must_use]
+    pub fn drawn_list_numbers(&self) -> Vec<u32> {
+        self.drawn_blocks
+            .iter()
+            .filter_map(|placed| self.layouts.get(&placed.block)?.list_number())
+            .collect()
+    }
+
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
         let environment = text_layout_environment(state);
@@ -223,12 +233,12 @@ impl NotebookApp {
             return;
         };
         let environment = text_layout_environment(state);
-        let fonts = &mut self.fonts;
-        for note_block in self.library.loaded_blocks() {
-            self.layouts
-                .entry(note_block.block.id())
-                .or_insert_with(|| lay_out_block(fonts, &note_block.block, environment));
-        }
+        lay_out_loaded_blocks(
+            &mut self.fonts,
+            &mut self.layouts,
+            self.library.loaded_blocks(),
+            environment,
+        );
         let run = self.laid_out_run();
         if let Some(view) = self.view.as_mut() {
             view.set_laid_out_run(run);
@@ -252,8 +262,12 @@ impl NotebookApp {
                 block_count: summary.block_count,
                 exact_height: summary.height.filter(|_| saved_heights_hold),
                 estimated_height: estimated_note_height(
-                    summary.block_count,
-                    summary.text_bytes,
+                    NoteContents {
+                        block_count: summary.block_count,
+                        text_bytes: summary.text_bytes,
+                        large_heading_count: summary.large_heading_count,
+                        small_heading_count: summary.small_heading_count,
+                    },
                     environment,
                 ),
             })
@@ -357,11 +371,8 @@ impl NotebookApp {
     }
 
     fn blocks_per_screen(&self) -> u32 {
-        let line_height = self
-            .host_state
-            .map_or(1, |state| text_layout_environment(state).line_height());
         self.viewport_height()
-            .div_ceil(u32::from(line_height.max(1)))
+            .div_ceil(u32::from(body_line_height().max(1)))
             + 1
     }
 
@@ -455,23 +466,7 @@ fn whole_pixels_as_f64(pixels: u64) -> f64 {
 }
 
 fn scrolling_for(state: HostState) -> ViewportScrolling {
-    ViewportScrolling::new(
-        state.abilities.scrolling,
-        text_layout_environment(state).line_height(),
-    )
-}
-
-fn area_width(state: HostState) -> u16 {
-    u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)
-}
-
-fn text_layout_environment(state: HostState) -> TextLayoutEnvironment {
-    TextLayoutEnvironment {
-        text_width: area_width(state)
-            .saturating_sub(SIDE_MARGIN * 2)
-            .clamp(1, LONGEST_TEXT_WIDTH),
-        text_size: TEXT_SIZE,
-    }
+    ViewportScrolling::new(state.abilities.scrolling, body_line_height())
 }
 
 fn laid_out_reach(view: &NotebookView) -> (u64, u64) {
@@ -483,17 +478,4 @@ fn laid_out_reach(view: &NotebookView) -> (u64, u64) {
         (last.block_top + u64::from(last.height)).saturating_sub(view.viewport_bottom())
     });
     (above, below)
-}
-
-fn picture(state: HostState) -> ViewportPicture {
-    let text_width = text_layout_environment(state).text_width;
-    ViewportPicture {
-        area: state.area.size,
-        text_left: area_width(state).saturating_sub(text_width) / 2,
-        text_width,
-        theme: match state.preferences.appearance {
-            Appearance::Light => Theme::LIGHT,
-            Appearance::Dark => Theme::DARK,
-        },
-    }
 }

@@ -16,7 +16,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 4203
+expect viewport offset 4761
 ";
 
 struct WatchedHost {
@@ -113,7 +113,7 @@ fn another_host_is_opened_with_the_scene_s_host_and_told_each_step_before_it_is_
 
     assert_eq!(result, Ok(()));
     assert_eq!(hosts_opened, ["linux desktop"]);
-    assert_eq!(steps, ["6: refresh", "7: expect viewport offset 4203"]);
+    assert_eq!(steps, ["6: refresh", "7: expect viewport offset 4761"]);
 }
 
 #[test]

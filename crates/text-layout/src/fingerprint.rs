@@ -1,6 +1,6 @@
 const LAYOUT_LIBRARY: &str = "parley 0.13.0";
 
-const LAYOUT_RULES_VERSION: u64 = 1;
+const LAYOUT_RULES_VERSION: u64 = 2;
 
 const FNV_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;

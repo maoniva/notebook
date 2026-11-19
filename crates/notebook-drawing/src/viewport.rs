@@ -1,39 +1,13 @@
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::BlockId;
 use notebook_view::NotebookView;
 
 use crate::block_layout::BlockLayout;
-
-/// The colours a notebook view is drawn in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Theme {
-    /// The background behind everything.
-    pub paper: Colour,
-    /// The text.
-    pub ink: Colour,
-    /// The note separators.
-    pub separator: Colour,
-}
-
-impl Theme {
-    /// Dark ink on light paper.
-    pub const LIGHT: Self = Self {
-        paper: Colour::opaque(255, 254, 252),
-        ink: Colour::opaque(55, 52, 44),
-        separator: Colour::opaque(226, 223, 216),
-    };
-
-    /// Light ink on dark paper.
-    pub const DARK: Self = Self {
-        paper: Colour::opaque(18, 18, 18),
-        ink: Colour::opaque(237, 233, 223),
-        separator: Colour::opaque(60, 58, 54),
-    };
-}
+use crate::theme::Theme;
 
 /// Where and how a viewport is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,11 +64,7 @@ pub fn draw_viewport<S: BuildHasher>(
         let layout = layouts.get(&placed.block);
         let y = screen_y(view, placed.block_top);
         if let (Some(layout), Some(y)) = (layout, y) {
-            layout.draw(
-                Point::new(text_left, y),
-                picture.theme.ink,
-                &mut display_list,
-            );
+            layout.draw(Point::new(text_left, y), picture.theme, &mut display_list);
         }
     }
     display_list

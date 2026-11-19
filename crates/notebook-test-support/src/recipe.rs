@@ -29,10 +29,11 @@ pub struct Recipe {
 }
 
 impl Recipe {
-    /// A small library for tests: a few short notes that hold every kind, indents and formats.
+    /// A small library for tests: a few short notes that hold every kind, indents and formats, all of them in its
+    /// newest note.
     pub const SMALL: Self = Self {
         name: "small",
-        seed: 15,
+        seed: 14_498,
         notebook_name: "Small generated notebook",
         note_count: 4,
         fewest_blocks: 6,
@@ -40,10 +41,11 @@ impl Recipe {
         long_notes: &[],
     };
 
-    /// A large library for speed checks: 240 notes, most of them short, three long and one of 8,200 blocks.
+    /// A large library for speed checks: 240 notes, most of them short, three long and one of 8,200 blocks. Its
+    /// newest note ends with headings, list items of each kind and every format, so its first screen shows them.
     pub const LARGE: Self = Self {
         name: "large",
-        seed: 8_200,
+        seed: 469,
         notebook_name: "Large generated notebook",
         note_count: 240,
         fewest_blocks: 1,
