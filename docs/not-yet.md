@@ -70,7 +70,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Haptics on a real host. The iOS host reports `haptics: NotPlayed` and plays none until ticket #55; the macOS host could play the trackpad's (`NSHapticFeedbackManager`) and plays none | `host` |
 | Pulling past the end to make a note on a host that leaves momentum to the app, such as a touch screen on Linux or Android. The pull is read only from the moves of a scroller the host owns. | `notebook-app`, `notebook-editor` |
 | Drag and drop between the app and other apps | `host-contract`, `host` |
-| List drag with a finger. A press on a list marker with a mouse lifts a list item; a hold of 400 ms with a finger (open question 10 of the Phase 1 spec) does nothing yet. | `notebook-editor`, `notebook-app`, ticket #47 |
 | A list drag over a list that reaches past the loaded blocks of its note. Such an item is not lifted, and a drag whose blocks stop being laid out while it scrolls stops. The old app's drag grew and trimmed its list as blocks loaded. | `notebook-editing` (`lift_list_item`), `notebook-editor` |
 | Sliding a lifted list item sideways, and laying it out again at its new indent. While lifted it is drawn at the indent it would land at at once, as laid out at its own indent, and it takes the new indent's width only when it drops; when that wraps it differently, the blocks below it jump to their places instead of sliding. | `notebook-editor`, `notebook-app` |
 | Text input on the web in browsers without `EditContext` | `host` (web) |

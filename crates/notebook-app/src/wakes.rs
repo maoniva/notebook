@@ -5,6 +5,7 @@ pub struct Wakes {
     pub caret_blink: Option<HostTime>,
     pub momentum: Option<HostTime>,
     pub save: Option<HostTime>,
+    pub list_drag_hold: Option<HostTime>,
     asked: Option<HostTime>,
 }
 
@@ -29,8 +30,16 @@ impl Wakes {
         due
     }
 
+    pub fn list_drag_hold_is_due(&mut self, now: HostTime) -> bool {
+        let due = self.list_drag_hold.is_some_and(|time| time <= now);
+        if due {
+            self.list_drag_hold = None;
+        }
+        due
+    }
+
     pub fn ask_for_the_earliest(&mut self, requests: &mut Vec<HostRequest>) {
-        let earliest = [self.caret_blink, self.momentum, self.save]
+        let earliest = [self.caret_blink, self.momentum, self.save, self.list_drag_hold]
             .into_iter()
             .flatten()
             .min();

@@ -1,0 +1,106 @@
+# With a finger, a list item lifts with its child blocks once the finger has held its list marker for 400 ms, and then
+# drags as with a mouse. A quick tap on the marker puts the caret in the item and moves nothing. A finger that moves
+# away before the hold is up is the platform's scroll, and lifts nothing. A second finger, during the hold or once the
+# item is lifted, puts the item back, and so does the platform taking the finger away.
+#
+# The note is six blocks of 26 + 8 pixels; a bullet is drawn from 36 to 41 on its first line, 13 below its block's
+# top.
+
+note
+  bullet "Apples"
+  bullet "Bread"
+  bullet indent 1 "Rye"
+  body indent 1 "From the baker"
+  bullet "Cheese"
+  bullet "Dates"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 268 302 336 370 404 438
+expect text input requests start, changed text and selection and geometry
+
+# Bread, Rye and the body block lift together after the hold, where they were, and go down by 34 below Cheese.
+finger down at 38 315
+expect handled
+expect hit kind at 38 315 control
+wait 399 ms
+refresh
+expect no lifted item
+wait 1 ms
+refresh
+expect frame
+expect lifted item drawn at 24 302
+finger moves to 38 349
+expect handled
+refresh
+expect lifted item drawn at 24 336
+expect blocks drawn at 268 336 370 404 404 438
+wait 200 ms
+refresh
+expect blocks drawn at 268 336 370 404 302 438
+finger up at 38 349
+expect handled
+expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet indent 1 "Rye", body indent 1 "From the baker", bullet "Dates"
+repeat until no frame, wait 100 ms, refresh
+expect blocks drawn at 268 302 336 370 404 438
+
+# A quick tap on Apples' marker puts the caret at the start of its text, which the app tells the platform.
+expect text input requests changed text and selection
+tap at 38 281
+expect handled
+expect caret at note 1 block 1 offset 0
+expect text input requests changed selection
+refresh
+expect no lifted item
+
+# A swipe that starts on a marker is the platform's: the finger moves 19 pixels before the hold is up.
+finger down at 38 281
+expect handled
+finger moves to 38 300
+expect ignored
+wait 500 ms
+refresh
+expect no lifted item
+finger up at 38 300
+expect ignored
+
+# A second finger once Dates is lifted puts it back, and lifting either finger drops nothing.
+finger down at 38 451
+wait 400 ms
+refresh
+expect lifted item drawn at 24 438
+finger moves to 38 400
+refresh
+second finger down at 300 600
+expect handled
+refresh
+expect no lifted item
+finger up at 38 400
+second finger up at 300 600
+repeat until no frame, wait 100 ms, refresh
+expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet indent 1 "Rye", body indent 1 "From the baker", bullet "Dates"
+
+# A second finger during the hold stops the lift.
+finger down at 38 451
+wait 100 ms
+second finger down at 200 451
+wait 400 ms
+refresh
+expect no lifted item
+finger up at 38 451
+second finger up at 200 451
+
+# The platform taking the finger away puts a lifted item back.
+finger down at 38 281
+wait 400 ms
+refresh
+expect lifted item drawn at 24 268
+finger moves to 38 330
+refresh
+finger cancelled at 38 330
+expect handled
+repeat until no frame, wait 100 ms, refresh
+expect blocks drawn at 268 302 336 370 404 438
+expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet indent 1 "Rye", body indent 1 "From the baker", bullet "Dates"

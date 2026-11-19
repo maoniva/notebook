@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Point, Vector};
 use host_contract::HostTime;
 use notebook_editing::LoadedRun;
-use notebook_editor::{ListDragFrame, ListDragRelease, ListDragScene, ListDragging, MovedBlock};
+use notebook_editor::{ListDragFrame, ListDragLift, ListDragRelease, ListDragScene, ListDragging, MovedBlock};
 use notebook_model::{BlockId, NoteBlock};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView};
 
@@ -61,7 +61,7 @@ fn drag_first_item_down(reduces_motion: bool) -> (Vec<ListDragFrame>, ListDragRe
     let press_y = f32::from(u16::try_from(top).expect("a small block top")) + 13.0;
     let mut dragging = ListDragging::default();
     dragging.reduce_motion(reduces_motion);
-    dragging.press(id(1), Point::new(16.0, press_y), &view);
+    dragging.press(id(1), Point::new(16.0, press_y), &view, ListDragLift::ByMoving);
     let run = LoadedRun {
         blocks: &blocks,
         reaches_start: true,

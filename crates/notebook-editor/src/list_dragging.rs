@@ -1,15 +1,17 @@
-use std::collections::HashMap;
 use std::time::Duration;
 
-use geometry::{Point, Vector, pixels_from_whole, whole_pixels_at_most, whole_pixels_toward_zero};
+use geometry::{Point, Vector, pixels_from_whole, whole_pixels_toward_zero};
 use host_contract::HostTime;
 use notebook_editing::{Edit, LiftedListItem, LoadedRun, lift_list_item};
 use notebook_model::BlockId;
 use notebook_view::{NotebookView, ViewportAnchor};
 
 use crate::drag_scrolling::DragScrolling;
-use crate::list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
-use crate::list_drag_slides::{Slide, distance_into_edge, remaining, whole};
+use crate::list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift};
+use crate::list_drag_place::{DragPointer, ListDragPlace, list_drag_place};
+use crate::list_drag_slides::{
+    Slide, block_tops, distance_into_edge, extents, notebook_y, remaining, whole,
+};
 
 /// How far outside a list item's list marker a press still takes the marker, in pixels, on every side.
 pub const LIST_MARKER_REACH: f32 = 4.0;
@@ -94,6 +96,7 @@ enum State {
         item: BlockId,
         at: Point,
         notebook_y: i64,
+        lift: ListDragLift,
     },
     Lifted(Box<Lifted>),
     Settling(Settling),
@@ -137,13 +140,47 @@ impl ListDragging {
     }
 
     /// Arms a drag of the list item `item`, whose list marker the pointer pressed at `point` of the viewport of
-    /// `view`. Any blocks still sliding from an earlier drag go to their places.
-    pub fn press(&mut self, item: BlockId, point: Point, view: &NotebookView) {
+    /// `view`, to lift as `lift` says. Any blocks still sliding from an earlier drag go to their places.
+    pub fn press(&mut self, item: BlockId, point: Point, view: &NotebookView, lift: ListDragLift) {
         self.state = State::Pressed {
             item,
             at: point,
             notebook_y: notebook_y(point, view),
+            lift,
         };
+    }
+
+    /// When a press held on a list marker lifts its item, or `None` while no such hold is down.
+    #[must_use]
+    pub fn hold_ends_at(&self) -> Option<HostTime> {
+        match self.state {
+            State::Pressed {
+                lift: ListDragLift::ByHolding(since),
+                ..
+            } => Some(HostTime(since.0 + LIST_DRAG_HOLD)),
+            _ => None,
+        }
+    }
+
+    /// Lifts the item of a press held on its list marker once [`LIST_DRAG_HOLD`] is up at `time`, where it was
+    /// pressed. Gives whether it lifted now.
+    pub fn lift_when_held(&mut self, scene: &mut ListDragScene<'_>, time: HostTime) -> bool {
+        let State::Pressed {
+            item,
+            at,
+            notebook_y,
+            ..
+        } = self.state
+        else {
+            return false;
+        };
+        if self.hold_ends_at().is_none_or(|ends_at| time < ends_at) {
+            return false;
+        }
+        self.state = lifted(item, (at.x, notebook_y), scene, self.slide_time())
+            .map_or(State::Idle, |lifted| State::Lifted(Box::new(lifted)));
+        self.follow(at, scene.view, time);
+        self.is_lifted()
     }
 
     /// Whether a press on a list marker is down, lifted or not, so that the drag takes the pointer's moves and its
@@ -166,8 +203,9 @@ impl ListDragging {
         matches!(self.state, State::Lifted(_) | State::Settling(_))
     }
 
-    /// Follows the pointer moved to `point` of the viewport at `time`, lifting the pressed item once the pointer is
-    /// [`LIST_DRAG_THRESHOLD`] from where it pressed. Gives whether the drag takes the move: while a press is down.
+    /// Follows the pointer moved to `point` of the viewport at `time`, lifting the pressed item once a press that
+    /// lifts by moving is [`LIST_DRAG_THRESHOLD`] from where it pressed. A hold that moves [`LIST_DRAG_HOLD_SLOP`]
+    /// before it is up lets go of the press. Gives whether the drag takes the move: while a press is down.
     pub fn move_pointer(
         &mut self,
         point: Point,
@@ -179,9 +217,15 @@ impl ListDragging {
                 item,
                 at,
                 notebook_y,
+                lift,
             } => {
-                let moved = Vector::new(point.x - at.x, point.y - at.y);
-                if moved.x.hypot(moved.y) >= LIST_DRAG_THRESHOLD {
+                let moved = (point.x - at.x).hypot(point.y - at.y);
+                if matches!(lift, ListDragLift::ByHolding(_)) {
+                    if moved >= LIST_DRAG_HOLD_SLOP {
+                        self.state = State::Idle;
+                        return false;
+                    }
+                } else if moved >= LIST_DRAG_THRESHOLD {
                     let (item, press_x, press_y) = (*item, at.x, *notebook_y);
                     self.state = lifted(item, (press_x, press_y), scene, self.slide_time())
                         .map_or(State::Idle, |lifted| State::Lifted(Box::new(lifted)));
@@ -370,35 +414,6 @@ fn lifted(
     })
 }
 
-fn extents(
-    item: &LiftedListItem,
-    view: &NotebookView,
-) -> Option<(Vec<BlockExtent>, Vec<BlockExtent>)> {
-    let placed: HashMap<BlockId, BlockExtent> = view
-        .laid_out_blocks()
-        .iter()
-        .filter_map(|placed| {
-            let top = i64::try_from(placed.block_top).ok()?;
-            Some((
-                placed.block,
-                BlockExtent {
-                    top,
-                    bottom: top + i64::from(placed.height),
-                },
-            ))
-        })
-        .collect();
-    let lifted = item
-        .lifted()
-        .iter()
-        .map(|block| placed.get(block).copied())
-        .collect::<Option<Vec<_>>>()?;
-    let others = item
-        .others()
-        .map(|block| placed.get(&block).copied())
-        .collect::<Option<Vec<_>>>()?;
-    Some((lifted, others))
-}
 
 fn lifted_moves(lifted: &Lifted, time: HostTime) -> Vec<MovedBlock> {
     all_offsets(lifted, time)
@@ -469,16 +484,4 @@ fn settling_starts(settling: &Settling, view: &NotebookView) -> Vec<MovedBlock> 
             })
         })
         .collect()
-}
-
-fn block_tops(view: &NotebookView) -> HashMap<BlockId, i64> {
-    view.laid_out_blocks()
-        .iter()
-        .filter_map(|placed| Some((placed.block, i64::try_from(placed.block_top).ok()?)))
-        .collect()
-}
-
-fn notebook_y(point: Point, view: &NotebookView) -> i64 {
-    i64::from(whole_pixels_at_most(point.y))
-        + i64::try_from(view.viewport_offset()).unwrap_or(i64::MAX)
 }

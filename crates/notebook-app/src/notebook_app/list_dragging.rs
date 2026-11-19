@@ -1,12 +1,12 @@
 use geometry::{Point, Vector, whole_pixels_covering};
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, Modifiers, PointerButton, PointerEvent, PointerKind,
-    PointerPhase, PointerShape, ScrollReason,
+    EventOutcome, HostRequest, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, PointerShape, ScrollReason,
 };
 use notebook_drawing::Typography;
 use notebook_editing::StepJoining;
 use notebook_editor::{
-    LIST_MARKER_REACH, ListDragFrame, ListDragRelease, ListDragScene, ListDragging,
+    LIST_MARKER_REACH, ListDragFrame, ListDragLift, ListDragRelease, ListDragScene, ListDragging,
     list_marker_hit_area,
 };
 use notebook_model::{Block, BlockId, Kind};
@@ -16,6 +16,7 @@ use super::NotebookApp;
 #[derive(Clone, Debug, Default)]
 pub(super) struct ListDrag {
     pub(super) dragging: ListDragging,
+    pointer: Option<PointerId>,
     drawn_lifted_item: Option<Point>,
     blocks_drawn_at: Vec<(BlockId, Point)>,
 }
@@ -26,43 +27,79 @@ impl NotebookApp {
         pointer: &PointerEvent,
         time: HostTime,
     ) -> Option<EventOutcome> {
-        if pointer.kind != PointerKind::Mouse {
-            return None;
-        }
         let primary = pointer.button == Some(PointerButton::Primary);
+        let pressed = self.list_drag.dragging.is_pressed();
+        let own = pressed && self.list_drag.pointer == Some(pointer.pointer);
         match pointer.phase {
+            PointerPhase::Down if primary && pressed && !own => Some(self.cancel_list_drag(time)),
             PointerPhase::Down if primary => {
                 let item = self.list_marker_at(pointer.position, pointer.kind)?;
-                self.end_composition_for_own_change();
-                self.list_drag
-                    .dragging
-                    .press(item, pointer.position, self.view.as_ref()?);
+                self.press_list_marker(item, pointer, time);
                 Some(EventOutcome::Handled)
             }
-            PointerPhase::Enter | PointerPhase::Move if self.list_drag.dragging.is_pressed() => {
-                self.move_list_drag(pointer.position, time);
-                Some(EventOutcome::Handled)
+            PointerPhase::Enter | PointerPhase::Move if own => {
+                if self.move_list_drag(pointer.position, time) {
+                    Some(EventOutcome::Handled)
+                } else {
+                    self.wakes.list_drag_hold = None;
+                    Some(EventOutcome::Ignored)
+                }
             }
             PointerPhase::Enter | PointerPhase::Move
-                if self.pointer_selecting.is_none()
+                if pointer.kind == PointerKind::Mouse
+                    && self.pointer_selecting.is_none()
                     && self.list_marker_at(pointer.position, pointer.kind).is_some() =>
             {
                 self.ask_for_pointer_shape(PointerShape::Grab);
                 Some(EventOutcome::Handled)
             }
-            PointerPhase::Up if primary && self.list_drag.dragging.is_pressed() => {
+            PointerPhase::Up if primary && own => {
+                self.wakes.list_drag_hold = None;
                 self.release_list_drag(pointer.position, time);
                 Some(EventOutcome::Handled)
             }
-            PointerPhase::Cancel if self.list_drag.dragging.is_pressed() => {
-                self.cancel_list_drag(time);
-                Some(EventOutcome::Handled)
-            }
+            PointerPhase::Cancel if own => Some(self.cancel_list_drag(time)),
             _ => None,
         }
     }
 
+    fn press_list_marker(&mut self, item: BlockId, pointer: &PointerEvent, time: HostTime) {
+        self.end_composition_for_own_change();
+        let Some(view) = self.view.as_ref() else {
+            return;
+        };
+        let lift = if pointer.kind == PointerKind::Finger {
+            ListDragLift::ByHolding(time)
+        } else {
+            ListDragLift::ByMoving
+        };
+        self.list_drag
+            .dragging
+            .press(item, pointer.position, view, lift);
+        self.list_drag.pointer = Some(pointer.pointer);
+        self.wakes.list_drag_hold = self.list_drag.dragging.hold_ends_at();
+    }
+
+    pub(super) fn lift_held_list_item(&mut self, time: HostTime) -> bool {
+        let indent_step = Typography::at_text_size(self.text_size).indent_step;
+        let run = self.library.loaded_run();
+        let Some(view) = self.view.as_mut() else {
+            return false;
+        };
+        let mut scene = ListDragScene {
+            run,
+            view,
+            indent_step,
+        };
+        let lifted = self.list_drag.dragging.lift_when_held(&mut scene, time);
+        if lifted {
+            self.requests.push(HostRequest::Frame);
+        }
+        lifted
+    }
+
     pub(super) fn cancel_list_drag(&mut self, time: HostTime) -> EventOutcome {
+        self.wakes.list_drag_hold = None;
         let Some(view) = self.view.as_ref() else {
             return EventOutcome::Ignored;
         };
@@ -147,7 +184,7 @@ impl NotebookApp {
             })
     }
 
-    fn move_list_drag(&mut self, point: Point, time: HostTime) {
+    fn move_list_drag(&mut self, point: Point, time: HostTime) -> bool {
         let was_lifted = self.list_drag.dragging.is_lifted();
         self.list_drag.dragging.reduce_motion(
             self.host_state
@@ -156,14 +193,15 @@ impl NotebookApp {
         let indent_step = Typography::at_text_size(self.text_size).indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {
-            return;
+            return false;
         };
         let mut scene = ListDragScene {
             run,
             view,
             indent_step,
         };
-        self.list_drag
+        let taken = self
+            .list_drag
             .dragging
             .move_pointer(point, &mut scene, time);
         if self.list_drag.dragging.is_lifted() {
@@ -172,6 +210,7 @@ impl NotebookApp {
             }
             self.requests.push(HostRequest::Frame);
         }
+        taken
     }
 
     fn release_list_drag(&mut self, point: Point, time: HostTime) {
