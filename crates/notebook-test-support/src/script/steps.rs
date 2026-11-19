@@ -2,7 +2,7 @@ use std::fmt;
 use std::time::Duration;
 
 use geometry::{Size, Vector};
-use host_contract::{EventOutcome, ScrollDelta, ScrollReason, ScrollerMotion};
+use host_contract::{EventOutcome, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion};
 
 use crate::script::words::{Values, Word, match_phrase};
 
@@ -12,6 +12,7 @@ pub enum Step {
     Refresh,
     ForceFrame,
     Scroll(ScrollDelta),
+    Fingers { phase: ScrollPhase, pixels: f32 },
     MoveScroller { offset: f64, motion: ScrollerMotion },
     AppArea(Size),
     Wait(Duration),
@@ -48,6 +49,19 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("refresh", |_| Ok(Step::Refresh)),
     ("force frame", |_| Ok(Step::ForceFrame)),
     ("scroll", read_scroll),
+    ("fingers down", |_| {
+        Ok(Step::Fingers {
+            phase: ScrollPhase::FingerStart,
+            pixels: 0.0,
+        })
+    }),
+    ("fingers move", read_fingers_move),
+    ("fingers up", |_| {
+        Ok(Step::Fingers {
+            phase: ScrollPhase::FingerEnd,
+            pixels: 0.0,
+        })
+    }),
     ("move scroller to", read_scroller_move),
     ("app area", |values| {
         Ok(Step::AppArea(app_area_size(values)?))
@@ -119,6 +133,16 @@ fn read_scroll(values: &mut Values) -> Result<Step, String> {
     let delta = values.one_of("lines or pixels", SCROLL_UNITS)?;
     let direction = values.one_of("up or down", DIRECTIONS)?;
     Ok(Step::Scroll(delta(distance * direction)))
+}
+
+fn read_fingers_move(values: &mut Values) -> Result<Step, String> {
+    let distance: f32 = values.number("a number")?;
+    values.exactly("pixels")?;
+    let direction = values.one_of("up or down", DIRECTIONS)?;
+    Ok(Step::Fingers {
+        phase: ScrollPhase::FingerMove,
+        pixels: distance * direction,
+    })
 }
 
 fn read_scroller_move(values: &mut Values) -> Result<Step, String> {

@@ -16,3 +16,18 @@ refresh
 expect viewport offset 4047
 expect block tops 3975 4061 4147 4207 4319 4379
 expect scroller moves none
+
+# The platform makes the momentum on macOS, so fingers that lift moving fast start none of the app's own.
+fingers down
+wait 10 ms
+fingers move 20 pixels up
+wait 10 ms
+fingers move 20 pixels up
+wait 5 ms
+fingers up
+refresh
+expect frame
+expect viewport offset 4007
+wait 100 ms
+refresh
+expect no frame

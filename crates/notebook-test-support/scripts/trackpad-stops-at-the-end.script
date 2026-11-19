@@ -1,0 +1,71 @@
+# Under the Linux abilities the viewport offset stops at either end of the notebook view: the fingers stop there, and
+# so does the momentum, which then asks for no more frames.
+
+library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+# The notebook opens at its end. Fingers that move down past it, and lift moving fast, leave the viewport there and
+# start no momentum.
+refresh
+expect viewport offset 4203
+fingers down
+wait 10 ms
+fingers move 20 pixels down
+expect handled
+wait 10 ms
+fingers move 20 pixels down
+wait 10 ms
+fingers move 20 pixels down
+wait 5 ms
+fingers up
+expect handled
+refresh
+expect no frame
+force frame
+expect viewport offset 4203
+
+# Fingers that drag up 100 pixels, rest, then move down 40 pixels and lift start momentum downwards, at 1,584 pixels
+# a second as the speeds of their moves are smoothed. That would carry the viewport 791 pixels, but it stops at the
+# end, 60 pixels below, and asks for no frame after.
+fingers down
+wait 10 ms
+fingers move 100 pixels up
+wait 60 ms
+fingers move 20 pixels down
+wait 10 ms
+fingers move 20 pixels down
+wait 10 ms
+fingers move 20 pixels down
+expect viewport offset 4163
+wait 5 ms
+fingers up
+refresh
+expect frame
+wait 100 ms
+refresh
+expect frame
+expect viewport offset 4203
+wait 100 ms
+refresh
+expect no frame
+
+# Momentum up at 30,000 pixels a second would travel 14,985 pixels, past the start. It stops at the start, and asks
+# for no frame after.
+fingers down
+wait 10 ms
+fingers move 300 pixels up
+wait 10 ms
+fingers move 300 pixels up
+expect viewport offset 3603
+wait 5 ms
+fingers up
+refresh
+wait 1000 ms
+refresh
+expect frame
+expect viewport offset 0
+wait 100 ms
+refresh
+expect no frame

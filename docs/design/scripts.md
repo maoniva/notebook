@@ -78,6 +78,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
 | `scroll <n> lines up` or `down` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area |
 | `scroll <n> pixels up` or `down` | A smooth wheel moves `n` pixels, at the middle of the app area |
+| `fingers down` | Fingers touch the trackpad, at the middle of the app area: a `FingerStart` with no movement |
+| `fingers move <n> pixels up` or `down` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
+| `fingers up` | The fingers lift from the trackpad: a `FingerEnd` with no movement |
 | `move scroller to <offset> dragging` | The scroller the host owns moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scroller has one. |
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
