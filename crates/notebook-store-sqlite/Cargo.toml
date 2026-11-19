@@ -15,5 +15,12 @@ doctest = false
 name = "notebook-store-sqlite"
 path = "tests/main.rs"
 
+[dependencies]
+notebook-store = { path = "../notebook-store" }
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+
+[dev-dependencies]
+notebook-model = { path = "../notebook-model" }
+
 [lints]
 workspace = true

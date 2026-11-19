@@ -1,1 +1,29 @@
 //! The tables and every database query, and turning rows into blocks and back.
+//!
+//! `notebook-store` talks to the database only through [`Database`], and to the rest of the app only by message:
+//! [`storage_link`] makes the two ends, the storage thread runs [`StorageServer::serve`], and the caller sends
+//! [`StorageRequest`]s through [`Storage`] and takes [`StorageReply`]s back. `docs/design/storage.md` holds the
+//! tables and the statements.
+
+mod database;
+mod environments;
+mod error;
+mod library_file;
+mod read;
+mod requests;
+mod rows;
+mod save;
+mod storage;
+mod walk;
+
+pub use database::{Database, DatabaseError, Row, Value};
+pub use error::StoreError;
+pub use library_file::LIBRARY_FILE_VERSION;
+pub use requests::{
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, LayoutEnvironment,
+    NoteBlock, NoteHeight, NoteSummary, NoteToPut, NotebookToPut, Save, StorageAnswer,
+    StorageRequest, ViewportAnchorToSave,
+};
+pub use storage::{
+    RequestNumber, Storage, StorageEnded, StorageReply, StorageServer, storage_link,
+};

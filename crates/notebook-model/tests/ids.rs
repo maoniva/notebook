@@ -1,0 +1,40 @@
+use notebook_model::{BlockId, Id, NoteId, Time};
+
+const TIME: Time = Time::from_unix_millis(0x0190_1234_5678);
+const RANDOM: [u8; 10] = [0xff; 10];
+
+#[test]
+fn an_id_is_a_version_7_uuid_from_the_time_and_random_bytes_passed_in() {
+    let id = Id::new(TIME, RANDOM);
+    assert_eq!(
+        id.to_bytes(),
+        [
+            0x01, 0x90, 0x12, 0x34, 0x56, 0x78, 0x7f, 0xff, 0xbf, 0xff, 0xff, 0xff, 0xff, 0xff,
+            0xff, 0xff
+        ]
+    );
+}
+
+#[test]
+fn the_same_time_and_random_bytes_make_the_same_id() {
+    assert_eq!(Id::new(TIME, RANDOM), Id::new(TIME, RANDOM));
+    assert_ne!(Id::new(TIME, RANDOM), Id::new(TIME, [0; 10]));
+}
+
+#[test]
+fn ids_made_one_after_another_sort_by_time() {
+    let earlier = Id::new(TIME, RANDOM);
+    let later = Id::new(Time::from_unix_millis(0x0190_1234_5679), [0; 10]);
+    assert!(earlier < later);
+}
+
+#[test]
+fn an_id_comes_back_from_its_bytes() {
+    let bytes = Id::new(TIME, RANDOM).to_bytes();
+    assert_eq!(Id::from_bytes(bytes).to_bytes(), bytes);
+    assert_eq!(BlockId::new(Id::from_bytes(bytes)).id().to_bytes(), bytes);
+    assert_eq!(
+        NoteId::new(Id::from_bytes(bytes)).id(),
+        Id::from_bytes(bytes)
+    );
+}

@@ -505,9 +505,9 @@ blocks unsaved and decides when to try again. The store never retries by itself.
 `notebook-store` holds every statement above and turns rows into values and back. It talks to the database through
 a small interface of its own (`docs/architecture.md`):
 
-- run a batch of statements with no results, for creating the tables;
+- run a batch of statements with no results, for creating the tables and for `BEGIN IMMEDIATE`, `COMMIT` and
+  `ROLLBACK`, so that the statements that begin and end a transaction come from `notebook-store` too;
 - run one statement with values bound by name, and get its rows back;
-- begin an immediate transaction, commit it, roll it back;
 - read and set a pragma.
 
 A value is one of SQLite's four that these tables use: null, a 64-bit integer, text, or bytes. `notebook-store-sqlite`
@@ -542,8 +542,8 @@ a file that may not be ours:
 A file that SQLite cannot read as a database is refused with SQLite's own message. Nothing is upgraded from one
 version to another until real data exists (`docs/not-yet.md`).
 
-**The test that guards the number.** A test in `notebook-store` creates a new library and reads back what SQLite
-holds:
+**The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
+new library and reads back what SQLite holds:
 
 ```sql
 SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name;

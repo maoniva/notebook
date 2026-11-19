@@ -1,0 +1,93 @@
+/// A moment, as whole milliseconds since the Unix epoch in UTC.
+///
+/// Nothing in this crate reads the clock: a time always comes from outside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Time(i64);
+
+impl Time {
+    /// The time `millis` milliseconds after the Unix epoch.
+    #[must_use]
+    pub const fn from_unix_millis(millis: i64) -> Self {
+        Self(millis)
+    }
+
+    /// Milliseconds since the Unix epoch.
+    #[must_use]
+    pub const fn unix_millis(self) -> i64 {
+        self.0
+    }
+}
+
+/// An id made on the device: 16 bytes laid out as a UUID of version 7.
+///
+/// The first 48 bits are the milliseconds of the time it was made, so ids made one after another are close in
+/// value. The other bits are the version and variant and 74 random bits, which keep two devices from making the
+/// same id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Id([u8; 16]);
+
+const TIME_BITS_MASK: u64 = (1 << 48) - 1;
+
+impl Id {
+    /// Makes an id from the time it is made and 10 random bytes, of which 74 bits are used.
+    ///
+    /// A time before the Unix epoch counts as the epoch itself.
+    #[must_use]
+    pub fn new(time: Time, random: [u8; 10]) -> Self {
+        let millis = u64::try_from(time.unix_millis()).unwrap_or(0) & TIME_BITS_MASK;
+        let mut bytes = [0; 16];
+        bytes[..6].copy_from_slice(&millis.to_be_bytes()[2..]);
+        bytes[6] = 0x70 | (random[0] & 0x0f);
+        bytes[7] = random[1];
+        bytes[8] = 0x80 | (random[2] & 0x3f);
+        bytes[9..].copy_from_slice(&random[3..]);
+        Self(bytes)
+    }
+
+    /// Takes the 16 bytes of an id, such as one read back from storage.
+    #[must_use]
+    pub const fn from_bytes(bytes: [u8; 16]) -> Self {
+        Self(bytes)
+    }
+
+    /// The id's 16 bytes.
+    #[must_use]
+    pub const fn to_bytes(self) -> [u8; 16] {
+        self.0
+    }
+}
+
+macro_rules! id_of {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub struct $name(Id);
+
+        impl $name {
+            /// Names a thing by its id.
+            #[must_use]
+            pub const fn new(id: Id) -> Self {
+                Self(id)
+            }
+
+            /// The id.
+            #[must_use]
+            pub const fn id(self) -> Id {
+                self.0
+            }
+        }
+    };
+}
+
+id_of!(
+    /// The id of a notebook.
+    NotebookId
+);
+id_of!(
+    /// The id of a note.
+    NoteId
+);
+id_of!(
+    /// The id of a block.
+    BlockId
+);
