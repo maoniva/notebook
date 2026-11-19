@@ -261,12 +261,12 @@ measure them on (`docs/not-yet.md`).
 |---|---|---|
 | The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms | provisional until Phase 1 |
 | A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame | provisional until Phase 1 |
-| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 1 frame in 100 over 16.7 ms | 0.05 to 0.23 in 100 over three runs, of about 22,800 frames each |
+| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 1 frame in 100 over 16.7 ms | 0.04 to 0.23 in 100 over four runs, of about 22,800 frames each |
 | Drift while scrolling | 0 pixels: no block moves except by the scroll itself | provisional until Phase 1 |
-| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 49.7 to 50.0 ms over three runs |
-| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 35.8 to 36.1 ms over three runs |
-| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 80 ms | 56.1 to 56.3 ms over three runs |
-| Reading one screen of blocks from storage: 36 blocks on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.0 to 2.8 ms over seven runs; the slowest read 4.9 ms |
+| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 49.2 to 50.0 ms over four runs |
+| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 35.8 to 37.6 ms over four runs |
+| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 80 ms | 56.1 to 56.5 ms over four runs |
+| Reading one screen of blocks from storage: 36 blocks on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.0 to 2.8 ms over eight runs; the slowest read 4.9 ms |
 | Saving 3 unsaved blocks | 5 ms | provisional until Phase 1 |
 
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
