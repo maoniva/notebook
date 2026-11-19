@@ -757,6 +757,12 @@ dependencies = [
 [[package]]
 name = "interface-kit"
 version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "host-contract",
+ "text-layout",
+]
 
 [[package]]
 name = "itoa"

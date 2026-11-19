@@ -99,6 +99,7 @@ fn drawn_block(block: &Block, list_number: Option<u32>) -> Vec<String> {
                 colour: glyph_run.colour,
                 count: glyph_run.glyphs.len(),
             },
+            DisplayItem::FillRoundedRect { .. } => panic!("a block draws no rounded shape"),
         })
         .map(|drawn| format!("{drawn:?}"))
         .collect()

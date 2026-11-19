@@ -1,6 +1,6 @@
 use drawing::{Colour, DisplayItem, DisplayList, FontData, GlyphRun};
 use geometry::{Rect, Scale};
-use vello_cpu::kurbo::{self, Affine};
+use vello_cpu::kurbo::{self, Affine, Shape as _};
 use vello_cpu::peniko::{self, Blob};
 use vello_cpu::{Pixmap, RenderContext, RenderSettings, Resources};
 
@@ -60,6 +60,13 @@ impl Renderer {
             match item {
                 DisplayItem::FillRect { rect, colour } => {
                     fill_rect(&mut context, scaling, *rect, *colour);
+                }
+                DisplayItem::FillRoundedRect {
+                    rect,
+                    corner_radius,
+                    colour,
+                } => {
+                    fill_rounded_rect(&mut context, scaling, *rect, *corner_radius, *colour);
                 }
                 DisplayItem::GlyphRun(glyph_run) => {
                     skipped_glyph_count += self.fill_glyph_run(&mut context, scaling, glyph_run);
@@ -126,6 +133,28 @@ fn fill_rect(context: &mut RenderContext, scaling: Affine, rect: Rect, colour: C
     ));
     context.reset_transform();
 }
+
+fn fill_rounded_rect(
+    context: &mut RenderContext,
+    scaling: Affine,
+    rect: Rect,
+    corner_radius: f32,
+    colour: Colour,
+) {
+    context.set_transform(scaling);
+    context.set_paint(paint_of(colour));
+    let rounded = kurbo::RoundedRect::new(
+        f64::from(rect.origin.x),
+        f64::from(rect.origin.y),
+        f64::from(rect.origin.x + rect.size.width),
+        f64::from(rect.origin.y + rect.size.height),
+        f64::from(corner_radius),
+    );
+    context.fill_path(&rounded.to_path(ROUNDED_CORNER_TOLERANCE));
+    context.reset_transform();
+}
+
+const ROUNDED_CORNER_TOLERANCE: f64 = 0.01;
 
 const fn paint_of(colour: Colour) -> peniko::Color {
     peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)
