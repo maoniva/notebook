@@ -2,12 +2,15 @@
 //!
 //! So far it gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
-//! [`CaretBlink`] says when the caret is shown as it blinks.
+//! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
+//! triple clicks that select by word and by block.
 
 mod caret_blink;
+mod click_counting;
 mod viewport_scrolling;
 
 pub use caret_blink::CaretBlink;
+pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
 
 pub use viewport_scrolling::{
     FINGERS_STILL_BEFORE_LIFT, MOMENTUM_KEPT_PER_MILLISECOND, MOMENTUM_REFRESH_INTERVAL,

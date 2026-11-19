@@ -1,26 +1,40 @@
+use std::ops::Range;
+
 use geometry::Point;
 use host_contract::{EventOutcome, HostRequest, HostTime};
+use notebook_editor::SelectingBy;
 use notebook_model::{Selection, TextPosition};
 
 use super::NotebookApp;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct PointerSelecting {
-    anchor: TextPosition,
+    first_unit: Range<TextPosition>,
+    by: SelectingBy,
     pointer: Point,
 }
 
 impl NotebookApp {
     pub(super) fn start_selecting(&mut self, point: Point, time: HostTime) -> EventOutcome {
-        let Some(position) = self
+        let Some(state) = self.host_state else {
+            return EventOutcome::Ignored;
+        };
+        let by = self
+            .click_counting
+            .press(point, time, state.preferences.double_click_interval);
+        let Some(first_unit) = self
             .placing_caret()
-            .and_then(|placing| placing.text_position_at(point))
+            .and_then(|placing| placing.text_unit_at(point, by))
         else {
             return EventOutcome::Ignored;
         };
-        self.selection = Some(Selection::caret(position));
+        self.selection = Some(Selection {
+            anchor: first_unit.start,
+            head: first_unit.end,
+        });
         self.pointer_selecting = Some(PointerSelecting {
-            anchor: position,
+            first_unit,
+            by,
             pointer: point,
         });
         self.caret_blink.restart(time);
@@ -33,14 +47,27 @@ impl NotebookApp {
             return false;
         };
         selecting.pointer = point;
-        let anchor = selecting.anchor;
-        let Some(head) = self
+        let selecting = selecting.clone();
+        let Some(selection) = self
             .placing_caret()
-            .and_then(|placing| placing.text_position_at(point))
+            .and_then(|placing| {
+                let unit = placing.text_unit_at(point, selecting.by)?;
+                let first = selecting.first_unit;
+                Some(if placing.comes_before(unit.start, first.start) {
+                    Selection {
+                        anchor: first.end,
+                        head: unit.start,
+                    }
+                } else {
+                    Selection {
+                        anchor: first.start,
+                        head: unit.end,
+                    }
+                })
+            })
         else {
             return true;
         };
-        let selection = Selection { anchor, head };
         if self.selection.replace(selection) != Some(selection) {
             self.requests.push(HostRequest::Frame);
         }

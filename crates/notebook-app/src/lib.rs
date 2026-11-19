@@ -15,6 +15,7 @@ mod environment;
 mod library_file;
 mod notebook_app;
 mod settings;
+mod text_units;
 mod wakes;
 
 pub use library_file::{

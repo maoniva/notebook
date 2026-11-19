@@ -9,7 +9,7 @@ use host_contract::{
 use notebook_drawing::{
     BlockLayout, NoteContents, draw_caret, draw_paper, draw_viewport, estimated_note_height,
 };
-use notebook_editor::{CaretBlink, ViewportScrolling};
+use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
@@ -57,6 +57,7 @@ pub struct NotebookApp {
     scroller: Option<KnownScroller>,
     selection: Option<Selection>,
     pointer_selecting: Option<PointerSelecting>,
+    click_counting: ClickCounting,
     caret_blink: CaretBlink,
     drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
@@ -86,6 +87,7 @@ impl NotebookApp {
             scroller: None,
             selection: None,
             pointer_selecting: None,
+            click_counting: ClickCounting::default(),
             caret_blink: CaretBlink::new(None),
             drawn_caret: None,
             pointer_shape: None,

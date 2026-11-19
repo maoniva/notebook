@@ -87,11 +87,7 @@ impl ParagraphLayout {
     /// end of such a line hits the place before its last character.
     #[must_use]
     pub fn text_offset_at(&self, point: Point) -> usize {
-        let line_index = self
-            .lines()
-            .iter()
-            .rposition(|line| line_top_as_f32(line.top) <= point.y)
-            .unwrap_or(0);
+        let line_index = line_index_at(self, point.y);
         let next_line_start = self
             .lines()
             .get(line_index + 1)
@@ -106,6 +102,14 @@ impl ParagraphLayout {
             })
             .map_or(0, |stop| stop.text_offset)
     }
+}
+
+pub fn line_index_at(paragraph: &ParagraphLayout, y: f32) -> usize {
+    paragraph
+        .lines()
+        .iter()
+        .rposition(|line| line_top_as_f32(line.top) <= y)
+        .unwrap_or(0)
 }
 
 fn line_top_as_f32(top: u32) -> f32 {

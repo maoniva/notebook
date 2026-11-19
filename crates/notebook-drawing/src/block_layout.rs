@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::{Block, Formats, Kind};
@@ -96,6 +98,16 @@ impl BlockLayout {
     #[must_use]
     pub fn text_offset_at(&self, point: Point) -> usize {
         self.paragraph.text_offset_at(Point::new(
+            point.x - f32::from(self.text_left),
+            point.y - f32::from(self.text_top),
+        ))
+    }
+
+    /// The word under `point`, given from the block's top left corner, as a range of UTF-8 byte offsets into the
+    /// block's text. A point in the space above or below the text hits its first or last line.
+    #[must_use]
+    pub fn word_at(&self, point: Point) -> Range<usize> {
+        self.paragraph.word_at(Point::new(
             point.x - f32::from(self.text_left),
             point.y - f32::from(self.text_top),
         ))

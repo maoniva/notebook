@@ -46,7 +46,9 @@ move pointer to 120 220
 expect selection from note 1 block 2 offset 2 to note 1 block 3 offset 6
 refresh
 
-# A press and a release at one place put a caret there.
+# A press and a release at one place put a caret there, once the double click interval has passed since the first
+# press there.
+wait 600 ms
 click at 100 260
 expect caret at note 1 block 2 offset 2
 refresh
