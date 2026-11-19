@@ -11,7 +11,7 @@ use notebook_store::{
 };
 
 use crate::saving::{Saving, ViewToSave};
-use crate::summaries::change_summaries;
+use crate::summaries::{change_summaries, mark_modified};
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -291,13 +291,8 @@ impl OpenLibrary {
             .collect();
         self.saving.note_edit(patch, &removed, time);
         if let Some(notebook) = self.notebook.as_mut() {
-            change_summaries(
-                &mut notebook.notes,
-                &mut self.removed_notes,
-                patch,
-                &before,
-                time,
-            );
+            change_summaries(&mut notebook.notes, &mut self.removed_notes, patch, &before);
+            mark_modified(&mut notebook.notes, patch, &before, time);
         }
     }
 
