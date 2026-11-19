@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::{Point, whole_pixels_at_most, whole_pixels_covering};
+use geometry::{Point, pixels_from_f64, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
     App, Appearance, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, Lifecycle, ScrollEvent, TextInputDocument,
+    HostRequest, HostState, Lifecycle, ScrollEvent, ScrollReason, Scrolling, TextInputDocument,
 };
 use notebook_drawing::{
     BlockLayout, Theme, ViewportPicture, draw_paper, draw_viewport, estimated_note_height,
@@ -41,7 +41,14 @@ pub struct NotebookApp {
     layouts: HashMap<BlockId, BlockLayout>,
     scrolling: ViewportScrolling,
     drawn_blocks: Vec<PlacedBlock>,
+    scroller: Option<ScrollerPlace>,
     requests: Vec<HostRequest>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ScrollerPlace {
+    extent: u64,
+    offset: u64,
 }
 
 impl NotebookApp {
@@ -63,6 +70,7 @@ impl NotebookApp {
             layouts: HashMap::new(),
             scrolling: ViewportScrolling::default(),
             drawn_blocks: Vec::new(),
+            scroller: None,
             requests: Vec::new(),
         }
     }
@@ -115,6 +123,49 @@ impl NotebookApp {
         };
         let line_height = text_layout_environment(state).line_height();
         if self.scrolling.scroll(view, scroll.delta, line_height) {
+            self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    fn owns_scroller(&self) -> bool {
+        self.host_state
+            .is_some_and(|state| state.abilities.scrolling == Scrolling::HostScroller)
+    }
+
+    fn tell_scroller(&mut self) {
+        let Some(view) = self.view.as_ref().filter(|_| self.owns_scroller()) else {
+            return;
+        };
+        let place = ScrollerPlace {
+            extent: view.notebook_height(),
+            offset: view.viewport_offset(),
+        };
+        let reason = match self.scroller.replace(place) {
+            Some(told) if told == place => return,
+            Some(_) => ScrollReason::KeepAnchor,
+            None => ScrollReason::Jump,
+        };
+        self.requests.push(HostRequest::SetScroller {
+            extent: whole_pixels_as_f64(place.extent),
+            offset: whole_pixels_as_f64(place.offset),
+            reason,
+        });
+    }
+
+    fn follow_scroller(&mut self, offset: f64) {
+        self.bring_view_up_to_date();
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        let viewport_offset_before = view.viewport_offset();
+        let offset_in_whole_pixels =
+            u64::try_from(whole_pixels_at_most(pixels_from_f64(offset))).unwrap_or(0);
+        view.scroll_to(offset_in_whole_pixels);
+        self.scroller = Some(ScrollerPlace {
+            extent: view.notebook_height(),
+            offset: view.viewport_offset(),
+        });
+        if view.viewport_offset() != viewport_offset_before {
             self.requests.push(HostRequest::Frame);
         }
     }
@@ -285,6 +336,9 @@ impl App for NotebookApp {
             HostEventKind::Started(state) => self.start(state),
             HostEventKind::StateChanged(state) => self.change_state(state),
             HostEventKind::Scroll(scroll) => self.scroll(scroll),
+            HostEventKind::ScrollerMoved { offset, .. } if self.owns_scroller() => {
+                self.follow_scroller(offset);
+            }
             HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 self.requests.push(HostRequest::Frame);
             }
@@ -298,6 +352,7 @@ impl App for NotebookApp {
 
     fn draw_frame(&mut self, _request: FrameRequest) -> Frame {
         self.load_around_viewport();
+        self.tell_scroller();
         let state = self
             .host_state
             .expect("a host draws a frame only after it has started the app");
@@ -342,6 +397,10 @@ impl App for NotebookApp {
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         requests.append(&mut self.requests);
     }
+}
+
+fn whole_pixels_as_f64(pixels: u64) -> f64 {
+    u32::try_from(pixels).map_or(f64::from(u32::MAX), f64::from)
 }
 
 fn area_width(state: HostState) -> u16 {
