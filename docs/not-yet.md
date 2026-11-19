@@ -85,7 +85,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
 | The app leaving the screen on Wayland. winit reports no `Occluded` there, so the desktop host sends no `Background` or `Foreground` on Wayland. | `host` (desktop) |
 | A title in the window's own decorations on Wayland. winit's `wayland-csd-adwaita-notitle` is used because drawing the title loads fontconfig and scans the system's fonts (`docs/research/renderer-cold-open.md`). | `host` (desktop) |
-| A window size chosen by the person and kept between launches. The program opens a 1200 by 900 window. | `host` (desktop), `notebook-store` |
+| The window's place on macOS. `App::window_place_at_open` and `HostEventKind::WindowPlaced` are in the contract and the Linux host uses them; the macOS host neither asks where to open its window nor reports where it is. | `host` (macOS) |
+| Saving the window's place on its own. The place is saved with the next save: after an edit, when the app goes to the background and before it closes. A program killed after the window was moved and before any of these loses the move. | `notebook-app`, with a save due a short delay after the place changes |
 
 ## Storage
 

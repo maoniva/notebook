@@ -10,6 +10,7 @@ use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
 use crate::text_size::read_text_size;
+use crate::window_place::read_window_place;
 
 /// The number the caller gives a request, which its reply carries back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -144,6 +145,9 @@ fn answer<D: Database>(
             *library = Some(database);
             Ok(StorageAnswer::Opened)
         }
+        StorageRequest::ReadWindowPlace => Ok(StorageAnswer::WindowPlace(read_window_place(
+            open(library)?,
+        )?)),
         StorageRequest::Close => {
             *library = None;
             Ok(StorageAnswer::Closed)

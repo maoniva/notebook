@@ -1,7 +1,7 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale, Size};
 
-use crate::{HostEvent, HostRequest, HostTime, TextInputDocument};
+use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, WindowPlace};
 
 /// The app's side of the contract, which a host runs.
 ///
@@ -23,6 +23,12 @@ pub trait App {
 
     /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
+
+    /// Where the host should open its window, asked once before the window exists and before any event; `None`
+    /// leaves it to the host. A host with no window of its own never asks.
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+        None
+    }
 }
 
 impl<T: App + ?Sized> App for Box<T> {
@@ -44,6 +50,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         (**self).drain_requests(requests);
+    }
+
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+        (**self).window_place_at_open()
     }
 }
 

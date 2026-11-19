@@ -30,6 +30,7 @@ mod pointer_steps;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod window_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
@@ -181,6 +182,7 @@ impl ScriptRun {
             Step::PressKeysFor(row) => self.press_keys_for(row),
             Step::Type(ref text) => Ok(self.type_text(text)),
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
+            Step::PlaceWindow(place) => self.host.place_window(place),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
             _ => return self.take_saving_input(step),
         };
@@ -287,6 +289,8 @@ impl ScriptRun {
             | Step::ExpectNoteCreated { .. }
             | Step::ExpectNotebookName(_)
             | Step::ExpectViewportAnchor(_) => self.check_saving(step),
+            Step::ExpectWindowOpens(expected) => self.check_window_opens(*expected),
+            Step::ExpectSavedWindowPlace(expected) => self.check_saved_window_place(*expected),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)
@@ -304,7 +308,8 @@ impl ScriptRun {
             | Step::InputMethod(_)
             | Step::Lifecycle(_)
             | Step::RefuseSaves(_)
-            | Step::StorageTakesTime(_) => unreachable!("input is taken, not checked"),
+            | Step::StorageTakesTime(_)
+            | Step::PlaceWindow(_) => unreachable!("input is taken, not checked"),
         }
     }
 
