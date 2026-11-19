@@ -26,6 +26,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
+| A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
 | Anything measured on a real iPhone. iOS means the simulator. | none |
 | The programs. `apps/desktop` and `apps/ios` hold an empty `main` until a host and `notebook-app` exist. | `apps/` |
 

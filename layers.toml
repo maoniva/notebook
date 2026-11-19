@@ -12,13 +12,12 @@
 
 unsafe-folders = []
 
-adapters = ["host", "host-test", "drawing-gpu", "drawing-cpu", "notebook-store-sqlite"]
+adapters = ["host", "host-test", "drawing-cpu", "notebook-store-sqlite"]
 test-only = ["notebook-test-support"]
 tools = ["xtask"]
 kit = [
     "geometry",
     "drawing",
-    "drawing-gpu",
     "drawing-cpu",
     "text-layout",
     "host-contract",
@@ -39,7 +38,7 @@ kit = [
 [[heavy]]
 kind = "graphics and windowing"
 libraries = ["wgpu", "wgpu-*", "naga", "vello", "vello_*", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
-crates = ["host", "drawing-gpu", "drawing-cpu"]
+crates = ["host", "drawing-cpu"]
 
 [[heavy]]
 kind = "Apple binding"
