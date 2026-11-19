@@ -14,7 +14,7 @@ pub const WINDOW: Size = Size::new(480.0, 360.0);
 
 static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
 
-fn new_test_folder() -> PathBuf {
+pub fn new_test_folder() -> PathBuf {
     let folder = PathBuf::from("/var/tmp/notebook-rust/tests/notebook-app").join(format!(
         "{}-{}",
         std::process::id(),

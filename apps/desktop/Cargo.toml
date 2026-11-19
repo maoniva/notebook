@@ -12,5 +12,16 @@ name = "notebook-desktop"
 path = "src/main.rs"
 test = false
 
+[[test]]
+name = "notebook-desktop"
+path = "tests/main.rs"
+
 [lints]
 workspace = true
+
+[dependencies]
+geometry = { path = "../../crates/geometry" }
+host = { path = "../../crates/host" }
+notebook-app = { path = "../../crates/notebook-app" }
+notebook-model = { path = "../../crates/notebook-model" }
+notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }

@@ -1,0 +1,288 @@
+use std::time::Duration;
+
+use geometry::{Insets, Point, Scale, Size, Vector};
+use host::desktop::{SurfaceSize, WheelDelta, WindowHost};
+use host_contract::{
+    AppArea, Appearance, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
+    KeyConventions, Lifecycle, ModifierKey, Modifiers, PointerKind, Preferences, RequestId,
+    ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceFailure, ServiceRequest,
+    ServiceResult,
+};
+
+use crate::recording_app::RecordingApp;
+
+const AT_START: HostTime = HostTime(Duration::ZERO);
+
+fn asking_a_frame_at_start() -> RecordingApp {
+    RecordingApp::responding(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::Frame],
+        _ => Vec::new(),
+    })
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
+    let host = WindowHost::new(
+        asking_a_frame_at_start(),
+        SurfaceSize {
+            width: 1200,
+            height: 900,
+            scale_factor: 1.0,
+        },
+        AT_START,
+    );
+
+    assert_eq!(
+        host.app().event_kinds(),
+        [HostEventKind::Started(HostState {
+            area: AppArea {
+                size: Size::new(1200.0, 900.0),
+                scale: Scale(1.0),
+                covered: Insets::ZERO,
+                keyboard: None,
+            },
+            abilities: HostAbilities {
+                primary_pointer: PointerKind::Mouse,
+                draws_caret: false,
+                draws_selection: false,
+                handles_selection_gestures: false,
+                scrolling: Scrolling::AppMomentum,
+                key_conventions: KeyConventions::ControlKey,
+            },
+            preferences: Preferences {
+                appearance: Appearance::Light,
+                double_click_interval: Duration::from_millis(500),
+                caret_blink_interval: Some(Duration::from_millis(500)),
+                reduce_motion: false,
+            },
+        })]
+    );
+}
+
+fn pixel(image: &drawing_cpu::Image, x: usize, y: usize) -> [u8; 4] {
+    let start = (y * usize::from(image.width()) + x) * 4;
+    image.premultiplied_rgba()[start..start + 4]
+        .try_into()
+        .unwrap()
+}
+
+#[test]
+fn a_frame_is_drawn_into_the_surface_s_device_pixels() {
+    let mut host = WindowHost::new(
+        asking_a_frame_at_start(),
+        SurfaceSize {
+            width: 40,
+            height: 30,
+            scale_factor: 2.0,
+        },
+        AT_START,
+    );
+
+    let image = host.draw_frame(AT_START);
+
+    assert_eq!((image.width(), image.height()), (40, 30));
+    assert_eq!(pixel(&image, 19, 19), [200, 40, 40, 255]);
+    assert_eq!(pixel(&image, 20, 19), [255, 255, 255, 255]);
+    assert_eq!(pixel(&image, 19, 20), [255, 255, 255, 255]);
+}
+
+#[test]
+fn the_app_area_is_the_surface_divided_by_the_scale() {
+    let host = WindowHost::new(
+        asking_a_frame_at_start(),
+        SurfaceSize {
+            width: 2401,
+            height: 1800,
+            scale_factor: 1.5,
+        },
+        AT_START,
+    );
+
+    assert_eq!(host.state().area.size, Size::new(1600.6666, 1200.0));
+    assert_eq!(host.state().area.scale, Scale(1.5));
+}
+
+#[test]
+fn a_frame_is_wanted_only_after_the_app_asks_for_one() {
+    let mut host = WindowHost::new(
+        asking_a_frame_at_start(),
+        SurfaceSize {
+            width: 40,
+            height: 30,
+            scale_factor: 1.0,
+        },
+        AT_START,
+    );
+    assert!(host.wants_frame());
+
+    host.draw_frame(AT_START);
+    assert!(!host.wants_frame());
+
+    host.set_focus(true, HostTime(Duration::from_millis(5)));
+    assert!(!host.wants_frame());
+    assert_eq!(host.app().frame_times, [Duration::ZERO]);
+}
+
+const AT_SCALE_TWO: SurfaceSize = SurfaceSize {
+    width: 800,
+    height: 600,
+    scale_factor: 2.0,
+};
+
+fn last_event(host: &WindowHost<RecordingApp>) -> HostEventKind {
+    host.app().event_kinds().pop().unwrap()
+}
+
+#[test]
+fn a_wheel_turned_towards_the_user_scrolls_towards_the_end_at_the_pointer() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+    host.move_pointer(300.0, 100.0);
+    host.set_modifiers(Modifiers::NONE.with(ModifierKey::Shift));
+
+    host.turn_wheel(
+        WheelDelta::Lines { x: 0.0, y: -1.0 },
+        ScrollPhase::Wheel,
+        AT_START,
+    );
+
+    assert_eq!(
+        last_event(&host),
+        HostEventKind::Scroll(ScrollEvent {
+            delta: ScrollDelta::Lines(Vector::new(0.0, 1.0)),
+            phase: ScrollPhase::Wheel,
+            position: Point::new(150.0, 50.0),
+            modifiers: Modifiers::NONE.with(ModifierKey::Shift),
+        })
+    );
+}
+
+#[test]
+fn a_scroll_in_device_pixels_reaches_the_app_in_pixels() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+
+    host.turn_wheel(
+        WheelDelta::DevicePixels { x: 6.0, y: -40.0 },
+        ScrollPhase::FingerMove,
+        AT_START,
+    );
+
+    assert_eq!(
+        last_event(&host),
+        HostEventKind::Scroll(ScrollEvent {
+            delta: ScrollDelta::Pixels(Vector::new(-3.0, 20.0)),
+            phase: ScrollPhase::FingerMove,
+            position: Point::new(0.0, 0.0),
+            modifiers: Modifiers::NONE,
+        })
+    );
+}
+
+#[test]
+fn a_new_surface_size_sends_the_new_state_and_the_same_size_sends_nothing() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+
+    host.resize(AT_SCALE_TWO, AT_START);
+    assert_eq!(host.app().events.len(), 1);
+
+    host.resize(
+        SurfaceSize {
+            width: 1000,
+            ..AT_SCALE_TWO
+        },
+        AT_START,
+    );
+    let HostEventKind::StateChanged(state) = last_event(&host) else {
+        panic!("the app was not told of the new size");
+    };
+    assert_eq!(state.area.size, Size::new(500.0, 300.0));
+    assert_eq!(host.draw_frame(AT_START).width(), 1000);
+}
+
+#[test]
+fn hiding_and_showing_the_window_moves_the_app_to_the_background_and_back() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+
+    host.set_occluded(true, AT_START);
+    host.set_occluded(false, AT_START);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::Lifecycle(Lifecycle::Background),
+            HostEventKind::Lifecycle(Lifecycle::Foreground),
+        ]
+    );
+}
+
+#[test]
+fn the_window_closes_only_when_the_app_says_so_after_a_close_was_asked() {
+    let mut closing = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Lifecycle(Lifecycle::CloseRequested) => vec![HostRequest::Close],
+            _ => Vec::new(),
+        }),
+        AT_SCALE_TWO,
+        AT_START,
+    );
+    let mut staying = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+
+    closing.request_close(AT_START);
+    staying.request_close(AT_START);
+
+    assert!(closing.wants_close());
+    assert!(!staying.wants_close());
+}
+
+#[test]
+fn the_app_is_woken_once_the_time_it_asked_for_comes() {
+    let mut host = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => {
+                vec![HostRequest::WakeAt(HostTime(Duration::from_millis(100)))]
+            }
+            _ => Vec::new(),
+        }),
+        AT_SCALE_TWO,
+        AT_START,
+    );
+    assert_eq!(host.wake_at(), Some(HostTime(Duration::from_millis(100))));
+
+    host.wake_if_due(HostTime(Duration::from_millis(99)));
+    assert_eq!(host.app().events.len(), 1);
+
+    host.wake_if_due(HostTime(Duration::from_millis(120)));
+    assert_eq!(last_event(&host), HostEventKind::Wake);
+    assert_eq!(
+        host.app().events[1].time,
+        HostTime(Duration::from_millis(120))
+    );
+    assert_eq!(host.wake_at(), None);
+}
+
+#[test]
+fn a_host_service_is_answered_as_unavailable_once_the_turn_ends() {
+    let mut host = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::Service {
+                id: RequestId(7),
+                service: ServiceRequest::ReadClipboard,
+            }],
+            _ => Vec::new(),
+        }),
+        AT_SCALE_TWO,
+        AT_START,
+    );
+    assert_eq!(host.app().events.len(), 1);
+
+    host.end_turn(HostTime(Duration::from_millis(3)));
+    host.end_turn(HostTime(Duration::from_millis(4)));
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::ServiceReply {
+            id: RequestId(7),
+            result: ServiceResult::Failed(ServiceFailure::Unavailable),
+        }]
+    );
+}

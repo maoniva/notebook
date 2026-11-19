@@ -1,10 +1,10 @@
 use drawing::{Colour, DisplayItem, DisplayList, FontData, GlyphRun};
-use geometry::Rect;
+use geometry::{Rect, Scale};
 use vello_cpu::kurbo::{self, Affine};
 use vello_cpu::peniko::{self, Blob};
 use vello_cpu::{Pixmap, RenderContext, RenderSettings, Resources};
 
-use crate::Image;
+use crate::{Image, ImageSize};
 
 /// Draws display lists into images, keeping what it prepared for each font between drawings.
 pub struct Renderer {
@@ -34,8 +34,22 @@ impl Renderer {
         }
     }
 
-    /// Draws a display list into a new image `width` by `height` pixels, which starts clear.
+    /// Draws a display list into a new image `width` by `height` pixels, which starts clear, at one image pixel per
+    /// pixel of the display list.
     pub fn draw(&mut self, display_list: &DisplayList, width: u16, height: u16) -> Image {
+        self.draw_at_scale(display_list, Scale(1.0), ImageSize { width, height })
+    }
+
+    /// Draws a display list into a new image of `size`, which starts clear, at `scale` image pixels per pixel of
+    /// the display list.
+    pub fn draw_at_scale(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        size: ImageSize,
+    ) -> Image {
+        let ImageSize { width, height } = size;
+        let scaling = Affine::scale(f64::from(scale.0));
         let settings = RenderSettings {
             num_threads: self.worker_threads,
             ..RenderSettings::default()
@@ -44,9 +58,11 @@ impl Renderer {
         let mut skipped_glyph_count = 0;
         for item in display_list.items() {
             match item {
-                DisplayItem::FillRect { rect, colour } => fill_rect(&mut context, *rect, *colour),
+                DisplayItem::FillRect { rect, colour } => {
+                    fill_rect(&mut context, scaling, *rect, *colour);
+                }
                 DisplayItem::GlyphRun(glyph_run) => {
-                    skipped_glyph_count += self.fill_glyph_run(&mut context, glyph_run);
+                    skipped_glyph_count += self.fill_glyph_run(&mut context, scaling, glyph_run);
                 }
             }
         }
@@ -56,12 +72,17 @@ impl Renderer {
         Image::new(pixmap, skipped_glyph_count)
     }
 
-    fn fill_glyph_run(&mut self, context: &mut RenderContext, glyph_run: &GlyphRun) -> usize {
+    fn fill_glyph_run(
+        &mut self,
+        context: &mut RenderContext,
+        scaling: Affine,
+        glyph_run: &GlyphRun,
+    ) -> usize {
         let font = self.renderer_font(&glyph_run.font);
-        context.set_transform(Affine::translate((
-            f64::from(glyph_run.origin.x),
-            f64::from(glyph_run.origin.y),
-        )));
+        context.set_transform(
+            scaling
+                * Affine::translate((f64::from(glyph_run.origin.x), f64::from(glyph_run.origin.y))),
+        );
         context.set_paint(paint_of(glyph_run.colour));
         let glyphs = glyph_run.glyphs.iter().map(|glyph| vello_cpu::Glyph {
             id: glyph.id,
@@ -94,7 +115,8 @@ impl Renderer {
     }
 }
 
-fn fill_rect(context: &mut RenderContext, rect: Rect, colour: Colour) {
+fn fill_rect(context: &mut RenderContext, scaling: Affine, rect: Rect, colour: Colour) {
+    context.set_transform(scaling);
     context.set_paint(paint_of(colour));
     context.fill_rect(&kurbo::Rect::new(
         f64::from(rect.origin.x),
@@ -102,6 +124,7 @@ fn fill_rect(context: &mut RenderContext, rect: Rect, colour: Colour) {
         f64::from(rect.origin.x + rect.size.width),
         f64::from(rect.origin.y + rect.size.height),
     ));
+    context.reset_transform();
 }
 
 const fn paint_of(colour: Colour) -> peniko::Color {
