@@ -39,6 +39,18 @@ impl OpenLibrary {
         self.patch_for(Way::Redo).cloned()
     }
 
+    /// Whether there is an undo step to undo, loaded or not.
+    #[must_use]
+    pub fn has_step_to_undo(&self) -> bool {
+        self.step_for(Way::Undo).is_some()
+    }
+
+    /// Whether there is an undone step to redo, loaded or not.
+    #[must_use]
+    pub fn has_step_to_redo(&self) -> bool {
+        self.step_for(Way::Redo).is_some()
+    }
+
     /// Asks for the whole of the note the step to undo changes, in place of the loaded blocks, when the blocks it
     /// changes are not loaded, and says whether it asked.
     pub fn read_to_undo(&mut self) -> bool {
