@@ -41,14 +41,31 @@ pub struct NotebookApp {
     layouts: HashMap<BlockId, BlockLayout>,
     scrolling: ViewportScrolling,
     drawn_blocks: Vec<PlacedBlock>,
-    scroller: Option<ScrollerPlace>,
+    scroller: Option<KnownScroller>,
     requests: Vec<HostRequest>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct ScrollerPlace {
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct KnownScroller {
     extent: u64,
-    offset: u64,
+    offset: f64,
+    viewport_offset: u64,
+}
+
+impl KnownScroller {
+    const fn of_view(view: &NotebookView, offset: f64) -> Self {
+        Self {
+            extent: view.notebook_height(),
+            offset,
+            viewport_offset: view.viewport_offset(),
+        }
+    }
+
+    fn moved_with(self, view: &NotebookView) -> Self {
+        let viewport_offset_change =
+            whole_pixels_as_f64(view.viewport_offset()) - whole_pixels_as_f64(self.viewport_offset);
+        Self::of_view(view, self.offset + viewport_offset_change)
+    }
 }
 
 impl NotebookApp {
@@ -136,18 +153,19 @@ impl NotebookApp {
         let Some(view) = self.view.as_ref().filter(|_| self.owns_scroller()) else {
             return;
         };
-        let place = ScrollerPlace {
-            extent: view.notebook_height(),
-            offset: view.viewport_offset(),
-        };
-        let reason = match self.scroller.replace(place) {
-            Some(told) if told == place => return,
-            Some(_) => ScrollReason::KeepAnchor,
-            None => ScrollReason::Jump,
-        };
+        let (place, reason) = self.scroller.map_or_else(
+            || {
+                let offset = whole_pixels_as_f64(view.viewport_offset());
+                (KnownScroller::of_view(view, offset), ScrollReason::Jump)
+            },
+            |known| (known.moved_with(view), ScrollReason::KeepAnchor),
+        );
+        if self.scroller.replace(place) == Some(place) {
+            return;
+        }
         self.requests.push(HostRequest::SetScroller {
             extent: whole_pixels_as_f64(place.extent),
-            offset: whole_pixels_as_f64(place.offset),
+            offset: place.offset,
             reason,
         });
     }
@@ -161,10 +179,7 @@ impl NotebookApp {
         let offset_in_whole_pixels =
             u64::try_from(whole_pixels_at_most(pixels_from_f64(offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
-        self.scroller = Some(ScrollerPlace {
-            extent: view.notebook_height(),
-            offset: view.viewport_offset(),
-        });
+        self.scroller = Some(KnownScroller::of_view(view, offset));
         if view.viewport_offset() != viewport_offset_before {
             self.requests.push(HostRequest::Frame);
         }

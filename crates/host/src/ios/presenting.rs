@@ -9,17 +9,44 @@ use objc2_ui_kit::UIView;
 
 const BYTES_PER_PIXEL: usize = 4;
 
-pub fn present(view: &UIView, image: &Image, scale: f64) {
+/// Why a frame did not reach the screen, which leaves the last frame presented there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotPresented {
+    /// The image held no pixels.
+    EmptyImage,
+    /// The image held a different number of bytes from its width times its height times four.
+    WrongByteCount,
+    /// Core Graphics could not make an image of the pixels.
+    NoCoreGraphicsImage,
+}
+
+impl NotPresented {
+    /// The reason, as the frame log writes it.
+    pub const fn reason(self) -> &'static str {
+        match self {
+            Self::EmptyImage => "reason=empty_image",
+            Self::WrongByteCount => "reason=wrong_byte_count",
+            Self::NoCoreGraphicsImage => "reason=no_core_graphics_image",
+        }
+    }
+}
+
+pub fn present(view: &UIView, image: &Image, scale: f64) -> Result<(), NotPresented> {
     let width = usize::from(image.width());
     let height = usize::from(image.height());
     if width == 0 || height == 0 {
-        return;
+        return Err(NotPresented::EmptyImage);
     }
-    let data = CFData::from_bytes(image.premultiplied_rgba());
+    let pixels = image.premultiplied_rgba();
+    if pixels.len() != width * height * BYTES_PER_PIXEL {
+        return Err(NotPresented::WrongByteCount);
+    }
+    let data = CFData::from_bytes(pixels);
     let provider = CGDataProvider::with_cf_data(Some(&data));
     let colour_space = CGColorSpace::new_device_rgb();
     // SAFETY: `decode` is null, which CGImageCreate takes as no decode array, and the sizes describe the bytes the
-    // provider holds: `height` rows of `width` pixels of four premultiplied bytes each.
+    // provider holds: `height` rows of `width` pixels of four premultiplied bytes each, which the length checked
+    // above confirms.
     let cg_image = unsafe {
         CGImage::new(
             width,
@@ -36,11 +63,12 @@ pub fn present(view: &UIView, image: &Image, scale: f64) {
         )
     };
     let Some(cg_image) = cg_image else {
-        return;
+        return Err(NotPresented::NoCoreGraphicsImage);
     };
     let contents: &CFType = &cg_image;
     let layer = view.layer();
     layer.setContentsScale(scale);
     // SAFETY: a layer's contents may be a CGImage, which is what is passed, and the layer retains it.
     unsafe { layer.setContents(Some(contents.as_ref())) };
+    Ok(())
 }

@@ -64,8 +64,10 @@ default features off.
   `Decelerating` or `Settled`), draws a frame if the app asked for one, turns it into a `CGImage` and sets it as the
   drawing view's layer contents, and applies the app's `SetScroller` to `contentSize` and `contentOffset`.
 - `NotebookApp` now follows a scroller the host owns: it jumps the scroller to the viewport offset at its first
-  frame, sends `KeepAnchor` whenever laying out blocks moves the notebook height or the viewport offset, and moves
-  the viewport where the scroller is. A bounce past an end leaves the notes still (`docs/not-yet.md`).
+  frame, sends `KeepAnchor` whenever the notebook height or the viewport offset changes without the scroller
+  moving it (heights found above or below the viewport, or a new size), and moves the viewport where the scroller
+  is. While the scroller bounces past an end, the app remembers where the scroller is apart from the viewport
+  offset, so a `KeepAnchor` sent then leaves the bounce where it was. A bounce past an end leaves the notes still (`docs/not-yet.md`).
 - The bundle is 7.3 MB and links UIKit, QuartzCore, CoreGraphics, CoreFoundation, Foundation and the system's
   libraries, nothing else.
 
@@ -74,6 +76,27 @@ from `notebook-view` placing the blocks of a note it has only partly laid out: t
 height goes above them when the laid out run reaches the note's end, and half above when it does not, so loading or
 letting go of the blocks at the end of a long note moves every block top in it. The screen stays still, since the
 anchor is kept, but the scroll indicator moves with each one. It is a row in `docs/not-yet.md`.
+
+## After the code review
+
+The review of ticket #20 changed the iOS host and the app (branch `ticket-20-review-fixes`):
+
+- A `Reveal` is applied as a jump, at once and stopping any motion, since an animated one would reach the app as
+  moves of the scroll view and never as `Animating` (`docs/not-yet.md`).
+- The app remembers where the scroller reported it is apart from the viewport offset, so a `KeepAnchor` sent
+  while the scroll view bounces keeps it as far past the end as it was. This is proven on the test host
+  (`crates/notebook-app/tests/host_scroller.rs`) only.
+- The host's Objective-C classes are `HostAppDelegate`, `HostSceneDelegate` and `HostScrollView`, and the bundle's
+  `Info.plist` names `HostSceneDelegate`.
+
+The simulator ran the new build once on 19 November 2026 (`review_fixes_run.py` beside the other drivers, same
+simulator and library): the app launched with the renamed classes, presented 453 frames, and scrolled with
+momentum through 16 swipes. The scroll view was reported past the end 229 times, but no change of the notebook
+height came during a bounce, so no `SetScroller` was sent then and the bounce fix was not exercised there. No
+`KeepAnchor` came while a finger was down either, so that case stays unshown. No frame failed to present.
+
+On macOS, the window opens without taking the keyboard's focus when launched from a script. Whether the system
+activates the app when it is launched from the Finder or the Dock has not been checked.
 
 ## Steps to repeat
 

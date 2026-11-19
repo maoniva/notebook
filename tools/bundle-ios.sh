@@ -57,7 +57,7 @@ cat > "$bundle/Info.plist" <<'PLIST'
                     <key>UISceneConfigurationName</key>
                     <string>Default</string>
                     <key>UISceneDelegateClassName</key>
-                    <string>NotebookRustSceneDelegate</string>
+                    <string>HostSceneDelegate</string>
                 </dict>
             </array>
         </dict>

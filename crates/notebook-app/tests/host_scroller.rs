@@ -1,3 +1,4 @@
+use geometry::Size;
 use host_contract::{EventOutcome, HostRequest, ScrollReason, ScrollerMotion};
 use host_test::ios_state;
 
@@ -112,4 +113,20 @@ fn a_host_that_owns_no_scroller_is_sent_no_scroller_moves() {
     host.refresh();
 
     assert_eq!(scroller_moves(&host.take_requests()), []);
+}
+
+#[test]
+fn a_change_during_a_bounce_keeps_the_scroller_where_it_bounces() {
+    let mut host = open_small_library_on(ios_state(WINDOW));
+    host.refresh();
+    host.move_scroller(4263.0, ScrollerMotion::Decelerating);
+    host.take_requests();
+
+    host.set_state(ios_state(Size::new(720.0, 360.0)));
+    host.refresh();
+
+    assert_eq!(
+        scroller_moves(&host.take_requests()),
+        [(3653.0, 3353.0, ScrollReason::KeepAnchor)]
+    );
 }

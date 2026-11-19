@@ -1,12 +1,12 @@
-use std::time::Duration;
-
 use drawing_cpu::{Image, ImageSize, Renderer};
 use geometry::{Insets, Scale, Size, pixels_from_f64, whole_pixels_at_most};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent,
     HostEventKind, HostRequest, HostState, HostTime, KeyConventions, Lifecycle, PointerKind,
-    Preferences, RequestId, ScrollReason, ScrollerMotion, Scrolling, ServiceFailure, ServiceResult,
+    RequestId, ScrollReason, ScrollerMotion, Scrolling, ServiceFailure, ServiceResult,
 };
+
+use crate::fallback_preferences::fallback_preferences;
 
 const RENDERER_WORKER_THREADS: u16 = 4;
 
@@ -43,7 +43,9 @@ pub struct ScrollerChange {
     pub extent: f64,
     /// How far the scroll view is moved from its start, in points.
     pub offset: f64,
-    /// How to apply the move: at once without stopping its motion, animated, or at once stopping it.
+    /// How to apply the move: at once without stopping its motion (`KeepAnchor`), or at once stopping it
+    /// (`Jump`). A `Reveal` is handed over as a `Jump`, since an animated move would reach the app as moves of the
+    /// scroll view.
     pub reason: ScrollReason,
 }
 
@@ -76,7 +78,7 @@ impl<A: App> ScrollerHost<A> {
         let state = HostState {
             area: app_area(view),
             abilities: IOS_ABILITIES,
-            preferences: preferences(appearance),
+            preferences: fallback_preferences(appearance),
         };
         let mut host = Self {
             app,
@@ -131,7 +133,7 @@ impl<A: App> ScrollerHost<A> {
         if appearance == self.state.preferences.appearance {
             return;
         }
-        self.state.preferences = preferences(appearance);
+        self.state.preferences = fallback_preferences(appearance);
         self.deliver(now, HostEventKind::StateChanged(self.state));
     }
 
@@ -157,7 +159,8 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// The move of the scroll view the app asked for since the last call, if any, which the caller applies. Of
-    /// several, the last is handed over, at once and stopping any motion if any of them asked that.
+    /// several, the last is handed over, at once and stopping any motion if any of them asked that. A `Reveal` is
+    /// handed over as a `Jump`.
     pub fn take_scroller_change(&mut self) -> Option<ScrollerChange> {
         let change = self.scroller_change.take()?;
         self.scroller.offset = change.offset;
@@ -219,7 +222,7 @@ impl<A: App> ScrollerHost<A> {
                     self.scroller_change = Some(ScrollerChange {
                         extent,
                         offset,
-                        reason: if jumped_before {
+                        reason: if jumped_before || reason == ScrollReason::Reveal {
                             ScrollReason::Jump
                         } else {
                             reason
@@ -232,15 +235,6 @@ impl<A: App> ScrollerHost<A> {
                 | HostRequest::Close => {}
             }
         }
-    }
-}
-
-const fn preferences(appearance: Appearance) -> Preferences {
-    Preferences {
-        appearance,
-        double_click_interval: Duration::from_millis(500),
-        caret_blink_interval: Some(Duration::from_millis(500)),
-        reduce_motion: false,
     }
 }
 

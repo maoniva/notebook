@@ -2,11 +2,8 @@ use std::cell::RefCell;
 use std::time::Instant;
 
 use drawing_cpu::Image;
-use geometry::{Insets, Point, pixels_from_f64};
-use host_contract::{
-    App, Appearance, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    Lifecycle, ScrollReason, ScrollerMotion, TextInputDocument,
-};
+use geometry::{Insets, pixels_from_f64};
+use host_contract::{App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -21,42 +18,22 @@ use super::presenting::present;
 use super::scroller_host::{ScrollerChange, ScrollerHost, ViewSize};
 use crate::frame_log::FrameLog;
 
-/// The app and what the host needs to start it, waiting for the scroll view's first layout pass.
+/// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
     pub app: Box<dyn App>,
+    pub timing: Timing,
+}
+
+/// When the program started, and the frame log, if there is one.
+pub struct Timing {
     pub started: Instant,
     pub frame_log: Option<FrameLog>,
 }
 
-struct BoxedApp(Box<dyn App>);
-
-impl App for BoxedApp {
-    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
-        self.0.handle_event(event)
-    }
-
-    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        self.0.draw_frame(request)
-    }
-
-    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        self.0.text_input()
-    }
-
-    fn hit_kind(&self, point: Point) -> HitKind {
-        self.0.hit_kind(point)
-    }
-
-    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.0.drain_requests(requests);
-    }
-}
-
 pub struct Running {
-    waiting_app: Option<BoxedApp>,
-    host: Option<ScrollerHost<BoxedApp>>,
-    started: Instant,
-    frame_log: Option<FrameLog>,
+    waiting_app: Option<Box<dyn App>>,
+    host: Option<ScrollerHost<Box<dyn App>>>,
+    timing: Timing,
     drawing_view: Retained<UIView>,
 }
 
@@ -67,7 +44,7 @@ pub struct ScrollViewIvars {
 define_class!(
     #[unsafe(super(UIScrollView, UIView, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "NotebookRustScrollView"]
+    #[name = "HostScrollView"]
     #[ivars = ScrollViewIvars]
     pub struct HostScrollView;
 
@@ -115,10 +92,9 @@ impl HostScrollView {
         let filling = UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight;
         drawing_view.setAutoresizingMask(filling);
         let running = Running {
-            waiting_app: Some(BoxedApp(launch.app)),
+            waiting_app: Some(launch.app),
             host: None,
-            started: launch.started,
-            frame_log: launch.frame_log,
+            timing: launch.timing,
             drawing_view: drawing_view.clone(),
         };
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
@@ -131,8 +107,8 @@ impl HostScrollView {
         scroll_view.setAlwaysBounceVertical(true);
         scroll_view
             .setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
-        // SAFETY: the scroll view holds its delegate weakly, and here the delegate is the scroll view itself, so it
-        // never outlives it.
+        // SAFETY: the scroll view holds its delegate weakly, so the delegate must live as long as the scroll view
+        // uses it. Here the delegate is the scroll view itself, so the two are one object and live exactly as long.
         unsafe { scroll_view.setDelegate(Some(ProtocolObject::from_ref(&*scroll_view))) };
         root.addSubview(&drawing_view);
         root.addSubview(&scroll_view);
@@ -141,7 +117,7 @@ impl HostScrollView {
 
     /// Writes the moment the scene's window is made to the frame log, if there is one.
     pub fn note_window_opened(&self) {
-        if let Some(frame_log) = self.ivars().running.borrow().frame_log.as_ref() {
+        if let Some(frame_log) = self.ivars().running.borrow().timing.frame_log.as_ref() {
             frame_log.window_opened();
         }
     }
@@ -149,7 +125,7 @@ impl HostScrollView {
     /// Tells the app it is leaving the screen or is back.
     pub fn set_lifecycle(&self, lifecycle: Lifecycle) {
         let mut running = self.ivars().running.borrow_mut();
-        let now = HostTime(running.started.elapsed());
+        let now = HostTime(running.timing.started.elapsed());
         if let Some(host) = running.host.as_mut() {
             host.set_lifecycle(lifecycle, now);
             if host.wants_layout() {
@@ -166,7 +142,7 @@ impl HostScrollView {
         if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
             return;
         }
-        let now = HostTime(running.started.elapsed());
+        let now = HostTime(running.timing.started.elapsed());
         let view = self.view_size();
         let appearance = self.appearance();
         let running = &mut *running;
@@ -183,8 +159,11 @@ impl HostScrollView {
         };
         let offset = self.contentOffset().y;
         let motion = self.motion();
-        if let Some(frame_log) = running.frame_log.as_ref() {
-            frame_log.scroller_moved(&format!("offset={offset:.1} motion={motion:?}"));
+        if let Some(frame_log) = running.timing.frame_log.as_ref() {
+            frame_log.happening(
+                "scroller moved",
+                &format!("offset={offset:.1} motion={motion:?}"),
+            );
         }
         host.move_scroller(offset, motion, now);
         if host.wants_frame() {
@@ -193,13 +172,18 @@ impl HostScrollView {
             let frame_drawn = Instant::now();
             let image: Image = host.render(&frame);
             let image_drawn = Instant::now();
-            present(&running.drawing_view, &image, view.scale);
-            if let Some(frame_log) = running.frame_log.as_mut() {
-                frame_log.frame_presented(frame_started, frame_drawn, image_drawn);
+            let presented = present(&running.drawing_view, &image, view.scale);
+            if let Some(frame_log) = running.timing.frame_log.as_mut() {
+                match presented {
+                    Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
+                    Err(not_presented) => {
+                        frame_log.happening("frame not presented", not_presented.reason());
+                    }
+                }
             }
         }
         if let Some(change) = host.take_scroller_change() {
-            self.apply(change, running.frame_log.as_ref());
+            self.apply(change, running.timing.frame_log.as_ref());
         }
         host.end_layout_pass(now);
         if host.wants_layout() {
@@ -214,18 +198,22 @@ impl HostScrollView {
         let offset = CGPoint::new(0.0, change.offset);
         match change.reason {
             ScrollReason::KeepAnchor => self.setContentOffset(offset),
-            ScrollReason::Reveal => self.setContentOffset_animated(offset, true),
-            ScrollReason::Jump => self.setContentOffset_animated(offset, false),
+            ScrollReason::Reveal | ScrollReason::Jump => {
+                self.setContentOffset_animated(offset, false);
+            }
         }
         if let Some(frame_log) = frame_log {
-            frame_log.scroller_set(&format!(
+            frame_log.happening(
+                "scroller set",
+                &format!(
                 "reason={:?} extent={:.1} offset={:.1} decelerating_before={} decelerating_after={}",
                 change.reason,
                 change.extent,
                 change.offset,
                 decelerating_before,
-                self.isDecelerating()
-            ));
+                    self.isDecelerating()
+                ),
+            );
         }
     }
 
@@ -241,8 +229,8 @@ impl HostScrollView {
 
     fn view_size(&self) -> ViewSize {
         let bounds = self.bounds();
-        // SAFETY: reading the trait collection's display scale has no requirements; the binding marks it unsafe
-        // without a stated reason.
+        // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
+        // a valid view, and returns a valid trait collection whose `displayScale` is a plain number.
         let scale = unsafe { self.traitCollection().displayScale() };
         ViewSize {
             width: bounds.size.width,
@@ -253,8 +241,8 @@ impl HostScrollView {
     }
 
     fn appearance(&self) -> Appearance {
-        // SAFETY: reading the trait collection's interface style has no requirements; the binding marks it unsafe
-        // without a stated reason.
+        // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
+        // a valid view, and returns a valid trait collection whose `userInterfaceStyle` is a plain enumeration.
         let style = unsafe { self.traitCollection().userInterfaceStyle() };
         if style == UIUserInterfaceStyle::Dark {
             Appearance::Dark

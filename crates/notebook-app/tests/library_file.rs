@@ -1,9 +1,14 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use notebook_app::{LibraryFileRefused, named_library_file, prepare_library_file};
+use notebook_app::{APP_IDENTIFIER, LibraryFileRefused, named_library_file, prepare_library_file};
 
 use crate::support::new_test_folder;
+
+#[test]
+fn the_app_s_identifier_which_names_its_data_folder_is_notebook_rust_s() {
+    assert_eq!(APP_IDENTIFIER, "com.avinoam.notebook-rust");
+}
 
 #[test]
 fn with_no_file_named_the_library_is_in_the_app_s_data_folder_which_is_made() {
