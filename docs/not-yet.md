@@ -35,7 +35,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
 | Lines and clips in the display list. It holds filled rectangles and glyph runs. | `drawing`, `drawing-cpu` |
-| Drawing for a screen with more than one pixel per point. `Renderer::draw` draws a display list at one image pixel per pixel. | `drawing-cpu`, with the scale from the host |
+| Drawing for a screen with more than one pixel per point. `Renderer::draw` draws a display list at one image pixel per pixel, and so does the test host's `draw_image`, whatever the frame's scale. | `drawing-cpu`, with the scale from the host |
 | Glyph outlines kept between frames. `Renderer::draw` prepares every glyph again for each image. | `drawing-cpu` |
 | More than one window, each with its own app area | `host-contract`, `host` |
 | More than one scrolled region in a host that owns its scroller (`Scrolling::HostScroller`). The contract has one. | `host-contract`, `host` |
@@ -81,6 +81,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A check for duplicated code | `xtask` |
 | Queries built from pieces at run time, or written in a macro. The query check reads whole string literals and `.sql` files. | `xtask`, `database-queries` |
 | Platform checks made at run time other than `std::env::consts`, such as a build script reading `CARGO_CFG_TARGET_OS` | `xtask`, `platform-checks` |
+| A check in the test host that the app never reports a change made through the text input document back with `TextInputRequest::Changed`. The test host checks the document's offsets, frame sizes, service ids and `Close`, and records `Changed` without judging it. | `host-test` |
 | Docs written inside a macro, which the comment check cannot follow to the item the macro makes. Such a file has an exception. | `xtask`, `comments` |
 | A check that every crate's `Cargo.toml` takes its lints from the workspace and switches none off | `xtask`, `lint-markers` |
 | The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |

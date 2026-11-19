@@ -1,0 +1,228 @@
+use drawing::DisplayList;
+use geometry::{Point, Rect};
+use host_contract::{
+    App, AppArea, ComposingClause, Composition, EventOutcome, Frame, FrameRequest, HitKind,
+    HostEvent, HostEventKind, HostRequest, InputOffset, InputRange, InputSelection, RangeRect,
+    TextDirection, TextInputDocument, TextUnit, WritingDirection,
+};
+
+type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
+
+pub struct RecordingApp {
+    pub events: Vec<HostEvent>,
+    pub frame_request_times: Vec<std::time::Duration>,
+    pub document: Option<PlainDocument>,
+    pub requests_from_draw_frame: Vec<HostRequest>,
+    started_area: Option<AppArea>,
+    response: Response,
+    queued: Vec<HostRequest>,
+}
+
+impl RecordingApp {
+    pub fn new() -> Self {
+        Self::responding(|_| Vec::new())
+    }
+
+    pub fn responding(response: impl FnMut(&HostEventKind) -> Vec<HostRequest> + 'static) -> Self {
+        Self {
+            events: Vec::new(),
+            frame_request_times: Vec::new(),
+            document: None,
+            requests_from_draw_frame: Vec::new(),
+            started_area: None,
+            response: Box::new(response),
+            queued: Vec::new(),
+        }
+    }
+
+    pub fn with_document(mut self, text: &str, selection: InputSelection) -> Self {
+        self.document = Some(PlainDocument {
+            text: text.to_owned(),
+            selection,
+            composition: None,
+        });
+        self
+    }
+
+    pub fn event_kinds(&self) -> Vec<HostEventKind> {
+        self.events.iter().map(|event| event.kind.clone()).collect()
+    }
+
+    pub const fn document(&self) -> &PlainDocument {
+        self.document.as_ref().unwrap()
+    }
+}
+
+impl App for RecordingApp {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        if let HostEventKind::Started(state) = &event.kind {
+            self.started_area = Some(state.area);
+        }
+        let requests = (self.response)(&event.kind);
+        self.queued.extend(requests);
+        self.events.push(event);
+        EventOutcome::Ignored
+    }
+
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        self.frame_request_times.push(request.time.0);
+        self.queued.extend(self.requests_from_draw_frame.clone());
+        let area = self.started_area.unwrap();
+        Frame {
+            size: area.size,
+            scale: area.scale,
+            display_list: DisplayList::new(),
+        }
+    }
+
+    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        self.document
+            .as_mut()
+            .map(|document| document as &mut dyn TextInputDocument)
+    }
+
+    fn hit_kind(&self, point: Point) -> HitKind {
+        if point.y < 20.0 {
+            HitKind::Control
+        } else {
+            HitKind::Text
+        }
+    }
+
+    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        requests.append(&mut self.queued);
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct PlainDocument {
+    pub text: String,
+    pub selection: InputSelection,
+    pub composition: Option<Composition>,
+}
+
+impl PlainDocument {
+    fn clamped(&self, offset: InputOffset) -> InputOffset {
+        let mut clamped = offset.0.min(self.text.len());
+        while !self.text.is_char_boundary(clamped) {
+            clamped -= 1;
+        }
+        InputOffset(clamped)
+    }
+
+    fn replace(&mut self, range: InputRange, text: &str) -> InputRange {
+        let start = self.clamped(range.start);
+        let end = self.clamped(range.end);
+        self.text.replace_range(start.0..end.0, text);
+        InputRange {
+            start,
+            end: InputOffset(start.0 + text.len()),
+        }
+    }
+}
+
+impl TextInputDocument for PlainDocument {
+    fn text_len(&self) -> InputOffset {
+        InputOffset(self.text.len())
+    }
+
+    fn text_in_range(&self, range: InputRange) -> String {
+        self.text[self.clamped(range.start).0..self.clamped(range.end).0].to_owned()
+    }
+
+    fn selection(&self) -> InputSelection {
+        self.selection
+    }
+
+    fn composing_range(&self) -> Option<InputRange> {
+        self.composition
+            .as_ref()
+            .map(|composition| composition.range)
+    }
+
+    fn line_rects(&self, range: InputRange) -> Vec<RangeRect> {
+        vec![RangeRect {
+            range,
+            rect: Rect::default(),
+        }]
+    }
+
+    fn character_rects(&self, _range: InputRange) -> Vec<RangeRect> {
+        Vec::new()
+    }
+
+    fn caret_rect(&self, _offset: InputOffset) -> Rect {
+        Rect::default()
+    }
+
+    fn offset_at_point(&self, _point: Point) -> InputOffset {
+        self.selection.head
+    }
+
+    fn unit_boundary(
+        &self,
+        offset: InputOffset,
+        _unit: TextUnit,
+        _direction: TextDirection,
+    ) -> Option<InputOffset> {
+        Some(offset)
+    }
+
+    fn writing_direction(&self, _offset: InputOffset) -> WritingDirection {
+        WritingDirection::LeftToRight
+    }
+
+    fn replace_range(&mut self, range: InputRange, text: &str) {
+        let replaced = self.replace(range, text);
+        self.composition = None;
+        self.selection = InputSelection {
+            anchor: replaced.end,
+            head: replaced.end,
+        };
+    }
+
+    fn set_composing(&mut self, composition: Composition) {
+        let replaced = self.replace(composition.range, &composition.text);
+        let start = replaced.start.0;
+        self.selection = InputSelection {
+            anchor: InputOffset(start + composition.selection_in_text.start.0),
+            head: InputOffset(start + composition.selection_in_text.end.0),
+        };
+        self.composition = (!composition.text.is_empty()).then_some(Composition {
+            range: replaced,
+            ..composition
+        });
+    }
+
+    fn end_composing(&mut self) {
+        self.composition = None;
+    }
+
+    fn set_selection(&mut self, selection: InputSelection) {
+        self.selection = InputSelection {
+            anchor: self.clamped(selection.anchor),
+            head: self.clamped(selection.head),
+        };
+    }
+}
+
+pub const fn caret(offset: usize) -> InputSelection {
+    InputSelection {
+        anchor: InputOffset(offset),
+        head: InputOffset(offset),
+    }
+}
+
+pub const fn range(start: usize, end: usize) -> InputRange {
+    InputRange {
+        start: InputOffset(start),
+        end: InputOffset(end),
+    }
+}
+
+pub const fn active_clause(start: usize, end: usize) -> ComposingClause {
+    ComposingClause {
+        range: range(start, end),
+        active: true,
+    }
+}

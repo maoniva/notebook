@@ -46,6 +46,8 @@ The contract is a kit crate: it holds no Notebook types. Words such as block and
 | `geometry` | `Rect { origin: Point, size: Size }` | |
 | `geometry` | `Insets { top: f32, right: f32, bottom: f32, left: f32 }` | How far in from each edge |
 | `geometry` | `Scale(f32)` | Device pixels per pixel: 1.0, 2.0, 3.0, or a fraction such as 1.25 |
+
+`Vector`, `Insets` and `Scale` were added to `geometry` by ticket #12.
 | `drawing` | `DisplayList` | Plain data, built by tickets #13 and #16. The contract only carries it. |
 
 - **Pixels do not depend on the screen's density**, as `geometry` promises. A device pixel appears only through
@@ -229,6 +231,9 @@ KeyEvent {
     text:      Option<String>,   // what the key would type, if it types
 }
 ```
+
+- `Modifiers` is a set of `ModifierKey`s (`Shift`, `Control`, `Alt`, `Command`): `Modifiers::NONE`,
+  `with(key)` and `contains(key)`. Four `bool` fields would fail the linter's limit of three in a struct.
 
 - `NamedKey` holds the keys an editor names: `Enter`, `Tab`, `Backspace`, `Delete`, `Escape`, the four arrows,
   `Home`, `End`, `PageUp`, `PageDown`, and `Unidentified` for any other key without text.
@@ -656,8 +661,10 @@ pub enum HostRequest {
 
 The event types `PointerEvent`, `KeyEvent`, `ScrollEvent`, `TextCommand`, the text input requests and the services
 are as in their sections above. `HostAbilities`, `Preferences` and `AppArea` get no `Default`: a host states every
-value, and the test host's constructor takes a `HostState` from the test, with a helper that returns the Linux
-desktop's values for a size.
+value, and the test host's constructor takes a `HostState` from the test, with a helper,
+`host_test::linux_desktop_state(size)`, that returns the Linux desktop's values for a size. The helper lives in the
+test host because the contract holds no platform's values; the Linux host states the same values itself.
+`InputSelection::range()` gives the range a selection covers, whichever way round it is.
 
 Two pure functions: `utf16_from_input_offset(text: &str, offset: InputOffset) -> usize` and
 `input_offset_from_utf16(text: &str, units: usize) -> InputOffset`.
@@ -675,10 +682,15 @@ against the same promises a real host keeps:
   the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
-- **Frames out:** a frame is drawn when the app has asked for one, or when the test forces one, and comes back as a
-  `Frame` holding its display list. An image of a frame, through `drawing-cpu` with `num_threads: 0`, is drawn only
-  when a test asks.
+- **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for
+  one since the last, so a test never sees a frame drawn inside a batch. `force_frame` draws one unasked. Either
+  comes back as a `Frame` holding its display list. An image of a frame, `host_test::draw_image`, through
+  `drawing-cpu` on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
   answers them.
-- **Checks on the app:** every offset the document returns is on a character boundary and within the input text, and
-  a `Frame`'s size and scale match the state last sent. A broken promise fails the test.
+- **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a
+  unit boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a
+  service request id is never used twice, and `Close` comes only after `CloseRequested`. A broken promise panics,
+  which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
+- **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
+  input system changes while text input is stopped.
