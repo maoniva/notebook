@@ -126,11 +126,17 @@ impl<A: App> DesktopLoop<A> {
                 host.report_window(window_report(&*open.window), now);
             }
             WindowEvent::Moved(_) => host.report_window(window_report(&*open.window), now),
-            WindowEvent::CloseRequested => host.request_close(now),
+            WindowEvent::CloseRequested => {
+                host.report_window(window_report(&*open.window), now);
+                host.request_close(now);
+            }
             WindowEvent::Focused(focused) => {
                 host.set_focus(focused, now);
             }
-            WindowEvent::Occluded(occluded) => host.set_occluded(occluded, now),
+            WindowEvent::Occluded(occluded) => {
+                host.report_window(window_report(&*open.window), now);
+                host.set_occluded(occluded, now);
+            }
             WindowEvent::ThemeChanged(theme) => host.set_appearance(appearance(Some(theme)), now),
             WindowEvent::PointerMoved { position, .. } => {
                 host.move_pointer(position.x, position.y, now);

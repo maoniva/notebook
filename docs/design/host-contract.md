@@ -170,7 +170,10 @@ HostEventKind::WindowPlaced(WindowPlace)                         // an event, wh
   on request. A position on a screen that is no longer connected is the platform's to correct, as X11 window
   managers do.
 - **`WindowPlaced`** is sent once after `Started`, and again whenever any field changes: a move, a resize, a
-  maximise, the end of one. A resize also changes `AppArea` and is reported in `StateChanged` first, so the app lays
+  maximise, the end of one. Not every platform says when a window moves: winit on X11 reports a move only from a
+  window manager's own message, so with no window manager it reports none. The host therefore also asks the
+  platform where the window is just before it sends `Lifecycle(Background)` or `Lifecycle(CloseRequested)`, and
+  sends `WindowPlaced` first if the place changed, so the save those events make always holds the place as it is. A resize also changes `AppArea` and is reported in `StateChanged` first, so the app lays
   out for the new size before it learns the place. Moving the window draws nothing, so the app requests no frame
   for it.
 - **The app saves the latest place** with its next save, which it always makes when it goes to the background and

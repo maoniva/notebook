@@ -29,3 +29,4 @@ close window
 expect saves saved
 launch again
 expect window opens 640 by 480
+refresh

@@ -118,6 +118,7 @@ impl<A: App> DrivenWindow<A> {
         let time = HostTime(Duration::ZERO);
         let mut host = WindowHost::keeping_requests(app, surface_size(&*window), time);
         host.set_appearance(appearance(window.theme()), time);
+        Self::note_opened_place(&mut host, window_place_at_open);
         Ok(Self {
             event_loop,
             parts: DrivenParts {
@@ -262,6 +263,7 @@ impl<A: App> DrivenWindow<A> {
         let mut host =
             WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
         host.set_appearance(appearance(self.parts.window.theme()), self.parts.time);
+        Self::note_opened_place(&mut host, self.parts.window_place_at_open);
         self.parts.host = host;
         self.end_turn();
     }

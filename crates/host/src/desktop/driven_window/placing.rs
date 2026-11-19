@@ -2,6 +2,7 @@ use host_contract::{App, EventOutcome, WindowPlace};
 use winit::dpi::PhysicalPosition;
 
 use super::DrivenWindow;
+use crate::desktop::window_host::WindowHost;
 use crate::desktop::window_placing::WindowReport;
 
 impl<A: App> DrivenWindow<A> {
@@ -9,6 +10,15 @@ impl<A: App> DrivenWindow<A> {
     /// [`Self::launch_again`].
     pub const fn window_place_at_open(&self) -> Option<WindowPlace> {
         self.parts.window_place_at_open
+    }
+
+    pub(super) fn note_opened_place(host: &mut WindowHost<A>, place: Option<WindowPlace>) {
+        let size = host.state().area.size;
+        host.opened_at(place.unwrap_or(WindowPlace {
+            size,
+            position: None,
+            maximised: false,
+        }));
     }
 
     /// Asks the platform to move the window to `place` and give its inside that size, or to maximise it, and tells
