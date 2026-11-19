@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use crate::{
     HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
+    WindowPlace,
 };
 
 /// A time on the host's clock: how long since the host started. It is monotonic and never the wall clock.
@@ -52,6 +53,8 @@ pub enum HostEventKind {
         /// What the service did.
         result: ServiceResult,
     },
+    /// The window's place, sent once after [`HostEventKind::Started`] and again whenever it changes.
+    WindowPlaced(WindowPlace),
 }
 
 /// The app leaving the screen, coming back, or being asked to close.

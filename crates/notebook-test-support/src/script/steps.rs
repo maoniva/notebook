@@ -4,6 +4,7 @@ use std::time::Duration;
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
+    WindowPlace,
 };
 
 use notebook_editor::ActionRow;
@@ -15,6 +16,7 @@ use crate::script::input_method_steps::{
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
+use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 use notebook_model::Time;
 
@@ -91,6 +93,9 @@ pub enum Step {
         time: Time,
     },
     ExpectViewportAnchor(SavedAnchor),
+    PlaceWindow(WindowPlace),
+    ExpectWindowOpens(Option<WindowPlace>),
+    ExpectSavedWindowPlace(Option<WindowPlace>),
     ExpectNoteCreated {
         note: usize,
         time: Time,
@@ -316,17 +321,10 @@ const REASONS: &[(&str, ScrollReason)] = &[
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let (read, rest) = match_phrase(STEPS, words)
         .or_else(|| match_phrase(SAVING_STEPS, words))
-        .or_else(|| match_phrase(CONTROL_STEPS, words))?;
+        .or_else(|| match_phrase(CONTROL_STEPS, words))
+        .or_else(|| match_phrase(WINDOW_STEPS, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
-}
-
-/// A size written as `<width> by <height>`.
-pub fn app_area_size(values: &mut Values) -> Result<Size, String> {
-    let width = values.number("a width in pixels")?;
-    values.exactly("by")?;
-    let height = values.number("a height in pixels")?;
-    Ok(Size::new(width, height))
 }
 
 fn point(values: &mut Values) -> Result<Point, String> {

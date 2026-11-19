@@ -5,6 +5,7 @@ use geometry::{Point, Rect, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
+    WindowPlace,
 };
 use notebook_drawing::{
     BlockLayout, draw_caret, draw_composing_underlines, draw_paper, draw_viewport,
@@ -40,6 +41,7 @@ mod text_size;
 mod toolbar;
 mod undoing;
 mod view;
+mod window_place;
 
 use formatting::HeldTypingFormat;
 use new_note_control::NewNoteControl;
@@ -95,6 +97,9 @@ use toolbar::ShownToolbar;
 /// at 17 px when none is saved. The keys for a larger, a smaller and the default text size step through the sizes
 /// from 13 to 24 px, lay out every block again, and keep the caret's block where it is on screen when the caret is in
 /// view, and the viewport anchor otherwise. The size is saved like an edit.
+///
+/// The host's question of where to open the window is answered with the place saved in the library file, and the place
+/// the host reports is saved with the next save.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -365,6 +370,7 @@ impl App for NotebookApp {
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);
             }
+            HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
             _ => return EventOutcome::Ignored,
         }
         EventOutcome::Handled
@@ -426,6 +432,10 @@ impl App for NotebookApp {
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
+    }
+
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+        self.saved_window_place()
     }
 }
 

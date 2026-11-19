@@ -32,6 +32,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Text commands that move to a line's or a block's start and end, or by a sentence or the whole text. `TextCommand::Move` has a direction and a `TextUnit` but no way to say "to the boundary", so `action_for_text_command` takes a line backward as up and forward as down, and names no action for the other units; the native macOS host (`moveToBeginningOfLine:`, `moveToEndOfParagraph:`) needs them. | `host-contract`, `notebook-editor`, ticket #53 |
 | Shortcuts on keyboard layouts without Latin letters, which need the key a shortcut means beside the key typed | `host-contract` (`KeyEvent`), `host` |
 | Digit shortcuts with Shift, such as Mod+Shift+1 for a large heading, on layouts other than US. A key event names the character typed, not the key's place, so a digit chord matches the digit or the character Shift types with it on a US layout (`!` for `1`, `*` for `8`), and misses where Shift types another, as on a German or French layout. | `host-contract` (`KeyEvent`, with the key's place), `host`, `notebook-editor` (`ChordKey::Digit`) |
+| Moving blocks with the keys under GNOME. GNOME binds Ctrl+Alt+Up and Ctrl+Alt+Down to switching workspaces (`org.gnome.desktop.wm.keybindings switch-to-workspace-up` and `-down`, set so on this Linux machine), so it takes them before the window sees them and the app's move blocks up and down never run there; under a bare X screen, as in the checks, the keys reach the app. The way out is a second chord for each in the action table that no desktop takes, or the person moving GNOME's workspace keys (`gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-up "['<Super>Page_Up']"`, and `-down` with `Page_Down`). | `notebook-editor` (`ACTIONS`), the owner's choice of chord |
 
 ## Platforms
 
@@ -86,7 +87,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
 | The app leaving the screen on Wayland. winit reports no `Occluded` there, so the desktop host sends no `Background` or `Foreground` on Wayland. | `host` (desktop) |
 | A title in the window's own decorations on Wayland. winit's `wayland-csd-adwaita-notitle` is used because drawing the title loads fontconfig and scans the system's fonts (`docs/research/renderer-cold-open.md`). | `host` (desktop) |
-| A window size chosen by the person and kept between launches. The program opens a 1200 by 900 window. | `host` (desktop), `notebook-store` |
+| The window's place on macOS. `App::window_place_at_open` and `HostEventKind::WindowPlaced` are in the contract and the Linux host uses them; the macOS host neither asks where to open its window nor reports where it is. | `host` (macOS) |
+| Saving the window's place on its own. The place is saved with the next save: after an edit, when the app goes to the background and before it closes. A program killed after the window was moved and before any of these loses the move. | `notebook-app`, with a save due a short delay after the place changes |
 
 ## Storage
 
