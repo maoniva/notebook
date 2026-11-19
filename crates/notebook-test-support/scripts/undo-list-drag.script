@@ -31,3 +31,6 @@ press keys for undo
 expect note 1 blocks numbered "One", numbered "Two", numbered indent 1 "Two and a half", numbered "Three"
 press keys for redo
 expect note 1 blocks numbered "Two", numbered indent 1 "Two and a half", numbered "One", numbered "Three"
+
+# The blocks slide to their places, and then nothing more is drawn.
+repeat until no frame, wait 100 ms, refresh

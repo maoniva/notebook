@@ -26,3 +26,6 @@ refresh
 expect lifted item drawn at 80 303
 release at 96 300
 expect note 1 blocks body "Shopping", numbered "Bread", bullet "Apples"
+
+# The blocks slide to their places, and then nothing more is drawn.
+repeat until no frame, wait 100 ms, refresh

@@ -59,3 +59,6 @@ expect no frame
 
 release at 96 10
 expect note 1 blocks bullet "Item 6", bullet "Item 1", bullet "Item 2", bullet "Item 3", bullet "Item 4", bullet "Item 5", bullet "Item 7", bullet "Item 8", bullet "Item 9", bullet "Item 10", bullet "Item 11", bullet "Item 12", bullet "Item 13", bullet "Item 14", bullet "Item 15", bullet "Item 16", bullet "Item 17", bullet "Item 18", bullet "Item 19", bullet "Item 20"
+
+# The blocks slide to their places, and then nothing more is drawn.
+repeat until no frame, wait 100 ms, refresh
