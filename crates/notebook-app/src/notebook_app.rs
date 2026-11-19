@@ -112,8 +112,8 @@ use toolbar::ShownToolbar;
 /// key the app acts on, leaving the screen or closing makes happen first.
 ///
 /// It lays out at the text size the library file holds for this device, read while the host opens its window, or
-/// at 17 px when none is saved. The keys for a larger, a smaller and the default text size step through the sizes
-/// from 13 to 24 px, lay out every block again, and keep the caret's block where it is on screen when the caret is in
+/// at 13 px when none is saved. The keys for a larger, a smaller and the default text size step through the sizes
+/// from 11 to 24 px, lay out every block again, and keep the caret's block where it is on screen when the caret is in
 /// view, and the viewport anchor otherwise. The size is saved like an edit.
 ///
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
