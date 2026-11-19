@@ -1,6 +1,7 @@
-use std::path::Path;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 
-use notebook_app::{LibraryFileRefused, prepare_library_file};
+use notebook_app::{LibraryFileRefused, named_library_file, prepare_library_file};
 
 use crate::support::new_test_folder;
 
@@ -76,5 +77,34 @@ fn with_no_data_folder_and_no_file_named_there_is_no_library() {
     assert_eq!(
         prepare_library_file(None, None),
         Err(LibraryFileRefused::NoDataFolder)
+    );
+}
+
+#[test]
+fn a_program_s_arguments_name_no_library_file_or_one() {
+    assert_eq!(
+        named_library_file(["/opt/notebook-desktop"].map(OsString::from)),
+        Ok(None)
+    );
+    assert_eq!(
+        named_library_file(["/opt/notebook-desktop", "large.sqlite"].map(OsString::from)),
+        Ok(Some(PathBuf::from("large.sqlite")))
+    );
+}
+
+#[test]
+fn arguments_that_name_two_library_files_are_refused_with_the_usage() {
+    let refusal =
+        named_library_file(["/opt/notebook-desktop", "a.sqlite", "b.sqlite"].map(OsString::from));
+
+    assert_eq!(
+        refusal,
+        Err(LibraryFileRefused::MoreThanOneNamed {
+            program: "notebook-desktop".to_owned()
+        })
+    );
+    assert_eq!(
+        refusal.unwrap_err().to_string(),
+        "usage: notebook-desktop [library-file]"
     );
 }
