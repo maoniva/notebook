@@ -16,7 +16,7 @@ use crate::generated_library::{make_library_file, write_library_file};
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::{HostKind, Scene, SceneLibrary};
+use crate::script::scene::{DefaultTextSize, HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::steps::{POINTER_SHAPES, SavedAnchor, Step};
 use crate::script::stored_image::compare_with_stored_image;
@@ -52,7 +52,7 @@ pub struct ScriptRun {
     names: LibraryNames,
     library_path: PathBuf,
     launched_at: Time,
-    default_text_size: Option<u16>,
+    default_text_size: DefaultTextSize,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
 }
@@ -483,7 +483,7 @@ impl ScriptRun {
 fn launched_app(
     library_path: &Path,
     launched_at: Time,
-    default_text_size: Option<u16>,
+    default_text_size: DefaultTextSize,
     recorded: &RecordedStorage,
 ) -> Result<NotebookApp, String> {
     let storage = start_storage_thread()
@@ -495,8 +495,8 @@ fn launched_app(
         RANDOM_SEED,
     );
     Ok(match default_text_size {
-        Some(default_text_size) => app.with_default_text_size(default_text_size),
-        None => app,
+        DefaultTextSize::Pixels(default_text_size) => app.with_default_text_size(default_text_size),
+        DefaultTextSize::TheApps => app,
     })
 }
 
