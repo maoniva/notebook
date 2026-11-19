@@ -11,7 +11,7 @@ use notebook_drawing::{
 };
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, Selection, Time};
+use notebook_model::{BlockId, NoteId, Selection, Time};
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
 use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
@@ -160,6 +160,16 @@ impl NotebookApp {
     #[must_use]
     pub fn loaded_run(&self) -> notebook_editing::LoadedRun<'_> {
         self.library.loaded_run()
+    }
+
+    /// The notebook's notes, in notebook order, as edits leave them.
+    ///
+    /// A host sees no note, so this is how a script sees which notes an edit removed.
+    #[must_use]
+    pub fn notes(&self) -> Vec<NoteId> {
+        self.library.notebook().map_or_else(Vec::new, |notebook| {
+            notebook.notes.iter().map(|summary| summary.id).collect()
+        })
     }
 
     /// The viewport offset, or `None` until the notebook view is open.

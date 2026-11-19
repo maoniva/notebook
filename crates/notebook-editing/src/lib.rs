@@ -9,10 +9,11 @@
 //! and at 0 when it is the first block of its note: an edit that would break it lowers the indent of the list items
 //! that would, as part of its own patch. Applying a patch is `notebook-library`'s.
 
+mod across;
 mod edit;
 mod note_blocks;
 mod plan;
 mod spans;
 
-pub use edit::{Edit, LoadedRun, Patch, PlannedEdit, Refusal};
+pub use edit::{Edit, LoadedRun, NotePlace, Patch, PlannedEdit, PutNote, Refusal};
 pub use plan::plan_edit;

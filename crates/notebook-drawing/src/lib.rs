@@ -17,7 +17,7 @@ pub use composing::{ComposingText, ComposingUnderline, draw_composing_underlines
 pub use estimate::{NoteContents, estimated_note_height};
 pub use list_numbering::ListNumbering;
 pub use theme::{
-    COMPOSING_UNDERLINES, ComposingUnderlineSizes, KindTypography, Theme, Typography,
+    COMPOSING_UNDERLINES, ComposingUnderlineSizes, KindTypography, NOTE_VIEW_MARGINS, Theme, Typography,
 };
 pub use viewport::{
     ViewportPicture, caret_rect_in_viewport, draw_caret, draw_paper, draw_viewport,

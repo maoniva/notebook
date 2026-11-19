@@ -101,13 +101,17 @@ impl<'a> NoteBlocks<'a> {
             .collect();
         Ok(PlannedEdit {
             patch: Patch {
+                put_notes: Vec::new(),
                 put,
                 remove,
+                remove_notes: Vec::new(),
                 selection: after,
             },
             inverse: Patch {
+                put_notes: Vec::new(),
                 put: restored,
                 remove: added,
+                remove_notes: Vec::new(),
                 selection: before,
             },
         })

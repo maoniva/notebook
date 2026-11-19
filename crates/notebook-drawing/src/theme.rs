@@ -1,4 +1,5 @@
 use drawing::Colour;
+use notebook_view::NoteViewMargins;
 use text_layout::{ParagraphStyle, TextColours};
 
 /// The colours a notebook view is drawn in.
@@ -66,6 +67,14 @@ pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSize
     heavy: 2.0,
     raise: 3.0,
     gap_after: 2.0,
+};
+
+/// The margins of every note view and the height of the note separators between them.
+pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
+    top_margin: 64,
+    bottom_margin: 64,
+    separator_height: 1,
+    room_above_short_note_percent: 40,
 };
 
 /// How one kind of block is set: its type, and the space above and below its text, which are part of its height.

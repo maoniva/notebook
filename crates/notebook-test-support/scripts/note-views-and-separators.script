@@ -1,0 +1,57 @@
+# Note views of short and long notes, with the note separators between them, drawn as the theme sets them: a short
+# note's note view is as tall as the viewport, with more of the room its blocks leave below them than above, and a
+# long note's blocks have the theme's 64 pixel margins above and below them. Each note separator is a line of 1
+# pixel, as wide as the text.
+#
+# The first note's blocks are 44 and 34 tall, so 157 of the 394 pixels of room left go above them: they start at
+# 64 + 157 = 221, and its note view ends at 600, where the note separator is. The long note's blocks start 64 below
+# it, at 665, and its note view ends 64 below its last block, at 601 + 64 + 20 * 34 + 64 = 1409.
+
+note
+  small heading "Short"
+  body "A short note fills the viewport."
+note
+  body "Line 1 of the long note."
+  body "Line 2 of the long note."
+  body "Line 3 of the long note."
+  body "Line 4 of the long note."
+  body "Line 5 of the long note."
+  body "Line 6 of the long note."
+  body "Line 7 of the long note."
+  body "Line 8 of the long note."
+  body "Line 9 of the long note."
+  body "Line 10 of the long note."
+  body "Line 11 of the long note."
+  body "Line 12 of the long note."
+  body "Line 13 of the long note."
+  body "Line 14 of the long note."
+  body "Line 15 of the long note."
+  body "Line 16 of the long note."
+  body "Line 17 of the long note."
+  body "Line 18 of the long note."
+  body "Line 19 of the long note."
+  body "Line 20 of the long note."
+note
+  body "Another short note."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect viewport offset 1410
+expect block tops 1649
+
+scroll 1160 pixels up
+refresh
+expect frame
+expect viewport offset 250
+expect block tops 221 265 665 699 733 767 801 835
+expect frame like note-views-and-separators
+
+scroll 950 pixels down
+refresh
+expect frame
+expect viewport offset 1200
+expect block tops 1175 1209 1243 1277 1311 1649
+expect frame like note-views-and-separators-at-the-long-notes-end

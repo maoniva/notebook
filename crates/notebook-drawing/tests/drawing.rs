@@ -66,6 +66,7 @@ fn drawn_block(block: &Block, list_number: Option<u32>) -> Vec<String> {
             top_margin: 0,
             bottom_margin: 0,
             separator_height: 1,
+            room_above_short_note_percent: 40,
         },
         300,
     );
