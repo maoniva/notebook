@@ -52,8 +52,9 @@ replaces, and shares everything else with it.
   `WindowHost`, which the event loop also feeds.
 - **The native macOS host (ADR 0011).** `host::macos::DrivenWindow` makes the host's own views, the drawing layer
   under a transparent `NSScrollView`, in a window that ignores the mouse and is shown without becoming the key
-  window, so none of the person's input reaches it. It floats over other apps' windows in the active Space, as a
-  scroll trace's window does: a window that cannot be seen gets no drawable from the graphics card. Its event loop is turned with
+  window, so none of the person's input reaches it. It opens on the display leased for agents, in the region
+  `NOTEBOOK_WINDOW_REGION` names, and joins the active Space there, as a scroll trace's window does: a window that
+  cannot be seen gets no drawable from the graphics card. Its event loop is turned with
   `nextEventMatchingMask:untilDate:inMode:dequeue:`, passing on AppKit's own events and dropping input. A refresh runs
   the host's layout pass, the same function the content view's `layout` runs, and presents to the drawing layer, a
   `CAMetalLayer` drawn on the graphics card. The driven window keeps each frame readable, so the image it hands the

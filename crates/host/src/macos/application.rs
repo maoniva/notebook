@@ -9,8 +9,8 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
     NSApplicationTerminateReply, NSBackingStoreType, NSEvent, NSEventModifierFlags, NSEventType,
-    NSFloatingWindowLevel, NSMenu, NSMenuItem, NSScreen, NSWindow, NSWindowCollectionBehavior,
-    NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSMenu, NSMenuItem, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWindowDelegate,
+    NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
@@ -176,7 +176,7 @@ fn place_in(window: &NSWindow, region: ScreenRegion, mtm: MainThreadMarker) {
     );
 }
 
-/// Puts `window` over other apps' windows, in whichever Space is active, over an app in full screen too, for a
+/// Puts `window` in front of its app's windows in whichever Space is active, over an app in full screen too, for a
 /// window that measures or is driven: one that cannot be seen gets no drawable from the graphics card, so it would
 /// draw no frames.
 pub fn keep_in_sight(window: &NSWindow) {
@@ -184,7 +184,6 @@ pub fn keep_in_sight(window: &NSWindow) {
         NSWindowCollectionBehavior::CanJoinAllSpaces
             | NSWindowCollectionBehavior::FullScreenAuxiliary,
     );
-    window.setLevel(NSFloatingWindowLevel);
     window.orderFrontRegardless();
 }
 

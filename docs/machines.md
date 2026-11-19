@@ -68,27 +68,35 @@ none of which is on an `ssh` command's `PATH`.
 - Agent sessions lack the Accessibility and Screen Recording permissions: no synthetic scroll or key events to a
   macOS app, and no `screencapture` of another app's window. Only the owner can grant them, in System Settings.
   The app saves its own frames and takes scripted input instead (`docs/design/driving-a-host.md`).
-- A program that opens a window opens a real one on the owner's display. Open one only when an acceptance criterion
-  needs it, and close it afterwards. Never run the desktop program's tests in a way that opens a window.
+- A window opens only on the display the owner marked for agents (`livetree display` lists it as `agent`: the
+  built-in display, 60 Hz at a scale of 2), never on the owner's own. Lease it with
+  `livetree task --requires-display agent [--exclusive] -- <command>`, add `--exclusive` for a timing run, and set
+  `NOTEBOOK_WINDOW_REGION` from the lease's `LIVETREE_DISPLAY_REGION`: the macOS host opens its windows in that
+  region. `tools/mac-agent-display.sh` does both, and checks each window with `livetree display check --pid`; the
+  tools below use it. LiveTree cannot move an `ssh` session's windows itself, which lacks Accessibility. Open a
+  window only when an acceptance criterion needs it, close it afterwards, and never run the desktop program's tests
+  in a way that opens a window.
 
 ### What an agent can drive there, and what needs the owner's hand
 
 - `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
-  (`tools/drive-mac.sh`): one window on the owner's screen per script, which ignores the mouse, never takes the
-  keyboard and closes when its script ends. Frames are saved at the screen's scale of 2, so `expect frame like`
+  (`tools/drive-mac.sh`): one window per script on the leased agent display, which ignores the mouse, never takes
+  the keyboard and closes when its script ends. Frames are saved at the screen's scale of 2, so `expect frame like`
   fails there by design. The macOS host takes no keys or pointer presses yet, so scripts that use them fail.
 - `tools/compare-scrolling-mac.sh [scroll ...]` runs a scroll on the program and on `NSTextView` and prints where
   their traces differ (`docs/design/driving-a-host.md`, "Scroll traces on macOS"). It plays trackpad drags, wheel
-  clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission.
+  clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission, on the
+  agent display, leased alone. Numbers from different displays do not compare: say which display, refresh and
+  scale a number was taken on.
 - Momentum needs the owner's hand: `NSScrollView` ignores momentum it did not make. The owner runs
-  `tools/compare-scrolling-mac.sh by-hand`, scrolls each of the two windows with the trackpad and closes it with
-  its red button.
+  `tools/compare-scrolling-mac.sh by-hand`, which opens its windows on the owner's own display with no lease,
+  scrolls each of the two windows with the trackpad and closes it with its red button.
 - Before a run that opens a window, check that the owner is not using the program: `pgrep -x notebook-desktop`.
   Never stop it.
 - The macOS host draws on the graphics card, which gives no drawable to a window that cannot be seen. A window
-  opened over `ssh` belongs to an app that is not active, so the owner's windows can cover it: the driven window and
-  scroll traces float over them for that reason. The program itself, started over `ssh` to measure, presents only
-  its first frames while covered; its frame log says `frame not presented: ... status=Occluded`.
+  opened over `ssh` belongs to an app that is not active, so other windows can cover it. A covered window presents
+  only its first frames, and its frame log says `frame not presented: ... status=Occluded`; it draws its frame
+  again once it can be seen.
 - A batch started over `ssh` keeps running on the Mac after the connection drops. Run a long one with `nohup`, poll
   a line it prints at its end, and check `pgrep -fl` for your own runs before starting another.
 

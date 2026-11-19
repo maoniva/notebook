@@ -74,8 +74,8 @@ impl RefreshTarget {
 }
 
 /// Starts recording a scroll trace of `scroll_view` in `window`, and playing the scroll `options` names, from the
-/// next refresh of the display. The window joins whichever Space is active, over an app in full screen too, and
-/// floats over other apps' windows, so that it can be seen and its frames are drawn.
+/// next refresh of the display. The window joins whichever Space is active, over an app in full screen too, so that
+/// it can be seen and its frames are drawn.
 pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTraceOptions) {
     let mtm = MainThreadMarker::from(window);
     keep_in_sight(window);
