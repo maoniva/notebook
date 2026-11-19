@@ -209,7 +209,7 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
     }
 }
 
-fn surface_size(window: &dyn Window) -> SurfaceSize {
+pub(super) fn surface_size(window: &dyn Window) -> SurfaceSize {
     let size = window.surface_size();
     SurfaceSize {
         width: size.width,
@@ -218,7 +218,7 @@ fn surface_size(window: &dyn Window) -> SurfaceSize {
     }
 }
 
-const fn appearance(theme: Option<Theme>) -> Appearance {
+pub(super) const fn appearance(theme: Option<Theme>) -> Appearance {
     match theme {
         Some(Theme::Dark) => Appearance::Dark,
         Some(Theme::Light) | None => Appearance::Light,

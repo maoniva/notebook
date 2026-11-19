@@ -1,0 +1,241 @@
+use std::fs::File;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use drawing_cpu::Image;
+use geometry::{Scale, Size};
+use host::desktop::{DrivenWindow, DrivenWindowOptions, WheelDelta};
+use host_contract::{
+    EventOutcome, HostRequest, HostState, ScrollDelta, ScrollEvent, ScrollerMotion,
+};
+use notebook_app::NotebookApp;
+use notebook_test_support::ScriptHost;
+
+const WINDOW_TITLE: &str = "Notebook Rust, driven by a script";
+const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(500);
+const SCREEN_REFRESH: Duration = Duration::from_millis(16);
+
+/// The desktop host's driven window as a script host: every step's input goes to the host where the platform's
+/// events arrive, and every frame it presents is saved.
+pub struct DrivenHost {
+    window: DrivenWindow<NotebookApp>,
+    output_folder: PathBuf,
+    report: File,
+    frames_saved: usize,
+}
+
+impl DrivenHost {
+    /// Opens the window for the scene's `state` with `app` in it, writing its frames, frame log and report into
+    /// `output_folder`.
+    pub fn open(
+        app: NotebookApp,
+        state: HostState,
+        script: &Path,
+        output_folder: &Path,
+    ) -> Result<Self, String> {
+        let unwritable = |error: std::io::Error| {
+            format!("{} cannot be written: {error}", output_folder.display())
+        };
+        std::fs::create_dir_all(output_folder).map_err(unwritable)?;
+        let frame_log = File::create(output_folder.join("frame-log.txt")).map_err(unwritable)?;
+        let report = File::create(output_folder.join("report.txt")).map_err(unwritable)?;
+        let window = DrivenWindow::open(
+            app,
+            DrivenWindowOptions {
+                title: WINDOW_TITLE.to_owned(),
+                surface_size: state.area.size,
+                frame_log: Box::new(frame_log),
+            },
+        )
+        .map_err(|error| format!("the window cannot be opened: {error}"))?;
+        let mut host = Self {
+            window,
+            output_folder: output_folder.to_path_buf(),
+            report,
+            frames_saved: 0,
+        };
+        host.write_report_header(script);
+        if host.window.state() != state {
+            return Err(format!(
+                "the window opened with the state {:?}, but the scene names {state:?}",
+                host.window.state()
+            ));
+        }
+        Ok(host)
+    }
+
+    /// Writes `line` to the report.
+    pub fn write_report(&mut self, line: &str) {
+        if let Err(error) = writeln!(self.report, "{line}") {
+            eprintln!("notebook-script-driver: the report cannot be written: {error}");
+        }
+    }
+
+    fn write_report_header(&mut self, script: &Path) {
+        for line in [
+            format!("Script: {}", script.display()),
+            "Window: a real one, opened by the desktop host's DrivenWindow through the platform's window system, \
+             with the program's storage thread; the host's clock moves only with the script"
+                .to_owned(),
+            "Input: each step's input is given to the desktop host's WindowHost, where the platform's events arrive; \
+             nothing is posted to the system"
+                .to_owned(),
+            "Frames: each is the image the host drew and presented to the window, saved as the host presented it; \
+             nothing is read back from the screen"
+                .to_owned(),
+            String::new(),
+        ] {
+            self.write_report(&line);
+        }
+    }
+
+    fn save_presented_frame(&mut self) -> Result<(), String> {
+        let image = self
+            .window
+            .last_image()
+            .cloned()
+            .ok_or_else(|| "the host presented no image".to_owned())?;
+        self.frames_saved += 1;
+        let name = format!("frame-{:04}.png", self.frames_saved);
+        let path = self.output_folder.join(&name);
+        std::fs::write(&path, image.into_png())
+            .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
+        self.write_report(&format!(
+            "  frame {} presented by the host, saved as {name}",
+            self.frames_saved
+        ));
+        Ok(())
+    }
+
+    const fn scale(&self) -> f32 {
+        let Scale(scale) = self.window.state().area.scale;
+        scale
+    }
+}
+
+impl ScriptHost for DrivenHost {
+    fn app(&self) -> &NotebookApp {
+        self.window.app()
+    }
+
+    fn state(&self) -> HostState {
+        self.window.state()
+    }
+
+    fn refresh(&mut self) -> Result<bool, String> {
+        let presented = self
+            .window
+            .refresh()
+            .map_err(|error| error.to_string())?
+            .is_some();
+        if presented {
+            self.save_presented_frame()?;
+        }
+        Ok(presented)
+    }
+
+    fn force_frame(&mut self) -> Result<(), String> {
+        self.window
+            .force_frame()
+            .map_err(|error| error.to_string())?;
+        self.save_presented_frame()
+    }
+
+    fn advance_time(&mut self, duration: Duration) {
+        self.window.advance_time(duration);
+        self.write_report(&format!(
+            "  the host's clock moved on to {} ms",
+            self.window.time().0.as_millis()
+        ));
+    }
+
+    fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome {
+        let scale = self.scale();
+        let (x, y) = (
+            f64::from(scroll.position.x * scale),
+            f64::from(scroll.position.y * scale),
+        );
+        let delta = match scroll.delta {
+            ScrollDelta::Lines(lines) => WheelDelta::Lines {
+                x: -lines.x,
+                y: -lines.y,
+            },
+            ScrollDelta::Pixels(pixels) => WheelDelta::DevicePixels {
+                x: -f64::from(pixels.x * scale),
+                y: -f64::from(pixels.y * scale),
+            },
+        };
+        self.window.move_pointer(x, y);
+        self.window.set_modifiers(scroll.modifiers);
+        let outcome = self.window.turn_wheel(delta, scroll.phase);
+        self.write_report(&format!(
+            "  input: WindowHost::move_pointer({x}, {y}) and WindowHost::turn_wheel({delta:?}, {:?}), in device \
+             pixels",
+            scroll.phase
+        ));
+        outcome
+    }
+
+    fn move_scroller(&mut self, _offset: f64, _motion: ScrollerMotion) -> EventOutcome {
+        self.write_report("  input: none, since the desktop host owns no scroller");
+        EventOutcome::Ignored
+    }
+
+    fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
+        let outcome = self.window.resize(size);
+        self.write_report(&format!(
+            "  input: the window asked for an inside of {} by {} pixels, and WindowHost::resize told of it",
+            size.width, size.height
+        ));
+        Ok(outcome)
+    }
+
+    fn take_requests(&mut self) -> Vec<HostRequest> {
+        self.window.take_requests()
+    }
+
+    fn has_drawn_frame(&self) -> bool {
+        self.window.last_image().is_some()
+    }
+
+    fn last_frame_image(&self) -> Result<Option<Image>, String> {
+        let scale = self.scale();
+        if (scale - 1.0).abs() > f32::EPSILON {
+            return Err(format!(
+                "the host presents frames at a scale of {scale}, and stored images are drawn at one image pixel \
+                 per pixel"
+            ));
+        }
+        Ok(self.window.last_image().cloned())
+    }
+
+    fn step_starting(&mut self, line: usize, text: &str) {
+        let step = format!("line {line}: {text}");
+        self.window.write_to_frame_log(&step);
+        self.write_report(&step);
+    }
+
+    fn finish(&mut self) -> Result<(), String> {
+        let rest = format!(
+            "after the last step: {} ms with nothing happening, refreshing as the screen would",
+            REST_AFTER_THE_LAST_STEP.as_millis()
+        );
+        self.window.write_to_frame_log(&rest);
+        self.write_report(&rest);
+        let until = Instant::now() + REST_AFTER_THE_LAST_STEP;
+        while Instant::now() < until {
+            self.window
+                .turn_event_loop(SCREEN_REFRESH)
+                .map_err(|error| error.to_string())?;
+            if self.refresh()? {
+                return Err(format!(
+                    "the host presented frame {} while nothing happened",
+                    self.frames_saved
+                ));
+            }
+        }
+        self.write_report("  no frame presented");
+        Ok(())
+    }
+}

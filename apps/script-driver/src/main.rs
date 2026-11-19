@@ -1,0 +1,87 @@
+//! Runs one script against the real Notebook Rust program, in a real window that it drives itself.
+//!
+//! `notebook-script-driver <script> <output-folder>` opens the script's library with the program's storage thread,
+//! opens a window through the desktop host and takes the script's steps, as `docs/design/driving-a-host.md`
+//! describes. Each step's input is given to the host where the platform's events arrive, and each frame the host
+//! presents is saved as `frame-<n>.png` in the output folder, beside the frame log `frame-log.txt` and the report
+//! `report.txt`. Nothing is posted to the system and nothing is read back from the screen.
+//!
+//! It prints one line saying how the script went, and exits with 0 when it passed, 1 when it failed, 2 when the
+//! arguments are wrong, and 3 when the script runs under host abilities this host does not have, which it does not
+//! run.
+
+mod driven_host;
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use host::desktop::HOST_ABILITIES;
+use host_contract::HostState;
+use notebook_app::NotebookApp;
+use notebook_test_support::{ScriptHost, run_script_file_on};
+
+use crate::driven_host::DrivenHost;
+
+const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>";
+const NOT_RUN: u8 = 3;
+
+fn main() -> ExitCode {
+    let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let [script, output_folder] = arguments.as_slice() else {
+        eprintln!("notebook-script-driver: {USAGE}");
+        return ExitCode::from(2);
+    };
+    drive(Path::new(script), &PathBuf::from(output_folder))
+}
+
+fn drive(script: &Path, output_folder: &Path) -> ExitCode {
+    let mut not_run = None;
+    let mut open_host = |app: NotebookApp, state: HostState, host_words: &str| {
+        if state.abilities != HOST_ABILITIES {
+            let why = format!(
+                "the script runs under the host abilities of {host_words}, which this host does not have"
+            );
+            not_run = Some(why.clone());
+            return Err(why);
+        }
+        let host: Box<dyn ScriptHost> =
+            Box::new(DrivenHost::open(app, state, script, output_folder)?);
+        Ok(host)
+    };
+    let result = run_script_file_on(script, &mut open_host);
+    if let Some(why) = not_run {
+        println!("{}: not run: {why}", script.display());
+        return ExitCode::from(NOT_RUN);
+    }
+    let (said, code) = match result {
+        Ok(()) => (
+            format!(
+                "{}: passed; its frames, frame log and report are in {}",
+                script.display(),
+                output_folder.display()
+            ),
+            ExitCode::SUCCESS,
+        ),
+        Err(failure) => (failure.to_string(), ExitCode::FAILURE),
+    };
+    append_to_report(output_folder, &said);
+    println!("{said}");
+    code
+}
+
+fn append_to_report(output_folder: &Path, said: &str) {
+    let report = output_folder.join("report.txt");
+    if !report.exists() {
+        return;
+    }
+    let appended = std::fs::read_to_string(&report)
+        .map(|written| format!("{written}\n{said}\n"))
+        .and_then(|text| std::fs::write(&report, text));
+    if let Err(error) = appended {
+        eprintln!(
+            "notebook-script-driver: {} cannot be written: {error}",
+            report.display()
+        );
+    }
+}

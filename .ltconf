@@ -11,6 +11,7 @@ tasks:
     cmd: cargo fmt --all
     class: light
   screenshot: tools/screenshot-linux.sh
+  drive: tools/drive-linux.sh
   speed: cargo xtask speed
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling

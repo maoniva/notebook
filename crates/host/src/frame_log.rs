@@ -1,13 +1,20 @@
+use std::cell::RefCell;
+use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub struct FrameLog {
     program_started: Instant,
     program_started_unix: Option<Duration>,
     presented_frames: u64,
+    destination: RefCell<Box<dyn Write>>,
 }
 
 impl FrameLog {
     pub fn new(program_started: Instant) -> Self {
+        Self::writing_to(program_started, Box::new(std::io::stderr()))
+    }
+
+    pub fn writing_to(program_started: Instant, destination: Box<dyn Write>) -> Self {
         let now = Instant::now();
         let program_started_unix = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -17,6 +24,14 @@ impl FrameLog {
             program_started,
             program_started_unix,
             presented_frames: 0,
+            destination: RefCell::new(destination),
+        }
+    }
+
+    pub fn write_line(&self, line: &str) {
+        let mut destination = self.destination.borrow_mut();
+        if writeln!(destination, "{line}").is_err() {
+            eprintln!("{line}");
         }
     }
 
@@ -44,23 +59,26 @@ impl FrameLog {
     ) {
         self.presented_frames += 1;
         let presented = Instant::now();
-        eprintln!(
+        self.write_line(&format!(
             "frame {} presented: {} app_ms={:.3} image_ms={:.3} present_ms={:.3}",
             self.presented_frames,
             self.times_of(presented),
             milliseconds_between(frame_started, frame_drawn),
             milliseconds_between(frame_drawn, image_drawn),
             milliseconds_between(image_drawn, presented)
-        );
+        ));
     }
 
     #[cfg(target_os = "ios")]
     pub fn happening(&self, happening: &str, details: &str) {
-        eprintln!("{happening}: {} {details}", self.times_of(Instant::now()));
+        self.write_line(&format!(
+            "{happening}: {} {details}",
+            self.times_of(Instant::now())
+        ));
     }
 
     fn write_moment(&self, moment: &str, at: Instant) {
-        eprintln!("{moment}: {}", self.times_of(at));
+        self.write_line(&format!("{moment}: {}", self.times_of(at)));
     }
 
     fn times_of(&self, at: Instant) -> String {

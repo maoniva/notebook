@@ -14,10 +14,11 @@ mod apple;
 pub mod data_folder;
 /// The host for the desktop: Linux and, at first, macOS.
 ///
-/// [`desktop::run`] opens one window and runs an app in it until the app closes it. [`desktop::WindowHost`] keeps the host
-/// contract's rules for that window without the window itself, so the rules can be tested with no screen. What
-/// differs between Linux and macOS, such as the host abilities and where an app's data folder is, lives in one file
-/// for each.
+/// [`desktop::run`] opens one window and runs an app in it until the app closes it. [`desktop::DrivenWindow`] opens
+/// one whose event loop, clock and input a program gives instead, to run a script against it.
+/// [`desktop::WindowHost`] keeps the host contract's rules for that window without the window itself, so the rules
+/// can be tested with no screen. What differs between Linux and macOS, such as the host abilities and where an app's
+/// data folder is, lives in one file for each.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod desktop;
 mod fallback_preferences;

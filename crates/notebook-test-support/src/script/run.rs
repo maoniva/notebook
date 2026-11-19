@@ -11,10 +11,10 @@ use notebook_store_sqlite::start_storage_thread;
 use crate::generated_library::make_library_file;
 use crate::script::scene::{Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
-use crate::script::{Failure, OpenScriptHost};
 use crate::script::steps::{ScrollerMove, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
+use crate::script::{Failure, OpenScriptHost};
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
@@ -54,7 +54,8 @@ impl ScriptRun {
         let storage = start_storage_thread()
             .map_err(|error| failure(format!("the storage thread cannot start: {error}")))?;
         let app = NotebookApp::new(storage, path, scene.launched_at);
-        let host = open_host(app, scene.host.state(scene.app_area)).map_err(failure)?;
+        let host = open_host(app, scene.host.state(scene.app_area), scene.host.words())
+            .map_err(failure)?;
         let mut run = Self {
             host,
             stored_images: stored_images.to_path_buf(),

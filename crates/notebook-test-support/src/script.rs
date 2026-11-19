@@ -22,10 +22,10 @@ use crate::script::words::split_into_words;
 
 pub use crate::script::script_host::ScriptHost;
 
-/// Opens the host a script runs against, given the app and the state the script's scene names, or says why it
-/// cannot.
+/// Opens the host a script runs against, given the app, the state the script's scene names and the scene's host in
+/// the script's words, such as `linux desktop`, or says why it cannot.
 pub type OpenScriptHost<'a> =
-    dyn FnMut(NotebookApp, HostState) -> Result<Box<dyn ScriptHost>, String> + 'a;
+    dyn FnMut(NotebookApp, HostState, &str) -> Result<Box<dyn ScriptHost>, String> + 'a;
 
 /// A script that did not pass: its file, the line that failed, and what differed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,7 +58,7 @@ struct Failure {
 ///
 /// Returns the failure of the first line that is not met, or of the file if it cannot be read.
 pub fn run_script_file(path: &Path) -> Result<(), ScriptFailure> {
-    run_script_file_on(path, &mut open_test_host)
+    run_script_file_on(path, &mut |app, state, _| Ok(test_host(app, state)))
 }
 
 /// Runs the script in the file at `path` on the host `open_host` opens.
@@ -78,14 +78,16 @@ pub fn run_script_file_on(
     run_script_on(path, &text, open_host)
 }
 
-/// Runs the script `text` on the test host, as if it were the file at `path`: failures name that file, and its
-/// stored images are in the folder `stored-images` beside it. `docs/design/scripts.md` gives the format.
+/// Runs the script `text` on the test host, as if it were the file at `path`.
+///
+/// Failures name that file, and its stored images are in the folder `stored-images` beside it.
+/// `docs/design/scripts.md` gives the format.
 ///
 /// # Errors
 ///
 /// Returns the failure of the first line that is not met.
 pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
-    run_script_on(path, text, &mut open_test_host)
+    run_script_on(path, text, &mut |app, state, _| Ok(test_host(app, state)))
 }
 
 /// Runs the script `text` on the host `open_host` opens, as if it were the file at `path`, as [`run_script`] does
@@ -121,9 +123,8 @@ pub fn assert_script_file_passes(path: &Path) {
     }
 }
 
-fn open_test_host(app: NotebookApp, state: HostState) -> Result<Box<dyn ScriptHost>, String> {
-    let host: Box<dyn ScriptHost> = Box::new(TestHost::new(app, state));
-    Ok(host)
+fn test_host(app: NotebookApp, state: HostState) -> Box<dyn ScriptHost> {
+    Box::new(TestHost::new(app, state))
 }
 
 fn run_lines(

@@ -1,0 +1,28 @@
+[package]
+name = "notebook-script-driver"
+description = "Runs a script against the real Notebook Rust program, in a real window that it drives itself."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[[bin]]
+name = "notebook-script-driver"
+path = "src/main.rs"
+test = false
+
+[[test]]
+name = "notebook-script-driver"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+drawing-cpu = { path = "../../crates/drawing-cpu" }
+geometry = { path = "../../crates/geometry" }
+host = { path = "../../crates/host" }
+host-contract = { path = "../../crates/host-contract" }
+notebook-app = { path = "../../crates/notebook-app" }
+notebook-test-support = { path = "../../crates/notebook-test-support" }
