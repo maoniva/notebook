@@ -93,6 +93,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
 | `shift click at <x> <y>` | The same with Shift held down |
+| `press control for <action>`, `click control for <action>` | `press at` or `click at` the middle of the control the last frame drew that names the action, such as `bold`. The runner finds the control where the app says it drew it, since a script presses a control by what it does; a frame that drew no control for the action fails the step. |
 | `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. |
 | `type "<text>"` | Each character of the text is typed with a key of its own, pressed and released with its text: the app ignores the key, so the host types its text over the selection through the text input document. `expect handled` and `expect ignored` look at the last press. |
 | `input method commits "<text>"` | An input method commits the text over the composing text if there is any and the selection otherwise, through the text input document; the text may hold line breaks, written `\n` |
@@ -144,9 +145,9 @@ Every step means what it means on the test host, with these differences:
 - `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
   them, and `type` gives it each character's key going down with its text and then up.
 - `input method commits` gives the host an input method's commit, which it applies through the text input document.
-- `move pointer to`, `press at`, `release at`, `click at` and `shift click at` give the host the modifier keys held,
-  the pointer's place in device pixels and the primary button going down or up there; `window gains focus` and
-  `window loses focus` give it the focus.
+- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and
+  `click control for` give the host the modifier keys held, the pointer's place in device pixels and the primary
+  button going down or up there; `window gains focus` and `window loses focus` give it the focus.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.
 - `app goes to background` and `app comes to foreground` give the host the window hidden and shown again, and
   `close window` the platform's request to close it; the window stays open for a `launch again`. The storage steps

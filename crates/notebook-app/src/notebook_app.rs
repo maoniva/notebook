@@ -65,7 +65,9 @@ use toolbar::ShownToolbar;
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
 /// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
 /// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
-/// lasts while typing moves the caret and ends when anything else moves it.
+/// lasts while typing moves the caret and ends when anything else moves it. While the selection holds characters,
+/// the toolbar floats over the notebook view, and releasing a press on one of its controls runs that control's action
+/// as its key does.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
