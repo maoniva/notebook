@@ -1,1 +1,13 @@
-//! The geometry of a notebook view: note heights, block tops, the viewport offset and the viewport anchor.
+//! The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops,
+//! the viewport offset and the viewport anchor.
+//!
+//! [`NotebookView`] is pure arithmetic in whole pixels. It knows every note's height, exactly or as an estimate,
+//! and the heights of one run of laid out blocks, and places them. What is on screen is placed from the viewport
+//! anchor, so a height that changes above the viewport moves the viewport offset and never what is on screen.
+
+mod notebook_view;
+mod placing;
+
+pub use notebook_view::{
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NotebookView, PlacedBlock, ViewportAnchor,
+};

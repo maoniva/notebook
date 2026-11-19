@@ -417,8 +417,9 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    This walks `notes_in_order` and looks each height up by its key. It reads one row per note and no block.
 4. **The anchor.** The notebook's row in `saved_viewport_anchors`, with the block's id, its note and its order key.
    `height_above_in_note` is returned only when its `environment_row` is this one. If there is no saved anchor, or
-   its block is gone, the anchor is the last block of the newest note, with no distance: `notebook-view` then puts
-   that block at the bottom of the viewport, which is where a first launch opens.
+   its block is gone, the anchor is the last block of the newest note, with no distance: `notebook-view` then moves
+   the viewport to the end of the notebook view, so that block is the last one seen, above its note's bottom
+   margin. That is where a first launch opens.
 5. **One screen of blocks.** Starting at the anchor's block, read up to `blocks_after` blocks forward and up to
    `blocks_before` blocks backward, crossing from note to note in notebook order. Forward, as a loop in Rust:
 
@@ -451,8 +452,9 @@ The notebook height is every note view and note separator (`GLOSSARY.md`). Step 
 `notebook-view` one row per note, and from those it works out the whole height without reading a block:
 
 - a note with a saved height in this environment uses it exactly;
-- a note without one is estimated from its `block_count` and `text_bytes`. The estimate is `notebook-view`'s
-  arithmetic, not storage's;
+- a note without one is estimated from its `block_count` and `text_bytes`. The estimate needs the line height and
+  how many bytes fit on a line, which `notebook-view` must not know (it holds no text), so `notebook-drawing` makes
+  it (`estimated_note_height`) and `notebook-view` takes it as a number. It is not storage's arithmetic;
 - the margins and note separators are `notebook-view`'s arithmetic too.
 
 The anchor's block top is the heights of the note views above it, plus its note's top margin, plus
@@ -517,6 +519,23 @@ waits on the storage thread except by choice (ADR 0008).
 
 The requests are: open a library file, the launch read, read blocks forward or backward from a block, save, and
 close.
+
+### When the app waits
+
+Nothing waits on the storage thread except by choice (ADR 0008). The host contract has no event that tells the app a
+reply has arrived, so the app chooses one place to wait, and building the walking skeleton (ticket #17) settled it:
+
+- **`notebook-app` sends without waiting** when it is made (opening the file) and when the host starts it and
+  reports the app area's size (the launch read).
+- **It waits in `draw_frame`**, because a block is laid out before it can be seen (`docs/architecture.md`,
+  "Geometry"). It takes in every reply, and while the laid out blocks reach less than one viewport height beyond
+  either edge of the viewport and the notebook goes on, it reads one screen of blocks at that end and waits again.
+  Then it lets go of the blocks more than three viewport heights from the viewport. Waiting in one place keeps what
+  is loaded the same on every run of a test.
+- A scroll, or a new size of the app area, that comes before the launch read is taken in waits for it, since the
+  viewport offset needs the notebook.
+
+A way for a reply to wake the app, so that a frame never waits on a read, is a row in `docs/not-yet.md`.
 
 ## The version number
 
