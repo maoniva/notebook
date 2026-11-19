@@ -317,7 +317,7 @@ HostEventKind::ScrollerMoved { offset: f64, motion: ScrollerMotion }   // Draggi
 
 | Reason | When | How the host applies it |
 |---|---|---|
-| `KeepAnchor` | Heights above the viewport changed, and the viewport anchor must stay where it was | At once, without stopping a drag or momentum in progress: the platform scroller's motion carries on from the new offset |
+| `KeepAnchor` | The extent or the offset changed while the viewport anchor stays where it was: heights above or below the viewport changed, or the app area changed size. The scroller must learn a new extent whatever caused it, and only heights above move the offset. | At once, without stopping a drag or momentum in progress: the platform scroller's motion carries on from the new offset |
 | `Reveal` | The caret or a selection must come into view | Animated, in the platform's own way; `ScrollerMoved` with `Animating`, then `Settled` |
 | `Jump` | Opening at the saved viewport anchor, or going to a place | At once, stopping any motion |
 
@@ -562,8 +562,9 @@ contract (`docs/research/apple-skeleton.md` has the run):
   generated library, the app moved the scroll view 552 times to keep the viewport anchor while it decelerated, and
   it was still decelerating after every one of them. Of the 305 moves larger than one step of the momentum, the
   next place the scroll view reported was one step on from the new offset 241 times and from the old one 11 times;
-  the rest fit neither, mostly where a new swipe began. `Jump` uses `setContentOffset:animated:` with `NO`, which stops the motion, and `Reveal` the same with
-  `YES`.
+  the rest fit neither, mostly where a new swipe began. `Jump` uses `setContentOffset:animated:` with `NO`, which
+  stops the motion. Every move in the run came while the scroll view decelerated, so `KeepAnchor` during a drag is
+  not yet shown (below).
 - **Frames inside the platform's commit.** The host draws in the scroll view's `layoutSubviews`, which UIKit runs
   for every change of the offset, and sets the drawn image as a layer's contents there, so a frame reaches the
   screen in the same commit as the offset it was drawn for. The order inside one pass is: report the scroll view's
@@ -590,6 +591,15 @@ The skeleton takes no touches, keys or text, so these wait for the iOS text inpu
 - **The keyboard**: whether reporting its rectangle each frame is enough to follow an interactive dismissal.
 - **Paste.** Reading the clipboard without the system's permission prompt needs `UIPasteControl`, a control the
   platform draws. That would bring a host ability, and perhaps a request to place the control.
+
+The skeleton also left two scrolling points open:
+
+- **`KeepAnchor` during a drag.** The table says it works without stopping a drag; the run showed it only while
+  the scroll view decelerated.
+- **An animated `Reveal`.** `setContentOffset:animated:` with `YES` moves the scroll view through layout passes
+  that the host cannot tell from the person's moves, so each would reach the app as a `ScrollerMoved`, breaking
+  the rule that a `SetScroller` is not reported back, and none would say `Animating`. Until an animated reveal is
+  built and proven in the simulator, the iOS host applies `Reveal` as a `Jump`. The app sends no `Reveal` yet.
 
 Nothing above affects the desktop host or the test host, so ticket #12 builds them as written.
 

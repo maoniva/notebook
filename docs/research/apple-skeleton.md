@@ -64,8 +64,10 @@ default features off.
   `Decelerating` or `Settled`), draws a frame if the app asked for one, turns it into a `CGImage` and sets it as the
   drawing view's layer contents, and applies the app's `SetScroller` to `contentSize` and `contentOffset`.
 - `NotebookApp` now follows a scroller the host owns: it jumps the scroller to the viewport offset at its first
-  frame, sends `KeepAnchor` whenever laying out blocks moves the notebook height or the viewport offset, and moves
-  the viewport where the scroller is. A bounce past an end leaves the notes still (`docs/not-yet.md`).
+  frame, sends `KeepAnchor` whenever the notebook height or the viewport offset changes without the scroller
+  moving it (heights found above or below the viewport, or a new size), and moves the viewport where the scroller
+  is. While the scroller bounces past an end, the app remembers where the scroller is apart from the viewport
+  offset, so a `KeepAnchor` sent then leaves the bounce where it was. A bounce past an end leaves the notes still (`docs/not-yet.md`).
 - The bundle is 7.3 MB and links UIKit, QuartzCore, CoreGraphics, CoreFoundation, Foundation and the system's
   libraries, nothing else.
 
