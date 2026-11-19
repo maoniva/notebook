@@ -50,3 +50,55 @@ impl Rect {
         Self { origin, size }
     }
 }
+
+/// A distance with a direction, such as how far to scroll: `x` to the right and `y` down.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Vector {
+    /// The distance to the right.
+    pub x: f32,
+    /// The distance down.
+    pub y: f32,
+}
+
+impl Vector {
+    /// The vector `x` to the right and `y` down.
+    #[must_use]
+    pub const fn new(x: f32, y: f32) -> Self {
+        Self { x, y }
+    }
+}
+
+/// How far in from each edge of a rectangle.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Insets {
+    /// How far down from the top edge.
+    pub top: f32,
+    /// How far left from the right edge.
+    pub right: f32,
+    /// How far up from the bottom edge.
+    pub bottom: f32,
+    /// How far right from the left edge.
+    pub left: f32,
+}
+
+impl Insets {
+    /// No distance in from any edge.
+    pub const ZERO: Self = Self::new(0.0, 0.0, 0.0, 0.0);
+
+    /// The insets with these distances, clockwise from the top.
+    #[must_use]
+    pub const fn new(top: f32, right: f32, bottom: f32, left: f32) -> Self {
+        Self {
+            top,
+            right,
+            bottom,
+            left,
+        }
+    }
+}
+
+/// How many device pixels make one pixel along each axis, such as 1.0, 2.0, 3.0 or 1.25.
+///
+/// Only a renderer multiplies by it: everything else is in pixels that do not depend on the screen's density.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scale(pub f32);

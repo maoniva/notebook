@@ -17,3 +17,7 @@ path = "tests/main.rs"
 
 [lints]
 workspace = true
+
+[dependencies]
+drawing = { path = "../drawing" }
+geometry = { path = "../geometry" }

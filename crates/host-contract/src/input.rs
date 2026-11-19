@@ -1,0 +1,217 @@
+use geometry::{Point, Vector};
+
+use crate::{PointerKind, TextDirection, TextUnit};
+
+/// A mouse, a finger or a pen doing something.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PointerEvent {
+    /// Which pointer this is.
+    pub pointer: PointerId,
+    /// What kind of pointer this is.
+    pub kind: PointerKind,
+    /// What the pointer did.
+    pub phase: PointerPhase,
+    /// Where the pointer is.
+    pub position: Point,
+    /// The button that went down or up, on [`PointerPhase::Down`] and [`PointerPhase::Up`] only.
+    pub button: Option<PointerButton>,
+    /// The modifier keys held down.
+    pub modifiers: Modifiers,
+}
+
+/// Which pointer an event is about. A mouse is always `PointerId(0)`; each touch gets its own number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PointerId(pub u64);
+
+/// What a pointer did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PointerPhase {
+    /// The pointer came over the app area.
+    Enter,
+    /// The pointer moved.
+    Move,
+    /// A button went down, or a finger or pen touched.
+    Down,
+    /// A button went up, or a finger or pen lifted.
+    Up,
+    /// The platform took the pointer away. The app drops whatever the pointer had started.
+    Cancel,
+    /// The pointer left the app area.
+    Leave,
+}
+
+/// A button of a mouse or a pen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PointerButton {
+    /// The main button, or a touch.
+    Primary,
+    /// The button that opens a menu.
+    Secondary,
+    /// The middle button, often the wheel.
+    Middle,
+    /// The button that goes back.
+    Back,
+    /// The button that goes forward.
+    Forward,
+}
+
+/// The modifier keys held down.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Modifiers {
+    /// Shift.
+    pub shift: bool,
+    /// Control.
+    pub control: bool,
+    /// Alt, which is ⌥ on an Apple keyboard.
+    pub alt: bool,
+    /// ⌘ on an Apple keyboard, and the Super or Windows key elsewhere.
+    pub command: bool,
+}
+
+/// A key going down or up.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct KeyEvent {
+    /// Which key.
+    pub key: Key,
+    /// Whether it went down or up.
+    pub state: KeyState,
+    /// Whether this press is the platform's own key repeat.
+    pub repeat: bool,
+    /// The modifier keys held down.
+    pub modifiers: Modifiers,
+    /// What the key would type, if it types.
+    pub text: Option<String>,
+}
+
+/// A key, as the keyboard layout names it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Key {
+    /// A key that stands for characters, such as `"a"` or `"A"` with shift.
+    Character(String),
+    /// A key with a name.
+    Named(NamedKey),
+}
+
+/// The keys an editor names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NamedKey {
+    /// Enter, or Return.
+    Enter,
+    /// Tab.
+    Tab,
+    /// Backspace, which deletes backwards.
+    Backspace,
+    /// Delete, which deletes forwards.
+    Delete,
+    /// Escape.
+    Escape,
+    /// The left arrow.
+    ArrowLeft,
+    /// The right arrow.
+    ArrowRight,
+    /// The up arrow.
+    ArrowUp,
+    /// The down arrow.
+    ArrowDown,
+    /// Home.
+    Home,
+    /// End.
+    End,
+    /// Page up.
+    PageUp,
+    /// Page down.
+    PageDown,
+    /// Any other key without text.
+    Unidentified,
+}
+
+/// Whether a key went down or up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum KeyState {
+    /// The key went down.
+    Pressed,
+    /// The key went up.
+    Released,
+}
+
+/// Scrolling input.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScrollEvent {
+    /// How far to scroll. A positive `y` moves the viewport towards the end of what is scrolled.
+    pub delta: ScrollDelta,
+    /// Which gesture, if any, the input is part of.
+    pub phase: ScrollPhase,
+    /// Where the pointer is.
+    pub position: Point,
+    /// The modifier keys held down.
+    pub modifiers: Modifiers,
+}
+
+/// How far to scroll.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ScrollDelta {
+    /// Lines, from a wheel that clicks. The app turns them into pixels.
+    Lines(Vector),
+    /// Pixels, from a trackpad or a smooth wheel.
+    Pixels(Vector),
+}
+
+/// Which gesture, if any, scrolling input is part of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ScrollPhase {
+    /// A wheel, with no gesture around it.
+    Wheel,
+    /// Fingers went down on a trackpad.
+    FingerStart,
+    /// Fingers moved on a trackpad.
+    FingerMove,
+    /// Fingers lifted from a trackpad.
+    FingerEnd,
+    /// The platform's momentum started after the fingers lifted.
+    MomentumStart,
+    /// The platform's momentum moved.
+    MomentumMove,
+    /// The platform's momentum ended.
+    MomentumEnd,
+}
+
+/// A named editing command from the platform's input system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextCommand {
+    /// Break the line where the selection is.
+    InsertLineBreak,
+    /// Delete the selection, or one unit next to the caret.
+    Delete {
+        /// Which side of the caret.
+        direction: TextDirection,
+        /// How much.
+        unit: TextUnit,
+    },
+    /// Move the selection head.
+    Move {
+        /// Which way.
+        direction: TextDirection,
+        /// How far.
+        unit: TextUnit,
+        /// Whether the selection anchor stays, so the selection grows or shrinks.
+        extend: bool,
+    },
+    /// Select everything.
+    SelectAll,
+    /// Cut the selection.
+    Cut,
+    /// Copy the selection.
+    Copy,
+    /// Paste.
+    Paste,
+    /// Undo.
+    Undo,
+    /// Redo.
+    Redo,
+    /// Turn bold on or off.
+    ToggleBold,
+    /// Turn italic on or off.
+    ToggleItalic,
+    /// Turn underline on or off.
+    ToggleUnderline,
+}
