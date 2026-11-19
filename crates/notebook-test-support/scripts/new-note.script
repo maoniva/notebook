@@ -33,3 +33,4 @@ expect block tops 1441
 type "Eggs"
 expect note 3 blocks body "Eggs"
 expect caret at note 3 block 1 offset 4
+refresh

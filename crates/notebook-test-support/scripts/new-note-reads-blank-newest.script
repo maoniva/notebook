@@ -37,3 +37,4 @@ press keys for new note
 expect handled
 expect note count 2
 expect caret at note 2 block 1 offset 0
+refresh

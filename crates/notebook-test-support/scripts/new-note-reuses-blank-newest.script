@@ -38,3 +38,4 @@ press keys for new note
 expect handled
 expect note count 3
 expect caret at note 3 block 1 offset 0
+refresh
