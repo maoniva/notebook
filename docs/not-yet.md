@@ -92,7 +92,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Saving the selection, so the caret comes back where it was on reopening. Only the viewport anchor is saved. | `notebook-store`, `notebook-library` |
 | Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |
 | Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
-| Saving note heights for a text layout environment the library file does not hold. Only the launch read adds an environment; a save's heights for any other are dropped, since heights are rebuildable. | `notebook-store` |
 | Unsaved edits and when to save them. `OpenLibrary` applies edits to the loaded blocks only and saves nothing, so an edited block that scrolling takes far from the viewport is let go of like any other and read back as it was stored, losing the edit, and quitting loses every edit (ticket #35). | `notebook-library` |
 | Saving from the app. `notebook-app` never saves: no edits exist yet, and the note heights it finds and the viewport anchor are not written back. | `notebook-library`, `notebook-app` |
 | Giving an empty library its first notebook and note, and telling the person when the library cannot be opened or read. The app draws a blank viewport in both cases. | `notebook-library`, `notebook-app` |

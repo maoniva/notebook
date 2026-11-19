@@ -1,7 +1,7 @@
 use notebook_model::{BlockId, NoteId};
 
 use crate::database::{Database, Value};
-use crate::environments::find_environment;
+use crate::environments::use_environment;
 use crate::error::StoreError;
 use crate::library_file::in_write_transaction;
 use crate::requests::{NoteToPut, NotebookToPut, Save, ViewportAnchorToSave};
@@ -26,7 +26,11 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
             remove_note(database, note)?;
         }
         let environment_row = match &save.environment {
-            Some(environment) => find_environment(database, environment)?,
+            Some(measured) => Some(use_environment(
+                database,
+                &measured.environment,
+                measured.used_at,
+            )?),
             None => None,
         };
         save_heights(database, save, environment_row)?;

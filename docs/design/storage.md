@@ -181,7 +181,7 @@ Every column is **rebuildable** in the sense that matters: the table holds no co
 missing is added again the next time it is used.
 
 **At most four environments are kept.** Resizing a window or changing the text size makes a new environment, and
-each one holds a height for every note. When the launch read adds a fifth, the store drops the one with the oldest
+each one holds a height for every note. When the launch read or a save adds a fifth, the store drops the one with the oldest
 `last_used`, with its heights. Four covers a phone held both ways and a desktop at two widths.
 
 ### `note_heights`
@@ -504,7 +504,8 @@ saved, as values named by id:
 - notebooks to put (id, name, created);
 - notes to put (id, notebook id, created, modified) and notes to remove (id);
 - blocks to put (id, note id, order key, kind, task done, indent, text, spans) and blocks to remove (id);
-- exact note heights for the current environment (note id, height), with that environment's three values;
+- exact note heights for the current environment (note id, height), with that environment's three values and the
+  time of the save;
 - the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
   in its note when that is exact).
 
@@ -528,7 +529,10 @@ The steps run in this order, each for its reason:
    with another put.
 4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
 5. **Save note heights**, with `INSERT OR REPLACE`. After the blocks, because the triggers in steps 2 and 3 cleared
-   the old ones.
+   the old ones. The environment is found, or added when the file
+   lacks it, as step 2 of the launch read does, and its `last_used` is set to the time of the save: the window may
+   have been resized since launch, and heights laid out in the new width are as true as any. Adding it may drop the
+   environment used longest ago, with its heights.
 6. **Save the viewport anchor**, with `INSERT OR REPLACE`. Last, for the same reason.
 
 A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
