@@ -22,9 +22,14 @@ use host_contract::HostState;
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
+use notebook_store::{Save, ViewportAnchorToSave};
+
+use crate::generated_library::write_library_file;
+use crate::recipe::Recipe;
+use crate::script::library_names::LibraryNames;
 use crate::script::run::ScriptRun;
 use crate::script::scene::{SceneLines, is_scene_line};
-use crate::script::steps::{Step, read_step};
+use crate::script::steps::{BlockName, Step, read_step};
 use crate::script::words::split_into_words;
 
 pub use crate::script::input_method_steps::InputMethodInput;
@@ -133,6 +138,35 @@ pub fn assert_script_file_passes(path: &Path) {
     if let Err(failure) = run_script_file(path) {
         panic!("{failure}");
     }
+}
+
+/// Saves a viewport anchor into the library file at `path`, which holds the library of `recipe`: block `block` of
+/// note `note`, both counted from 1, at the viewport top, as a script's `launch again with the viewport anchor saved
+/// at` does. The next launch on the file opens there, with the caret at the start of that block.
+///
+/// # Errors
+///
+/// Returns why when the recipe has no such block or the file cannot be written.
+pub fn save_viewport_anchor(
+    recipe: &Recipe,
+    path: &Path,
+    note: usize,
+    block: usize,
+) -> Result<(), String> {
+    let names = LibraryNames::of(&recipe.content());
+    let save = Save {
+        viewport_anchor: Some(ViewportAnchorToSave {
+            notebook: names
+                .notebook()
+                .ok_or("the library has no notebook to save a viewport anchor for")?,
+            block: names.block(BlockName { note, block })?,
+            distance_below_viewport_top: 0,
+            height_above_in_note: None,
+        }),
+        ..Save::default()
+    };
+    write_library_file(save, path)
+        .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))
 }
 
 fn test_host(app: NotebookApp, state: HostState) -> Box<dyn ScriptHost> {

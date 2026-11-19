@@ -3,7 +3,10 @@
 //! `notebook-desktop [library-file]` opens the library file named, or else the one in the app's own data folder,
 //! and shows its notebook in a window, on the Linux host or the native macOS host. It never opens a file inside
 //! another app's data folder. With `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of
-//! opening and for each frame it presents, with the times, for measuring.
+//! opening, for each key pressed and for each frame it presents, with the times, and for each frame how far a block
+//! drifted, for measuring.
+
+mod drift_log;
 
 use std::collections::hash_map::RandomState;
 use std::error::Error;
@@ -12,10 +15,13 @@ use std::process::ExitCode;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use geometry::Size;
+use host_contract::App;
 use host::window::{WindowOptions, data_folder, run};
 use notebook_app::{APP_IDENTIFIER, NotebookApp, named_library_file, prepare_library_file};
 use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;
+
+use crate::drift_log::DriftLog;
 
 const WINDOW_TITLE: &str = "Notebook Rust";
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
@@ -42,10 +48,16 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         launch_time,
         random_seed(),
     );
+    let frame_log = std::env::var_os("NOTEBOOK_FRAME_LOG").map(|_| program_started);
+    let app: Box<dyn App> = if frame_log.is_some() {
+        Box::new(DriftLog::new(app))
+    } else {
+        Box::new(app)
+    };
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,
-        frame_log: std::env::var_os("NOTEBOOK_FRAME_LOG").map(|_| program_started),
+        frame_log,
     };
     Ok(run(app, options)?)
 }

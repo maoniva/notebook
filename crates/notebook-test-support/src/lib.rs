@@ -1,4 +1,5 @@
-//! Generated libraries, the programs that make one and time reading it, and the script runner.
+//! Generated libraries, the programs that make one, place its viewport anchor and time reading and saving it, and
+//! the script runner.
 //!
 //! A generated library is made from a [`Recipe`]: [`Recipe::content`] gives everything it holds as one storage
 //! save, and [`make_generated_library`] writes that into a library file. The same recipe always gives the same file.
@@ -20,5 +21,5 @@ pub use generated_library::{GeneratedLibraryError, make_generated_library};
 pub use recipe::{LongNote, Recipe};
 pub use script::{
     InputMethodInput, OpenScriptHost, ScriptFailure, ScriptHost, assert_script_file_passes,
-    run_script, run_script_file, run_script_file_on, run_script_on,
+    run_script, run_script_file, run_script_file_on, run_script_on, save_viewport_anchor,
 };

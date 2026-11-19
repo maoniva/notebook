@@ -1,34 +1,16 @@
-use notebook_app::NotebookApp;
-use notebook_model::BlockId;
+use notebook_app::{DrawnPlaces, NotebookApp};
 
 /// The last two frames a script saw drawn, as much of them as `expect no drift` compares.
 #[derive(Default)]
 pub struct DrawnFrames {
-    before_last: Option<DrawnFrame>,
-    last: Option<DrawnFrame>,
-}
-
-struct DrawnFrame {
-    places_on_screen: Vec<(BlockId, i64)>,
-    scrolled_distance: i64,
+    before_last: Option<DrawnPlaces>,
+    last: Option<DrawnPlaces>,
 }
 
 impl DrawnFrames {
     /// Notes the frame `app` has just drawn.
     pub fn note(&mut self, app: &NotebookApp) {
-        let viewport_offset = app.viewport_offset().unwrap_or(0);
-        let frame = DrawnFrame {
-            places_on_screen: app
-                .drawn_blocks()
-                .iter()
-                .map(|placed| {
-                    let place = i128::from(placed.block_top) - i128::from(viewport_offset);
-                    (placed.block, i64::try_from(place).unwrap_or(i64::MAX))
-                })
-                .collect(),
-            scrolled_distance: app.drawn_scrolled_distance(),
-        };
-        self.before_last = self.last.replace(frame);
+        self.before_last = self.last.replace(DrawnPlaces::of(app));
     }
 
     /// Checks that every block drawn in both of the last two frames moved on screen by exactly how far scrolling
@@ -37,27 +19,17 @@ impl DrawnFrames {
         let (Some(before), Some(last)) = (&self.before_last, &self.last) else {
             return Err("expected no drift, but fewer than two frames have been drawn".to_owned());
         };
-        let scrolled = last.scrolled_distance - before.scrolled_distance;
-        for (index, (block, place)) in (1..).zip(&last.places_on_screen) {
-            let Some((_, place_before)) = before
-                .places_on_screen
-                .iter()
-                .find(|(block_before, _)| block_before == block)
-            else {
-                continue;
-            };
-            let moved_up = place_before - place;
-            if moved_up != scrolled {
-                return Err(format!(
-                    "expected no drift, but block {index} of the last frame moved {} pixels {} on screen while \
-                     scrolling moved the viewport {} pixels {}",
-                    moved_up.unsigned_abs(),
-                    if moved_up < 0 { "down" } else { "up" },
-                    scrolled.unsigned_abs(),
-                    if scrolled < 0 { "up" } else { "down" },
-                ));
-            }
-        }
-        Ok(())
+        let Some(drift) = last.drift_since(before).first().copied() else {
+            return Ok(());
+        };
+        Err(format!(
+            "expected no drift, but block {} of the last frame moved {} pixels {} on screen while scrolling moved \
+             the viewport {} pixels {}",
+            drift.block_number,
+            drift.moved_up.unsigned_abs(),
+            if drift.moved_up < 0 { "down" } else { "up" },
+            drift.scrolled.unsigned_abs(),
+            if drift.scrolled < 0 { "up" } else { "down" },
+        ))
     }
 }

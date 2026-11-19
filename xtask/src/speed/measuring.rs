@@ -16,6 +16,10 @@ pub const LOGS_FOLDER: &str = "/var/tmp/notebook-rust/speed";
 pub const DESKTOP_PROGRAM: &str = "target/release/notebook-desktop";
 /// The program that times reading on the storage thread.
 pub const READING_PROGRAM: &str = "target/release/measure-reading";
+/// The program that times saving on the interface thread.
+pub const SAVING_PROGRAM: &str = "target/release/measure-saving";
+/// The program that saves a viewport anchor into a generated library.
+pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 /// The size of the virtual screen, which is the size of the program's window.
 pub const SCREEN_SIZE: &str = "1200x900";
 
@@ -36,6 +40,10 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "generate-library",
                 "--bin",
                 "measure-reading",
+                "--bin",
+                "measure-saving",
+                "--bin",
+                "save-viewport-anchor",
             ])
             .current_dir(root),
     )
@@ -83,6 +91,17 @@ pub fn copy_large_library(root: &Path, path: &Path) -> Result<(), String> {
                 path.display()
             )
         })
+}
+
+/// Saves the viewport anchor of the large generated library at `path` at the start of block `block` of note `note`,
+/// so that the next launch opens there with the caret in it.
+pub fn save_viewport_anchor(root: &Path, path: &Path, note: u32, block: u32) -> Result<(), String> {
+    run_to_end(
+        Command::new(root.join(ANCHOR_PROGRAM))
+            .arg("large")
+            .arg(path)
+            .args([note.to_string(), block.to_string()]),
+    )
 }
 
 fn large_library(root: &Path) -> Result<PathBuf, String> {

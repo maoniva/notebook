@@ -221,11 +221,15 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
         _window: WindowId,
         event: WindowEvent,
     ) {
+        let arrived = Instant::now();
         if let Err(error) = self.pass_window_event(&event) {
             self.stop(event_loop, error);
             return;
         }
         self.after_events(event_loop);
+        if let (Some(frame_log), true) = (&self.frame_log, is_key_press(&event)) {
+            frame_log.key_pressed(arrived, Instant::now());
+        }
     }
 
     fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -280,6 +284,20 @@ fn present_frame<A: App>(
         frame_log.frame_presented(frame_started, frame_drawn, image_drawn);
     }
     Ok(())
+}
+
+const fn is_key_press(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::KeyboardInput {
+            event: winit::event::KeyEvent {
+                state: ElementState::Pressed,
+                ..
+            },
+            is_synthetic: false,
+            ..
+        }
+    )
 }
 
 fn pass_key<A: App>(host: &mut WindowHost<A>, event: &winit::event::KeyEvent, now: HostTime) {

@@ -17,3 +17,5 @@ tasks:
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling
   speed-reading: cargo xtask speed reading
+  speed-typing: cargo xtask speed typing
+  speed-saving: cargo xtask speed saving

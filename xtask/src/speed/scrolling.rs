@@ -18,6 +18,8 @@ pub const MEASUREMENT: Measurement = Measurement {
 
 const LOG_FILE: &str = "scrolling.log";
 const BUDGET_ROW: &str = "Scrolling fast through 200 notes";
+const DRIFT_BUDGET_ROW: &str = "Drift while scrolling";
+const FRAME_DRIFT: &str = "frame drift";
 const WHEEL_STARTED: &str = "wheel started";
 const WHEEL_STOPPED: &str = "wheel stopped";
 const CLICKS_PER_TURN: u32 = 100;
@@ -122,7 +124,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         budget.milliseconds
     );
     let share = whole_count(slow_frames) / whole_count(frames.len()).max(1.0);
-    Ok(measuring::report_against_budget(
+    let within_slow_frames = measuring::report_against_budget(
         BUDGET_ROW,
         &format!(
             "{:.2} frames in {} over {} ms",
@@ -132,6 +134,33 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         ),
         share <= budget.fraction(),
         &format!("{} in {}", budget.count, budget.out_of),
+    );
+    Ok(report_drift(root, &log, &folder.join(LOG_FILE))? && within_slow_frames)
+}
+
+fn report_drift(root: &Path, log: &Log, log_path: &Path) -> Result<bool, String> {
+    let drifts: Vec<f64> = log
+        .values_of_every(FRAME_DRIFT, &["pixels"])?
+        .into_iter()
+        .flatten()
+        .collect();
+    if drifts.is_empty() {
+        return Err(format!(
+            "{} has no line \"{FRAME_DRIFT}\"",
+            log_path.display()
+        ));
+    }
+    let budget = budgets::pixels(root, DRIFT_BUDGET_ROW)?;
+    let drifted = drifts.iter().filter(|pixels| **pixels > 0.0).count();
+    let most = Sorted::new(drifts.clone()).largest();
+    Ok(measuring::report_against_budget(
+        DRIFT_BUDGET_ROW,
+        &format!(
+            "{most:.0} pixels at most, in {drifted} of {} frames",
+            drifts.len()
+        ),
+        most <= f64::from(u32::try_from(budget).unwrap_or(u32::MAX)),
+        &format!("{budget} pixels"),
     ))
 }
 

@@ -69,6 +69,15 @@ impl FrameLog {
         ));
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn key_pressed(&self, arrived: Instant, handled: Instant) {
+        self.write_line(&format!(
+            "key pressed: {} handled_ms={:.3}",
+            self.times_of(arrived),
+            milliseconds_between(arrived, handled)
+        ));
+    }
+
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub fn happening(&self, happening: &str, details: &str) {
         self.write_line(&format!(

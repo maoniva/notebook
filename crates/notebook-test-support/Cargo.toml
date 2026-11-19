@@ -1,6 +1,6 @@
 [package]
 name = "notebook-test-support"
-description = "Generated libraries, the programs that make one and time reading it, and the script runner."
+description = "Generated libraries, the programs that make one, place its viewport anchor and time reading and saving it, and the script runner."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -21,6 +21,18 @@ doctest = false
 [[bin]]
 name = "measure-reading"
 path = "src/bin/measure_reading.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "save-viewport-anchor"
+path = "src/bin/save_viewport_anchor.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "measure-saving"
+path = "src/bin/measure_saving.rs"
 test = false
 doctest = false
 

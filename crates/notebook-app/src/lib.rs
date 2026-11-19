@@ -6,12 +6,15 @@
 //! primary press puts the caret at the nearest text position, and the caret blinks while the window has focus.
 //! Dragging, double and triple clicks and Shift with a press select with the mouse.
 //!
+//! [`DrawnPlaces`] finds drift between two frames: a block that moved on screen by other than the scroll.
+//!
 //! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
 //! inside another app's data folder.
 
 mod block_layouts;
 mod caret_placing;
+mod drawn_places;
 mod environment;
 mod library_file;
 mod new_ids;
@@ -20,6 +23,7 @@ mod settings;
 mod text_units;
 mod wakes;
 
+pub use drawn_places::{Drift, DrawnPlaces};
 pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, named_library_file, prepare_library_file,
 };
