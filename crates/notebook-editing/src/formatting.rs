@@ -11,6 +11,17 @@ pub struct Formatting {
     pub on: bool,
 }
 
+impl Formatting {
+    pub const fn new(start: TextPosition, end: TextPosition, format: Formats, on: bool) -> Self {
+        Self {
+            start,
+            end,
+            format,
+            on,
+        }
+    }
+}
+
 pub fn plan_set_format(
     run: LoadedRun<'_>,
     formatting: &Formatting,

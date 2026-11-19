@@ -62,16 +62,7 @@ pub fn plan_edit(
             end,
             format,
             on,
-        } => plan_set_format(
-            run,
-            &Formatting {
-                start: *start,
-                end: *end,
-                format: *format,
-                on: *on,
-            },
-            selection,
-        ),
+        } => plan_set_format(run, &Formatting::new(*start, *end, *format, *on), selection),
         Edit::SplitBlock { at, new_block } => plan_split(run, *at, *new_block, selection),
         Edit::JoinBlock { block } => plan_join(run, *block, selection),
         Edit::SetKind { first, last, kind } => {

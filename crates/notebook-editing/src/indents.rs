@@ -73,7 +73,7 @@ fn moved_indents(
         .collect()
 }
 
-fn deepest_list_item(
+const fn deepest_list_item(
     note: &NoteBlocks<'_>,
     edited: &[NoteBlock],
     index: usize,

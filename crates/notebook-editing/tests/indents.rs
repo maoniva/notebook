@@ -38,13 +38,12 @@ fn indents(blocks_now: &[NoteBlock]) -> Vec<u8> {
 
 #[test]
 fn indent_and_outdent_change_each_block_by_one_between_0_and_8_and_keep_the_selection() {
-    let before = blocks(&[
+    let mut edited = blocks(&[
         written((1, 1, 0x40), BODY, "a"),
         written((1, 2, 0x60), Kind::LargeHeading, "b"),
         written((1, 3, 0x80), Kind::Numbered, "c"),
     ]);
     let selection = caret(2, "b", 1);
-    let mut edited = before.clone();
     assert_eq!(
         plan_edit(&outdent(1, 2), whole_run(&edited), selection).map(|_| ()),
         Err(Refusal::ChangesNothing)
