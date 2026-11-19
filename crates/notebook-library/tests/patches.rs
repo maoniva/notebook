@@ -118,7 +118,7 @@ pub struct GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        (0..5_usize, 0..20_usize, 0..20_usize, 0..30_usize),
+        (0..6_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -155,6 +155,9 @@ pub fn edit_on(
 ) -> (Edit, Selection) {
     if generated.which == 4 {
         return replaced_across(blocks, generated);
+    }
+    if generated.which == 5 {
+        return formatted_across(blocks, generated);
     }
     let block = &blocks[generated.block % blocks.len()].block;
     let text = block.text();
@@ -224,6 +227,24 @@ fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Se
             head: start,
         },
     )
+}
+
+fn formatted_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+    let (_, selection) = replaced_across(blocks, generated);
+    let format = [
+        Formats::BOLD,
+        Formats::ITALIC,
+        Formats::UNDERLINE,
+        Formats::STRIKETHROUGH,
+        Formats::HIGHLIGHT,
+    ][generated.kind % 5];
+    let edit = Edit::SetFormat {
+        start: selection.anchor,
+        end: selection.head,
+        format,
+        on: generated.length.is_multiple_of(2),
+    };
+    (edit, selection)
 }
 
 fn notes_holding_blocks(blocks: &[NoteBlock]) -> Vec<NoteId> {
@@ -318,4 +339,40 @@ const fn split_position(block: BlockId) -> TextPosition {
         block,
         offset: TextOffset::START,
     }
+}
+
+#[test]
+fn a_patch_that_replaces_every_block_of_a_note_puts_the_new_blocks_in_that_note() {
+    let note = NoteId::new(id(1_600_000_000_000, 1));
+    let block = |number: usize, text: &str, key_byte: u8| NoteBlock {
+        note,
+        block: Block::new(BlockParts {
+            id: BlockId::new(id(1_700_000_000_000, number)),
+            order_key: OrderKey::from_bytes(vec![key_byte]).expect("an order key"),
+            kind: Kind::Body,
+            indent: Indent::new(0).expect("an indent"),
+            text: text.to_owned(),
+            spans: Vec::new(),
+        })
+        .expect("a block"),
+    };
+    let (old, first, second) = (block(1, "", 0x08), block(2, "a", 0x10), block(3, "", 0x20));
+    let mut blocks = vec![old.clone()];
+    let caret = Selection::caret(TextPosition {
+        block: first.block.id(),
+        offset: TextOffset::START,
+    });
+
+    apply_patch(
+        &mut blocks,
+        &notebook_editing::Patch {
+            put_notes: Vec::new(),
+            put: vec![first.clone(), second.clone()],
+            remove: vec![old.block.id()],
+            remove_notes: Vec::new(),
+            selection: caret,
+        },
+    );
+
+    assert_eq!(blocks, [first, second]);
 }

@@ -56,7 +56,10 @@ note
 ```
 
 A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `numbered`, `checkbox checked` or
-`checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes. Formats are not written yet (`docs/not-yet.md`). The notes are created an
+`checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then its spans, if any, in
+order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
+then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The
+notes are created an
 hour apart, in the order written, and every id and order key is fixed, so a written library is the same on every
 run.
 
@@ -93,6 +96,10 @@ A step the app panics on is reported the same way, with the panic's message.
 | `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. |
 | `type "<text>"` | Each character of the text is typed with a key of its own, pressed and released with its text: the app ignores the key, so the host types its text over the selection through the text input document. `expect handled` and `expect ignored` look at the last press. |
 | `input method commits "<text>"` | An input method commits the text over the composing text if there is any and the selection otherwise, through the text input document; the text may hold line breaks, written `\n` |
+| `input method composes "<text>"` | An input method composes the text over the composing text if there is any and the selection otherwise, with the caret at its end and no clauses; `with caret at <n>` after it puts the caret `n` bytes into the composing text, and `in clauses <start> to <end>, <start> to <end> active, ...` gives its clauses, in bytes from its start, with the one being converted marked `active`. Empty text takes the composition away. |
+| `input method ends composing` | The input method ends the composition, keeping its text, as macOS's `unmarkText` does |
+| `input method deletes <n> bytes before and <n> bytes after` | An input method deletes text before and after the selection, measured from the composing text's ends while there is any, as Wayland's do |
+| `input method replaces <start> to <end> with "<text>"` | An input method replaces that range of the input text, in bytes, wherever the selection is, as macOS's and iOS's may |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
 | `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would, for a script that wants an anchor it did not scroll to |
@@ -121,10 +128,12 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
-| `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, and the text in quotes. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
+| `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
 | `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
 | `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |
+| `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
+| `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
 | `expect saves <answer>, ...` | Storage's answers to the saves the app sent since the last such expectation, in order, each `saved` or `refused`; `expect saves none` when it sent none. Every save the app sends is answered before the step that sent it ends. |
 | `expect window closes`, `expect window stays open` | Whether the app has asked the host to close the window since it was launched |
@@ -144,6 +153,9 @@ Every step means what it means on the test host, with these differences:
 - `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
   them, and `type` gives it each character's key going down with its text and then up.
 - `input method commits` gives the host an input method's commit, which it applies through the text input document.
+- `input method composes` and `input method deletes` give the host winit's `Preedit` and `DeleteSurrounding`. winit
+  gives no clauses, no end to a composition but a commit, and no range away from the caret, so composing in clauses,
+  `input method ends composing` and `input method replaces` fail the step there.
 - `move pointer to`, `press at`, `release at`, `click at` and `shift click at` give the host the modifier keys held,
   the pointer's place in device pixels and the primary button going down or up there; `window gains focus` and
   `window loses focus` give it the focus.

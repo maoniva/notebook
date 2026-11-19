@@ -489,11 +489,17 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   the selection, the caret rectangle, the content type.
 - A platform's "insert at the composing range, or else at the selection" is the host's to resolve with
   `composing_range` and `selection` before it calls `replace_range` or `set_composing`.
-- winit's `DeleteSurrounding { before_bytes, after_bytes }`, measured from the selection's ends, becomes up to two
-  `replace_range` calls with empty text. When a `Commit` comes in the same batch, the deletion is applied first and
+- winit's `DeleteSurrounding { before_bytes, after_bytes }`, measured from the selection's ends in the text without
+  the composing text, becomes up to two `replace_range` calls with empty text, measured from the composing range's
+  ends while there is one, since the input method's selection sits where the composing text starts. A replacement
+  that lies wholly before or after the composing text keeps the composition, as winit asks. When a `Commit` comes in the same batch, the deletion is applied first and
   the commit second, the protocol's order.
-- winit sends `Ime::Enabled` twice and several empty `Preedit`s in a row. The host passes on the first `Enabled`
-  only, and passes every `Preedit`, since an empty `set_composing` with no composition does nothing.
+- winit sends `Ime::Enabled` twice and several empty `Preedit`s in a row. The host passes every `Preedit`, since an
+  empty `set_composing` with no composition does nothing, and takes `Enabled` only as a reason to push again.
+- The desktop host pushes once after all the changes of a turn, and only what differs from what it pushed last: an
+  input method may answer an update with events of its own, and on Wayland pushing the same again never ends.
+- The surrounding text a push carries leaves out the composing text, with the selection where the composing text
+  starts, and is cut to fewer than 4,000 bytes around the selection head on character boundaries.
 
 ### Checked against the five platforms
 

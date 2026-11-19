@@ -9,6 +9,8 @@ use host_contract::{
 use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;
 
+use crate::script::input_method_steps::InputMethodInput;
+
 /// A host a script runs against: the test host, or a real host's window driven by a program.
 ///
 /// The runner takes every step of a script through these calls, so a step means the same on each host
@@ -82,6 +84,13 @@ pub trait ScriptHost {
 
     /// Commits text from an input method, over the composing text if there is any and the selection otherwise.
     fn commit_text(&mut self, text: &str) -> EventOutcome;
+
+    /// Composes, ends composing, deletes around the selection or replaces a range, as an input method does.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host's platform cannot do it, such as clauses on a platform whose input methods send none.
+    fn use_input_method(&mut self, input: &InputMethodInput) -> Result<EventOutcome, String>;
 
     /// Gives the window the keyboard's focus, or takes it away.
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome;
@@ -208,6 +217,23 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn commit_text(&mut self, text: &str) -> EventOutcome {
         Self::commit_text(self, text);
         EventOutcome::Handled
+    }
+
+    fn use_input_method(&mut self, input: &InputMethodInput) -> Result<EventOutcome, String> {
+        match input {
+            InputMethodInput::Composes {
+                text,
+                selection_in_text,
+                clauses,
+            } => self.compose(text, *selection_in_text, clauses.clone()),
+            InputMethodInput::EndsComposing => self.end_composing(),
+            InputMethodInput::DeletesAroundSelection {
+                before_bytes,
+                after_bytes,
+            } => self.delete_surrounding(*before_bytes, *after_bytes),
+            InputMethodInput::Replaces { range, text } => self.replace_text(*range, text),
+        }
+        Ok(EventOutcome::Handled)
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {

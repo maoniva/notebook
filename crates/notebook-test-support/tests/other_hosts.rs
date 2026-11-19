@@ -12,7 +12,7 @@ use host_contract::{
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
-use notebook_test_support::{ScriptHost, run_script_on};
+use notebook_test_support::{InputMethodInput, ScriptHost, run_script_on};
 
 const SCRIPT: &str = "library small
 host linux desktop
@@ -102,6 +102,10 @@ impl ScriptHost for WatchedHost {
     fn commit_text(&mut self, text: &str) -> EventOutcome {
         self.host.commit_text(text);
         EventOutcome::Handled
+    }
+
+    fn use_input_method(&mut self, _input: &InputMethodInput) -> Result<EventOutcome, String> {
+        Err("this host has no input method".to_owned())
     }
 
     fn launch_again(&mut self, _app: NotebookApp) -> Result<(), String> {

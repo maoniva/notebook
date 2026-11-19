@@ -115,3 +115,57 @@ fn canonical(mut stretches: Vec<Stretch>, text: &str) -> Vec<Span> {
 fn offset_in(text: &str, byte: usize) -> TextOffset {
     TextOffset::new(text, byte).expect("a span edited on character boundaries stays on them")
 }
+
+pub struct FormatChange {
+    pub start: usize,
+    pub end: usize,
+    pub format: Formats,
+    pub on: bool,
+}
+
+pub fn spans_with_format(spans: &[Span], change: &FormatChange, text: &str) -> Vec<Span> {
+    let mut whole_text = Vec::with_capacity(spans.len() * 2 + 1);
+    let mut covered = 0;
+    for stretch in spans.iter().map(stretch_of) {
+        whole_text.push(Stretch {
+            start: covered,
+            end: stretch.start,
+            formats: Formats::NONE,
+        });
+        whole_text.push(stretch);
+        covered = stretch.end;
+    }
+    whole_text.push(Stretch {
+        start: covered,
+        end: text.len(),
+        formats: Formats::NONE,
+    });
+    let changed = |formats: Formats| {
+        if change.on {
+            formats.with(change.format)
+        } else {
+            formats.without(change.format)
+        }
+    };
+    let stretches = whole_text
+        .into_iter()
+        .flat_map(|stretch| {
+            [
+                Stretch {
+                    end: stretch.end.min(change.start),
+                    ..stretch
+                },
+                Stretch {
+                    start: stretch.start.max(change.start),
+                    end: stretch.end.min(change.end),
+                    formats: changed(stretch.formats),
+                },
+                Stretch {
+                    start: stretch.start.max(change.end),
+                    ..stretch
+                },
+            ]
+        })
+        .collect();
+    canonical(stretches, text)
+}

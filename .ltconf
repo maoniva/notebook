@@ -12,6 +12,7 @@ tasks:
     class: light
   screenshot: tools/screenshot-linux.sh
   drive: tools/drive-linux.sh
+  input-method: tools/input-method-linux.sh
   window-place: tools/window-place-linux.sh
   speed: cargo xtask speed
   speed-cold-open: cargo xtask speed cold-open

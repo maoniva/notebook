@@ -31,6 +31,10 @@ impl NotebookApp {
 
     fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
+        self.end_composition_for_own_change();
+        if !matches!(action, Action::ToggleFormat(_)) {
+            self.held_typing_format = None;
+        }
         match action {
             Action::Move(_) | Action::Extend(_) | Action::SplitBlock | Action::Delete(_) => {
                 self.move_selection_for(action, time)
@@ -39,6 +43,7 @@ impl NotebookApp {
             Action::SelectAll => self.select_note(time),
             Action::Undo => self.undo(time),
             Action::Redo => self.redo(time),
+            Action::ToggleFormat(format) => self.toggle_format(format, time),
         }
     }
 
@@ -56,7 +61,8 @@ impl NotebookApp {
             | Action::MoveToNotebookEnd(_)
             | Action::SelectAll
             | Action::Undo
-            | Action::Redo => {
+            | Action::Redo
+            | Action::ToggleFormat(_) => {
                 return self.move_selection_by(action, time);
             }
         };

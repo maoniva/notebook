@@ -1,0 +1,26 @@
+# Typing at the end of bold stays bold: typed text takes the formats of the character before the caret, and at a
+# block's start those of the character after it.
+
+note
+  body "Milk" bold italic 0 to 4
+  body "bread" underline 0 to 5
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 5
+
+type "s"
+expect note 1 blocks body "Milk" bold italic 0 to 4, body "breads" underline 0 to 6
+
+press keys for move to line start
+type "B"
+expect note 1 blocks body "Milk" bold italic 0 to 4, body "Bbreads" underline 0 to 7
+
+press keys for move up
+press keys for move to line end
+type " jam"
+expect note 1 blocks body "Milk jam" bold italic 0 to 8, body "Bbreads" underline 0 to 7
+refresh
+expect frame

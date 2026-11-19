@@ -5,6 +5,7 @@ mod pixels;
 mod presenting;
 mod window_host;
 mod window_placing;
+mod winit_input_method;
 
 use std::time::Instant;
 
@@ -14,7 +15,10 @@ use host_contract::HostAbilities;
 pub use driven_window::{DrivenWindow, DrivenWindowOptions};
 pub use event_loop::run;
 pub use linux::data_folder;
-pub use window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
+pub use window_host::{
+    InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
+    SurfaceSize, SurroundingText, WheelDelta, WindowHost, surrounding_text,
+};
 pub use window_placing::WindowReport;
 
 /// The host abilities the Linux host reports.

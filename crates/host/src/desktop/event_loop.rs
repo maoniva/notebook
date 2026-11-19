@@ -23,6 +23,7 @@ use winit::window::{Theme, Window, WindowAttributes, WindowId};
 use super::presenting::Presenter;
 use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use super::window_placing::WindowReport;
+use super::winit_input_method::{input_method_event, tell_input_method};
 use super::{DesktopError, WindowOptions, linux};
 use crate::frame_log::FrameLog;
 
@@ -173,6 +174,7 @@ impl<A: App> DesktopLoop<A> {
                     host.turn_wheel(delta, scroll_phase(source, phase), now);
                 }
             }
+            WindowEvent::Ime(ref ime) => host.pass_input_method_event(input_method_event(ime)),
             WindowEvent::RedrawRequested => present_frame(open, self.frame_log.as_mut(), now)?,
             _ => {}
         }
@@ -185,6 +187,9 @@ impl<A: App> DesktopLoop<A> {
         };
         if let Some(shape) = open.host.take_pointer_shape() {
             open.window.set_cursor(cursor_icon(shape).into());
+        }
+        for request in open.host.take_input_method_requests() {
+            tell_input_method(&*open.window, request, self.frame_log.as_ref());
         }
         if open.host.wants_close() {
             event_loop.exit();

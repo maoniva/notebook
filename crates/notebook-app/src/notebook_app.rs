@@ -7,24 +7,27 @@ use host_contract::{
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
     WindowPlace,
 };
-use notebook_drawing::{BlockLayout, draw_caret, draw_paper, draw_viewport};
+use notebook_drawing::{
+    BlockLayout, draw_caret, draw_composing_underlines, draw_paper, draw_viewport,
+};
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
-use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
+use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
 use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::block_layouts::lay_out_loaded_blocks;
 use crate::environment::{body_line_height, text_layout_environment};
 use crate::new_ids::NewIds;
-use crate::settings::{SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT};
 use crate::wakes::Wakes;
 
 mod caret;
 mod editing;
 mod far_places;
+mod formatting;
 mod keys;
+mod loading;
 mod pointer;
 mod saving;
 mod scroller;
@@ -34,9 +37,10 @@ mod undoing;
 mod view;
 mod window_place;
 
+use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
-use text_input::InputStretch;
+use text_input::{InputStretch, OpenComposition};
 
 /// Notebook, as an app any host can run.
 ///
@@ -61,12 +65,16 @@ use text_input::InputStretch;
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
 /// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again. The library
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
-/// blocks are not loaded and moving the viewport just far enough to show the selection they put back.
+/// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
+/// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
+/// lasts while typing moves the caret and ends when anything else moves it.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
-/// waits for its answer; one storage refuses is tried again 5 s later.
+/// waits for its answer; one storage refuses is tried again 5 s later. An input method's composing text is drawn in
+/// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
+/// key the app acts on, leaving the screen or closing makes happen first.
 ///
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
 /// the host reports is saved with the next save.
@@ -90,6 +98,7 @@ pub struct NotebookApp {
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
     caret_goal: Option<f32>,
+    held_typing_format: Option<HeldTypingFormat>,
     scroller_move_reason: Option<ScrollReason>,
     drawn_bounce: i32,
     caret_blink: CaretBlink,
@@ -97,6 +106,8 @@ pub struct NotebookApp {
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
+    composition: Option<OpenComposition>,
+    input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
     requests: Vec<HostRequest>,
 }
@@ -134,6 +145,7 @@ impl NotebookApp {
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
             caret_goal: None,
+            held_typing_format: None,
             scroller_move_reason: None,
             drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),
@@ -141,6 +153,8 @@ impl NotebookApp {
             pointer_shape: None,
             text_input_started: false,
             input_stretch: None,
+            composition: None,
+            input_viewport_place: None,
             wakes: Wakes::default(),
             requests: Vec::new(),
         }
@@ -292,66 +306,6 @@ impl NotebookApp {
         }
     }
 
-    fn load_around_viewport(&mut self) {
-        loop {
-            self.bring_view_up_to_date();
-            let Some(view) = self.view.as_ref() else {
-                return;
-            };
-            let wanted = u64::from(view.viewport_height()) * SCREENS_LOADED_AROUND_VIEWPORT;
-            let (above, below) = laid_out_reach(view);
-            let blocks_per_screen = self.blocks_per_screen();
-            if above < wanted {
-                self.library
-                    .read_more(Direction::Backward, blocks_per_screen);
-            }
-            if below < wanted {
-                self.library
-                    .read_more(Direction::Forward, blocks_per_screen);
-            }
-            if !self.library.is_waiting() {
-                break;
-            }
-        }
-        self.let_go_of_far_blocks();
-    }
-
-    fn let_go_of_far_blocks(&mut self) {
-        let Some(view) = self.view.as_ref() else {
-            return;
-        };
-        let kept = u64::from(view.viewport_height()) * SCREENS_KEPT_AROUND_VIEWPORT;
-        let keep_from = view.viewport_offset().saturating_sub(kept);
-        let keep_to = view.viewport_bottom() + kept;
-        let placed = view.laid_out_blocks();
-        let far_above = placed
-            .iter()
-            .take_while(|block| block.block_top + u64::from(block.height) <= keep_from)
-            .count();
-        let far_below = placed
-            .iter()
-            .rev()
-            .take_while(|block| block.block_top >= keep_to)
-            .count();
-        if far_above + far_below == 0 {
-            return;
-        }
-        let blocks: Vec<BlockId> = placed.iter().map(|block| block.block).collect();
-        let dropped_above = self
-            .library
-            .unload(Direction::Backward, far_above, self.selection);
-        let dropped_below = self
-            .library
-            .unload(Direction::Forward, far_below, self.selection);
-        let far_blocks = blocks[..dropped_above]
-            .iter()
-            .chain(&blocks[blocks.len() - dropped_below..]);
-        for &block in far_blocks {
-            self.layouts.remove(&block);
-        }
-        self.bring_view_up_to_date();
-    }
-
     fn viewport_height(&self) -> u32 {
         self.host_state
             .map_or(0, |state| whole_pixels_covering(state.area.size.height))
@@ -395,7 +349,7 @@ impl App for NotebookApp {
             HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 self.requests.push(HostRequest::Frame);
             }
-            HostEventKind::Lifecycle(Lifecycle::Background) => self.save(event.time),
+            HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);
             }
@@ -427,6 +381,8 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
+        let underlines = self.composing_underlines(picture);
+        draw_composing_underlines(&underlines, picture, &mut display_list);
         self.follow_drawn_blocks_with_input_text();
         self.drawn_scrolled_distance = self
             .view
@@ -478,15 +434,4 @@ impl App for NotebookApp {
 
 fn scrolling_for(state: HostState) -> ViewportScrolling {
     ViewportScrolling::new(state.abilities.scrolling, body_line_height())
-}
-
-fn laid_out_reach(view: &NotebookView) -> (u64, u64) {
-    let placed = view.laid_out_blocks();
-    let above = placed.first().map_or(0, |first| {
-        view.viewport_offset().saturating_sub(first.block_top)
-    });
-    let below = placed.last().map_or(0, |last| {
-        (last.block_top + u64::from(last.height)).saturating_sub(view.viewport_bottom())
-    });
-    (above, below)
 }

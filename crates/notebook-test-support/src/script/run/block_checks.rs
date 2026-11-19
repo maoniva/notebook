@@ -2,7 +2,7 @@ use host_contract::{EventOutcome, Key, KeyEvent, KeyState, Modifiers};
 use notebook_model::NoteBlock;
 
 use super::ScriptRun;
-use crate::script::block_lines::BlockLine;
+use crate::script::block_lines::{BlockLine, SpanLine};
 
 impl ScriptRun {
     pub(super) fn type_text(&mut self, text: &str) -> EventOutcome {
@@ -39,6 +39,12 @@ impl ScriptRun {
                 kind: note_block.block.kind(),
                 indent: note_block.block.indent(),
                 text: note_block.block.text().to_owned(),
+                spans: note_block
+                    .block
+                    .spans()
+                    .iter()
+                    .map(SpanLine::from)
+                    .collect(),
             })
             .collect();
         if held == expected {

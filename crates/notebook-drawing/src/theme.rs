@@ -48,6 +48,27 @@ impl Theme {
     }
 }
 
+/// The sizes of the underlines under composing text, in pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ComposingUnderlineSizes {
+    /// The thickness of the underline of composing text with no clauses, and of a clause not being converted.
+    pub thin: f32,
+    /// The thickness of the underline of the clause being converted.
+    pub heavy: f32,
+    /// How far above the bottom of its line an underline's bottom is.
+    pub raise: f32,
+    /// The gap left at the end of each underline, so that clauses next to each other read apart.
+    pub gap_after: f32,
+}
+
+/// The sizes of the underlines under composing text.
+pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSizes {
+    thin: 1.0,
+    heavy: 2.0,
+    raise: 3.0,
+    gap_after: 2.0,
+};
+
 /// The margins of every note view and the height of the note separators between them.
 pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     top_margin: 64,

@@ -13,7 +13,11 @@ mesa-vulkan-drivers
 xdotool
 xvfb
 ffmpeg
+dbus-daemon
+ibus
 ibus-libpinyin
+gnome-shell
+python3-gi
 "
 
 nextest_version=0.9.152
