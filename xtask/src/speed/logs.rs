@@ -1,0 +1,119 @@
+use std::path::{Path, PathBuf};
+
+/// The line the measuring writes into a log just before it starts the program, with the wall clock.
+pub const LAUNCH_STARTED: &str = "launch started";
+
+/// One frame the program presented, from its frame log, in milliseconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PresentedFrame {
+    /// The wall clock when it was presented.
+    pub presented_at: f64,
+    /// The app's part: handling the frame, with any wait for storage, layout and the display list.
+    pub app: f64,
+    /// Drawing the display list into an image.
+    pub image: f64,
+    /// Copying the image into the window and presenting it.
+    pub presenting: f64,
+}
+
+impl PresentedFrame {
+    /// The whole time the frame took.
+    pub fn whole_frame(&self) -> f64 {
+        self.app + self.image + self.presenting
+    }
+
+    /// The wall clock when the frame started.
+    pub fn started_at(&self) -> f64 {
+        self.presented_at - self.whole_frame()
+    }
+}
+
+/// A log of one run of a program, as lines of `<moment>: <name>=<number> ...`.
+pub struct Log {
+    path: PathBuf,
+    text: String,
+}
+
+impl Log {
+    /// Reads the log at `path`.
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        Ok(Self {
+            path: path.to_owned(),
+            text,
+        })
+    }
+
+    /// The value named `name` on the first line for `moment`.
+    pub fn value(&self, moment: &str, name: &str) -> Result<f64, String> {
+        let prefix = format!("{moment}: ");
+        let line = self
+            .text
+            .lines()
+            .find_map(|line| line.strip_prefix(&prefix))
+            .ok_or_else(|| format!("{} has no line \"{moment}\"", self.path.display()))?;
+        self.value_in(line, name)
+    }
+
+    /// Every line for `moment`, as the values named in `names`, in order.
+    pub fn values_of_every(&self, moment: &str, names: &[&str]) -> Result<Vec<Vec<f64>>, String> {
+        let prefix = format!("{moment}: ");
+        self.text
+            .lines()
+            .filter_map(|line| line.strip_prefix(&prefix))
+            .map(|line| names.iter().map(|name| self.value_in(line, name)).collect())
+            .collect()
+    }
+
+    /// Every frame presented, in order.
+    pub fn presented_frames(&self) -> Result<Vec<PresentedFrame>, String> {
+        self.text
+            .lines()
+            .filter_map(|line| {
+                let (moment, values) = line.split_once(": ")?;
+                let number = moment.strip_prefix("frame ")?.strip_suffix(" presented")?;
+                number.parse::<u64>().ok().map(|_| values)
+            })
+            .map(|values| {
+                Ok(PresentedFrame {
+                    presented_at: self.value_in(values, "unix_ms")?,
+                    app: self.value_in(values, "app_ms")?,
+                    image: self.value_in(values, "image_ms")?,
+                    presenting: self.value_in(values, "present_ms")?,
+                })
+            })
+            .collect()
+    }
+
+    fn value_in(&self, values: &str, name: &str) -> Result<f64, String> {
+        values
+            .split_whitespace()
+            .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
+            .and_then(|number| number.parse().ok())
+            .ok_or_else(|| {
+                format!(
+                    "{} has a line without a number for {name}: {values}",
+                    self.path.display()
+                )
+            })
+    }
+}
+
+/// The logs in `folder` whose names start with `prefix`, in the order of their names.
+pub fn logs_starting(folder: &Path, prefix: &str) -> Result<Vec<Log>, String> {
+    let entries = std::fs::read_dir(folder)
+        .map_err(|error| format!("cannot read {}: {error}", folder.display()))?;
+    let mut paths: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with(prefix))
+                && path.extension().is_some_and(|extension| extension == "log")
+        })
+        .collect();
+    paths.sort();
+    paths.iter().map(|path| Log::read(path)).collect()
+}

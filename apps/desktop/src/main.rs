@@ -2,13 +2,13 @@
 //!
 //! `notebook-desktop [library-file]` opens the library file named, or else the one in the app's own data folder,
 //! and shows its notebook in a window. It never opens a file inside another app's data folder. With
-//! `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error when the window opens and for each frame it
-//! presents.
+//! `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of opening and for each frame it
+//! presents, with the times, for measuring.
 
 use std::error::Error;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use geometry::Size;
 use host::desktop::{WindowOptions, data_folder, run};
@@ -31,6 +31,7 @@ fn main() -> ExitCode {
 }
 
 fn open_notebook() -> Result<(), Box<dyn Error>> {
+    let program_started = Instant::now();
     let launch_time = wall_clock();
     let named = named_library_file()?;
     let library_file =
@@ -39,7 +40,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,
-        frame_log: std::env::var_os("NOTEBOOK_FRAME_LOG").is_some(),
+        frame_log: std::env::var_os("NOTEBOOK_FRAME_LOG").map(|_| program_started),
     };
     Ok(run(app, options)?)
 }

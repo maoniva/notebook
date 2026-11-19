@@ -27,9 +27,15 @@ use super::{DesktopError, WindowOptions};
 /// Returns an error when the window system cannot be reached, or the window or its drawing surface cannot be made
 /// or presented to.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), DesktopError> {
+    let app_made = Instant::now();
     let event_loop = EventLoop::new().map_err(DesktopError::from_platform)?;
     let started = Instant::now();
-    let frame_log = options.frame_log.then(|| FrameLog::new(started));
+    let frame_log = options.frame_log.map(FrameLog::new);
+    if let Some(frame_log) = &frame_log {
+        frame_log.program_started();
+        frame_log.app_made(app_made);
+        frame_log.event_loop_made(started);
+    }
     let error = Rc::new(RefCell::new(None));
     let desktop = DesktopLoop {
         started,

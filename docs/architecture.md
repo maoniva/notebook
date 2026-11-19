@@ -246,18 +246,38 @@ run only when a change could affect them.
 
 ## Speed budgets
 
-These numbers are provisional. The last ticket of Phase 0 replaces them with numbers measured on the walking
-skeleton, and from then on a check enforces them.
+The measured budgets were set on 19 November 2026 from the walking skeleton on the Linux machine (Intel Core
+i5-10400T, 6 cores), with the program in a 1200 × 900 window on Xvfb and the large generated library. Each budget
+leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
+does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
+speed-cold-open`, `speed-scrolling` and `speed-reading` measure one each. They run only when asked, when a change
+could affect speed, because they take about two and a half minutes and hold a quiet lease that stops every other
+job on the machine. The command reads its budgets from this table, by the start of the first cell.
 
-| What | Budget |
-|---|---|
-| The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms |
-| A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame |
-| Scrolling fast through 200 notes | at most 1 frame in 100 over 16.7 ms |
-| Drift while scrolling | 0 pixels: no block moves except by the scroll itself |
-| Cold open on Linux, from process start to a presented frame | 150 ms |
-| Reading one screen of blocks from storage | 3 ms |
-| Saving 3 unsaved blocks | 5 ms |
+Four budgets stay provisional until Phase 1: the skeleton has no editing and never saves, so there is nothing to
+measure them on (`docs/not-yet.md`).
+
+| What | Budget | Measured |
+|---|---|---|
+| The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms | provisional until Phase 1 |
+| A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame | provisional until Phase 1 |
+| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 1 frame in 100 over 16.7 ms | 0.04 to 0.23 in 100 over four runs, of about 22,800 frames each |
+| Drift while scrolling | 0 pixels: no block moves except by the scroll itself | provisional until Phase 1 |
+| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 49.2 to 50.0 ms over four runs |
+| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 35.8 to 37.6 ms over four runs |
+| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 80 ms | 56.1 to 56.5 ms over four runs |
+| Reading one screen of blocks from storage: 36 blocks on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.0 to 2.8 ms over eight runs; the slowest read 4.9 ms |
+| Saving 3 unsaved blocks | 5 ms | provisional until Phase 1 |
+
+- The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
+  because its launch read adds the library file's text layout environment, which writes to the file and waits for
+  the disk.
+- The provisional budget for reading one screen was 3 ms for every read. The measured budget lets 5 reads in 100
+  go over it: a read is a fraction of a millisecond of work, but on a first launch, after the launch read has written to the
+  file, the slowest of the 1,106 reads in a run reaches 4.9 ms, and one slow read in a thousand would otherwise fail the check
+  on noise.
+- What the measurements leave out is in `docs/not-yet.md`: Wayland, the Mac, a real reboot and screens beyond
+  1200 × 900.
 
 ## Build speed
 

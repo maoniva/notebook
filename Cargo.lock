@@ -1075,6 +1075,7 @@ dependencies = [
 name = "notebook-test-support"
 version = "0.0.0"
 dependencies = [
+ "notebook-library",
  "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
