@@ -150,7 +150,7 @@ impl Saving {
         self.saved_text_size = text_size;
     }
 
-    pub fn note_text_size(&mut self, text_size: u32, time: Time) {
+    pub const fn note_text_size(&mut self, text_size: u32, time: Time) {
         self.unsaved_text_size = Some((text_size, time));
     }
 
@@ -206,28 +206,11 @@ impl Saving {
     ) -> Option<Save> {
         let changes = std::mem::take(&mut self.unsaved);
         let environment = view.as_ref().map(|view| view.environment);
-        let same_environment = environment == self.heights_environment;
-        let note_heights: Vec<NoteHeight> = view
-            .as_ref()
-            .map(|view| {
-                view.note_heights
-                    .iter()
-                    .filter(|height| {
-                        !same_environment
-                            || self.saved_heights.get(&height.note) != Some(&height.height)
-                    })
-                    .copied()
-                    .collect()
-            })
-            .unwrap_or_default();
+        let note_heights = self.note_heights_to_send(view.as_ref());
         let viewport_anchor = view
             .and_then(|view| view.viewport_anchor)
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
-        let text_size = self
-            .unsaved_text_size
-            .take()
-            .map(|(text_size, _)| text_size)
-            .filter(|text_size| self.saved_text_size != Some(*text_size));
+        let text_size = self.text_size_to_send();
         if changes.is_empty()
             && note_heights.is_empty()
             && viewport_anchor.is_none()
@@ -271,6 +254,27 @@ impl Saving {
             sent_at: now,
         });
         Some(save)
+    }
+
+    fn note_heights_to_send(&self, view: Option<&ViewToSave>) -> Vec<NoteHeight> {
+        let Some(view) = view else {
+            return Vec::new();
+        };
+        let same_environment = Some(view.environment) == self.heights_environment;
+        view.note_heights
+            .iter()
+            .filter(|height| {
+                !same_environment || self.saved_heights.get(&height.note) != Some(&height.height)
+            })
+            .copied()
+            .collect()
+    }
+
+    fn text_size_to_send(&mut self) -> Option<u32> {
+        self.unsaved_text_size
+            .take()
+            .map(|(text_size, _)| text_size)
+            .filter(|text_size| self.saved_text_size != Some(*text_size))
     }
 
     pub fn take_in_answer(&mut self, answer: &Result<StorageAnswer, StoreError>) {

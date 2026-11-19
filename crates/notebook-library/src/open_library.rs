@@ -330,7 +330,7 @@ impl OpenLibrary {
     }
 
     /// Records that the person chose `text_size` at `time`, to be saved a short delay after, as an edit is.
-    pub fn change_text_size(&mut self, text_size: u32, time: Time) {
+    pub const fn change_text_size(&mut self, text_size: u32, time: Time) {
         self.saving.note_text_size(text_size, time);
     }
 

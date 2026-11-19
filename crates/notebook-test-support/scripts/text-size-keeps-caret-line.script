@@ -26,3 +26,5 @@ expect caret at note 4 block 10 offset 155
 
 type "!"
 expect caret at note 4 block 10 offset 156
+refresh
+expect frame
