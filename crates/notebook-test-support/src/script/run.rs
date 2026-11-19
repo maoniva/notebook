@@ -16,9 +16,7 @@ use crate::script::drawn_frames::DrawnFrames;
 use crate::script::library_names::LibraryNames;
 use crate::script::scene::{Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
-use crate::script::steps::{
-    BlockName, POINTER_SHAPES, PointerStep, SavedAnchor, ScrollerMove, Step,
-};
+use crate::script::steps::{POINTER_SHAPES, PointerStep, SavedAnchor, ScrollerMove, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
@@ -414,30 +412,6 @@ impl ScriptRun {
 }
 
 impl ScriptRun {
-    fn check_caret(&self, block: BlockName, offset: usize) -> Result<(), String> {
-        let expected = format!("the caret at {block} offset {offset}");
-        let expected_block = self.names.block(block)?;
-        let Some(selection) = self.host.app().selection() else {
-            return Err(format!("expected {expected}, but there is no selection"));
-        };
-        let Some(caret) = selection.caret_position() else {
-            return Err(format!(
-                "expected {expected}, but the selection is not a caret"
-            ));
-        };
-        if caret.block == expected_block && caret.offset.get() == offset {
-            return Ok(());
-        }
-        let found = self.names.name_of(caret.block).map_or_else(
-            || "a block the library does not name".to_owned(),
-            |name| name.to_string(),
-        );
-        Err(format!(
-            "expected {expected}, but it is at {found} offset {}",
-            caret.offset.get()
-        ))
-    }
-
     fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {
         let said = |place: Option<Point>| {
             place.map_or_else(

@@ -4,6 +4,30 @@ use super::ScriptRun;
 use crate::script::steps::{BlockName, PositionName};
 
 impl ScriptRun {
+    pub(super) fn check_caret(&self, block: BlockName, offset: usize) -> Result<(), String> {
+        let expected = format!("the caret at {block} offset {offset}");
+        let expected_block = self.names.block(block)?;
+        let Some(selection) = self.host.app().selection() else {
+            return Err(format!("expected {expected}, but there is no selection"));
+        };
+        let Some(caret) = selection.caret_position() else {
+            return Err(format!(
+                "expected {expected}, but the selection is not a caret"
+            ));
+        };
+        if caret.block == expected_block && caret.offset.get() == offset {
+            return Ok(());
+        }
+        let found = self.names.name_of(caret.block).map_or_else(
+            || "a block the library does not name".to_owned(),
+            |name| name.to_string(),
+        );
+        Err(format!(
+            "expected {expected}, but it is at {found} offset {}",
+            caret.offset.get()
+        ))
+    }
+
     pub(super) fn check_selection(
         &self,
         anchor: PositionName,
