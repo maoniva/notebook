@@ -1,0 +1,19 @@
+[package]
+name = "notebook-editing"
+description = "Edits, planned into a patch and its inverse, undo steps, and fragments for the clipboard."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-editing"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

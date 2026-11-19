@@ -1,0 +1,19 @@
+[package]
+name = "notebook-editor"
+description = "What input means: the table of actions, typing, selection gestures and caret movement."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-editor"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

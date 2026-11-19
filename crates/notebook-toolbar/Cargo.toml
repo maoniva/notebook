@@ -1,0 +1,19 @@
+[package]
+name = "notebook-toolbar"
+description = "The toolbar, built from interface kit controls that name actions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-toolbar"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
