@@ -1,0 +1,9 @@
+name: notebook-rust
+
+tasks:
+  build: cargo build --locked --workspace --all-targets
+  test: cargo nextest run --locked --workspace --no-tests=warn
+  lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
+  format:
+    cmd: cargo fmt --all
+    class: light
