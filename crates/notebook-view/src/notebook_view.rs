@@ -11,6 +11,9 @@ pub struct NoteViewMargins {
     pub bottom_margin: u32,
     /// The height of the note separator between two note views.
     pub separator_height: u32,
+    /// The share of the room a note view shorter than the viewport has left, in percent, that goes into its top
+    /// margin. The rest goes into its bottom margin.
+    pub room_above_short_note_percent: u32,
 }
 
 /// One note, as the notebook view needs it before any of its blocks is laid out.

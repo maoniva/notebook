@@ -2,8 +2,6 @@ use notebook_model::BlockId;
 
 use crate::notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, PlacedBlock};
 
-const ROOM_ABOVE_SHORT_NOTE: (u64, u64) = (2, 5);
-
 #[derive(Clone, Debug, Default)]
 pub struct Placed {
     pub notebook_height: u64,
@@ -115,7 +113,7 @@ fn note_view_heights(
     let bottom_margin = u64::from(margins.bottom_margin);
     let room_left =
         u64::from(viewport_height).saturating_sub(top_margin + note_height + bottom_margin);
-    let more_above = room_left * ROOM_ABOVE_SHORT_NOTE.0 / ROOM_ABOVE_SHORT_NOTE.1;
+    let more_above = room_left * u64::from(margins.room_above_short_note_percent) / 100;
     NoteViewHeights {
         top_margin: top_margin + more_above,
         note_height,
