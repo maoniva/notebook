@@ -7,7 +7,8 @@
 //! Typing has its meaning here too: [`InputText`] is the input text the platform's text input queries, the blocks
 //! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text
 //! and line breaks, [`typing_formats`] gives the formats typed text takes, and [`deletion`] the edit that deleting
-//! by a character or a word makes, joining blocks at their ends.
+//! by a character or a word makes, joining blocks at their ends. [`kind_edit`] is the edit a kind action makes on the
+//! blocks the selection touches.
 //!
 //! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
 //! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
@@ -21,6 +22,7 @@ mod caret_movement;
 mod click_counting;
 mod drag_scrolling;
 mod input_text;
+mod kinds;
 mod typing;
 mod viewport_scrolling;
 
@@ -33,6 +35,7 @@ pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
 pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
 pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, DragScrolling};
 pub use input_text::InputText;
+pub use kinds::kind_edit;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 
 pub use viewport_scrolling::{

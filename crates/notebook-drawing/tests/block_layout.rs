@@ -160,3 +160,22 @@ fn a_numbered_items_layout_keeps_its_number() {
         None
     );
 }
+
+#[test]
+fn a_checkbox_list_item_s_checkbox_sits_in_the_marker_step_and_other_blocks_have_none() {
+    use geometry::{Point, Rect, Size};
+    assert_eq!(
+        laid_out(&block(Kind::Checkbox { checked: false }, 0, SAMPLE), None).checkbox_rect(),
+        Some(Rect::new(Point::new(5.0, 5.0), Size::new(15.0, 15.0)))
+    );
+    assert_eq!(
+        laid_out(&block(Kind::Checkbox { checked: true }, 1, "Item"), None)
+            .checkbox_rect()
+            .map(|rect| rect.origin.x),
+        Some(33.0)
+    );
+    assert_eq!(
+        laid_out(&block(Kind::Bullet, 0, SAMPLE), None).checkbox_rect(),
+        None
+    );
+}

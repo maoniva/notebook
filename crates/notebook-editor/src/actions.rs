@@ -4,6 +4,7 @@ use host_contract::{
     Key, KeyConventions, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, TextCommand,
     TextDirection, TextUnit,
 };
+use notebook_model::Kind;
 
 /// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
 /// all name actions from [`ACTIONS`].
@@ -27,6 +28,13 @@ pub enum Action {
     Undo,
     /// Makes the latest undo step undone again, with the selection after it.
     Redo,
+    /// Gives every block the selection touches a kind.
+    SetKind(Kind),
+    /// Makes every block the selection touches a list item of a kind, or body when every one already has that kind.
+    /// Every checkbox list item counts as the kind checkbox, checked or not.
+    ToggleListKind(Kind),
+    /// Checks every checkbox list item the selection touches, or unchecks them when every one is checked.
+    ToggleChecked,
 }
 
 /// The start or the end of the notebook.
@@ -66,6 +74,9 @@ pub enum ChordKey {
     Named(NamedKey),
     /// A letter key, as a small letter. It matches whatever case the platform reports.
     Letter(char),
+    /// A digit key. With Shift held it also matches the character Shift types with the digit on a US layout, such
+    /// as `!` for `1`.
+    Digit(char),
 }
 
 /// A key held with modifier keys that names an action.
@@ -92,6 +103,13 @@ impl KeyChord {
         }
     }
 
+    const fn digit(digit: char) -> Self {
+        Self {
+            key: ChordKey::Digit(digit),
+            modifiers: Modifiers::NONE,
+        }
+    }
+
     const fn with(self, modifier: ModifierKey) -> Self {
         Self {
             key: self.key,
@@ -104,7 +122,9 @@ impl KeyChord {
     pub fn pressed(self) -> KeyEvent {
         let key = match self.key {
             ChordKey::Named(named) => Key::Named(named),
-            ChordKey::Letter(letter) => Key::Character(letter.to_string()),
+            ChordKey::Letter(letter) | ChordKey::Digit(letter) => {
+                Key::Character(letter.to_string())
+            }
         };
         KeyEvent {
             key,
@@ -125,7 +145,9 @@ impl fmt::Display for KeyChord {
         }
         match self.key {
             ChordKey::Named(named) => write!(f, "{named:?}"),
-            ChordKey::Letter(letter) => write!(f, "{}", letter.to_ascii_uppercase()),
+            ChordKey::Letter(letter) | ChordKey::Digit(letter) => {
+                write!(f, "{}", letter.to_ascii_uppercase())
+            }
         }
     }
 }
@@ -202,10 +224,32 @@ const fn command(chord: KeyChord) -> KeyChord {
 }
 
 const A: KeyChord = KeyChord::letter('a');
+const L: KeyChord = KeyChord::letter('l');
+const ZERO: KeyChord = KeyChord::digit('0');
+const ONE: KeyChord = KeyChord::digit('1');
+const TWO: KeyChord = KeyChord::digit('2');
+const EIGHT: KeyChord = KeyChord::digit('8');
+const NINE: KeyChord = KeyChord::digit('9');
 const Y: KeyChord = KeyChord::letter('y');
 const Z: KeyChord = KeyChord::letter('z');
 
-use Action::{Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SplitBlock, Undo};
+const SHIFTED_DIGITS_ON_A_US_LAYOUT: [(char, char); 10] = [
+    (')', '0'),
+    ('!', '1'),
+    ('@', '2'),
+    ('#', '3'),
+    ('$', '4'),
+    ('%', '5'),
+    ('^', '6'),
+    ('&', '7'),
+    ('*', '8'),
+    ('(', '9'),
+];
+
+use Action::{
+    Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SetKind, SplitBlock, ToggleChecked,
+    ToggleListKind, Undo,
+};
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
@@ -316,6 +360,48 @@ pub const ACTIONS: &[ActionRow] = &[
         &[shift(control(Z)), control(Y)],
         &[shift(command(Z))],
     ),
+    row(
+        SetKind(Kind::LargeHeading),
+        "large heading",
+        &[shift(control(ONE))],
+        &[shift(command(ONE))],
+    ),
+    row(
+        SetKind(Kind::SmallHeading),
+        "small heading",
+        &[shift(control(TWO))],
+        &[shift(command(TWO))],
+    ),
+    row(
+        SetKind(Kind::Body),
+        "body",
+        &[shift(control(ZERO))],
+        &[shift(command(ZERO))],
+    ),
+    row(
+        ToggleListKind(Kind::Bullet),
+        "bullet",
+        &[shift(control(EIGHT))],
+        &[shift(command(EIGHT))],
+    ),
+    row(
+        ToggleListKind(Kind::Numbered),
+        "numbered",
+        &[shift(control(NINE))],
+        &[shift(command(NINE))],
+    ),
+    row(
+        ToggleListKind(Kind::Checkbox { checked: false }),
+        "checkbox",
+        &[shift(control(L))],
+        &[shift(command(L))],
+    ),
+    row(
+        ToggleChecked,
+        "check or uncheck",
+        &[control(ENTER)],
+        &[command(ENTER)],
+    ),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.
@@ -336,7 +422,7 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
         Key::Character(text) => {
             let mut letters = text.chars().flat_map(char::to_lowercase);
             match (letters.next(), letters.next()) {
-                (Some(letter), None) => ChordKey::Letter(letter),
+                (Some(letter), None) => chord_key_for(letter, key.modifiers),
                 _ => return None,
             }
         }
@@ -349,6 +435,19 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
         .iter()
         .find(|row| row.keys(conventions).contains(&chord))
         .map(|row| row.action)
+}
+
+fn chord_key_for(character: char, modifiers: Modifiers) -> ChordKey {
+    let shifted_digit = SHIFTED_DIGITS_ON_A_US_LAYOUT
+        .iter()
+        .find(|(shifted, _)| *shifted == character)
+        .map(|(_, digit)| *digit)
+        .filter(|_| modifiers.contains(ModifierKey::Shift));
+    match shifted_digit {
+        Some(digit) => ChordKey::Digit(digit),
+        None if character.is_ascii_digit() => ChordKey::Digit(character),
+        None => ChordKey::Letter(character),
+    }
 }
 
 /// The action a command from the platform's input system names, or `None` for the commands that name none yet.

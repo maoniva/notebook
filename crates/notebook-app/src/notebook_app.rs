@@ -24,6 +24,7 @@ mod caret;
 mod editing;
 mod far_places;
 mod keys;
+mod kinds;
 mod pointer;
 mod scroller;
 mod selecting;
@@ -448,6 +449,9 @@ impl App for NotebookApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
+        if self.checkbox_at(point).is_some() {
+            return HitKind::Control;
+        }
         let over_a_block = self.drawn_blocks.iter().any(|placed| {
             let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
             let top = placed.block_top.saturating_sub(viewport_offset);

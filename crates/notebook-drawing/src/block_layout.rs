@@ -36,6 +36,8 @@ pub struct SelectedInBlock {
     pub text: Range<usize>,
     /// Whether the selection goes on past the block's end.
     pub runs_on: bool,
+    /// Whether the selection is filled behind the text.
+    pub filled: bool,
 }
 
 /// Where a block is drawn, and what part of it is selected.
@@ -97,6 +99,19 @@ impl BlockLayout {
         }
     }
 
+    /// The rectangle of a checkbox list item's checkbox, from the block's top left corner, or `None` for a block of
+    /// another kind.
+    #[must_use]
+    pub fn checkbox_rect(&self) -> Option<Rect> {
+        matches!(self.look, Look::Checkbox { .. }).then(|| {
+            let size = f32::from(self.checkbox_size);
+            let left = f32::from(self.text_left) - f32::from(self.marker_gap) - size;
+            let top =
+                f32::from(self.text_top) + f32::from((self.line_height - self.checkbox_size) / 2);
+            Rect::new(Point::new(left, top), Size::new(size, size))
+        })
+    }
+
     /// The caret's rectangle at `text_offset`, a UTF-8 byte offset into the block's text, from the block's top left
     /// corner: as tall as its line, as wide as the caret, and centred on a whole pixel.
     #[must_use]
@@ -138,15 +153,20 @@ impl BlockLayout {
             block_left_top.y + f32::from(self.text_top),
         );
         let marker_right = text_origin.x - f32::from(self.marker_gap);
-        let selection_rects = selected.map_or_else(Vec::new, |selected| {
-            self.paragraph.selection_rects(
-                selected.text,
-                selected.runs_on,
-                f32::from(self.text_width),
-            )
-        });
+        let touched = selected.is_some();
+        let selection_rects =
+            selected
+                .filter(|selected| selected.filled)
+                .map_or_else(Vec::new, |selected| {
+                    self.paragraph.selection_rects(
+                        selected.text,
+                        selected.runs_on,
+                        f32::from(self.text_width),
+                    )
+                });
         match &self.look {
             Look::Text => {}
+            Look::SectionBreak { .. } if touched => {}
             Look::SectionBreak { divider_width } => {
                 fill_selection(&selection_rects, text_origin, theme.selection, display_list);
                 display_list.push(DisplayItem::FillRect {

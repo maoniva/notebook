@@ -15,5 +15,6 @@ pub use estimate::{NoteContents, estimated_note_height};
 pub use list_numbering::ListNumbering;
 pub use theme::{KindTypography, NOTE_VIEW_MARGINS, Theme, Typography};
 pub use viewport::{
-    ViewportPicture, caret_rect_in_viewport, draw_caret, draw_paper, draw_viewport,
+    ViewportPicture, ViewportSelection, caret_rect_in_viewport, draw_caret, draw_paper,
+    draw_viewport,
 };

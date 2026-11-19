@@ -19,9 +19,13 @@ impl NotebookApp {
                 }
                 EventOutcome::Handled
             }
-            PointerPhase::Down if primary && !self.platform_runs_selection_gestures() => {
-                self.start_selecting(pointer.position, pointer.modifiers, time)
-            }
+            PointerPhase::Down if primary => match self.checkbox_at(pointer.position) {
+                Some(block) => self.check_by_press(block, time),
+                None if !self.platform_runs_selection_gestures() => {
+                    self.start_selecting(pointer.position, pointer.modifiers, time)
+                }
+                None => EventOutcome::Ignored,
+            },
             PointerPhase::Up if primary => {
                 self.stop_selecting();
                 EventOutcome::Handled

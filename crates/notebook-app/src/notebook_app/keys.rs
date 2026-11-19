@@ -39,6 +39,9 @@ impl NotebookApp {
             Action::SelectAll => self.select_note(time),
             Action::Undo => self.undo(time),
             Action::Redo => self.redo(time),
+            Action::SetKind(_) | Action::ToggleListKind(_) | Action::ToggleChecked => {
+                self.run_kind_action(action, time)
+            }
         }
     }
 
@@ -51,14 +54,7 @@ impl NotebookApp {
         let edited = match action {
             Action::SplitBlock => self.type_pieces(&[TypedPiece::LineBreak]),
             Action::Delete(movement) => self.delete_towards(movement),
-            Action::Move(_)
-            | Action::Extend(_)
-            | Action::MoveToNotebookEnd(_)
-            | Action::SelectAll
-            | Action::Undo
-            | Action::Redo => {
-                return self.move_selection_by(action, time);
-            }
+            _ => return self.move_selection_by(action, time),
         };
         if !edited {
             return EventOutcome::Ignored;
