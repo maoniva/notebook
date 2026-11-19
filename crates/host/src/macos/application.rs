@@ -9,8 +9,8 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
     NSApplicationTerminateReply, NSBackingStoreType, NSEvent, NSEventModifierFlags, NSEventType,
-    NSMenu, NSMenuItem, NSWindow, NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask,
-    NSWindowTitleVisibility,
+    NSFloatingWindowLevel, NSMenu, NSMenuItem, NSWindow, NSWindowCollectionBehavior,
+    NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
@@ -154,6 +154,18 @@ pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained
     window.setTitlebarAppearsTransparent(true);
     window.center();
     window
+}
+
+/// Puts `window` over other apps' windows, in whichever Space is active, over an app in full screen too, for a
+/// window that measures or is driven: one that cannot be seen gets no drawable from the graphics card, so it would
+/// draw no frames.
+pub fn keep_in_sight(window: &NSWindow) {
+    window.setCollectionBehavior(
+        NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::FullScreenAuxiliary,
+    );
+    window.setLevel(NSFloatingWindowLevel);
+    window.orderFrontRegardless();
 }
 
 /// Asks the application to stop once the event it handles now is done, and wakes its event loop so that it does.

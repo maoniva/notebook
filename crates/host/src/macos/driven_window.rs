@@ -18,7 +18,7 @@ use objc2_quartz_core::CATransaction;
 
 use super::MACOS_ABILITIES;
 use super::ScrollEventPhase;
-use super::application::make_window;
+use super::application::{keep_in_sight, make_window};
 use super::host_views::{HostViews, draw_frame, lay_out_pass, preferences_of, view_size_of};
 use super::scroll_playing::send_scroll_event;
 use crate::apple::{ScrollerHost, StartingState};
@@ -109,6 +109,7 @@ impl<A: App> DrivenWindow<A> {
         );
         let window = make_window(mtm, &options.title, size);
         window.setIgnoresMouseEvents(true);
+        keep_in_sight(&window);
         let bounds = NSRect::new(NSPoint::ZERO, size);
         let content_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
         let renderer = RendererPreparation::start()

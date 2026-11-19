@@ -8,9 +8,7 @@ use std::time::Duration;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
-use objc2_app_kit::{
-    NSEvent, NSEventType, NSFloatingWindowLevel, NSScrollView, NSWindow, NSWindowCollectionBehavior,
-};
+use objc2_app_kit::{NSEvent, NSEventType, NSScrollView, NSWindow};
 use objc2_core_foundation::{
     CFRetained, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver, kCFRunLoopCommonModes,
 };
@@ -18,6 +16,7 @@ use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
+use super::application::keep_in_sight;
 use super::scroll_input::{ScrollInputStep, ScrollTraceOptions};
 use super::scroll_playing::{
     jump, knob_middle, mouse_event, post_mouse, send_scroll_event, track_point,
@@ -79,12 +78,7 @@ impl RefreshTarget {
 /// floats over other apps' windows, so that it can be seen and its frames are drawn.
 pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTraceOptions) {
     let mtm = MainThreadMarker::from(window);
-    window.setCollectionBehavior(
-        NSWindowCollectionBehavior::CanJoinAllSpaces
-            | NSWindowCollectionBehavior::FullScreenAuxiliary,
-    );
-    window.setLevel(NSFloatingWindowLevel);
-    window.orderFrontRegardless();
+    keep_in_sight(window);
     let target = RefreshTarget::new(mtm);
     let target_object: &AnyObject = &target;
     // SAFETY: the target is an object of the class defined above, whose `refresh:` takes the display link and

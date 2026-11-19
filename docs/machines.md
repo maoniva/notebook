@@ -85,6 +85,12 @@ none of which is on an `ssh` command's `PATH`.
   its red button.
 - Before a run that opens a window, check that the owner is not using the program: `pgrep -x notebook-desktop`.
   Never stop it.
+- The macOS host draws on the graphics card, which gives no drawable to a window that cannot be seen. A window
+  opened over `ssh` belongs to an app that is not active, so the owner's windows can cover it: the driven window and
+  scroll traces float over them for that reason. The program itself, started over `ssh` to measure, presents only
+  its first frames while covered; its frame log says `frame not presented: ... status=Occluded`.
+- A batch started over `ssh` keeps running on the Mac after the connection drops. Run a long one with `nohup`, poll
+  a line it prints at its end, and check `pgrep -fl` for your own runs before starting another.
 
 ### The iOS simulator
 
