@@ -59,6 +59,11 @@ pub fn make_generated_library(recipe: &Recipe, path: &Path) -> Result<(), Genera
     make_library_file(recipe.content(), path)
 }
 
+/// Writes `content` to a library file at `path`, replacing any file there, as [`make_generated_library`] does.
+///
+/// # Errors
+///
+/// As [`make_generated_library`].
 pub fn make_library_file(content: Save, path: &Path) -> Result<(), GeneratedLibraryError> {
     let path = std::path::absolute(path)?;
     let refuse_in_app_data_folder = || {

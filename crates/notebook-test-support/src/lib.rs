@@ -18,7 +18,8 @@ mod saving_times;
 mod script;
 mod text;
 
-pub use generated_library::{GeneratedLibraryError, make_generated_library};
+pub use content::note_of_lines;
+pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
 pub use recipe::{LongNote, Recipe};
 pub use saving_times::time_saves;
 pub use script::{
