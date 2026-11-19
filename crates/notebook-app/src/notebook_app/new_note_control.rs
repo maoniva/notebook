@@ -44,18 +44,19 @@ impl NotebookApp {
         if state.abilities.primary_pointer == PointerKind::Finger {
             return;
         }
-        let action = action_named(NEW_NOTE_ACTION_NAME)
-            .expect("the action table names the new note action")
-            .action;
-        let theme = theme_for(state);
-        let button = Button::labelled(&mut self.fonts, "+", TextStyle::default(), &theme);
         self.new_note_control.shown = Some(ShownControl {
-            row: Row::new(vec![button], theme),
-            action,
+            row: self.new_note_row(state),
+            action: new_note_action(),
             fade: Fade::default(),
             mouse_at: None,
             drawn: None,
         });
+    }
+
+    pub(super) fn new_note_row(&mut self, state: HostState) -> Row {
+        let theme = theme_for(state);
+        let button = Button::labelled(&mut self.fonts, "+", TextStyle::default(), &theme);
+        Row::new(vec![button], theme)
     }
 
     pub(super) const fn room_below_last_note(&self) -> u32 {
@@ -126,7 +127,12 @@ impl NotebookApp {
     }
 
     pub(super) fn drawn_new_note_control(&self) -> Option<(&'static str, Rect)> {
-        let rect = self.new_note_control.shown.as_ref()?.drawn?;
+        let rect = self
+            .new_note_control
+            .shown
+            .as_ref()
+            .and_then(|control| control.drawn)
+            .or_else(|| self.drawn_new_note_pull())?;
         Some((NEW_NOTE_ACTION_NAME, rect))
     }
 
@@ -171,4 +177,10 @@ impl NotebookApp {
             Size::new(state.area.size.width, pixels_from_whole(height)),
         ))
     }
+}
+
+pub(super) fn new_note_action() -> Action {
+    action_named(NEW_NOTE_ACTION_NAME)
+        .expect("the action table names the new note action")
+        .action
 }

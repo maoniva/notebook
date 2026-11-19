@@ -45,6 +45,17 @@ pub struct HostAbilities {
     pub scrolling: Scrolling,
     /// Which keys move and select by word and by line, and which modifier makes a shortcut.
     pub key_conventions: KeyConventions,
+    /// Whether the host plays haptics, so the app asks it for one as a gesture arms and disarms.
+    pub haptics: Haptics,
+}
+
+/// Whether a host plays haptics.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Haptics {
+    /// The host plays the haptics the app asks for.
+    Played,
+    /// The host plays none, and the app asks for none.
+    NotPlayed,
 }
 
 /// A kind of pointer.

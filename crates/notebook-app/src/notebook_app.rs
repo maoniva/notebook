@@ -20,6 +20,7 @@ use text_layout::{Fonts, TextLayoutEnvironment};
 use crate::block_layouts::lay_out_loaded_blocks;
 use crate::environment::{body_line_height, text_layout_environment};
 use crate::new_ids::NewIds;
+use crate::service_ids::ServiceIds;
 use crate::settings::DEFAULT_TEXT_SIZE;
 use crate::wakes::Wakes;
 
@@ -33,6 +34,7 @@ mod keys;
 mod kinds;
 mod new_note;
 mod new_note_control;
+mod new_note_pull;
 mod pointer;
 mod saving;
 mod scroller;
@@ -47,6 +49,7 @@ mod window_place;
 use clipboard::ClipboardRequests;
 use formatting::HeldTypingFormat;
 use new_note_control::NewNoteControl;
+use new_note_pull::PulledNewNoteControl;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::{InputStretch, OpenComposition};
@@ -91,7 +94,9 @@ use toolbar::ShownToolbar;
 /// holds no notebook gets one named "Notebook" once the read at launch finds none, and a notebook with no note gets
 /// its first note. Unless the pointer is a finger, the new note control sits at the end of the notebook view, below the
 /// last note, in room the notebook view keeps for it; it fades in while the mouse is over that room, and releasing a
-/// press on it runs the new note action.
+/// press on it runs the new note action. With a finger, on a host that owns its scroller, pulling the notebook past
+/// its end far enough arms the new note action and letting go runs it; the control shows the pull in the room past
+/// the end, and a host that plays haptics is asked for one as the pull arms and disarms.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
@@ -138,10 +143,12 @@ pub struct NotebookApp {
     input_stretch: Option<InputStretch>,
     toolbar: ShownToolbar,
     new_note_control: NewNoteControl,
+    new_note_pull: PulledNewNoteControl,
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
     clipboard: ClipboardRequests,
+    service_ids: ServiceIds,
     requests: Vec<HostRequest>,
 }
 
@@ -189,10 +196,12 @@ impl NotebookApp {
             input_stretch: None,
             toolbar: ShownToolbar::default(),
             new_note_control: NewNoteControl::default(),
+            new_note_pull: PulledNewNoteControl::default(),
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
             clipboard: ClipboardRequests::default(),
+            service_ids: ServiceIds::default(),
             requests: Vec::new(),
         }
     }
@@ -267,6 +276,7 @@ impl NotebookApp {
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);
+        self.open_new_note_pull(state);
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
             environment: self.storage_environment(environment),
@@ -372,8 +382,9 @@ impl App for NotebookApp {
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
             }
-            HostEventKind::ScrollerMoved { offset, .. } if self.owns_scroller() => {
+            HostEventKind::ScrollerMoved { offset, motion } if self.owns_scroller() => {
                 self.follow_scroller(offset);
+                return self.follow_new_note_pull(motion, event.time);
             }
             HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 self.requests.push(HostRequest::Frame);
@@ -423,6 +434,7 @@ impl App for NotebookApp {
             draw_caret(rect, picture, &mut display_list);
         }
         self.draw_new_note_control(state, request.time, &mut display_list);
+        self.draw_new_note_pull(state, &mut display_list);
         self.draw_toolbar(state, &mut display_list);
         self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
         Frame {

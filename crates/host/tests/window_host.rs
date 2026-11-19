@@ -3,11 +3,11 @@ use std::time::Duration;
 use geometry::{Insets, Point, Scale, Size, Vector};
 use host::desktop::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use host_contract::{
-    AppArea, Appearance, EventOutcome, HostAbilities, HostEventKind, HostRequest, HostState,
-    HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey, Modifiers, NamedKey,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape, Preferences,
-    RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceFailure, ServiceRequest,
-    ServiceResult,
+    AppArea, Appearance, EventOutcome, Haptics, HostAbilities, HostEventKind, HostRequest,
+    HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey,
+    Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
+    ServiceFailure, ServiceRequest, ServiceResult,
 };
 
 use crate::recording_app::RecordingApp;
@@ -49,6 +49,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 handles_selection_gestures: false,
                 scrolling: Scrolling::AppMomentum,
                 key_conventions: KeyConventions::ControlKey,
+                haptics: Haptics::NotPlayed,
             },
             preferences: Preferences {
                 appearance: Appearance::Light,

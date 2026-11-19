@@ -16,6 +16,7 @@ mod environment;
 mod library_file;
 mod new_ids;
 mod notebook_app;
+mod service_ids;
 mod settings;
 mod text_units;
 mod wakes;
