@@ -1,9 +1,9 @@
 use notebook_view::{LaidOutRun, NotebookView, ViewportAnchor};
 
-use crate::block_tops::{SPACING, block, entry, laid_out, note, tops};
+use crate::block_tops::{NOTE_VIEW_MARGINS, block, entry, laid_out, note, tops};
 
 fn one_long_note() -> NotebookView {
-    let mut view = NotebookView::new(vec![entry(note(1), 20, 520)], SPACING, 300);
+    let mut view = NotebookView::new(vec![entry(note(1), 20, 520)], NOTE_VIEW_MARGINS, 300);
     view.set_laid_out_run(LaidOutRun {
         blocks: (1..=20)
             .map(|number| laid_out(note(1), block(number), 26))
@@ -84,7 +84,7 @@ fn a_viewport_anchor_set_from_outside_places_the_viewport() {
 fn heights_found_above_the_viewport_leave_what_is_on_screen_where_it_was() {
     let mut view = NotebookView::new(
         vec![entry(note(1), 3, 400), entry(note(2), 1, 26)],
-        SPACING,
+        NOTE_VIEW_MARGINS,
         300,
     );
     view.set_laid_out_run(LaidOutRun {
@@ -117,7 +117,7 @@ fn heights_found_above_the_viewport_leave_what_is_on_screen_where_it_was() {
 fn a_note_laid_out_whole_keeps_its_exact_height_after_its_blocks_leave() {
     let mut view = NotebookView::new(
         vec![entry(note(1), 2, 400), entry(note(2), 1, 26)],
-        SPACING,
+        NOTE_VIEW_MARGINS,
         300,
     );
     view.set_laid_out_run(LaidOutRun {

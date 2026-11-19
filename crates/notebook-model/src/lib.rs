@@ -1,4 +1,4 @@
-//! The values that make up what a person writes: ids, order keys, blocks, spans, text offsets and selections.
+//! The values that make up what a person writes: ids, order keys, blocks, spans and text offsets.
 //!
 //! Every value here is pure: nothing reads the clock, makes random numbers or does input or output. Ids and times
 //! are made from values passed in from outside, so a test with a fixed clock and fixed random bytes gets fixed

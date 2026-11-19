@@ -9,5 +9,5 @@ mod notebook_view;
 mod placing;
 
 pub use notebook_view::{
-    LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NotebookView, PlacedBlock, ViewportAnchor,
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock, ViewportAnchor,
 };

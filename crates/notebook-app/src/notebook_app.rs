@@ -18,7 +18,7 @@ use text_layout::{Fonts, TextLayoutEnvironment};
 use crate::pixels::{exact_f32, whole_at_most, whole_covering, whole_toward_zero};
 use crate::settings::{
     LONGEST_TEXT_WIDTH, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
-    SCROLL_LINE_IN_TEXT_LINES, SIDE_MARGIN, SPACING, TEXT_SIZE,
+    SCROLL_LINE_IN_TEXT_LINES, SIDE_MARGIN, NOTE_VIEW_MARGINS, TEXT_SIZE,
 };
 
 /// Notebook, as an app any host can run.
@@ -26,7 +26,8 @@ use crate::settings::{
 /// It is given the storage thread and the path of the library file when it is made, and the time it launched,
 /// since it reads no clock of its own. It reads at launch once the host has started and reported the app area's
 /// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
-/// It waits for storage only while it draws a frame, and only for reads it needs for that frame.
+/// It waits for the replies to the reads it has sent, but never sends a read just to wait for it, at three
+/// moments: when it draws a frame, when it handles a scroll, and when the app area changes size.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -180,7 +181,7 @@ impl NotebookApp {
                 ),
             })
             .collect();
-        let mut view = NotebookView::new(notes, SPACING, self.viewport_height());
+        let mut view = NotebookView::new(notes, NOTE_VIEW_MARGINS, self.viewport_height());
         view.set_laid_out_run(run);
         match notebook
             .anchor
