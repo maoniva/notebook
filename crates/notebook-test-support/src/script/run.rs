@@ -292,9 +292,7 @@ impl ScriptRun {
             Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
-            Step::ExpectOnlyBlocksLoaded(first, last) => {
-                self.check_only_blocks_loaded(*first, *last)
-            }
+            Step::ExpectOnlyBlocksLoaded(from, to) => self.check_only_blocks_loaded(*from, *to),
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::ExpectNoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
             Step::ExpectNoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
