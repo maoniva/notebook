@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use notebook_model::{Block, BlockId, NoteId, NotebookId, Time};
+use notebook_model::{BlockId, NoteId, NotebookId, Time};
 
 /// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
 /// `text-layout` that changes whenever its fonts or line breaking change.

@@ -1,0 +1,264 @@
+use notebook_editing::{Edit, LoadedRun, plan_edit};
+use notebook_library::apply_patch;
+use notebook_model::{
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
+    Span, TextOffset, TextPosition, Time,
+};
+use proptest::prelude::*;
+
+const KINDS: [Kind; 7] = [
+    Kind::Body,
+    Kind::LargeHeading,
+    Kind::SmallHeading,
+    Kind::Bullet,
+    Kind::Numbered,
+    Kind::Task { done: false },
+    Kind::Task { done: true },
+];
+
+const CHARACTERS: [&str; 6] = ["a", "b", " ", "é", "😀", "x"];
+
+const FORMATS: [Formats; 4] = [
+    Formats::NONE,
+    Formats::BOLD,
+    Formats::ITALIC,
+    Formats::HIGHLIGHT,
+];
+
+fn id(time: i64, number: usize) -> Id {
+    let byte = u8::try_from(number).expect("fewer than 256 generated things");
+    Id::new(Time::from_unix_millis(time), [byte; 10])
+}
+
+#[derive(Clone, Debug)]
+struct GeneratedBlock {
+    kind: usize,
+    depth: u8,
+    characters: Vec<(usize, usize)>,
+}
+
+fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
+    (
+        0..KINDS.len(),
+        0..4_u8,
+        prop::collection::vec((0..CHARACTERS.len(), 0..FORMATS.len()), 0..6),
+    )
+        .prop_map(|(kind, depth, characters)| GeneratedBlock {
+            kind,
+            depth,
+            characters,
+        })
+}
+
+fn built_block(generated: &GeneratedBlock, number: usize, deepest: u8) -> Block {
+    let kind = KINDS[generated.kind];
+    let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. });
+    let depth = if is_list_item {
+        generated.depth.min(deepest)
+    } else {
+        generated.depth
+    };
+    let mut text = String::new();
+    let mut runs: Vec<(usize, usize, Formats)> = Vec::new();
+    for &(character, formats) in &generated.characters {
+        let start = text.len();
+        text.push_str(CHARACTERS[character]);
+        match runs.last_mut() {
+            Some(run) if run.2 == FORMATS[formats] => run.1 = text.len(),
+            _ => runs.push((start, text.len(), FORMATS[formats])),
+        }
+    }
+    let spans = runs
+        .into_iter()
+        .filter(|run| !run.2.is_none())
+        .map(|(start, end, formats)| Span {
+            start: TextOffset::new(&text, start).expect("a character boundary"),
+            end: TextOffset::new(&text, end).expect("a character boundary"),
+            formats,
+        })
+        .collect();
+    let key_byte = u8::try_from(0x10 * (number % 15 + 1)).expect("a byte");
+    Block::new(BlockParts {
+        id: BlockId::new(id(1_700_000_000_000, number)),
+        order_key: OrderKey::from_bytes(vec![key_byte]).expect("an order key"),
+        kind,
+        indent: Indent::new(depth).expect("an indent"),
+        text,
+        spans,
+    })
+    .expect("a generated block in canonical form")
+}
+
+fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
+    let mut blocks = Vec::new();
+    for (note_number, note_blocks) in notes.iter().enumerate() {
+        let note = NoteId::new(id(1_600_000_000_000, note_number));
+        let mut deepest = 0;
+        for generated in note_blocks {
+            let block = built_block(generated, blocks.len(), deepest);
+            deepest = block.indent().get() + 1;
+            blocks.push(NoteBlock { note, block });
+        }
+    }
+    blocks
+}
+
+#[derive(Clone, Debug)]
+struct GeneratedEdit {
+    which: usize,
+    block: usize,
+    start: usize,
+    length: usize,
+    text: Vec<usize>,
+    formats: usize,
+    kind: usize,
+}
+
+fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
+    (
+        0..4_usize,
+        0..20_usize,
+        0..30_usize,
+        0..30_usize,
+        prop::collection::vec(0..=CHARACTERS.len(), 0..4),
+        0..FORMATS.len(),
+        0..KINDS.len(),
+    )
+        .prop_map(
+            |(which, block, start, length, text, formats, kind)| GeneratedEdit {
+                which,
+                block,
+                start,
+                length,
+                text,
+                formats,
+                kind,
+            },
+        )
+}
+
+fn boundary_at_or_before(text: &str, byte: usize) -> TextOffset {
+    let mut byte = byte.min(text.len());
+    while !text.is_char_boundary(byte) {
+        byte -= 1;
+    }
+    TextOffset::new(text, byte).expect("a character boundary")
+}
+
+fn edit_on(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+    let block = &blocks[generated.block % blocks.len()].block;
+    let text = block.text();
+    let start = boundary_at_or_before(text, generated.start % (text.len() + 1));
+    let end = boundary_at_or_before(text, start.get() + generated.length % 4);
+    let selection = Selection::caret(TextPosition {
+        block: block.id(),
+        offset: start,
+    });
+    let edit = match generated.which {
+        0 => Edit::ReplaceText {
+            block: block.id(),
+            start,
+            end,
+            text: generated
+                .text
+                .iter()
+                .map(|&character| CHARACTERS.get(character).copied().unwrap_or("\n"))
+                .collect(),
+            formats: FORMATS[generated.formats],
+        },
+        1 => Edit::SplitBlock {
+            at: selection.head,
+            new_block: BlockId::new(id(1_800_000_000_000, 0)),
+        },
+        2 => Edit::JoinBlock { block: block.id() },
+        _ => Edit::SetKind {
+            block: block.id(),
+            kind: KINDS[generated.kind],
+        },
+    };
+    (edit, selection)
+}
+
+fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
+    blocks.iter().enumerate().all(|(index, note_block)| {
+        let kind = note_block.block.kind();
+        let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. });
+        let deepest = index
+            .checked_sub(1)
+            .map(|before| &blocks[before])
+            .filter(|before| before.note == note_block.note)
+            .map_or(0, |before| before.block.indent().get() + 1);
+        !is_list_item || note_block.block.indent().get() <= deepest
+    })
+}
+
+proptest! {
+    #[test]
+    fn applying_the_inverse_of_any_planned_edit_restores_the_blocks_exactly(
+        notes in prop::collection::vec(prop::collection::vec(generated_block(), 1..5), 1..4),
+        generated in generated_edit(),
+    ) {
+        let blocks = notebook_blocks(&notes);
+        let (edit, selection) = edit_on(&blocks, &generated);
+        let run = LoadedRun { blocks: &blocks, reaches_start: true, reaches_end: true };
+        if let Ok(planned) = plan_edit(&edit, run, selection) {
+            let mut edited = blocks.clone();
+            apply_patch(&mut edited, &planned.patch);
+            prop_assert!(keeps_list_item_rule(&edited), "{edited:#?}");
+            let selected = planned.patch.selection.head.block;
+            prop_assert!(edited.iter().any(|note_block| note_block.block.id() == selected));
+            apply_patch(&mut edited, &planned.inverse);
+            prop_assert_eq!(&edited, &blocks);
+            prop_assert_eq!(planned.inverse.selection, selection);
+        }
+    }
+}
+
+#[test]
+fn a_block_put_by_a_split_goes_after_the_split_block_in_its_note() {
+    let notes = vec![
+        vec![GeneratedBlock {
+            kind: 0,
+            depth: 0,
+            characters: vec![(0, 0), (1, 0)],
+        }],
+        vec![GeneratedBlock {
+            kind: 0,
+            depth: 0,
+            characters: vec![(5, 0)],
+        }],
+    ];
+    let blocks = notebook_blocks(&notes);
+    let first = blocks[0].block.id();
+    let split = Edit::SplitBlock {
+        at: TextPosition {
+            block: first,
+            offset: TextOffset::new("ab", 1).expect("a character boundary"),
+        },
+        new_block: BlockId::new(id(1_800_000_000_000, 0)),
+    };
+    let run = LoadedRun {
+        blocks: &blocks,
+        reaches_start: true,
+        reaches_end: true,
+    };
+    let planned =
+        plan_edit(&split, run, Selection::caret(split_position(first))).expect("a split");
+
+    let mut edited = blocks.clone();
+    apply_patch(&mut edited, &planned.patch);
+
+    let texts: Vec<&str> = edited
+        .iter()
+        .map(|note_block| note_block.block.text())
+        .collect();
+    assert_eq!(texts, ["a", "b", "x"]);
+    assert_eq!(edited[1].note, blocks[0].note);
+}
+
+const fn split_position(block: BlockId) -> TextPosition {
+    TextPosition {
+        block,
+        offset: TextOffset::START,
+    }
+}

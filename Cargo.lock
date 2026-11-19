@@ -1066,8 +1066,10 @@ dependencies = [
 name = "notebook-library"
 version = "0.0.0"
 dependencies = [
+ "notebook-editing",
  "notebook-model",
  "notebook-store",
+ "proptest",
 ]
 
 [[package]]

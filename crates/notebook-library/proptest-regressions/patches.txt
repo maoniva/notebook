@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc b20701c4bf563406431291d5fd47781d7e4581c904b646a4484e126e372c2cf5 # shrinks to notes = [[GeneratedBlock { kind: 0, depth: 0, characters: [] }]], generated = GeneratedEdit { which: 1, block: 0, start: 0, length: 0, text: [], formats: 0, kind: 0 }
+cc 4894c0964faece419a967c42dfcd3ba4a8b563459deb764239d030e2ee9627cc # shrinks to notes = [[GeneratedBlock { kind: 0, depth: 0, characters: [] }], [GeneratedBlock { kind: 0, depth: 0, characters: [(0, 0)] }, GeneratedBlock { kind: 0, depth: 0, characters: [(0, 0)] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }]], generated = GeneratedEdit { which: 2, block: 12, start: 0, length: 0, text: [], formats: 0, kind: 0 }

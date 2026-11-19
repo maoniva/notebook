@@ -2,9 +2,10 @@ use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
-use notebook_model::NotebookId;
+use notebook_editing::{LoadedRun, Patch};
+use notebook_model::{Block, Kind, NoteBlock, NoteId, NotebookId};
 use notebook_store::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock,
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook,
     NoteSummary, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
 };
 
@@ -184,6 +185,41 @@ impl OpenLibrary {
         &self.loaded_blocks
     }
 
+    /// The loaded blocks as an edit is planned on them.
+    #[must_use]
+    pub fn loaded_run(&self) -> LoadedRun<'_> {
+        LoadedRun {
+            blocks: &self.loaded_blocks,
+            reaches_start: self.reaches_start,
+            reaches_end: self.reaches_end,
+        }
+    }
+
+    /// Applies a planned patch to the loaded blocks, and keeps the summaries of their notes in step with them: the
+    /// block count, the text bytes and the heading counts, and no saved note height, since the one saved is no
+    /// longer the note's.
+    pub fn apply(&mut self, patch: &Patch) {
+        let before: Vec<NoteBlock> = self
+            .loaded_blocks
+            .iter()
+            .filter(|note_block| {
+                let id = note_block.block.id();
+                patch.remove.contains(&id) || patch.put.iter().any(|put| put.block.id() == id)
+            })
+            .cloned()
+            .collect();
+        crate::apply_patch(&mut self.loaded_blocks, patch);
+        let Some(notebook) = self.notebook.as_mut() else {
+            return;
+        };
+        for old in &before {
+            change_summary(&mut notebook.notes, old.note, &old.block, Change::Taken);
+        }
+        for put in &patch.put {
+            change_summary(&mut notebook.notes, put.note, &put.block, Change::Added);
+        }
+    }
+
     /// Whether the first loaded block is the first of the notebook.
     #[must_use]
     pub const fn reaches_start(&self) -> bool {
@@ -286,6 +322,38 @@ impl OpenLibrary {
             }
         }
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Change {
+    Taken,
+    Added,
+}
+
+fn change_summary(notes: &mut [NoteSummary], note: NoteId, block: &Block, change: Change) {
+    let Some(summary) = notes.iter_mut().find(|summary| summary.id == note) else {
+        return;
+    };
+    let counted = |count: &mut u64, by: u64| {
+        *count = match change {
+            Change::Taken => count.saturating_sub(by),
+            Change::Added => count.saturating_add(by),
+        };
+    };
+    counted(&mut summary.block_count, 1);
+    counted(
+        &mut summary.text_bytes,
+        u64::try_from(block.text().len()).unwrap_or(u64::MAX),
+    );
+    counted(
+        &mut summary.large_heading_count,
+        u64::from(block.kind() == Kind::LargeHeading),
+    );
+    counted(
+        &mut summary.small_heading_count,
+        u64::from(block.kind() == Kind::SmallHeading),
+    );
+    summary.height = None;
 }
 
 fn whole(count: u32) -> usize {
