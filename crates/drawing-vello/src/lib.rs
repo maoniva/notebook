@@ -12,7 +12,7 @@ mod processor;
 #[cfg(feature = "metal")]
 pub use graphics_card::{
     GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, NotPresented,
-    RendererPreparation,
+    PreparationTimes, RendererPreparation,
 };
 pub use image::{Image, ImageSize};
 pub use processor::ProcessorRenderer;

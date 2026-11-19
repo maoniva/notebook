@@ -101,12 +101,20 @@ pub struct GraphicsCardRenderer {
     instance: wgpu::Instance,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    renderer: vello_gpu::Renderer,
-    resources: vello_gpu::Resources,
+    vello_gpu: Option<(vello_gpu::Renderer, vello_gpu::Resources)>,
     scene: vello_gpu::Scene,
     fonts: PreparedFonts,
     measured: Option<MeasuredRenderer>,
-    preparation_took: Duration,
+    preparation_times: PreparationTimes,
+}
+
+/// How long making the graphics card ready took, on its own thread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PreparationTimes {
+    /// Finding the graphics card and making a device of it.
+    pub device: Duration,
+    /// Making the renderer, which compiles its shaders, or finds them in the platform's cache.
+    pub shaders: Duration,
 }
 
 impl std::fmt::Debug for GraphicsCardRenderer {
@@ -137,26 +145,31 @@ impl GraphicsCardRenderer {
             ..wgpu::DeviceDescriptor::default()
         }))
         .map_err(unavailable)?;
-        let (renderer, resources) = vello_gpu::Renderer::new(
-            &device,
-            &queue,
-            &vello_gpu::RenderTargetConfig {
-                format: SURFACE_FORMAT,
-                width: FIRST_SIZE.width,
-                height: FIRST_SIZE.height,
-            },
-        );
+        let device_made = Instant::now();
         let measured = MeasuredRenderer::chosen(&device);
+        let vello_gpu = measured.is_none().then(|| {
+            vello_gpu::Renderer::new(
+                &device,
+                &queue,
+                &vello_gpu::RenderTargetConfig {
+                    format: SURFACE_FORMAT,
+                    width: FIRST_SIZE.width,
+                    height: FIRST_SIZE.height,
+                },
+            )
+        });
         Ok(Self {
             instance,
             device,
             queue,
-            renderer,
-            resources,
+            vello_gpu,
             scene: vello_gpu::Scene::new(FIRST_SIZE.width, FIRST_SIZE.height),
             fonts: PreparedFonts::default(),
             measured,
-            preparation_took: started.elapsed(),
+            preparation_times: PreparationTimes {
+                device: device_made - started,
+                shaders: device_made.elapsed(),
+            },
         })
     }
 
@@ -178,24 +191,40 @@ impl GraphicsCardRenderer {
 
     /// How long making the graphics card ready took, on its own thread.
     #[must_use]
-    pub const fn preparation_took(&self) -> Duration {
-        self.preparation_took
+    pub const fn preparation_times(&self) -> PreparationTimes {
+        self.preparation_times
     }
 
-    fn draw_scene(
+    fn draw_with_vello_gpu(
         &mut self,
         display_list: &DisplayList,
         scale: Scale,
-        size: FrameSize,
-    ) -> &vello_gpu::Scene {
+        frame: &mut measuring::MeasuredFrame<'_>,
+    ) -> Result<(), NotPresented> {
+        let (size, encoder, view) = (frame.size, &mut *frame.encoder, frame.view);
+        let Some((renderer, resources)) = self.vello_gpu.as_mut() else {
+            return Err(NotPresented::Refused("no vello_gpu renderer".to_owned()));
+        };
         self.scene.reset_and_resize(size.width, size.height);
         let mut canvas = GraphicsCardCanvas {
             scene: &mut self.scene,
-            resources: &mut self.resources,
+            resources,
         };
         let _skipped_glyph_count =
             draw_display_list(&mut canvas, &mut self.fonts, display_list, scale);
-        &self.scene
+        renderer
+            .render(
+                &self.scene,
+                resources,
+                encoder,
+                vello_gpu::RenderTarget {
+                    view,
+                    depth_view: None,
+                },
+                &vello_gpu::TextureBindings::new(),
+                vello_gpu::RenderOptions::default(),
+            )
+            .map_err(|error| NotPresented::Refused(error.to_string()))
     }
 }
 
@@ -216,30 +245,17 @@ impl FrameRenderer for GraphicsCardRenderer {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let mut frame = measuring::MeasuredFrame {
+            device: &self.device.clone(),
+            queue: &self.queue.clone(),
+            encoder: &mut encoder,
+            size: target.size(),
+            view: &view,
+        };
         if let Some(measured) = self.measured.as_mut() {
-            let mut frame = measuring::MeasuredFrame {
-                device: &self.device,
-                queue: &self.queue,
-                encoder: &mut encoder,
-                size: target.size(),
-                view: &view,
-            };
             measured.draw(&mut frame, display_list, scale)?;
         } else {
-            self.draw_scene(display_list, scale, target.size());
-            self.renderer
-                .render(
-                    &self.scene,
-                    &mut self.resources,
-                    &mut encoder,
-                    vello_gpu::RenderTarget {
-                        view: &view,
-                        depth_view: None,
-                    },
-                    &vello_gpu::TextureBindings::new(),
-                    vello_gpu::RenderOptions::default(),
-                )
-                .map_err(|error| NotPresented::Refused(error.to_string()))?;
+            self.draw_with_vello_gpu(display_list, scale, &mut frame)?;
         }
         target.keep_readable(&mut encoder, texture.texture());
         self.queue.submit([encoder.finish()]);

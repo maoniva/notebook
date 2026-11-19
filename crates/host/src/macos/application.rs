@@ -203,8 +203,9 @@ impl AppDelegate {
             frame_log.happening(
                 "graphics card ready",
                 &format!(
-                    "prepared_ms={:.3} renderer={}",
-                    renderer.preparation_took().as_secs_f64() * 1000.0,
+                    "device_ms={:.3} shaders_ms={:.3} renderer={}",
+                    renderer.preparation_times().device.as_secs_f64() * 1000.0,
+                    renderer.preparation_times().shaders.as_secs_f64() * 1000.0,
                     renderer.renderer_name()
                 ),
             );
