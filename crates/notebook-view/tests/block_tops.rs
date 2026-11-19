@@ -1,0 +1,113 @@
+use notebook_model::{BlockId, Id, NoteId, Time};
+use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NotebookView, PlacedBlock};
+
+pub const SPACING: NoteSpacing = NoteSpacing {
+    top_margin: 40,
+    bottom_margin: 40,
+    separator_height: 1,
+};
+
+pub fn note(number: u8) -> NoteId {
+    NoteId::new(Id::new(Time::from_unix_millis(0), [number; 10]))
+}
+
+pub fn block(number: u8) -> BlockId {
+    BlockId::new(Id::new(Time::from_unix_millis(1), [number; 10]))
+}
+
+pub const fn entry(id: NoteId, block_count: u64, estimated_height: u32) -> NoteEntry {
+    NoteEntry {
+        id,
+        block_count,
+        saved_height: None,
+        estimated_height,
+    }
+}
+
+pub const fn laid_out(note: NoteId, block: BlockId, height: u32) -> LaidOutBlock {
+    LaidOutBlock {
+        note,
+        block,
+        height,
+    }
+}
+
+pub fn tops(blocks: &[PlacedBlock]) -> Vec<u64> {
+    blocks.iter().map(|placed| placed.block_top).collect()
+}
+
+fn three_notes() -> NotebookView {
+    let mut view = NotebookView::new(
+        vec![
+            entry(note(1), 2, 999),
+            entry(note(2), 20, 500),
+            entry(note(3), 1, 26),
+        ],
+        SPACING,
+        300,
+    );
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 26),
+            laid_out(note(1), block(2), 52),
+            laid_out(note(2), block(3), 26),
+        ],
+        reaches_start: true,
+        reaches_end: false,
+    });
+    view
+}
+
+#[test]
+fn blocks_sit_below_their_note_views_top_margin_one_after_another() {
+    let view = three_notes();
+
+    assert_eq!(tops(&view.laid_out_blocks()), [96, 122, 341]);
+    assert_eq!(view.notebook_height(), 1182);
+}
+
+#[test]
+fn a_note_shorter_than_the_viewport_fills_it_with_more_space_below_than_above() {
+    let view = three_notes();
+
+    assert_eq!(view.note_separators(), [300, 881]);
+}
+
+#[test]
+fn a_saved_note_height_counts_in_place_of_the_estimate() {
+    let mut view = NotebookView::new(
+        vec![
+            NoteEntry {
+                saved_height: Some(700),
+                ..entry(note(1), 30, 999)
+            },
+            entry(note(2), 1, 26),
+        ],
+        SPACING,
+        300,
+    );
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![laid_out(note(2), block(1), 26)],
+        reaches_start: false,
+        reaches_end: true,
+    });
+
+    assert_eq!(tops(&view.laid_out_blocks()), [898]);
+    assert_eq!(view.note_separators(), [780]);
+}
+
+#[test]
+fn blocks_laid_out_at_the_end_of_a_note_sit_below_the_rest_of_its_estimate() {
+    let mut view = NotebookView::new(vec![entry(note(1), 10, 400)], SPACING, 300);
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 26),
+            laid_out(note(1), block(2), 26),
+        ],
+        reaches_start: false,
+        reaches_end: true,
+    });
+
+    assert_eq!(tops(&view.laid_out_blocks()), [388, 414]);
+    assert_eq!(view.notebook_height(), 480);
+}
