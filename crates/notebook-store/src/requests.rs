@@ -166,10 +166,19 @@ pub struct ViewportAnchorToSave {
     pub height_above_in_note: Option<u32>,
 }
 
+/// The text layout environment a save's heights were measured in, and when the save was made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MeasuredEnvironment {
+    /// The text layout environment.
+    pub environment: FingerprintedTextLayoutEnvironment,
+    /// When the save was made, which becomes the environment's last use.
+    pub used_at: Time,
+}
+
 /// Everything one save writes, in one transaction.
 ///
-/// Heights are measured in `environment`. They are rebuildable, so heights for an environment that the library
-/// file no longer holds, or with no environment, are not saved.
+/// Heights are measured in `environment`, which the save adds when the library file lacks it. With no environment
+/// no height is saved.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Save {
     /// Notebooks to write.
@@ -183,7 +192,7 @@ pub struct Save {
     /// Blocks to remove.
     pub blocks_to_remove: Vec<BlockId>,
     /// The text layout environment the heights were measured in.
-    pub environment: Option<FingerprintedTextLayoutEnvironment>,
+    pub environment: Option<MeasuredEnvironment>,
     /// Exact note heights.
     pub note_heights: Vec<NoteHeight>,
     /// The viewport anchor, when it moved.

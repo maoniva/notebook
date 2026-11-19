@@ -63,6 +63,7 @@ impl NotebookApp {
 
     pub(super) fn wake(&mut self, time: HostTime) -> EventOutcome {
         self.wakes.woken();
+        self.save_if_due(time);
         let momentum = self.scrolling.has_momentum();
         if momentum || self.wakes.caret_blink_is_due(time) {
             self.requests.push(HostRequest::Frame);

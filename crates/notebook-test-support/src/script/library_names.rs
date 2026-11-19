@@ -86,6 +86,13 @@ impl LibraryNames {
             .ok_or_else(|| format!("the library has no note {note}"))
     }
 
+    pub fn note(&self, note: usize) -> Result<NoteId, String> {
+        note.checked_sub(1)
+            .and_then(|index| self.notes.get(index))
+            .map(|(id, _)| *id)
+            .ok_or_else(|| format!("the library has no note {note}"))
+    }
+
     pub const fn notebook(&self) -> Option<NotebookId> {
         self.notebook
     }

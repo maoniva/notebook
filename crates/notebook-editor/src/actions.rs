@@ -1,7 +1,7 @@
 use host_contract::{
     KeyConventions, KeyEvent, KeyState, ModifierKey, NamedKey, TextCommand, TextDirection, TextUnit,
 };
-use notebook_model::Kind;
+use notebook_model::{Formats, Kind};
 
 use crate::key_chords::KeyChord;
 
@@ -27,6 +27,9 @@ pub enum Action {
     Undo,
     /// Makes the latest undo step undone again, with the selection after it.
     Redo,
+    /// Sets one format over the selection, or clears it there when every character of the selection already has
+    /// it. At a caret it changes the typing format instead, until the caret moves.
+    ToggleFormat(Formats),
     /// Gives every block the selection touches a kind.
     SetKind(Kind),
     /// Makes every block the selection touches a list item of a kind, or body when every one already has that kind.
@@ -131,6 +134,11 @@ const fn command(chord: KeyChord) -> KeyChord {
 }
 
 const A: KeyChord = KeyChord::letter('a');
+const B: KeyChord = KeyChord::letter('b');
+const H: KeyChord = KeyChord::letter('h');
+const I: KeyChord = KeyChord::letter('i');
+const U: KeyChord = KeyChord::letter('u');
+const X: KeyChord = KeyChord::letter('x');
 const L: KeyChord = KeyChord::letter('l');
 const ZERO: KeyChord = KeyChord::digit('0');
 const ONE: KeyChord = KeyChord::digit('1');
@@ -142,7 +150,7 @@ const Z: KeyChord = KeyChord::letter('z');
 
 use Action::{
     Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SetKind, SplitBlock, ToggleChecked,
-    ToggleListKind, Undo,
+    ToggleFormat, ToggleListKind, Undo,
 };
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
@@ -255,6 +263,36 @@ pub const ACTIONS: &[ActionRow] = &[
         &[shift(command(Z))],
     ),
     row(
+        ToggleFormat(Formats::BOLD),
+        "bold",
+        &[control(B)],
+        &[command(B)],
+    ),
+    row(
+        ToggleFormat(Formats::ITALIC),
+        "italic",
+        &[control(I)],
+        &[command(I)],
+    ),
+    row(
+        ToggleFormat(Formats::UNDERLINE),
+        "underline",
+        &[control(U)],
+        &[command(U)],
+    ),
+    row(
+        ToggleFormat(Formats::STRIKETHROUGH),
+        "strikethrough",
+        &[shift(control(X))],
+        &[shift(command(X))],
+    ),
+    row(
+        ToggleFormat(Formats::HIGHLIGHT),
+        "highlight",
+        &[shift(control(H))],
+        &[shift(command(H))],
+    ),
+    row(
         SetKind(Kind::LargeHeading),
         "large heading",
         &[shift(control(ONE))],
@@ -322,7 +360,8 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
 ///
 /// A line break splits the block. A move or a deletion by a character or a word, and a move by a line, name theirs,
 /// where a line backward is up and forward is down. A move to either end of the document names the move to that end
-/// of the notebook, selecting all names Select All, and undo and redo name Undo and Redo.
+/// of the notebook, selecting all names Select All, undo and redo name Undo and Redo, and bold, italic and underline
+/// name their format actions.
 #[must_use]
 pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
     match command {
@@ -330,6 +369,9 @@ pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
         TextCommand::SelectAll => Some(SelectAll),
         TextCommand::Undo => Some(Undo),
         TextCommand::Redo => Some(Redo),
+        TextCommand::ToggleBold => Some(ToggleFormat(Formats::BOLD)),
+        TextCommand::ToggleItalic => Some(ToggleFormat(Formats::ITALIC)),
+        TextCommand::ToggleUnderline => Some(ToggleFormat(Formats::UNDERLINE)),
         TextCommand::Delete { direction, unit } => match (unit, direction) {
             (TextUnit::Character, TextDirection::Backward) => Some(Delete(Left)),
             (TextUnit::Character, TextDirection::Forward) => Some(Delete(Right)),

@@ -1,0 +1,24 @@
+# When the person asks to close the window, the app saves and asks the host to close only once storage has answered
+# the save. Storage here takes 200 ms of the wall clock over each save, so an app that asked to close before the
+# answer came would be seen asking with no save answered. With nothing to save the app closes at once.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+storage takes 200 ms over each save
+type " and bread"
+expect window stays open
+close window
+expect saves saved
+expect window closes
+
+launch again
+refresh
+expect note 1 blocks body "Milk and bread"
+close window
+expect saves none
+expect window closes

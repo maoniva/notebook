@@ -1,4 +1,5 @@
 use notebook_editing::{NotePlace, Patch, PlannedEdit, StepJoining, UndoStep};
+use notebook_model::Time;
 use notebook_store::NotePart;
 
 use crate::OpenLibrary;
@@ -10,10 +11,10 @@ enum Way {
 }
 
 impl OpenLibrary {
-    /// Applies a planned edit's patch, as [`OpenLibrary::apply`] does, and records the edit as an undo step, joined to
-    /// the open one as `joining` allows.
-    pub fn apply_edit(&mut self, planned: PlannedEdit, joining: StepJoining) {
-        self.apply(&planned.patch);
+    /// Applies a planned edit's patch made at `time`, as [`OpenLibrary::apply`] does, and records the edit as an undo
+    /// step, joined to the open one as `joining` allows.
+    pub fn apply_edit(&mut self, planned: PlannedEdit, joining: StepJoining, time: Time) {
+        self.apply(&planned.patch, time);
         self.undo_steps.record(planned, joining);
     }
 
@@ -47,18 +48,20 @@ impl OpenLibrary {
         self.read_for(Way::Redo)
     }
 
-    /// Applies [`OpenLibrary::patch_to_undo`], and keeps the step for Redo. Does nothing when that is `None`.
-    pub fn undo(&mut self) {
+    /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
+    /// nothing when that is `None`.
+    pub fn undo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_undo() {
-            self.apply(&patch);
+            self.apply(&patch, time);
             self.undo_steps.undone();
         }
     }
 
-    /// Applies [`OpenLibrary::patch_to_redo`], and keeps the step for Undo. Does nothing when that is `None`.
-    pub fn redo(&mut self) {
+    /// Applies [`OpenLibrary::patch_to_redo`] at `time`, as an edit made then, and keeps the step for Undo. Does
+    /// nothing when that is `None`.
+    pub fn redo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_redo() {
-            self.apply(&patch);
+            self.apply(&patch, time);
             self.undo_steps.redone();
         }
     }

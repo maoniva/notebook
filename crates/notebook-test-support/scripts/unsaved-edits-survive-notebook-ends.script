@@ -1,0 +1,104 @@
+# An unsaved edit is not lost when going to the start or the end of the notebook, or Select All, reads its note from
+# storage in place of the loaded blocks, even while storage refuses saves: the unsaved versions of the blocks are put
+# over those read. Once storage takes a save, the app launched again shows every edit.
+
+note
+  body "Note 1 line 1."
+  body "Note 1 line 2."
+  body "Note 1 line 3."
+  body "Note 1 line 4."
+  body "Note 1 line 5."
+  body "Note 1 line 6."
+  body "Note 1 line 7."
+  body "Note 1 line 8."
+  body "Note 1 line 9."
+  body "Note 1 line 10."
+  body "Note 1 line 11."
+  body "Note 1 line 12."
+  body "Note 1 line 13."
+  body "Note 1 line 14."
+  body "Note 1 line 15."
+  body "Note 1 line 16."
+  body "Note 1 line 17."
+  body "Note 1 line 18."
+  body "Note 1 line 19."
+  body "Note 1 line 20."
+  body "Note 1 line 21."
+  body "Note 1 line 22."
+  body "Note 1 line 23."
+  body "Note 1 line 24."
+  body "Note 1 line 25."
+  body "Note 1 line 26."
+  body "Note 1 line 27."
+  body "Note 1 line 28."
+  body "Note 1 line 29."
+  body "Note 1 line 30."
+note
+  body "Note 2 line 1."
+  body "Note 2 line 2."
+  body "Note 2 line 3."
+  body "Note 2 line 4."
+  body "Note 2 line 5."
+  body "Note 2 line 6."
+  body "Note 2 line 7."
+  body "Note 2 line 8."
+  body "Note 2 line 9."
+  body "Note 2 line 10."
+  body "Note 2 line 11."
+  body "Note 2 line 12."
+  body "Note 2 line 13."
+  body "Note 2 line 14."
+  body "Note 2 line 15."
+  body "Note 2 line 16."
+  body "Note 2 line 17."
+  body "Note 2 line 18."
+  body "Note 2 line 19."
+  body "Note 2 line 20."
+  body "Note 2 line 21."
+  body "Note 2 line 22."
+  body "Note 2 line 23."
+  body "Note 2 line 24."
+  body "Note 2 line 25."
+  body "Note 2 line 26."
+  body "Note 2 line 27."
+  body "Note 2 line 28."
+  body "Note 2 line 29."
+  body "Note 2 line 30."
+host linux desktop
+app area 800 by 200
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 30 offset 15
+storage refuses saves
+type " Edited."
+press keys for move to notebook start
+expect saves refused
+refresh
+expect caret at note 1 block 1 offset 0
+type "Oh. "
+press keys for move to notebook end
+refresh
+expect caret at note 2 block 30 offset 23
+press keys for select all
+expect selection from note 2 block 1 offset 0 to note 2 block 30 offset 23
+expect note 2 blocks body "Note 2 line 1.", body "Note 2 line 2.", body "Note 2 line 3.", body "Note 2 line 4.", body "Note 2 line 5.", body "Note 2 line 6.", body "Note 2 line 7.", body "Note 2 line 8.", body "Note 2 line 9.", body "Note 2 line 10.", body "Note 2 line 11.", body "Note 2 line 12.", body "Note 2 line 13.", body "Note 2 line 14.", body "Note 2 line 15.", body "Note 2 line 16.", body "Note 2 line 17.", body "Note 2 line 18.", body "Note 2 line 19.", body "Note 2 line 20.", body "Note 2 line 21.", body "Note 2 line 22.", body "Note 2 line 23.", body "Note 2 line 24.", body "Note 2 line 25.", body "Note 2 line 26.", body "Note 2 line 27.", body "Note 2 line 28.", body "Note 2 line 29.", body "Note 2 line 30. Edited."
+press keys for move to notebook start
+refresh
+expect caret at note 1 block 1 offset 0
+press keys for select all
+expect selection from note 1 block 1 offset 0 to note 1 block 30 offset 15
+expect note 1 blocks body "Oh. Note 1 line 1.", body "Note 1 line 2.", body "Note 1 line 3.", body "Note 1 line 4.", body "Note 1 line 5.", body "Note 1 line 6.", body "Note 1 line 7.", body "Note 1 line 8.", body "Note 1 line 9.", body "Note 1 line 10.", body "Note 1 line 11.", body "Note 1 line 12.", body "Note 1 line 13.", body "Note 1 line 14.", body "Note 1 line 15.", body "Note 1 line 16.", body "Note 1 line 17.", body "Note 1 line 18.", body "Note 1 line 19.", body "Note 1 line 20.", body "Note 1 line 21.", body "Note 1 line 22.", body "Note 1 line 23.", body "Note 1 line 24.", body "Note 1 line 25.", body "Note 1 line 26.", body "Note 1 line 27.", body "Note 1 line 28.", body "Note 1 line 29.", body "Note 1 line 30."
+
+storage accepts saves
+wait 5000 ms
+expect saves refused, refused, refused, refused, saved
+launch again
+press keys for move to notebook start
+press keys for select all
+expect note 1 blocks body "Oh. Note 1 line 1.", body "Note 1 line 2.", body "Note 1 line 3.", body "Note 1 line 4.", body "Note 1 line 5.", body "Note 1 line 6.", body "Note 1 line 7.", body "Note 1 line 8.", body "Note 1 line 9.", body "Note 1 line 10.", body "Note 1 line 11.", body "Note 1 line 12.", body "Note 1 line 13.", body "Note 1 line 14.", body "Note 1 line 15.", body "Note 1 line 16.", body "Note 1 line 17.", body "Note 1 line 18.", body "Note 1 line 19.", body "Note 1 line 20.", body "Note 1 line 21.", body "Note 1 line 22.", body "Note 1 line 23.", body "Note 1 line 24.", body "Note 1 line 25.", body "Note 1 line 26.", body "Note 1 line 27.", body "Note 1 line 28.", body "Note 1 line 29.", body "Note 1 line 30."
+press keys for move to notebook end
+press keys for select all
+expect note 2 blocks body "Note 2 line 1.", body "Note 2 line 2.", body "Note 2 line 3.", body "Note 2 line 4.", body "Note 2 line 5.", body "Note 2 line 6.", body "Note 2 line 7.", body "Note 2 line 8.", body "Note 2 line 9.", body "Note 2 line 10.", body "Note 2 line 11.", body "Note 2 line 12.", body "Note 2 line 13.", body "Note 2 line 14.", body "Note 2 line 15.", body "Note 2 line 16.", body "Note 2 line 17.", body "Note 2 line 18.", body "Note 2 line 19.", body "Note 2 line 20.", body "Note 2 line 21.", body "Note 2 line 22.", body "Note 2 line 23.", body "Note 2 line 24.", body "Note 2 line 25.", body "Note 2 line 26.", body "Note 2 line 27.", body "Note 2 line 28.", body "Note 2 line 29.", body "Note 2 line 30. Edited."
+refresh
+expect frame

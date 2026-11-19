@@ -5,7 +5,7 @@ use host_contract::{
 use notebook_editor::{
     ACTIONS, Action, CaretMovement, NotebookEnd, action_for_key, action_for_text_command,
 };
-use notebook_model::Kind;
+use notebook_model::{Formats, Kind};
 
 fn keys_written(conventions: KeyConventions) -> Vec<(&'static str, Vec<String>)> {
     ACTIONS
@@ -59,6 +59,11 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("delete word forward", &["Control+Delete"]),
             ("undo", &["Control+Z"]),
             ("redo", &["Shift+Control+Z", "Control+Y"]),
+            ("bold", &["Control+B"]),
+            ("italic", &["Control+I"]),
+            ("underline", &["Control+U"]),
+            ("strikethrough", &["Shift+Control+X"]),
+            ("highlight", &["Shift+Control+H"]),
             ("large heading", &["Shift+Control+1"]),
             ("small heading", &["Shift+Control+2"]),
             ("body", &["Shift+Control+0"]),
@@ -113,6 +118,11 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
             ("delete word forward", &["Alt+Delete"]),
             ("undo", &["Command+Z"]),
             ("redo", &["Shift+Command+Z"]),
+            ("bold", &["Command+B"]),
+            ("italic", &["Command+I"]),
+            ("underline", &["Command+U"]),
+            ("strikethrough", &["Shift+Command+X"]),
+            ("highlight", &["Shift+Command+H"]),
             ("large heading", &["Shift+Command+1"]),
             ("small heading", &["Shift+Command+2"]),
             ("body", &["Shift+Command+0"]),
@@ -347,5 +357,33 @@ fn undo_and_redo_from_the_platform_name_undo_and_redo() {
             action_for_text_command(TextCommand::Redo),
         ],
         [Some(Action::Undo), Some(Action::Redo)]
+    );
+}
+
+#[test]
+fn bold_italic_and_underline_from_the_platform_name_the_format_actions() {
+    assert_eq!(
+        [
+            action_for_text_command(TextCommand::ToggleBold),
+            action_for_text_command(TextCommand::ToggleItalic),
+            action_for_text_command(TextCommand::ToggleUnderline),
+        ],
+        [
+            Some(Action::ToggleFormat(Formats::BOLD)),
+            Some(Action::ToggleFormat(Formats::ITALIC)),
+            Some(Action::ToggleFormat(Formats::UNDERLINE)),
+        ]
+    );
+}
+
+#[test]
+fn a_shifted_letter_names_its_format_action_as_the_platform_reports_it_in_capitals() {
+    let letter = KeyEvent {
+        key: Key::Character("X".to_owned()),
+        ..pressed(NamedKey::Enter, &[ModifierKey::Shift, ModifierKey::Control])
+    };
+    assert_eq!(
+        action_for_key(&letter, KeyConventions::ControlKey),
+        Some(Action::ToggleFormat(Formats::STRIKETHROUGH))
     );
 }

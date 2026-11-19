@@ -1,8 +1,8 @@
 use notebook_model::{Block, BlockId, Kind, OrderKey, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, NoteBlock, NoteHeight, Save, StorageAnswer, StorageRequest, StoreError,
-    ViewportAnchorToSave,
+    LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save, StorageAnswer,
+    StorageRequest, StoreError, ViewportAnchorToSave,
 };
 
 use crate::support::{
@@ -293,7 +293,10 @@ fn note_heights(notebook: &LaunchedNotebook) -> Vec<Option<u32>> {
 
 fn measured_save() -> Save {
     let mut written = notebook_save(2, 2);
-    written.environment = Some(ENVIRONMENT);
+    written.environment = Some(MeasuredEnvironment {
+        environment: ENVIRONMENT,
+        used_at: Time::from_unix_millis(CREATED + 6000),
+    });
     written.note_heights = vec![
         NoteHeight {
             note: note_id(0),
@@ -372,15 +375,44 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
 }
 
 #[test]
-fn heights_without_a_known_environment_are_not_saved() {
+fn a_save_adds_its_environment_when_the_library_file_lacks_it() {
     let mut asker = Asker::open(&new_library_path());
     save(&mut asker, measured_save());
     let notebook = launch(&mut asker, 0, 1);
-    assert_eq!(note_heights(&notebook), [None, None]);
+    assert_eq!(note_heights(&notebook), [Some(44), Some(66)]);
     assert_eq!(
         notebook.anchor.map(|anchor| anchor.height_above_in_note),
-        Some(None)
+        Some(Some(22))
     );
+}
+
+#[test]
+fn a_save_that_adds_a_fifth_environment_drops_the_one_used_longest_ago() {
+    let mut asker = Asker::open(&new_library_path());
+    save(&mut asker, notebook_save(0, 0));
+    launch_in(&mut asker, ENVIRONMENT, CREATED);
+    save(&mut asker, measured_save());
+    let width = |text_width| FingerprintedTextLayoutEnvironment {
+        text_width,
+        ..ENVIRONMENT
+    };
+    for text_width in 1..=3 {
+        launch_in(
+            &mut asker,
+            width(text_width),
+            CREATED + 7000 + i64::from(text_width),
+        );
+    }
+    let mut elsewhere = measured_save();
+    elsewhere.environment = Some(MeasuredEnvironment {
+        environment: width(4),
+        used_at: Time::from_unix_millis(CREATED + 8000),
+    });
+    save(&mut asker, elsewhere);
+    let dropped = launch_in(&mut asker, ENVIRONMENT, CREATED + 9000);
+    assert_eq!(note_heights(&dropped), [None, None]);
+    let kept = launch_in(&mut asker, width(4), CREATED + 9001);
+    assert_eq!(note_heights(&kept), [Some(44), Some(66)]);
 }
 
 #[test]

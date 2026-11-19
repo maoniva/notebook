@@ -62,6 +62,18 @@ pub enum Edit {
         /// The block joined to the one before.
         block: BlockId,
     },
+    /// Sets a format over the text from `start` to `end`, which may lie in different blocks and notes, when `on`, and
+    /// clears it there otherwise, keeping every other format. The selection stays as it was.
+    SetFormat {
+        /// One end of the range.
+        start: TextPosition,
+        /// The other end, before or after `start` in notebook order.
+        end: TextPosition,
+        /// The one format set or cleared.
+        format: Formats,
+        /// Whether the format is set, rather than cleared.
+        on: bool,
+    },
     /// Gives every block from `first` to `last`, in notebook order and across notes, another kind, keeping its text,
     /// formats and indent. A checkbox list item given the kind checkbox keeps whether it is checked. A block that
     /// becomes a list item deeper than the block before it allows is lowered, with the list items after it that would

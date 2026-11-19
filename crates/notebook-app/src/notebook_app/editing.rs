@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use host_contract::{HostRequest, InputChanges, TextInputRequest};
 use notebook_editing::{Edit, Patch, StepJoining, plan_edit};
-use notebook_editor::{CaretMovement, TypedPiece, deletion, typing_formats};
+use notebook_editor::{CaretMovement, TypedPiece, deletion};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
 
@@ -81,7 +81,9 @@ impl NotebookApp {
             return false;
         };
         let patch = planned.patch.clone();
-        self.apply_patch(&patch, |library| library.apply_edit(planned, joining));
+        self.apply_patch(&patch, |library, time| {
+            library.apply_edit(planned, joining, time);
+        });
         true
     }
 
@@ -104,7 +106,7 @@ impl NotebookApp {
         let Some(block) = self.loaded_block(start.block) else {
             return false;
         };
-        let formats = typing_formats(block, start.offset);
+        let formats = self.typing_format(selection, block, start.offset);
         let edit = if start.block == end.block {
             Edit::ReplaceText {
                 block: start.block,
@@ -121,7 +123,9 @@ impl NotebookApp {
                 formats,
             }
         };
-        self.apply_edit(&edit)
+        let applied = self.apply_edit(&edit);
+        self.keep_typing_format_at(selection);
+        applied
     }
 
     fn split_at_caret(&mut self) -> bool {
@@ -145,7 +149,11 @@ impl NotebookApp {
         self.new_ids.block_id(time)
     }
 
-    pub(super) fn apply_patch(&mut self, patch: &Patch, apply: impl FnOnce(&mut OpenLibrary)) {
+    pub(super) fn apply_patch(
+        &mut self,
+        patch: &Patch,
+        apply: impl FnOnce(&mut OpenLibrary, Time),
+    ) {
         let mut height_changes: HashMap<NoteId, i64> = HashMap::new();
         let mut changed_blocks = patch.remove.clone();
         changed_blocks.extend(patch.put.iter().map(|put| put.block.id()));
@@ -159,7 +167,9 @@ impl NotebookApp {
                 *height_changes.entry(note_block.note).or_default() -= i64::from(layout.height());
             }
         }
-        apply(&mut self.library);
+        let edit_time = self.wall_time(self.last_event_time);
+        apply(&mut self.library, edit_time);
+        self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
             lay_out_loaded_blocks(
                 &mut self.fonts,

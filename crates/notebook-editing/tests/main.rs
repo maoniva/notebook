@@ -1,6 +1,7 @@
 //! Tests of `notebook-editing` through its public interface.
 
 mod across;
+mod formatting;
 mod kinds;
 mod planning;
 mod support;
