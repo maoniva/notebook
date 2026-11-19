@@ -1,13 +1,13 @@
 use std::time::Duration;
 
 use geometry::{Insets, Point, Scale, Size, Vector};
-use host::desktop::{SurfaceSize, WheelDelta, WindowHost};
+use host::desktop::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use host_contract::{
-    AppArea, Appearance, EventOutcome, HostAbilities, HostEventKind, HostRequest, HostState, HostTime, Key,
-    KeyEvent, KeyState, NamedKey,
-    KeyConventions, Lifecycle, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent,
-    ScrollPhase, Scrolling, ServiceFailure, ServiceRequest, ServiceResult,
+    AppArea, Appearance, EventOutcome, HostAbilities, HostEventKind, HostRequest, HostState,
+    HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey, Modifiers, NamedKey,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape, Preferences,
+    RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceFailure, ServiceRequest,
+    ServiceResult,
 };
 
 use crate::recording_app::RecordingApp;
@@ -418,7 +418,14 @@ fn a_key_reaches_the_app_with_the_modifier_keys_held_and_its_text() {
     let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
     host.set_modifiers(Modifiers::NONE.with(ModifierKey::Shift));
 
-    host.press_key(Key::Character("A".to_owned()), Some("A".to_owned()), false, AT_START);
+    host.press_key(
+        KeyPress {
+            key: Key::Character("A".to_owned()),
+            text: Some("A".to_owned()),
+            repeat: false,
+        },
+        AT_START,
+    );
 
     assert_eq!(
         last_event(&host),
@@ -438,11 +445,18 @@ fn a_release_follows_its_press_and_a_release_with_no_press_is_dropped() {
     let arrow = Key::Named(NamedKey::ArrowLeft);
 
     let dropped = host.release_key(arrow.clone(), AT_START);
-    host.press_key(arrow.clone(), None, false, AT_START);
+    host.press_key(
+        KeyPress {
+            key: arrow.clone(),
+            text: None,
+            repeat: false,
+        },
+        AT_START,
+    );
     host.release_key(arrow.clone(), AT_START);
 
     let released = KeyEvent {
-        key: arrow.clone(),
+        key: arrow,
         state: KeyState::Released,
         repeat: false,
         modifiers: Modifiers::NONE,

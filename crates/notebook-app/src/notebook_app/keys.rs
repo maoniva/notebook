@@ -14,7 +14,9 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         action_for_key(key, state.abilities.key_conventions)
-            .map_or(EventOutcome::Ignored, |action| self.run_action(action, time))
+            .map_or(EventOutcome::Ignored, |action| {
+                self.run_action(action, time)
+            })
     }
 
     pub(super) fn handle_text_command(
@@ -22,8 +24,9 @@ impl NotebookApp {
         command: TextCommand,
         time: HostTime,
     ) -> EventOutcome {
-        action_for_text_command(command)
-            .map_or(EventOutcome::Ignored, |action| self.run_action(action, time))
+        action_for_text_command(command).map_or(EventOutcome::Ignored, |action| {
+            self.run_action(action, time)
+        })
     }
 
     fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {

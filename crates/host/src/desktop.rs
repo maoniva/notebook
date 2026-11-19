@@ -13,7 +13,7 @@ use host_contract::HostAbilities;
 pub use driven_window::{DrivenWindow, DrivenWindowOptions};
 pub use event_loop::run;
 pub use linux::data_folder;
-pub use window_host::{SurfaceSize, WheelDelta, WindowHost};
+pub use window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 
 /// The host abilities the Linux host reports.
 pub const HOST_ABILITIES: HostAbilities = linux::ABILITIES;

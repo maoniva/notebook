@@ -17,17 +17,18 @@ use host_test::TestHost;
 use notebook_app::NotebookApp;
 
 use crate::script::run::ScriptRun;
-use crate::script::scene::{HostKind, Scene, SceneLines, is_scene_line};
+use crate::script::scene::{SceneLines, is_scene_line};
 use crate::script::steps::{Step, read_step};
 use crate::script::words::split_into_words;
 
 pub use crate::script::script_host::ScriptHost;
 
-/// Opens the host a script runs against, given the app, the state one of the script's hosts reports and that host in
-/// the script's words, such as `linux desktop`. It gives `None` when the script is not run under that host here, and
-/// says why when it cannot open the host.
-pub type OpenScriptHost<'a> = dyn FnMut(NotebookApp, HostState, &str) -> Result<Option<Box<dyn ScriptHost>>, String>
-    + 'a;
+/// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
+///
+/// It is given the app, the state one of the script's hosts reports and that host in the script's words, such as
+/// `linux desktop`, and says why when it cannot open the host.
+pub type OpenScriptHost<'a> =
+    dyn FnMut(NotebookApp, HostState, &str) -> Result<Option<Box<dyn ScriptHost>>, String> + 'a;
 
 /// A script that did not pass: its file, the line that failed, and what differed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,7 +90,9 @@ pub fn run_script_file_on(
 ///
 /// Returns the failure of the first line that is not met.
 pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
-    run_script_on(path, text, &mut |app, state, _| Ok(Some(test_host(app, state))))
+    run_script_on(path, text, &mut |app, state, _| {
+        Ok(Some(test_host(app, state)))
+    })
 }
 
 /// Runs the script `text` on the host `open_host` opens, as if it were the file at `path`, as [`run_script`] does
@@ -190,32 +193,27 @@ fn take_steps(
     let scene = scene_lines.complete(line)?;
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
-        take_steps_under(&scene, *host, line, &steps, stored_images, open_host).map_err(
-            |failure| Failure {
-                line: failure.line,
-                message: if several_hosts {
-                    format!("on {}: {}", host.words(), failure.message)
-                } else {
-                    failure.message
-                },
+        let Some(run) = ScriptRun::start(&scene, *host, stored_images, open_host)? else {
+            continue;
+        };
+        take_every_step(run, line, &steps).map_err(|failure| Failure {
+            line: failure.line,
+            message: if several_hosts {
+                format!("on {}: {}", host.words(), failure.message)
+            } else {
+                failure.message
             },
-        )?;
+        })?;
     }
     Ok(())
 }
 
-fn take_steps_under(
-    scene: &Scene,
-    host: HostKind,
-    scene_line: usize,
+fn take_every_step(
+    mut run: ScriptRun,
+    first_line: usize,
     steps: &[(usize, StepOrStart)],
-    stored_images: &Path,
-    open_host: &mut OpenScriptHost<'_>,
 ) -> Result<(), Failure> {
-    let Some(mut run) = ScriptRun::start(scene, host, scene_line, stored_images, open_host)? else {
-        return Ok(());
-    };
-    let mut last_line = scene_line;
+    let mut last_line = first_line;
     for (line, step) in steps {
         let (line, StepOrStart::Step(step, text)) = (*line, step) else {
             unreachable!("only the first entry starts the run");

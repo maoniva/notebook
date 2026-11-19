@@ -4,9 +4,9 @@ use drawing_cpu::{Image, ImageSize, Renderer};
 use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, KeyState, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, PointerShape, RequestId, ScrollDelta, ScrollEvent, ScrollPhase,
-    ServiceFailure, ServiceResult,
+    HostRequest, HostState, HostTime, Key, KeyEvent, KeyState, Lifecycle, Modifiers, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape, RequestId, ScrollDelta,
+    ScrollEvent, ScrollPhase, ServiceFailure, ServiceResult,
 };
 
 use super::linux;
@@ -44,6 +44,17 @@ pub enum WheelDelta {
         /// Device pixels down.
         y: f64,
     },
+}
+
+/// A key going down, as the platform reports it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyPress {
+    /// Which key, as the keyboard layout names it.
+    pub key: Key,
+    /// What the key types, if it types.
+    pub text: Option<String>,
+    /// Whether this press is the platform's own key repeat.
+    pub repeat: bool,
 }
 
 /// The host contract's rules for one window on the desktop, without the window.
@@ -250,21 +261,15 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::Pointer(pointer))
     }
 
-    /// Passes the app a key going down, with the modifier keys held and the text it types, if it types.
-    pub fn press_key(
-        &mut self,
-        key: Key,
-        text: Option<String>,
-        repeat: bool,
-        now: HostTime,
-    ) -> EventOutcome {
-        self.pressed_keys.insert(key.clone());
+    /// Passes the app a key going down, with the modifier keys held.
+    pub fn press_key(&mut self, press: KeyPress, now: HostTime) -> EventOutcome {
+        self.pressed_keys.insert(press.key.clone());
         let key = KeyEvent {
-            key,
+            key: press.key,
             state: KeyState::Pressed,
-            repeat,
+            repeat: press.repeat,
             modifiers: self.modifiers,
-            text,
+            text: press.text,
         };
         self.deliver(now, HostEventKind::Key(key))
     }

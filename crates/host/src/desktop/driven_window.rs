@@ -16,7 +16,7 @@ use winit::window::{Window, WindowAttributes, WindowId};
 
 use super::event_loop::{appearance, cursor_icon, surface_size};
 use super::presenting::Presenter;
-use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
+use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
 
@@ -260,7 +260,12 @@ impl<A: App> DrivenWindow<A> {
 
     /// Presses `key`, which types `text` if it types, as the platform reports it, and gives what the app answered.
     pub fn press_key(&mut self, key: Key, text: Option<String>) -> EventOutcome {
-        let outcome = self.parts.host.press_key(key, text, false, self.parts.time);
+        let press = KeyPress {
+            key,
+            text,
+            repeat: false,
+        };
+        let outcome = self.parts.host.press_key(press, self.parts.time);
         self.end_turn();
         outcome
     }

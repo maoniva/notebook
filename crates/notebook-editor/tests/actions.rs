@@ -69,8 +69,14 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
             ("extend selection word right", &["Shift+Alt+ArrowRight"]),
             ("extend selection up", &["Shift+ArrowUp"]),
             ("extend selection down", &["Shift+ArrowDown"]),
-            ("extend selection to line start", &["Shift+Command+ArrowLeft"]),
-            ("extend selection to line end", &["Shift+Command+ArrowRight"]),
+            (
+                "extend selection to line start",
+                &["Shift+Command+ArrowLeft"]
+            ),
+            (
+                "extend selection to line end",
+                &["Shift+Command+ArrowRight"]
+            ),
         ])
     );
 }
@@ -117,7 +123,10 @@ fn the_other_conventions_modifier_cancels_the_chord() {
             action_for_key(&pressed(ArrowLeft, &[Command]), KeyConventions::ControlKey),
             action_for_key(&pressed(ArrowLeft, &[Control]), KeyConventions::CommandKey),
             action_for_key(&pressed(ArrowLeft, &[Alt]), KeyConventions::ControlKey),
-            action_for_key(&pressed(ArrowLeft, &[Control, Command]), KeyConventions::ControlKey),
+            action_for_key(
+                &pressed(ArrowLeft, &[Control, Command]),
+                KeyConventions::ControlKey
+            ),
         ],
         [None, None, None, None]
     );
@@ -146,12 +155,12 @@ fn a_released_key_names_no_action() {
 
 #[test]
 fn a_move_from_the_platform_names_the_same_actions() {
+    use TextDirection::{Backward, Forward};
     let command = |direction, unit, extend| TextCommand::Move {
         direction,
         unit,
         extend,
     };
-    use TextDirection::{Backward, Forward};
     assert_eq!(
         [
             action_for_text_command(command(Backward, TextUnit::Character, false)),

@@ -48,6 +48,7 @@ pub struct Scene {
     pub hosts: Vec<HostKind>,
     pub app_area: Size,
     pub launched_at: Time,
+    pub first_step_line: usize,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -205,6 +206,7 @@ impl SceneLines {
             hosts: self.hosts.ok_or_else(|| missing("host"))?,
             app_area: self.app_area.ok_or_else(|| missing("app area"))?,
             launched_at: self.launched_at.ok_or_else(|| missing("launch time"))?,
+            first_step_line: line,
         })
     }
 }

@@ -7,8 +7,8 @@ use drawing_cpu::Image;
 use geometry::{Point, Scale, Size};
 use host::desktop::{DrivenWindow, DrivenWindowOptions, WheelDelta};
 use host_contract::{
-    EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, PointerButton, PointerPhase, ScrollDelta,
-    ScrollEvent, ScrollerMotion,
+    EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, PointerButton,
+    PointerPhase, ScrollDelta, ScrollEvent, ScrollerMotion,
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::ScriptHost;

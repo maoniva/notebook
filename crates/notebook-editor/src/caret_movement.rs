@@ -86,7 +86,9 @@ struct CaretBlocks<'b, 'a>(&'b [CaretBlock<'a>]);
 
 impl CaretBlocks<'_, '_> {
     fn index_of(&self, block: BlockId) -> Option<usize> {
-        self.0.iter().position(|caret_block| caret_block.block == block)
+        self.0
+            .iter()
+            .position(|caret_block| caret_block.block == block)
     }
 
     fn ends_of(&self, selection: Selection) -> Option<(TextPosition, TextPosition)> {
@@ -122,10 +124,13 @@ impl CaretBlocks<'_, '_> {
             CaretMovement::LineStart => in_block(Some(paragraph.line_start(offset))),
             CaretMovement::LineEnd => in_block(Some(paragraph.line_end(offset))),
             CaretMovement::Up | CaretMovement::Down => {
-                let goal = caret_goal.unwrap_or_else(|| {
-                    here.paragraph_left + paragraph.caret_place(offset).x
-                });
-                let to = self.line_across(index, offset, goal, movement == CaretMovement::Up);
+                let goal = caret_goal
+                    .unwrap_or_else(|| here.paragraph_left + paragraph.caret_place(offset).x);
+                let to = if movement == CaretMovement::Up {
+                    self.line_above(index, offset, goal)
+                } else {
+                    self.line_below(index, offset, goal)
+                };
                 return Some((to.unwrap_or(from), Some(goal)));
             }
         };
@@ -151,27 +156,36 @@ impl CaretBlocks<'_, '_> {
         }
         let after = *self.0.get(index + 1)?;
         let after_end = after.text.len();
-        position_in(after, after.paragraph.word_end_after(0).unwrap_or(after_end))
+        position_in(
+            after,
+            after.paragraph.word_end_after(0).unwrap_or(after_end),
+        )
     }
 
-    fn line_across(&self, index: usize, offset: usize, goal: f32, up: bool) -> Option<TextPosition> {
+    fn line_above(&self, index: usize, offset: usize, goal: f32) -> Option<TextPosition> {
+        let here = self.0[index];
+        let (block, line) = match here.paragraph.line_of(offset) {
+            0 => {
+                let Some(before) = index.checked_sub(1).map(|before| self.0[before]) else {
+                    return position_in(here, 0);
+                };
+                (before, before.paragraph.lines().len().saturating_sub(1))
+            }
+            line => (here, line - 1),
+        };
+        position_across(block, line, goal)
+    }
+
+    fn line_below(&self, index: usize, offset: usize, goal: f32) -> Option<TextPosition> {
         let here = self.0[index];
         let line = here.paragraph.line_of(offset);
-        let last_line = here.paragraph.lines().len().saturating_sub(1);
-        let (block, line) = match (up, line) {
-            (true, 0) => match index.checked_sub(1) {
-                Some(before) => (self.0[before], self.0[before].paragraph.lines().len().saturating_sub(1)),
-                None => return position_in(here, 0),
-            },
-            (true, line) => (here, line - 1),
-            (false, line) if line >= last_line => match self.0.get(index + 1) {
-                Some(after) => (*after, 0),
-                None => return position_in(here, here.text.len()),
-            },
-            (false, line) => (here, line + 1),
-        };
-        let x = goal - block.paragraph_left;
-        position_in(block, block.paragraph.text_offset_on_line(line, x))
+        if line + 1 < here.paragraph.lines().len() {
+            return position_across(here, line + 1, goal);
+        }
+        self.0.get(index + 1).map_or_else(
+            || position_in(here, here.text.len()),
+            |after| position_across(*after, 0, goal),
+        )
     }
 
     fn start_of_block(&self, index: usize) -> Option<TextPosition> {
@@ -182,6 +196,14 @@ impl CaretBlocks<'_, '_> {
         let block = *self.0.get(index)?;
         position_in(block, block.text.len())
     }
+}
+
+fn position_across(caret_block: CaretBlock<'_>, line: usize, goal: f32) -> Option<TextPosition> {
+    let x = goal - caret_block.paragraph_left;
+    position_in(
+        caret_block,
+        caret_block.paragraph.text_offset_on_line(line, x),
+    )
 }
 
 fn position_in(caret_block: CaretBlock<'_>, byte: usize) -> Option<TextPosition> {
