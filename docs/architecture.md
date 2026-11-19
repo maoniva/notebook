@@ -228,8 +228,12 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Renderer | vello_cpu, on the processor (ADR 0010) | `drawing-cpu` |
 | Presenting pixels on Linux | softbuffer | `host` |
 | Windows on Linux | winit | `host` |
+| The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
+
+The clipboard is clipboard-rs rather than the survey's arboard because arboard writes only text, HTML and images
+on Linux, and the host contract's clipboard carries representations under any name, the app's own format among them.
 
 A library that has not reached version 1.0 is pinned to an exact version and seen by one crate of ours, so an
 upgrade touches one crate.

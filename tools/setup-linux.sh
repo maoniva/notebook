@@ -11,6 +11,7 @@ libxkbcommon-dev
 libvulkan-dev
 mesa-vulkan-drivers
 xdotool
+xclip
 xvfb
 ffmpeg
 dbus-daemon

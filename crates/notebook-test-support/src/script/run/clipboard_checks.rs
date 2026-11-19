@@ -9,6 +9,10 @@ impl ScriptRun {
             ClipboardStep::Holds { blocks, ref text } => {
                 return self.clipboard.hold_counted_blocks(blocks, text);
             }
+            ClipboardStep::HoldsPlainText(ref content) => {
+                self.clipboard.hold(content.clone());
+                return Ok(());
+            }
             ClipboardStep::ExpectPlainText(_) | ClipboardStep::ExpectUnanswered(_) => {
                 unreachable!("an expectation is checked, not taken")
             }
@@ -24,7 +28,10 @@ impl ScriptRun {
                 self.clipboard.check_plain_text(expected)
             }
             ClipboardStep::ExpectUnanswered(expected) => self.clipboard.check_unanswered(expected),
-            ClipboardStep::Answers | ClipboardStep::Refuses | ClipboardStep::Holds { .. } => {
+            ClipboardStep::Answers
+            | ClipboardStep::Refuses
+            | ClipboardStep::Holds { .. }
+            | ClipboardStep::HoldsPlainText(_) => {
                 unreachable!("input is taken, not checked")
             }
         }

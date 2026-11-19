@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 
 use host_contract::{
-    AppData, ClipboardContent, HostRequest, RequestId, ServiceFailure, ServiceRequest,
-    ServiceResult,
+    ClipboardContent, ClipboardRepresentation, HostRequest, RequestId, ServiceFailure,
+    ServiceRequest, ServiceResult,
 };
 use notebook_editing::{FRAGMENT_FORMAT, fragment_bytes, fragment_plain_text};
 use notebook_model::{Fragment, FragmentBlock, Indent, Kind};
@@ -17,6 +17,7 @@ pub enum ClipboardStep {
     Answers,
     Refuses,
     Holds { blocks: usize, text: String },
+    HoldsPlainText(ClipboardContent),
     ExpectPlainText(String),
     ExpectUnanswered(usize),
 }
@@ -24,7 +25,10 @@ pub enum ClipboardStep {
 impl ClipboardStep {
     /// Whether the step is input, rather than an expectation.
     pub const fn is_input(&self) -> bool {
-        matches!(self, Self::Answers | Self::Refuses | Self::Holds { .. })
+        matches!(
+            self,
+            Self::Answers | Self::Refuses | Self::Holds { .. } | Self::HoldsPlainText(_)
+        )
     }
 }
 
@@ -37,6 +41,10 @@ pub const CLIPBOARD_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Clipboard(ClipboardStep::Refuses))
     }),
     ("clipboard holds a fragment of", read_clipboard_holds),
+    (
+        "clipboard holds plain text",
+        read_clipboard_holds_plain_text,
+    ),
     ("expect clipboard plain text", |values| {
         Ok(Step::Clipboard(ClipboardStep::ExpectPlainText(quoted(
             values,
@@ -58,6 +66,21 @@ fn read_clipboard_holds(values: &mut Values) -> Result<Step, String> {
     Ok(Step::Clipboard(ClipboardStep::Holds { blocks, text }))
 }
 
+fn read_clipboard_holds_plain_text(values: &mut Values) -> Result<Step, String> {
+    let text = quoted(values)?;
+    let mut representations = vec![ClipboardRepresentation::plain_text(&text)];
+    if values.next_is("beside") {
+        values.exactly("beside")?;
+        let format = quoted(values)?;
+        values.exactly("holding")?;
+        let bytes = quoted(values)?.into_bytes();
+        representations.push(ClipboardRepresentation { format, bytes });
+    }
+    Ok(Step::Clipboard(ClipboardStep::HoldsPlainText(
+        ClipboardContent { representations },
+    )))
+}
+
 /// The clipboard as the script plays it: what it holds, and the requests the app made of it that are not answered
 /// yet, oldest first.
 #[derive(Debug, Default)]
@@ -73,7 +96,7 @@ impl ScriptClipboard {
             if let HostRequest::Service {
                 id,
                 service:
-                    service @ (ServiceRequest::WriteClipboard(_) | ServiceRequest::ReadClipboard),
+                    service @ (ServiceRequest::WriteClipboard(_) | ServiceRequest::ReadClipboard { .. }),
             } = request
             {
                 self.unanswered.push_back((*id, service.clone()));
@@ -87,7 +110,7 @@ impl ScriptClipboard {
     }
 
     /// The reply to the oldest unanswered request, as a clipboard gives it: a write is kept and answered as written,
-    /// and a read is answered with what the clipboard holds.
+    /// and a read is answered with the representations the clipboard holds of the formats it asks for, in its order.
     ///
     /// # Errors
     ///
@@ -99,15 +122,26 @@ impl ScriptClipboard {
                 self.content = Some(content);
                 ServiceResult::ClipboardWritten
             }
-            ServiceRequest::ReadClipboard => {
-                ServiceResult::ClipboardRead(self.content.clone().unwrap_or(ClipboardContent {
-                    plain_text: None,
-                    app_data: None,
-                }))
+            ServiceRequest::ReadClipboard { formats } => {
+                ServiceResult::ClipboardRead(self.read(&formats))
             }
             ServiceRequest::PlayHaptic(_) => unreachable!("the clipboard keeps no haptic request"),
         };
         Ok((id, result))
+    }
+
+    fn read(&self, formats: &[String]) -> ClipboardContent {
+        let held = self.content.clone().unwrap_or_default();
+        let representations = formats
+            .iter()
+            .filter_map(|format| {
+                held.representations
+                    .iter()
+                    .find(|representation| representation.format == *format)
+                    .cloned()
+            })
+            .collect();
+        ClipboardContent { representations }
     }
 
     /// The reply refusing the oldest unanswered request.
@@ -142,13 +176,20 @@ impl ScriptClipboard {
             .collect::<Result<Vec<_>, _>>()?;
         let fragment = Fragment::new(counted).map_err(|error| error.to_string())?;
         self.content = Some(ClipboardContent {
-            plain_text: Some(fragment_plain_text(&fragment)),
-            app_data: Some(AppData {
-                format: FRAGMENT_FORMAT.to_owned(),
-                bytes: fragment_bytes(&fragment),
-            }),
+            representations: vec![
+                ClipboardRepresentation {
+                    format: FRAGMENT_FORMAT.to_owned(),
+                    bytes: fragment_bytes(&fragment),
+                },
+                ClipboardRepresentation::plain_text(&fragment_plain_text(&fragment)),
+            ],
         });
         Ok(())
+    }
+
+    /// Puts `content` on the clipboard, as a copy in another app would.
+    pub fn hold(&mut self, content: ClipboardContent) {
+        self.content = Some(content);
     }
 
     /// Checks the plain text the clipboard holds.
@@ -157,10 +198,7 @@ impl ScriptClipboard {
     ///
     /// Returns what differed.
     pub fn check_plain_text(&self, expected: &str) -> Result<(), String> {
-        let held = self
-            .content
-            .as_ref()
-            .and_then(|content| content.plain_text.as_deref());
+        let held = self.content.as_ref().and_then(ClipboardContent::plain_text);
         match held {
             Some(text) if text == expected => Ok(()),
             Some(text) => Err(format!(

@@ -267,7 +267,9 @@ fn a_host_service_is_answered_as_unavailable_once_the_turn_ends() {
         RecordingApp::responding(|kind| match kind {
             HostEventKind::Started(_) => vec![HostRequest::Service {
                 id: RequestId(7),
-                service: ServiceRequest::ReadClipboard,
+                service: ServiceRequest::ReadClipboard {
+                    formats: Vec::new(),
+                },
             }],
             _ => Vec::new(),
         }),
@@ -332,7 +334,9 @@ fn a_host_keeping_requests_leaves_its_host_services_for_the_caller_to_answer() {
         RecordingApp::responding(|kind| match kind {
             HostEventKind::Started(_) => vec![HostRequest::Service {
                 id: RequestId(7),
-                service: ServiceRequest::ReadClipboard,
+                service: ServiceRequest::ReadClipboard {
+                    formats: Vec::new(),
+                },
             }],
             _ => Vec::new(),
         }),

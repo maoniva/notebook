@@ -7,6 +7,7 @@ mod fragment_bytes;
 mod fragments;
 mod indents;
 mod kinds;
+mod plain_text;
 mod planning;
 mod putting_fragments;
 mod support;
