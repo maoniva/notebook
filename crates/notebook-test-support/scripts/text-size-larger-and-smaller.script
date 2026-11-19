@@ -1,0 +1,55 @@
+# The keys for a larger and a smaller text size step through 13, 14, 15, 16, 17, 18, 20, 22 and 24 px and stop at
+# either end, and the key for the default text size goes back to 17 (spec question 11). Every block is laid out
+# again at the new size, and the large heading grows with the body text.
+
+note
+  large heading "Groceries"
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect text size 17
+expect viewport offset 0
+expect block tops 202 260 294
+
+press keys for larger text size
+expect handled
+expect text size 18
+refresh
+expect frame
+expect block tops 199 260 296
+
+press keys for larger text size
+press keys for larger text size
+press keys for larger text size
+expect text size 24
+press keys for larger text size
+expect handled
+expect text size 24
+refresh
+expect block tops 182 263 311
+
+press keys for smaller text size
+expect text size 22
+press keys for smaller text size
+press keys for smaller text size
+press keys for smaller text size
+press keys for smaller text size
+press keys for smaller text size
+press keys for smaller text size
+press keys for smaller text size
+expect text size 13
+press keys for smaller text size
+expect handled
+expect text size 13
+refresh
+expect block tops 214 259 285
+
+press keys for default text size
+expect handled
+expect text size 17
+refresh
+expect block tops 202 260 294

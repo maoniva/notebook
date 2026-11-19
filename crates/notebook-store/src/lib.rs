@@ -15,6 +15,7 @@ mod requests;
 mod rows;
 mod save;
 mod storage;
+mod text_size;
 mod walk;
 
 pub use app_data_folder::{APP_DATA_FOLDER_PREFIX, app_data_folders_holding};

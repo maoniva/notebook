@@ -39,6 +39,20 @@ pub enum Action {
     ToggleChecked,
     /// Adds a note at the end of the notebook and goes to it, or goes to the newest note when it is blank.
     NewNote,
+    /// Steps the text size, keeping the caret's block where it is on screen when the caret is in view, and the
+    /// viewport anchor otherwise.
+    ChangeTextSize(TextSizeChange),
+}
+
+/// Which way a change of the text size steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextSizeChange {
+    /// To the next larger size.
+    Larger,
+    /// To the next smaller size.
+    Smaller,
+    /// To the size the app starts at.
+    Default,
 }
 
 /// The start or the end of the notebook.
@@ -150,10 +164,14 @@ const EIGHT: KeyChord = KeyChord::digit('8');
 const NINE: KeyChord = KeyChord::digit('9');
 const Y: KeyChord = KeyChord::letter('y');
 const Z: KeyChord = KeyChord::letter('z');
+const EQUALS: KeyChord = KeyChord::letter('=');
+const PLUS: KeyChord = KeyChord::letter('+');
+const MINUS: KeyChord = KeyChord::letter('-');
+const UNDERSCORE: KeyChord = KeyChord::letter('_');
 
 use Action::{
-    Delete, Extend, Move, MoveToNotebookEnd, NewNote, Redo, SelectAll, SetKind, SplitBlock,
-    ToggleChecked, ToggleFormat, ToggleListKind, Undo,
+    ChangeTextSize, Delete, Extend, Move, MoveToNotebookEnd, NewNote, Redo, SelectAll, SetKind,
+    SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind, Undo,
 };
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
@@ -338,6 +356,24 @@ pub const ACTIONS: &[ActionRow] = &[
         &[command(ENTER)],
     ),
     row(NewNote, "new note", &[control(N)], &[command(N)]),
+    row(
+        ChangeTextSize(TextSizeChange::Larger),
+        "larger text size",
+        &[control(EQUALS), shift(control(PLUS)), control(PLUS)],
+        &[command(EQUALS), shift(command(PLUS)), command(PLUS)],
+    ),
+    row(
+        ChangeTextSize(TextSizeChange::Smaller),
+        "smaller text size",
+        &[control(MINUS), shift(control(UNDERSCORE))],
+        &[command(MINUS), shift(command(UNDERSCORE))],
+    ),
+    row(
+        ChangeTextSize(TextSizeChange::Default),
+        "default text size",
+        &[control(ZERO)],
+        &[command(ZERO)],
+    ),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.

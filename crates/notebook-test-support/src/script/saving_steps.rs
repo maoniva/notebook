@@ -7,8 +7,13 @@ use crate::script::recorded_storage::SAVE_ANSWERS;
 use crate::script::steps::{ReadStep, SavedAnchor, Step, block_name};
 use crate::script::words::Values;
 
-/// The steps about the lifecycle and storage, read beside the others.
+/// The steps about the lifecycle, storage and the person's own state that storage keeps, read beside the others.
 pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
+    ("expect text size", |values| {
+        Ok(Step::ExpectTextSize(
+            values.number("a whole number of pixels")?,
+        ))
+    }),
     ("app goes to background", |_| {
         Ok(Step::Lifecycle(Lifecycle::Background))
     }),
