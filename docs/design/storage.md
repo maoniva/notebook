@@ -264,6 +264,31 @@ device's copy of the library, so the table holds at most one row, and none until
 The size is not a column of `layout_environments`: that table holds every environment a note height was measured
 in, and the size the person chose is one value that holds whether or not anything was measured in it.
 
+### `saved_window_places`
+
+```sql
+CREATE TABLE saved_window_places (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    width INTEGER NOT NULL CHECK (width > 0),
+    height INTEGER NOT NULL CHECK (height > 0),
+    x INTEGER,
+    y INTEGER,
+    maximised INTEGER NOT NULL CHECK (maximised IN (0, 1)),
+    CHECK ((x IS NULL) = (y IS NULL))
+) STRICT;
+```
+
+The window's place (`docs/design/host-contract.md`, "The window's place") is the person's own state on this device,
+like the viewport anchor, so it has a table of its own that sync will leave alone. A library file lives on one
+device, so the table holds at most one row, which `only_row = 1` enforces; sync will give each device a file
+or a row of its own when it comes.
+
+| Column | Why |
+|---|---|
+| `width`, `height` | The size of the window's inside, in whole pixels, rounded to the nearest. While maximised, the size it returns to. |
+| `x`, `y` | Where the top left corner of the window's frame is, in the platform's screen coordinates, which only the host reads. Null together where the platform does not tell a program where its window is, as on Wayland. |
+| `maximised` | `1` when the window was maximised. |
+
 ### Triggers
 
 The rebuildable values are kept by triggers, so that no write path can forget them:
@@ -418,6 +443,18 @@ next one from `between(previous, high)`.
 Keys grow slowly: a byte for every 127 or so blocks added at one end, and a byte for every 8 or so blocks inserted
 one after another into one gap. Shortening long keys is an ordinary edit that can come later (`docs/not-yet.md`).
 
+## Reading the window's place
+
+One request with no arguments, sent right after the file is opened:
+
+```sql
+SELECT width, height, x, y, maximised FROM saved_window_places WHERE only_row = 1;
+```
+
+The answer is the place, or none when the table is empty. It is a request of its own, not part of opening or of the
+launch read, because the host needs it before it makes the window, and the launch read cannot be sent until the
+window exists and the app area's size is known.
+
 ## Reading at launch
 
 Launch makes one request to the storage thread, which answers in one read transaction, so everything comes from one
@@ -530,6 +567,7 @@ saved, as values named by id:
 - the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
   in its note when that is exact);
 - the text size, if the person changed it since it was last saved.
+- the window's place, if it changed since the last save.
 
 The steps run in this order, each for its reason:
 
@@ -564,6 +602,8 @@ The steps run in this order, each for its reason:
 6. **Save the viewport anchor**, with `INSERT OR REPLACE`. Last, for the same reason.
 7. **Save the text size**, with `INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, :text_size)`.
    It refers to nothing, so its place is free; it goes last with the other state of the person's own.
+8. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
+   in the order does not matter.
 
 A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
 blocks unsaved and decides when to try again. The store never retries by itself.
@@ -583,8 +623,8 @@ implements the interface on rusqlite and runs the storage thread. The thread tak
 answers each on another channel, in the order they came, with the number the caller gave the request, so nothing
 waits on the storage thread except by choice (ADR 0008).
 
-The requests are: open a library file, read the text size, the launch read, read blocks forward or backward from a
-block, save, and close.
+The requests are: open a library file, read the text size, read the window's place, the launch read, read blocks
+forward or backward from a block, save, and close.
 
 ## Reading the text size
 
@@ -598,7 +638,10 @@ app uses its default.
 Nothing waits on the storage thread except by choice (ADR 0008). The host contract has no event that tells the app a
 reply has arrived, so the app chooses one place to wait, and building the walking skeleton (ticket #17) settled it:
 
-- **`notebook-app` sends without waiting** when it is made (opening the file and reading the text size).
+- **`notebook-app` sends without waiting** when it is made (opening the file, reading the text size and reading the
+  window's place).
+- **It waits for the window's place** when the host asks where to open the window, which is before the host makes
+  it. Opening and the two one-row reads have then been running since the app was made, beside the host's start.
 - **It waits when the host starts it** and reports the app area's size, for the text size, and then sends the launch
   read without waiting. The file was opened while the host opened its window, so the wait is for one row that has
   long been read.
@@ -625,7 +668,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 

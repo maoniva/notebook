@@ -15,6 +15,7 @@ mod scene;
 mod script_host;
 mod steps;
 mod stored_image;
+mod window_steps;
 mod words;
 mod written_library;
 

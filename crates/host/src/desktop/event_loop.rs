@@ -3,13 +3,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
+use drawing_cpu::Image;
+use geometry::{Size, whole_pixels_covering};
 use host_contract::{
-    App, Appearance, HostTime, Key, ModifierKey, Modifiers, NamedKey, PointerButton, PointerShape,
-    ScrollPhase,
+    App, Appearance, Frame, HostTime, Key, ModifierKey, Modifiers, NamedKey, PointerButton,
+    PointerShape, ScreenPosition, ScrollPhase, WindowPlace,
 };
 use winit::application::ApplicationHandler;
 use winit::cursor::CursorIcon;
-use winit::dpi::LogicalSize;
+use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{
     ButtonSource, ElementState, MouseButton, MouseScrollDelta, ScrollSource, StartCause,
     TouchPhase, WindowEvent,
@@ -20,6 +22,7 @@ use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use super::presenting::Presenter;
 use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::{DesktopError, WindowOptions, linux};
 use crate::frame_log::FrameLog;
@@ -80,15 +83,15 @@ impl<A: App> DesktopLoop<A> {
     }
 
     fn open(&mut self, event_loop: &dyn ActiveEventLoop) -> Result<(), DesktopError> {
-        let Some(app) = self.waiting_app.take() else {
+        let Some(mut app) = self.waiting_app.take() else {
             return Ok(());
         };
-        let attributes = WindowAttributes::default()
-            .with_title(self.options.title.clone())
-            .with_surface_size(LogicalSize::new(
-                f64::from(self.options.surface_size.width),
-                f64::from(self.options.surface_size.height),
-            ));
+        let place_at_open = app.window_place_at_open();
+        let attributes = window_attributes(
+            WindowAttributes::default().with_title(self.options.title.clone()),
+            self.options.surface_size,
+            place_at_open,
+        );
         let window: Arc<dyn Window> = Arc::from(
             event_loop
                 .create_window(attributes)
@@ -100,6 +103,10 @@ impl<A: App> DesktopLoop<A> {
         }
         let mut host = WindowHost::new(app, surface_size(&*window), self.now());
         host.set_appearance(appearance(window.theme()), self.now());
+        if let Some(place) = place_at_open {
+            host.opened_at(place);
+        }
+        host.report_window(window_report(&*window), self.now());
         self.open_window = Some(OpenWindow {
             window,
             presenter,
@@ -113,16 +120,14 @@ impl<A: App> DesktopLoop<A> {
         let Some(open) = self.open_window.as_mut() else {
             return Ok(());
         };
+        if pass_window_change(open, event, now) {
+            return Ok(());
+        }
         let host = &mut open.host;
         match *event {
-            WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } => {
-                host.resize(surface_size(&*open.window), now);
-            }
-            WindowEvent::CloseRequested => host.request_close(now),
             WindowEvent::Focused(focused) => {
                 host.set_focus(focused, now);
             }
-            WindowEvent::Occluded(occluded) => host.set_occluded(occluded, now),
             WindowEvent::ThemeChanged(theme) => host.set_appearance(appearance(Some(theme)), now),
             WindowEvent::PointerMoved { position, .. } => {
                 host.move_pointer(position.x, position.y, now);
@@ -237,6 +242,80 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
     }
 }
 
+fn pass_window_change<A: App>(
+    open: &mut OpenWindow<A>,
+    event: &WindowEvent,
+    now: HostTime,
+) -> bool {
+    let host = &mut open.host;
+    let window = &*open.window;
+    match *event {
+        WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+            host.resize(surface_size(window), now);
+            host.report_window(window_report(window), now);
+        }
+        WindowEvent::Moved(_) => host.report_window(window_report(window), now),
+        WindowEvent::CloseRequested => {
+            host.report_window(window_report(window), now);
+            host.request_close(now);
+        }
+        WindowEvent::Occluded(occluded) => {
+            host.report_window(window_report(window), now);
+            host.set_occluded(occluded, now);
+        }
+        _ => return false,
+    }
+    true
+}
+
+pub(super) fn window_attributes(
+    attributes: WindowAttributes,
+    default_size: Size,
+    place: Option<WindowPlace>,
+) -> WindowAttributes {
+    let size = place.map_or(default_size, |place| place.size);
+    let attributes = attributes
+        .with_surface_size(LogicalSize::new(
+            f64::from(size.width),
+            f64::from(size.height),
+        ))
+        .with_maximized(place.is_some_and(|place| place.maximised));
+    match place.and_then(|place| place.position) {
+        Some(position) => attributes.with_position(PhysicalPosition::new(position.x, position.y)),
+        None => attributes,
+    }
+}
+
+pub(super) fn window_report(window: &dyn Window) -> WindowReport {
+    WindowReport {
+        position: window.outer_position().ok().map(|position| ScreenPosition {
+            x: position.x,
+            y: position.y,
+        }),
+        maximised: window.is_maximized(),
+    }
+}
+
+pub(super) fn log_frame_sizes(
+    frame_log: &FrameLog,
+    frame: &Frame,
+    image: &Image,
+    window: &dyn Window,
+) {
+    let device_scale = frame.scale.0;
+    let drawn_for = (
+        whole_pixels_covering(frame.size.width * device_scale),
+        whole_pixels_covering(frame.size.height * device_scale),
+    );
+    let presented = (u32::from(image.width()), u32::from(image.height()));
+    let window_size = window.surface_size();
+    frame_log.frame_sizes(
+        drawn_for,
+        presented,
+        (window_size.width, window_size.height),
+    );
+}
+
 pub(super) fn surface_size(window: &dyn Window) -> SurfaceSize {
     let size = window.surface_size();
     SurfaceSize {
@@ -278,6 +357,7 @@ fn present_frame<A: App>(
     open.presenter.present(&*open.window, &image)?;
     if let Some(frame_log) = frame_log {
         frame_log.frame_presented(frame_started, frame_drawn, image_drawn);
+        log_frame_sizes(frame_log, &frame, &image, &*open.window);
     }
     Ok(())
 }

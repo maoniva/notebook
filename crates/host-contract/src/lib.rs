@@ -10,6 +10,7 @@ mod request;
 mod state;
 mod text_input;
 mod utf16;
+mod window_place;
 
 pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
@@ -31,3 +32,4 @@ pub use text_input::{
     TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
 pub use utf16::{input_offset_from_utf16, utf16_from_input_offset};
+pub use window_place::{ScreenPosition, WindowPlace};
