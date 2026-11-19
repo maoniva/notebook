@@ -12,12 +12,13 @@
 //! [`UndoSteps`] records each planned edit as an [`UndoStep`], joining a burst of typing into one, and gives the
 //! patch that Undo or Redo applies.
 
+mod across;
 mod edit;
 mod note_blocks;
 mod plan;
 mod spans;
 mod undo_steps;
 
-pub use edit::{Edit, LoadedRun, Patch, PlannedEdit, Refusal};
+pub use edit::{Edit, LoadedRun, NotePlace, Patch, PlannedEdit, PutNote, Refusal};
 pub use plan::plan_edit;
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps};

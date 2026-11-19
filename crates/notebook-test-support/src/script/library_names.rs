@@ -37,9 +37,28 @@ impl LibraryNames {
         }
     }
 
-    /// Names the blocks of every note that `run` holds whole as they are now, so a block an edit made has a name and
-    /// a block it removed has none.
-    pub fn follow(&mut self, run: LoadedRun<'_>) {
+    /// Names the notes as `notes` now are, in notebook order, so a note an edit removed has no name and the notes
+    /// after it take the numbers before, and names the blocks of every note that `run` holds whole as they are now,
+    /// so a block an edit made has a name and a block it removed has none.
+    pub fn follow(&mut self, notes: &[NoteId], run: LoadedRun<'_>) {
+        if notes.is_empty() {
+            return self.follow_blocks(run);
+        }
+        let mut named = std::mem::take(&mut self.notes);
+        self.notes = notes
+            .iter()
+            .map(|note| {
+                let blocks = named
+                    .iter()
+                    .position(|(id, _)| id == note)
+                    .map_or_else(Vec::new, |place| named.swap_remove(place).1);
+                (*note, blocks)
+            })
+            .collect();
+        self.follow_blocks(run);
+    }
+
+    fn follow_blocks(&mut self, run: LoadedRun<'_>) {
         let blocks = run.blocks;
         let mut start = 0;
         while start < blocks.len() {

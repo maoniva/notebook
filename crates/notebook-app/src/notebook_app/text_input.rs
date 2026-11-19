@@ -281,7 +281,8 @@ impl TextInputDocument for NotebookApp {
         if before != Some(backward) {
             self.selection = Some(replaced);
         }
-        if start.block != end.block && !self.join_across(start, end) {
+        let joined = self.is_one_line_break(start, end);
+        if joined && !self.apply_edit(&Edit::JoinBlock { block: end.block }) {
             self.selection = before;
             return;
         }
@@ -314,7 +315,7 @@ impl TextInputDocument for NotebookApp {
 }
 
 impl NotebookApp {
-    fn join_across(&mut self, start: TextPosition, end: TextPosition) -> bool {
+    fn is_one_line_break(&self, start: TextPosition, end: TextPosition) -> bool {
         let input = self.input_text();
         let next_after_start = input
             .blocks()
@@ -324,8 +325,6 @@ impl NotebookApp {
             .block_range(start.block)
             .zip(input.input_offset(start))
             .is_some_and(|(range, offset)| range.end == offset);
-        let is_one_line_break =
-            next_after_start == Some(end.block) && start_is_block_end && end.offset.get() == 0;
-        is_one_line_break && self.apply_edit(&Edit::JoinBlock { block: end.block })
+        next_after_start == Some(end.block) && start_is_block_end && end.offset.get() == 0
     }
 }

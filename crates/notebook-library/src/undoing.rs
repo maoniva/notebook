@@ -1,4 +1,4 @@
-use notebook_editing::{Patch, PlannedEdit, StepJoining, UndoStep};
+use notebook_editing::{NotePlace, Patch, PlannedEdit, StepJoining, UndoStep};
 use notebook_store::NotePart;
 
 use crate::OpenLibrary;
@@ -79,8 +79,20 @@ impl OpenLibrary {
         let loaded = self.loaded_blocks();
         let is_loaded = |id| loaded.iter().any(|note_block| note_block.block.id() == id);
         let note_is_loaded = |note| loaded.iter().any(|note_block| note_block.note == note);
+        let note_has_place = |note| {
+            note_is_loaded(note)
+                || applied.put_notes.iter().any(|put_note| {
+                    put_note.note == note
+                        && match put_note.place {
+                            NotePlace::After(other) | NotePlace::Before(other) => {
+                                note_is_loaded(other)
+                                    || applied.put_notes.iter().any(|put| put.note == other)
+                            }
+                        }
+                })
+        };
         let ready = present.put.iter().all(|put| is_loaded(put.block.id()))
-            && applied.put.iter().all(|put| note_is_loaded(put.note));
+            && applied.put.iter().all(|put| note_has_place(put.note));
         ready.then_some(applied)
     }
 

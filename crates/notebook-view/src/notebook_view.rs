@@ -134,12 +134,17 @@ impl NotebookView {
     }
 
     /// Holds the margins of `note`'s note view at their size now, while the note grows or shrinks, until giving
-    /// them up would move nothing on screen. Margins already held stay as they were held.
+    /// them up would move nothing on screen. Margins already held stay as they were held, and a note put back
+    /// that holds no block yet is not held, since it has no margins on screen to keep.
     ///
     /// Every move of the viewport gives up the held margins it can, and so does
     /// [`Self::give_up_still_margins`].
     pub fn hold_note_view_margins(&mut self, note: NoteId) {
-        if self.held_margins.iter().any(|held| held.note == note) {
+        let holds_no_block = self
+            .notes
+            .iter()
+            .any(|entry| entry.id == note && entry.block_count == 0);
+        if holds_no_block || self.held_margins.iter().any(|held| held.note == note) {
             return;
         }
         if let Some(held) = self.placing().margins_now(note) {
@@ -180,6 +185,27 @@ impl NotebookView {
             Some(exact) => *exact = changed(*exact),
             None => entry.estimated_height = changed(entry.estimated_height),
         }
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
+    }
+
+    /// Tells the view an edit removed a note, with every block of it, so its note view goes. The viewport anchor
+    /// keeps its block where it was on screen. Any margins held for the note are given up.
+    pub fn remove_note(&mut self, note: NoteId) {
+        self.notes.retain(|entry| entry.id != note);
+        self.held_margins.retain(|held| held.note != note);
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
+    }
+
+    /// Tells the view an edit put a note back, at `index` among the notes, holding no block until
+    /// [`Self::change_note`] says what it holds. The viewport anchor keeps its block where it was on screen.
+    pub fn insert_note(&mut self, index: usize, note: NoteId) {
+        let entry = NoteEntry {
+            id: note,
+            block_count: 0,
+            exact_height: None,
+            estimated_height: 0,
+        };
+        self.notes.insert(index.min(self.notes.len()), entry);
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 

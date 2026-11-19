@@ -69,6 +69,7 @@ pub enum Step {
         note: usize,
         ids: Vec<String>,
     },
+    ExpectNoteCount(usize),
 }
 
 /// What a mouse's primary button does in a step, at a point of the app area.
@@ -182,6 +183,9 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::InputMethodCommits(quoted(values)?))
     }),
     ("expect note", read_expect_note),
+    ("expect note count", |values| {
+        Ok(Step::ExpectNoteCount(values.number("how many notes")?))
+    }),
     ("expect frame", |_| Ok(Step::ExpectFrame)),
     ("expect no frame", |_| Ok(Step::ExpectNoFrame)),
     ("expect handled", |_| {

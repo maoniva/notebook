@@ -107,6 +107,8 @@ pub fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
 pub struct GeneratedEdit {
     which: usize,
     block: usize,
+    end_block: usize,
+    end: usize,
     start: usize,
     length: usize,
     text: Vec<usize>,
@@ -116,8 +118,7 @@ pub struct GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        0..4_usize,
-        0..20_usize,
+        (0..5_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -125,9 +126,11 @@ pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
         0..KINDS.len(),
     )
         .prop_map(
-            |(which, block, start, length, text, formats, kind)| GeneratedEdit {
+            |((which, block, end_block, end), start, length, text, formats, kind)| GeneratedEdit {
                 which,
                 block,
+                end_block,
+                end,
                 start,
                 length,
                 text,
@@ -150,6 +153,9 @@ pub fn edit_on(
     generated: &GeneratedEdit,
     new_block: usize,
 ) -> (Edit, Selection) {
+    if generated.which == 4 {
+        return replaced_across(blocks, generated);
+    }
     let block = &blocks[generated.block % blocks.len()].block;
     let text = block.text();
     let start = boundary_at_or_before(text, generated.start % (text.len() + 1));
@@ -183,6 +189,49 @@ pub fn edit_on(
     (edit, selection)
 }
 
+fn typed_text(generated: &GeneratedEdit) -> String {
+    generated
+        .text
+        .iter()
+        .map(|&character| CHARACTERS.get(character).copied().unwrap_or("\n"))
+        .collect()
+}
+
+fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+    let first = generated.block % blocks.len();
+    let last = first + generated.end_block % (blocks.len() - first);
+    let position = |place: usize, byte: usize| {
+        let block = &blocks[place].block;
+        TextPosition {
+            block: block.id(),
+            offset: boundary_at_or_before(block.text(), byte % (block.text().len() + 1)),
+        }
+    };
+    let (start, end) = (
+        position(first, generated.start),
+        position(last, generated.end),
+    );
+    let edit = Edit::ReplaceAcross {
+        start,
+        end,
+        text: typed_text(generated).replace('\n', ""),
+        formats: FORMATS[generated.formats],
+    };
+    (
+        edit,
+        Selection {
+            anchor: end,
+            head: start,
+        },
+    )
+}
+
+fn notes_holding_blocks(blocks: &[NoteBlock]) -> Vec<NoteId> {
+    let mut notes: Vec<NoteId> = blocks.iter().map(|note_block| note_block.note).collect();
+    notes.dedup();
+    notes
+}
+
 fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
     blocks.iter().enumerate().all(|(index, note_block)| {
         let kind = note_block.block.kind();
@@ -209,6 +258,11 @@ proptest! {
             let mut edited = blocks.clone();
             apply_patch(&mut edited, &planned.patch);
             prop_assert!(keeps_list_item_rule(&edited), "{edited:#?}");
+            let kept_notes: Vec<NoteId> = notes_holding_blocks(&blocks)
+                .into_iter()
+                .filter(|note| !planned.patch.remove_notes.contains(note))
+                .collect();
+            prop_assert_eq!(notes_holding_blocks(&edited), kept_notes);
             let selected = planned.patch.selection.head.block;
             prop_assert!(edited.iter().any(|note_block| note_block.block.id() == selected));
             apply_patch(&mut edited, &planned.inverse);

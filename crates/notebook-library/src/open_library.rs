@@ -70,6 +70,7 @@ pub struct OpenLibrary {
     loaded_blocks: Vec<NoteBlock>,
     reaches_start: bool,
     reaches_end: bool,
+    removed_notes: Vec<NoteSummary>,
     failure: Option<LibraryError>,
     pub(crate) undo_steps: UndoSteps,
 }
@@ -86,6 +87,7 @@ impl OpenLibrary {
             loaded_blocks: Vec::new(),
             reaches_start: false,
             reaches_end: false,
+            removed_notes: Vec::new(),
             failure: None,
             undo_steps: UndoSteps::default(),
         };
@@ -245,6 +247,9 @@ impl OpenLibrary {
     /// Applies a planned patch to the loaded blocks, and keeps the summaries of their notes in step with them: the
     /// block count, the text bytes and the heading counts, and no saved note height, since the one saved is no
     /// longer the note's.
+    ///
+    /// The summary of a note the patch removes is kept aside, so that a patch that puts the note back restores it to
+    /// its place among the notes.
     pub fn apply(&mut self, patch: &Patch) {
         let before: Vec<NoteBlock> = self
             .loaded_blocks
@@ -262,6 +267,7 @@ impl OpenLibrary {
         for old in &before {
             change_summary(&mut notebook.notes, old.note, &old.block, Change::Taken);
         }
+        crate::patches::move_note_summaries(&mut notebook.notes, &mut self.removed_notes, patch);
         for put in &patch.put {
             change_summary(&mut notebook.notes, put.note, &put.block, Change::Added);
         }

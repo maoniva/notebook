@@ -109,7 +109,8 @@ impl ScriptRun {
     fn take_one(&mut self, step: &Step) -> Result<(), String> {
         let taken = self.take_input(step).unwrap_or_else(|| self.check(step));
         self.take_requests();
-        self.names.follow(self.host.app().loaded_run());
+        let app = self.host.app();
+        self.names.follow(&app.notes(), app.loaded_run());
         taken
     }
 
@@ -266,6 +267,7 @@ impl ScriptRun {
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::ExpectNoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
             Step::ExpectNoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
+            Step::ExpectNoteCount(count) => self.check_note_count(*count),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)

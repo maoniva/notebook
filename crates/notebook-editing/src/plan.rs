@@ -3,6 +3,7 @@ use notebook_model::{
     TextPosition,
 };
 
+use crate::across::{Across, plan_replace_across};
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
@@ -36,6 +37,21 @@ pub fn plan_edit(
             };
             plan_replace_text(run, &replacing, selection)
         }
+        Edit::ReplaceAcross {
+            start,
+            end,
+            text,
+            formats,
+        } => plan_replace_across(
+            run,
+            &Across {
+                start: *start,
+                end: *end,
+                text,
+                formats: *formats,
+            },
+            selection,
+        ),
         Edit::SplitBlock { at, new_block } => plan_split(run, *at, *new_block, selection),
         Edit::JoinBlock { block } => plan_join(run, *block, selection),
         Edit::SetKind { block, kind } => {
@@ -46,15 +62,15 @@ pub fn plan_edit(
     }
 }
 
-struct Replacing<'a> {
-    block: BlockId,
-    start: usize,
-    end: usize,
-    text: &'a str,
-    formats: Formats,
+pub struct Replacing<'a> {
+    pub block: BlockId,
+    pub start: usize,
+    pub end: usize,
+    pub text: &'a str,
+    pub formats: Formats,
 }
 
-fn plan_replace_text(
+pub fn plan_replace_text(
     run: LoadedRun<'_>,
     replacing: &Replacing<'_>,
     selection: Selection,
@@ -198,7 +214,7 @@ fn built(parts: BlockParts) -> Block {
     Block::new(parts).expect("a split keeps a block's text and spans in canonical form")
 }
 
-fn caret_in(block: BlockId, text: &str, byte: usize) -> Selection {
+pub fn caret_in(block: BlockId, text: &str, byte: usize) -> Selection {
     let offset = if byte == 0 {
         TextOffset::START
     } else {

@@ -28,12 +28,29 @@ impl UndoStep {
     #[must_use]
     pub fn notes(&self) -> Vec<NoteId> {
         let mut notes: Vec<NoteId> = Vec::new();
-        for put in self.patch.put.iter().chain(&self.inverse.put) {
-            if !notes.contains(&put.note) {
-                notes.push(put.note);
+        let named = (self.patch.put.iter().chain(&self.inverse.put))
+            .map(|put| put.note)
+            .chain(
+                (self.patch.put_notes.iter().chain(&self.inverse.put_notes))
+                    .map(|put_note| put_note.note),
+            )
+            .chain(
+                (self.patch.remove_notes.iter())
+                    .chain(&self.inverse.remove_notes)
+                    .copied(),
+            );
+        for note in named {
+            if !notes.contains(&note) {
+                notes.push(note);
             }
         }
         notes
+    }
+
+    fn adds_or_removes_notes(&self) -> bool {
+        [&self.patch, &self.inverse]
+            .iter()
+            .any(|patch| !patch.put_notes.is_empty() || !patch.remove_notes.is_empty())
     }
 
     fn joined(&self, later: &Self) -> Self {
@@ -72,8 +89,10 @@ fn composed(earlier: &Patch, later: &Patch) -> Patch {
         .collect();
     remove.extend(later.remove.iter().copied());
     Patch {
+        put_notes: Vec::new(),
         put,
         remove,
+        remove_notes: Vec::new(),
         selection: later.selection,
     }
 }
@@ -82,8 +101,8 @@ fn composed(earlier: &Patch, later: &Patch) -> Patch {
 ///
 /// Typing joins the open undo step while it stays in one note, whatever moves the selection in between and however
 /// long it pauses. A step ends on Undo, on Redo, on an edit recorded [`StepJoining::Alone`], on typing in another
-/// note, and when [`UndoSteps::end_step`] is called, as for a press. A new edit drops the steps that could be redone.
-/// It keeps the latest [`UndoSteps::KEPT`] steps.
+/// note, on an edit that adds or removes notes, and when [`UndoSteps::end_step`] is called, as for a press. A new
+/// edit drops the steps that could be redone. It keeps the latest [`UndoSteps::KEPT`] steps.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UndoSteps {
     done: VecDeque<UndoStep>,
@@ -105,7 +124,7 @@ impl UndoSteps {
         };
         let notes = step.notes();
         let typing_in = match (joining, notes.as_slice()) {
-            (StepJoining::Typing, [note]) => Some(*note),
+            (StepJoining::Typing, [note]) if !step.adds_or_removes_notes() => Some(*note),
             _ => None,
         };
         let joins = typing_in.is_some() && typing_in == self.open_typing;

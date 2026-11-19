@@ -1,13 +1,14 @@
-use notebook_editing::Patch;
-use notebook_model::NoteBlock;
+use notebook_editing::{NotePlace, Patch};
+use notebook_model::{NoteBlock, NoteId};
+use notebook_store::NoteSummary;
 
 /// Applies `patch` to `blocks`, loaded blocks next to each other in notebook order.
 ///
 /// It removes the blocks the patch removes, and puts each block it puts in place of the block of the same id, or
 /// among the blocks of its note at its order key.
 ///
-/// A block put into a note with no loaded block is not placed, since where its note sits among the loaded notes is
-/// not known. No edit puts one yet.
+/// A block put into a note with no loaded block goes where the patch puts that note back, next to the note it names;
+/// it is not placed when the patch puts no such note back or that note has no loaded block either.
 pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
     blocks.retain(|note_block| !patch.remove.contains(&note_block.block.id()));
     for put in &patch.put {
@@ -25,6 +26,9 @@ pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
         }
         let in_note = |note_block: &NoteBlock| note_block.note == put.note;
         let Some(first) = blocks.iter().position(in_note) else {
+            if let Some(place) = place_of_put_note(blocks, patch, put.note) {
+                blocks.insert(place, put.clone());
+            }
             continue;
         };
         let after_note = blocks[first..]
@@ -36,5 +40,49 @@ pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
             .position(|note_block| note_block.block.order_key() > put.block.order_key())
             .map_or(after_note, |later| first + later);
         blocks.insert(place, put.clone());
+    }
+}
+
+fn place_of_put_note(blocks: &[NoteBlock], patch: &Patch, note: NoteId) -> Option<usize> {
+    let put_note = patch
+        .put_notes
+        .iter()
+        .find(|put_note| put_note.note == note)?;
+    match put_note.place {
+        NotePlace::After(other) => blocks
+            .iter()
+            .rposition(|note_block| note_block.note == other)
+            .map(|last| last + 1),
+        NotePlace::Before(other) => blocks
+            .iter()
+            .position(|note_block| note_block.note == other),
+    }
+}
+
+pub fn move_note_summaries(
+    notes: &mut Vec<NoteSummary>,
+    removed_notes: &mut Vec<NoteSummary>,
+    patch: &Patch,
+) {
+    for removed in &patch.remove_notes {
+        if let Some(place) = notes.iter().position(|summary| summary.id == *removed) {
+            removed_notes.push(notes.remove(place));
+        }
+    }
+    for put_note in &patch.put_notes {
+        let Some(kept) = removed_notes
+            .iter()
+            .position(|summary| summary.id == put_note.note)
+        else {
+            continue;
+        };
+        let place_of = |other: NoteId| notes.iter().position(|summary| summary.id == other);
+        let place = match put_note.place {
+            NotePlace::After(other) => place_of(other).map(|place| place + 1),
+            NotePlace::Before(other) => place_of(other),
+        };
+        if let Some(place) = place {
+            notes.insert(place, removed_notes.remove(kept));
+        }
     }
 }
