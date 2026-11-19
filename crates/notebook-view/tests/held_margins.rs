@@ -17,7 +17,12 @@ fn opened(notes: Vec<NoteEntry>, blocks: Vec<LaidOutBlock>) -> NotebookView {
     view
 }
 
-fn grown_by_a_block(view: &mut NotebookView, edited: NoteId, block_count: u64, blocks: Vec<LaidOutBlock>) {
+fn grown_by_a_block(
+    view: &mut NotebookView,
+    edited: NoteId,
+    block_count: u64,
+    blocks: Vec<LaidOutBlock>,
+) {
     view.hold_note_view_margins(edited);
     view.change_note(edited, block_count, 26);
     view.set_laid_out_run(whole_run(blocks));
@@ -115,7 +120,8 @@ fn once_the_reader_has_scrolled_on_to_the_next_note_the_release_moves_nothing_in
 }
 
 #[test]
-fn the_first_note_at_the_notebooks_top_keeps_its_margins_until_a_scroll_leaves_paper_above_it_in_their_place() {
+fn the_first_note_at_the_notebooks_top_keeps_its_margins_until_a_scroll_leaves_paper_above_it_in_their_place()
+ {
     let mut view = opened(
         vec![entry(note(1), 1, 26), entry(note(2), 1, 26)],
         vec![
@@ -165,4 +171,33 @@ fn a_new_viewport_height_gives_up_every_held_margin() {
     let mut view = two_short_notes_grown();
     view.set_viewport_height(400);
     assert_eq!(tops(view.laid_out_blocks()), [157, 537, 563, 589]);
+}
+
+#[test]
+fn a_short_notes_margins_and_height_fill_the_viewport_exactly_for_an_odd_remainder() {
+    let view = opened(
+        vec![entry(note(1), 1, 27), entry(note(2), 1, 26)],
+        vec![
+            laid_out(note(1), block(1), 27),
+            laid_out(note(2), block(2), 26),
+        ],
+    );
+    assert_eq!(tops(view.laid_out_blocks()), [117, 418]);
+    assert_eq!(view.note_separators(), [300]);
+}
+
+#[test]
+fn a_held_note_taller_than_the_viewport_keeps_the_margins_a_long_note_always_has() {
+    let blocks = |count: u8| {
+        (1..=count)
+            .map(|number| laid_out(note(1), block(number), 100))
+            .collect::<Vec<_>>()
+    };
+    let mut view = opened(vec![entry(note(1), 4, 400)], blocks(4));
+    view.scroll_to(200);
+    view.hold_note_view_margins(note(1));
+    view.change_note(note(1), 5, 100);
+    view.set_laid_out_run(whole_run(blocks(5)));
+    assert_eq!(tops(view.laid_out_blocks()), [40, 140, 240, 340, 440]);
+    assert_eq!(view.notebook_height(), 580);
 }

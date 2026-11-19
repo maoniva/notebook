@@ -104,7 +104,11 @@ impl Placing<'_> {
         })
     }
 
-    fn note_view_heights(&self, note: &NoteEntry, group: Option<&NoteGroup<'_>>) -> NoteViewHeights {
+    fn note_view_heights(
+        &self,
+        note: &NoteEntry,
+        group: Option<&NoteGroup<'_>>,
+    ) -> NoteViewHeights {
         let known_height = u64::from(note.exact_height.unwrap_or(note.estimated_height));
         let (note_height, above_laid_out_blocks, found_exact) = group
             .map_or((known_height, 0, false), |group| {
