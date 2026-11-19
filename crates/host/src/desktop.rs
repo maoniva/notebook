@@ -1,10 +1,3 @@
-//! The host for the desktop: Linux and, at first, macOS.
-//!
-//! [`run`] opens one window and runs an app in it until the app closes it. [`WindowHost`] keeps the host
-//! contract's rules for that window without the window itself, so the rules can be tested with no screen. What
-//! differs between Linux and macOS, such as the host abilities and where an app's data folder is, lives in one file
-//! for each.
-
 mod event_loop;
 mod frame_log;
 #[cfg(target_os = "linux")]

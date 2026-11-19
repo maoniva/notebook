@@ -19,10 +19,10 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
-drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 notebook-drawing = { path = "../notebook-drawing" }
+notebook-editor = { path = "../notebook-editor" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
@@ -30,6 +30,7 @@ notebook-view = { path = "../notebook-view" }
 text-layout = { path = "../text-layout" }
 
 [dev-dependencies]
+drawing = { path = "../drawing" }
 drawing-cpu = { path = "../drawing-cpu" }
 host-test = { path = "../host-test" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }

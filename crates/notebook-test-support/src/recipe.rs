@@ -80,7 +80,6 @@ impl Recipe {
             .join(format!("{}.sqlite", self.name))
     }
 
-    /// How many blocks the note at `note_index` holds, given a number for a note that is not a long note.
     pub(crate) fn long_note_block_count(&self, note_index: u32) -> Option<u32> {
         self.long_notes
             .iter()

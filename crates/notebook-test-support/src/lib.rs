@@ -1,4 +1,4 @@
-//! Generated libraries, fixtures and the script runner.
+//! Generated libraries, and the programs that make one and time reading it.
 //!
 //! A generated library is made from a [`Recipe`]: [`Recipe::content`] gives everything it holds as one storage
 //! save, and [`make_generated_library`] writes that into a library file. The same recipe always gives the same file.

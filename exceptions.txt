@@ -6,4 +6,3 @@ platforms | notebook-store-sqlite for aarch64-apple-darwin | rusqlite's bundled 
 platforms | notebook-store-sqlite for aarch64-apple-ios | rusqlite's bundled SQLite compiles C, and cc-rs cannot compile for Apple on Linux (docs/research/apple-check-from-linux.md)
 database-queries | crates/notebook-store-sqlite/tests/library_file.rs | the tests read the library file with SQL to see what the storage thread wrote; the crate's own code has no query
 database-queries | crates/notebook-store-sqlite/tests/rebuilding.rs | the tests read the library file with SQL to see what the storage thread wrote; the crate's own code has no query
-comments | crates/notebook-model/src/id.rs | the docs inside id_of! land on public structs, and the comment check cannot follow a macro to its item

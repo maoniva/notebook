@@ -2,10 +2,10 @@ use std::path::PathBuf;
 
 use notebook_model::{Block, BlockId, NoteId, NotebookId, Time};
 
-/// A text layout environment, as storage names it: the width given to text, the text size, and a fingerprint from
+/// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
 /// `text-layout` that changes whenever its fonts or line breaking change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct LayoutEnvironment {
+pub struct FingerprintedTextLayoutEnvironment {
     /// The width given to text, in whole pixels.
     pub text_width: u32,
     /// The text size, in whole pixels.
@@ -18,7 +18,7 @@ pub struct LayoutEnvironment {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchRequest {
     /// The text layout environment the launch lays out in.
-    pub environment: LayoutEnvironment,
+    pub environment: FingerprintedTextLayoutEnvironment,
     /// How many blocks to read before the anchor's block.
     pub blocks_before: u32,
     /// How many blocks to read from the anchor's block on, the anchor's block included.
@@ -166,7 +166,7 @@ pub struct Save {
     /// Blocks to remove.
     pub blocks_to_remove: Vec<BlockId>,
     /// The text layout environment the heights were measured in.
-    pub environment: Option<LayoutEnvironment>,
+    pub environment: Option<FingerprintedTextLayoutEnvironment>,
     /// Exact note heights.
     pub note_heights: Vec<NoteHeight>,
     /// The viewport anchor, when it moved.

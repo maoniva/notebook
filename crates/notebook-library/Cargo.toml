@@ -1,6 +1,6 @@
 [package]
 name = "notebook-library"
-description = "The open library in memory: loaded blocks, unsaved edits, and when to save."
+description = "The open library in memory: the loaded blocks, and the reads that load more."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

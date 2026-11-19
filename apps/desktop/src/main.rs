@@ -6,17 +6,15 @@
 //! presents, with the times, for measuring.
 
 use std::error::Error;
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use geometry::Size;
 use host::desktop::{WindowOptions, data_folder, run};
-use notebook_app::{APP_IDENTIFIER, NotebookApp, prepare_library_file};
+use notebook_app::{APP_IDENTIFIER, NotebookApp, named_library_file, prepare_library_file};
 use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;
 
-const USAGE: &str = "usage: notebook-desktop [library-file]";
 const WINDOW_TITLE: &str = "Notebook Rust";
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 
@@ -33,7 +31,7 @@ fn main() -> ExitCode {
 fn open_notebook() -> Result<(), Box<dyn Error>> {
     let program_started = Instant::now();
     let launch_time = wall_clock();
-    let named = named_library_file()?;
+    let named = named_library_file(std::env::args_os())?;
     let library_file =
         prepare_library_file(data_folder(APP_IDENTIFIER).as_deref(), named.as_deref())?;
     let app = NotebookApp::new(start_storage_thread()?, library_file, launch_time);
@@ -43,15 +41,6 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         frame_log: std::env::var_os("NOTEBOOK_FRAME_LOG").map(|_| program_started),
     };
     Ok(run(app, options)?)
-}
-
-fn named_library_file() -> Result<Option<PathBuf>, Box<dyn Error>> {
-    let mut arguments = std::env::args_os().skip(1);
-    let named = arguments.next().map(PathBuf::from);
-    if arguments.next().is_some() {
-        return Err(USAGE.into());
-    }
-    Ok(named)
 }
 
 fn wall_clock() -> Time {

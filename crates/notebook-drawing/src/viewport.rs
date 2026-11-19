@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::BlockId;
 use notebook_view::NotebookView;
 
@@ -48,6 +48,17 @@ pub struct ViewportPicture {
     pub theme: Theme,
 }
 
+/// Draws the paper alone over the area of `picture`, as a viewport shows when there is no notebook view.
+#[must_use]
+pub fn draw_paper(picture: ViewportPicture) -> DisplayList {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::default(), picture.area),
+        colour: picture.theme.paper,
+    });
+    display_list
+}
+
 /// Draws what the viewport of `view` shows: the paper, the laid out blocks in it at their block tops, and the note
 /// separators in it.
 ///
@@ -58,11 +69,7 @@ pub fn draw_viewport<S: BuildHasher>(
     layouts: &HashMap<BlockId, BlockLayout, S>,
     picture: ViewportPicture,
 ) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::default(), picture.area),
-        colour: picture.theme.paper,
-    });
+    let mut display_list = draw_paper(picture);
     let text_left = f32::from(picture.text_left);
     let separators_in_viewport = view
         .note_separators()
@@ -99,11 +106,5 @@ fn screen_y(view: &NotebookView, notebook_y: u64) -> Option<f32> {
         return None;
     }
     let whole = i32::try_from(below_top).ok()?;
-    Some(exact_f32(whole))
-}
-
-fn exact_f32(whole: i32) -> f32 {
-    let high = i16::try_from(whole >> 16).unwrap_or_default();
-    let low = u16::try_from(whole & 0xffff).unwrap_or_default();
-    f32::from(high).mul_add(65_536.0, f32::from(low))
+    Some(pixels_from_whole(whole))
 }

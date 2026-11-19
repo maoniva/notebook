@@ -1,6 +1,8 @@
 use notebook_model::BlockId;
 
-use crate::notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, PlacedBlock};
+use crate::notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, PlacedBlock};
+
+const ROOM_ABOVE_SHORT_NOTE: (u64, u64) = (2, 5);
 
 #[derive(Clone, Debug, Default)]
 pub struct Placed {
@@ -33,7 +35,7 @@ struct NoteViewHeights {
 pub fn place(
     notes: &[NoteEntry],
     run: &LaidOutRun,
-    spacing: NoteSpacing,
+    margins: NoteViewMargins,
     viewport_height: u32,
 ) -> Placed {
     let mut groups = note_groups(run).into_iter().peekable();
@@ -42,10 +44,10 @@ pub fn place(
     for (index, note) in notes.iter().enumerate() {
         if index > 0 {
             placed.separator_tops.push(note_view_top);
-            note_view_top += u64::from(spacing.separator_height);
+            note_view_top += u64::from(margins.separator_height);
         }
         let group = groups.next_if(|group| group.blocks[0].note == note.id);
-        let heights = note_view_heights(note, group.as_ref(), spacing, viewport_height);
+        let heights = note_view_heights(note, group.as_ref(), margins, viewport_height);
         if heights.found_exact {
             let height = u32::try_from(heights.note_height).unwrap_or(u32::MAX);
             placed.exact_heights.push((index, height));
@@ -85,7 +87,7 @@ fn note_groups(run: &LaidOutRun) -> Vec<NoteGroup<'_>> {
 fn note_view_heights(
     note: &NoteEntry,
     group: Option<&NoteGroup<'_>>,
-    spacing: NoteSpacing,
+    margins: NoteViewMargins,
     viewport_height: u32,
 ) -> NoteViewHeights {
     let known_height = u64::from(note.exact_height.unwrap_or(note.estimated_height));
@@ -93,11 +95,11 @@ fn note_view_heights(
         .map_or((known_height, 0, false), |group| {
             heights_around(note, group, known_height)
         });
-    let top_margin = u64::from(spacing.top_margin);
-    let bottom_margin = u64::from(spacing.bottom_margin);
+    let top_margin = u64::from(margins.top_margin);
+    let bottom_margin = u64::from(margins.bottom_margin);
     let room_left =
         u64::from(viewport_height).saturating_sub(top_margin + note_height + bottom_margin);
-    let more_above = room_left * 2 / 5;
+    let more_above = room_left * ROOM_ABOVE_SHORT_NOTE.0 / ROOM_ABOVE_SHORT_NOTE.1;
     NoteViewHeights {
         top_margin: top_margin + more_above,
         note_height,

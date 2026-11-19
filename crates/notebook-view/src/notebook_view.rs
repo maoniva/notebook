@@ -2,9 +2,9 @@ use notebook_model::{BlockId, NoteId};
 
 use crate::placing::{Placed, place};
 
-/// The space around and between note views, in whole pixels.
+/// The margins of a note view and the note separator between two note views, in whole pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct NoteSpacing {
+pub struct NoteViewMargins {
     /// The top margin of a note view at least as tall as the viewport.
     pub top_margin: u32,
     /// The bottom margin of a note view at least as tall as the viewport.
@@ -75,7 +75,7 @@ pub struct PlacedBlock {
 #[derive(Clone, Debug)]
 pub struct NotebookView {
     notes: Vec<NoteEntry>,
-    spacing: NoteSpacing,
+    margins: NoteViewMargins,
     viewport_height: u32,
     run: LaidOutRun,
     placed: Placed,
@@ -87,10 +87,10 @@ impl NotebookView {
     /// A notebook view of `notes`, in notebook order, with no block laid out, under a viewport `viewport_height`
     /// pixels tall.
     #[must_use]
-    pub fn new(notes: Vec<NoteEntry>, spacing: NoteSpacing, viewport_height: u32) -> Self {
+    pub fn new(notes: Vec<NoteEntry>, margins: NoteViewMargins, viewport_height: u32) -> Self {
         let mut view = Self {
             notes,
-            spacing,
+            margins,
             viewport_height,
             run: LaidOutRun::default(),
             placed: Placed::default(),
@@ -205,7 +205,7 @@ impl NotebookView {
     }
 
     fn place_again(&mut self) {
-        self.placed = place(&self.notes, &self.run, self.spacing, self.viewport_height);
+        self.placed = place(&self.notes, &self.run, self.margins, self.viewport_height);
         for (index, height) in &self.placed.exact_heights {
             self.notes[*index].exact_height = Some(*height);
         }
@@ -220,8 +220,8 @@ impl NotebookView {
         self.move_viewport_to(anchored_offset.unwrap_or(self.viewport_offset));
     }
 
-    fn move_viewport_to(&mut self, offset: u64) {
-        self.viewport_offset = offset.min(self.largest_viewport_offset());
+    fn move_viewport_to(&mut self, viewport_offset: u64) {
+        self.viewport_offset = viewport_offset.min(self.largest_viewport_offset());
         self.anchor = self.anchor_at_viewport_top();
     }
 

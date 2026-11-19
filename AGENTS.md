@@ -20,7 +20,8 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   and are for reading: "the old app did it" is evidence about behaviour and never a reason for a design (ADR 0001).
 - **Names.** Build a name from glossary terms and plain words, such as `note_height` or `viewport_offset`. Qualify
   a general word with what it belongs to.
-- **Comments.** The only comments are `///` docs on public items and `// SAFETY:` notes on `unsafe` blocks. What
+- **Comments.** The only comments are `///` docs on public items, the `//!` doc at the top of a crate's root file
+  (`lib.rs`, `main.rs`, a `src/bin` file, `tests/main.rs`) and `// SAFETY:` notes on `unsafe` blocks. What
   another comment would say goes into a name or a test.
 - **`unsafe`** belongs only where Rust talks to code outside Rust.
 - **Platform differences** go through a host ability (ADR 0006).
@@ -41,6 +42,7 @@ Run these from the repository root. The tasks are named in `.ltconf`.
 | `livetree task build` | Builds every crate and target |
 | `livetree task test` | Runs the tests through `cargo-nextest`. Arguments after `--` go to `cargo nextest run`. |
 | `livetree task check` | Runs every check of the architecture's rules (`cargo xtask check`). `cargo xtask check <name>` runs one, and `cargo xtask` lists them. |
+| `livetree task platforms` | Checks the shared crates for the web and Android targets, and the shared crates and adapters for macOS and iOS (`cargo xtask check platforms`, which `livetree task check` also runs) |
 | `livetree task lint` | Checks formatting, then runs clippy with every warning treated as an error |
 | `livetree task format` | Formats the workspace |
 | `livetree task screenshot` | Runs the program on a copy of the large generated library under a virtual X screen, saves screenshots of the first screen and of the screen after ten clicks of the wheel to `/var/tmp/notebook-rust/screenshots/`, and fails if a frame is presented while nothing happens |

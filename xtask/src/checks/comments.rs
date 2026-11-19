@@ -12,13 +12,16 @@ use crate::workspace::Workspace;
 pub const CHECK: Check = Check {
     name: "comments",
     rule: 10,
-    summary: "comments are only /// docs on public items and // SAFETY: notes",
+    summary: "comments are only /// docs on public items, //! docs at the top of a crate's root file and // SAFETY: notes",
     limits: None,
     run,
 };
 
 const SAFETY_NOTE: &str = "// SAFETY:";
-const ALLOWED: &str = "the only comments are /// docs on public items and // SAFETY: notes";
+const ALLOWED: &str = "the only comments are /// docs on public items, //! docs at the top of a crate's root file and \
+                       // SAFETY: notes";
+const CRATE_ROOT_FILES: [&str; 3] = ["src/lib.rs", "src/main.rs", "tests/main.rs"];
+const PROGRAM_FOLDER: &str = "src/bin/";
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let mut violations = Vec::new();
@@ -44,6 +47,7 @@ fn file_violations(file: &SourceFile) -> Vec<Violation> {
     let mut violations = Vec::new();
     let mut in_safety_note = false;
     let mut previous: Option<&SourceToken> = None;
+    let mut at_top_of_crate_root = is_crate_root_file(&file.path_in_crate);
     for token in &file.tokens {
         let continues_note = in_safety_note
             && previous.is_some_and(|previous| {
@@ -60,10 +64,23 @@ fn file_violations(file: &SourceFile) -> Vec<Violation> {
                 doc_style: Some(DocStyle::Outer),
             } => (!public_doc_lines.contains(&token.line))
                 .then(|| format!("is a /// doc on an item that is not public; {ALLOWED}")),
+            TokenKind::LineComment {
+                doc_style: Some(DocStyle::Inner),
+            } => (!at_top_of_crate_root).then(|| {
+                format!("is a //! doc that is not at the top of a crate's root file; {ALLOWED}")
+            }),
             TokenKind::BlockComment { .. } => Some(format!("is a comment; {ALLOWED}")),
             TokenKind::Whitespace => continue,
             _ => None,
         };
+        if !matches!(
+            token.kind,
+            TokenKind::LineComment {
+                doc_style: Some(DocStyle::Inner)
+            }
+        ) {
+            at_top_of_crate_root = false;
+        }
         if !matches!(token.kind, TokenKind::LineComment { doc_style: None }) {
             in_safety_note = false;
         }
@@ -72,6 +89,13 @@ fn file_violations(file: &SourceFile) -> Vec<Violation> {
         }
     }
     violations
+}
+
+fn is_crate_root_file(path_in_crate: &str) -> bool {
+    CRATE_ROOT_FILES.contains(&path_in_crate)
+        || path_in_crate
+            .strip_prefix(PROGRAM_FOLDER)
+            .is_some_and(|name| !name.contains('/'))
 }
 
 fn public_doc_lines(text: &str) -> syn::Result<BTreeSet<usize>> {
@@ -88,7 +112,7 @@ struct PublicDocFinder {
 
 impl PublicDocFinder {
     fn note(&mut self, attributes: &[Attribute], visibility: &Visibility) {
-        if !matches!(visibility, Visibility::Inherited) {
+        if matches!(visibility, Visibility::Public(_)) {
             self.note_public(attributes);
         }
     }
@@ -134,7 +158,7 @@ impl<'ast> Visit<'ast> for PublicDocFinder {
 
     fn visit_item_enum(&mut self, i: &'ast syn::ItemEnum) {
         let item = i;
-        if !matches!(item.vis, Visibility::Inherited) {
+        if matches!(item.vis, Visibility::Public(_)) {
             for variant in &item.variants {
                 self.note_public(&variant.attrs);
                 for field in &variant.fields {
@@ -147,7 +171,7 @@ impl<'ast> Visit<'ast> for PublicDocFinder {
 
     fn visit_item_trait(&mut self, i: &'ast syn::ItemTrait) {
         let item = i;
-        if !matches!(item.vis, Visibility::Inherited) {
+        if matches!(item.vis, Visibility::Public(_)) {
             for trait_item in &item.items {
                 let attributes = match trait_item {
                     syn::TraitItem::Const(trait_item) => &trait_item.attrs,

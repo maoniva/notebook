@@ -1,24 +1,25 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::Point;
+use geometry::{Point, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
     App, Appearance, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, Lifecycle, ScrollDelta, ScrollEvent, TextInputDocument,
+    HostRequest, HostState, Lifecycle, ScrollEvent, TextInputDocument,
 };
 use notebook_drawing::{
-    BlockLayout, Theme, ViewportPicture, draw_viewport, estimated_note_height, lay_out_block,
+    BlockLayout, Theme, ViewportPicture, draw_paper, draw_viewport, estimated_note_height,
+    lay_out_block,
 };
+use notebook_editor::ViewportScrolling;
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
-use notebook_store::{Direction, LaunchRequest, LayoutEnvironment, Storage};
+use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
-use crate::pixels::{exact_f32, whole_at_most, whole_covering, whole_toward_zero};
 use crate::settings::{
-    LONGEST_TEXT_WIDTH, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
-    SCROLL_LINE_IN_TEXT_LINES, SIDE_MARGIN, SPACING, TEXT_SIZE,
+    LONGEST_TEXT_WIDTH, NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT,
+    SCREENS_LOADED_AROUND_VIEWPORT, SIDE_MARGIN, TEXT_SIZE,
 };
 
 /// Notebook, as an app any host can run.
@@ -26,7 +27,8 @@ use crate::settings::{
 /// It is given the storage thread and the path of the library file when it is made, and the time it launched,
 /// since it reads no clock of its own. It reads at launch once the host has started and reported the app area's
 /// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
-/// It waits for storage only while it draws a frame, and only for reads it needs for that frame.
+/// It waits for the replies to the reads it has sent, but never sends a read just to wait for it, at three
+/// moments: when it draws a frame, when it handles a scroll, and when the app area changes size.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -37,7 +39,7 @@ pub struct NotebookApp {
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
-    scroll_remainder: f32,
+    scrolling: ViewportScrolling,
     drawn_blocks: Vec<PlacedBlock>,
     requests: Vec<HostRequest>,
 }
@@ -59,19 +61,16 @@ impl NotebookApp {
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
-            scroll_remainder: 0.0,
+            scrolling: ViewportScrolling::default(),
             drawn_blocks: Vec::new(),
             requests: Vec::new(),
         }
     }
 
-    /// The viewport offset, once the notebook is open.
-    #[must_use]
-    pub fn viewport_offset(&self) -> Option<u64> {
-        self.view.as_ref().map(NotebookView::viewport_offset)
-    }
-
     /// The blocks loaded from storage, in notebook order.
+    ///
+    /// A host sees which blocks are drawn but not which are loaded, so this is how a test sees that blocks far from
+    /// the viewport are let go of.
     #[must_use]
     pub fn loaded_blocks(&self) -> Vec<BlockId> {
         self.library
@@ -79,12 +78,6 @@ impl NotebookApp {
             .iter()
             .map(|note_block| note_block.block.id())
             .collect()
-    }
-
-    /// The blocks the last frame drew, in notebook order, with their block tops.
-    #[must_use]
-    pub fn drawn_blocks(&self) -> &[PlacedBlock] {
-        &self.drawn_blocks
     }
 
     fn start(&mut self, state: HostState) {
@@ -117,24 +110,11 @@ impl NotebookApp {
 
     fn scroll(&mut self, scroll: ScrollEvent) {
         self.bring_view_up_to_date();
-        let line_height = self
-            .host_state
-            .map_or(0, |state| text_layout_environment(state).line_height());
-        let pixels = match scroll.delta {
-            ScrollDelta::Lines(lines) => {
-                lines.y * f32::from(line_height) * f32::from(SCROLL_LINE_IN_TEXT_LINES)
-            }
-            ScrollDelta::Pixels(pixels) => pixels.y,
-        };
-        self.scroll_remainder += pixels;
-        let whole = whole_toward_zero(self.scroll_remainder);
-        self.scroll_remainder -= exact_f32(whole);
-        let Some(view) = self.view.as_mut() else {
+        let (Some(state), Some(view)) = (self.host_state, self.view.as_mut()) else {
             return;
         };
-        let offset_before = view.viewport_offset();
-        view.scroll_by(i64::from(whole));
-        if view.viewport_offset() != offset_before {
+        let line_height = text_layout_environment(state).line_height();
+        if self.scrolling.scroll(view, scroll.delta, line_height) {
             self.requests.push(HostRequest::Frame);
         }
     }
@@ -180,7 +160,7 @@ impl NotebookApp {
                 ),
             })
             .collect();
-        let mut view = NotebookView::new(notes, SPACING, self.viewport_height());
+        let mut view = NotebookView::new(notes, NOTE_VIEW_MARGINS, self.viewport_height());
         view.set_laid_out_run(run);
         match notebook
             .anchor
@@ -275,7 +255,7 @@ impl NotebookApp {
 
     fn viewport_height(&self) -> u32 {
         self.host_state
-            .map_or(0, |state| whole_covering(state.area.size.height))
+            .map_or(0, |state| whole_pixels_covering(state.area.size.height))
     }
 
     fn blocks_per_screen(&self) -> u32 {
@@ -287,8 +267,11 @@ impl NotebookApp {
             + 1
     }
 
-    fn storage_environment(&self, environment: TextLayoutEnvironment) -> LayoutEnvironment {
-        LayoutEnvironment {
+    fn storage_environment(
+        &self,
+        environment: TextLayoutEnvironment,
+    ) -> FingerprintedTextLayoutEnvironment {
+        FingerprintedTextLayoutEnvironment {
             text_width: u32::from(environment.text_width),
             text_size: u32::from(environment.text_size),
             layout_fingerprint: self.layout_fingerprint,
@@ -320,7 +303,7 @@ impl App for NotebookApp {
             .expect("a host draws a frame only after it has started the app");
         let picture = picture(state);
         let (display_list, drawn_blocks) = self.view.as_ref().map_or_else(
-            || (draw_viewport_of_nothing(picture), Vec::new()),
+            || (draw_paper(picture), Vec::new()),
             |view| {
                 (
                     draw_viewport(view, &self.layouts, picture),
@@ -342,10 +325,11 @@ impl App for NotebookApp {
 
     fn hit_kind(&self, point: Point) -> HitKind {
         let over_a_block = self.drawn_blocks.iter().any(|placed| {
-            let offset = self.viewport_offset().unwrap_or(0);
-            let top = placed.block_top.saturating_sub(offset);
-            let bottom = (placed.block_top + u64::from(placed.height)).saturating_sub(offset);
-            let y = u64::try_from(whole_at_most(point.y)).unwrap_or(0);
+            let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
+            let top = placed.block_top.saturating_sub(viewport_offset);
+            let bottom =
+                (placed.block_top + u64::from(placed.height)).saturating_sub(viewport_offset);
+            let y = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
             (top..bottom).contains(&y)
         });
         if over_a_block {
@@ -360,19 +344,13 @@ impl App for NotebookApp {
     }
 }
 
-fn draw_viewport_of_nothing(picture: ViewportPicture) -> drawing::DisplayList {
-    let mut display_list = drawing::DisplayList::new();
-    display_list.push(drawing::DisplayItem::FillRect {
-        rect: geometry::Rect::new(Point::default(), picture.area),
-        colour: picture.theme.paper,
-    });
-    display_list
+fn area_width(state: HostState) -> u16 {
+    u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)
 }
 
 fn text_layout_environment(state: HostState) -> TextLayoutEnvironment {
-    let area_width = u16::try_from(whole_at_most(state.area.size.width)).unwrap_or(0);
     TextLayoutEnvironment {
-        text_width: area_width
+        text_width: area_width(state)
             .saturating_sub(SIDE_MARGIN * 2)
             .clamp(1, LONGEST_TEXT_WIDTH),
         text_size: TEXT_SIZE,
@@ -392,10 +370,9 @@ fn laid_out_reach(view: &NotebookView) -> (u64, u64) {
 
 fn picture(state: HostState) -> ViewportPicture {
     let text_width = text_layout_environment(state).text_width;
-    let area_width = u16::try_from(whole_at_most(state.area.size.width)).unwrap_or(0);
     ViewportPicture {
         area: state.area.size,
-        text_left: area_width.saturating_sub(text_width) / 2,
+        text_left: area_width(state).saturating_sub(text_width) / 2,
         text_width,
         theme: match state.preferences.appearance {
             Appearance::Light => Theme::LIGHT,

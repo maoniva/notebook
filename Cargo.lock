@@ -996,6 +996,7 @@ dependencies = [
  "host-contract",
  "host-test",
  "notebook-drawing",
+ "notebook-editor",
  "notebook-library",
  "notebook-model",
  "notebook-store",
@@ -1035,6 +1036,12 @@ version = "0.0.0"
 [[package]]
 name = "notebook-editor"
 version = "0.0.0"
+dependencies = [
+ "geometry",
+ "host-contract",
+ "notebook-model",
+ "notebook-view",
+]
 
 [[package]]
 name = "notebook-ios"

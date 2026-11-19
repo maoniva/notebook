@@ -46,15 +46,6 @@ pub fn place_in_small_library(block: BlockId) -> usize {
         .expect("the block is in the small library")
 }
 
-/// The text of a block of the small library.
-pub fn text_in_small_library(block: BlockId) -> String {
-    let content = Recipe::SMALL.content();
-    content.blocks[place_in_small_library(block)]
-        .block
-        .text()
-        .to_owned()
-}
-
 pub fn places(blocks: impl IntoIterator<Item = BlockId>) -> Vec<usize> {
     blocks.into_iter().map(place_in_small_library).collect()
 }

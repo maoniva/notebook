@@ -60,3 +60,28 @@ fn the_program_refuses_an_apps_data_folder() {
         )
     );
 }
+
+#[test]
+fn the_program_refuses_a_path_that_reaches_an_apps_data_folder_through_a_link() {
+    let folder = new_test_folder();
+    let stand_in_data_folder = folder.join("share/com.avinoam.notebook2");
+    std::fs::create_dir_all(&stand_in_data_folder).unwrap();
+    std::fs::write(stand_in_data_folder.join("library.sqlite"), b"real notes").unwrap();
+    std::os::unix::fs::symlink(&stand_in_data_folder, folder.join("x")).unwrap();
+    let path = folder.join("x/library.sqlite");
+
+    let output = generate_library(&["small", "--path", path.to_str().expect("a UTF-8 path")]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        format!(
+            "generate-library: {} is inside an app's data folder, where a generated library is never written\n",
+            path.display()
+        )
+    );
+    assert_eq!(
+        std::fs::read(stand_in_data_folder.join("library.sqlite")).unwrap(),
+        b"real notes"
+    );
+}

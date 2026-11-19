@@ -1,4 +1,4 @@
-//! Lays out a styled paragraph into lines, and answers where the caret sits and which text offset a point hits.
+//! Lays out a paragraph's text into lines, and fingerprints the fonts and rules a layout depends on.
 
 mod fingerprint;
 mod fonts;

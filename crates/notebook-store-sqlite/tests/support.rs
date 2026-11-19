@@ -8,7 +8,7 @@ static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
 
 /// A new folder under `/var/tmp/notebook-rust/` for one test's library file.
 pub fn new_library_path() -> PathBuf {
-    let folder = PathBuf::from("/var/tmp/notebook-rust/ticket-14/tests").join(format!(
+    let folder = PathBuf::from("/var/tmp/notebook-rust/tests/notebook-store-sqlite").join(format!(
         "{}-{}",
         std::process::id(),
         NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)
@@ -66,7 +66,9 @@ use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NotebookId, OrderKey, Span,
     TextOffset, Time,
 };
-use notebook_store::{LayoutEnvironment, NoteBlock, NoteToPut, NotebookToPut, Save};
+use notebook_store::{
+    FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut, NotebookToPut, Save,
+};
 
 pub const CREATED: i64 = 1_763_500_000_000;
 
@@ -90,7 +92,7 @@ pub fn block_id(number: u32) -> BlockId {
     BlockId::new(fixed_id(3, number))
 }
 
-pub const ENVIRONMENT: LayoutEnvironment = LayoutEnvironment {
+pub const ENVIRONMENT: FingerprintedTextLayoutEnvironment = FingerprintedTextLayoutEnvironment {
     text_width: 640,
     text_size: 17,
     layout_fingerprint: *b"fonts-01",

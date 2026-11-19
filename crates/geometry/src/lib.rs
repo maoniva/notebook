@@ -1,5 +1,12 @@
 //! Points, sizes and rectangles, in pixels that do not depend on the screen's density.
 
+mod pixels;
+
+pub use pixels::{
+    LARGEST_EXACT_WHOLE_PIXELS, pixels_from_f64, pixels_from_whole, whole_pixels_at_most,
+    whole_pixels_covering, whole_pixels_toward_zero,
+};
+
 /// A place, measured right and down from an origin.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {

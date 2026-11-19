@@ -1,6 +1,6 @@
 [package]
 name = "notebook-test-support"
-description = "Generated libraries, fixtures and the script runner."
+description = "Generated libraries, and the programs that make one and time reading it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

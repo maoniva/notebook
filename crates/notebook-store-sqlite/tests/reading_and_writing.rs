@@ -1,7 +1,8 @@
 use notebook_model::{BlockId, OrderKey, Time};
 use notebook_store::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, LayoutEnvironment,
-    NoteBlock, NoteHeight, Save, StorageAnswer, StorageRequest, StoreError, ViewportAnchorToSave,
+    BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
+    LaunchedNotebook, NoteBlock, NoteHeight, Save, StorageAnswer, StorageRequest, StoreError,
+    ViewportAnchorToSave,
 };
 
 use crate::support::{
@@ -292,7 +293,11 @@ fn measured_save() -> Save {
     written
 }
 
-fn launch_in(asker: &mut Asker, environment: LayoutEnvironment, now: i64) -> LaunchedNotebook {
+fn launch_in(
+    asker: &mut Asker,
+    environment: FingerprintedTextLayoutEnvironment,
+    now: i64,
+) -> LaunchedNotebook {
     let request = LaunchRequest {
         environment,
         blocks_before: 0,
@@ -318,7 +323,7 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
         Some(Some(22))
     );
 
-    let other_environment = LayoutEnvironment {
+    let other_environment = FingerprintedTextLayoutEnvironment {
         text_width: 320,
         ..ENVIRONMENT
     };
@@ -364,7 +369,7 @@ fn only_the_four_environments_used_last_are_kept_with_their_heights() {
     save(&mut asker, notebook_save(0, 0));
     launch_in(&mut asker, ENVIRONMENT, CREATED);
     save(&mut asker, measured_save());
-    let width = |text_width| LayoutEnvironment {
+    let width = |text_width| FingerprintedTextLayoutEnvironment {
         text_width,
         ..ENVIRONMENT
     };

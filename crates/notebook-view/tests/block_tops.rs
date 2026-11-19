@@ -1,7 +1,9 @@
 use notebook_model::{BlockId, Id, NoteId, Time};
-use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NotebookView, PlacedBlock};
+use notebook_view::{
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock,
+};
 
-pub const SPACING: NoteSpacing = NoteSpacing {
+pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     top_margin: 40,
     bottom_margin: 40,
     separator_height: 1,
@@ -43,7 +45,7 @@ fn three_notes() -> NotebookView {
             entry(note(2), 20, 500),
             entry(note(3), 1, 26),
         ],
-        SPACING,
+        NOTE_VIEW_MARGINS,
         300,
     );
     view.set_laid_out_run(LaidOutRun {
@@ -83,7 +85,7 @@ fn a_saved_note_height_counts_in_place_of_the_estimate() {
             },
             entry(note(2), 1, 26),
         ],
-        SPACING,
+        NOTE_VIEW_MARGINS,
         300,
     );
     view.set_laid_out_run(LaidOutRun {
@@ -98,7 +100,7 @@ fn a_saved_note_height_counts_in_place_of_the_estimate() {
 
 #[test]
 fn blocks_laid_out_at_the_end_of_a_note_sit_below_the_rest_of_its_estimate() {
-    let mut view = NotebookView::new(vec![entry(note(1), 10, 400)], SPACING, 300);
+    let mut view = NotebookView::new(vec![entry(note(1), 10, 400)], NOTE_VIEW_MARGINS, 300);
     view.set_laid_out_run(LaidOutRun {
         blocks: vec![
             laid_out(note(1), block(1), 26),
