@@ -17,6 +17,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Vietnamese letters (U+1EA0 to U+1EF1) and their combining marks, which none of the bundled Inter files covers | `text-layout`, as a fallback font or a further Inter file |
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
+| Formats and kinds in layout. `Fonts::lay_out_paragraph` lays out plain text in regular Inter at the text size, with lines one and a half times as tall. | `text-layout` |
+| Where the caret sits, which text offset a point hits, and where a line starts and ends. Phase 1 builds them with the editor. | `text-layout` |
+| A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
 
 ## Platforms
 
@@ -26,6 +29,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
+| Lines and clips in the display list. It holds filled rectangles and glyph runs. | `drawing`, `drawing-cpu` |
+| Drawing for a screen with more than one pixel per point. `Renderer::draw` draws a display list at one image pixel per pixel. | `drawing-cpu`, with the scale from the host |
+| Glyph outlines kept between frames. `Renderer::draw` prepares every glyph again for each image. | `drawing-cpu` |
 | A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
 | Anything measured on a real iPhone. iOS means the simulator. | none |
 | The programs. `apps/desktop` and `apps/ios` hold an empty `main` until a host and `notebook-app` exist. | `apps/` |
