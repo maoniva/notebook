@@ -1,0 +1,257 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Instant;
+
+use host_contract::{App, Appearance, HostTime, ModifierKey, Modifiers, ScrollPhase};
+use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
+use winit::event::{MouseScrollDelta, ScrollSource, StartCause, TouchPhase, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::ModifiersState;
+use winit::window::{Theme, Window, WindowAttributes, WindowId};
+
+use super::frame_log::FrameLog;
+use super::presenting::Presenter;
+use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
+use super::{DesktopError, WindowOptions};
+
+/// Opens one window and runs `app` in it until the app closes it.
+///
+/// The app is started once the window and its drawing surface exist. Its frames are drawn on the processor and
+/// presented at the screen refresh that follows each request for one, and at no other time unless the platform
+/// needs the window's content again.
+///
+/// # Errors
+///
+/// Returns an error when the window system cannot be reached, or the window or its drawing surface cannot be made
+/// or presented to.
+pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), DesktopError> {
+    let event_loop = EventLoop::new().map_err(DesktopError::from_platform)?;
+    let started = Instant::now();
+    let frame_log = options.frame_log.then(|| FrameLog::new(started));
+    let error = Rc::new(RefCell::new(None));
+    let desktop = DesktopLoop {
+        started,
+        options,
+        waiting_app: Some(app),
+        open_window: None,
+        error: Rc::clone(&error),
+        frame_log,
+    };
+    event_loop
+        .run_app(desktop)
+        .map_err(DesktopError::from_platform)?;
+    error.take().map_or(Ok(()), Err)
+}
+
+struct DesktopLoop<A: App> {
+    started: Instant,
+    options: WindowOptions,
+    waiting_app: Option<A>,
+    open_window: Option<OpenWindow<A>>,
+    error: Rc<RefCell<Option<DesktopError>>>,
+    frame_log: Option<FrameLog>,
+}
+
+struct OpenWindow<A: App> {
+    window: Arc<dyn Window>,
+    presenter: Presenter,
+    host: WindowHost<A>,
+}
+
+impl<A: App> DesktopLoop<A> {
+    fn now(&self) -> HostTime {
+        HostTime(self.started.elapsed())
+    }
+
+    fn open(&mut self, event_loop: &dyn ActiveEventLoop) -> Result<(), DesktopError> {
+        let Some(app) = self.waiting_app.take() else {
+            return Ok(());
+        };
+        let attributes = WindowAttributes::default()
+            .with_title(self.options.title.clone())
+            .with_surface_size(LogicalSize::new(
+                f64::from(self.options.surface_size.width),
+                f64::from(self.options.surface_size.height),
+            ));
+        let window: Arc<dyn Window> = Arc::from(
+            event_loop
+                .create_window(attributes)
+                .map_err(DesktopError::from_platform)?,
+        );
+        let presenter = Presenter::new(event_loop, Arc::clone(&window))?;
+        if let Some(frame_log) = &self.frame_log {
+            frame_log.window_opened();
+        }
+        let mut host = WindowHost::new(app, surface_size(&*window), self.now());
+        host.set_appearance(appearance(window.theme()), self.now());
+        self.open_window = Some(OpenWindow {
+            window,
+            presenter,
+            host,
+        });
+        Ok(())
+    }
+
+    fn pass_window_event(&mut self, event: &WindowEvent) -> Result<(), DesktopError> {
+        let now = self.now();
+        let Some(open) = self.open_window.as_mut() else {
+            return Ok(());
+        };
+        let host = &mut open.host;
+        match *event {
+            WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                host.resize(surface_size(&*open.window), now);
+            }
+            WindowEvent::CloseRequested => host.request_close(now),
+            WindowEvent::Focused(focused) => host.set_focus(focused, now),
+            WindowEvent::Occluded(occluded) => host.set_occluded(occluded, now),
+            WindowEvent::ThemeChanged(theme) => host.set_appearance(appearance(Some(theme)), now),
+            WindowEvent::PointerMoved { position, .. } => host.move_pointer(position.x, position.y),
+            WindowEvent::ModifiersChanged(ref modifiers) => {
+                host.set_modifiers(modifiers_of(modifiers.state()));
+            }
+            WindowEvent::MouseWheel {
+                delta,
+                phase,
+                source,
+                ..
+            } => {
+                if let Some(delta) = wheel_delta(delta) {
+                    host.turn_wheel(delta, scroll_phase(source, phase), now);
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                let frame_started = Instant::now();
+                let frame = host.frame(now);
+                let frame_drawn = Instant::now();
+                let image = host.render(&frame);
+                let image_drawn = Instant::now();
+                open.presenter.present(&*open.window, &image)?;
+                if let Some(frame_log) = &mut self.frame_log {
+                    frame_log.frame_presented(frame_started, frame_drawn, image_drawn);
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn after_events(&self, event_loop: &dyn ActiveEventLoop) {
+        let Some(open) = self.open_window.as_ref() else {
+            return;
+        };
+        if open.host.wants_close() {
+            event_loop.exit();
+            return;
+        }
+        if open.host.wants_frame() {
+            open.window.request_redraw();
+        }
+        event_loop.set_control_flow(
+            open.host
+                .wake_at()
+                .and_then(|wake_at| self.started.checked_add(wake_at.0))
+                .map_or(ControlFlow::Wait, ControlFlow::WaitUntil),
+        );
+    }
+
+    fn stop(&self, event_loop: &dyn ActiveEventLoop, error: DesktopError) {
+        self.error.replace(Some(error));
+        event_loop.exit();
+    }
+}
+
+impl<A: App> ApplicationHandler for DesktopLoop<A> {
+    fn new_events(&mut self, _event_loop: &dyn ActiveEventLoop, cause: StartCause) {
+        let now = self.now();
+        if let (StartCause::ResumeTimeReached { .. }, Some(open)) =
+            (cause, self.open_window.as_mut())
+        {
+            open.host.wake_if_due(now);
+        }
+    }
+
+    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
+        if let Err(error) = self.open(event_loop) {
+            self.stop(event_loop, error);
+            return;
+        }
+        self.after_events(event_loop);
+    }
+
+    fn window_event(
+        &mut self,
+        event_loop: &dyn ActiveEventLoop,
+        _window: WindowId,
+        event: WindowEvent,
+    ) {
+        if let Err(error) = self.pass_window_event(&event) {
+            self.stop(event_loop, error);
+            return;
+        }
+        self.after_events(event_loop);
+    }
+
+    fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
+        let now = self.now();
+        if let Some(open) = self.open_window.as_mut() {
+            open.host.end_turn(now);
+        }
+        self.after_events(event_loop);
+    }
+}
+
+fn surface_size(window: &dyn Window) -> SurfaceSize {
+    let size = window.surface_size();
+    SurfaceSize {
+        width: size.width,
+        height: size.height,
+        scale_factor: window.scale_factor(),
+    }
+}
+
+const fn appearance(theme: Option<Theme>) -> Appearance {
+    match theme {
+        Some(Theme::Dark) => Appearance::Dark,
+        Some(Theme::Light) | None => Appearance::Light,
+    }
+}
+
+fn modifiers_of(state: ModifiersState) -> Modifiers {
+    [
+        (state.shift_key(), ModifierKey::Shift),
+        (state.control_key(), ModifierKey::Control),
+        (state.alt_key(), ModifierKey::Alt),
+        (state.meta_key(), ModifierKey::Command),
+    ]
+    .into_iter()
+    .filter(|(held, _)| *held)
+    .fold(Modifiers::NONE, |modifiers, (_, key)| modifiers.with(key))
+}
+
+const fn wheel_delta(delta: MouseScrollDelta) -> Option<WheelDelta> {
+    match delta {
+        MouseScrollDelta::LineDelta(x, y) => Some(WheelDelta::Lines { x, y }),
+        MouseScrollDelta::PixelDelta(position) => Some(WheelDelta::DevicePixels {
+            x: position.x,
+            y: position.y,
+        }),
+        _ => None,
+    }
+}
+
+const fn scroll_phase(source: ScrollSource, phase: TouchPhase) -> ScrollPhase {
+    match (source, phase) {
+        (ScrollSource::Finger, TouchPhase::Started) => ScrollPhase::FingerStart,
+        (ScrollSource::Finger, TouchPhase::Moved) => ScrollPhase::FingerMove,
+        (ScrollSource::Finger, TouchPhase::Ended | TouchPhase::Cancelled) => ScrollPhase::FingerEnd,
+        (ScrollSource::Momentum, TouchPhase::Started) => ScrollPhase::MomentumStart,
+        (ScrollSource::Momentum, TouchPhase::Moved) => ScrollPhase::MomentumMove,
+        (ScrollSource::Momentum, TouchPhase::Ended | TouchPhase::Cancelled) => {
+            ScrollPhase::MomentumEnd
+        }
+        _ => ScrollPhase::Wheel,
+    }
+}

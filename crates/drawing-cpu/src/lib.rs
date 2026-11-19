@@ -3,5 +3,5 @@
 mod image;
 mod renderer;
 
-pub use image::Image;
+pub use image::{Image, ImageSize};
 pub use renderer::Renderer;

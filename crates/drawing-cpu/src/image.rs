@@ -1,5 +1,14 @@
 use vello_cpu::Pixmap;
 
+/// How many image pixels wide and tall an image is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImageSize {
+    /// The width, in image pixels.
+    pub width: u16,
+    /// The height, in image pixels.
+    pub height: u16,
+}
+
 /// The pixels a display list was drawn into.
 #[derive(Debug)]
 pub struct Image {

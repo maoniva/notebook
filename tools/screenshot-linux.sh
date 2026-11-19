@@ -1,0 +1,98 @@
+#!/bin/sh
+# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves two
+# screenshots: the first screen, and the screen after ten clicks of the wheel. It also counts the frames presented
+# at launch, while nothing happens, and after the wheel. Run it through `livetree task screenshot`.
+#
+# Usage: tools/screenshot-linux.sh [output-folder]
+set -eu
+
+repository_root=$(cd "$(dirname "$0")/.." && pwd)
+output_folder=${1:-/var/tmp/notebook-rust/screenshots}
+large_library=/var/tmp/notebook-rust/generated-libraries/large.sqlite
+screen_size=1200x900
+wheel_clicks=10
+
+cd "$repository_root"
+cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
+    --bin generate-library
+if [ ! -f "$large_library" ]; then
+    target/release/generate-library large --path "$large_library"
+fi
+
+mkdir -p "$output_folder"
+rm -f "$output_folder"/library.sqlite* "$output_folder"/*.png "$output_folder"/frames.log
+cp "$large_library" "$output_folder/library.sqlite"
+
+display_number_file="$output_folder/display-number"
+xvfb_pid=""
+app_pid=""
+stop_everything() {
+    [ -n "$app_pid" ] && kill "$app_pid" 2>/dev/null || true
+    [ -n "$xvfb_pid" ] && kill "$xvfb_pid" 2>/dev/null || true
+    wait 2>/dev/null || true
+    rm -f "$display_number_file"
+}
+trap stop_everything EXIT INT TERM
+
+Xvfb -displayfd 3 -screen 0 "${screen_size}x24" -nolisten tcp 3>"$display_number_file" 2>"$output_folder/xvfb.log" &
+xvfb_pid=$!
+waited=0
+while [ ! -s "$display_number_file" ]; do
+    sleep 0.1
+    waited=$((waited + 1))
+    [ "$waited" -lt 100 ] || { echo "Xvfb did not start" >&2; exit 1; }
+done
+display=":$(cat "$display_number_file")"
+
+frames() {
+    grep -c "presented" "$output_folder/frames.log" || true
+}
+
+wait_for_frames() {
+    waited=0
+    until [ "$(frames)" -ge "$1" ]; do
+        sleep 0.1
+        waited=$((waited + 1))
+        [ "$waited" -lt 100 ] || { echo "the program presented no frame $1" >&2; exit 1; }
+    done
+}
+
+screenshot() {
+    ffmpeg -loglevel error -y -f x11grab -video_size "$screen_size" -i "$display" -frames:v 1 "$output_folder/$1"
+}
+
+env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 \
+    target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/frames.log" &
+app_pid=$!
+
+wait_for_frames 1
+sleep 1
+frames_at_launch=$(frames)
+screenshot first-screen.png
+
+sleep 2
+frames_while_idle=$(($(frames) - frames_at_launch))
+
+DISPLAY="$display" xdotool mousemove 600 450 click --repeat "$wheel_clicks" --delay 50 4
+sleep 1
+frames_after_wheel=$(($(frames) - frames_at_launch - frames_while_idle))
+screenshot after-wheel.png
+
+kill "$app_pid"
+wait "$app_pid" 2>/dev/null || true
+app_pid=""
+
+echo "Frames presented at launch: $frames_at_launch"
+echo "Frames presented in 2 s with nothing happening: $frames_while_idle"
+echo "Frames presented after $wheel_clicks clicks of the wheel: $frames_after_wheel"
+echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
+echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png"
+echo "Frame log: $output_folder/frames.log"
+if [ "$frames_while_idle" -ne 0 ]; then
+    echo "The program presented frames while nothing happened" >&2
+    exit 1
+fi
+if [ "$frames_after_wheel" -eq 0 ] || cmp -s "$output_folder/first-screen.png" "$output_folder/after-wheel.png"; then
+    echo "The wheel did not move the notebook" >&2
+    exit 1
+fi
