@@ -6,6 +6,7 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 nextest_version=0.9.152
 nextest_sha256=2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76
 simulator_target=aarch64-apple-ios-sim
+device_target=aarch64-apple-ios
 
 if ! xcrun --sdk iphonesimulator --show-sdk-path >/dev/null 2>&1; then
     echo "Xcode and its iOS simulator SDK are missing: install Xcode and run this script again" >&2
@@ -23,7 +24,7 @@ if [ -z "$rustup_command" ]; then
 fi
 toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$repository_root/rust-toolchain.toml")
 (cd "$repository_root" && "$rustup_command" toolchain install --no-self-update)
-"$rustup_command" target add --toolchain "$toolchain" "$simulator_target"
+"$rustup_command" target add --toolchain "$toolchain" "$simulator_target" "$device_target"
 toolchain_bin=$(dirname "$("$rustup_command" which --toolchain "$toolchain" cargo)")
 
 cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
