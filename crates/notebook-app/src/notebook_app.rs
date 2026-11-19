@@ -24,6 +24,7 @@ use crate::settings::{
 use crate::wakes::Wakes;
 
 mod caret;
+mod far_places;
 mod keys;
 mod pointer;
 mod scroller;
@@ -35,13 +36,17 @@ use scroller::KnownScroller;
 /// It is given the storage thread and the path of the library file when it is made, and the time it launched,
 /// since it reads no clock of its own. It reads at launch once the host has started and reported the app area's
 /// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
-/// It waits for the replies to the reads it has sent, but never sends a read just to wait for it, at three
-/// moments: when it draws a frame, when it handles a scroll, and when the app area changes size.
+/// It waits for the replies to the reads it has sent at three moments: when it draws a frame, when it handles a
+/// scroll, and when the app area changes size. It sends a read only to wait for it when a key needs blocks that are
+/// not loaded: beside the caret, at the start or the end of the notebook, or at both ends of the caret's note.
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
 /// the mouse moves it, and so do the keys and text commands that name the actions that move the caret or extend the
-/// selection, after which the viewport moves as little as it must to show the selection head. It draws the caret unless the host does, blinking while the window has the keyboard's focus.
+/// selection, after which the viewport moves as little as it must to show the selection head. The keys for the
+/// start and the end of the notebook load the blocks there in place of those loaded and jump the viewport to them,
+/// and Select All selects the note the caret is in. It draws the caret unless the host does, blinking while the
+/// window has the keyboard's focus.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,

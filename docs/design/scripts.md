@@ -109,6 +109,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
 | `expect caret drawn at <x> <y>` | The last frame drew the caret with its top left corner at that point of the app area |
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
+| `expect loaded blocks from <block> to <block>` | The blocks loaded from storage run from the first block named to the last, each written as `note <n> block <n>` as in `expect caret at` |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |

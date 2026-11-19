@@ -22,6 +22,7 @@ use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 
+mod loading_checks;
 mod selection_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
@@ -267,6 +268,7 @@ impl ScriptRun {
             Step::ExpectCaret(position) => self.check_caret(*position),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
+            Step::ExpectLoadedBlocks { first, last } => self.check_loaded_blocks(*first, *last),
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::Refresh
             | Step::ForceFrame

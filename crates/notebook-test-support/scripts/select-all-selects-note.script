@@ -1,0 +1,23 @@
+# Select All selects the note the caret is in, from the start of its first block to the end of its last, here the
+# 8,200-block note of the large generated library from its middle. Nothing scrolls, and the blocks between its ends
+# are not read.
+
+library large
+host linux desktop, macos desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+launch again with the viewport anchor saved at note 121 block 4100, 0 pixels below the viewport top
+refresh
+expect caret at note 121 block 4100 offset 0
+expect viewport offset 1268177
+expect loaded blocks from note 121 block 4096 to note 121 block 4122
+
+press keys for select all
+expect handled
+refresh
+expect frame
+expect selection from note 121 block 1 offset 0 to note 121 block 8200 offset 50
+expect viewport offset 1268177
+expect loaded blocks from note 121 block 4096 to note 121 block 4122
+refresh

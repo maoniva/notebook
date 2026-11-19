@@ -46,6 +46,10 @@ pub enum Step {
         head: PositionName,
     },
     ExpectCaretDrawn(Option<Point>),
+    ExpectLoadedBlocks {
+        first: BlockName,
+        last: BlockName,
+    },
     ExpectPointerShape(PointerShape),
 }
 
@@ -182,6 +186,7 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("expect no caret drawn", |_| {
         Ok(Step::ExpectCaretDrawn(None))
     }),
+    ("expect loaded blocks from", read_expect_loaded_blocks),
     ("expect pointer shape", |values| {
         Ok(Step::ExpectPointerShape(values.one_of(
             "arrow, text, hand, grab or grabbing",
@@ -264,6 +269,13 @@ fn read_expect_selection(values: &mut Values) -> Result<Step, String> {
     values.exactly("to")?;
     let head = position_name(values)?;
     Ok(Step::ExpectSelection { anchor, head })
+}
+
+fn read_expect_loaded_blocks(values: &mut Values) -> Result<Step, String> {
+    let first = block_name(values)?;
+    values.exactly("to")?;
+    let last = block_name(values)?;
+    Ok(Step::ExpectLoadedBlocks { first, last })
 }
 
 fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {

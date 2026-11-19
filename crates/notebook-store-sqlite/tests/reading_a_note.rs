@@ -17,8 +17,15 @@ fn read_note(asker: &mut Asker, note: u32, part: NotePart) -> Vec<BlockId> {
     };
     match asker.ask(StorageRequest::ReadNote(request)) {
         Ok(StorageAnswer::Blocks(blocks)) => {
-            assert!(blocks.iter().all(|note_block| note_block.note == note_id(note)));
-            blocks.iter().map(|note_block| note_block.block.id()).collect()
+            assert!(
+                blocks
+                    .iter()
+                    .all(|note_block| note_block.note == note_id(note))
+            );
+            blocks
+                .iter()
+                .map(|note_block| note_block.block.id())
+                .collect()
         }
         other => panic!("the note's blocks are read, not {other:?}"),
     }

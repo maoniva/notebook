@@ -14,8 +14,8 @@ mod caret_movement;
 mod viewport_scrolling;
 
 pub use actions::{
-    ACTIONS, Action, ActionRow, CaretMovement, KeyChord, action_for_key, action_for_text_command,
-    action_named,
+    ACTIONS, Action, ActionRow, CaretMovement, ChordKey, KeyChord, NotebookEnd, action_for_key,
+    action_for_text_command, action_named,
 };
 pub use caret_blink::CaretBlink;
 pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
