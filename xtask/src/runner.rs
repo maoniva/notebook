@@ -10,17 +10,11 @@ pub fn run(root: &Path, check_names: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     };
     let workspace = Workspace::new(root);
-    let mut failed = false;
-    let mut exceptions = match exceptions::read(root, checks::ALL) {
-        Ok(exceptions) => exceptions,
-        Err(errors) => {
-            for error in errors {
-                println!("{error}");
-            }
-            failed = true;
-            Vec::new()
-        }
-    };
+    let (mut exceptions, errors) = exceptions::read(root, checks::ALL);
+    for error in &errors {
+        println!("{error}");
+    }
+    let mut failed = !errors.is_empty();
     for check in &selected {
         failed |= run_check(check, &workspace, &mut exceptions);
     }
@@ -44,7 +38,10 @@ fn select_checks(check_names: &[String]) -> Option<Vec<&'static Check>> {
             selected.push(check);
         } else {
             let names: Vec<&str> = checks::ALL.iter().map(|check| check.name).collect();
-            println!("there is no check named {name}; the checks are {}", names.join(", "));
+            println!(
+                "there is no check named {name}; the checks are {}",
+                names.join(", ")
+            );
             return None;
         }
     }
@@ -63,11 +60,14 @@ fn run_check(check: &Check, workspace: &Workspace, exceptions: &mut [Exception])
     for violation in violations {
         let exception = exceptions
             .iter_mut()
-            .find(|exception| exception.check == check.name && exception.place == violation.place);
+            .find(|exception| exception.covers(check.name, &violation.place));
         if let Some(exception) = exception {
             exception.used = true;
         } else {
-            println!("{} | {} | {}", check.name, violation.place, violation.message);
+            println!(
+                "{} | {} | {}",
+                check.name, violation.place, violation.message
+            );
             failures += 1;
         }
     }

@@ -38,20 +38,20 @@ fn broken_rule(layers: &Layers, dependency: &Dependency) -> Option<String> {
     let top = layers.top_layer();
     let for_tests = dependency.kind == DependencyKind::Dev;
     match (from_placement, to_placement) {
-        (Placement::Layer(from_layer), Placement::Layer(to_layer)) => (to_layer >= from_layer).then(|| {
-            format!(
-                "{from} (layer {from_layer}) depends on {to} (layer {to_layer}); \
+        (Placement::Layer(from_layer), Placement::Layer(to_layer)) => (to_layer >= from_layer)
+            .then(|| {
+                format!(
+                    "{from} (layer {from_layer}) depends on {to} (layer {to_layer}); \
                  a crate depends only on crates in a lower layer"
-            )
-        }),
-        (Placement::Adapter | Placement::TestOnly, Placement::Layer(to_layer)) => {
-            (to_layer >= top).then(|| {
+                )
+            }),
+        (Placement::Adapter | Placement::TestOnly, Placement::Layer(to_layer)) => (to_layer >= top)
+            .then(|| {
                 format!(
                     "{from} depends on {to} (layer {to_layer}); \
                      an adapter or a test-only crate depends only on crates below layer {top}"
                 )
-            })
-        }
+            }),
         (_, Placement::Adapter) => {
             let allowed = for_tests
                 || from_placement == Placement::Layer(top)
@@ -61,10 +61,10 @@ fn broken_rule(layers: &Layers, dependency: &Dependency) -> Option<String> {
             })
         }
         (_, Placement::TestOnly) => {
-            let allowed = for_tests || layers.is_tool(from) || from_placement == Placement::TestOnly;
-            (!allowed).then(|| {
-                format!("{from} depends on {to}, which is used only by tests and tools")
-            })
+            let allowed =
+                for_tests || layers.is_tool(from) || from_placement == Placement::TestOnly;
+            (!allowed)
+                .then(|| format!("{from} depends on {to}, which is used only by tests and tools"))
         }
     }
 }

@@ -16,8 +16,9 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let layers = workspace.layers()?;
     let text = std::fs::read_to_string(workspace.root().join(ARCHITECTURE_FILE))
         .map_err(|error| format!("cannot read {ARCHITECTURE_FILE}: {error}"))?;
-    let picture = find_picture(&text)
-        .ok_or_else(|| format!("{ARCHITECTURE_FILE} has no picture in a code block under {PICTURE_HEADING:?}"))?;
+    let picture = find_picture(&text).ok_or_else(|| {
+        format!("{ARCHITECTURE_FILE} has no picture in a code block under {PICTURE_HEADING:?}")
+    })?;
     let expected = expected_picture(layers);
     if normalized(&picture) == normalized(&expected) {
         return Ok(Vec::new());
@@ -36,7 +37,10 @@ fn find_picture(text: &str) -> Option<String> {
         .skip_while(|line| line.trim() != PICTURE_HEADING)
         .skip_while(|line| !line.starts_with("```"))
         .skip(1);
-    let picture: Vec<&str> = lines.by_ref().take_while(|line| !line.starts_with("```")).collect();
+    let picture: Vec<&str> = lines
+        .by_ref()
+        .take_while(|line| !line.starts_with("```"))
+        .collect();
     (!picture.is_empty()).then(|| picture.join("\n"))
 }
 
@@ -48,7 +52,10 @@ fn expected_picture(layers: &Layers) -> String {
         .map(|(number, crates)| format!("{number}  {}", crates.join("  ")))
         .collect();
     lines.push(String::new());
-    lines.push(format!("adapters, used only by layer {} and by tests:", layers.top_layer()));
+    lines.push(format!(
+        "adapters, used only by layer {} and by tests:",
+        layers.top_layer()
+    ));
     lines.push(format!("   {}", layers.adapters.join("  ")));
     lines.push(String::new());
     lines.push("used only by tests and tools:".to_owned());

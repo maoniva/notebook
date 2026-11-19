@@ -21,6 +21,42 @@ libraries = ["wgpu", "vello_*"]
 crates = ["drawing-cpu"]
 "#;
 
+pub const SMALL_PICTURE: &str = "# Architecture
+
+### Layers
+
+```
+3  notebook-desktop  xtask
+2  notebook-app
+1  drawing           notebook-view
+0  geometry          notebook-model
+
+adapters, used only by layer 3 and by tests:
+   drawing-cpu
+
+used only by tests and tools:
+   notebook-test-support
+```
+";
+
+pub const ALLOW_HINT: &str = "\nTo allow a failure, add its first two fields and a reason to exceptions.txt: check | place | reason\n";
+
+/// A workspace that keeps every rule of `SMALL_LAYERS`.
+pub fn small_workspace(name: &str) -> Fixture {
+    Fixture::new(name)
+        .layers(SMALL_LAYERS)
+        .member("geometry", &[])
+        .member("notebook-model", &[])
+        .member("drawing", &["geometry"])
+        .member("notebook-view", &["notebook-model", "geometry"])
+        .member("notebook-app", &["notebook-view", "drawing"])
+        .member("drawing-cpu", &["drawing", "wgpu"])
+        .library("wgpu", &[])
+        .member("notebook-test-support", &["notebook-app"])
+        .member("notebook-desktop", &["notebook-app", "drawing-cpu"])
+        .member("xtask", &["notebook-test-support"])
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PackageLocation {
     Member,
@@ -69,6 +105,11 @@ impl Fixture {
         self.file("layers.toml", text)
     }
 
+    pub fn layers_absent(mut self) -> Self {
+        self.files.retain(|(path, _)| path != "layers.toml");
+        self
+    }
+
     pub fn exceptions(self, text: &str) -> Self {
         self.file("exceptions.txt", text)
     }
@@ -79,6 +120,14 @@ impl Fixture {
 
     pub fn library(self, name: &str, dependencies: &[&str]) -> Self {
         self.package(name, PackageLocation::Library, dependencies)
+    }
+
+    pub fn without(mut self, name: &str) -> Self {
+        self.packages.retain(|p| p.name != name);
+        for package in &mut self.packages {
+            package.dependencies.retain(|d| d != name);
+        }
+        self
     }
 
     pub fn dependency(mut self, from: &str, to: &str) -> Self {
@@ -154,7 +203,12 @@ impl Fixture {
     fn write_dependencies(&self, manifest: &mut String, dependencies: &[String]) {
         for dependency in dependencies {
             let path = self.package_directory(dependency);
-            writeln!(manifest, "{dependency} = {{ path = {path:?} }}").unwrap();
+            writeln!(
+                manifest,
+                "{dependency} = {{ path = \"{}\" }}",
+                path.display()
+            )
+            .unwrap();
         }
     }
 

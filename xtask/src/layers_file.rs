@@ -32,16 +32,27 @@ pub struct HeavyLibraries {
 impl HeavyLibraries {
     /// Whether the package is one of these libraries.
     pub fn contains(&self, package: &str) -> bool {
-        self.libraries.iter().any(|library| match library.strip_suffix('*') {
-            Some(prefix) => package.starts_with(prefix),
-            None => package == library,
+        self.libraries.iter().any(|library| {
+            library
+                .strip_suffix('*')
+                .map_or_else(|| package == library, |prefix| package.starts_with(prefix))
         })
     }
 }
 
-/// The contents of `layers.toml`: each crate's layer, the kit crates, and who may see which heavy libraries.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
+struct LayersFileText {
+    adapters: Vec<String>,
+    test_only: Vec<String>,
+    tools: Vec<String>,
+    kit: Vec<String>,
+    layers: BTreeMap<String, Vec<String>>,
+    heavy: Vec<HeavyLibraries>,
+}
+
+/// The contents of `layers.toml`: each crate's layer, the kit crates, and who may see which heavy libraries.
+#[derive(Debug)]
 pub struct Layers {
     /// The adapters, which are used only by the top layer and by tests.
     pub adapters: Vec<String>,
@@ -51,11 +62,9 @@ pub struct Layers {
     pub tools: Vec<String>,
     /// The kit crates, which never depend on a `notebook-` crate.
     pub kit: Vec<String>,
-    layers: BTreeMap<String, Vec<String>>,
     /// The heavy libraries, by kind.
     pub heavy: Vec<HeavyLibraries>,
-    #[serde(skip)]
-    numbered_layers: Vec<(u32, Vec<String>)>,
+    numbered: Vec<(u32, Vec<String>)>,
 }
 
 impl Layers {
@@ -66,34 +75,42 @@ impl Layers {
     }
 
     fn parse(text: &str) -> Result<Self, String> {
-        let mut layers: Self = toml::from_str(text).map_err(|error| error.to_string())?;
-        for (number, crates) in &layers.layers {
+        let file: LayersFileText = toml::from_str(text).map_err(|error| error.to_string())?;
+        let mut numbered = Vec::new();
+        for (number, crates) in file.layers {
             let number: u32 = number
                 .parse()
-                .map_err(|_| format!("the layer {number:?} is not a whole number"))?;
-            layers.numbered_layers.push((number, crates.clone()));
+                .map_err(|error| format!("the layer {number:?} is not a whole number: {error}"))?;
+            numbered.push((number, crates));
         }
-        layers.numbered_layers.sort_by_key(|(number, _)| *number);
-        if layers.numbered_layers.is_empty() {
+        numbered.sort_by_key(|(number, _)| *number);
+        if numbered.is_empty() {
             return Err("there are no layers".to_owned());
         }
-        Ok(layers)
+        Ok(Self {
+            adapters: file.adapters,
+            test_only: file.test_only,
+            tools: file.tools,
+            kit: file.kit,
+            heavy: file.heavy,
+            numbered,
+        })
     }
 
     /// The numbered layers, lowest first, each with its crates in the order the file lists them.
     pub fn numbered_layers(&self) -> &[(u32, Vec<String>)] {
-        &self.numbered_layers
+        &self.numbered
     }
 
     /// The number of the highest layer.
     pub fn top_layer(&self) -> u32 {
-        self.numbered_layers.last().map_or(0, |(number, _)| *number)
+        self.numbered.last().map_or(0, |(number, _)| *number)
     }
 
     /// Where the file places a crate, or nothing if the file does not list it.
     pub fn placement(&self, crate_name: &str) -> Option<Placement> {
         let listed = |crates: &[String]| crates.iter().any(|listed| listed == crate_name);
-        if let Some((number, _)) = self.numbered_layers.iter().find(|(_, crates)| listed(crates)) {
+        if let Some((number, _)) = self.numbered.iter().find(|(_, crates)| listed(crates)) {
             Some(Placement::Layer(*number))
         } else if listed(&self.adapters) {
             Some(Placement::Adapter)

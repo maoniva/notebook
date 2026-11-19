@@ -108,7 +108,12 @@ impl DependencyGraph {
             .resolve
             .nodes
             .into_iter()
-            .map(|node| (node.id, node.deps.into_iter().map(read_dependency).collect()))
+            .map(|node| {
+                (
+                    node.id,
+                    node.deps.into_iter().map(read_dependency).collect(),
+                )
+            })
             .collect();
         Self {
             members,

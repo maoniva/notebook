@@ -1,0 +1,48 @@
+# Where every crate of the workspace sits. `cargo xtask check` enforces it (rules 1 to 3 of docs/architecture.md),
+# and the layer picture in docs/architecture.md must match it.
+#
+# - A crate in a numbered layer depends only on crates in a lower layer, in its tests too.
+# - An adapter is used only by the top layer and by tests. It depends on adapters and on crates below the top layer.
+# - A test-only crate is used only by tests and by the tools. It depends like an adapter.
+# - A kit crate never depends on a `notebook-` crate.
+# - A heavy library appears only in the crates listed beside it, which includes everything it is reached through.
+#   A name ending in `*` stands for every package that starts with the rest.
+
+adapters = ["host", "host-test", "drawing-gpu", "drawing-cpu", "notebook-store-sqlite"]
+test-only = ["notebook-test-support"]
+tools = ["xtask"]
+kit = [
+    "geometry",
+    "drawing",
+    "drawing-gpu",
+    "drawing-cpu",
+    "text-layout",
+    "host-contract",
+    "host",
+    "host-test",
+    "interface-kit",
+]
+
+[layers]
+0 = ["notebook-model", "geometry"]
+1 = ["notebook-editing", "notebook-store", "drawing"]
+2 = ["notebook-library", "notebook-view", "text-layout", "host-contract"]
+3 = ["notebook-editor", "notebook-drawing", "interface-kit"]
+4 = ["notebook-toolbar"]
+5 = ["notebook-app"]
+6 = ["notebook-desktop", "notebook-ios", "xtask"]
+
+[[heavy]]
+kind = "graphics and windowing"
+libraries = ["wgpu", "wgpu-*", "naga", "vello", "vello_*", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
+crates = ["host", "drawing-gpu", "drawing-cpu"]
+
+[[heavy]]
+kind = "Apple binding"
+libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
+crates = ["host"]
+
+[[heavy]]
+kind = "SQLite"
+libraries = ["rusqlite", "libsqlite3-sys"]
+crates = ["notebook-store-sqlite"]

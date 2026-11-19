@@ -17,12 +17,25 @@ pub struct Exception {
     pub used: bool,
 }
 
-/// Reads the exceptions file, which may be absent. Lines that are empty or start with `#` are skipped.
-pub fn read(root: &Path, checks: &[Check]) -> Result<Vec<Exception>, Vec<String>> {
+impl Exception {
+    /// Whether this exception allows the failure that the check reports at the place.
+    pub fn covers(&self, check: &str, place: &str) -> bool {
+        self.check == check && self.place == place
+    }
+}
+
+/// Reads the exceptions file, which may be absent, into its exceptions and a message for each line that is not
+/// one. Lines that are empty or start with `#` are skipped.
+pub fn read(root: &Path, checks: &[Check]) -> (Vec<Exception>, Vec<String>) {
     let text = match std::fs::read_to_string(root.join(EXCEPTIONS_FILE)) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(vec![format!("cannot read {EXCEPTIONS_FILE}: {error}")]),
+        Err(error) => {
+            return (
+                Vec::new(),
+                vec![format!("cannot read {EXCEPTIONS_FILE}: {error}")],
+            );
+        }
     };
     let mut exceptions = Vec::new();
     let mut errors = Vec::new();
@@ -36,7 +49,7 @@ pub fn read(root: &Path, checks: &[Check]) -> Result<Vec<Exception>, Vec<String>
             Err(error) => errors.push(format!("{EXCEPTIONS_FILE}:{}: {error}", index + 1)),
         }
     }
-    if errors.is_empty() { Ok(exceptions) } else { Err(errors) }
+    (exceptions, errors)
 }
 
 fn parse_line(line: &str, line_number: usize, checks: &[Check]) -> Result<Exception, String> {

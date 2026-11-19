@@ -27,7 +27,10 @@ fn main() -> ExitCode {
         _ => {
             eprint!("{USAGE}");
             for check in checks::ALL {
-                eprintln!("  {:<18} rule {}: {}", check.name, check.rule, check.summary);
+                eprintln!(
+                    "  {:<18} rule {}: {}",
+                    check.name, check.rule, check.summary
+                );
             }
             ExitCode::FAILURE
         }

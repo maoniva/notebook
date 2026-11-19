@@ -53,7 +53,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | A check for duplicated code | `xtask` |
-| Failing a test run that runs no tests. The workspace has none yet, so the `test` task passes `--no-tests=warn`; the first ticket that adds a test removes it. | `.ltconf` |
 | The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
 
 ## Later phases
