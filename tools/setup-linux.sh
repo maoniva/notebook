@@ -11,6 +11,8 @@ libxkbcommon-dev
 libvulkan-dev
 mesa-vulkan-drivers
 xdotool
+xvfb
+ffmpeg
 ibus-libpinyin
 "
 

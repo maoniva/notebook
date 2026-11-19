@@ -36,7 +36,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
 | Lines and clips in the display list. It holds filled rectangles and glyph runs. | `drawing`, `drawing-cpu` |
-| Drawing for a screen with more than one pixel per point. `Renderer::draw` draws a display list at one image pixel per pixel, and so does the test host's `draw_image`, whatever the frame's scale. | `drawing-cpu`, with the scale from the host |
+| Images of frames at their scale in tests. The test host's `draw_image` draws at one image pixel per pixel whatever the frame's scale; the desktop host draws at the surface's scale with `Renderer::draw_at_scale`. | `host-test` |
 | Glyph outlines kept between frames. `Renderer::draw` prepares every glyph again for each image. | `drawing-cpu` |
 | More than one window, each with its own app area | `host-contract`, `host` |
 | More than one scrolled region in a host that owns its scroller (`Scrolling::HostScroller`). The contract has one. | `host-contract`, `host` |
@@ -53,7 +53,13 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Text input on the web in browsers without `EditContext` | `host` (web) |
 | A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
 | Anything measured on a real iPhone. iOS means the simulator. | none |
-| The programs. `apps/desktop` and `apps/ios` hold an empty `main` until a host and `notebook-app` exist. | `apps/` |
+| The iOS program. `apps/ios` holds an empty `main` until the iOS host exists. | `apps/ios` |
+| Keys, pointer presses and text input in the desktop host. `WindowHost` passes the wheel, the pointer's position for it, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. | `host` (desktop) |
+| Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
+| Pointer shapes in the desktop host. `HostRequest::PointerShape` is ignored. | `host` (desktop) |
+| The app leaving the screen on Wayland. winit reports no `Occluded` there, so the desktop host sends no `Background` or `Foreground` on Wayland. | `host` (desktop) |
+| A title in the window's own decorations on Wayland. winit's `wayland-csd-adwaita-notitle` is used because drawing the title loads fontconfig and scans the system's fonts (`docs/research/renderer-cold-open.md`). | `host` (desktop) |
+| A window size chosen by the person and kept between launches. The program opens a 1200 by 900 window. | `host` (desktop), `notebook-store` |
 
 ## Storage
 
@@ -96,7 +102,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
 | The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |
 | `notebook-store-sqlite` in the platforms check for macOS and iOS. It builds SQLite in, whose C cannot be compiled for Apple on Linux, so `exceptions.txt` excuses it and only the Mac compiles it for Apple. The built-in SQLite stays on purpose, so that every platform runs the SQLite the storage tests ran on: Apple's own SQLite is not the way to close this. | a way to compile C for Apple on Linux, then delete its two lines in `exceptions.txt` |
-| Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. They hold an empty `main`. | `xtask/src/checks/platforms.rs` |
+| Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. The platforms check leaves the programs out. | `xtask/src/checks/platforms.rs` |
 
 ## Later phases
 
