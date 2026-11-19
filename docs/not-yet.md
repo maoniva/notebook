@@ -33,6 +33,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 |---|---|
 | Upgrading a library file from one version to the next. Until real data exists, a file with a different version number is refused. | `notebook-store` |
 | Undo that survives closing the app | `notebook-editing`, `notebook-store` |
+| Choosing which notebook opens at launch when a library holds several. Launch opens the one with the smallest row number (`docs/design/storage.md`). | `notebook-store`, `notebook-library` |
+| Saving the selection, so the caret comes back where it was on reopening. Only the viewport anchor is saved. | `notebook-store`, `notebook-library` |
+| Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |
+| Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
 
 ## Content
 
