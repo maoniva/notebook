@@ -66,7 +66,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Drawn pictures on controls. A toolbar control's label is a letter set in its format (B, I, U, S, and a highlighted A), and the new note control's is the character +, because the display list draws no lines or paths. | `drawing`, `interface-kit`, `notebook-toolbar` |
 | Redrawing only the part of a frame that changed. Every frame is drawn whole; the renderer can compare a display list with the last one, so the contract needs no change. | `drawing-cpu`, `host` |
 | The platform's edit and context menus, the macOS menu bar beyond its one item, Quit, and platform undo gestures, which need the app's undo state | `host-contract`, `host` |
-| Host services beyond the clipboard: opening a link, haptics, and the primary selection on Linux | `host-contract`, `host` |
+| Host services beyond the clipboard and haptics: opening a link, and the primary selection on Linux | `host-contract`, `host` |
+| Haptics on a real host. The iOS host reports `haptics: NotPlayed` and plays none until ticket #55; the macOS host could play the trackpad's (`NSHapticFeedbackManager`) and plays none | `host` |
+| Pulling past the end to make a note on a host that leaves momentum to the app, such as a touch screen on Linux or Android. The pull is read only from the moves of a scroller the host owns. | `notebook-app`, `notebook-editor` |
 | Drag and drop between the app and other apps | `host-contract`, `host` |
 | Text input on the web in browsers without `EditContext` | `host` (web) |
 | A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
