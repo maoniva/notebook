@@ -3,7 +3,7 @@ use std::hash::BuildHasher;
 
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole};
-use notebook_model::BlockId;
+use notebook_model::{BlockId, TextPosition};
 use notebook_view::NotebookView;
 
 use crate::block_layout::BlockLayout;
@@ -68,6 +68,40 @@ pub fn draw_viewport<S: BuildHasher>(
         }
     }
     display_list
+}
+
+/// The caret's rectangle at `caret`, in the area `picture` fills, or `None` when its block is not laid out or the
+/// viewport of `view` does not show it.
+#[must_use]
+pub fn caret_rect_in_viewport<S: BuildHasher>(
+    view: &NotebookView,
+    layouts: &HashMap<BlockId, BlockLayout, S>,
+    caret: TextPosition,
+    picture: ViewportPicture,
+) -> Option<Rect> {
+    let placed = view
+        .blocks_in_viewport()
+        .into_iter()
+        .find(|placed| placed.block == caret.block)?;
+    let rect = layouts.get(&caret.block)?.caret_rect(caret.offset.get());
+    let block_y = screen_y(view, placed.block_top)?;
+    let in_area = Rect::new(
+        Point::new(
+            rect.origin.x + f32::from(picture.text_left),
+            rect.origin.y + block_y,
+        ),
+        rect.size,
+    );
+    let shown = in_area.origin.y + in_area.size.height > 0.0 && in_area.origin.y < picture.area.height;
+    shown.then_some(in_area)
+}
+
+/// Draws the caret as a fill of the ink over `rect`, a rectangle from [`caret_rect_in_viewport`].
+pub fn draw_caret(rect: Rect, picture: ViewportPicture, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect,
+        colour: picture.theme.ink,
+    });
 }
 
 fn screen_y(view: &NotebookView, notebook_y: u64) -> Option<f32> {
