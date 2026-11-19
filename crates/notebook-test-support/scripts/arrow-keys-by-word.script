@@ -1,0 +1,48 @@
+# The word keys move the caret to the end of the word it is in or the next, and to the start of the word it is in
+# or the one before, over punctuation and spaces. At a block's end the caret goes to the end of the next block's
+# first word, and at a block's start to the start of the last word of the block before.
+
+note
+  body "Eggs, milk and bread."
+  body "  Then home"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 11
+
+press keys for move word left
+expect handled
+expect caret at note 1 block 2 offset 7
+press keys for move word left
+expect caret at note 1 block 2 offset 2
+press keys for move word left
+expect caret at note 1 block 2 offset 0
+press keys for move word left
+expect caret at note 1 block 1 offset 15
+press keys for move word left
+expect caret at note 1 block 1 offset 11
+press keys for move word left
+expect caret at note 1 block 1 offset 6
+press keys for move word left
+expect caret at note 1 block 1 offset 0
+press keys for move word left
+expect caret at note 1 block 1 offset 0
+
+# Over the comma and the space after "Eggs" to the end of "milk".
+press keys for move word right
+expect caret at note 1 block 1 offset 4
+press keys for move word right
+expect caret at note 1 block 1 offset 10
+press keys for move word right
+press keys for move word right
+expect caret at note 1 block 1 offset 20
+press keys for move word right
+expect caret at note 1 block 1 offset 21
+press keys for move word right
+expect caret at note 1 block 2 offset 6
+press keys for move word right
+expect caret at note 1 block 2 offset 11
+press keys for move word right
+expect caret at note 1 block 2 offset 11

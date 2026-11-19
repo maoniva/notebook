@@ -26,6 +26,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Stating the cause of a change on Wayland (`set_text_change_cause`), which text-input-v3 asks for and winit never sends | `host` (desktop), one call on winit's text input object |
 | Dictation placeholders on iOS (`insertTextPlaceholderWithSize:`), which show where dictated text will land | `host-contract`, as a document call; `host` (iOS) |
 | Images and stickers sent by an on-screen keyboard (Android `commitContent`) | `host-contract`, `notebook-model` |
+| Text commands that move to a line's or a block's start and end, or by a sentence or the whole text. `TextCommand::Move` has a direction and a `TextUnit` but no way to say "to the boundary", so `action_for_text_command` takes a line backward as up and forward as down, and names no action for the other units; the native macOS host (`moveToBeginningOfLine:`, `moveToEndOfParagraph:`) needs them. | `host-contract`, `notebook-editor`, ticket #53 |
 | Shortcuts on keyboard layouts without Latin letters, which need the key a shortcut means beside the key typed | `host-contract` (`KeyEvent`), `host` |
 
 ## Platforms
@@ -72,7 +73,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The iOS app in TestFlight or the App Store, or on a phone the team's profile does not list. `tools/bundle-ios.sh --device` signs for development with an Xcode-managed profile already on the Mac, and its version stays 0.0.0. | `tools/` |
 | The macOS app on another Mac: signing with a Developer ID and notarising. `tools/bundle-mac.sh` signs ad hoc, which Gatekeeper refuses in a copy downloaded on another Mac. | `tools/` |
 | Putting a library on an iPhone or a Mac from inside the app. `tools/install-mac.sh` and `tools/install-iphone.sh` copy a library file into the app's data folder from the Mac. | `notebook-store`, with sync |
-| Keys and text input in the desktop host, and touches and pens on Linux. `WindowHost` passes the wheel, the mouse's moves and the presses and releases of its buttons, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. The pointer entering and leaving the window is not passed either. | `host` (desktop) |
+| Text input in the desktop host, and touches and pens on Linux. `WindowHost` passes the wheel, the mouse's moves and the presses and releases of its buttons, keys, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. The pointer entering and leaving the window is not passed either, nor are the presses winit makes up for keys held when the window gains the focus. | `host` (desktop) |
 | Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
 | The app leaving the screen on Wayland. winit reports no `Occluded` there, so the desktop host sends no `Background` or `Foreground` on Wayland. | `host` (desktop) |
 | A title in the window's own decorations on Wayland. winit's `wayland-csd-adwaita-notitle` is used because drawing the title loads fontconfig and scans the system's fonts (`docs/research/renderer-cold-open.md`). | `host` (desktop) |
@@ -108,7 +109,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Which characters a block's text may hold beyond refusing NUL, such as whether it may contain a line break. `Block::new` refuses only NUL. | `notebook-model` |
 | Fragments. Phase 1 builds them with cut, copy and paste. `notebook-model` holds text positions and selections. | `notebook-model` |
 | Presses by a finger or a pen. `NotebookApp` places the caret only on a primary press of a mouse; touch is ticket #47. | `notebook-app`, `notebook-editor` |
-| Keeping the blocks of the selection loaded. The caret's block is let go of like any other block far from the viewport, and the caret is drawn again once its block is read back. | `notebook-library` |
+| Keeping the blocks of the selection loaded. The caret's block is let go of like any other block far from the viewport, and the caret is drawn again once its block is read back. Until then a key that moves the caret is ignored, and nothing scrolls back to it. | `notebook-library` |
 | The pointer shape when the notebook view moves under a still pointer. `NotebookApp` works out the shape when the pointer moves or enters, so scrolling text under a still pointer leaves the shape it had. | `notebook-app` |
 | Formats on the blocks a script writes. A block line gives a kind, an indent and text, and its text carries no spans. | `notebook-test-support`, the block lines of `docs/design/scripts.md` |
 

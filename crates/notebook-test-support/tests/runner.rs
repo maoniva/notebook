@@ -176,3 +176,44 @@ fn a_note_without_blocks_is_refused() {
         "1: a note holds at least one block"
     );
 }
+
+const TWO_HOSTS: &str = "note
+  body \"Call the bank\"
+host linux desktop, macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+";
+
+#[test]
+fn a_script_under_two_hosts_names_the_host_it_failed_under() {
+    let text = format!("{TWO_HOSTS}refresh\nexpect scroller moves none\n");
+
+    assert_eq!(
+        failure_of("two-hosts", &text),
+        "7: on macos desktop: expected the scroller moves none, but the app asked for 0 of 360 for jump"
+    );
+}
+
+#[test]
+fn pressing_the_keys_of_an_action_the_table_lacks_fails_naming_it() {
+    let text = format!("{TWO_HOSTS}press keys for move sideways\n");
+
+    assert_eq!(
+        failure_of("unknown-action", &text),
+        "6: expected the name of an action, but found \"move sideways\""
+    );
+}
+
+#[test]
+fn a_wrong_selection_is_shown_beside_the_selection_there_is() {
+    let text = format!(
+        "{TWO_HOSTS}press keys for extend selection left\n\
+         expect selection from note 1 block 1 offset 13 to note 1 block 1 offset 11\n"
+    );
+
+    assert_eq!(
+        failure_of("wrong-selection", &text),
+        "7: on linux desktop: expected the selection from note 1 block 1 offset 13 to note 1 block 1 offset 11, \
+         but it is a selection from note 1 block 1 offset 13 to note 1 block 1 offset 12"
+    );
+}
