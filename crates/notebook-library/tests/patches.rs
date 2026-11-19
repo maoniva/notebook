@@ -1,4 +1,6 @@
-use notebook_editing::{Edit, FragmentPut, IndentStep, LoadedRun, lift_fragment, plan_edit};
+use notebook_editing::{
+    Edit, FragmentPut, IndentStep, LoadedRun, MoveDirection, lift_fragment, plan_edit,
+};
 use notebook_library::apply_patch;
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, Id, Indent, Kind, NoteBlock,
@@ -118,7 +120,7 @@ pub struct GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        (0..8_usize, 0..20_usize, 0..20_usize, 0..30_usize),
+        (0..9_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -163,7 +165,10 @@ pub fn edit_on(
         return indented(blocks, generated);
     }
     if generated.which == 7 {
-        return fragment_put(blocks, generated);
+        return moved(blocks, generated);
+    }
+    if generated.which == 8 {
+        return fragment_put(blocks, generated, new_block);
     }
     let block = &blocks[generated.block % blocks.len()].block;
     let text = block.text();
@@ -225,6 +230,21 @@ fn indented(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection
     (edit, selection)
 }
 
+/// A move of the blocks from one block to another, up or down, with the selection over them.
+pub fn moved(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+    let (_, selection) = replaced_across(blocks, generated);
+    let edit = Edit::MoveBlocks {
+        first: selection.head.block,
+        last: selection.anchor.block,
+        direction: if generated.length.is_multiple_of(2) {
+            MoveDirection::Up
+        } else {
+            MoveDirection::Down
+        },
+    };
+    (edit, selection)
+}
+
 fn typed_text(generated: &GeneratedEdit) -> String {
     generated
         .text
@@ -262,7 +282,11 @@ fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Se
     )
 }
 
-fn fragment_put(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+fn fragment_put(
+    blocks: &[NoteBlock],
+    generated: &GeneratedEdit,
+    new_block: usize,
+) -> (Edit, Selection) {
     let (_, selection) = replaced_across(blocks, generated);
     let first = generated.kind % blocks.len();
     let last = first + generated.length % (blocks.len() - first);
@@ -295,7 +319,7 @@ fn fragment_put(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selec
         .expect("one block")
     });
     let new_blocks = (1..fragment.blocks().len())
-        .map(|number| BlockId::new(id(1_800_000_000_000, number)))
+        .map(|number| BlockId::new(id(1_900_000_000_000 + time_step(new_block), number)))
         .collect();
     let edit = Edit::PutFragment(FragmentPut {
         start: selection.head,
@@ -304,6 +328,10 @@ fn fragment_put(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selec
         new_blocks,
     });
     (edit, selection)
+}
+
+fn time_step(new_block: usize) -> i64 {
+    i64::try_from(new_block).expect("fewer generated edits than an i64 holds")
 }
 
 fn formatted_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
@@ -330,7 +358,7 @@ fn notes_holding_blocks(blocks: &[NoteBlock]) -> Vec<NoteId> {
     notes
 }
 
-fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
+pub fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
     blocks.iter().enumerate().all(|(index, note_block)| {
         let kind = note_block.block.kind();
         let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. });

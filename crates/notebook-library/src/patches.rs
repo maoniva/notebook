@@ -20,7 +20,7 @@ pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
         .enumerate()
         .map(|(place, note_block)| (note_block.block.id(), place))
         .collect();
-    let mut moved = HashSet::new();
+    let mut moved: HashMap<BlockId, &NoteBlock> = HashMap::new();
     let mut inserted: Vec<&NoteBlock> = Vec::new();
     for put in &patch.put {
         if let Some(&place) = places.get(&put.block.id()) {
@@ -30,17 +30,18 @@ pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
                 blocks[place] = put.clone();
                 continue;
             }
-            moved.insert(put.block.id());
+            moved.insert(put.block.id(), put);
         }
         inserted.push(put);
     }
-    if !moved.is_empty() {
-        blocks.retain(|note_block| !moved.contains(&note_block.block.id()));
-    }
     for group in note_groups(&inserted) {
-        insert_into_note(blocks, patch, &group);
+        insert_into_note(blocks, patch, &group, &moved);
     }
-    blocks.retain(|note_block| !removed.contains(&note_block.block.id()));
+    blocks.retain(|note_block| {
+        let id = note_block.block.id();
+        let old_copy = moved.get(&id).is_some_and(|put| *put != note_block);
+        !old_copy && !removed.contains(&id)
+    });
 }
 
 fn note_groups<'a>(inserted: &[&'a NoteBlock]) -> Vec<Vec<&'a NoteBlock>> {
@@ -59,7 +60,12 @@ fn note_groups<'a>(inserted: &[&'a NoteBlock]) -> Vec<Vec<&'a NoteBlock>> {
     groups
 }
 
-fn insert_into_note(blocks: &mut Vec<NoteBlock>, patch: &Patch, group: &[&NoteBlock]) {
+fn insert_into_note(
+    blocks: &mut Vec<NoteBlock>,
+    patch: &Patch,
+    group: &[&NoteBlock],
+    moved: &HashMap<BlockId, &NoteBlock>,
+) {
     let note = group[0].note;
     let in_note = |note_block: &NoteBlock| note_block.note == note;
     let Some(first) = blocks.iter().position(in_note) else {
@@ -72,7 +78,10 @@ fn insert_into_note(blocks: &mut Vec<NoteBlock>, patch: &Patch, group: &[&NoteBl
         .iter()
         .position(|note_block| !in_note(note_block))
         .map_or(blocks.len(), |other| first + other);
-    let kept: Vec<NoteBlock> = blocks.drain(first..after_note).collect();
+    let kept: Vec<NoteBlock> = blocks
+        .drain(first..after_note)
+        .filter(|old| !moved.contains_key(&old.block.id()))
+        .collect();
     let mut merged = Vec::with_capacity(kept.len() + group.len());
     let mut kept = kept.into_iter().peekable();
     for put in group {

@@ -9,7 +9,7 @@ use host::desktop::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDe
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
     PointerButton, PointerPhase, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion,
-    ServiceResult,
+    ServiceResult, WindowPlace,
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{InputMethodInput, ScriptHost};
@@ -209,6 +209,18 @@ impl ScriptHost for DrivenHost {
             size.width, size.height
         ));
         Ok(outcome)
+    }
+
+    fn place_window(&mut self, place: WindowPlace) -> Result<EventOutcome, String> {
+        let outcome = self.window.place_window(place);
+        self.write_report(&format!(
+            "  input: the window asked to be placed at {place:?}, and WindowHost::report_window told of it"
+        ));
+        Ok(outcome)
+    }
+
+    fn window_place_at_open(&self) -> Option<WindowPlace> {
+        self.window.window_place_at_open()
     }
 
     fn send_mouse(

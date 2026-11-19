@@ -24,13 +24,15 @@ mod fragment_bytes;
 mod fragments;
 mod indents;
 mod kinds;
+mod moving;
 mod note_blocks;
 mod plan;
 mod spans;
 mod undo_steps;
 
 pub use edit::{
-    Edit, FragmentPut, IndentStep, LoadedRun, NotePlace, Patch, PlannedEdit, PutNote, Refusal,
+    Edit, FragmentPut, IndentStep, LoadedRun, MoveDirection, NotePlace, Patch, PlannedEdit,
+    PutNote, Refusal,
 };
 pub use fragment_bytes::{
     FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes, fragment_plain_text,

@@ -1,0 +1,32 @@
+# A move that takes the selection out of the viewport moves the viewport just far enough to show it again, and asks
+# the host's scroller for that move with the reason reveal. A move that keeps it in view moves nothing.
+
+note
+  body "One"
+  body "Two"
+  body "Three"
+  body "Four"
+  body "Five"
+  body "Six"
+  body "Seven"
+  body "Eight"
+host macos desktop
+app area 480 by 160
+launched at 2026-11-19 09:00:00
+
+refresh
+expect scroller moves 240 of 400 for jump
+expect caret at note 1 block 8 offset 5
+press keys for move blocks up
+expect handled
+refresh
+expect scroller moves none
+press keys for move blocks up
+press keys for move blocks up
+press keys for move blocks up
+press keys for move blocks up
+expect caret at note 1 block 3 offset 5
+expect note 1 blocks body "One", body "Two", body "Eight", body "Three", body "Four", body "Five", body "Six", body "Seven"
+refresh
+expect scroller moves 132 of 400 for reveal
+expect viewport offset 132

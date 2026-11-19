@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{EventOutcome, HostRequest, HostTime};
 use notebook_editing::{Edit, StepJoining};
-use notebook_editor::{Action, indent_edit, kind_edit};
+use notebook_editor::{Action, indent_edit, kind_edit, move_edit};
 use notebook_model::{Block, BlockId, Kind, Selection};
 use notebook_store::NoteBlock;
 
@@ -15,7 +15,9 @@ impl NotebookApp {
         self.load_blocks_beside(selection.head);
         self.load_blocks_beside(selection.anchor);
         let touched = self.blocks_touched_by(selection);
-        let edit = kind_edit(action, &touched).or_else(|| indent_edit(action, &touched));
+        let edit = kind_edit(action, &touched)
+            .or_else(|| indent_edit(action, &touched))
+            .or_else(|| move_edit(action, &touched));
         if edit.is_some_and(|edit| self.apply_edit_joining(&edit, StepJoining::Alone)) {
             self.show_selection_moved(time, true);
         }

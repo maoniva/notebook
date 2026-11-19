@@ -26,12 +26,15 @@ use crate::script::{Failure, OpenScriptHost};
 
 mod block_checks;
 mod clipboard_checks;
+mod control_checks;
+mod drawn_checks;
 mod input_method_checks;
 mod loading_checks;
 mod pointer_steps;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod window_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
@@ -186,6 +189,7 @@ impl ScriptRun {
             Step::PressKeysFor(row) => self.press_keys_for(row),
             Step::Type(ref text) => Ok(self.type_text(text)),
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
+            Step::PlaceWindow(place) => self.host.place_window(place),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
             Step::Clipboard(ref clipboard) if clipboard.is_input() => {
                 return Some(self.take_clipboard_input(clipboard));
@@ -290,6 +294,8 @@ impl ScriptRun {
             Step::ExpectComposingRange(expected) => self.check_composing_range(*expected),
             Step::ExpectInputText(expected) => self.check_input_text(expected),
             Step::ExpectNoteCount(count) => self.check_note_count(*count),
+            Step::ExpectControl(row, rect) => self.check_control(row, *rect),
+            Step::ExpectNotebookHeight(expected) => self.check_notebook_height(*expected),
             Step::ExpectSaveAnswers(_)
             | Step::ExpectWindowCloses(_)
             | Step::ExpectNoteModified { .. }
@@ -298,6 +304,8 @@ impl ScriptRun {
             | Step::ExpectViewportAnchor(_) => self.check_saving(step),
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::ExpectNoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
+            Step::ExpectWindowOpens(expected) => self.check_window_opens(*expected),
+            Step::ExpectSavedWindowPlace(expected) => self.check_saved_window_place(*expected),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)
@@ -315,7 +323,8 @@ impl ScriptRun {
             | Step::InputMethod(_)
             | Step::Lifecycle(_)
             | Step::RefuseSaves(_)
-            | Step::StorageTakesTime(_) => unreachable!("input is taken, not checked"),
+            | Step::StorageTakesTime(_)
+            | Step::PlaceWindow(_) => unreachable!("input is taken, not checked"),
         }
     }
 
@@ -364,58 +373,6 @@ impl ScriptRun {
                 "expected the viewport offset {expected}, but it is {offset}"
             )),
         }
-    }
-
-    fn check_block_tops(&self, expected: &[u64]) -> Result<(), String> {
-        let expected_text = joined(expected.iter());
-        if !self.host.has_drawn_frame() {
-            return Err(format!(
-                "expected the block tops {expected_text}, but no frame has been drawn"
-            ));
-        }
-        let drawn: Vec<u64> = self
-            .host
-            .app()
-            .drawn_blocks()
-            .iter()
-            .map(|placed| placed.block_top)
-            .collect();
-        if drawn == expected {
-            return Ok(());
-        }
-        let drawn_text = if drawn.is_empty() {
-            "no blocks".to_owned()
-        } else {
-            joined(drawn.iter())
-        };
-        Err(format!(
-            "expected the block tops {expected_text}, but the last frame drew {drawn_text}"
-        ))
-    }
-
-    fn check_list_numbers(&self, expected: &[u32]) -> Result<(), String> {
-        let shown = |numbers: &[u32]| {
-            if numbers.is_empty() {
-                "none".to_owned()
-            } else {
-                joined(numbers.iter())
-            }
-        };
-        if !self.host.has_drawn_frame() {
-            return Err(format!(
-                "expected the list numbers {}, but no frame has been drawn",
-                shown(expected)
-            ));
-        }
-        let drawn = self.host.app().drawn_list_numbers();
-        if drawn == expected {
-            return Ok(());
-        }
-        Err(format!(
-            "expected the list numbers {}, but the last frame drew {}",
-            shown(expected),
-            shown(&drawn)
-        ))
     }
 
     fn check_frame_like(&self, name: &str) -> Result<(), String> {
@@ -490,7 +447,7 @@ fn launched_app(
     ))
 }
 
-fn joined(values: impl Iterator<Item = impl ToString>) -> String {
+pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {
     values
         .map(|value| value.to_string())
         .collect::<Vec<_>>()

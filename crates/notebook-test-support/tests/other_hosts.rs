@@ -7,7 +7,7 @@ use drawing_cpu::Image;
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerPhase, RequestId,
-    ScrollEvent, ScrollerMotion, ServiceResult,
+    ScrollEvent, ScrollerMotion, ServiceResult, WindowPlace,
 };
 use host_test::TestHost;
 use notebook_app::NotebookApp;
@@ -68,6 +68,14 @@ impl ScriptHost for WatchedHost {
 
     fn resize_app_area(&mut self, _size: Size) -> Result<EventOutcome, String> {
         Err("this host keeps its size".to_owned())
+    }
+
+    fn place_window(&mut self, _place: WindowPlace) -> Result<EventOutcome, String> {
+        Err("this host keeps its window where it is".to_owned())
+    }
+
+    fn window_place_at_open(&self) -> Option<WindowPlace> {
+        None
     }
 
     fn send_mouse(

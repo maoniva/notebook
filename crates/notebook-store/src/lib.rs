@@ -17,6 +17,7 @@ mod save;
 mod storage;
 mod text_size;
 mod walk;
+mod window_place;
 
 pub use app_data_folder::{APP_DATA_FOLDER_PREFIX, app_data_folders_holding};
 pub use database::{Database, DatabaseError, Row, Value};
@@ -25,7 +26,7 @@ pub use library_file::LIBRARY_FILE_VERSION;
 pub use requests::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, NotePart, NoteRequest,
-    NoteSummary, NoteToPut, NotebookToPut, Save, StorageAnswer, StorageRequest,
+    NoteSummary, NoteToPut, NotebookToPut, Save, SavedWindowPlace, StorageAnswer, StorageRequest,
     ViewportAnchorToSave,
 };
 pub use storage::{

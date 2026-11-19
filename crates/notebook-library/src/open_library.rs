@@ -57,6 +57,7 @@ pub struct OpenNotebook {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AwaitedAnswer {
     Opened,
+    WindowPlace,
     TextSize,
     Launch {
         blocks_before: u32,
@@ -105,6 +106,7 @@ impl OpenLibrary {
             saving: Saving::default(),
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
+        library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
         library.send(StorageRequest::ReadTextSize, AwaitedAnswer::TextSize);
         library
     }
@@ -382,6 +384,9 @@ impl OpenLibrary {
     fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
         match (awaited, answer) {
             (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
+            (AwaitedAnswer::WindowPlace, StorageAnswer::WindowPlace(place)) => {
+                self.saving.take_in_window_place(place);
+            }
             (AwaitedAnswer::TextSize, StorageAnswer::TextSize(text_size)) => {
                 self.saving.take_in_saved_text_size(text_size);
             }

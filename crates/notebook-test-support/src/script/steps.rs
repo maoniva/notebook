@@ -1,21 +1,24 @@
 use std::fmt;
 use std::time::Duration;
 
-use geometry::{Point, Size, Vector};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
+    WindowPlace,
 };
 
 use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
+use crate::script::drawn_frames::{read_block_tops, read_list_numbers};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
+use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 use notebook_model::Time;
 
@@ -92,6 +95,9 @@ pub enum Step {
         time: Time,
     },
     ExpectViewportAnchor(SavedAnchor),
+    PlaceWindow(WindowPlace),
+    ExpectWindowOpens(Option<WindowPlace>),
+    ExpectSavedWindowPlace(Option<WindowPlace>),
     ExpectNoteCreated {
         note: usize,
         time: Time,
@@ -99,6 +105,8 @@ pub enum Step {
     ExpectNotebookName(String),
     Clipboard(ClipboardStep),
     ExpectNoteBlockCount(usize, usize),
+    ExpectControl(&'static ActionRow, Option<Rect>),
+    ExpectNotebookHeight(u64),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -315,18 +323,16 @@ const REASONS: &[(&str, ScrollReason)] = &[
 
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
-    let tables = [STEPS, SAVING_STEPS, CLIPBOARD_STEPS, CONTROL_STEPS];
+    let tables = [
+        STEPS,
+        SAVING_STEPS,
+        CLIPBOARD_STEPS,
+        CONTROL_STEPS,
+        WINDOW_STEPS,
+    ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
-}
-
-/// A size written as `<width> by <height>`.
-pub fn app_area_size(values: &mut Values) -> Result<Size, String> {
-    let width = values.number("a width in pixels")?;
-    values.exactly("by")?;
-    let height = values.number("a height in pixels")?;
-    Ok(Size::new(width, height))
 }
 
 fn point(values: &mut Values) -> Result<Point, String> {
@@ -453,26 +459,6 @@ fn read_repeat(values: &mut Values) -> Result<Step, String> {
         return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
     }
     Ok(Step::RepeatUntilNoFrame(steps))
-}
-
-fn read_block_tops(values: &mut Values) -> Result<Step, String> {
-    let mut block_tops = vec![values.number("a block top")?];
-    while !values.rest_is_empty() {
-        block_tops.push(values.number("a block top")?);
-    }
-    Ok(Step::ExpectBlockTops(block_tops))
-}
-
-fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
-    if values.next_is("none") {
-        values.exactly("none")?;
-        return Ok(Step::ExpectListNumbers(Vec::new()));
-    }
-    let mut list_numbers = vec![values.number("a list number")?];
-    while !values.rest_is_empty() {
-        list_numbers.push(values.number("a list number")?);
-    }
-    Ok(Step::ExpectListNumbers(list_numbers))
 }
 
 fn read_scroller_moves(values: &mut Values) -> Result<Step, String> {

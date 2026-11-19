@@ -214,7 +214,16 @@ impl Row {
     /// Adds the row to a display list: its edge and backing, then each control's fill for how it looks, a ring if
     /// it is focused, and its label in the middle.
     pub fn draw(&self, display_list: &mut DisplayList) {
-        let theme = &self.theme;
+        self.draw_in(&self.theme, display_list);
+    }
+
+    /// Adds the row to a display list as [`Self::draw`] does, part way through a fade over `backdrop`: every
+    /// colour keeps `opacity` 255ths of its own and takes the rest from the backdrop.
+    pub fn draw_faded(&self, backdrop: Colour, opacity: u8, display_list: &mut DisplayList) {
+        self.draw_in(&self.theme.faded_toward(backdrop, opacity), display_list);
+    }
+
+    fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
         let rect = self.rect();
         rounded(display_list, rect, theme.row_corner_radius, theme.row_edge);
         rounded(
@@ -228,7 +237,7 @@ impl Row {
             else {
                 continue;
             };
-            self.draw_control_fill(rect, look, display_list);
+            draw_control_fill(theme, rect, look, display_list);
             let label = &button.label;
             let left = ((rect.size.width - label.width()) / 2.0).round();
             let top =
@@ -238,29 +247,6 @@ impl Row {
                 theme.label_colours(button.enabled),
                 display_list,
             );
-        }
-    }
-
-    fn draw_control_fill(&self, rect: Rect, look: ControlLook, display_list: &mut DisplayList) {
-        let theme = &self.theme;
-        let fill = match (look.pointer, look.on) {
-            (PointerLook::Held, _) => Some(theme.held_fill),
-            (_, true) => Some(theme.on_fill),
-            (PointerLook::Hovered, false) => Some(theme.hovered_fill),
-            (PointerLook::Away, false) => None,
-        };
-        let radius = theme.control_corner_radius;
-        if look.focused {
-            rounded(display_list, rect, radius, theme.focus_ring);
-            let ring = theme.focus_ring_width;
-            rounded(
-                display_list,
-                inset(rect, ring),
-                radius - ring,
-                fill.unwrap_or(theme.row_fill),
-            );
-        } else if let Some(fill) = fill {
-            rounded(display_list, rect, radius, fill);
         }
     }
 
@@ -295,6 +281,28 @@ impl Row {
         (0..self.buttons.len())
             .map(|index| self.control_look(index))
             .collect()
+    }
+}
+
+fn draw_control_fill(theme: &Theme, rect: Rect, look: ControlLook, display_list: &mut DisplayList) {
+    let fill = match (look.pointer, look.on) {
+        (PointerLook::Held, _) => Some(theme.held_fill),
+        (_, true) => Some(theme.on_fill),
+        (PointerLook::Hovered, false) => Some(theme.hovered_fill),
+        (PointerLook::Away, false) => None,
+    };
+    let radius = theme.control_corner_radius;
+    if look.focused {
+        rounded(display_list, rect, radius, theme.focus_ring);
+        let ring = theme.focus_ring_width;
+        rounded(
+            display_list,
+            inset(rect, ring),
+            radius - ring,
+            fill.unwrap_or(theme.row_fill),
+        );
+    } else if let Some(fill) = fill {
+        rounded(display_list, rect, radius, fill);
     }
 }
 
