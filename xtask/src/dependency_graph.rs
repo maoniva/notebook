@@ -128,6 +128,11 @@ impl DependencyGraph {
         &self.members
     }
 
+    /// The name of the package with a package id, as `cargo` prints the id in its messages.
+    pub fn package_name(&self, package_id: &str) -> Option<&str> {
+        self.names.get(package_id).map(String::as_str)
+    }
+
     /// Every direct dependency of every workspace crate, sorted by the crate and then the dependency.
     pub fn member_dependencies(&self) -> Vec<Dependency> {
         let mut found = Vec::new();

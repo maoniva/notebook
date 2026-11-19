@@ -48,7 +48,7 @@ tools in `tools/`. Crates that know what a note is carry the `notebook-` prefix.
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data | A renderer |
-| `drawing-gpu`, `drawing-cpu` | Turning a display list into pixels: on the graphics card for the apps, on the processor for tests. Phase 0 measures the candidates and fixes this set. | Anything else |
+| `drawing-cpu` | Turning a display list into pixels on the processor, for the apps and for tests (ADR 0010) | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, and where a line starts and ends. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | One folder per platform: `desktop/` for Linux and, at first, macOS; `ios/`; `apple/` for what the Apple platforms share. Runs any app that implements the contract. | Notebook types |
@@ -82,7 +82,7 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry
 
 adapters, used only by layer 6 and by tests:
-   host    host-test    drawing-gpu    drawing-cpu    notebook-store-sqlite
+   host    host-test    drawing-cpu    notebook-store-sqlite
 
 used only by tests and tools:
    notebook-test-support
@@ -90,20 +90,25 @@ used only by tests and tools:
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
 and `notebook-ios` are the programs in `apps/`, and `xtask` holds the checks. The file also lists the kit crates and
-which crates may see each heavy library.
+which crates may see each heavy library, and the folders where `unsafe` may appear.
 
 ### Rules a check enforces
 
 1. A crate depends only on crates in a lower layer.
 2. A kit crate never depends on a `notebook-` crate.
-3. Heavy libraries appear only in the adapters: graphics and windowing libraries in `host`, `drawing-gpu` and
-   `drawing-cpu`; Apple bindings in `host`; the SQLite driver in `notebook-store-sqlite`. The heavy libraries and
-   the Notebook code are two trees that meet only in the programs, which keeps builds fast.
+3. Heavy libraries appear only in the crates that wrap them: graphics and windowing libraries in `host` and
+   `drawing-cpu`, and the renderer in `drawing-cpu` alone; Apple bindings in `host`; the SQLite driver in
+   `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
+   libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
 4. Database queries appear only in `notebook-store`.
 5. A check for the platform (`cfg(target_os)` and the like) appears only in `host`. Everything else asks about a
    host ability (ADR 0006).
-6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name.
+6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.
 7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
+   The check runs the linter for `wasm32-unknown-unknown` and `aarch64-linux-android`, and for
+   `aarch64-apple-darwin` and `aarch64-apple-ios` with the adapters added, so the host's Apple code is checked from
+   Linux. It leaves out the programs, the tools and the test-only crate, which never ship there, and what
+   `docs/research/apple-check-from-linux.md` says cannot be checked without a Mac.
 8. A source file stays under about 500 lines and a test file under about 800. A crate stays under about 20,000
    lines; one that passes that is split along a concept.
 9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with
@@ -164,7 +169,7 @@ Two threads and no async runtime (ADR 0008):
 - **Storage thread:** owns the one database connection. Requests go in and replies come back as messages.
 
 Launch runs the slow things side by side. The storage thread opens the file and reads the first screen of blocks
-while the host opens the window and prepares the renderer. The interface thread then lays out one screen and
+while the host opens the window and its surface. The interface thread then lays out one screen and
 presents it once, with the viewport where it was left.
 
 The launch path never scans the system's fonts, loads a spelling dictionary or builds anything that is not on
@@ -212,7 +217,8 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Job | Choice | Seen only by |
 |---|---|---|
 | Text layout | parley | `text-layout` |
-| Renderer | chosen in Phase 0 from the vello family, by measurement | `drawing-gpu`, `drawing-cpu` |
+| Renderer | vello_cpu, on the processor (ADR 0010) | `drawing-cpu` |
+| Presenting pixels on Linux | softbuffer | `host` |
 | Windows on the desktop | winit | `host` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
@@ -258,14 +264,14 @@ skeleton, and from then on a check enforces them.
 - **Heavy and stable below, edited and light above.** The graphics and windowing libraries compile once and are not
   rebuilt for a change to Notebook code (rule 3).
 - **Wide, not deep.** Crates that sit beside each other build in parallel.
-- **The daily loop never links a graphics library.** Tests of shared code run on the test host and `drawing-cpu`.
+- **The daily loop never links a graphics card library.** Tests of shared code run on the test host and `drawing-cpu`.
 - **One test program per crate,** because each test file is otherwise a separate link.
 
 ## Risks
 
 | Risk | What we do about it |
 |---|---|
-| The renderer starts slowly the first time it runs | Phase 0 measures three candidates and the cold open before anything is built on one |
+| Drawing on the processor cannot keep up on a 4K or 120 Hz screen | Measure it before it matters. Cache glyphs, redraw only what changed, and add a renderer on the graphics card only if both fall short (ADR 0010) |
 | Input methods on the Linux desktop | Phase 0 tries the windowing library's support under a real input method |
 | We own the caret, selection and scrolling everywhere except where a host does them | It is Phase 1's main work, built once in shared code and tested on the test host |
 | The layout and drawing libraries are young and change often | Exact versions, one wrapping crate each, and an upgrade as its own ticket |

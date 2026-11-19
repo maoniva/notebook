@@ -17,6 +17,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Vietnamese letters (U+1EA0 to U+1EF1) and their combining marks, which none of the bundled Inter files covers | `text-layout`, as a fallback font or a further Inter file |
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
+| Formats and kinds in layout. `Fonts::lay_out_paragraph` lays out plain text in regular Inter at the text size, with lines one and a half times as tall. | `text-layout` |
+| Where the caret sits, which text offset a point hits, and where a line starts and ends. Phase 1 builds them with the editor. | `text-layout` |
+| A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
 
 ## Platforms
 
@@ -26,6 +29,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
+| Lines and clips in the display list. It holds filled rectangles and glyph runs. | `drawing`, `drawing-cpu` |
+| Drawing for a screen with more than one pixel per point. `Renderer::draw` draws a display list at one image pixel per pixel. | `drawing-cpu`, with the scale from the host |
+| Glyph outlines kept between frames. `Renderer::draw` prepares every glyph again for each image. | `drawing-cpu` |
+| A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
 | Anything measured on a real iPhone. iOS means the simulator. | none |
 | The programs. `apps/desktop` and `apps/ios` hold an empty `main` until a host and `notebook-app` exist. | `apps/` |
 
@@ -40,6 +47,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |
 | Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
 | Saving note heights for a text layout environment the library file does not hold. Only the launch read adds an environment; a save's heights for any other are dropped, since heights are rebuildable. | `notebook-store` |
+| Saved note heights and a saved viewport anchor in a generated library. It opens as a library on its first launch does, at its newest block, with every note height unknown. | `notebook-test-support`, once `text-layout` can measure a note |
 
 ## Content
 
@@ -57,7 +65,14 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | A check for duplicated code | `xtask` |
+| Queries built from pieces at run time, or written in a macro. The query check reads whole string literals and `.sql` files. | `xtask`, `database-queries` |
+| Platform checks made at run time other than `std::env::consts`, such as a build script reading `CARGO_CFG_TARGET_OS` | `xtask`, `platform-checks` |
+| Docs written inside a macro, which the comment check cannot follow to the item the macro makes. Such a file has an exception. | `xtask`, `comments` |
+| A check that every crate's `Cargo.toml` takes its lints from the workspace and switches none off | `xtask`, `lint-markers` |
 | The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
+| The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |
+| `notebook-store-sqlite` in the platforms check for macOS and iOS. It builds SQLite in, whose C cannot be compiled for Apple on Linux, so `exceptions.txt` excuses it and only the Mac compiles it for Apple. The built-in SQLite stays on purpose, so that every platform runs the SQLite the storage tests ran on: Apple's own SQLite is not the way to close this. | a way to compile C for Apple on Linux, then delete its two lines in `exceptions.txt` |
+| Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. They hold an empty `main`. | `xtask/src/checks/platforms.rs` |
 
 ## Later phases
 

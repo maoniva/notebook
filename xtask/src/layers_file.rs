@@ -49,6 +49,8 @@ struct LayersFileText {
     kit: Vec<String>,
     layers: BTreeMap<String, Vec<String>>,
     heavy: Vec<HeavyLibraries>,
+    #[serde(default)]
+    unsafe_folders: Vec<String>,
 }
 
 /// The contents of `layers.toml`: each crate's layer, the kit crates, and who may see which heavy libraries.
@@ -64,6 +66,8 @@ pub struct Layers {
     pub kit: Vec<String>,
     /// The heavy libraries, by kind.
     pub heavy: Vec<HeavyLibraries>,
+    /// The folders whose code talks to code outside Rust, the only places `unsafe` appears, relative to the root.
+    pub unsafe_folders: Vec<String>,
     numbered: Vec<(u32, Vec<String>)>,
 }
 
@@ -93,6 +97,7 @@ impl Layers {
             tools: file.tools,
             kit: file.kit,
             heavy: file.heavy,
+            unsafe_folders: file.unsafe_folders,
             numbered,
         })
     }

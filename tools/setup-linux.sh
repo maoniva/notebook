@@ -10,6 +10,8 @@ libwayland-dev
 libxkbcommon-dev
 libvulkan-dev
 mesa-vulkan-drivers
+xdotool
+ibus-libpinyin
 "
 
 nextest_version=0.9.152

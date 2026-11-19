@@ -1,0 +1,94 @@
+use crate::fixture::{ALLOW_HINT, small_workspace};
+
+const NOT_CHECKED: &str = "  not checked: linking a program, the targets x86_64-apple-darwin and \
+aarch64-apple-ios-sim, the programs, the tools and the test-only crates, Objective-C method names in defined \
+classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n";
+
+#[test]
+fn crates_that_compile_for_every_platform_pass() {
+    let outcome = small_workspace("platforms_pass").check(&["platforms"]);
+
+    assert_eq!(outcome.output, "platforms: ok\n".to_owned() + NOT_CHECKED);
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_shared_crate_that_uses_what_the_web_lacks_fails_for_the_web_alone() {
+    let outcome = small_workspace("platforms_web_lacks")
+        .file(
+            "crates/notebook-view/src/lib.rs",
+            "//! A view.\n\npub use std::os::unix::ffi::OsStrExt;\n",
+        )
+        .check(&["platforms"]);
+
+    assert_eq!(
+        outcome.output,
+        "platforms | notebook-app for wasm32-unknown-unknown | rule 7: notebook-app does not compile for the \
+         web (wasm32-unknown-unknown), because a crate it depends on does not\n\
+         platforms | notebook-view for wasm32-unknown-unknown | rule 7: notebook-view does not compile for the \
+         web (wasm32-unknown-unknown): error[E0433]: cannot find `unix` in `os` at \
+         crates/notebook-view/src/lib.rs:3:18\n\
+         platforms: 2 failures\n"
+            .to_owned()
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn an_adapter_is_checked_for_apple_and_not_for_the_web_or_android() {
+    let outcome = small_workspace("platforms_adapter")
+        .file(
+            "crates/drawing-cpu/src/lib.rs",
+            "//! Pixels.\n\npub use std::os::linux::fs::MetadataExt;\n",
+        )
+        .check(&["platforms"]);
+
+    assert_eq!(
+        outcome.output,
+        "platforms | drawing-cpu for aarch64-apple-darwin | rule 7: drawing-cpu does not compile for macOS \
+         (aarch64-apple-darwin): error[E0433]: cannot find `linux` in `os` at crates/drawing-cpu/src/lib.rs:3:18\n\
+         platforms | drawing-cpu for aarch64-apple-ios | rule 7: drawing-cpu does not compile for iOS \
+         (aarch64-apple-ios): error[E0433]: cannot find `linux` in `os` at crates/drawing-cpu/src/lib.rs:3:18\n\
+         platforms: 2 failures\n"
+            .to_owned()
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_program_is_not_checked() {
+    let outcome = small_workspace("platforms_program")
+        .file(
+            "crates/notebook-desktop/src/lib.rs",
+            "//! The program.\n\npub use std::os::linux::fs::MetadataExt;\n",
+        )
+        .check(&["platforms"]);
+
+    assert_eq!(outcome.output, "platforms: ok\n".to_owned() + NOT_CHECKED);
+}
+
+#[test]
+fn a_build_script_that_fails_is_named() {
+    let outcome = small_workspace("platforms_build_script")
+        .file(
+            "libraries/wgpu/build.rs",
+            "fn main() {\n    std::process::exit(1);\n}\n",
+        )
+        .check(&["platforms"]);
+
+    assert_eq!(
+        outcome.output,
+        "platforms | drawing-cpu for aarch64-apple-darwin | rule 7: drawing-cpu does not compile for macOS \
+         (aarch64-apple-darwin), because the build script of wgpu v0.0.0 fails\n\
+         platforms | drawing-cpu for aarch64-apple-ios | rule 7: drawing-cpu does not compile for iOS \
+         (aarch64-apple-ios), because the build script of wgpu v0.0.0 fails\n\
+         platforms: 2 failures\n"
+            .to_owned()
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+}

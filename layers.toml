@@ -1,5 +1,5 @@
-# Where every crate of the workspace sits. `cargo xtask check` enforces it (rules 1 to 3 of docs/architecture.md),
-# and the layer picture in docs/architecture.md must match it.
+# Where every crate of the workspace sits. `cargo xtask check` enforces it (rules 1 to 3 and 6 of
+# docs/architecture.md), and the layer picture in docs/architecture.md must match it.
 #
 # - A crate in a numbered layer depends only on crates in a lower layer, in its tests too.
 # - An adapter is used only by the top layer and by tests. It depends on adapters and on crates below the top layer.
@@ -7,14 +7,17 @@
 # - A kit crate never depends on a `notebook-` crate.
 # - A heavy library appears only in the crates listed beside it, which includes everything it is reached through.
 #   A name ending in `*` stands for every package that starts with the rest.
+# - `unsafe` appears only in the folders under `unsafe-folders`, which talk to code outside Rust (rule 6). Each is a
+#   path from the root and must exist. None does yet.
 
-adapters = ["host", "host-test", "drawing-gpu", "drawing-cpu", "notebook-store-sqlite"]
+unsafe-folders = []
+
+adapters = ["host", "host-test", "drawing-cpu", "notebook-store-sqlite"]
 test-only = ["notebook-test-support"]
 tools = ["xtask"]
 kit = [
     "geometry",
     "drawing",
-    "drawing-gpu",
     "drawing-cpu",
     "text-layout",
     "host-contract",
@@ -34,8 +37,18 @@ kit = [
 
 [[heavy]]
 kind = "graphics and windowing"
-libraries = ["wgpu", "wgpu-*", "naga", "vello", "vello_*", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
-crates = ["host", "drawing-gpu", "drawing-cpu"]
+libraries = ["wgpu", "wgpu-*", "naga", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
+crates = ["host", "drawing-cpu"]
+
+[[heavy]]
+kind = "renderer"
+libraries = ["vello", "vello_*", "glifo"]
+crates = ["drawing-cpu"]
+
+[[heavy]]
+kind = "text layout"
+libraries = ["parley", "parley_*", "fontique", "harfrust"]
+crates = ["text-layout"]
 
 [[heavy]]
 kind = "Apple binding"
