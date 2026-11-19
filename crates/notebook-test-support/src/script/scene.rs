@@ -40,6 +40,7 @@ impl HostKind {
 pub enum SceneLibrary {
     Generated(Recipe),
     Written(Vec<WrittenNote>),
+    Empty,
 }
 
 /// Everything a script sets before its first step.
@@ -85,7 +86,7 @@ pub fn is_scene_line(words: &[Word]) -> bool {
 /// The scene as its lines are read, until the first step completes it.
 #[derive(Debug, Default)]
 pub struct SceneLines {
-    recipe: Option<Recipe>,
+    named_library: Option<SceneLibrary>,
     notes: Vec<WrittenNote>,
     hosts: Option<Vec<HostKind>>,
     app_area: Option<Size>,
@@ -102,10 +103,15 @@ impl SceneLines {
         let mut values = Values::new(rest);
         match scene_word {
             SceneWord::Library => {
-                let name = values.word("the name of a recipe")?;
-                let recipe = Recipe::named(&name.text)
-                    .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))?;
-                set_once(&mut self.recipe, recipe, "a library")?;
+                let name = values.word("the name of a recipe, or empty")?;
+                let library = if name.text == "empty" {
+                    SceneLibrary::Empty
+                } else {
+                    Recipe::named(&name.text)
+                        .map(SceneLibrary::Generated)
+                        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))?
+                };
+                set_once(&mut self.named_library, library, "a library")?;
             }
             SceneWord::Note => self.notes.push(WrittenNote {
                 line,
@@ -163,8 +169,8 @@ impl SceneLines {
                 message: "a note holds at least one block".to_owned(),
             });
         }
-        let library = match (self.recipe, self.notes.is_empty()) {
-            (Some(recipe), true) => SceneLibrary::Generated(recipe),
+        let library = match (self.named_library, self.notes.is_empty()) {
+            (Some(library), true) => library,
             (None, false) => SceneLibrary::Written(self.notes),
             (None, true) => return Err(missing("library")),
             (Some(_), false) => {

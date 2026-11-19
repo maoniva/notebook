@@ -68,6 +68,7 @@ impl ScriptRun {
         let save = match &scene.library {
             SceneLibrary::Generated(recipe) => recipe.content(),
             SceneLibrary::Written(notes) => written_library(notes)?,
+            SceneLibrary::Empty => Save::default(),
         };
         let folder = PathBuf::from(LIBRARIES_FOLDER).join(format!(
             "{}-{}",
@@ -278,6 +279,8 @@ impl ScriptRun {
             Step::ExpectSaveAnswers(_)
             | Step::ExpectWindowCloses(_)
             | Step::ExpectNoteModified { .. }
+            | Step::ExpectNoteCreated { .. }
+            | Step::ExpectNotebookName(_)
             | Step::ExpectViewportAnchor(_) => self.check_saving(step),
             Step::Refresh
             | Step::ForceFrame

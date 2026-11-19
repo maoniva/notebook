@@ -1,0 +1,19 @@
+# On a host that owns its scroller, the new note's jump moves the scroller with the reason jump.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-11-19 09:00:00
+
+refresh
+expect scroller moves 801 of 1601 for jump
+press keys for new note
+expect handled
+expect note count 3
+expect caret at note 3 block 1 offset 0
+refresh
+expect frame
+expect scroller moves 1602 of 2402 for jump

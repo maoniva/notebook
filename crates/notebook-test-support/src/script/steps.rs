@@ -83,6 +83,11 @@ pub enum Step {
         time: Time,
     },
     ExpectViewportAnchor(SavedAnchor),
+    ExpectNoteCreated {
+        note: usize,
+        time: Time,
+    },
+    ExpectNotebookName(String),
 }
 
 /// What a mouse's primary button does in a step, at a point of the app area.

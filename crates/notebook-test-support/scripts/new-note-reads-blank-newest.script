@@ -1,0 +1,39 @@
+# The newest note is read before the new note action decides whether it is blank, when the viewport is far from it
+# and its blocks are not loaded.
+
+note
+  body "One"
+  body "Two"
+  body "Three"
+  body "Four"
+  body "Five"
+  body "Six"
+  body "Seven"
+  body "Eight"
+  body "Nine"
+  body "Ten"
+  body "Eleven"
+  body "Twelve"
+  body "Thirteen"
+  body "Fourteen"
+  body "Fifteen"
+  body "Sixteen"
+  body "Seventeen"
+  body "Eighteen"
+  body "Nineteen"
+  body "Twenty"
+note
+  body " "
+host linux desktop
+app area 800 by 100
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+refresh
+expect blocks loaded from note 1 block 1 to note 1 block 5 and no others
+
+press keys for new note
+expect handled
+expect note count 2
+expect caret at note 2 block 1 offset 0

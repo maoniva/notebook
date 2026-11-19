@@ -1,0 +1,40 @@
+# When the newest note is blank, holding nothing but whitespace, the new note action goes to it instead of adding
+# another: the caret goes to the start of its first block and its note view to the top of the viewport. A new note
+# that holds nothing yet is the blank newest note the next time.
+
+note
+  body "Eggs"
+note
+  body ""
+  body "  "
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+expect caret at note 1 block 1 offset 0
+refresh
+expect viewport offset 0
+
+press keys for new note
+expect handled
+expect note count 2
+expect note 2 blocks body "", body "  "
+expect note 2 modified at 2026-01-01 01:00:00.000
+expect caret at note 2 block 1 offset 0
+refresh
+expect frame
+expect viewport offset 601
+
+type "Milk"
+press keys for new note
+expect note count 3
+expect note 3 blocks body ""
+expect caret at note 3 block 1 offset 0
+press keys for move up
+expect caret at note 2 block 2 offset 0
+press keys for new note
+expect handled
+expect note count 3
+expect caret at note 3 block 1 offset 0
