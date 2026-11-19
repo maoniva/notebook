@@ -15,6 +15,8 @@ mod pixels;
 mod presenting;
 mod window_host;
 
+use std::time::Instant;
+
 use geometry::Size;
 
 pub use event_loop::run;
@@ -36,9 +38,10 @@ pub struct WindowOptions {
     pub title: String,
     /// The size of the window's inside when it opens, in pixels, which the platform may change.
     pub surface_size: Size,
-    /// Whether to write a line to standard error when the window opens and for each frame presented, with the
-    /// times it took, for measuring.
-    pub frame_log: bool,
+    /// When given, the moment the program started. A line then goes to standard error for that moment, for the
+    /// moment [`run`] is called, when the event loop and the window are made and for each frame presented, with
+    /// the time since the program started, the wall clock and how long each frame took, for measuring.
+    pub frame_log: Option<Instant>,
 }
 
 /// Why [`run`] stopped before the app closed the window.
