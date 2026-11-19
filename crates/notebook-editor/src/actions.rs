@@ -37,6 +37,10 @@ pub enum Action {
     ToggleListKind(Kind),
     /// Checks every checkbox list item the selection touches, or unchecks them when every one is checked.
     ToggleChecked,
+    /// Makes every block the selection touches one deeper, a list item with its child blocks.
+    Indent,
+    /// Makes every block the selection touches one shallower, a list item with its child blocks.
+    Outdent,
 }
 
 /// The start or the end of the notebook.
@@ -116,6 +120,7 @@ const END: KeyChord = KeyChord::plain(NamedKey::End);
 const ENTER: KeyChord = KeyChord::plain(NamedKey::Enter);
 const BACKSPACE: KeyChord = KeyChord::plain(NamedKey::Backspace);
 const DELETE: KeyChord = KeyChord::plain(NamedKey::Delete);
+const TAB: KeyChord = KeyChord::plain(NamedKey::Tab);
 
 const fn shift(chord: KeyChord) -> KeyChord {
     chord.with(ModifierKey::Shift)
@@ -147,10 +152,12 @@ const EIGHT: KeyChord = KeyChord::digit('8');
 const NINE: KeyChord = KeyChord::digit('9');
 const Y: KeyChord = KeyChord::letter('y');
 const Z: KeyChord = KeyChord::letter('z');
+const CLOSING_BRACKET: KeyChord = KeyChord::letter(']');
+const OPENING_BRACKET: KeyChord = KeyChord::letter('[');
 
 use Action::{
-    Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SetKind, SplitBlock, ToggleChecked,
-    ToggleFormat, ToggleListKind, Undo,
+    Delete, Extend, Indent, Move, MoveToNotebookEnd, Outdent, Redo, SelectAll, SetKind, SplitBlock,
+    ToggleChecked, ToggleFormat, ToggleListKind, Undo,
 };
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
@@ -333,6 +340,18 @@ pub const ACTIONS: &[ActionRow] = &[
         "check or uncheck",
         &[control(ENTER)],
         &[command(ENTER)],
+    ),
+    row(
+        Indent,
+        "indent",
+        &[TAB, control(CLOSING_BRACKET)],
+        &[TAB, command(CLOSING_BRACKET)],
+    ),
+    row(
+        Outdent,
+        "outdent",
+        &[shift(TAB), control(OPENING_BRACKET)],
+        &[shift(TAB), command(OPENING_BRACKET)],
     ),
 ];
 

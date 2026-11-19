@@ -6,6 +6,7 @@ use notebook_model::{
 use crate::across::{Across, plan_replace_across};
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::formatting::{Formatting, plan_set_format};
+use crate::indents::plan_indents;
 use crate::kinds::{checked_given, kind_given, plan_kinds};
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
@@ -80,6 +81,9 @@ pub fn plan_edit(
             last,
             checked,
         } => plan_kinds(run, (*first, *last), selection, checked_given(*checked)),
+        Edit::ChangeIndent { first, last, step } => {
+            plan_indents(run, (*first, *last), selection, *step)
+        }
     }
 }
 

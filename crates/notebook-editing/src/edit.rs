@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 
 use notebook_model::{
-    BlockId, Formats, Kind, NoteBlock, NoteId, Selection, TextOffset, TextPosition,
+    BlockId, Formats, Indent, Kind, NoteBlock, NoteId, Selection, TextOffset, TextPosition,
 };
 
 /// One change to a notebook's content, stated as data.
@@ -96,6 +96,41 @@ pub enum Edit {
         /// Whether the checkbox list items are checked afterwards.
         checked: bool,
     },
+    /// Makes every block from `first` to `last`, in notebook order and across notes, one deeper or one shallower,
+    /// keeping its text, kind and formats and the selection. A list item takes its child blocks with it, and moves only
+    /// when every one of them can: none goes past 0 or 8, and, going deeper, the list item stays within one of the
+    /// block before it, or at 0 as the first block of its note. A list item that stays keeps its child blocks where
+    /// they are, unless they are from `first` to `last` themselves. Any other block moves alone, unless it would go
+    /// past 0 or 8. A list item after the blocks moved that would break the rule is lowered.
+    ChangeIndent {
+        /// The first block.
+        first: BlockId,
+        /// The last block, at or after `first`.
+        last: BlockId,
+        /// Whether the blocks go one deeper or one shallower.
+        step: IndentStep,
+    },
+}
+
+/// Which way an [`Edit::ChangeIndent`] moves blocks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum IndentStep {
+    /// One deeper, as indent does.
+    Deeper,
+    /// One shallower, as outdent does.
+    Shallower,
+}
+
+impl IndentStep {
+    /// The indent one step from `indent` this way, or `None` past 0 or 8.
+    #[must_use]
+    pub fn applied_to(self, indent: Indent) -> Option<Indent> {
+        let depth = match self {
+            Self::Deeper => indent.get().checked_add(1)?,
+            Self::Shallower => indent.get().checked_sub(1)?,
+        };
+        Indent::new(depth).ok()
+    }
 }
 
 /// The loaded blocks an edit is planned on: blocks next to each other in notebook order, crossing from note to note.

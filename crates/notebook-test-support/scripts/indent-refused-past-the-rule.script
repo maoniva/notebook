@@ -1,0 +1,53 @@
+# A list item is never more than one deeper than the block before it, and is at 0 when it is the first block of its
+# note, so indenting it past that is refused, with its child blocks staying where they are, and no undo step is
+# made. A body block before a list item counts as the block before it too.
+
+note
+  body "Week"
+  numbered indent 1 "Plan"
+note
+  bullet "Fruit"
+  bullet indent 1 "Apples"
+  body indent 2 "Green ones"
+  bullet indent 1 "Pears"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for indent
+expect handled
+expect note 2 blocks bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones", bullet indent 2 "Pears"
+press keys for indent
+expect note 2 blocks bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones", bullet indent 3 "Pears"
+press keys for indent
+expect handled
+expect note 2 blocks bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones", bullet indent 3 "Pears"
+
+press keys for move up
+press keys for move up
+press keys for move to line end
+expect caret at note 2 block 2 offset 6
+press keys for indent
+expect handled
+expect note 2 blocks bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones", bullet indent 3 "Pears"
+
+press keys for move up
+press keys for move to line end
+expect caret at note 2 block 1 offset 5
+press keys for indent
+expect handled
+expect note 2 blocks bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones", bullet indent 3 "Pears"
+
+press keys for move up
+press keys for move to line end
+expect caret at note 1 block 2 offset 4
+press keys for indent
+expect note 1 blocks body "Week", numbered indent 1 "Plan"
+
+# Undo skips the refused indents and reverses the last indent that changed something.
+press keys for undo
+expect note 2 blocks bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones", bullet indent 2 "Pears"
+expect caret at note 2 block 4 offset 5
+refresh
+expect frame

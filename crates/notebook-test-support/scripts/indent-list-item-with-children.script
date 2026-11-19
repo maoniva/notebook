@@ -1,0 +1,41 @@
+# Indenting a list item takes its child blocks with it, whatever their kind: every block after it in its note that
+# is deeper than it, up to the first that is not. A block the selection touches that is already a child block of a
+# list item being indented moves once, with its parent block.
+
+note
+  body "Shopping"
+  bullet "Fruit"
+  bullet indent 1 "Apples"
+  body indent 2 "Green ones"
+  bullet "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move up
+press keys for move up
+press keys for move up
+press keys for move to line end
+expect caret at note 1 block 2 offset 5
+press keys for indent
+expect handled
+expect note 1 blocks body "Shopping", bullet indent 1 "Fruit", bullet indent 2 "Apples", body indent 3 "Green ones", bullet "Bread"
+expect caret at note 1 block 2 offset 5
+
+press keys for undo
+expect note 1 blocks body "Shopping", bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones", bullet "Bread"
+expect caret at note 1 block 2 offset 5
+
+press keys for extend selection down
+press keys for indent
+expect note 1 blocks body "Shopping", bullet indent 1 "Fruit", bullet indent 2 "Apples", body indent 3 "Green ones", bullet "Bread"
+
+# A body block has no child blocks: indenting it moves it alone.
+press keys for move down
+press keys for move to line end
+expect caret at note 1 block 4 offset 10
+press keys for indent
+expect note 1 blocks body "Shopping", bullet indent 1 "Fruit", bullet indent 2 "Apples", body indent 4 "Green ones", bullet "Bread"
+refresh
+expect frame

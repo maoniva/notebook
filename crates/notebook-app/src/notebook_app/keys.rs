@@ -44,9 +44,11 @@ impl NotebookApp {
             Action::Undo => self.undo(time),
             Action::Redo => self.redo(time),
             Action::ToggleFormat(format) => self.toggle_format(format, time),
-            Action::SetKind(_) | Action::ToggleListKind(_) | Action::ToggleChecked => {
-                self.run_kind_action(action, time)
-            }
+            Action::SetKind(_)
+            | Action::ToggleListKind(_)
+            | Action::ToggleChecked
+            | Action::Indent
+            | Action::Outdent => self.run_kind_action(action, time),
         }
     }
 

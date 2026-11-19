@@ -2,6 +2,7 @@
 
 mod across;
 mod formatting;
+mod indents;
 mod kinds;
 mod planning;
 mod support;
