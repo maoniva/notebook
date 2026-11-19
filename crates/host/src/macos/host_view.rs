@@ -151,6 +151,9 @@ impl HostContentView {
                 Lifecycle::Background
             };
             self.with_host(|host, now| host.set_lifecycle(lifecycle, now));
+            if visible {
+                self.setNeedsLayout(true);
+            }
         }
     }
 

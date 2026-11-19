@@ -21,6 +21,7 @@ use crate::frame_log::FrameLog;
 /// transparent scroll view, whose document view is as long as the app says.
 pub struct HostViews {
     pub drawing: LayerDrawing,
+    frame_owed: bool,
     pub scroll_view: Retained<HostScrollView>,
     pub document_view: Retained<HostDocumentView>,
 }
@@ -52,6 +53,7 @@ impl HostViews {
             drawing_view,
             Self {
                 drawing,
+                frame_owed: false,
                 scroll_view,
                 document_view,
             },
@@ -60,8 +62,12 @@ impl HostViews {
 }
 
 /// One layout pass of the host: tells the app where the scroll view is, draws and presents a frame if the app
-/// asked for one, hands over the move of the scroll view the app asked for, and ends the pass. Gives whether a
-/// frame was presented.
+/// asked for one or the last one asked for was not presented, hands over the move of the scroll view the app asked
+/// for, and ends the pass. Gives whether a frame was presented.
+///
+/// A frame is not presented while the window cannot be seen, as when it is on another Space: the graphics card
+/// gives no drawable then. It is owed, and drawn at the next layout pass, such as the one that follows the window
+/// becoming visible.
 pub fn lay_out_pass<A: App>(
     host: &mut ScrollerHost<A>,
     views: &mut HostViews,
@@ -80,7 +86,9 @@ pub fn lay_out_pass<A: App>(
     }
     let _ = host.move_scroller(offset, motion, now);
     let mut frame_log = frame_log;
-    let presented = host.wants_frame() && draw_frame(host, views, now, frame_log.as_deref_mut());
+    let wanted = host.wants_frame() || views.frame_owed;
+    let presented = wanted && draw_frame(host, views, now, frame_log.as_deref_mut());
+    views.frame_owed = wanted && !presented;
     if let Some(change) = host.take_scroller_change() {
         apply(
             &views.scroll_view,
