@@ -3,10 +3,17 @@ use notebook_model::{BlockId, Kind, Selection};
 use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
 
-pub const fn kind_given(old: Kind, new: Kind) -> Kind {
-    match (old, new) {
+pub const fn kind_given(new: Kind) -> impl Fn(Kind) -> Kind {
+    move |old| match (old, new) {
         (Kind::Checkbox { .. }, Kind::Checkbox { .. }) => old,
         _ => new,
+    }
+}
+
+pub const fn checked_given(checked: bool) -> impl Fn(Kind) -> Kind {
+    move |old| match old {
+        Kind::Checkbox { .. } => Kind::Checkbox { checked },
+        other => other,
     }
 }
 

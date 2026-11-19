@@ -6,7 +6,7 @@ use notebook_model::{
 use crate::across::{Across, plan_replace_across};
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::formatting::{Formatting, plan_set_format};
-use crate::kinds::{kind_given, plan_kinds};
+use crate::kinds::{checked_given, kind_given, plan_kinds};
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
 
@@ -16,7 +16,8 @@ use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before
 /// # Errors
 ///
 /// Returns why the edit cannot be planned: a block it names or needs is not loaded, it joins the first block of a
-/// note, a text offset is not on its block's text, or the text it puts in holds a line break or a NUL character.
+/// note, a text offset is not on its block's text, the text it puts in holds a line break or a NUL character, or it
+/// changes nothing.
 pub fn plan_edit(
     edit: &Edit,
     run: LoadedRun<'_>,
@@ -71,17 +72,14 @@ pub fn plan_edit(
         ),
         Edit::SplitBlock { at, new_block } => plan_split(run, *at, *new_block, selection),
         Edit::JoinBlock { block } => plan_join(run, *block, selection),
-        Edit::SetKind { first, last, kind } => plan_kinds(run, (*first, *last), selection, |old| {
-            kind_given(old, *kind)
-        }),
+        Edit::SetKind { first, last, kind } => {
+            plan_kinds(run, (*first, *last), selection, kind_given(*kind))
+        }
         Edit::SetChecked {
             first,
             last,
             checked,
-        } => plan_kinds(run, (*first, *last), selection, |old| match old {
-            Kind::Checkbox { .. } => Kind::Checkbox { checked: *checked },
-            other => other,
-        }),
+        } => plan_kinds(run, (*first, *last), selection, checked_given(*checked)),
     }
 }
 
