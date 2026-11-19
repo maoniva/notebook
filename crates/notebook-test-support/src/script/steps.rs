@@ -6,7 +6,7 @@ use host_contract::{
     EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
 };
 
-use notebook_editor::{ActionRow, action_named};
+use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::input_method_steps::{
