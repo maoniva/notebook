@@ -715,8 +715,12 @@ note heights put them, and the viewport offset moves by the whole scroll all the
 5. **A viewport far from the loaded blocks**, more than three viewport heights from the laid out blocks, as after a
    drag of the scroll bar, reads around the place the note heights estimate at the viewport top, one screen of blocks
    before it and two from it on, in place of the loaded blocks, as "Reading around a place" says, and does not wait
-   for it either. No other read is sent while it is awaited, and only one is awaited at a time; until it comes, the
-   frame draws the paper of the notes the viewport shows.
+   for it either. No other read is sent while it is awaited, and only one is awaited at a time. Until it comes, a
+   frame in which no laid out block reaches into the viewport is the last frame drawn, drawn again as it was, so the
+   screen keeps the text it showed rather than showing paper alone (ADR 0013); the scroll view and its knob go on
+   following the person. A frame that has a laid out block in the viewport draws as usual, with paper where blocks
+   are not in. The first frame the app draws, and one drawn for another size or scale of the app area, are drawn
+   as usual too, since there is no frame for them to keep.
 6. **A bounded amount is laid out.** At most `BLOCKS_LAID_OUT_IN_A_FRAME` loaded blocks that are not laid out yet are
    laid out in one frame, nearest the viewport first: each in turn is the next block above or below the laid out
    blocks, on the side where they reach less far past the viewport's edge, and the first after a read around a place

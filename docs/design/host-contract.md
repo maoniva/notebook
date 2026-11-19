@@ -164,7 +164,7 @@ Each host builds the waker from its platform's own way of waking the main thread
 | Host | `wake` | `WokenByThread` is delivered from |
 |---|---|---|
 | Linux desktop | sets a flag and calls winit's `EventLoopProxy::wake_up`, which merges its own calls | `ApplicationHandler::proxy_wake_up`, when the flag is set |
-| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set; the host then asks for its layout pass if the app asked for a frame or a move of the scroller |
+| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set; the host then asks for its layout pass if the app asked for a frame or a move of the scroller. UIKit lays out at the end of that turn of the run loop. AppKit lays out only at its next display cycle, which is also when the next input of a drag arrives, so the macOS host runs the layout pass at once (`layoutSubtreeIfNeeded`): a reply that comes between two refreshes reaches the screen at the next one |
 | Test host | sets a flag | right after the call to the app during which the flag was set, and whenever the test passes the wakes made outside a call (`TestHost::pass_thread_wakes`), so a test sees every wake at a point of its own choosing |
 
 A host that also checks the flag after each call it makes to the app, as the test host does, delivers a wake made
@@ -801,6 +801,16 @@ wherever AppKit allows, since both own a platform scroller.
   `KeepAnchor` asks. `Jump` is applied the same way, and so does not stop a momentum already under way, since AppKit
   has no call that does; the app sends `Jump` only when it opens, before anything has scrolled (`docs/not-yet.md`).
   A `Reveal` is applied as a `Jump`, as on iOS.
+- **A drag of the scroll bar.** Each move of the knob can land far from the loaded blocks. The app reads around the
+  new place without waiting and keeps its last frame until the blocks come (`docs/design/storage.md`, "Reading
+  ahead of a scroll"). Storage answers in about a millisecond and wakes the app; the layout pass the wake runs at
+  once draws the blocks before the next refresh, so the screen shows text all the way and never a frame of paper
+  alone. The knob is AppKit's and follows the pointer; the app changes only the extent while the knob is dragged, as
+  note heights become exact, which moves the knob by less than a thousandth of the track.
+- **The bounce** is `NSScrollView`'s own: the clip view's origin goes past either end and the app draws the notes
+  that far past it, once, with `ViewportPicture::bounce`. With a plain document view of the same length in the
+  same scroll view, `NSScrollView` bounces exactly as it does over the app; `NSTextView` changes it by a few points
+  (`docs/research/macos-scrolling.md`, "The bounce").
 - **Closing and the lifecycle.** The window's close button and quitting the app, whether by ⌘Q, the one item of the
   app's menu, by the Dock or by logging out, send `Lifecycle(CloseRequested)`. The window closes and the program
   ends once the app sends `Close`; a quit the app has not agreed to is cancelled. The window
