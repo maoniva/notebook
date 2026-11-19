@@ -73,6 +73,15 @@ impl fmt::Display for TextOffsetError {
 impl Error for TextOffsetError {}
 
 impl TextOffset {
+    /// The start of any text.
+    pub const START: Self = Self(0);
+
+    /// The end of `text`.
+    #[must_use]
+    pub const fn end_of(text: &str) -> Self {
+        Self(text.len())
+    }
+
     /// Builds the text offset `byte` bytes into `text`.
     ///
     /// # Errors
