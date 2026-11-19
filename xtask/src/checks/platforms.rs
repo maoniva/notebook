@@ -91,6 +91,10 @@ fn failure_message(crate_name: &str, platform: &Platform, outcome: &LintOutcome)
     );
     match outcome.first_errors.get(crate_name) {
         Some(error) => format!("{failure}: {error}"),
+        None if !outcome.failed_build_scripts.is_empty() => format!(
+            "{failure}, because the build script of {} fails",
+            outcome.failed_build_scripts.join(", ")
+        ),
         None if outcome.first_errors.is_empty() => format!(
             "{failure}; run cargo clippy --target {} --package {crate_name} to see why",
             platform.target
@@ -103,6 +107,7 @@ fn failure_message(crate_name: &str, platform: &Platform, outcome: &LintOutcome)
 struct LintOutcome {
     compiled: BTreeSet<String>,
     first_errors: BTreeMap<String, String>,
+    failed_build_scripts: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -156,7 +161,8 @@ fn lint_for_target(
         .args(["--", "-D", "warnings"])
         .output()
         .map_err(|error| format!("cannot run cargo clippy: {error}"))?;
-    let outcome = read_lint_output(graph, &String::from_utf8_lossy(&output.stdout));
+    let mut outcome = read_lint_output(graph, &String::from_utf8_lossy(&output.stdout));
+    outcome.failed_build_scripts = failed_build_scripts(&String::from_utf8_lossy(&output.stderr));
     let every_crate_compiled = crates
         .iter()
         .all(|crate_name| outcome.compiled.contains(crate_name));
@@ -193,6 +199,7 @@ fn read_lint_output(graph: &DependencyGraph, stdout: &str) -> LintOutcome {
     let mut outcome = LintOutcome {
         compiled: BTreeSet::new(),
         first_errors: BTreeMap::new(),
+        failed_build_scripts: Vec::new(),
     };
     for line in stdout.lines() {
         let Ok(message) = serde_json::from_str::<CargoMessage>(line) else {
@@ -233,4 +240,18 @@ fn describe_error(compiler: &CompilerMessage) -> Option<String> {
         "error{code}: {} at {}:{}:{}",
         compiler.message, span.file_name, span.line_start, span.column_start
     ))
+}
+
+fn failed_build_scripts(stderr: &str) -> Vec<String> {
+    stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix("error: failed to run custom build command for `"))
+        .filter_map(|rest| rest.split_once('`'))
+        .map(|(package, _)| {
+            package
+                .split_once(" (")
+                .map_or(package, |(name_and_version, _)| name_and_version)
+                .to_owned()
+        })
+        .collect()
 }

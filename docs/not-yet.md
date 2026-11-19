@@ -59,6 +59,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A check for duplicated code | `xtask` |
 | The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
 | The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |
+| `notebook-store-sqlite` in the platforms check for macOS and iOS. It bundles SQLite, whose C cannot be compiled for Apple on Linux, so `exceptions.txt` excuses it. Linking Apple's system SQLite on Apple targets would bring it into the check. | `crates/notebook-store-sqlite/Cargo.toml`, then delete its two lines in `exceptions.txt` |
 | Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. They hold an empty `main`. | `xtask/src/checks/platforms.rs` |
 
 ## Later phases

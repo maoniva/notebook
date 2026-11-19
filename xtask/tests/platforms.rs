@@ -70,3 +70,25 @@ fn a_program_is_not_checked() {
 
     assert_eq!(outcome.output, "platforms: ok\n".to_owned() + NOT_CHECKED);
 }
+
+#[test]
+fn a_build_script_that_fails_is_named() {
+    let outcome = small_workspace("platforms_build_script")
+        .file(
+            "libraries/wgpu/build.rs",
+            "fn main() {\n    std::process::exit(1);\n}\n",
+        )
+        .check(&["platforms"]);
+
+    assert_eq!(
+        outcome.output,
+        "platforms | drawing-cpu for aarch64-apple-darwin | rule 7: drawing-cpu does not compile for macOS \
+         (aarch64-apple-darwin), because the build script of wgpu v0.0.0 fails\n\
+         platforms | drawing-cpu for aarch64-apple-ios | rule 7: drawing-cpu does not compile for iOS \
+         (aarch64-apple-ios), because the build script of wgpu v0.0.0 fails\n\
+         platforms: 2 failures\n"
+            .to_owned()
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+}
