@@ -48,6 +48,17 @@ pub struct ViewportPicture {
     pub theme: Theme,
 }
 
+/// Draws the paper alone over the area of `picture`, as a viewport shows when there is no notebook view.
+#[must_use]
+pub fn draw_paper(picture: ViewportPicture) -> DisplayList {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::default(), picture.area),
+        colour: picture.theme.paper,
+    });
+    display_list
+}
+
 /// Draws what the viewport of `view` shows: the paper, the laid out blocks in it at their block tops, and the note
 /// separators in it.
 ///
@@ -58,11 +69,7 @@ pub fn draw_viewport<S: BuildHasher>(
     layouts: &HashMap<BlockId, BlockLayout, S>,
     picture: ViewportPicture,
 ) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::default(), picture.area),
-        colour: picture.theme.paper,
-    });
+    let mut display_list = draw_paper(picture);
     let text_left = f32::from(picture.text_left);
     let separators_in_viewport = view
         .note_separators()

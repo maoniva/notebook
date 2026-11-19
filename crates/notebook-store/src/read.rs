@@ -54,7 +54,7 @@ pub fn read_blocks(
         )?;
         let row = rows.first().ok_or(StoreError::UnknownBlock)?;
         let start = walk_start_from_row(row, 0, false)?;
-        let limit = usize::try_from(request.count).unwrap_or(usize::MAX);
+        let limit = whole_count(request.count);
         let mut blocks = walk(database, &start, request.direction, limit)?;
         if request.direction == Direction::Backward {
             blocks.reverse();
@@ -99,6 +99,22 @@ fn note_summaries(
 }
 
 const ANCHOR_START_COLUMNS: &str = "b.id, n.notebook_row, n.note_row, n.id, n.created, b.order_key";
+const DISTANCE_BELOW_VIEWPORT_TOP_COLUMN: usize = column_count(ANCHOR_START_COLUMNS);
+const HEIGHT_ABOVE_IN_NOTE_COLUMN: usize = DISTANCE_BELOW_VIEWPORT_TOP_COLUMN + 1;
+const ENVIRONMENT_ROW_COLUMN: usize = DISTANCE_BELOW_VIEWPORT_TOP_COLUMN + 2;
+
+const fn column_count(columns: &str) -> usize {
+    let bytes = columns.as_bytes();
+    let mut count = 1;
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b',' {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
 
 fn launch_anchor(
     database: &mut impl Database,
@@ -116,9 +132,11 @@ fn launch_anchor(
         &notebook,
     )?;
     if let Some(row) = saved.first() {
-        let measured_here = optional_integer(row, 8)? == Some(environment_row);
-        let height_above = optional_integer(row, 7)?.filter(|_| measured_here);
-        let anchor = anchor_from_row(row, Some(integer(row, 6)?), height_above)?;
+        let measured_here = optional_integer(row, ENVIRONMENT_ROW_COLUMN)? == Some(environment_row);
+        let height_above =
+            optional_integer(row, HEIGHT_ABOVE_IN_NOTE_COLUMN)?.filter(|_| measured_here);
+        let distance = integer(row, DISTANCE_BELOW_VIEWPORT_TOP_COLUMN)?;
+        let anchor = anchor_from_row(row, Some(distance), height_above)?;
         return Ok(Some(anchor));
     }
     let newest = database.run(
@@ -166,10 +184,14 @@ fn blocks_around(
         with_start_block: false,
         ..start.clone()
     };
-    let before = usize::try_from(request.blocks_before).unwrap_or(usize::MAX);
-    let after = usize::try_from(request.blocks_after).unwrap_or(usize::MAX);
+    let before = whole_count(request.blocks_before);
+    let after = whole_count(request.blocks_after);
     let mut blocks = walk(database, &before_start, Direction::Backward, before)?;
     blocks.reverse();
     blocks.extend(walk(database, start, Direction::Forward, after)?);
     Ok(blocks)
+}
+
+fn whole_count(count: u32) -> usize {
+    usize::try_from(count).unwrap_or(usize::MAX)
 }

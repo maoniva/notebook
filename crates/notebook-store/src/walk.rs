@@ -4,7 +4,7 @@ use crate::database::{Database, Row, Value};
 use crate::error::StoreError;
 use crate::requests::{Direction, NoteBlock};
 use crate::rows::{
-    BLOCK_COLUMNS, block_from_row, bytes, id, integer, number_value, time, time_value,
+    BLOCK_COLUMNS, block_from_row, bytes, id, id_value, integer, number_value, time, time_value,
 };
 
 /// A note, as the walk through a notebook holds it between two statements.
@@ -145,7 +145,7 @@ fn next_note(
         &[
             (":notebook_row", Value::Integer(note.notebook_row)),
             (":created", time_value(note.created)),
-            (":note_id", Value::Bytes(note.id.id().to_bytes().to_vec())),
+            (":note_id", id_value(note.id.id())),
         ],
     )?;
     rows.first()

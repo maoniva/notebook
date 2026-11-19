@@ -10,4 +10,4 @@ mod viewport;
 pub use block_layout::{
     BLOCK_SPACING, BlockLayout, INDENT_STEP, estimated_note_height, lay_out_block,
 };
-pub use viewport::{Theme, ViewportPicture, draw_viewport};
+pub use viewport::{Theme, ViewportPicture, draw_paper, draw_viewport};

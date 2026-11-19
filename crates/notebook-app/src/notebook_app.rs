@@ -7,7 +7,8 @@ use host_contract::{
     HostRequest, HostState, Lifecycle, ScrollEvent, TextInputDocument,
 };
 use notebook_drawing::{
-    BlockLayout, Theme, ViewportPicture, draw_viewport, estimated_note_height, lay_out_block,
+    BlockLayout, Theme, ViewportPicture, draw_paper, draw_viewport, estimated_note_height,
+    lay_out_block,
 };
 use notebook_editor::ViewportScrolling;
 use notebook_library::OpenLibrary;
@@ -302,7 +303,7 @@ impl App for NotebookApp {
             .expect("a host draws a frame only after it has started the app");
         let picture = picture(state);
         let (display_list, drawn_blocks) = self.view.as_ref().map_or_else(
-            || (draw_viewport_of_nothing(picture), Vec::new()),
+            || (draw_paper(picture), Vec::new()),
             |view| {
                 (
                     draw_viewport(view, &self.layouts, picture),
@@ -343,19 +344,13 @@ impl App for NotebookApp {
     }
 }
 
-fn draw_viewport_of_nothing(picture: ViewportPicture) -> drawing::DisplayList {
-    let mut display_list = drawing::DisplayList::new();
-    display_list.push(drawing::DisplayItem::FillRect {
-        rect: geometry::Rect::new(Point::default(), picture.area),
-        colour: picture.theme.paper,
-    });
-    display_list
+fn area_width(state: HostState) -> u16 {
+    u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)
 }
 
 fn text_layout_environment(state: HostState) -> TextLayoutEnvironment {
-    let area_width = u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0);
     TextLayoutEnvironment {
-        text_width: area_width
+        text_width: area_width(state)
             .saturating_sub(SIDE_MARGIN * 2)
             .clamp(1, LONGEST_TEXT_WIDTH),
         text_size: TEXT_SIZE,
@@ -375,10 +370,9 @@ fn laid_out_reach(view: &NotebookView) -> (u64, u64) {
 
 fn picture(state: HostState) -> ViewportPicture {
     let text_width = text_layout_environment(state).text_width;
-    let area_width = u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0);
     ViewportPicture {
         area: state.area.size,
-        text_left: area_width.saturating_sub(text_width) / 2,
+        text_left: area_width(state).saturating_sub(text_width) / 2,
         text_width,
         theme: match state.preferences.appearance {
             Appearance::Light => Theme::LIGHT,
