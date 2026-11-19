@@ -31,13 +31,13 @@ fn id(time: i64, number: usize) -> Id {
 }
 
 #[derive(Clone, Debug)]
-struct GeneratedBlock {
+pub(crate) struct GeneratedBlock {
     kind: usize,
     depth: u8,
     characters: Vec<(usize, usize)>,
 }
 
-fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
+pub(crate) fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
     (
         0..KINDS.len(),
         0..4_u8,
@@ -89,7 +89,7 @@ fn built_block(generated: &GeneratedBlock, number: usize, deepest: u8) -> Block 
     .expect("a generated block in canonical form")
 }
 
-fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
+pub(crate) fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
     let mut blocks = Vec::new();
     for (note_number, note_blocks) in notes.iter().enumerate() {
         let note = NoteId::new(id(1_600_000_000_000, note_number));
@@ -104,7 +104,7 @@ fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
 }
 
 #[derive(Clone, Debug)]
-struct GeneratedEdit {
+pub(crate) struct GeneratedEdit {
     which: usize,
     block: usize,
     start: usize,
@@ -114,7 +114,7 @@ struct GeneratedEdit {
     kind: usize,
 }
 
-fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
+pub(crate) fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
         0..4_usize,
         0..20_usize,
@@ -145,7 +145,11 @@ fn boundary_at_or_before(text: &str, byte: usize) -> TextOffset {
     TextOffset::new(text, byte).expect("a character boundary")
 }
 
-fn edit_on(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+pub(crate) fn edit_on(
+    blocks: &[NoteBlock],
+    generated: &GeneratedEdit,
+    new_block: usize,
+) -> (Edit, Selection) {
     let block = &blocks[generated.block % blocks.len()].block;
     let text = block.text();
     let start = boundary_at_or_before(text, generated.start % (text.len() + 1));
@@ -168,7 +172,7 @@ fn edit_on(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection)
         },
         1 => Edit::SplitBlock {
             at: selection.head,
-            new_block: BlockId::new(id(1_800_000_000_000, 0)),
+            new_block: BlockId::new(id(1_800_000_000_000, new_block)),
         },
         2 => Edit::JoinBlock { block: block.id() },
         _ => Edit::SetKind {
@@ -179,7 +183,7 @@ fn edit_on(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection)
     (edit, selection)
 }
 
-fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
+pub(crate) fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
     blocks.iter().enumerate().all(|(index, note_block)| {
         let kind = note_block.block.kind();
         let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. });
@@ -199,7 +203,7 @@ proptest! {
         generated in generated_edit(),
     ) {
         let blocks = notebook_blocks(&notes);
-        let (edit, selection) = edit_on(&blocks, &generated);
+        let (edit, selection) = edit_on(&blocks, &generated, 0);
         let run = LoadedRun { blocks: &blocks, reaches_start: true, reaches_end: true };
         if let Ok(planned) = plan_edit(&edit, run, selection) {
             let mut edited = blocks.clone();

@@ -1,0 +1,100 @@
+use notebook_editing::{Patch, PlannedEdit, StepJoining, UndoStep};
+use notebook_store::NotePart;
+
+use crate::OpenLibrary;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Undo,
+    Redo,
+}
+
+impl OpenLibrary {
+    /// Applies a planned edit's patch, as [`OpenLibrary::apply`] does, and records the edit as an undo step, joined to
+    /// the open one as `joining` allows.
+    pub fn apply_edit(&mut self, planned: PlannedEdit, joining: StepJoining) {
+        self.apply(&planned.patch);
+        self.undo_steps.record(planned, joining);
+    }
+
+    /// Ends the open undo step, so the next edit starts a new one.
+    pub const fn end_undo_step(&mut self) {
+        self.undo_steps.end_step();
+    }
+
+    /// The patch Undo applies: the inverse of the latest undo step, with the selection from before it. `None` when
+    /// there is no step to undo, or when the blocks it changes are not loaded.
+    #[must_use]
+    pub fn patch_to_undo(&self) -> Option<Patch> {
+        self.patch_for(Way::Undo).cloned()
+    }
+
+    /// The patch Redo applies: the latest step undone, with the selection after it. `None` when there is none, or
+    /// when the blocks it changes are not loaded.
+    #[must_use]
+    pub fn patch_to_redo(&self) -> Option<Patch> {
+        self.patch_for(Way::Redo).cloned()
+    }
+
+    /// Asks for the whole of the note the step to undo changes, in place of the loaded blocks, when the blocks it
+    /// changes are not loaded, and says whether it asked.
+    pub fn read_to_undo(&mut self) -> bool {
+        self.read_for(Way::Undo)
+    }
+
+    /// Asks for the whole of the note the step to redo changes, as [`OpenLibrary::read_to_undo`] does.
+    pub fn read_to_redo(&mut self) -> bool {
+        self.read_for(Way::Redo)
+    }
+
+    /// Applies [`OpenLibrary::patch_to_undo`], and keeps the step for Redo. Does nothing when that is `None`.
+    pub fn undo(&mut self) {
+        if let Some(patch) = self.patch_to_undo() {
+            self.apply(&patch);
+            self.undo_steps.undone();
+        }
+    }
+
+    /// Applies [`OpenLibrary::patch_to_redo`], and keeps the step for Undo. Does nothing when that is `None`.
+    pub fn redo(&mut self) {
+        if let Some(patch) = self.patch_to_redo() {
+            self.apply(&patch);
+            self.undo_steps.redone();
+        }
+    }
+
+    fn step_for(&self, way: Way) -> Option<&UndoStep> {
+        match way {
+            Way::Undo => self.undo_steps.step_to_undo(),
+            Way::Redo => self.undo_steps.step_to_redo(),
+        }
+    }
+
+    fn patch_for(&self, way: Way) -> Option<&Patch> {
+        let step = self.step_for(way)?;
+        let (applied, present) = match way {
+            Way::Undo => (&step.inverse, &step.patch),
+            Way::Redo => (&step.patch, &step.inverse),
+        };
+        let loaded = self.loaded_blocks();
+        let is_loaded = |id| loaded.iter().any(|note_block| note_block.block.id() == id);
+        let note_is_loaded = |note| loaded.iter().any(|note_block| note_block.note == note);
+        let ready = present.put.iter().all(|put| is_loaded(put.block.id()))
+            && applied.put.iter().all(|put| note_is_loaded(put.note));
+        ready.then_some(applied)
+    }
+
+    fn read_for(&mut self, way: Way) -> bool {
+        if self.patch_for(way).is_some() {
+            return false;
+        }
+        let Some(note) = self
+            .step_for(way)
+            .and_then(|step| step.notes().first().copied())
+        else {
+            return false;
+        };
+        self.load_note(note, NotePart::Whole);
+        true
+    }
+}

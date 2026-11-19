@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
-use notebook_editing::{LoadedRun, Patch};
+use notebook_editing::{LoadedRun, Patch, UndoSteps};
 use notebook_model::{Block, Kind, NoteBlock, NoteId, NotebookId, Selection};
 use notebook_store::{
     BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NotePart, NoteRequest,
@@ -71,6 +71,7 @@ pub struct OpenLibrary {
     reaches_start: bool,
     reaches_end: bool,
     failure: Option<LibraryError>,
+    pub(crate) undo_steps: UndoSteps,
 }
 
 impl OpenLibrary {
@@ -86,6 +87,7 @@ impl OpenLibrary {
             reaches_start: false,
             reaches_end: false,
             failure: None,
+            undo_steps: UndoSteps::default(),
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library

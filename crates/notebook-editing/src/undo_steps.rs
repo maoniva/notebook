@@ -1,0 +1,158 @@
+use std::collections::VecDeque;
+
+use notebook_model::{BlockId, NoteId};
+
+use crate::{Patch, PlannedEdit};
+
+/// How an edit is recorded among the undo steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepJoining {
+    /// The edit is typing: text typed over the selection, Return, Backspace or Delete. It joins the open undo step
+    /// when that step is typing in the same note.
+    Typing,
+    /// The edit is an undo step of its own, and ends the open one.
+    Alone,
+}
+
+/// What one Undo reverses: one edit, or a burst of typing joined into one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UndoStep {
+    /// The patch that makes the step again, with the selection after its last edit.
+    pub patch: Patch,
+    /// The patch that reverses it, with the selection from before its first edit.
+    pub inverse: Patch,
+}
+
+impl UndoStep {
+    /// The notes the step changes, in the order its patches name them.
+    #[must_use]
+    pub fn notes(&self) -> Vec<NoteId> {
+        let mut notes: Vec<NoteId> = Vec::new();
+        for put in self.patch.put.iter().chain(&self.inverse.put) {
+            if !notes.contains(&put.note) {
+                notes.push(put.note);
+            }
+        }
+        notes
+    }
+
+    fn joined(self, later: Self) -> Self {
+        let mut patch = composed(&self.patch, &later.patch);
+        let mut inverse = composed(&later.inverse, &self.inverse);
+        let neither_before_nor_after: Vec<BlockId> = patch
+            .remove
+            .iter()
+            .copied()
+            .filter(|id| inverse.remove.contains(id))
+            .collect();
+        patch
+            .remove
+            .retain(|id| !neither_before_nor_after.contains(id));
+        inverse
+            .remove
+            .retain(|id| !neither_before_nor_after.contains(id));
+        Self { patch, inverse }
+    }
+}
+
+fn composed(earlier: &Patch, later: &Patch) -> Patch {
+    let later_puts = |id: BlockId| later.put.iter().any(|put| put.block.id() == id);
+    let mut put: Vec<_> = earlier
+        .put
+        .iter()
+        .filter(|put| !later_puts(put.block.id()) && !later.remove.contains(&put.block.id()))
+        .cloned()
+        .collect();
+    put.extend(later.put.iter().cloned());
+    let mut remove: Vec<BlockId> = earlier
+        .remove
+        .iter()
+        .copied()
+        .filter(|id| !later_puts(*id) && !later.remove.contains(id))
+        .collect();
+    remove.extend(later.remove.iter().copied());
+    Patch {
+        put,
+        remove,
+        selection: later.selection,
+    }
+}
+
+/// The undo steps of an open notebook, the latest last, and the steps undone that Redo can make again.
+///
+/// Typing joins the open undo step while it stays in one note, whatever moves the selection in between and however
+/// long it pauses. A step ends on Undo, on Redo, on an edit recorded [`StepJoining::Alone`], on typing in another
+/// note, and when [`UndoSteps::end_step`] is called, as for a press. A new edit drops the steps that could be redone.
+/// It keeps the latest [`UndoSteps::KEPT`] steps.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UndoSteps {
+    done: VecDeque<UndoStep>,
+    undone: Vec<UndoStep>,
+    open_typing: Option<NoteId>,
+}
+
+impl UndoSteps {
+    /// How many undo steps are kept: an older one is let go of when a new one would pass this.
+    pub const KEPT: usize = 500;
+
+    /// Records a planned edit that was applied, joining it to the open undo step or starting a new one, and drops the
+    /// steps that could be redone.
+    pub fn record(&mut self, planned: PlannedEdit, joining: StepJoining) {
+        self.undone.clear();
+        let step = UndoStep {
+            patch: planned.patch,
+            inverse: planned.inverse,
+        };
+        let notes = step.notes();
+        let typing_in = match (joining, notes.as_slice()) {
+            (StepJoining::Typing, [note]) => Some(*note),
+            _ => None,
+        };
+        let joins = typing_in.is_some() && typing_in == self.open_typing;
+        match self.done.pop_back() {
+            Some(open) if joins => self.done.push_back(open.joined(step)),
+            Some(earlier) => {
+                self.done.push_back(earlier);
+                self.done.push_back(step);
+            }
+            None => self.done.push_back(step),
+        }
+        if self.done.len() > Self::KEPT {
+            self.done.pop_front();
+        }
+        self.open_typing = typing_in;
+    }
+
+    /// Ends the open undo step, so the next edit starts a new one.
+    pub const fn end_step(&mut self) {
+        self.open_typing = None;
+    }
+
+    /// The undo step Undo would reverse.
+    #[must_use]
+    pub fn step_to_undo(&self) -> Option<&UndoStep> {
+        self.done.back()
+    }
+
+    /// The undo step Redo would make again.
+    #[must_use]
+    pub fn step_to_redo(&self) -> Option<&UndoStep> {
+        self.undone.last()
+    }
+
+    /// Records that the step to undo was undone, so Redo can make it again.
+    pub fn undone(&mut self) {
+        self.end_step();
+        if let Some(step) = self.done.pop_back() {
+            self.undone.push(step);
+        }
+    }
+
+    /// Records that the step to redo was made again, so Undo can reverse it.
+    pub fn redone(&mut self) {
+        self.end_step();
+        if let Some(step) = self.undone.pop() {
+            self.done.push_back(step);
+        }
+    }
+}
