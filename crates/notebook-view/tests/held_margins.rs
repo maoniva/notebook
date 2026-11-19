@@ -3,7 +3,7 @@ use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView};
 
 use crate::block_tops::{NOTE_VIEW_MARGINS, block, entry, laid_out, note, tops};
 
-fn whole_run(blocks: Vec<LaidOutBlock>) -> LaidOutRun {
+const fn whole_run(blocks: Vec<LaidOutBlock>) -> LaidOutRun {
     LaidOutRun {
         blocks,
         reaches_start: true,
