@@ -1,0 +1,60 @@
+use host_contract::{
+    App, EventOutcome, HostEventKind, HostTime, PointerShape, RequestId, ServiceRequest,
+    WindowPlace,
+};
+
+use super::ScrollerHost;
+use crate::platform_clipboard::{PlatformClipboard, service_result};
+
+/// What the app asked of the platform that the host answers or applies after the app's call returns: host
+/// services, the time to wake it at and the pointer's shape, with the window's place last reported.
+#[derive(Debug, Default)]
+pub(super) struct PlatformRequests {
+    pub(super) services_to_answer: Vec<(RequestId, ServiceRequest)>,
+    clipboard: Option<Box<dyn PlatformClipboard>>,
+    pub(super) wake_at: Option<HostTime>,
+    pub(super) pointer_shape: Option<PointerShape>,
+    window_place: Option<WindowPlace>,
+}
+
+impl<A: App> ScrollerHost<A> {
+    /// Answers the app's clipboard requests from `clipboard` from now on, in place of answering them unavailable.
+    /// Every other service stays unavailable.
+    pub fn use_clipboard(&mut self, clipboard: Box<dyn PlatformClipboard>) {
+        self.platform.clipboard = Some(clipboard);
+    }
+
+    /// The time the app last asked to be woken at, if it is waiting for one.
+    pub const fn wake_at(&self) -> Option<HostTime> {
+        self.platform.wake_at
+    }
+
+    /// Wakes the app if the time it asked to be woken at has come by `now`.
+    pub fn wake_if_due(&mut self, now: HostTime) {
+        if self.platform.wake_at.is_some_and(|wake_at| wake_at <= now) {
+            self.platform.wake_at = None;
+            self.deliver(now, HostEventKind::Wake);
+        }
+    }
+
+    /// The pointer shape the app asked for since the last call, the last of several, which the caller shows.
+    pub const fn take_pointer_shape(&mut self) -> Option<PointerShape> {
+        self.platform.pointer_shape.take()
+    }
+
+    /// Tells the app where the window is, unless that is where it was last reported.
+    pub fn report_window_place(&mut self, place: WindowPlace, now: HostTime) -> EventOutcome {
+        if self.platform.window_place == Some(place) {
+            return EventOutcome::Ignored;
+        }
+        self.platform.window_place = Some(place);
+        self.deliver(now, HostEventKind::WindowPlaced(place))
+    }
+
+    pub(super) fn answer_services(&mut self, now: HostTime) {
+        for (id, service) in std::mem::take(&mut self.platform.services_to_answer) {
+            let result = service_result(self.platform.clipboard.as_deref_mut(), service);
+            self.deliver(now, HostEventKind::ServiceReply { id, result });
+        }
+    }
+}

@@ -53,6 +53,9 @@ pub mod ios;
 pub mod macos;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod platform_input;
+mod platform_clipboard;
+
+pub use platform_clipboard::PlatformClipboard;
 mod thread_wakes;
 /// The driven window of the desktop program's host on its platform, for running a script against the real program.
 ///
