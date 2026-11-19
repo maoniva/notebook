@@ -1,6 +1,8 @@
 use std::time::Duration;
 
+use geometry::Point;
 use host_contract::HostTime;
+use notebook_model::BlockId;
 
 /// How long a finger holds a list marker before its list item lifts.
 pub const LIST_DRAG_HOLD: Duration = Duration::from_millis(400);
@@ -16,4 +18,15 @@ pub enum ListDragLift {
     ByMoving,
     /// The pointer holds still for [`LIST_DRAG_HOLD`] from the press at this time, as a finger does.
     ByHolding(HostTime),
+}
+
+/// A press on a list marker that arms a list drag.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ListDragPress {
+    /// The list item whose list marker is pressed.
+    pub item: BlockId,
+    /// Where the pointer pressed, in the viewport.
+    pub at: Point,
+    /// How the press lifts the item.
+    pub lift: ListDragLift,
 }

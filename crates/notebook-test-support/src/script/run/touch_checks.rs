@@ -17,7 +17,9 @@ impl ScriptRun {
                 self.host.send_finger(pointer, phase, at)?
             }
             TouchStep::Tap(at) => {
-                let touched = self.host.send_finger(FIRST_FINGER, PointerPhase::Down, at)?;
+                let touched = self
+                    .host
+                    .send_finger(FIRST_FINGER, PointerPhase::Down, at)?;
                 self.host.send_finger(FIRST_FINGER, PointerPhase::Up, at)?;
                 touched
             }

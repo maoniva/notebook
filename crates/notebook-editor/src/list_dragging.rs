@@ -7,7 +7,7 @@ use notebook_model::BlockId;
 use notebook_view::{NotebookView, ViewportAnchor};
 
 use crate::drag_scrolling::DragScrolling;
-use crate::list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift};
+use crate::list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
 use crate::list_drag_place::{DragPointer, ListDragPlace, list_drag_place};
 use crate::list_drag_slides::{
     Slide, block_tops, distance_into_edge, extents, notebook_y, remaining, whole,
@@ -146,14 +146,14 @@ impl ListDragging {
         }
     }
 
-    /// Arms a drag of the list item `item`, whose list marker the pointer pressed at `point` of the viewport of
-    /// `view`, to lift as `lift` says. Any blocks still sliding from an earlier drag go to their places.
-    pub fn press(&mut self, item: BlockId, point: Point, view: &NotebookView, lift: ListDragLift) {
+    /// Arms a drag of the list item `press` names, whose list marker the pointer pressed in the viewport of `view`.
+    /// Any blocks still sliding from an earlier drag go to their places.
+    pub fn press(&mut self, press: ListDragPress, view: &NotebookView) {
         self.state = State::Pressed {
-            item,
-            at: point,
-            notebook_y: notebook_y(point, view),
-            lift,
+            item: press.item,
+            at: press.at,
+            notebook_y: notebook_y(press.at, view),
+            lift: press.lift,
         };
     }
 
@@ -312,9 +312,10 @@ impl ListDragging {
     /// What the frame at `time` draws, after scrolling the viewport of `view` while the lifted item is near its top or
     /// bottom. A drag whose blocks are no longer laid out stops.
     pub fn frame(&mut self, view: &mut NotebookView, time: HostTime) -> ListDragFrame {
+        let viewport_height = view.viewport_height();
         let seen_height = self
             .seen_height
-            .map_or(view.viewport_height(), |seen| seen.min(view.viewport_height()));
+            .map_or(viewport_height, |seen| seen.min(viewport_height));
         match &mut self.state {
             State::Lifted(lifted) => {
                 let pointer = lifted.pointer;
@@ -423,7 +424,6 @@ fn lifted(
         item,
     })
 }
-
 
 fn lifted_moves(lifted: &Lifted, time: HostTime) -> Vec<MovedBlock> {
     all_offsets(lifted, time)

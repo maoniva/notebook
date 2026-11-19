@@ -174,8 +174,6 @@ impl NotebookApp {
         controls
     }
 
-    /// How far below a caret's line the toolbar reaches when it floats under it, at the toolbar's size for the app
-    /// area of `state`, in whole pixels.
     pub(super) fn toolbar_reach_below_caret(&mut self, state: HostState) -> u32 {
         let Some(toolbar) = self.toolbar.toolbar.as_mut() else {
             return 0;

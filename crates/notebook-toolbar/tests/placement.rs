@@ -2,9 +2,8 @@ use geometry::{Insets, Point, Rect, Size};
 use host_contract::PointerKind;
 use notebook_model::{BlockId, Id, Selection, TextOffset, TextPosition, Time};
 use notebook_toolbar::{
-    toolbar_reach_below_caret,
     SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
-    selection_keeps_toolbar_place,
+    selection_keeps_toolbar_place, toolbar_reach_below_caret,
 };
 
 fn id(number: u8) -> BlockId {

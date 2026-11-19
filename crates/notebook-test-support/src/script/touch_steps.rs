@@ -28,19 +28,36 @@ pub enum Finger {
 
 /// The steps about fingers and text input requests, read beside the others.
 pub const TOUCH_STEPS: &[(&str, ReadStep)] = &[
-    ("finger down at", |values| finger(values, Finger::First, PointerPhase::Down)),
-    ("finger moves to", |values| finger(values, Finger::First, PointerPhase::Move)),
-    ("finger up at", |values| finger(values, Finger::First, PointerPhase::Up)),
-    ("finger cancelled at", |values| finger(values, Finger::First, PointerPhase::Cancel)),
-    ("second finger down at", |values| finger(values, Finger::Second, PointerPhase::Down)),
-    ("second finger up at", |values| finger(values, Finger::Second, PointerPhase::Up)),
-    ("tap at", |values| Ok(Step::Touch(TouchStep::Tap(point(values)?)))),
+    ("finger down at", |values| {
+        finger(values, Finger::First, PointerPhase::Down)
+    }),
+    ("finger moves to", |values| {
+        finger(values, Finger::First, PointerPhase::Move)
+    }),
+    ("finger up at", |values| {
+        finger(values, Finger::First, PointerPhase::Up)
+    }),
+    ("finger cancelled at", |values| {
+        finger(values, Finger::First, PointerPhase::Cancel)
+    }),
+    ("second finger down at", |values| {
+        finger(values, Finger::Second, PointerPhase::Down)
+    }),
+    ("second finger up at", |values| {
+        finger(values, Finger::Second, PointerPhase::Up)
+    }),
+    ("tap at", |values| {
+        Ok(Step::Touch(TouchStep::Tap(point(values)?)))
+    }),
     ("expect hit kind at", |values| {
         let at = point(values)?;
         let kind = values.one_of("text, control or background", HIT_KINDS)?;
         Ok(Step::Touch(TouchStep::ExpectHitKind(at, kind)))
     }),
-    ("expect text input requests", read_expect_text_input_requests),
+    (
+        "expect text input requests",
+        read_expect_text_input_requests,
+    ),
 ];
 
 const HIT_KINDS: &[(&str, HitKind)] = &[
@@ -70,7 +87,10 @@ fn read_expect_text_input_requests(values: &mut Values) -> Result<Step, String> 
     }
     let mut requests = Vec::new();
     for request_words in values.rest().split(|word| !word.quoted && word.text == ",") {
-        let words: Vec<&str> = request_words.iter().map(|word| word.text.as_str()).collect();
+        let words: Vec<&str> = request_words
+            .iter()
+            .map(|word| word.text.as_str())
+            .collect();
         requests.push(written_text_input_request(&words)?);
     }
     Ok(Step::Touch(TouchStep::ExpectTextInputRequests(requests)))
@@ -78,7 +98,7 @@ fn read_expect_text_input_requests(values: &mut Values) -> Result<Step, String> 
 
 fn written_text_input_request(words: &[&str]) -> Result<String, String> {
     match words {
-        ["start"] | ["stop"] | ["end", "composing"] => Ok(words.join(" ")),
+        ["start" | "stop"] | ["end", "composing"] => Ok(words.join(" ")),
         ["changed", parts @ ..] if !parts.is_empty() => {
             let mut changes = InputChanges::default();
             for (index, part) in parts.iter().enumerate() {

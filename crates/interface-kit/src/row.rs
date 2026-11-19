@@ -277,9 +277,6 @@ impl Row {
         true
     }
 
-    /// The control a pointer of `kind` at `point` takes: the one under a mouse or a pen, and for a finger the one
-    /// whose column of the row it is in, from the middle of the gap on one side to the middle of the gap on the other
-    /// and the row's edge at either end, the row's whole height.
     fn control_under(&self, point: Point, kind: PointerKind) -> Option<usize> {
         if kind != PointerKind::Finger {
             return self.control_at(point);

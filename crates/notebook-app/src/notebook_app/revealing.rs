@@ -5,8 +5,6 @@ use notebook_model::TextPosition;
 use super::NotebookApp;
 
 impl NotebookApp {
-    /// Moves the viewport as little as it must for the caret at `position` to show, clear above an on-screen keyboard
-    /// by the room the toolbar takes under a caret.
     pub(super) fn reveal(&mut self, position: TextPosition) {
         let Some((caret_top, caret_bottom)) = self.caret_extent(position) else {
             return;
@@ -29,8 +27,6 @@ impl NotebookApp {
         }
     }
 
-    /// Follows an on-screen keyboard that rose, fell or moved since `before`: keeps room below the last note for
-    /// the caret to clear it, and reveals the caret above it when the caret was in the viewport.
     pub(super) fn follow_keyboard(&mut self, before: Option<HostState>, state: HostState) {
         if before.map(|before| before.area.keyboard) == Some(state.area.keyboard) {
             return;
@@ -77,7 +73,10 @@ impl NotebookApp {
             .iter()
             .find(|placed| placed.block == position.block)
             .copied()?;
-        let caret = self.layouts.get(&position.block)?.caret_rect(position.offset.get());
+        let caret = self
+            .layouts
+            .get(&position.block)?
+            .caret_rect(position.offset.get());
         let caret_top = placed.block_top + whole_pixels(caret.origin.y);
         Some((caret_top, caret_top + whole_pixels(caret.size.height)))
     }

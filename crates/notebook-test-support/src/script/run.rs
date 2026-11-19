@@ -300,7 +300,6 @@ impl ScriptRun {
             Step::ExpectScrollerAt { offset, extent } => self.check_scroller_at(*offset, *extent),
             Step::ExpectBounce(expected) => self.check_bounce(*expected),
             Step::ExpectNoDrift => self.drawn_frames.check_no_drift(),
-            Step::RepeatUntilNoFrame(_) => unreachable!("a repeat takes the steps it holds"),
             Step::ExpectCaret(position) => self.check_caret(*position),
             Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
@@ -325,27 +324,7 @@ impl ScriptRun {
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::ExpectNoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Step::ExpectWindowOpens(_) | Step::ExpectSavedWindowPlace(_) => self.check_window(step),
-            Step::Refresh
-            | Step::ForceFrame
-            | Step::Scroll(_)
-            | Step::Fingers { .. }
-            | Step::MoveScroller { .. }
-            | Step::MoveScrollerBy { .. }
-            | Step::AppArea(_)
-            | Step::Wait(_)
-            | Step::Pointer(..)
-            | Step::WindowFocus(_)
-            | Step::LaunchAgain(_)
-            | Step::PressKeysFor(_)
-            | Step::Type(_)
-            | Step::InputMethodCommits(_)
-            | Step::InputMethod(_)
-            | Step::Toolbar(_)
-            | Step::Touch(_)
-            | Step::Lifecycle(_)
-            | Step::RefuseSaves(_)
-            | Step::StorageTakesTime(_)
-            | Step::PlaceWindow(_) => unreachable!("input is taken, not checked"),
+            _ => unreachable!("input is taken, not checked"),
         }
     }
 

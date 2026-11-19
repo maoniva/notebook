@@ -39,10 +39,15 @@ impl Wakes {
     }
 
     pub fn ask_for_the_earliest(&mut self, requests: &mut Vec<HostRequest>) {
-        let earliest = [self.caret_blink, self.momentum, self.save, self.list_drag_hold]
-            .into_iter()
-            .flatten()
-            .min();
+        let earliest = [
+            self.caret_blink,
+            self.momentum,
+            self.save,
+            self.list_drag_hold,
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         if earliest.is_some() && earliest != self.asked {
             self.asked = earliest;
             requests.extend(earliest.map(HostRequest::WakeAt));

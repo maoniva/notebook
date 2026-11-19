@@ -6,8 +6,8 @@ use host_contract::{
 use notebook_drawing::Typography;
 use notebook_editing::StepJoining;
 use notebook_editor::{
-    LIST_MARKER_REACH, ListDragFrame, ListDragLift, ListDragRelease, ListDragScene, ListDragging,
-    list_marker_hit_area,
+    LIST_MARKER_REACH, ListDragFrame, ListDragLift, ListDragPress, ListDragRelease, ListDragScene,
+    ListDragging, list_marker_hit_area,
 };
 use notebook_model::{Block, BlockId, Kind};
 
@@ -48,7 +48,9 @@ impl NotebookApp {
             PointerPhase::Enter | PointerPhase::Move
                 if pointer.kind == PointerKind::Mouse
                     && self.pointer_selecting.is_none()
-                    && self.list_marker_at(pointer.position, pointer.kind).is_some() =>
+                    && self
+                        .list_marker_at(pointer.position, pointer.kind)
+                        .is_some() =>
             {
                 self.ask_for_pointer_shape(PointerShape::Grab);
                 Some(EventOutcome::Handled)
@@ -73,9 +75,14 @@ impl NotebookApp {
         } else {
             ListDragLift::ByMoving
         };
-        self.list_drag
-            .dragging
-            .press(item, pointer.position, view, lift);
+        self.list_drag.dragging.press(
+            ListDragPress {
+                item,
+                at: pointer.position,
+                lift,
+            },
+            view,
+        );
         self.list_drag.pointer = Some(pointer.pointer);
         self.wakes.list_drag_hold = self.list_drag.dragging.hold_ends_at();
     }
@@ -182,7 +189,8 @@ impl NotebookApp {
                     pointer,
                 );
                 let in_block = placing.point_in_block(placed, point);
-                let within = |start: f32, length: f32, at: f32| (start..=start + length).contains(&at);
+                let within =
+                    |start: f32, length: f32, at: f32| (start..=start + length).contains(&at);
                 (within(area.origin.x, area.size.width, in_block.x)
                     && within(area.origin.y, area.size.height, in_block.y))
                 .then_some(placed.block)
