@@ -1,5 +1,6 @@
 use host_contract::{EventOutcome, HostTime};
 use notebook_library::OpenLibrary;
+use notebook_model::Time;
 
 use super::NotebookApp;
 
@@ -29,7 +30,7 @@ impl NotebookApp {
     fn apply_undo_patch(
         &mut self,
         patch: Option<notebook_editing::Patch>,
-        apply: fn(&mut OpenLibrary),
+        apply: fn(&mut OpenLibrary, Time),
         time: HostTime,
     ) -> EventOutcome {
         let Some(patch) = patch else {

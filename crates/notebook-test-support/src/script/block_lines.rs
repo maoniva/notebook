@@ -1,5 +1,6 @@
 use notebook_model::{Formats, Indent, Kind, Span};
 
+use crate::script::launch_time::utc_time;
 use crate::script::steps::Step;
 use crate::script::words::{Values, Word, match_phrase};
 
@@ -148,6 +149,14 @@ pub fn quoted(values: &mut Values) -> Result<String, String> {
 
 pub fn read_expect_note(values: &mut Values) -> Result<Step, String> {
     let note = values.number("a note's number, from 1")?;
+    if values.next_is("modified") {
+        values.exactly("modified")?;
+        values.exactly("at")?;
+        let date = values.word("a date as yyyy-mm-dd")?;
+        let time = values.word("a time as hh:mm:ss.mmm")?;
+        let time = utc_time(&date.text, &time.text)?;
+        return Ok(Step::ExpectNoteModified { note, time });
+    }
     if values.next_is("blocks") {
         values.exactly("blocks")?;
         let mut blocks = Vec::new();

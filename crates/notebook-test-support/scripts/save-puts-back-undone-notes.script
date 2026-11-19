@@ -1,0 +1,71 @@
+# Undo of a deletion across notes whose save removed them from storage puts the notes back, and the next save writes
+# them back with their blocks and ids, modified at the time of the undo. The app launched again on the library file
+# shows the notes as the app showed them before it quit.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+  body "Jam"
+note
+  body "Tea"
+note
+  body "Rice"
+note
+  body "Soup"
+note
+  body "Salt"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move up
+press keys for move up
+press keys for move to line start
+press keys for move right
+press keys for move right
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection to line start
+press keys for extend selection left
+press keys for extend selection left
+expect selection from note 5 block 1 offset 2 to note 1 block 1 offset 3
+wait 1000 ms
+press keys for delete backward
+wait 800 ms
+expect saves saved
+
+wait 1000 ms
+press keys for undo
+expect handled
+expect note count 7
+expect note 1 modified at 2026-11-19 09:00:02.800
+expect note 3 modified at 2026-11-19 09:00:02.800
+expect note 5 modified at 2026-11-19 09:00:02.800
+expect note 6 modified at 2026-01-01 05:00:00.000
+expect saves none
+wait 800 ms
+expect saves saved
+
+launch again
+refresh
+expect frame
+expect note count 7
+expect note 1 blocks body "Eggs"
+expect note 2 blocks body "Milk"
+expect note 3 blocks body "Bread", body "Jam"
+expect note 3 block ids "019b7748-8500-76d2-9e32-45407746f20c", "019b7748-8501-70e9-a9b2-86d9d4c6833a"
+expect note 3 modified at 2026-11-19 09:00:02.800
+expect note 4 blocks body "Tea"
+press keys for move to notebook end
+refresh
+expect frame
+expect note 5 blocks body "Rice"
+expect note 5 modified at 2026-11-19 09:00:02.800
+expect note 6 blocks body "Soup"
+expect note 7 blocks body "Salt"
