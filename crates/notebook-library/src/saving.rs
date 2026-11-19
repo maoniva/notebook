@@ -32,11 +32,12 @@ pub struct ViewToSave {
 struct Changes {
     blocks: Vec<(BlockId, Option<NoteBlock>)>,
     notes: Vec<NoteId>,
+    notes_to_remove: Vec<NoteId>,
 }
 
 impl Changes {
     const fn is_empty(&self) -> bool {
-        self.blocks.is_empty() && self.notes.is_empty()
+        self.blocks.is_empty() && self.notes.is_empty() && self.notes_to_remove.is_empty()
     }
 
     fn change_block(&mut self, block: BlockId, put: Option<NoteBlock>) {
@@ -47,8 +48,16 @@ impl Changes {
     }
 
     fn change_note(&mut self, note: NoteId) {
+        self.notes_to_remove.retain(|removed| *removed != note);
         if !self.notes.contains(&note) {
             self.notes.push(note);
+        }
+    }
+
+    fn remove_note(&mut self, note: NoteId) {
+        self.notes.retain(|changed| *changed != note);
+        if !self.notes_to_remove.contains(&note) {
+            self.notes_to_remove.push(note);
         }
     }
 
@@ -59,6 +68,9 @@ impl Changes {
         }
         for note in newer.notes {
             merged.change_note(note);
+        }
+        for note in newer.notes_to_remove {
+            merged.remove_note(note);
         }
         *self = merged;
     }
@@ -124,6 +136,9 @@ impl Saving {
             self.unsaved.change_block(old.block.id(), None);
             self.unsaved.change_note(old.note);
             self.saved_heights.remove(&old.note);
+        }
+        for &note in &patch.remove_notes {
+            self.unsaved.remove_note(note);
         }
         self.last_edit = Some(time);
     }
@@ -211,6 +226,7 @@ impl Saving {
                 .filter(|(_, put)| put.is_none())
                 .map(|(block, _)| *block)
                 .collect(),
+            notes_to_remove: changes.notes_to_remove.clone(),
             environment: environment.map(|environment| MeasuredEnvironment {
                 environment,
                 used_at: now,

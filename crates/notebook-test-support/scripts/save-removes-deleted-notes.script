@@ -1,0 +1,54 @@
+# A save removes from storage the notes a deletion across notes removed, with their blocks, so the app launched
+# again on the library file shows the notes as the app showed them before it quit.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+  body "Jam"
+note
+  body "Tea"
+note
+  body "Rice"
+note
+  body "Soup"
+note
+  body "Salt"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 7 block 1 offset 4
+press keys for move up
+press keys for move up
+press keys for move to line start
+press keys for move right
+press keys for move right
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection to line start
+press keys for extend selection left
+press keys for extend selection left
+expect selection from note 5 block 1 offset 2 to note 1 block 1 offset 3
+wait 1000 ms
+press keys for delete backward
+expect note count 4
+expect saves none
+wait 800 ms
+expect saves saved
+
+launch again
+refresh
+expect frame
+expect note count 4
+expect note 1 blocks body "Egg"
+expect note 1 modified at 2026-11-19 09:00:01.000
+expect note 2 blocks body "ce"
+expect note 3 blocks body "Soup"
+expect note 4 blocks body "Salt"
+expect note 4 modified at 2026-01-01 06:00:00.000
