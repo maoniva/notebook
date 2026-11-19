@@ -18,6 +18,7 @@ mod edit;
 mod formatting;
 mod indents;
 mod kinds;
+mod list_items;
 mod moving;
 mod note_blocks;
 mod plan;
@@ -25,7 +26,9 @@ mod spans;
 mod undo_steps;
 
 pub use edit::{
-    Edit, IndentStep, LoadedRun, MoveDirection, NotePlace, Patch, PlannedEdit, PutNote, Refusal,
+    Edit, IndentStep, Landing, LoadedRun, MoveDirection, NotePlace, Patch, PlannedEdit, PutNote,
+    Refusal,
 };
+pub use list_items::{LiftedListItem, lift_list_item};
 pub use plan::plan_edit;
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps};

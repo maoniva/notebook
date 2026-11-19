@@ -1,4 +1,4 @@
-use notebook_editing::{Edit, IndentStep, LoadedRun, MoveDirection, plan_edit};
+use notebook_editing::{Edit, IndentStep, Landing, LoadedRun, MoveDirection, plan_edit};
 use notebook_library::apply_patch;
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
@@ -105,7 +105,7 @@ pub fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
 
 #[derive(Clone, Debug)]
 pub struct GeneratedEdit {
-    which: usize,
+    pub which: usize,
     block: usize,
     end_block: usize,
     end: usize,
@@ -118,7 +118,7 @@ pub struct GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        (0..8_usize, 0..20_usize, 0..20_usize, 0..30_usize),
+        (0..9_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -164,6 +164,9 @@ pub fn edit_on(
     }
     if generated.which == 7 {
         return moved(blocks, generated);
+    }
+    if generated.which == 8 {
+        return dropped(blocks, generated);
     }
     let block = &blocks[generated.block % blocks.len()].block;
     let text = block.text();
@@ -237,6 +240,30 @@ pub fn moved(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selectio
             MoveDirection::Down
         },
     };
+    (edit, selection)
+}
+
+/// A move of a block with its child blocks to land before, after or at another block, at an indent, with the caret
+/// in it.
+pub fn dropped(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+    let item_block = &blocks[generated.block % blocks.len()].block;
+    let item = item_block.id();
+    let other = blocks[generated.end_block % blocks.len()].block.id();
+    let landing = match generated.kind % 3 {
+        0 => Landing::Before(other),
+        1 => Landing::After(other),
+        _ => Landing::InPlace,
+    };
+    let indent = u8::try_from(generated.length % 10).expect("a small number");
+    let edit = Edit::MoveListItem {
+        item,
+        landing,
+        indent: Indent::new(indent.min(Indent::DEEPEST)).expect("an indent"),
+    };
+    let selection = Selection::caret(TextPosition {
+        block: item,
+        offset: TextOffset::new(item_block.text(), 0).expect("the start of a text"),
+    });
     (edit, selection)
 }
 

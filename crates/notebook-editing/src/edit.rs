@@ -126,6 +126,21 @@ pub enum Edit {
         /// Whether the blocks go up or down.
         direction: MoveDirection,
     },
+    /// Moves a block with its child blocks to another place in its note, as dropping a dragged list item does,
+    /// keeping their ids, texts, kinds and formats and the selection.
+    ///
+    /// The block and its child blocks land just before or just after `landing`, or stay where they are. The block
+    /// takes `indent`, lowered as far as the list item rule needs where it lands and as far as keeps its deepest child
+    /// block at 8 or shallower, and its child blocks keep their depth below it. The blocks moved take new order keys
+    /// between their new neighbours', and a list item after them that would break the rule is lowered.
+    MoveListItem {
+        /// The block moved, a list item with its child blocks or any other block alone.
+        item: BlockId,
+        /// Where it lands.
+        landing: Landing,
+        /// The indent it asks for.
+        indent: Indent,
+    },
     /// Adds a note at the end of the notebook, holding one empty body block, with the caret in it.
     AddNote {
         /// The id of the note it makes.
@@ -163,6 +178,18 @@ pub enum MoveDirection {
     Up,
     /// Towards the note's end.
     Down,
+}
+
+/// Where an [`Edit::MoveListItem`] puts the blocks it moves: next to a block of their note that does not move, or
+/// where they are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Landing {
+    /// Where the blocks are, so that only their indents change.
+    InPlace,
+    /// Just before the block.
+    Before(BlockId),
+    /// Just after the block.
+    After(BlockId),
 }
 
 /// The loaded blocks an edit is planned on: blocks next to each other in notebook order, crossing from note to note.
@@ -239,6 +266,8 @@ pub enum Refusal {
     TextNotAllowed,
     /// The edit would leave every block as it is.
     ChangesNothing,
+    /// The place the edit moves blocks to is not in their note, or is among the blocks moved.
+    NoLanding,
 }
 
 impl fmt::Display for Refusal {
@@ -250,6 +279,7 @@ impl fmt::Display for Refusal {
             Self::OffTheText => "a text offset of the edit is not on its block's text",
             Self::TextNotAllowed => "the text holds a line break or a NUL character",
             Self::ChangesNothing => "the edit changes nothing",
+            Self::NoLanding => "the blocks moved would land outside their note or among themselves",
         })
     }
 }

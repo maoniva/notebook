@@ -9,6 +9,7 @@ use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::formatting::{Formatting, plan_set_format};
 use crate::indents::plan_indents;
 use crate::kinds::{checked_given, kind_given, plan_kinds};
+use crate::list_items::plan_list_item_move;
 use crate::moving::plan_block_moves;
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
@@ -82,6 +83,11 @@ pub fn plan_edit(
             last,
             direction,
         } => plan_block_moves(run, (*first, *last), selection, *direction),
+        Edit::MoveListItem {
+            item,
+            landing,
+            indent,
+        } => plan_list_item_move(run, *item, *landing, *indent, selection),
         Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
     }
 }
