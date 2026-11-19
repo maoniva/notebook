@@ -1,6 +1,9 @@
 use notebook_model::{BlockId, NoteId};
 
-use crate::placing::{HeldMargins, Placed, Placing};
+use std::collections::HashMap;
+
+use crate::far_places::PlaceLeftBehind;
+use crate::placing::{HeldMargins, Placed, Placing, RunPlace};
 
 /// The margins of a note view and the note separator between two note views, in whole pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -88,14 +91,16 @@ pub struct PlacedBlock {
 /// height changes.
 #[derive(Clone, Debug)]
 pub struct NotebookView {
-    notes: Vec<NoteEntry>,
+    pub(crate) notes: Vec<NoteEntry>,
     margins: NoteViewMargins,
     viewport_height: u32,
     room_below_last_note: u32,
-    run: LaidOutRun,
+    pub(crate) run: LaidOutRun,
+    pub(crate) run_place: Option<RunPlace>,
+    pub(crate) places_left_behind: HashMap<BlockId, PlaceLeftBehind>,
     held_margins: Vec<HeldMargins>,
-    placed_without_paper: Placed,
-    placed: Placed,
+    pub(crate) placed_without_paper: Placed,
+    pub(crate) placed: Placed,
     paper_above_first_note: u64,
     viewport_offset: u64,
     scrolled_distance: i64,
@@ -113,6 +118,8 @@ impl NotebookView {
             viewport_height,
             room_below_last_note: 0,
             run: LaidOutRun::default(),
+            run_place: None,
+            places_left_behind: HashMap::new(),
             held_margins: Vec::new(),
             placed_without_paper: Placed::default(),
             placed: Placed::default(),
@@ -129,8 +136,13 @@ impl NotebookView {
     /// still laid out.
     ///
     /// A note whose every block is in the run has its exact note height from then on, even after its blocks leave
-    /// the run.
+    /// the run. When the run starts inside a note, blocks laid out or let go of above a block that stays leave that
+    /// block where it was in its note. When the run comes to the start of that note and the block can no longer stay,
+    /// because the blocks above it turned out taller or shorter than the estimate left room for, the note's estimated
+    /// height changes by as much as the block moves, so the notebook height changes by that much too.
     pub fn set_laid_out_run(&mut self, run: LaidOutRun) {
+        self.remember_places_left_behind(&run);
+        self.run_place = self.run_place_kept(&run);
         self.run = run;
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
@@ -183,6 +195,8 @@ impl NotebookView {
             u32::try_from(height).unwrap_or(u32::MAX)
         };
         entry.block_count = block_count;
+        self.places_left_behind
+            .retain(|_, place| place.note != note);
         match entry.exact_height.as_mut() {
             Some(exact) => *exact = changed(*exact),
             None => entry.estimated_height = changed(entry.estimated_height),
@@ -376,6 +390,7 @@ impl NotebookView {
         Placing {
             notes: &self.notes,
             run: &self.run,
+            run_place: self.run_place,
             held: &self.held_margins,
             margins: self.margins,
             viewport_height: self.viewport_height,
@@ -411,7 +426,7 @@ impl NotebookView {
         signed_difference(notebook_y, self.viewport_offset)
     }
 
-    fn place_again(&mut self, anchoring: Anchoring) {
+    pub(crate) fn place_again(&mut self, anchoring: Anchoring) {
         self.placed_without_paper = self.placing().place();
         for (index, height) in &self.placed_without_paper.exact_heights {
             self.notes[*index].exact_height = Some(*height);
@@ -425,7 +440,7 @@ impl NotebookView {
             let anchored = signed_difference(placed.block_top, 0) - distance;
             match anchoring {
                 Anchoring::KeepWhatIsOnScreen if on_screen => Some(anchored),
-                Anchoring::KeepWhatIsOnScreen => None,
+                Anchoring::KeepWhatIsOnScreen | Anchoring::KeepViewportOffset => None,
                 Anchoring::Explicit => Some(anchored.max(0)),
             }
         });
@@ -470,12 +485,13 @@ impl NotebookView {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Anchoring {
+pub enum Anchoring {
     KeepWhatIsOnScreen,
+    KeepViewportOffset,
     Explicit,
 }
 
-fn signed_difference(minuend: u64, subtrahend: u64) -> i64 {
+pub fn signed_difference(minuend: u64, subtrahend: u64) -> i64 {
     if minuend >= subtrahend {
         i64::try_from(minuend - subtrahend).unwrap_or(i64::MAX)
     } else {

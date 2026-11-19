@@ -67,6 +67,30 @@ pub struct NoteRequest {
     pub part: NotePart,
 }
 
+/// A read of the blocks around a place in a note, given by the order of a block in it, crossing from note to note in
+/// notebook order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlaceRequest {
+    /// The note the place is in.
+    pub note: NoteId,
+    /// How many of the note's blocks come before the block at the place. An order past the note's last block means
+    /// its last block.
+    pub order: u64,
+    /// How many blocks to read before the block at the place.
+    pub blocks_before: u32,
+    /// How many blocks to read from the block at the place on, that block included.
+    pub blocks_after: u32,
+}
+
+/// The blocks read around a place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlocksAround {
+    /// The blocks, in notebook order.
+    pub blocks: Vec<NoteBlock>,
+    /// Where the block at the place is among them.
+    pub place_index: usize,
+}
+
 pub use notebook_model::NoteBlock;
 
 /// One note as the launch read gives it: enough to know its note height without reading its blocks.
@@ -232,6 +256,8 @@ pub enum StorageRequest {
     ReadBlocks(BlocksRequest),
     /// Read blocks of one note.
     ReadNote(NoteRequest),
+    /// Read the blocks around a place in a note.
+    ReadAround(PlaceRequest),
     /// Write a save.
     Save(Box<Save>),
     /// Close the library file and end the storage thread.
@@ -251,6 +277,8 @@ pub enum StorageAnswer {
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read, in notebook order.
     Blocks(Vec<NoteBlock>),
+    /// The blocks read around a place.
+    BlocksAround(BlocksAround),
     /// The save is written.
     Saved,
     /// The library file is closed and the storage thread has ended.

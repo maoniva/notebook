@@ -3,7 +3,8 @@ use std::thread;
 use std::time::Duration;
 
 use notebook_store::{
-    DatabaseError, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError, storage_link,
+    DatabaseError, Direction, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
+    storage_link,
 };
 
 /// What storage answered to one save.
@@ -19,9 +20,29 @@ pub const SAVE_ANSWERS: &[(&str, SaveAnswer)] = &[
     ("refused", SaveAnswer::Refused),
 ];
 
+/// Which read of blocks the app sent storage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockRead {
+    AtLaunch,
+    Forward,
+    Backward,
+    Note,
+    AroundPlace,
+}
+
+/// The words for each read of blocks.
+pub const BLOCK_READS: &[(&str, BlockRead)] = &[
+    ("at launch", BlockRead::AtLaunch),
+    ("forward", BlockRead::Forward),
+    ("backward", BlockRead::Backward),
+    ("of a note", BlockRead::Note),
+    ("around a place", BlockRead::AroundPlace),
+];
+
 #[derive(Debug, Default)]
 struct Recording {
     save_answers: Vec<SaveAnswer>,
+    block_reads: Vec<BlockRead>,
     refusing_saves: bool,
     save_time: Duration,
 }
@@ -65,6 +86,11 @@ impl RecordedStorage {
         self.with(|recording| std::mem::take(&mut recording.save_answers))
     }
 
+    /// The reads of blocks sent since the last call, in order.
+    pub fn take_block_reads(&self) -> Vec<BlockRead> {
+        self.with(|recording| std::mem::take(&mut recording.block_reads))
+    }
+
     fn with<T>(&self, change: impl FnOnce(&mut Recording) -> T) -> T {
         change(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
@@ -76,6 +102,9 @@ impl RecordedStorage {
         request: StorageRequest,
     ) -> Result<StorageAnswer, StoreError> {
         let is_save = matches!(request, StorageRequest::Save(_));
+        if let Some(read) = block_read(&request) {
+            self.with(|recording| recording.block_reads.push(read));
+        }
         let (refusing, save_time) =
             self.with(|recording| (recording.refusing_saves, recording.save_time));
         if is_save {
@@ -100,5 +129,18 @@ impl RecordedStorage {
             self.with(|recording| recording.save_answers.push(save_answer));
         }
         answer
+    }
+}
+
+const fn block_read(request: &StorageRequest) -> Option<BlockRead> {
+    match request {
+        StorageRequest::ReadAtLaunch(_) => Some(BlockRead::AtLaunch),
+        StorageRequest::ReadBlocks(read) => Some(match read.direction {
+            Direction::Forward => BlockRead::Forward,
+            Direction::Backward => BlockRead::Backward,
+        }),
+        StorageRequest::ReadNote(_) => Some(BlockRead::Note),
+        StorageRequest::ReadAround(_) => Some(BlockRead::AroundPlace),
+        _ => None,
     }
 }

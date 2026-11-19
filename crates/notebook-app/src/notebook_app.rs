@@ -29,6 +29,7 @@ mod caret;
 mod clipboard;
 mod editing;
 mod far_places;
+mod far_viewport;
 mod formatting;
 mod keys;
 mod kinds;

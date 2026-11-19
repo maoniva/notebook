@@ -17,7 +17,7 @@ use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
-use crate::script::recorded_storage::SaveAnswer;
+use crate::script::recorded_storage::{BlockRead, SaveAnswer};
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
@@ -91,6 +91,7 @@ pub enum Step {
     RefuseSaves(bool),
     StorageTakesTime(Duration),
     ExpectSaveAnswers(Vec<SaveAnswer>),
+    ExpectBlockReads(Vec<BlockRead>),
     ExpectWindowCloses(bool),
     ExpectNoteModified {
         note: usize,
@@ -110,6 +111,7 @@ pub enum Step {
     ExpectNoteBlockCount(usize, usize),
     ExpectControl(&'static ActionRow, Option<Rect>),
     ExpectNotebookHeight(u64),
+    ExpectBlocksDrawn,
     ExpectHaptics(Vec<PlayedHaptic>),
 }
 
@@ -259,6 +261,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         ))
     }),
     ("expect block tops", read_block_tops),
+    ("expect blocks drawn", |_| Ok(Step::ExpectBlocksDrawn)),
     ("expect list numbers", read_list_numbers),
     ("expect frame like", |values| {
         Ok(Step::ExpectFrameLike(
