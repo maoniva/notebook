@@ -1,0 +1,684 @@
+# The host contract
+
+The interface between the shared code and every host: what passes between them, in which direction, and what each
+side promises. This note fills in the points that `docs/architecture.md` settles under "The host contract", using the
+verdicts on the renderer (`docs/research/renderer-cold-open.md`, ADR 0010) and on text input on the Linux desktop
+(`docs/research/linux-text-input.md`). Ticket #12 builds the `host-contract` crate and the test host from it, so this
+note makes every choice that ticket would otherwise have to make. The last section is the crate's surface.
+
+The design is fresh (ADR 0001). `docs/research/prototype.md` describes what the iOS prototype proved; where this note
+agrees with it, the reason given here is the reason.
+
+## The shape
+
+There are two sides and three paths between them.
+
+- **The app** is `notebook-app`, or any other value that implements the trait `App`. The trivial app of ticket #12
+  is one.
+- **The host** owns the window, the drawing target and the platform's input system, and calls the app.
+
+1. **Events in.** The host calls `App::handle_event` with one `HostEvent` at a time: input, changes to what the host
+   reports, replies from host services, wake-ups and the lifecycle.
+2. **Requests out.** The app never calls the host. It queues `HostRequest`s, and the host takes them with
+   `App::drain_requests` after every call it makes to the app. A request is a message: a frame wanted, a wake-up, a
+   host service, a change to text input, a move of a scroller the host owns.
+3. **Queries in.** A few questions need an answer at once, because the platform asks them and waits: everything the
+   platform's input system asks of the text (`App::text_input`, which hands out a `TextInputDocument`), the frame
+   itself (`App::draw_frame`) and what lies under a point (`App::hit_kind`). The host is the only one that asks.
+
+Everything runs on the host's main thread, which is the interface thread of `docs/architecture.md`. The app need not
+be `Send`. The host never calls the app from inside another call to the app, and it handles the requests it drains
+only after the platform's own call that led to them has returned. That rule is what keeps a host from telling the
+platform about a change while the platform is still making it, which the prototype found UIKit cannot bear.
+
+The contract is a kit crate: it holds no Notebook types. Words such as block and note never appear in it, and
+`notebook-app` translates between the contract and the glossary's terms.
+
+## Units and the types the contract takes from below
+
+`host-contract` depends on `geometry` and `drawing` and nothing else, apart from `std`. It needs from them:
+
+| Crate | Type | What it is |
+|---|---|---|
+| `geometry` | `Point { x: f32, y: f32 }` | A place in the app area |
+| `geometry` | `Vector { x: f32, y: f32 }` | A distance with a direction, such as a scroll delta |
+| `geometry` | `Size { width: f32, height: f32 }` | |
+| `geometry` | `Rect { origin: Point, size: Size }` | |
+| `geometry` | `Insets { top: f32, right: f32, bottom: f32, left: f32 }` | How far in from each edge |
+| `geometry` | `Scale(f32)` | Device pixels per pixel: 1.0, 2.0, 3.0, or a fraction such as 1.25 |
+| `drawing` | `DisplayList` | Plain data, built by tickets #13 and #16. The contract only carries it. |
+
+- **Pixels do not depend on the screen's density**, as `geometry` promises. A device pixel appears only through
+  `Scale`, and only the renderer multiplies by it.
+- **Coordinates are app area coordinates**: the origin is the top left corner of the app area (below), x grows to
+  the right and y grows down. The host converts to and from the window's or the screen's coordinates. Every point
+  and rectangle in this note is in app area coordinates unless it says otherwise.
+- **Lengths along a scroller** are `f64`, because a notebook height can pass the 16,777,216 pixels where `f32` stops
+  holding whole numbers. They cross the contract as the host has them, fractions included. Rounding to whole pixels,
+  as `docs/architecture.md` asks of heights and offsets, is `notebook-view`'s business, not the contract's.
+- **Time** is `HostTime`, a `Duration` since the host started: monotonic, never the wall clock. Every event carries
+  one, and so does every frame request. The test host starts at zero and moves only when the test says. The wall
+  clock and randomness, which the app needs for ids and for when a note was created, are handed to `notebook-app`
+  when the program constructs it. They are not the host's: nothing on the host's side would vary them in a test.
+
+## What the host reports: `HostState`
+
+A responsive interface needs to know the room it has and what is in the way, and to hear when that changes. The
+host gathers everything it reports into one value, `HostState`, sends it in the first event (`Started`) and sends the
+whole value again (`StateChanged`) whenever any part of it changes, such as when a window is resized, moves to a
+screen of another density, an on-screen keyboard rises or the person switches to dark mode. The app keeps the latest
+value and compares it with the one before. The layout rules that use it belong to Phase 1; the contract only promises
+that every value below is reported and kept current.
+
+```
+HostState
+  area:        AppArea
+  abilities:   HostAbilities
+  preferences: Preferences
+```
+
+### `AppArea`: the room the app has
+
+| Field | What it is | Linux and macOS desktop | iOS |
+|---|---|---|---|
+| `size: Size` | The size given to the app: the window's inside on the desktop, the whole screen or the app's part of it on iOS. It may be fractional when the scale is. | winit's inner size divided by the scale | the root view's bounds |
+| `scale: Scale` | The screen's density | winit's scale factor | `UIScreen` and trait collection scale |
+| `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero, unless window controls are drawn over the content | the safe area insets |
+| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | from the keyboard frame notifications |
+
+- **The keyboard while it moves.** While the platform animates the keyboard in or out, the host reports
+  `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
+  frame. The app therefore follows the keyboard by ordinary state, frame by frame, as the prototype's caret did
+  (it stayed exactly 76 points above the keyboard). There is no animation curve in the contract.
+- **One app area per host.** A second window is a row in `docs/not-yet.md`.
+
+### `Preferences`: settings the person chose on the platform
+
+| Field | What it is | Where the host gets it |
+|---|---|---|
+| `appearance: Appearance` | `Light` or `Dark` | The platform's setting. Linux through winit's theme, `Light` when winit does not know. |
+| `double_click_interval: Duration` | The longest gap between two clicks or taps that count as one double click | The platform's setting where it has one, 500 ms otherwise |
+| `caret_blink_interval: Option<Duration>` | How long the caret stays on, and then off. `None` means it does not blink. | The platform's setting where it has one, 500 ms otherwise |
+| `reduce_motion: bool` | The person asked for less animation | The platform's accessibility setting, `false` where there is none |
+
+The Linux host cannot yet read the desktop's own settings through winit, so it reports the fallbacks. That is a
+row in `docs/not-yet.md`. The platform's preferred text size is not reported yet either, and is a row too: it would
+change the text layout environment.
+
+### `HostAbilities`
+
+See "Host abilities" below. They live in `HostState` because some of them can change while the app runs: a tablet
+gains a trackpad, a laptop's touch screen is touched.
+
+## Lifecycle and time
+
+| Event | When | What the app does |
+|---|---|---|
+| `Started(HostState)` | Always the first event, once the window and its drawing target exist | Keeps the state, and requests its first frame |
+| `StateChanged(HostState)` | Whenever any part of the state changes | Lays out again where the change requires |
+| `Lifecycle(Background)` | The app is about to leave the screen: iOS moves it to the background, a desktop window is minimised | Saves what is unsaved. A host may be stopped after this without another event. |
+| `Lifecycle(Foreground)` | The app is back | Requests a frame |
+| `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
+| `WindowFocus(bool)` | The window gained or lost the keyboard's focus | Stops the caret blinking while unfocused |
+| `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
+
+- **`WakeAt(HostTime)`** asks for one `Wake` event at or after that time. The app keeps its own timers and asks only
+  for the earliest. A later `WakeAt` replaces the one before. `Wake` is not used for animation: an animation asks
+  for frames.
+- **The host's clock is the only clock** the app sees for anything that moves on screen, so a test that advances the
+  test host's clock gets the same frames on every run.
+
+## Frames
+
+### What crosses the contract
+
+A frame crosses the contract as **a display list**, in pixels that do not depend on density, together with the size
+and scale it was drawn for:
+
+```
+App::draw_frame(&mut self, request: FrameRequest) -> Frame
+
+FrameRequest { time: HostTime }
+Frame        { size: Size, scale: Scale, display_list: DisplayList }
+```
+
+- `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
+  current time if it cannot. Animations compute their state from it.
+- `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
+  can tell a frame drawn for the size before, and present it as it is, clipped or with the background beyond it,
+  rather than stretch it.
+- The display list covers the whole app area and starts by filling it with the background. Nothing outside the
+  display list reaches the screen.
+
+### Who turns a display list into pixels
+
+**The host does**, with a renderer adapter. Today that is `drawing-cpu` (ADR 0010): the host hands it the display
+list, the scale and the drawing target's size in device pixels, and presents the pixels that come back. On Linux it
+copies them into the softbuffer buffer; on iOS it gives them to its layer. The host keeps the renderer between frames,
+so whatever the renderer caches, such as glyph outlines, lives as long as the window.
+
+This is the choice that lets a renderer on the graphics card arrive without touching shared code. Such a renderer
+would be a new adapter beside `drawing-cpu`, used by the host's platform folder for its own drawing target, and the
+program would pick it when it starts the host. The display list, `host-contract`, `drawing` and every `notebook-`
+crate stay as they are, because none of them ever sees pixels or a graphics device. Two other places were weighed
+and rejected:
+
+- **The app renders and hands over pixels.** The app would have to depend on `drawing-cpu`, which `layers.toml`
+  forbids (an adapter is used only by the programs and by tests), and the contract would carry pixels. A renderer on
+  the graphics card draws into a surface the host owns, so it would then need a second kind of frame, and every app
+  would change.
+- **A renderer trait in a shared crate.** A trait that both renderers implement would have to name the drawing
+  target, which is a pixel buffer for one and a graphics surface for the other. The trait would change on the day
+  the second renderer arrives.
+
+**This refines ADR 0010.** The record said that the contract carries pixels, not a graphics device. It carries
+neither: it carries a display list, and the pixels exist only inside the host, between `drawing-cpu` and the
+drawing target. The record's consequence is corrected in the same change as this note. Drawing on the processor,
+in the apps and in tests, is unchanged.
+
+- **Redrawing only what changed**, the second answer ADR 0010 gives to a missed budget, needs no change here either:
+  the display list is plain data that can be compared, so the renderer can compare a frame's list with the last one
+  and redraw only what differs. It is a row in `docs/not-yet.md`.
+- **The test host** keeps display lists as data, and turns one into pixels with `drawing-cpu`, single threaded, only
+  when a test asks for an image.
+
+### When frames are drawn
+
+- **On demand.** The app sends `HostRequest::Frame` when something it draws has changed. The host calls `draw_frame`
+  once, at the next screen refresh: winit's `request_redraw` and the redraw it delivers on the desktop, the display
+  link or the layout pass on iOS. Many `Frame` requests before one refresh make one frame. An animation sends
+  `Frame` again from each `draw_frame` until it ends. Nothing redraws while nothing changes.
+- **The host may also draw unasked** when the platform needs the window's content again: the first time it shows, a
+  resize, a window that was covered. The app can always draw.
+- **Never inside a batch.** A host draws only after it has passed in every event of a batch the platform delivered
+  together. On Wayland a commit of composing text is followed within a few milliseconds by its own clearing, and a
+  frame between them would show the text twice (`docs/research/linux-text-input.md`). The same holds for Android's
+  batch edits and for a Wayland `done` group.
+
+## Input events
+
+### Pointer
+
+```
+PointerEvent {
+    pointer:   PointerId,        // a mouse is always PointerId(0); each touch gets its own number
+    kind:      PointerKind,      // Mouse, Finger or Pen
+    phase:     PointerPhase,     // Enter, Move, Down, Up, Cancel, Leave
+    position:  Point,
+    button:    Option<PointerButton>,   // Primary, Secondary, Middle, Back, Forward; on Down and Up only
+    modifiers: Modifiers,
+}
+```
+
+- Every event names its own `PointerKind`, so a mouse and a finger can be used side by side. `HostAbilities::
+  primary_pointer` says which one the interface should be sized for.
+- **The app counts clicks**, with `Preferences::double_click_interval`. Linux gives no click count, so the app counts
+  everywhere and every platform behaves the same.
+- **`Cancel`** means the platform took the pointer away, for example because one of its own gestures recognised the
+  touch. The app drops whatever the pointer had started.
+- A desktop host keeps sending a pointer's moves while its button is down, even outside the window, as winit does.
+
+### Keys
+
+```
+KeyEvent {
+    key:       Key,              // Character(String) or Named(NamedKey)
+    state:     KeyState,         // Pressed or Released
+    repeat:    bool,             // the platform's own key repeat
+    modifiers: Modifiers,        // shift, control, alt, command
+    text:      Option<String>,   // what the key would type, if it types
+}
+```
+
+- `NamedKey` holds the keys an editor names: `Enter`, `Tab`, `Backspace`, `Delete`, `Escape`, the four arrows,
+  `Home`, `End`, `PageUp`, `PageDown`, and `Unidentified` for any other key without text.
+- `command` is the ⌘ key on an Apple keyboard and the Super or Windows key elsewhere.
+- **Keys the input system used never reach the app.** While an input method composes, its keys are its own. winit
+  already holds back such presses, but on Wayland and X11 it delivered their releases with no press before them; the
+  host drops every release whose press it did not deliver, so the app may rely on a release following a press.
+- **Typed text goes through the text input document**, never through the key event. `handle_event` returns
+  `EventOutcome::Handled` or `EventOutcome::Ignored`. When the app ignores a pressed key that has `text`, and text
+  input is started, the host replaces the selection with that text through `TextInputDocument::replace_range`, the
+  same path an input method's commit takes (ADR 0007). When no text input is started, the host drops it. An ignored
+  key with no text goes back to the platform, so its own shortcuts, such as quitting, still work.
+- Which keys move by word or by line, and which modifier makes a shortcut, differ by platform. The app learns them
+  from `HostAbilities::key_conventions` and maps keys to actions itself.
+- A shortcut is matched on `key`. On a keyboard layout without Latin letters that misses shortcuts such as Ctrl+C,
+  which is a row in `docs/not-yet.md`.
+
+### Commands from the input system
+
+Some platforms send named editing commands instead of keys: macOS's `doCommandBySelector:`, iOS's `deleteBackward`
+and its standard edit actions, Android's key events and editor actions, the web's `beforeinput` types. The host turns
+each into a `TextCommand` event:
+
+| `TextCommand` | Examples |
+|---|---|
+| `InsertLineBreak` | macOS `insertNewline:`, Android `KEYCODE_ENTER` and `performEditorAction`, web `insertParagraph` |
+| `Delete { direction, unit }` | macOS `deleteBackward:`, `deleteWordBackward:`; iOS `deleteBackward`; Android `KEYCODE_DEL`; web `deleteContentBackward`, `deleteWordForward` |
+| `Move { direction, unit, extend }` | macOS `moveLeft:`, `moveWordRightAndModifySelection:`, `moveToEndOfParagraph:` |
+| `SelectAll`, `Cut`, `Copy`, `Paste`, `Undo`, `Redo` | iOS and Android menus, macOS selectors, web `historyUndo` and clipboard events |
+| `ToggleBold`, `ToggleItalic`, `ToggleUnderline` | iOS `toggleBoldface:`, macOS font panel, web `formatBold` |
+
+`direction` is `Forward` or `Backward`; `unit` is a `TextUnit` (below). A command the host cannot place is dropped.
+The Linux host never sends one: winit has none, and the app maps the keys.
+
+### Scrolling input
+
+```
+ScrollEvent {
+    delta:     ScrollDelta,      // Lines(Vector) or Pixels(Vector)
+    phase:     ScrollPhase,      // Wheel, FingerStart, FingerMove, FingerEnd, MomentumStart, MomentumMove, MomentumEnd
+    position:  Point,
+    modifiers: Modifiers,
+}
+```
+
+- **A positive `y` moves the viewport towards the end** of what is scrolled, so the delta is what to add to the
+  offset. The host applies the platform's natural scrolling setting before it sends the event.
+- `Lines` come from wheels that click; the app turns lines into pixels. `Pixels` come from trackpads and smooth
+  wheels.
+- `Wheel` is a wheel with no gesture around it. `Finger…` is a trackpad gesture while the fingers are down.
+  `Momentum…` is momentum the platform made after the fingers lifted, which winit reports on macOS as
+  `ScrollSource::Momentum`.
+
+## Scrolling
+
+Who supplies momentum is a host ability, `HostAbilities::scrolling`:
+
+| `Scrolling` | The host sends | The app |
+|---|---|---|
+| `AppMomentum` (Linux) | `ScrollEvent`s, with no `Momentum` phases | Moves the viewport offset by each delta and, after `FingerEnd`, makes the momentum itself with frames |
+| `HostMomentum` (macOS through winit) | `ScrollEvent`s, including the platform's `Momentum` phases | Moves the viewport offset by each delta, and makes no momentum of its own |
+| `HostScroller` (iOS) | No `ScrollEvent`s. The host owns a platform scroller, such as `UIScrollView`, that takes the gestures, and reports where it is with `ScrollerMoved`. | Reports its extent and its own moves with `SetScroller` |
+
+For a host with its own scroller:
+
+```
+HostRequest::SetScroller { extent: f64, offset: f64, reason: ScrollReason }
+HostEventKind::ScrollerMoved { offset: f64, motion: ScrollerMotion }   // Dragging, Decelerating, Animating, Settled
+```
+
+- **The extent** is the full length that scrolls, which `notebook-app` works out from the notebook height and the
+  margins. **The offset** is how far the scroller is moved from its start; `notebook-app` turns it into the viewport
+  offset. The two come in one request, so the platform scroller never shows an extent from one layout with an offset
+  from another.
+- **One writer.** Only the app moves the offset on its own initiative, and each move states its reason. The person
+  moves it through the platform scroller. The host applies a `SetScroller` and does not report it back as a
+  `ScrollerMoved`; it reports only the moves the person and the platform's momentum make, with the motion they are
+  in. The offset reported may lie outside `0..extent` while the platform bounces at an end, and the app draws there
+  too.
+- **`ScrollReason`** tells the host how to apply the move:
+
+| Reason | When | How the host applies it |
+|---|---|---|
+| `KeepAnchor` | Heights above the viewport changed, and the viewport anchor must stay where it was | At once, without stopping a drag or momentum in progress: the platform scroller's motion carries on from the new offset |
+| `Reveal` | The caret or a selection must come into view | Animated, in the platform's own way; `ScrollerMoved` with `Animating`, then `Settled` |
+| `Jump` | Opening at the saved viewport anchor, or going to a place | At once, stopping any motion |
+
+- With `AppMomentum` and `HostMomentum` the app owns the offset outright, and no scroller request is sent. The same
+  three reasons still apply inside the app, so a test can tell every move the app made apart.
+- **One scroller per host.** A second scrolled region in a host that owns its scroller is a row in
+  `docs/not-yet.md`.
+
+## Text input
+
+ADR 0007 makes text input a document that the platform queries. The app implements `TextInputDocument` for whatever
+has the keyboard's focus: the notebook view's editor, or a text field of the interface kit, which takes exactly the
+same path. `App::text_input()` returns it, or `None` when nothing that takes text has focus. The host asks the
+document whatever its platform asks, changes it as its platform changes it, and tells its platform when the app has
+changed it.
+
+### The input text
+
+The document exposes **the input text**: a stretch of the app's text around the selection, which the app chooses.
+
+- **Offsets are UTF-8 bytes** from the start of the input text (ADR 0004), as an `InputOffset(usize)`. An
+  `InputRange { start, end }` has `start <= end`. An `InputSelection { anchor, head }` keeps the glossary's
+  selection anchor and selection head, so the head may come before the anchor; a caret has both equal.
+- **Blocks are joined by one `"\n"`**, and so are the last block of a note and the first of the next. A replacement
+  that contains `"\n"` splits a block, and one that removes a `"\n"` joins two; what that means is
+  `notebook-editor`'s. The document turns `"\r\n"` and `"\r"` in replaced text into `"\n"`.
+- **The input text is a stretch, not the whole notebook.** A notebook can hold millions of bytes in blocks that are
+  not loaded, and no platform needs it whole. The input text covers at least the selection and the blocks on screen.
+  When the selection moves near its edge, the app moves the stretch, and every offset shifts: that is reported as a
+  change of text and selection for another reason (below), which every platform already handles. The app never
+  moves the stretch while a composition is in progress. How large the stretch is, and when it moves, is
+  `notebook-editor`'s choice in Phase 1. The Wayland host cuts its own excerpt of at most 4,000 bytes around the
+  caret from it.
+- **The document maps between input offsets and text positions.** An input offset is how a text position looks to
+  the platform; it never leaves the contract's side of `notebook-app`.
+- **Every offset the document returns lies on a character boundary** and within the input text. An offset given to
+  it that falls inside a character is moved back to that character's start, and one beyond the end is moved to the
+  end. The test host checks the first promise on every answer.
+- **UTF-16.** macOS, Android and the web count in UTF-16 code units, and so may the iOS host, as the prototype
+  did. The host converts, with
+  two pure functions in `host-contract`, `utf16_from_input_offset(text, offset)` and
+  `input_offset_from_utf16(text, units)`, over text it reads from the document. The input text is small enough
+  that reading it to convert is cheap.
+- **Rectangles are in app area coordinates.** A host whose platform wants another space, such as the screen on
+  Wayland or a scroller's content on iOS, converts.
+
+### The calls
+
+Queries take `&self`; changes take `&mut self`. `unit` is a `TextUnit`: `Character`, `Word`, `Sentence`, `Line`,
+`Paragraph` (one block) or `Document` (the whole input text). `direction` is a `TextDirection`: `Forward` or
+`Backward`.
+
+| Call | What it answers or does |
+|---|---|
+| `text_len() -> InputOffset` | Where the input text ends |
+| `text_in_range(range) -> String` | The text in a range |
+| `selection() -> InputSelection` | The selection, composing text included |
+| `composing_range() -> Option<InputRange>` | Where the composing text is, if any |
+| `line_rects(range) -> Vec<RangeRect>` | One rectangle for each line the range touches, with the part of the range on that line. The first is macOS's `firstRect`, all of them are iOS's selection rects. |
+| `character_rects(range) -> Vec<RangeRect>` | One rectangle for each character in the range, with its range. The host repeats a rectangle for each UTF-16 unit where its platform counts units. |
+| `caret_rect(offset) -> Rect` | The caret's rectangle at an offset, as the app would draw it |
+| `offset_at_point(point) -> InputOffset` | The offset nearest a point. A point above or below the input text gives its start or end. |
+| `unit_boundary(offset, unit, direction) -> Option<InputOffset>` | The nearest boundary of a unit strictly after (`Forward`) or before (`Backward`) the offset, or `None` at the input text's end. Because it is strict, walking by it always moves, which the prototype found UIKit's line walk depends on. |
+| `writing_direction(offset) -> WritingDirection` | `LeftToRight` or `RightToLeft` at an offset. Always `LeftToRight` until right-to-left text exists (`docs/not-yet.md`). |
+| `replace_range(range, text)` | Replaces a range with text, ends any composition, and puts the caret after the new text |
+| `set_composing(Composition { range, text, selection_in_text, clauses })` | Replaces a range with composing text, which becomes the composing range. `range` is the composing range if there is one, otherwise the selection, unless the platform names another. `selection_in_text` is the selection within the composing text, relative to its start. `clauses` are `ComposingClause { range, active }`, relative to its start, and may be empty. Empty text removes the composition, and doing so when there is none does nothing. |
+| `end_composing()` | Keeps the composing text as ordinary text, and there is no composition any more |
+| `set_selection(selection)` | Moves the selection |
+
+The app draws the composing text: one underline under it when `clauses` is empty, and an underline for each clause,
+heavier on the active one, when it is not.
+
+### What the app tells the host
+
+```
+HostRequest::TextInput(TextInputRequest)
+
+TextInputRequest::Start(InputContentType)   // text input is wanted, by this kind of text
+TextInputRequest::Stop                      // nothing takes text any more
+TextInputRequest::Changed(InputChanges)     // the app changed the text, the selection or where they sit on screen
+TextInputRequest::EndComposing              // the app needs the composition to end, keeping its text
+
+InputContentType { multiline: bool, autocorrect: bool, spellcheck: bool, capitalize: Capitalize, return_key: ReturnKey }
+    Capitalize: None, Words, Sentences
+    ReturnKey:  NewLine, Done
+InputChanges     { text: bool, selection: bool, geometry: bool }
+```
+
+- **`Changed` covers only changes the platform did not make.** A change made through the document is never reported
+  back. The app reports a change of its own: an action such as undo, a click that moves the caret, the stretch of
+  input text moving, a scroll or a new layout that moves the text on screen (`geometry`).
+- **`EndComposing`** is for a change the app must make while a composition is open, such as the person clicking
+  elsewhere. The host tells its platform to let go of the composition, then calls `end_composing` itself, so the
+  composing text stays, even on a platform whose way of letting go throws the text away.
+- `Start` while text input is already started changes the content type.
+
+### Rules for the host
+
+- A host that pushes instead of being asked (Wayland, X11, the web, parts of Android) reads the document after
+  every `Changed` and every change its platform made, and pushes what its platform takes: the surrounding text with
+  the selection, the caret rectangle, the content type.
+- A platform's "insert at the composing range, or else at the selection" is the host's to resolve with
+  `composing_range` and `selection` before it calls `replace_range` or `set_composing`.
+- winit's `DeleteSurrounding { before_bytes, after_bytes }`, measured from the selection's ends, becomes up to two
+  `replace_range` calls with empty text. When a `Commit` comes in the same batch, the deletion is applied first and
+  the commit second, the protocol's order.
+- winit sends `Ime::Enabled` twice and several empty `Preedit`s in a row. The host passes on the first `Enabled`
+  only, and passes every `Preedit`, since an empty `set_composing` with no composition does nothing.
+
+### Checked against the five platforms
+
+Each row is one call of the contract. Each column names what that platform's input system calls or receives for it:
+iOS `UITextInput`, macOS `NSTextInputClient`, Android `InputConnection` and `InputMethodManager`, Linux through
+winit (Wayland's text-input-v3, and X11's XIM), and the web's `EditContext`. "Push" means the host sends the value
+unasked. "Not asked" means the platform has no such question, so the host never makes the call and nothing is
+missing. The last column is the gap, and how it is resolved.
+
+| Contract call | iOS | macOS | Android | Linux (winit) | Web | Gap |
+|---|---|---|---|---|---|---|
+| `text_len` | `endOfDocument` | Not asked | `getExtractedText` (length) | Not asked | push: `updateText` | None |
+| `text_in_range` | `textInRange:` | `attributedSubstringForProposedRange:actualRange:`, `attributedString` (the host adds no attributes) | `getTextBeforeCursor`, `getTextAfterCursor`, `getSelectedText`, `getSurroundingText`, `getExtractedText` | Wayland: push of an excerpt of at most 4,000 bytes, `ImeRequestData::surrounding_text`. X11: winit drops it. | push: `updateText` with the changed range | X11 drops it: a row in `docs/not-yet.md` (IBus over D-Bus) |
+| `selection` | `selectedTextRange` | `selectedRange` | `getExtractedText` selection, push: `updateSelection` | Wayland: push, cursor and anchor in the surrounding text. X11: dropped. | push: `updateSelection` | X11: the same row |
+| `composing_range` | `markedTextRange` | `markedRange`, `hasMarkedText` | push: the candidates range of `updateSelection` | Not asked: winit's composing text sits at the caret | Not asked: `EditContext` tracks its composition | None |
+| `line_rects` | `firstRectForRange:`, `selectionRectsForRange:` | `firstRectForCharacterRange:actualRange:` (the first rect, and its range as the actual range) | Not asked | Not asked: winit carries one rectangle, the caret's | push: `updateSelectionBounds` (the lines' union) | None |
+| `character_rects` | Not asked | Not asked | push: `CursorAnchorInfo` character bounds for the composing text, after `requestCursorUpdates` | Not asked | push: `updateCharacterBounds`, on `characterboundsupdate` | None |
+| `caret_rect` | `caretRectForPosition:` | `firstRectForCharacterRange:` of an empty range | push: `CursorAnchorInfo` insertion marker | Wayland: push, `cursor_area`, exact. X11: winit sends only the rectangle's bottom right corner. | push: `updateSelectionBounds` of an empty selection | X11 gets a point: the IBus row |
+| `offset_at_point` | `closestPositionToPoint:`, `closestPositionToPoint:withinRange:` (the host clamps), `characterRangeAtPoint:` (with `unit_boundary` by `Character`) | `characterIndexForPoint:` | Not asked | Not asked | Not asked | None |
+| `unit_boundary` | `tokenizer` (`positionFromPosition:toBoundary:inDirection:`, `rangeEnclosingPosition:withGranularity:inDirection:`, `isPosition:atBoundary:inDirection:`, `isPosition:withinTextUnit:inDirection:`), `positionFromPosition:inDirection:offset:` | Not asked: AppKit sends moves as commands | `getCursorCapsMode` (the host reads the text before the caret, as `TextUtils.getCapsMode` does), `deleteSurroundingTextInCodePoints` (by `Character`) | Not asked | Not asked | None |
+| `writing_direction` | `baseWritingDirectionForPosition:inDirection:`; `setBaseWritingDirection:forRange:` is ignored | Not asked | Not asked | Not asked | Not asked | Right-to-left text is already a row |
+| `replace_range` | `replaceRange:withText:`, `insertText:` (at the composing range or the selection), `insertDictationResult:` (joined into one text) | `insertText:replacementRange:` (`NSNotFound` means the composing range or the selection) | `commitText` (then `set_selection` for its `newCursorPosition`), `deleteSurroundingText`, `deleteSurroundingTextInCodePoints` (as empty replacements) | `Ime::Commit` at the composing range or the selection; `Ime::DeleteSurrounding` (Wayland only), deletion first; a key's text when no input method took it | `textupdate` (`updateRangeStart`, `updateRangeEnd`, `text`, then `set_selection` from `selectionStart`, `selectionEnd`) | X11 never deletes around the caret: the IBus row |
+| `set_composing` | `setMarkedText:selectedRange:`, `setAttributedMarkedText:selectedRange:` (clauses from its underlines) | `setMarkedText:selectedRange:replacementRange:` (clauses from the marked string's underlines) | `setComposingText` (its caret at the start or end of the text), `setComposingRegion` (the existing text, read with `text_in_range`, becomes composing) | `Ime::Preedit(text, Some((begin, end)))`; `None` puts the selection at the end. No clauses. | `textupdate` while composing; `textformatupdate` gives the clauses, and the host calls `set_composing` again with the same text | Linux sends no clauses: the app draws one underline. X11 reports the caret inside composing text in the wrong place: covered by the row for input methods beyond plain composing. |
+| `end_composing` | `unmarkText` | `unmarkText` | `finishComposingText` | Not asked: a composition ends with a `Commit` | `compositionend` | None |
+| `set_selection` | `setSelectedTextRange:` | Not asked | `setSelection` | Not asked: text-input-v3 cannot move the selection | after `textupdate`, as above | None |
+| `Start` | `becomeFirstResponder`, with `UITextInputTraits`: `keyboardType`, `autocorrectionType`, `spellCheckingType`, `autocapitalizationType`, `returnKeyType` | `makeFirstResponder:`; no content type | `showSoftInput`, `onCreateInputConnection` with `EditorInfo.inputType` and `imeOptions` | `ImeRequest::Enable` with `ImeHint` and `ImePurpose`; X11 drops the content type | attach the `EditContext` and focus, with `inputmode` and `enterkeyhint` | X11 drops the content type: the IBus row |
+| `Stop` | `resignFirstResponder` | The host stops passing keys to the input context | `hideSoftInputFromWindow` | `ImeRequest::Disable` | detach the `EditContext` | None |
+| `Changed { text, selection }` | `inputDelegate` `textWillChange:` and `textDidChange:`, `selectionWillChange:` and `selectionDidChange:`, each pair sent together after the change | `NSTextInputContext.invalidateCharacterCoordinates` | `InputMethodManager.updateSelection`; `restartInput` when the text changed | `ImeRequest::Update` with surrounding text and caret rectangle. winit cannot state the cause, which text-input-v3 asks for (`set_text_change_cause`). | `updateText`, `updateSelection` | Wayland's missing cause: a row. iOS's pairs: see "What the iOS experiment could change". |
+| `Changed { geometry }` | Not asked: UIKit asks for rectangles when it needs them; the host moves its caret and selection views if it draws them | `invalidateCharacterCoordinates` | `updateCursorAnchorInfo`, when the input method asked with `requestCursorUpdates` | `ImeRequest::Update` with the caret rectangle | `updateControlBounds`, `updateSelectionBounds` | None |
+| `EndComposing` | `unmarkText` on the document, then `textDidChange:` | `NSTextInputContext.discardMarkedText` | `InputMethodManager.restartInput` | `ImeRequest::Disable` then `Enable`, which throws winit's composition away, so the host calls `end_composing` itself | detach and attach the `EditContext` | X11 through IBus would send `Reset`: the IBus row |
+| `TextCommand` event | `deleteBackward`, `insertText:("\n")` (taken as `replace_range`), standard edit actions (`copy:`, `cut:`, `paste:`, `selectAll:`, `toggleBoldface:`) | `doCommandBySelector:` | `sendKeyEvent`, `performEditorAction`, `performContextMenuAction` | Not sent: keys arrive as `KeyEvent`s and the app maps them with `key_conventions` | `beforeinput` input types, `cut`, `copy`, `paste` | None |
+| No call: batches | `inputDelegate` brackets | Not applicable | `beginBatchEdit`, `endBatchEdit` | text-input-v3 `done`, which winit delivers as consecutive events | Not applicable | Resolved by the rule that a host never draws inside a batch |
+| Not in the contract | `insertTextPlaceholderWithSize:`, `removeTextPlaceholder:` (dictation placeholders), `textStylingAtPosition:inDirection:` (optional; the default is used) | `validAttributesForMarkedText` (the host answers underline only), `fractionOfDistanceThroughGlyphForPoint:`, `baselineDeltaForCharacterAtIndex:`, `windowLevel` (optional; defaults) | `commitContent` (images and stickers), `commitCorrection`, `performPrivateCommand`, `reportFullscreenMode` (ignored) | None | `EditContext` exists in Chromium-based browsers only | Dictation placeholders, content from the keyboard, and the web's other browsers: rows. The rest are optional calls whose defaults are right for a plain text editor. |
+
+What the Linux verdict asked of the contract is met: the document lives on the app's side and is asked or read,
+winit's push-only shape stays inside the Linux host, and what winit delivers becomes replacements of ranges, the same
+path as typing. The research suggested a host ability "the input system reads the text around the caret" for X11.
+It is not needed: the document always answers, and a host whose platform never asks simply never calls. No shared
+code behaves differently on X11.
+
+## Host services
+
+Anything the app asks of the platform that is not drawing, input or scrolling is a host service, and it **answers
+by message**:
+
+```
+HostRequest::Service { id: RequestId, service: ServiceRequest }
+HostEventKind::ServiceReply { id: RequestId, result: ServiceResult }
+```
+
+- `RequestId(u64)` is chosen by the app and never reused. **Every service request gets exactly one reply**, later,
+  as its own event, never from inside the call that drained the request. A test therefore decides when and how a
+  service answers, and the app cannot come to rely on an answer arriving at once.
+- `ServiceResult::Failed(ServiceFailure)` is the reply when the platform refused (`Refused`) or has no such service
+  (`Unavailable`).
+
+Phase 1 needs one service, the clipboard:
+
+| `ServiceRequest` | Reply | Notes |
+|---|---|---|
+| `WriteClipboard(ClipboardContent)` | `ClipboardWritten` | What cut and copy carry |
+| `ReadClipboard` | `ClipboardRead(ClipboardContent)` | What paste reads |
+
+```
+ClipboardContent { plain_text: Option<String>, app_data: Option<AppData> }
+AppData          { format: String, bytes: Vec<u8> }
+```
+
+`app_data` carries the app's own format, which for Notebook is a fragment, named
+`com.avinoam.notebook-rust.fragment`; the contract does not look inside. Plain text is always written beside it,
+so other apps can paste. Reading HTML and other apps' formatting is already a row ("Formatting kept when pasting from
+other apps").
+
+Spell checking, which `docs/not-yet.md` already lists, will be a service of the same shape. So will opening a link,
+haptics and the primary selection on Linux, each a row.
+
+### Requests that are not services
+
+| Request | What it asks |
+|---|---|
+| `Frame` | A frame at the next screen refresh |
+| `WakeAt(HostTime)` | One `Wake` event at or after that time |
+| `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab` or `Grabbing`. Hosts without a pointer to shape ignore it. |
+| `TextInput(TextInputRequest)` | As under "Text input" |
+| `SetScroller { … }` | As under "Scrolling" |
+| `Close` | Close the window, after `CloseRequested` |
+
+None of these has a reply. Their effect shows in later events.
+
+## What lies under a point
+
+```
+App::hit_kind(&self, point: Point) -> HitKind    // Text, Control or Background
+```
+
+A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
+`UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
+tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
+
+## Host abilities
+
+Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbilities`, which the host reports in
+`HostState`. These are the abilities Phase 1 needs:
+
+| Ability | Values | Linux and macOS desktop | iOS | What shared code does with it |
+|---|---|---|---|---|
+| `primary_pointer: PointerKind` | `Mouse`, `Finger`, `Pen` | `Mouse` | `Finger` | Sizes controls to be hit, chooses touch behaviour such as handles over a selection, and whether a hover shows anything |
+| `draws_caret: bool` | | `false` | `true`, through `UITextInteraction` | When `true`, the display list leaves out the caret and the app runs no blink |
+| `draws_selection: bool` | | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles |
+| `handles_selection_gestures: bool` | | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
+| `scrolling: Scrolling` | `AppMomentum`, `HostMomentum`, `HostScroller` | `AppMomentum` on Linux, `HostMomentum` on macOS | `HostScroller` | As under "Scrolling" |
+| `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` on Linux, `CommandKey` on macOS | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
+
+- The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
+- An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
+- The values in the iOS column are what the prototype did. Ticket #10 may change them (below).
+
+## What the iOS experiment could change
+
+Ticket #10 is running on the Mac and has no verdict. This note does not wait for it. Its verdict could change these
+parts, and a change to any of them is a change to this note first:
+
+- **Telling UIKit about the app's own changes.** The prototype bracketed each of its own changes with
+  `textWillChange:` and `textDidChange:` around the call. Here the host learns of a change only after it, from
+  `Changed`, and sends each pair together. If UIKit needs the "will" before the change happens, the contract would
+  gain a way for the host to bracket a call that may change the text, such as a `TextInputRequest` the app sends
+  before it changes anything, or a revision number on the document that the host reads before and after every call.
+- **`UITextPosition` over a moving stretch.** If UIKit holds positions across a move of the input text's stretch,
+  for example during a long handle drag, input offsets may need to stay valid across a move, which would change
+  `InputOffset`.
+- **The iOS abilities.** Whether `UITextInteraction` stays, and with it the values of `draws_caret`,
+  `draws_selection` and `handles_selection_gestures`, and whether they should be one ability or three.
+- **`hit_kind` and the touch `Cancel` rule**, which are how the app's touches and UIKit's gestures share the screen.
+- **`KeepAnchor` on `UIScrollView`**: whether the scroller can take a new offset during deceleration without stopping
+  it.
+- **The keyboard**: whether reporting its rectangle each frame is enough to follow an interactive dismissal.
+- **Paste.** Reading the clipboard without the system's permission prompt needs `UIPasteControl`, a control the
+  platform draws. That would bring a host ability, and perhaps a request to place the control.
+- **Frames inside the platform's commit.** The prototype drew inside the scroll view's layout pass so that frames
+  stayed in step with UIKit. That is the host's own timing, and changes nothing here unless the host needs the frame
+  in a different form.
+
+Nothing above affects the desktop host or the test host, so ticket #12 builds them as written.
+
+## What ticket #12 builds
+
+The `host-contract` crate's surface, with docs on every public item. The names below are the names. Every type is
+plain data, derives `Clone`, `Debug` and `PartialEq` where it can, and holds no platform type.
+
+```rust
+pub trait App {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome;
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame;
+    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
+    fn hit_kind(&self, point: Point) -> HitKind;
+    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
+}
+
+pub trait TextInputDocument {
+    fn text_len(&self) -> InputOffset;
+    fn text_in_range(&self, range: InputRange) -> String;
+    fn selection(&self) -> InputSelection;
+    fn composing_range(&self) -> Option<InputRange>;
+    fn line_rects(&self, range: InputRange) -> Vec<RangeRect>;
+    fn character_rects(&self, range: InputRange) -> Vec<RangeRect>;
+    fn caret_rect(&self, offset: InputOffset) -> Rect;
+    fn offset_at_point(&self, point: Point) -> InputOffset;
+    fn unit_boundary(&self, offset: InputOffset, unit: TextUnit, direction: TextDirection) -> Option<InputOffset>;
+    fn writing_direction(&self, offset: InputOffset) -> WritingDirection;
+    fn replace_range(&mut self, range: InputRange, text: &str);
+    fn set_composing(&mut self, composition: Composition);
+    fn end_composing(&mut self);
+    fn set_selection(&mut self, selection: InputSelection);
+}
+
+pub struct Composition { pub range: InputRange, pub text: String, pub selection_in_text: InputRange, pub clauses: Vec<ComposingClause> }
+pub struct ComposingClause { pub range: InputRange, pub active: bool }
+pub struct RangeRect { pub range: InputRange, pub rect: Rect }
+pub struct InputOffset(pub usize);
+pub struct InputRange { pub start: InputOffset, pub end: InputOffset }
+pub struct InputSelection { pub anchor: InputOffset, pub head: InputOffset }
+pub enum TextUnit { Character, Word, Sentence, Line, Paragraph, Document }
+pub enum TextDirection { Forward, Backward }
+pub enum WritingDirection { LeftToRight, RightToLeft }
+
+pub struct HostTime(pub Duration);
+pub struct HostEvent { pub time: HostTime, pub kind: HostEventKind }
+pub enum HostEventKind {
+    Started(HostState),
+    StateChanged(HostState),
+    Lifecycle(Lifecycle),                       // Background, Foreground, CloseRequested
+    WindowFocus(bool),
+    Wake,
+    Pointer(PointerEvent),
+    Key(KeyEvent),
+    Scroll(ScrollEvent),
+    ScrollerMoved { offset: f64, motion: ScrollerMotion },
+    TextCommand(TextCommand),
+    ServiceReply { id: RequestId, result: ServiceResult },
+}
+pub enum EventOutcome { Handled, Ignored }
+
+pub struct HostState { pub area: AppArea, pub abilities: HostAbilities, pub preferences: Preferences }
+pub struct AppArea { pub size: Size, pub scale: Scale, pub covered: Insets, pub keyboard: Option<Rect> }
+pub struct HostAbilities {
+    pub primary_pointer: PointerKind,
+    pub draws_caret: bool,
+    pub draws_selection: bool,
+    pub handles_selection_gestures: bool,
+    pub scrolling: Scrolling,                   // AppMomentum, HostMomentum, HostScroller
+    pub key_conventions: KeyConventions,        // CommandKey, ControlKey
+}
+pub struct Preferences {
+    pub appearance: Appearance,                 // Light, Dark
+    pub double_click_interval: Duration,
+    pub caret_blink_interval: Option<Duration>,
+    pub reduce_motion: bool,
+}
+
+pub struct FrameRequest { pub time: HostTime }
+pub struct Frame { pub size: Size, pub scale: Scale, pub display_list: DisplayList }
+
+pub enum HostRequest {
+    Frame,
+    WakeAt(HostTime),
+    PointerShape(PointerShape),
+    TextInput(TextInputRequest),
+    SetScroller { extent: f64, offset: f64, reason: ScrollReason },
+    Service { id: RequestId, service: ServiceRequest },
+    Close,
+}
+```
+
+The event types `PointerEvent`, `KeyEvent`, `ScrollEvent`, `TextCommand`, the text input requests and the services
+are as in their sections above. `HostAbilities`, `Preferences` and `AppArea` get no `Default`: a host states every
+value, and the test host's constructor takes a `HostState` from the test, with a helper that returns the Linux
+desktop's values for a size.
+
+Two pure functions: `utf16_from_input_offset(text: &str, offset: InputOffset) -> usize` and
+`input_offset_from_utf16(text: &str, units: usize) -> InputOffset`.
+
+### The test host
+
+`host-test` drives any `App` with no window. It plays the host's side of every rule in this note, so a script runs
+against the same promises a real host keeps:
+
+- **It is built from the app and a `HostState`**, sends `Started` at time zero, and drains requests after every call.
+- **Time moves only when the test says.** Advancing the clock delivers `Wake` when a requested time is reached.
+- **Input in:** pointer events, key presses and releases (dropping a release whose press it did not send), scroll
+  events, scroller moves, text commands, and the input system's side of text input: typing text as
+  `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret, moving
+  the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
+- **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
+  insets or keyboard.
+- **Frames out:** a frame is drawn when the app has asked for one, or when the test forces one, and comes back as a
+  `Frame` holding its display list. An image of a frame, through `drawing-cpu` with `num_threads: 0`, is drawn only
+  when a test asks.
+- **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
+  answers them.
+- **Checks on the app:** every offset the document returns is on a character boundary and within the input text, and
+  a `Frame`'s size and scale match the state last sent. A broken promise fails the test.
