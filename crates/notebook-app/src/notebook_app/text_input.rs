@@ -43,14 +43,26 @@ impl NotebookApp {
     }
 
     pub(super) fn follow_drawn_blocks_with_input_text(&mut self) {
+        let viewport_place = self
+            .view
+            .as_ref()
+            .map(|view| (view.viewport_offset(), self.drawn_bounce));
+        let moved_on_screen = viewport_place != self.input_viewport_place;
+        self.input_viewport_place = viewport_place;
+        if !self.text_input_started {
+            return;
+        }
         let stretch = self.stretch_over_screen_and_selection();
-        if stretch != self.input_stretch && self.text_input_started && self.composition.is_none() {
+        let text_moved = stretch != self.input_stretch && self.composition.is_none();
+        if text_moved {
             self.input_stretch = stretch;
+        }
+        if text_moved || moved_on_screen {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(
                     InputChanges {
-                        text: true,
-                        selection: true,
+                        text: text_moved,
+                        selection: text_moved,
                         geometry: true,
                     },
                 )));

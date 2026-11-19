@@ -11,8 +11,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| Composing text through the text input document. `NotebookApp`'s `set_composing` and `end_composing` do nothing and `composing_range` is always `None`, so an input method's composing text is neither shown nor kept (ticket #48). | `notebook-editor`, `notebook-app` |
-| Reporting a change of where the text sits on screen. The app reports `Changed` with `geometry` only when the blocks the input text covers change, so a scroll that keeps the same blocks on screen leaves an input method's idea of the caret's rectangle behind (ticket #48). | `notebook-app` |
+| Composing text that holds a line break, or that replaces text across blocks. `NotebookApp` leaves line breaks out of composing text, and deletes a range across blocks as an edit of its own before it composes at the caret, so undo takes that deletion back separately. | `notebook-app` |
+| Keeping a composition while an input method replaces text in another block. Text replaced before or after the composing text in its own block keeps the composition; anywhere else the composition ends first. | `notebook-app` |
+| Hiding the caret while composing. winit's `Preedit` with no selection asks for it hidden; the desktop host puts the caret at the end of the composing text instead. | `host` (desktop), `notebook-app` |
 | Sentences in the text input document. `unit_boundary` takes `TextUnit::Sentence` as a block, since text layout finds no sentence boundaries. | `text-layout`, `notebook-app` |
 | Right-to-left text: layout, caret movement and hit testing where the direction changes | `text-layout` |
 | Chinese, Japanese, Indic and Thai layout and line breaks, and their fonts | `text-layout` |
@@ -76,7 +77,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The iOS app in TestFlight or the App Store, or on a phone the team's profile does not list. `tools/bundle-ios.sh --device` signs for development with an Xcode-managed profile already on the Mac, and its version stays 0.0.0. | `tools/` |
 | The macOS app on another Mac: signing with a Developer ID and notarising. `tools/bundle-mac.sh` signs ad hoc, which Gatekeeper refuses in a copy downloaded on another Mac. | `tools/` |
 | Putting a library on an iPhone or a Mac from inside the app. `tools/install-mac.sh` and `tools/install-iphone.sh` copy a library file into the app's data folder from the Mac. | `notebook-store`, with sync |
-| Input methods in the desktop host, and touches and pens on Linux. `WindowHost` passes the wheel, the mouse's moves and the presses and releases of its buttons, keys, modifiers, the window's size, scale, focus and visibility and closing, and types each key's text through the text input document once the app starts text input; `WindowHost::commit_text` commits text the same way, but nothing calls it yet, since winit's input method is never enabled and its `Ime` events never reach the host (ticket #48). The pointer entering and leaving the window is not passed either, nor are the presses winit makes up for keys held when the window gains the focus. | `host` (desktop) |
+| Touches and pens on Linux. `WindowHost` passes the wheel, the mouse's moves and the presses and releases of its buttons, keys, modifiers, the window's size, scale, focus and visibility and closing, and winit's input method events; the pointer entering and leaving the window is not passed, nor are the presses winit makes up for keys held when the window gains the focus. | `host` (desktop) |
 | Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
 | The app leaving the screen on Wayland. winit reports no `Occluded` there, so the desktop host sends no `Background` or `Foreground` on Wayland. | `host` (desktop) |
 | A title in the window's own decorations on Wayland. winit's `wayland-csd-adwaita-notitle` is used because drawing the title loads fontconfig and scans the system's fonts (`docs/research/renderer-cold-open.md`). | `host` (desktop) |

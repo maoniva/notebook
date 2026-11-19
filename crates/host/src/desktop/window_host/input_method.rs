@@ -117,7 +117,9 @@ impl<A: App> WindowHost<A> {
     }
 
     /// What to tell the platform's input method since the last call, in order: whether to start or stop taking
-    /// input, and, once after any number of changes, what it should know of the text.
+    /// input, and, once after any number of changes, what it should know of the text when that differs from what
+    /// it was last told. An input method may answer an update with events of its own, so telling it the same again
+    /// would never end.
     pub fn take_input_method_requests(&mut self) -> Vec<InputMethodRequest> {
         let mut requests = std::mem::take(&mut self.input_method_requests);
         if std::mem::take(&mut self.input_method_stale)
@@ -125,6 +127,19 @@ impl<A: App> WindowHost<A> {
         {
             requests.push(InputMethodRequest::Update(state));
         }
+        requests.retain(|request| match request {
+            InputMethodRequest::Enable(state) => {
+                self.input_method_told = Some(state.clone());
+                true
+            }
+            InputMethodRequest::Update(state) => {
+                self.input_method_told.replace(state.clone()).as_ref() != Some(state)
+            }
+            InputMethodRequest::Disable => {
+                self.input_method_told = None;
+                true
+            }
+        });
         requests
     }
 

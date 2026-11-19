@@ -88,6 +88,7 @@ pub struct WindowHost<A: App> {
     text_input: Option<InputContentType>,
     input_method_requests: Vec<InputMethodRequest>,
     input_method_stale: bool,
+    input_method_told: Option<InputMethodState>,
     kept_requests: Option<Vec<HostRequest>>,
 }
 
@@ -130,6 +131,7 @@ impl<A: App> WindowHost<A> {
             text_input: None,
             input_method_requests: Vec::new(),
             input_method_stale: false,
+            input_method_told: None,
             kept_requests,
         };
         host.deliver(now, HostEventKind::Started(state));

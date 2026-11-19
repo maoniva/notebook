@@ -57,7 +57,9 @@ use text_input::{InputStretch, OpenComposition};
 ///
 /// Once the caret is placed it starts text input, and is its own text input document: the platform's typing replaces
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
-/// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again.
+/// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again. An input
+/// method's composing text is drawn in its block, underlined, but goes into the block only when the composition ends,
+/// as one edit; a press or a key the app acts on ends the composition first.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -86,6 +88,7 @@ pub struct NotebookApp {
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
     composition: Option<OpenComposition>,
+    input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
     requests: Vec<HostRequest>,
 }
@@ -131,6 +134,7 @@ impl NotebookApp {
             text_input_started: false,
             input_stretch: None,
             composition: None,
+            input_viewport_place: None,
             wakes: Wakes::default(),
             requests: Vec::new(),
         }

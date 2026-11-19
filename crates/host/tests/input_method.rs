@@ -30,7 +30,8 @@ const NOTE_TEXT: InputContentType = InputContentType {
 };
 
 /// A document of one line of text, with a selection and composing text, whose caret sits 10 pixels further right
-/// for each byte before it. Escape asks the host to end the composition, and Tab reports a change of its own.
+/// for each byte before it. Escape asks the host to end the composition, and Tab moves the caret to the start and
+/// reports the change.
 struct ComposingApp {
     text: String,
     selection: InputSelection,
@@ -71,11 +72,14 @@ impl App for ComposingApp {
         };
         let request = match key.key {
             Key::Named(NamedKey::Escape) => TextInputRequest::EndComposing,
-            Key::Named(NamedKey::Tab) => TextInputRequest::Changed(InputChanges {
-                text: true,
-                selection: true,
-                geometry: false,
-            }),
+            Key::Named(NamedKey::Tab) => {
+                self.selection = InputSelection::default();
+                TextInputRequest::Changed(InputChanges {
+                    text: false,
+                    selection: true,
+                    geometry: false,
+                })
+            }
             _ => return EventOutcome::Ignored,
         };
         self.requests.push(HostRequest::TextInput(request));
@@ -321,8 +325,19 @@ fn changes_the_app_reports_are_pushed_once_however_many_there_are() {
 
     assert_eq!(
         host.take_input_method_requests(),
-        vec![InputMethodRequest::Update(state("ab", 2, 20.0))]
+        vec![InputMethodRequest::Update(state("ab", 0, 0.0))]
     );
+    assert_eq!(host.take_input_method_requests(), Vec::new());
+}
+
+#[test]
+fn the_input_method_is_not_told_again_what_it_was_last_told() {
+    let mut host = WindowHost::new(ComposingApp::new("ab"), SURFACE, AT_START);
+    host.take_input_method_requests();
+
+    host.pass_input_method_event(InputMethodEvent::Enabled);
+    host.pass_input_method_event(preedit("", None));
+
     assert_eq!(host.take_input_method_requests(), Vec::new());
 }
 
