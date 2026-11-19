@@ -307,6 +307,7 @@ impl TextInputDocument for NotebookApp {
         ) else {
             return;
         };
+        self.let_go_of_typing_format_unless(Selection { anchor, head });
         self.selection = Some(Selection { anchor, head });
         self.caret_goal = None;
         self.caret_blink.restart(self.last_event_time);

@@ -23,6 +23,7 @@ use crate::wakes::Wakes;
 mod caret;
 mod editing;
 mod far_places;
+mod formatting;
 mod keys;
 mod pointer;
 mod scroller;
@@ -31,6 +32,7 @@ mod text_input;
 mod undoing;
 mod view;
 
+use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::InputStretch;
@@ -79,6 +81,7 @@ pub struct NotebookApp {
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
     caret_goal: Option<f32>,
+    held_typing_format: Option<HeldTypingFormat>,
     scroller_move_reason: Option<ScrollReason>,
     drawn_bounce: i32,
     caret_blink: CaretBlink,
@@ -123,6 +126,7 @@ impl NotebookApp {
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
             caret_goal: None,
+            held_typing_format: None,
             scroller_move_reason: None,
             drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),

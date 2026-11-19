@@ -60,6 +60,7 @@ impl NotebookApp {
             ),
         };
         self.selection = Some(selection);
+        self.held_typing_format = None;
         self.library.end_undo_step();
         self.caret_goal = None;
         self.pointer_selecting = Some(PointerSelecting {
