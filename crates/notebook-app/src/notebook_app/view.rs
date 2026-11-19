@@ -66,5 +66,4 @@ impl NotebookApp {
             reaches_end: self.library.reaches_end(),
         }
     }
-
 }

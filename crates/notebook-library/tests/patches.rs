@@ -242,8 +242,7 @@ fn a_block_put_by_a_split_goes_after_the_split_block_in_its_note() {
         reaches_start: true,
         reaches_end: true,
     };
-    let planned =
-        plan_edit(&split, run, Selection::caret(split_position(first))).expect("a split");
+    let planned = plan_edit(&split, run, Selection::caret(split_position(first))).expect("a split");
 
     let mut edited = blocks.clone();
     apply_patch(&mut edited, &planned.patch);

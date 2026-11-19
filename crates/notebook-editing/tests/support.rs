@@ -7,11 +7,17 @@ use notebook_model::{
 pub const BODY: Kind = Kind::Body;
 
 pub fn note(number: u8) -> NoteId {
-    NoteId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [number; 10]))
+    NoteId::new(Id::new(
+        Time::from_unix_millis(1_700_000_000_000),
+        [number; 10],
+    ))
 }
 
 pub fn id(number: u8) -> BlockId {
-    BlockId::new(Id::new(Time::from_unix_millis(1_700_000_000_001), [number; 10]))
+    BlockId::new(Id::new(
+        Time::from_unix_millis(1_700_000_000_001),
+        [number; 10],
+    ))
 }
 
 pub fn key(byte: u8) -> OrderKey {
@@ -45,7 +51,7 @@ pub struct Written {
     pub spans: Vec<Span>,
 }
 
-pub fn written(note: u8, id: u8, key: u8, kind: Kind, text: &'static str) -> Written {
+pub const fn written((note, id, key): (u8, u8, u8), kind: Kind, text: &'static str) -> Written {
     Written {
         note,
         id,
@@ -72,35 +78,17 @@ impl Written {
     pub fn note_block(&self) -> NoteBlock {
         NoteBlock {
             note: note(self.note),
-            block: block_of(
-                id(self.id),
-                key(self.key),
-                self.kind,
-                self.indent,
-                self.text,
-                self.spans.clone(),
-            ),
+            block: Block::new(BlockParts {
+                id: id(self.id),
+                order_key: key(self.key),
+                kind: self.kind,
+                indent: indent(self.indent),
+                text: self.text.to_owned(),
+                spans: self.spans.clone(),
+            })
+            .expect("a block in canonical form"),
         }
     }
-}
-
-pub fn block_of(
-    id: BlockId,
-    order_key: OrderKey,
-    kind: Kind,
-    depth: u8,
-    text: &str,
-    spans: Vec<Span>,
-) -> Block {
-    Block::new(BlockParts {
-        id,
-        order_key,
-        kind,
-        indent: indent(depth),
-        text: text.to_owned(),
-        spans,
-    })
-    .expect("a block in canonical form")
 }
 
 pub fn blocks(written: &[Written]) -> Vec<NoteBlock> {

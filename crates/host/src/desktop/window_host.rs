@@ -4,9 +4,10 @@ use drawing_cpu::{Image, ImageSize, Renderer};
 use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, KeyState, Lifecycle, Modifiers, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape, RequestId, ScrollDelta,
-    ScrollEvent, ScrollPhase, ServiceFailure, ServiceResult, TextInputRequest,
+    HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
+    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape,
+    RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceFailure, ServiceResult,
+    TextInputRequest,
 };
 
 use super::linux;
@@ -77,7 +78,7 @@ pub struct WindowHost<A: App> {
     modifiers: Modifiers,
     pressed_keys: HashSet<Key>,
     pointer_shape_wanted: Option<PointerShape>,
-    text_input_started: bool,
+    text_input: Option<InputContentType>,
     kept_requests: Option<Vec<HostRequest>>,
 }
 
@@ -117,7 +118,7 @@ impl<A: App> WindowHost<A> {
             modifiers: Modifiers::NONE,
             pressed_keys: HashSet::new(),
             pointer_shape_wanted: None,
-            text_input_started: false,
+            text_input: None,
             kept_requests,
         };
         host.deliver(now, HostEventKind::Started(state));
@@ -297,7 +298,7 @@ impl<A: App> WindowHost<A> {
     }
 
     fn type_over_selection(&mut self, text: &str) {
-        if !self.text_input_started {
+        if self.text_input.is_none() {
             return;
         }
         if let Some(document) = self.app.text_input() {
@@ -404,8 +405,10 @@ impl<A: App> WindowHost<A> {
                 HostRequest::Service { id, .. } => self.services_to_answer.push(id),
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
-                HostRequest::TextInput(TextInputRequest::Start(_)) => self.text_input_started = true,
-                HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_started = false,
+                HostRequest::TextInput(TextInputRequest::Start(content_type)) => {
+                    self.text_input = Some(content_type);
+                }
+                HostRequest::TextInput(TextInputRequest::Stop) => self.text_input = None,
                 HostRequest::TextInput(_) | HostRequest::SetScroller { .. } => {}
             }
         }

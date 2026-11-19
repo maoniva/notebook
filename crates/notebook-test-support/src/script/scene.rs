@@ -4,10 +4,10 @@ use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 use notebook_model::Time;
 
 use crate::recipe::Recipe;
+use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
 use crate::script::steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
-use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::{Failure, written_library::WrittenBlock, written_library::WrittenNote};
 
 /// The hosts a script can run under, each reporting the abilities and preferences of that platform's host.

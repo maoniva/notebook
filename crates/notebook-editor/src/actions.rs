@@ -279,9 +279,10 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
         .map(|row| row.action)
 }
 
-/// The action a command from the platform's input system names: a line break splits the block; a move or a
-/// deletion by a character or a word, and a move by a line, where a line backward is up and forward is down. Other
-/// commands name none yet.
+/// The action a command from the platform's input system names, if it names one.
+///
+/// A line break splits the block; a move or a deletion by a character or a word, and a move by a line, where a line
+/// backward is up and forward is down, name theirs. Other commands name none yet.
 #[must_use]
 pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
     match command {

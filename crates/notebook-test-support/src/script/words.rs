@@ -55,7 +55,8 @@ fn quoted_text(characters: &mut impl Iterator<Item = char>) -> Result<String, St
                 Some('n') => text.push('\n'),
                 _ => {
                     return Err(
-                        "in quoted text, \\ comes only before \", \\ or n, for a line break".to_owned(),
+                        "in quoted text, \\ comes only before \", \\ or n, for a line break"
+                            .to_owned(),
                     );
                 }
             },

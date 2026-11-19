@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use notebook_editing::{LoadedRun, Patch};
 use notebook_model::{Block, Kind, NoteBlock, NoteId, NotebookId};
 use notebook_store::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook,
-    NoteSummary, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteSummary,
+    RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
 };
 
 /// Why the open library stopped reading.

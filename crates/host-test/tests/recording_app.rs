@@ -2,8 +2,8 @@ use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
     App, AppArea, ComposingClause, Composition, EventOutcome, Frame, FrameRequest, HitKind,
-    HostEvent, HostEventKind, HostRequest, InputChanges, InputOffset, InputRange, InputSelection, RangeRect,
-    TextDirection, TextInputDocument, TextInputRequest, TextUnit, WritingDirection,
+    HostEvent, HostEventKind, HostRequest, InputChanges, InputOffset, InputRange, InputSelection,
+    RangeRect, TextDirection, TextInputDocument, TextInputRequest, TextUnit, WritingDirection,
 };
 
 type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
@@ -46,7 +46,7 @@ impl RecordingApp {
         self
     }
 
-    pub fn reporting_document_changes(mut self) -> Self {
+    pub const fn reporting_document_changes(mut self) -> Self {
         if let Some(document) = self.document.as_mut() {
             document.reports_its_changes = true;
         }
@@ -195,11 +195,13 @@ impl TextInputDocument for PlainDocument {
         };
         if self.reports_its_changes {
             self.reported
-                .push(HostRequest::TextInput(TextInputRequest::Changed(InputChanges {
-                    text: true,
-                    selection: true,
-                    geometry: false,
-                })));
+                .push(HostRequest::TextInput(TextInputRequest::Changed(
+                    InputChanges {
+                        text: true,
+                        selection: true,
+                        geometry: false,
+                    },
+                )));
         }
     }
 

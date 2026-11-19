@@ -1,9 +1,10 @@
 use notebook_editing::Patch;
 use notebook_model::NoteBlock;
 
-/// Applies `patch` to `blocks`, loaded blocks next to each other in notebook order: removes the blocks it removes,
-/// and puts each block it puts in place of the block of the same id, or among the blocks of its note at its order
-/// key.
+/// Applies `patch` to `blocks`, loaded blocks next to each other in notebook order.
+///
+/// It removes the blocks the patch removes, and puts each block it puts in place of the block of the same id, or
+/// among the blocks of its note at its order key.
 ///
 /// A block put into a note with no loaded block is not placed, since where its note sits among the loaded notes is
 /// not known. No edit puts one yet.

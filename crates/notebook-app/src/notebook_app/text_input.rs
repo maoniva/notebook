@@ -206,7 +206,7 @@ impl TextInputDocument for NotebookApp {
         let mut lines: Vec<RangeRect> = Vec::new();
         for character in self.character_rects_in(&input, range) {
             match lines.last_mut() {
-                Some(line) if line.rect.origin.y == character.rect.origin.y => {
+                Some(line) if (line.rect.origin.y - character.rect.origin.y).abs() < 0.5 => {
                     line.range.end = character.range.end;
                     line.rect.size.width =
                         character.rect.origin.x + character.rect.size.width - line.rect.origin.x;
@@ -254,7 +254,7 @@ impl TextInputDocument for NotebookApp {
     ) -> Option<InputOffset> {
         let input = self.input_text();
         self.with_caret_blocks(|blocks| {
-            unit_boundaries::unit_boundary(&input, blocks, offset, unit, direction)
+            unit_boundaries::unit_boundary(&input, blocks, offset, (unit, direction))
         })
         .flatten()
     }

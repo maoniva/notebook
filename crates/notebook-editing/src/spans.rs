@@ -93,10 +93,12 @@ fn canonical(mut stretches: Vec<Stretch>, text: &str) -> Vec<Span> {
     stretches.sort_by_key(|stretch| stretch.start);
     let mut joined: Vec<Stretch> = Vec::with_capacity(stretches.len());
     for stretch in stretches {
+        let joins_last = joined.last().is_some_and(|last| {
+            let touching = last.end == stretch.start;
+            touching && last.formats == stretch.formats
+        });
         match joined.last_mut() {
-            Some(last) if last.end == stretch.start && last.formats == stretch.formats => {
-                last.end = stretch.end;
-            }
+            Some(last) if joins_last => last.end = stretch.end,
             _ => joined.push(stretch),
         }
     }

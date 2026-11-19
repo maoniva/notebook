@@ -6,7 +6,10 @@ use notebook_model::{
 };
 
 fn id(number: u8) -> BlockId {
-    BlockId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [number; 10]))
+    BlockId::new(Id::new(
+        Time::from_unix_millis(1_700_000_000_000),
+        [number; 10],
+    ))
 }
 
 fn position(block: u8, text: &str, byte: usize) -> TextPosition {
@@ -67,7 +70,12 @@ fn typing_takes_the_formats_before_the_caret_without_highlight() {
             (3, 5, Formats::HIGHLIGHT.with(Formats::ITALIC)),
         ],
     );
-    let at = |byte| typing_formats(&block, TextOffset::new("ab cd ef", byte).expect("a boundary"));
+    let at = |byte| {
+        typing_formats(
+            &block,
+            TextOffset::new("ab cd ef", byte).expect("a boundary"),
+        )
+    };
 
     assert_eq!(at(0), Formats::BOLD);
     assert_eq!(at(2), Formats::BOLD);
@@ -82,7 +90,10 @@ fn the_input_text_joins_blocks_with_a_line_break_and_maps_offsets_both_ways() {
 
     assert_eq!(input.text(), "ab\n\ncafé");
     assert_eq!(input.end(), InputOffset(9));
-    assert_eq!(input.input_offset(position(3, "café", 5)), Some(InputOffset(9)));
+    assert_eq!(
+        input.input_offset(position(3, "café", 5)),
+        Some(InputOffset(9))
+    );
     assert_eq!(input.input_offset(position(9, "", 0)), None);
     assert_eq!(
         [0, 2, 3, 4, 7, 8, 40].map(|byte| input.text_position(InputOffset(byte))),

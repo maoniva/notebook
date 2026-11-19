@@ -188,7 +188,10 @@ fn no_key_is_typed_before_text_input_starts_or_after_it_stops() {
     stopped.press_key(named(NamedKey::Escape, "\u{1b}"), AT_START);
     stopped.press_key(key("c"), AT_START);
 
-    assert_eq!((unstarted.app().text.as_str(), stopped.app().text.as_str()), ("ab", "ab"));
+    assert_eq!(
+        (unstarted.app().text.as_str(), stopped.app().text.as_str()),
+        ("ab", "ab")
+    );
 }
 
 #[test]

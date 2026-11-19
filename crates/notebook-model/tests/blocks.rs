@@ -82,7 +82,10 @@ fn a_block_text_cannot_hold_a_line_break() {
             "{text:?}"
         );
     }
-    assert!(Block::new(parts("one\ttwo", vec![])).is_ok());
+    assert_eq!(
+        Block::new(parts("one\ttwo", vec![])).map(|block| block.text().to_owned()),
+        Ok("one\ttwo".to_owned())
+    );
 }
 
 #[test]

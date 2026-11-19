@@ -81,12 +81,15 @@ impl LibraryNames {
     }
 
     pub fn name_of(&self, block: BlockId) -> Option<BlockName> {
-        self.notes.iter().enumerate().find_map(|(note, (_, blocks))| {
-            let index = blocks.iter().position(|named| *named == block)?;
-            Some(BlockName {
-                note: note + 1,
-                block: index + 1,
+        self.notes
+            .iter()
+            .enumerate()
+            .find_map(|(note, (_, blocks))| {
+                let index = blocks.iter().position(|named| *named == block)?;
+                Some(BlockName {
+                    note: note + 1,
+                    block: index + 1,
+                })
             })
-        })
     }
 }

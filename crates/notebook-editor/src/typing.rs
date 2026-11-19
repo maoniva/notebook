@@ -85,15 +85,22 @@ pub fn deletion(
     let paragraph = here.paragraph;
     let towards_start = match movement {
         CaretMovement::Left => paragraph.character_before(offset),
-        CaretMovement::WordLeft => (offset > 0).then(|| paragraph.word_start_before(offset).unwrap_or(0)),
+        CaretMovement::WordLeft => {
+            (offset > 0).then(|| paragraph.word_start_before(offset).unwrap_or(0))
+        }
         CaretMovement::Right | CaretMovement::WordRight => None,
-        CaretMovement::Up | CaretMovement::Down | CaretMovement::LineStart | CaretMovement::LineEnd => {
+        CaretMovement::Up
+        | CaretMovement::Down
+        | CaretMovement::LineStart
+        | CaretMovement::LineEnd => {
             return None;
         }
     };
     let towards_end = match movement {
         CaretMovement::Right => paragraph.character_after(offset),
-        CaretMovement::WordRight => (offset < end).then(|| paragraph.word_end_after(offset).unwrap_or(end)),
+        CaretMovement::WordRight => {
+            (offset < end).then(|| paragraph.word_end_after(offset).unwrap_or(end))
+        }
         _ => None,
     };
     let backwards = matches!(movement, CaretMovement::Left | CaretMovement::WordLeft);
@@ -116,7 +123,9 @@ pub fn deletion(
 }
 
 fn deleted_text(caret_block: CaretBlock<'_>, start: usize, end: usize) -> Edit {
-    let offset = |byte| TextOffset::new(caret_block.text, byte).expect("a caret stop is a character boundary");
+    let offset = |byte| {
+        TextOffset::new(caret_block.text, byte).expect("a caret stop is a character boundary")
+    };
     Edit::ReplaceText {
         block: caret_block.block,
         start: offset(start),
@@ -127,7 +136,11 @@ fn deleted_text(caret_block: CaretBlock<'_>, start: usize, end: usize) -> Edit {
 }
 
 fn ordered(one: TextOffset, other: TextOffset) -> (TextOffset, TextOffset) {
-    if one <= other { (one, other) } else { (other, one) }
+    if one <= other {
+        (one, other)
+    } else {
+        (other, one)
+    }
 }
 
 const fn is_list_item(kind: Kind) -> bool {

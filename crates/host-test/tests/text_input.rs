@@ -1,8 +1,8 @@
 use geometry::Size;
 use host_contract::{
-    Capitalize, Composition, EventOutcome, InputChanges, HostEventKind, HostRequest, InputContentType,
-    InputOffset, InputSelection, Key, KeyEvent, KeyState, Modifiers, ReturnKey, TextDirection,
-    TextInputRequest, TextUnit,
+    Capitalize, Composition, EventOutcome, HostEventKind, HostRequest, InputChanges,
+    InputContentType, InputOffset, InputSelection, Key, KeyEvent, KeyState, Modifiers, ReturnKey,
+    TextDirection, TextInputRequest, TextUnit,
 };
 use host_test::{TestHost, linux_desktop_state};
 
@@ -58,7 +58,9 @@ fn a_pressed_key_the_app_ignores_is_typed_over_the_selection() {
 }
 
 #[test]
-#[should_panic(expected = "reported a change made through the text input document back with Changed")]
+#[should_panic(
+    expected = "reported a change made through the text input document back with Changed"
+)]
 fn an_app_that_reports_a_change_made_through_the_document_back_fails() {
     let app = editing_app("café", caret(0)).reporting_document_changes();
     let mut host = TestHost::new(app, linux_desktop_state(WINDOW));

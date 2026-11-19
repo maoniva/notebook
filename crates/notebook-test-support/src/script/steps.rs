@@ -419,7 +419,10 @@ fn quoted(values: &mut Values) -> Result<String, String> {
     if text.quoted {
         Ok(text.text.clone())
     } else {
-        Err(format!("expected text in quotes, but found \"{}\"", text.text))
+        Err(format!(
+            "expected text in quotes, but found \"{}\"",
+            text.text
+        ))
     }
 }
 
@@ -430,7 +433,10 @@ fn read_expect_note(values: &mut Values) -> Result<Step, String> {
         let mut blocks = Vec::new();
         for line_words in values.rest().split(|word| !word.quoted && word.text == ",") {
             let block = read_block_line(line_words).unwrap_or_else(|| {
-                Err("expected a block line: a kind, an indent if any, and text in quotes".to_owned())
+                Err(
+                    "expected a block line: a kind, an indent if any, and text in quotes"
+                        .to_owned(),
+                )
             })?;
             blocks.push(block);
         }

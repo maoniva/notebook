@@ -5,8 +5,7 @@ pub fn unit_boundary(
     input: &InputText,
     blocks: &[CaretBlock<'_>],
     offset: InputOffset,
-    unit: TextUnit,
-    direction: TextDirection,
+    (unit, direction): (TextUnit, TextDirection),
 ) -> Option<InputOffset> {
     let forward = direction == TextDirection::Forward;
     if unit == TextUnit::Document {
@@ -26,13 +25,19 @@ pub fn unit_boundary(
     let within = match (unit, forward) {
         (TextUnit::Character, true) => paragraph.character_after(in_block),
         (TextUnit::Character, false) => paragraph.character_before(in_block),
-        (TextUnit::Word, true) => (in_block < end).then(|| paragraph.word_end_after(in_block).unwrap_or(end)),
+        (TextUnit::Word, true) => {
+            (in_block < end).then(|| paragraph.word_end_after(in_block).unwrap_or(end))
+        }
         (TextUnit::Word, false) => {
             (in_block > 0).then(|| paragraph.word_start_before(in_block).unwrap_or(0))
         }
         (TextUnit::Line, true) => Some(paragraph.line_end(in_block))
             .filter(|line_end| *line_end > in_block)
-            .or_else(|| paragraph.character_after(in_block).map(|next| paragraph.line_end(next))),
+            .or_else(|| {
+                paragraph
+                    .character_after(in_block)
+                    .map(|next| paragraph.line_end(next))
+            }),
         (TextUnit::Line, false) => Some(paragraph.line_start(in_block))
             .filter(|line_start| *line_start < in_block)
             .or_else(|| {

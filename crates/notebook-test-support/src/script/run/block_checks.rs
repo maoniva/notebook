@@ -27,7 +27,11 @@ impl ScriptRun {
         outcome
     }
 
-    pub(super) fn check_note_blocks(&self, note: usize, expected: &[BlockLine]) -> Result<(), String> {
+    pub(super) fn check_note_blocks(
+        &self,
+        note: usize,
+        expected: &[BlockLine],
+    ) -> Result<(), String> {
         let blocks = self.note_blocks(note)?;
         let held: Vec<BlockLine> = blocks
             .iter()
@@ -54,7 +58,11 @@ impl ScriptRun {
         ))
     }
 
-    pub(super) fn check_note_block_ids(&self, note: usize, expected: &[String]) -> Result<(), String> {
+    pub(super) fn check_note_block_ids(
+        &self,
+        note: usize,
+        expected: &[String],
+    ) -> Result<(), String> {
         let ids: Vec<String> = self
             .note_blocks(note)?
             .iter()

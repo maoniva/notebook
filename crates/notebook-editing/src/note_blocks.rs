@@ -33,11 +33,11 @@ impl<'a> NoteBlocks<'a> {
         })
     }
 
-    pub fn block(&self) -> &'a Block {
+    pub const fn block(&self) -> &'a Block {
         &self.blocks[self.index].block
     }
 
-    pub fn previous(&self) -> Result<Option<&'a Block>, Refusal> {
+    pub const fn previous(&self) -> Result<Option<&'a Block>, Refusal> {
         match self.index.checked_sub(1) {
             Some(before) => Ok(Some(&self.blocks[before].block)),
             None if self.starts_note => Ok(None),
@@ -72,7 +72,10 @@ impl<'a> NoteBlocks<'a> {
             return Err(Refusal::NeighbourNotLoaded);
         }
         let is_in = |blocks: &[NoteBlock], id: BlockId| {
-            blocks.iter().find(|note_block| note_block.block.id() == id).cloned()
+            blocks
+                .iter()
+                .find(|note_block| note_block.block.id() == id)
+                .cloned()
         };
         let put: Vec<NoteBlock> = edited
             .iter()

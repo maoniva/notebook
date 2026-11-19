@@ -310,8 +310,7 @@ impl<A: App> TestHost<A> {
                 !self.changing_document,
                 "the app reported a change made through the text input document back with Changed({changes:?})"
             ),
-            HostRequest::PointerShape(_)
-            | HostRequest::SetScroller { .. } => {}
+            HostRequest::PointerShape(_) | HostRequest::SetScroller { .. } => {}
         }
     }
 }

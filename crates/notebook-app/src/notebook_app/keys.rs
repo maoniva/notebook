@@ -88,7 +88,10 @@ impl NotebookApp {
         self.bring_view_up_to_date();
     }
 
-    pub(super) fn with_caret_blocks<T>(&self, use_blocks: impl FnOnce(&[CaretBlock<'_>]) -> T) -> Option<T> {
+    pub(super) fn with_caret_blocks<T>(
+        &self,
+        use_blocks: impl FnOnce(&[CaretBlock<'_>]) -> T,
+    ) -> Option<T> {
         let text_left = f32::from(picture(self.host_state?).text_left);
         let blocks: Vec<CaretBlock<'_>> = self
             .library

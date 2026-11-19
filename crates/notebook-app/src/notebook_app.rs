@@ -83,7 +83,12 @@ impl NotebookApp {
     ///
     /// It asks storage to open the file at once, without waiting, so the file opens while the host opens its window.
     #[must_use]
-    pub fn new(storage: Storage, library_path: PathBuf, launch_time: Time, random_seed: u64) -> Self {
+    pub fn new(
+        storage: Storage,
+        library_path: PathBuf,
+        launch_time: Time,
+        random_seed: u64,
+    ) -> Self {
         let fonts = Fonts::bundled();
         let layout_fingerprint = fonts.layout_fingerprint();
         Self {

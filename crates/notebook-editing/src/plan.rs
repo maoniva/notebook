@@ -27,11 +27,14 @@ pub fn plan_edit(
             text,
             formats,
         } => {
-            let range = TextRange {
+            let replacing = Replacing {
+                block: *block,
                 start: start.get(),
                 end: end.get(),
+                text,
+                formats: *formats,
             };
-            plan_replace_text(run, *block, range, (text, *formats), selection)
+            plan_replace_text(run, &replacing, selection)
         }
         Edit::SplitBlock { at, new_block } => plan_split(run, *at, *new_block, selection),
         Edit::JoinBlock { block } => plan_join(run, *block, selection),
@@ -43,19 +46,26 @@ pub fn plan_edit(
     }
 }
 
-#[derive(Clone, Copy)]
-struct TextRange {
+struct Replacing<'a> {
+    block: BlockId,
     start: usize,
     end: usize,
+    text: &'a str,
+    formats: Formats,
 }
 
 fn plan_replace_text(
     run: LoadedRun<'_>,
-    block: BlockId,
-    range: TextRange,
-    (inserted, formats): (&str, Formats),
+    replacing: &Replacing<'_>,
     selection: Selection,
 ) -> Result<PlannedEdit, Refusal> {
+    let Replacing {
+        block,
+        text: inserted,
+        formats,
+        ..
+    } = *replacing;
+    let range = replacing;
     let note = NoteBlocks::around(run, block)?;
     let old = note.block();
     let text = old.text();
@@ -79,7 +89,7 @@ fn plan_replace_text(
     );
     let caret = caret_in(block, &new_text, range.start + inserted.len());
     let changed = rebuilt(old, |parts| {
-        parts.text = new_text.clone();
+        parts.text.clone_from(&new_text);
         parts.spans = spans;
     });
     note.finish(replaced(&note, changed), selection, caret)
@@ -115,16 +125,19 @@ fn plan_split(
     if split_at == 0 && !text.is_empty() {
         let order_key = OrderKey::between(note.key_before()?, Some(old.order_key()));
         let empty = built(new_parts(order_key, "", Vec::new()));
-        edited.insert(note.index, NoteBlock {
-            note: note.blocks[note.index].note,
-            block: empty,
-        });
+        edited.insert(
+            note.index,
+            NoteBlock {
+                note: note.blocks[note.index].note,
+                block: empty,
+            },
+        );
         return note.finish(edited, selection, Selection::caret(at));
     }
     let order_key = OrderKey::between(Some(old.order_key()), note.key_after()?);
     let (head_text, tail_text) = text.split_at(split_at);
     let head = rebuilt(old, |parts| {
-        parts.text = head_text.to_owned();
+        head_text.clone_into(&mut parts.text);
         parts.spans = spans_before(old.spans(), split_at, head_text);
     });
     let tail = built(new_parts(
@@ -133,10 +146,13 @@ fn plan_split(
         spans_after(old.spans(), split_at, tail_text),
     ));
     edited[note.index].block = head;
-    edited.insert(note.index + 1, NoteBlock {
-        note: note.blocks[note.index].note,
-        block: tail,
-    });
+    edited.insert(
+        note.index + 1,
+        NoteBlock {
+            note: note.blocks[note.index].note,
+            block: tail,
+        },
+    );
     note.finish(edited, selection, caret_in(new_block, "", 0))
 }
 
@@ -157,7 +173,7 @@ fn plan_join(
     let spans = spans_joined(before.spans(), before.text().len(), joined.spans(), &text);
     let caret = caret_in(before.id(), &text, before.text().len());
     edited[note.index - 1].block = rebuilt(before, |parts| {
-        parts.text = text.clone();
+        parts.text.clone_from(&text);
         parts.spans = spans;
     });
     edited.remove(note.index);
