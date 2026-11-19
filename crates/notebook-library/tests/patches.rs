@@ -1,4 +1,4 @@
-use notebook_editing::{Edit, LoadedRun, plan_edit};
+use notebook_editing::{Edit, IndentStep, LoadedRun, plan_edit};
 use notebook_library::apply_patch;
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
@@ -40,7 +40,7 @@ pub struct GeneratedBlock {
 pub fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
     (
         0..KINDS.len(),
-        0..4_u8,
+        0..=Indent::DEEPEST,
         prop::collection::vec((0..CHARACTERS.len(), 0..FORMATS.len()), 0..6),
     )
         .prop_map(|(kind, depth, characters)| GeneratedBlock {
@@ -118,7 +118,7 @@ pub struct GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        (0..6_usize, 0..20_usize, 0..20_usize, 0..30_usize),
+        (0..7_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -158,6 +158,9 @@ pub fn edit_on(
     }
     if generated.which == 5 {
         return formatted_across(blocks, generated);
+    }
+    if generated.which == 6 {
+        return indented(blocks, generated);
     }
     let block = &blocks[generated.block % blocks.len()].block;
     let text = block.text();
@@ -203,6 +206,20 @@ const fn last_block(blocks: &[NoteBlock], generated: &GeneratedEdit) -> BlockId 
     blocks[first + generated.end_block % (blocks.len() - first)]
         .block
         .id()
+}
+
+fn indented(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+    let (_, selection) = replaced_across(blocks, generated);
+    let edit = Edit::ChangeIndent {
+        first: selection.head.block,
+        last: selection.anchor.block,
+        step: if generated.length.is_multiple_of(2) {
+            IndentStep::Deeper
+        } else {
+            IndentStep::Shallower
+        },
+    };
+    (edit, selection)
 }
 
 fn typed_text(generated: &GeneratedEdit) -> String {

@@ -1,0 +1,36 @@
+# Outdenting a list item takes its child blocks with it, whatever their kind. A list item already at 0 stays, with
+# its child blocks, while the other blocks the selection touches move.
+
+note
+  bullet "Fruit"
+  bullet indent 1 "Apples"
+  checkbox unchecked indent 2 "Wash"
+  body indent 3 "With water"
+  bullet indent 1 "Pears"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move up
+press keys for move up
+press keys for move up
+press keys for move to line end
+expect caret at note 1 block 2 offset 6
+press keys for outdent
+expect handled
+expect note 1 blocks bullet "Fruit", bullet "Apples", checkbox unchecked indent 1 "Wash", body indent 2 "With water", bullet indent 1 "Pears"
+
+press keys for undo
+expect note 1 blocks bullet "Fruit", bullet indent 1 "Apples", checkbox unchecked indent 2 "Wash", body indent 3 "With water", bullet indent 1 "Pears"
+press keys for redo
+expect note 1 blocks bullet "Fruit", bullet "Apples", checkbox unchecked indent 1 "Wash", body indent 2 "With water", bullet indent 1 "Pears"
+
+# Pears now sits under Apples, so Apples at 0 keeps every block after it; the selection's other blocks move.
+press keys for select all
+press keys for outdent
+expect note 1 blocks bullet "Fruit", bullet "Apples", checkbox unchecked "Wash", body indent 1 "With water", bullet "Pears"
+press keys for outdent
+expect note 1 blocks bullet "Fruit", bullet "Apples", checkbox unchecked "Wash", body "With water", bullet "Pears"
+refresh
+expect frame
