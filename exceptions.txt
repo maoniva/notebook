@@ -1,3 +1,5 @@
 # Every exception to a check, one per line: check | place | reason
 # The check and the place are the first two fields of the failure that `cargo xtask check` prints.
 # An exception with no reason, or one that matches nothing, fails the check.
+platforms | notebook-store-sqlite for aarch64-apple-darwin | rusqlite's bundled SQLite compiles C, and cc-rs cannot compile for Apple on Linux (docs/research/apple-check-from-linux.md)
+platforms | notebook-store-sqlite for aarch64-apple-ios | rusqlite's bundled SQLite compiles C, and cc-rs cannot compile for Apple on Linux (docs/research/apple-check-from-linux.md)

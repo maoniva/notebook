@@ -76,6 +76,9 @@ fn run_check(check: &Check, workspace: &Workspace, exceptions: &mut [Exception])
         1 => println!("{}: 1 failure", check.name),
         _ => println!("{}: {failures} failures", check.name),
     }
+    if let Some(limits) = check.limits {
+        println!("  not checked: {limits}");
+    }
     failures > 0
 }
 
