@@ -1,8 +1,10 @@
 use geometry::{pixels_from_f64, whole_pixels_at_most};
-use host_contract::{HostRequest, ScrollReason, Scrolling};
+use host_contract::{HostRequest, HostState, ScrollReason, Scrolling};
+use notebook_drawing::ViewportPicture;
 use notebook_view::NotebookView;
 
 use super::NotebookApp;
+use crate::environment::picture;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct KnownScroller {
@@ -20,6 +22,21 @@ impl KnownScroller {
         }
     }
 
+    fn bounce(self, view: &NotebookView) -> i32 {
+        let offset = i64::from(whole_pixels_at_most(pixels_from_f64(self.offset)));
+        let last_offset = i64::try_from(
+            view.notebook_height()
+                .saturating_sub(u64::from(view.viewport_height())),
+        )
+        .unwrap_or(i64::MAX);
+        let past_an_end = if offset < 0 {
+            offset
+        } else {
+            offset.saturating_sub(last_offset).max(0)
+        };
+        i32::try_from(past_an_end).unwrap_or(0)
+    }
+
     fn moved_with(self, view: &NotebookView) -> Self {
         let viewport_offset_change =
             whole_pixels_as_f64(view.viewport_offset()) - whole_pixels_as_f64(self.viewport_offset);
@@ -31,6 +48,18 @@ impl NotebookApp {
     pub(super) fn owns_scroller(&self) -> bool {
         self.host_state
             .is_some_and(|state| state.abilities.scrolling == Scrolling::HostScroller)
+    }
+
+    pub(super) fn bounced_picture(&self, state: HostState) -> ViewportPicture {
+        let bounce = self
+            .view
+            .as_ref()
+            .zip(self.scroller.filter(|_| self.owns_scroller()))
+            .map_or(0, |(view, scroller)| scroller.bounce(view));
+        ViewportPicture {
+            bounce,
+            ..picture(state)
+        }
     }
 
     pub(super) fn tell_scroller(&mut self) {
@@ -64,16 +93,20 @@ impl NotebookApp {
             return;
         };
         let scrolled_before = view.scrolled_distance();
+        let bounce_before = self.scroller.map(|scroller| scroller.bounce(view));
         let paper_before = view.paper_above_first_note();
         let offset_in_whole_pixels =
             u64::try_from(whole_pixels_at_most(pixels_from_f64(offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
         let paper_put_right = paper_before.saturating_sub(view.paper_above_first_note());
-        self.scroller = Some(KnownScroller {
+        let scroller = KnownScroller {
             viewport_offset: view.viewport_offset() + paper_put_right,
             ..KnownScroller::of_view(view, offset)
-        });
-        if view.scrolled_distance() != scrolled_before {
+        };
+        self.scroller = Some(scroller);
+        if view.scrolled_distance() != scrolled_before
+            || bounce_before != Some(scroller.bounce(view))
+        {
             self.requests.push(HostRequest::Frame);
         }
     }

@@ -17,7 +17,7 @@ use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlo
 use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::block_layouts::lay_out_loaded_blocks;
-use crate::environment::{body_line_height, picture, text_layout_environment};
+use crate::environment::{body_line_height, text_layout_environment};
 use crate::settings::{
     NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
 };
@@ -59,6 +59,7 @@ pub struct NotebookApp {
     selection: Option<Selection>,
     caret_goal: Option<f32>,
     scroller_move_reason: Option<ScrollReason>,
+    drawn_bounce: i32,
     caret_blink: CaretBlink,
     drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
@@ -90,6 +91,7 @@ impl NotebookApp {
             selection: None,
             caret_goal: None,
             scroller_move_reason: None,
+            drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),
             drawn_caret: None,
             pointer_shape: None,
@@ -137,6 +139,15 @@ impl NotebookApp {
     #[must_use]
     pub const fn drawn_scrolled_distance(&self) -> i64 {
         self.drawn_scrolled_distance
+    }
+
+    /// How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in
+    /// whole pixels: below the end when positive, above the start when negative, and 0 otherwise.
+    ///
+    /// The viewport offset stops at either end, so this is how a script sees the notes drawn moving with a bounce.
+    #[must_use]
+    pub const fn drawn_bounce(&self) -> i32 {
+        self.drawn_bounce
     }
 
     /// The numbers the last frame drew before its numbered items, top to bottom.
@@ -409,7 +420,8 @@ impl App for NotebookApp {
         let state = self
             .host_state
             .expect("a host draws a frame only after it has started the app");
-        let picture = picture(state);
+        let picture = self.bounced_picture(state);
+        self.drawn_bounce = picture.bounce;
         let (mut display_list, drawn_blocks) = self.view.as_ref().map_or_else(
             || (draw_paper(picture), Vec::new()),
             |view| {

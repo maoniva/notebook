@@ -31,16 +31,25 @@ impl ScriptRun {
 
     pub(super) fn check_scroller_at(&self, offset: f64, extent: f64) -> Result<(), String> {
         let expected = format!("the scroller at {offset} of {extent}");
-        let place = self
-            .host
-            .scroller()
-            .ok_or_else(|| format!("expected {expected}, but the host owns no scroller it can tell of"))?;
+        let place = self.host.scroller().ok_or_else(|| {
+            format!("expected {expected}, but the host owns no scroller it can tell of")
+        })?;
         if place == (ScrollerPlace { offset, extent }) {
             return Ok(());
         }
         Err(format!(
             "expected {expected}, but it is at {} of {}",
             place.offset, place.extent
+        ))
+    }
+
+    pub(super) fn check_bounce(&self, expected: i32) -> Result<(), String> {
+        let drawn = self.host.app().drawn_bounce();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the last frame drawn {expected} pixels past an end, but it was drawn {drawn}"
         ))
     }
 

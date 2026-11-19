@@ -331,7 +331,8 @@ impl<A: App> TestHost<A> {
                     extent: *extent,
                 };
             }
-            HostRequest::TextInput(TextInputRequest::Changed(_)) | HostRequest::PointerShape(_) => {}
+            HostRequest::TextInput(TextInputRequest::Changed(_)) | HostRequest::PointerShape(_) => {
+            }
         }
     }
 }

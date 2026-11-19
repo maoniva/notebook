@@ -47,6 +47,7 @@ pub enum Step {
         offset: f64,
         extent: f64,
     },
+    ExpectBounce(i32),
     ExpectNoDrift,
     ExpectCaret(PositionName),
     ExpectSelection {
@@ -181,6 +182,11 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect scroller moves", read_scroller_moves),
     ("expect scroller at", read_scroller_at),
+    ("expect bounce", |values| {
+        Ok(Step::ExpectBounce(
+            values.number("a whole number of pixels")?,
+        ))
+    }),
     ("expect no drift", |_| Ok(Step::ExpectNoDrift)),
     ("expect caret at", |values| {
         Ok(Step::ExpectCaret(position_name(values)?))

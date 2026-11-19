@@ -258,6 +258,7 @@ impl ScriptRun {
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
             Step::ExpectScrollerAt { offset, extent } => self.check_scroller_at(*offset, *extent),
+            Step::ExpectBounce(expected) => self.check_bounce(*expected),
             Step::ExpectNoDrift => self.drawn_frames.check_no_drift(),
             Step::RepeatUntilNoFrame(_) => unreachable!("a repeat takes the steps it holds"),
             Step::ExpectCaret(position) => self.check_caret(*position),
@@ -386,7 +387,6 @@ impl ScriptRun {
             .ok_or_else(|| format!("expected a frame like {name}, but no frame has been drawn"))?;
         compare_with_stored_image(image, &self.stored_images, name)
     }
-
 }
 
 impl ScriptRun {
