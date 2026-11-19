@@ -16,6 +16,22 @@ impl Placed {
     pub fn block(&self, block: BlockId) -> Option<&PlacedBlock> {
         self.blocks.iter().find(|placed| placed.block == block)
     }
+
+    pub fn below_paper(&self, paper: u64) -> Self {
+        Self {
+            notebook_height: self.notebook_height + paper,
+            separator_tops: self.separator_tops.iter().map(|top| top + paper).collect(),
+            blocks: self
+                .blocks
+                .iter()
+                .map(|placed| PlacedBlock {
+                    block_top: placed.block_top + paper,
+                    ..*placed
+                })
+                .collect(),
+            exact_heights: self.exact_heights.clone(),
+        }
+    }
 }
 
 struct NoteGroup<'run> {

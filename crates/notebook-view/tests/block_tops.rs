@@ -113,3 +113,44 @@ fn blocks_laid_out_at_the_end_of_a_note_sit_below_the_rest_of_its_estimate() {
     assert_eq!(tops(view.laid_out_blocks()), [388, 414]);
     assert_eq!(view.notebook_height(), 480);
 }
+
+#[test]
+fn a_short_note_that_grows_takes_the_room_from_its_own_margins_so_the_notes_after_it_stay() {
+    let mut view = NotebookView::new(
+        vec![entry(note(1), 1, 26), entry(note(2), 1, 26)],
+        NOTE_VIEW_MARGINS,
+        300,
+    );
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 26),
+            laid_out(note(2), block(2), 26),
+        ],
+        reaches_start: true,
+        reaches_end: true,
+    });
+    view.scroll_to_end();
+    assert_eq!(tops(view.laid_out_blocks()), [117, 418]);
+
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 100),
+            laid_out(note(2), block(2), 26),
+        ],
+        reaches_start: true,
+        reaches_end: true,
+    });
+
+    assert_eq!(tops(view.laid_out_blocks()), [88, 418]);
+    assert_eq!(view.note_separators(), [300]);
+    assert_eq!(view.viewport_offset(), 301);
+}
+
+#[test]
+fn a_notebook_view_of_no_notes_has_no_height_and_no_viewport_anchor() {
+    let view = NotebookView::new(Vec::new(), NOTE_VIEW_MARGINS, 300);
+
+    assert_eq!(view.notebook_height(), 0);
+    assert_eq!(view.note_separators(), [] as [u64; 0]);
+    assert_eq!(view.viewport_anchor(), None);
+}
