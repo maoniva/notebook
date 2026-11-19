@@ -133,7 +133,9 @@ impl NotebookApp {
                 *height_changes.entry(note_block.note).or_default() -= i64::from(layout.height());
             }
         }
-        self.library.apply(patch);
+        self.library
+            .apply(patch, self.wall_time(self.last_event_time));
+        self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
             lay_out_loaded_blocks(
                 &mut self.fonts,

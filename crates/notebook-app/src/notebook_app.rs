@@ -25,6 +25,7 @@ mod editing;
 mod far_places;
 mod keys;
 mod pointer;
+mod saving;
 mod scroller;
 mod selecting;
 mod text_input;
@@ -56,6 +57,11 @@ use text_input::InputStretch;
 /// Once the caret is placed it starts text input, and is its own text input document: the platform's typing replaces
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
 /// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again.
+///
+/// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
+/// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
+/// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
+/// waits for its answer; one storage refuses is tried again 5 s later.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -381,8 +387,9 @@ impl App for NotebookApp {
             HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 self.requests.push(HostRequest::Frame);
             }
+            HostEventKind::Lifecycle(Lifecycle::Background) => self.save(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
-                self.requests.push(HostRequest::Close);
+                self.save_and_close(event.time);
             }
             _ => return EventOutcome::Ignored,
         }

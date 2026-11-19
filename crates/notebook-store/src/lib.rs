@@ -23,8 +23,9 @@ pub use error::StoreError;
 pub use library_file::LIBRARY_FILE_VERSION;
 pub use requests::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, NotePart, NoteRequest, NoteSummary, NoteToPut,
-    NotebookToPut, Save, StorageAnswer, StorageRequest, ViewportAnchorToSave,
+    LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, NotePart, NoteRequest,
+    NoteSummary, NoteToPut, NotebookToPut, Save, StorageAnswer, StorageRequest,
+    ViewportAnchorToSave,
 };
 pub use storage::{
     RequestNumber, Storage, StorageEnded, StorageReply, StorageServer, storage_link,

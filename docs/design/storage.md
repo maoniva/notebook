@@ -570,6 +570,12 @@ reply has arrived, so the app chooses one place to wait, and building the walkin
   is loaded the same on every run of a test.
 - A scroll, or a new size of the app area, that comes before the launch read is taken in waits for it, since the
   viewport offset needs the notebook.
+- **It waits for every save it sends**, where it sends it: on the wake 800 ms after the last edit, at `Background`,
+  and at `CloseRequested`, before it sends `Close`. A save of a few blocks is a fraction of a millisecond of work
+  (the budget is 5 ms), none of the three places draws a frame, and waiting there means the app always knows whether
+  the save was written before it decides anything else, such as closing. The one save it does not wait for is the
+  one sent before a read that starts at a note (going to a notebook end, Select All), so the read finds the unsaved
+  blocks as they are; its answer is taken in with the read's.
 
 A way for a reply to wake the app, so that a frame never waits on a read, is a row in `docs/not-yet.md`.
 

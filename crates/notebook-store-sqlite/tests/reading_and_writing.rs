@@ -1,8 +1,8 @@
 use notebook_model::{Block, BlockId, Kind, OrderKey, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save, StorageAnswer, StorageRequest, StoreError,
-    ViewportAnchorToSave,
+    LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save, StorageAnswer,
+    StorageRequest, StoreError, ViewportAnchorToSave,
 };
 
 use crate::support::{

@@ -4,6 +4,7 @@ use host_contract::{HostRequest, HostTime};
 pub struct Wakes {
     pub caret_blink: Option<HostTime>,
     pub momentum: Option<HostTime>,
+    pub save: Option<HostTime>,
     asked: Option<HostTime>,
 }
 
@@ -20,8 +21,16 @@ impl Wakes {
         due
     }
 
+    pub fn save_is_due(&mut self, now: HostTime) -> bool {
+        let due = self.save.is_some_and(|time| time <= now);
+        if due {
+            self.save = None;
+        }
+        due
+    }
+
     pub fn ask_for_the_earliest(&mut self, requests: &mut Vec<HostRequest>) {
-        let earliest = [self.caret_blink, self.momentum]
+        let earliest = [self.caret_blink, self.momentum, self.save]
             .into_iter()
             .flatten()
             .min();
