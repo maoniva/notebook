@@ -1,6 +1,6 @@
 [package]
 name = "drawing-cpu"
-description = "Turns a display list into pixels on the processor."
+description = "Turns a display list into pixels on the processor, behind the seam every renderer stands behind."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

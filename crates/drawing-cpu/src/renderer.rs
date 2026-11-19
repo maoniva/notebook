@@ -1,8 +1,8 @@
-use drawing::{Colour, DisplayItem, DisplayList, FontData, GlyphRun};
+use drawing::{Colour, DisplayItem, DisplayList, FontData, FrameRenderer, GlyphRun};
 use geometry::{Rect, Scale};
 use vello_cpu::kurbo::{self, Affine, Shape as _};
 use vello_cpu::peniko::{self, Blob};
-use vello_cpu::{Pixmap, RenderContext, RenderSettings, Resources};
+use vello_cpu::{RenderContext, RenderSettings, Resources};
 
 use crate::{Image, ImageSize};
 
@@ -48,7 +48,13 @@ impl Renderer {
         scale: Scale,
         size: ImageSize,
     ) -> Image {
-        let ImageSize { width, height } = size;
+        let mut image = Image::blank(size);
+        self.draw_onto(display_list, scale, &mut image);
+        image
+    }
+
+    fn draw_onto(&mut self, display_list: &DisplayList, scale: Scale, image: &mut Image) {
+        let (width, height) = (image.width(), image.height());
         let scaling = Affine::scale(f64::from(scale.0));
         let settings = RenderSettings {
             num_threads: self.worker_threads,
@@ -81,9 +87,8 @@ impl Renderer {
             }
         }
         context.flush();
-        let mut pixmap = Pixmap::new(width, height);
-        context.render(&mut pixmap, &mut self.resources);
-        Image::new(pixmap, skipped_glyph_count)
+        context.render(image.pixmap_mut(), &mut self.resources);
+        image.set_skipped_glyph_count(skipped_glyph_count);
     }
 
     fn fill_glyph_run(
@@ -126,6 +131,23 @@ impl Renderer {
         self.prepared_fonts
             .push((font.clone(), renderer_font.clone()));
         renderer_font
+    }
+}
+
+impl FrameRenderer for Renderer {
+    type Target = Image;
+    type NotDrawn = std::convert::Infallible;
+
+    /// Draws onto the image's own pixels, at its size, on the processor.
+    fn draw_frame(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        target: &mut Image,
+    ) -> Result<(), Self::NotDrawn> {
+        target.pixmap_mut().data_as_u8_slice_mut().fill(0);
+        self.draw_onto(display_list, scale, target);
+        Ok(())
     }
 }
 

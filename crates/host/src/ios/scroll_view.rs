@@ -1,7 +1,8 @@
 use std::cell::RefCell;
 use std::time::Instant;
 
-use drawing_cpu::Image;
+use drawing::FrameRenderer;
+use drawing_cpu::{Image, Renderer};
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion};
 use objc2::rc::Retained;
@@ -36,7 +37,10 @@ pub struct Running {
     host: Option<ScrollerHost<Box<dyn App>>>,
     timing: Timing,
     drawing_view: Retained<UIView>,
+    renderer: Renderer,
 }
+
+const RENDERER_WORKER_THREADS: u16 = 4;
 
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
@@ -97,6 +101,7 @@ impl HostScrollView {
             host: None,
             timing: launch.timing,
             drawing_view: drawing_view.clone(),
+            renderer: Renderer::new(RENDERER_WORKER_THREADS),
         };
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
@@ -177,7 +182,10 @@ impl HostScrollView {
             let frame_started = Instant::now();
             let frame = host.frame(now);
             let frame_drawn = Instant::now();
-            let image: Image = host.render(&frame);
+            let mut image = Image::blank(host.frame_size().into());
+            let Ok(()) = running
+                .renderer
+                .draw_frame(&frame.display_list, frame.scale, &mut image);
             let image_drawn = Instant::now();
             let presented = present(&running.drawing_view.layer(), &image, view.scale);
             if let Some(frame_log) = running.timing.frame_log.as_mut() {

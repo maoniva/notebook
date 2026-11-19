@@ -1,6 +1,6 @@
 [package]
 name = "drawing"
-description = "The display list, as plain data."
+description = "The display list, as plain data, and the seam every renderer stands behind to draw one."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

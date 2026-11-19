@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use drawing::FrameRenderer;
 use drawing_cpu::{Image, ImageSize, Renderer};
 use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
@@ -157,14 +158,14 @@ impl<A: App> WindowHost<A> {
     ///
     /// A frame drawn for an earlier size is drawn as it is, clipped or with nothing beyond it, and never stretched.
     pub fn render(&mut self, frame: &Frame) -> Image {
-        self.renderer.draw_at_scale(
-            &frame.display_list,
-            frame.scale,
-            ImageSize {
-                width: device_pixels(self.surface.width),
-                height: device_pixels(self.surface.height),
-            },
-        )
+        let mut image = Image::blank(ImageSize {
+            width: device_pixels(self.surface.width),
+            height: device_pixels(self.surface.height),
+        });
+        let Ok(()) = self
+            .renderer
+            .draw_frame(&frame.display_list, frame.scale, &mut image);
+        image
     }
 
     /// Whether the app asked to close the window after the person asked to close it.
