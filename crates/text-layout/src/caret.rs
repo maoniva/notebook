@@ -20,14 +20,31 @@ pub struct CaretStop {
     pub x: f32,
 }
 
-pub fn caret_stops_of_line(line: &parley::Line<'_, Highlighted>) -> Vec<CaretStop> {
-    let mut stops = Vec::new();
+/// Each shaped run of `line` once, with where it starts across the line.
+///
+/// Formats that change only how text is drawn split a shaped run into several glyph runs, and each glyph run hands
+/// back the whole shaped run, so a run is taken from the first of its glyph runs alone.
+pub fn shaped_runs_of_line<'a>(
+    line: &parley::Line<'a, Highlighted>,
+) -> Vec<(parley::Run<'a, Highlighted>, f32)> {
+    let mut runs: Vec<(parley::Run<'a, Highlighted>, f32)> = Vec::new();
     for item in line.items() {
         let parley::PositionedLayoutItem::GlyphRun(glyph_run) = item else {
             continue;
         };
-        let mut x = glyph_run.offset();
-        for cluster in glyph_run.run().visual_clusters() {
+        let run = glyph_run.run().clone();
+        if runs.iter().all(|(seen, _)| seen.index() != run.index()) {
+            runs.push((run, glyph_run.offset()));
+        }
+    }
+    runs
+}
+
+pub fn caret_stops_of_line(line: &parley::Line<'_, Highlighted>) -> Vec<CaretStop> {
+    let mut stops = Vec::new();
+    for (run, run_left) in shaped_runs_of_line(line) {
+        let mut x = run_left;
+        for cluster in run.visual_clusters() {
             let range = cluster.text_range();
             push_stop(&mut stops, range.start, x);
             x += cluster.advance();

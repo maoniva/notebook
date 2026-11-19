@@ -2,16 +2,13 @@ use std::ops::Range;
 
 use geometry::Point;
 
-use crate::caret::line_index_at;
+use crate::caret::{line_index_at, shaped_runs_of_line};
 use crate::paragraph::{Highlighted, ParagraphLayout};
 
 pub fn word_boundaries_of_line(line: &parley::Line<'_, Highlighted>) -> Vec<usize> {
     let mut boundaries = Vec::new();
-    for item in line.items() {
-        let parley::PositionedLayoutItem::GlyphRun(glyph_run) = item else {
-            continue;
-        };
-        for cluster in glyph_run.run().visual_clusters() {
+    for (run, _) in shaped_runs_of_line(line) {
+        for cluster in run.visual_clusters() {
             if cluster.is_word_boundary() {
                 boundaries.push(cluster.text_range().start);
             }

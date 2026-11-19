@@ -127,17 +127,20 @@ impl OpenLibrary {
 
     /// Drops up to `count` loaded blocks from one end of the loaded blocks, and says how many it dropped.
     ///
-    /// It keeps every block between the selection anchor and the selection head of `selection` loaded: it stops
-    /// before the first block it meets that holds either end. Since the loaded blocks are next to each other, the
-    /// blocks between the two stay loaded too.
+    /// It keeps every block between the selection anchor and the selection head of `selection` loaded, unless the
+    /// selection is a caret: it stops before the first block it meets that holds either end. Since the loaded blocks
+    /// are next to each other, the blocks between the two stay loaded too, and so do those between the selection and
+    /// the other end. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
+    /// caret to wherever the viewport goes.
     pub fn unload(
         &mut self,
         direction: Direction,
         count: usize,
         selection: Option<Selection>,
     ) -> usize {
+        let kept = selection.filter(|selection| !selection.is_caret());
         let holds_an_end = |note_block: &NoteBlock| {
-            selection.is_some_and(|selection| {
+            kept.is_some_and(|selection| {
                 note_block.block.id() == selection.anchor.block
                     || note_block.block.id() == selection.head.block
             })
