@@ -2,6 +2,7 @@
 
 mod first_frame;
 mod loading;
+mod resizing;
 mod scrolling;
 mod stored_image;
 mod support;
