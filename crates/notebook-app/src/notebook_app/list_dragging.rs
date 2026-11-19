@@ -7,6 +7,7 @@ use notebook_drawing::Typography;
 use notebook_editing::StepJoining;
 use notebook_editor::{
     LIST_MARKER_REACH, ListDragFrame, ListDragRelease, ListDragScene, ListDragging,
+    list_marker_hit_area,
 };
 use notebook_model::{Block, BlockId, Kind};
 
@@ -31,7 +32,7 @@ impl NotebookApp {
         let primary = pointer.button == Some(PointerButton::Primary);
         match pointer.phase {
             PointerPhase::Down if primary => {
-                let item = self.list_marker_at(pointer.position)?;
+                let item = self.list_marker_at(pointer.position, pointer.kind)?;
                 self.end_composition_for_own_change();
                 self.list_drag
                     .dragging
@@ -44,7 +45,7 @@ impl NotebookApp {
             }
             PointerPhase::Enter | PointerPhase::Move
                 if self.pointer_selecting.is_none()
-                    && self.list_marker_at(pointer.position).is_some() =>
+                    && self.list_marker_at(pointer.position, pointer.kind).is_some() =>
             {
                 self.ask_for_pointer_shape(PointerShape::Grab);
                 Some(EventOutcome::Handled)
@@ -124,7 +125,7 @@ impl NotebookApp {
         self.list_drag.blocks_drawn_at = places;
     }
 
-    pub(super) fn list_marker_at(&self, point: Point) -> Option<BlockId> {
+    pub(super) fn list_marker_at(&self, point: Point, pointer: PointerKind) -> Option<BlockId> {
         let placing = self.placing_caret()?;
         let notebook_y = placing.notebook_y(point);
         let reach = u64::from(whole_pixels_covering(LIST_MARKER_REACH));
@@ -132,13 +133,16 @@ impl NotebookApp {
             .into_iter()
             .filter_map(|y| placing.block_at(y))
             .find_map(|placed| {
-                let marker = self.layouts.get(&placed.block)?.list_marker_rect()?;
+                let layout = self.layouts.get(&placed.block)?;
+                let area = list_marker_hit_area(
+                    layout.list_marker_rect()?,
+                    f32::from(layout.text_left()),
+                    pointer,
+                );
                 let in_block = placing.point_in_block(placed, point);
-                let reaches = |start: f32, length: f32, at: f32| {
-                    (start - LIST_MARKER_REACH..=start + length + LIST_MARKER_REACH).contains(&at)
-                };
-                (reaches(marker.origin.x, marker.size.width, in_block.x)
-                    && reaches(marker.origin.y, marker.size.height, in_block.y))
+                let within = |start: f32, length: f32, at: f32| (start..=start + length).contains(&at);
+                (within(area.origin.x, area.size.width, in_block.x)
+                    && within(area.origin.y, area.size.height, in_block.y))
                 .then_some(placed.block)
             })
     }

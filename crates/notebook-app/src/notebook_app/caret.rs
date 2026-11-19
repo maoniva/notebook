@@ -30,6 +30,7 @@ impl NotebookApp {
             layouts: &self.layouts,
             library: &self.library,
             text_left: picture(self.host_state?).text_left,
+            bounce: self.drawn_bounce,
         })
     }
 

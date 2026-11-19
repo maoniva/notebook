@@ -12,6 +12,7 @@ pub struct PlacingCaret<'a> {
     pub layouts: &'a HashMap<BlockId, BlockLayout>,
     pub library: &'a OpenLibrary,
     pub text_left: u16,
+    pub bounce: i32,
 }
 
 impl PlacingCaret<'_> {
@@ -24,8 +25,12 @@ impl PlacingCaret<'_> {
     }
 
     pub fn notebook_y(&self, point: Point) -> u64 {
-        let below_viewport_top = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
-        self.view.viewport_offset() + below_viewport_top
+        let below_viewport_top = i64::from(whole_pixels_at_most(point.y)) + i64::from(self.bounce);
+        u64::try_from(self.viewport_top() + below_viewport_top).unwrap_or(0)
+    }
+
+    fn viewport_top(&self) -> i64 {
+        i64::try_from(self.view.viewport_offset()).unwrap_or(i64::MAX)
     }
 
     pub fn block_at(&self, notebook_y: u64) -> Option<&PlacedBlock> {
@@ -50,11 +55,9 @@ impl PlacingCaret<'_> {
     }
 
     pub fn point_in_block(&self, placed: &PlacedBlock, point: Point) -> Point {
-        let block_top_in_viewport = placed.block_top.checked_sub(self.view.viewport_offset());
-        let block_top_y = block_top_in_viewport.map_or_else(
-            || -whole_pixels_as_f32(self.view.viewport_offset() - placed.block_top),
-            whole_pixels_as_f32,
-        );
+        let block_top = i64::try_from(placed.block_top).unwrap_or(i64::MAX);
+        let block_top_in_viewport = block_top - self.viewport_top() - i64::from(self.bounce);
+        let block_top_y = pixels_from_whole(i32::try_from(block_top_in_viewport).unwrap_or(0));
         Point::new(point.x - f32::from(self.text_left), point.y - block_top_y)
     }
 
@@ -140,8 +143,4 @@ pub const fn start_of(block: BlockId) -> TextPosition {
         block,
         offset: TextOffset::START,
     }
-}
-
-fn whole_pixels_as_f32(pixels: u64) -> f32 {
-    pixels_from_whole(i32::try_from(pixels).unwrap_or(i32::MAX))
 }
