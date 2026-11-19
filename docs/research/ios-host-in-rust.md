@@ -35,7 +35,8 @@ So the platform layer the architecture already names, "AppKit and UIKit through 
 
 ## What was built
 
-Throwaway code under `/var/tmp/notebook-rust/ticket-10/`, never committed. It is a port of the prototype's Swift
+Throwaway code under `/var/tmp/notebook-rust/ticket-10/`, never merged. The owner asked for it to be kept for Phase 1
+to read, so the host, the copied core and the scenario scripts are on the branch `experiments/ios-host-in-rust`. It is a port of the prototype's Swift
 host, limited to what the text input scenarios use, linked against the prototype's own core (`nb_core`, copied
 unchanged except for its manifest) so that the only thing that differs from the prototype is the host's language.
 

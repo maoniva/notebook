@@ -34,8 +34,17 @@ _Avoid_: Type; paragraph for body; title for heading; checklist item or to-do fo
 A block whose kind is bullet, numbered or task.
 
 **List**:
-Consecutive list items in one note. A numbered item's number comes from its place in the list.
+List items in one note that follow one another, with their child blocks between them. A numbered item's number
+comes from its place in the list.
 _Avoid_: Checklist
+
+**List marker**:
+What is drawn before a list item's text: a bullet, a number or a task box.
+_Avoid_: Bullet for all three
+
+**Checked**:
+Whether a task has been ticked. A task is checked or unchecked, and only a task can be.
+_Avoid_: Done, completed
 
 **Indent**:
 How deeply a block is nested: a whole number from 0 to 8, on a block of any kind. A list item is never more than one
@@ -111,6 +120,11 @@ _Avoid_: Focus; head on its own
 A selection that begins and ends at the same text position; where typed text goes.
 _Avoid_: Cursor, insertion point
 
+**Caret goal**:
+The horizontal place that moving the caret up or down tries to keep, set by the last move across a line or the last
+click.
+_Avoid_: Goal column, sticky x
+
 **Edit**:
 One change to a notebook's content, stated as data. The same edit on the same blocks always gives the same result.
 _Avoid_: Command, operation, mutation
@@ -166,6 +180,10 @@ _Avoid_: Window, screen, visible area
 **Note height**:
 The height of a note's blocks as laid out, without its margins.
 
+**Estimated note height**:
+A note height worked out from the note's block count and text bytes, used until the note is laid out.
+_Avoid_: Guess
+
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator.
 _Avoid_: Spine, height map
@@ -182,6 +200,11 @@ _Avoid_: Block offset, block position
 A block, and how far its top sits below the top of the viewport. When the layout changes, the viewport offset is set
 so that the block keeps that distance. It is also what is saved so that a notebook reopens at the same place.
 _Avoid_: Scroll anchor, pin; anchor on its own
+
+**Text size**:
+The size of body text a person chooses; headings scale from it. It is part of the text layout environment. Font
+size means the same.
+_Avoid_: Zoom
 
 **Text layout environment**:
 Everything outside a notebook's content that changes where lines break and how tall blocks are: the width given to
