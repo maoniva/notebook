@@ -86,10 +86,7 @@ impl ViewportScrolling {
                 });
             }
             ScrollPhase::FingerMove => self.track_fingers(pixels, time),
-            ScrollPhase::FingerEnd
-            | ScrollPhase::MomentumStart
-            | ScrollPhase::MomentumMove
-            | ScrollPhase::MomentumEnd => {}
+            ScrollPhase::FingerEnd => {}
         }
         let moved = self.move_viewport(view, pixels);
         let momentum_started =
