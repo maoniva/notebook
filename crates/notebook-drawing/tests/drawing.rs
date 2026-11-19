@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use drawing::{Colour, DisplayItem};
 use geometry::{Point, Rect, Size};
-use notebook_drawing::{Theme, ViewportPicture, draw_viewport, lay_out_block};
-use notebook_model::{Block, Formats, Id, Kind, NoteId, Time};
+use notebook_drawing::{Theme, ViewportPicture, ViewportSelection, draw_viewport, lay_out_block};
+use notebook_model::{Block, Formats, Id, Kind, NoteId, Selection, TextOffset, TextPosition, Time};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
@@ -53,6 +53,14 @@ impl std::fmt::Debug for Drawn {
 }
 
 fn drawn_block(block: &Block, list_number: Option<u32>) -> Vec<String> {
+    drawn_block_with(block, list_number, None)
+}
+
+fn drawn_block_with(
+    block: &Block,
+    list_number: Option<u32>,
+    selection: Option<ViewportSelection>,
+) -> Vec<String> {
     let note = NoteId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [1; 10]));
     let layout = lay_out_block(&mut Fonts::bundled(), block, list_number, ENVIRONMENT);
     let mut view = NotebookView::new(
@@ -83,7 +91,7 @@ fn drawn_block(block: &Block, list_number: Option<u32>) -> Vec<String> {
         u16::try_from(view.blocks_in_viewport()[0].block_top).expect("a block top near 0"),
     );
     let layouts = HashMap::from([(block.id(), layout)]);
-    draw_viewport(&view, &layouts, PICTURE, None).items()[1..]
+    draw_viewport(&view, &layouts, PICTURE, selection).items()[1..]
         .iter()
         .map(|item| match item {
             DisplayItem::FillRect { rect, colour } => Drawn::Fill(
@@ -147,7 +155,7 @@ fn a_numbered_item_draws_its_number_ending_the_marker_gap_before_its_text() {
 #[test]
 fn an_unchecked_checkbox_is_an_outline_and_its_text_is_in_the_ink() {
     assert_eq!(
-        drawn_block(&block(Kind::Task { done: false }, 0, "Item"), None),
+        drawn_block(&block(Kind::Checkbox { checked: false }, 0, "Item"), None),
         [
             format!("fill 25 5 15 1.5 {INK}"),
             format!("fill 25 18.5 15 1.5 {INK}"),
@@ -162,7 +170,7 @@ fn an_unchecked_checkbox_is_an_outline_and_its_text_is_in_the_ink() {
 fn a_checked_checkbox_is_filled_and_its_text_is_in_the_checked_ink() {
     let checked_ink = format!("{:?}", Theme::LIGHT.checked_ink);
     assert_eq!(
-        drawn_block(&block(Kind::Task { done: true }, 0, "Item"), None),
+        drawn_block(&block(Kind::Checkbox { checked: true }, 0, "Item"), None),
         [
             format!("fill 25 5 15 15 {INK}"),
             format!("4 glyphs at 48 0 {checked_ink}")
@@ -176,6 +184,55 @@ fn a_section_break_draws_a_centred_divider_and_no_text() {
     assert_eq!(
         drawn_block(&block(Kind::Body, 0, "***"), None),
         [format!("fill 158 13 84 1 {separator}")]
+    );
+}
+
+fn selected(block: &Block, from: usize, to: usize, filled: bool) -> ViewportSelection {
+    let position = |byte| TextPosition {
+        block: block.id(),
+        offset: TextOffset::new(block.text(), byte).expect("a character boundary"),
+    };
+    ViewportSelection {
+        selection: Selection {
+            anchor: position(from),
+            head: position(to),
+        },
+        filled,
+    }
+}
+
+#[test]
+fn a_section_break_the_selection_touches_draws_its_text_so_that_it_can_be_edited() {
+    let section_break = block(Kind::Body, 0, "***");
+    let text = [format!("3 glyphs at 20 0 {INK}")];
+    assert_eq!(
+        drawn_block_with(
+            &section_break,
+            None,
+            Some(selected(&section_break, 3, 3, true))
+        ),
+        text
+    );
+    assert_eq!(
+        drawn_block_with(
+            &section_break,
+            None,
+            Some(selected(&section_break, 0, 3, false))
+        ),
+        text
+    );
+}
+
+#[test]
+fn a_selection_the_host_draws_is_not_filled() {
+    let plain = block(Kind::Body, 0, "Plain");
+    assert_eq!(
+        drawn_block_with(&plain, None, Some(selected(&plain, 0, 5, false))),
+        [format!("5 glyphs at 20 0 {INK}")]
+    );
+    assert_eq!(
+        drawn_block_with(&plain, None, Some(selected(&plain, 0, 5, true))).len(),
+        2
     );
 }
 

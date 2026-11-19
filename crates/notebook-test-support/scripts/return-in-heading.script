@@ -1,0 +1,33 @@
+# Return in a heading makes the new block body, at the heading's end and inside it alike, and the text after the
+# caret goes to the new block. At the start of a heading with text, the empty block put before it is body too.
+
+note
+  large heading "Plan ahead"
+  small heading "Monday"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 6
+press keys for split block
+expect note 1 blocks large heading "Plan ahead", small heading "Monday", body ""
+expect caret at note 1 block 3 offset 0
+
+press keys for move up
+press keys for move up
+press keys for move to line start
+press keys for move word right
+expect caret at note 1 block 1 offset 4
+press keys for split block
+expect note 1 blocks large heading "Plan", body " ahead", small heading "Monday", body ""
+expect caret at note 1 block 2 offset 0
+
+press keys for move down
+press keys for move to line start
+expect caret at note 1 block 3 offset 0
+press keys for split block
+expect note 1 blocks large heading "Plan", body " ahead", body "", small heading "Monday", body ""
+expect caret at note 1 block 4 offset 0
+refresh
+expect frame

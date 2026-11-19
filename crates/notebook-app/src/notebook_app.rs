@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::{Point, Rect, whole_pixels_at_most, whole_pixels_covering};
+use geometry::{Point, Rect, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
@@ -27,6 +27,7 @@ mod editing;
 mod far_places;
 mod formatting;
 mod keys;
+mod kinds;
 mod new_note;
 mod pointer;
 mod saving;
@@ -67,6 +68,11 @@ use text_input::{InputStretch, OpenComposition};
 /// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
 /// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
 /// lasts while typing moves the caret and ends when anything else moves it.
+///
+/// The new note action adds a note with one empty body block at the end of the notebook, or goes to the newest note
+/// when it is blank, and jumps the viewport so that the note's view starts at the top of the viewport. A library that
+/// holds no notebook gets one named "Notebook" once the read at launch finds none, and a notebook with no note gets
+/// its first note.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
@@ -463,19 +469,7 @@ impl App for NotebookApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        let over_a_block = self.drawn_blocks.iter().any(|placed| {
-            let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
-            let top = placed.block_top.saturating_sub(viewport_offset);
-            let bottom =
-                (placed.block_top + u64::from(placed.height)).saturating_sub(viewport_offset);
-            let y = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
-            (top..bottom).contains(&y)
-        });
-        if over_a_block {
-            HitKind::Text
-        } else {
-            HitKind::Background
-        }
+        self.kind_of_hit(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

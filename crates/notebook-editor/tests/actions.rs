@@ -5,7 +5,7 @@ use host_contract::{
 use notebook_editor::{
     ACTIONS, Action, CaretMovement, NotebookEnd, action_for_key, action_for_text_command,
 };
-use notebook_model::Formats;
+use notebook_model::{Formats, Kind};
 
 fn keys_written(conventions: KeyConventions) -> Vec<(&'static str, Vec<String>)> {
     ACTIONS
@@ -64,6 +64,13 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("underline", &["Control+U"]),
             ("strikethrough", &["Shift+Control+X"]),
             ("highlight", &["Shift+Control+H"]),
+            ("large heading", &["Shift+Control+1"]),
+            ("small heading", &["Shift+Control+2"]),
+            ("body", &["Shift+Control+0"]),
+            ("bullet", &["Shift+Control+8"]),
+            ("numbered", &["Shift+Control+9"]),
+            ("checkbox", &["Shift+Control+L"]),
+            ("check or uncheck", &["Control+Enter"]),
             ("new note", &["Control+N"]),
         ])
     );
@@ -117,6 +124,13 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
             ("underline", &["Command+U"]),
             ("strikethrough", &["Shift+Command+X"]),
             ("highlight", &["Shift+Command+H"]),
+            ("large heading", &["Shift+Command+1"]),
+            ("small heading", &["Shift+Command+2"]),
+            ("body", &["Shift+Command+0"]),
+            ("bullet", &["Shift+Command+8"]),
+            ("numbered", &["Shift+Command+9"]),
+            ("checkbox", &["Shift+Command+L"]),
+            ("check or uncheck", &["Command+Enter"]),
             ("new note", &["Command+N"]),
         ])
     );
@@ -208,6 +222,65 @@ fn a_letter_names_its_action_in_either_case_and_only_with_its_modifier_keys() {
             ),
         ],
         [Some(Action::SelectAll), Some(Action::SelectAll), None, None]
+    );
+}
+
+#[test]
+fn a_digit_names_its_action_as_the_digit_or_as_what_shift_types_with_it_on_a_us_layout() {
+    use ModifierKey::{Command, Control, Shift};
+    let character = |text: &str, held: &[ModifierKey]| KeyEvent {
+        key: Key::Character(text.to_owned()),
+        ..pressed(NamedKey::Enter, held)
+    };
+    let control = KeyConventions::ControlKey;
+    assert_eq!(
+        [
+            action_for_key(&character("1", &[Shift, Control]), control),
+            action_for_key(&character("!", &[Shift, Control]), control),
+            action_for_key(&character("@", &[Shift, Control]), control),
+            action_for_key(&character(")", &[Shift, Control]), control),
+            action_for_key(&character("*", &[Shift, Control]), control),
+            action_for_key(
+                &character("(", &[Shift, Command]),
+                KeyConventions::CommandKey
+            ),
+            action_for_key(&character("1", &[Control]), control),
+            action_for_key(&character("!", &[Control]), control),
+            action_for_key(&character("L", &[Shift, Control]), control),
+        ],
+        [
+            Some(Action::SetKind(Kind::LargeHeading)),
+            Some(Action::SetKind(Kind::LargeHeading)),
+            Some(Action::SetKind(Kind::SmallHeading)),
+            Some(Action::SetKind(Kind::Body)),
+            Some(Action::ToggleListKind(Kind::Bullet)),
+            Some(Action::ToggleListKind(Kind::Numbered)),
+            None,
+            None,
+            Some(Action::ToggleListKind(Kind::Checkbox { checked: false })),
+        ]
+    );
+}
+
+#[test]
+fn mod_enter_checks_or_unchecks_and_enter_alone_splits() {
+    assert_eq!(
+        [
+            action_for_key(
+                &pressed(NamedKey::Enter, &[ModifierKey::Control]),
+                KeyConventions::ControlKey
+            ),
+            action_for_key(
+                &pressed(NamedKey::Enter, &[ModifierKey::Command]),
+                KeyConventions::CommandKey
+            ),
+            action_for_key(&pressed(NamedKey::Enter, &[]), KeyConventions::CommandKey),
+        ],
+        [
+            Some(Action::ToggleChecked),
+            Some(Action::ToggleChecked),
+            Some(Action::SplitBlock),
+        ]
     );
 }
 

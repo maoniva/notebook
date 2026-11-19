@@ -166,12 +166,12 @@ fn a_span_must_lie_on_character_boundaries_of_its_own_text() {
 }
 
 #[test]
-fn a_task_keeps_whether_it_is_done() {
-    let mut task = parts("Buy milk", vec![]);
-    task.kind = Kind::Task { done: true };
+fn a_checkbox_list_item_keeps_whether_it_is_checked() {
+    let mut checkbox = parts("Buy milk", vec![]);
+    checkbox.kind = Kind::Checkbox { checked: true };
     assert_eq!(
-        Block::new(task).map(|block| block.kind()),
-        Ok(Kind::Task { done: true })
+        Block::new(checkbox).map(|block| block.kind()),
+        Ok(Kind::Checkbox { checked: true })
     );
 }
 

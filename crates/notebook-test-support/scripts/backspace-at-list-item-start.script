@@ -1,0 +1,38 @@
+# Backspace at the start of a list item of any kind makes it body at the same indent and joins nothing. At the start
+# of any other block it joins the block to the one before, and at the start of a note's first block it does nothing.
+
+note
+  body "Errands"
+  bullet "Post"
+  numbered indent 1 "Bank"
+  checkbox checked indent 1 "Shop"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 4 offset 4
+press keys for move to line start
+press keys for delete backward
+expect handled
+expect note 1 blocks body "Errands", bullet "Post", numbered indent 1 "Bank", body indent 1 "Shop"
+expect caret at note 1 block 4 offset 0
+
+press keys for move up
+press keys for delete backward
+expect note 1 blocks body "Errands", bullet "Post", body indent 1 "Bank", body indent 1 "Shop"
+press keys for move up
+press keys for delete backward
+expect note 1 blocks body "Errands", body "Post", body indent 1 "Bank", body indent 1 "Shop"
+expect caret at note 1 block 2 offset 0
+
+press keys for delete backward
+expect note 1 blocks body "ErrandsPost", body indent 1 "Bank", body indent 1 "Shop"
+expect caret at note 1 block 1 offset 7
+
+press keys for move to line start
+press keys for delete backward
+expect note 1 blocks body "ErrandsPost", body indent 1 "Bank", body indent 1 "Shop"
+expect caret at note 1 block 1 offset 0
+refresh
+expect frame

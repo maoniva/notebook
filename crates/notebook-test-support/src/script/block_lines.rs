@@ -11,8 +11,8 @@ pub const KINDS: &[(&str, Kind)] = &[
     ("small heading", Kind::SmallHeading),
     ("bullet", Kind::Bullet),
     ("numbered", Kind::Numbered),
-    ("checkbox checked", Kind::Task { done: true }),
-    ("checkbox unchecked", Kind::Task { done: false }),
+    ("checkbox checked", Kind::Checkbox { checked: true }),
+    ("checkbox unchecked", Kind::Checkbox { checked: false }),
 ];
 
 /// The words for each format, which a span of a block line names.

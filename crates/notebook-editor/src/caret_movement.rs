@@ -45,16 +45,7 @@ pub fn move_selection(
     let (movement, extend) = match action {
         Action::Move(movement) => (movement, false),
         Action::Extend(movement) => (movement, true),
-        Action::MoveToNotebookEnd(_)
-        | Action::SelectAll
-        | Action::SplitBlock
-        | Action::Delete(_)
-        | Action::Undo
-        | Action::Redo
-        | Action::ToggleFormat(_)
-        | Action::NewNote => {
-            return None;
-        }
+        _ => return None,
     };
     let caret_blocks = CaretBlocks(blocks);
     let from = if extend || selection.is_caret() {

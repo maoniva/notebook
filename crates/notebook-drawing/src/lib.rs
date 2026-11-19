@@ -23,5 +23,6 @@ pub use theme::{
     Typography,
 };
 pub use viewport::{
-    ViewportPicture, caret_rect_in_viewport, draw_caret, draw_paper, draw_viewport,
+    ViewportPicture, ViewportSelection, caret_rect_in_viewport, draw_caret, draw_paper,
+    draw_viewport,
 };
