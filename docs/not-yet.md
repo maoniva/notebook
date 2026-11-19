@@ -107,13 +107,13 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Formatting kept when pasting from other apps | `notebook-editing` |
 | Which characters a block's text may hold beyond refusing NUL, such as whether it may contain a line break. `Block::new` refuses only NUL. | `notebook-model` |
 | Text positions, selections and fragments. Phase 1 builds them with the editor. | `notebook-model` |
+| Formats on the blocks a script writes. A block line gives a kind, an indent and text, and its text carries no spans. | `notebook-test-support`, the block lines of `docs/design/scripts.md` |
 
 ## Checks
 
 | Missing | Where it plugs in |
 |---|---|
 | A check for duplicated code | `xtask` |
-| The script runner, Phase 1's main test seam: a script of host events and the frames and requests the test host should see, run against `NotebookApp`. Tests drive the test host from Rust. | `notebook-test-support`, with `host-test` |
 | Queries built from pieces at run time, or written in a macro. The query check reads whole string literals and `.sql` files. | `xtask`, `database-queries` |
 | Platform checks made at run time other than `std::env::consts`, such as a build script reading `CARGO_CFG_TARGET_OS` | `xtask`, `platform-checks` |
 | A check in the test host that the app never reports a change made through the text input document back with `TextInputRequest::Changed`. The test host checks the document's offsets, frame sizes, service ids and `Close`, and records `Changed` without judging it. | `host-test` |

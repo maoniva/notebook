@@ -1,14 +1,20 @@
-//! Generated libraries, and the programs that make one and time reading it.
+//! Generated libraries, the programs that make one and time reading it, and the script runner.
 //!
 //! A generated library is made from a [`Recipe`]: [`Recipe::content`] gives everything it holds as one storage
 //! save, and [`make_generated_library`] writes that into a library file. The same recipe always gives the same file.
 //! The `generate-library` program does the same from the command line.
+//!
+//! A script is a text file of input and expectations run against `notebook-app` on the test host, in the format
+//! `docs/design/scripts.md` gives. [`run_script_file`] runs one, and its failure names the file, the line and what
+//! differed. The crate's test program runs every script in its `scripts` folder.
 
 mod content;
 mod generated_library;
 mod random;
 mod recipe;
+mod script;
 mod text;
 
 pub use generated_library::{GeneratedLibraryError, make_generated_library};
 pub use recipe::{LongNote, Recipe};
+pub use script::{ScriptFailure, assert_script_file_passes, run_script, run_script_file};

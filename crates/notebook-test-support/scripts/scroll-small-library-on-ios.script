@@ -1,0 +1,36 @@
+# On iOS the host owns its scroller: the app jumps it to the viewport offset at the first frame, follows it when it
+# moves, and never sends back a move the scroller made itself.
+
+library small
+host ios
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect scroller moves 4203 of 4563 for jump
+
+move scroller to 4047 dragging
+expect handled
+refresh
+expect frame
+expect viewport offset 4047
+expect block tops 3975 4061 4147 4207 4319 4379
+expect scroller moves none
+
+move scroller to 4203 settled
+refresh
+expect viewport offset 4203
+
+# A scroller bouncing past the end leaves the viewport at the end.
+move scroller to 4263 decelerating
+refresh
+expect no frame
+expect scroller moves none
+force frame
+expect viewport offset 4203
+expect block tops 4147 4207 4319 4379 4413
+
+# A new app area size during the bounce keeps the scroller where it bounces.
+app area 720 by 360
+refresh
+expect scroller moves 3353 of 3653 for keep anchor

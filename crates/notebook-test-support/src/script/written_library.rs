@@ -1,0 +1,74 @@
+use notebook_model::{Block, BlockId, BlockParts, Id, Indent, Kind, NoteId, NotebookId, Time};
+use notebook_store::{NoteBlock, NoteToPut, NotebookToPut, Save};
+
+use crate::content::evenly_spread_order_key;
+use crate::random::SeededNumbers;
+use crate::script::Failure;
+
+const FIRST_NOTE_CREATED: Time = Time::from_unix_millis(1_767_225_600_000);
+const HOUR_MILLIS: i64 = 3_600_000;
+const SEED: u64 = 24;
+
+/// A note written in a script, from the line that starts it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WrittenNote {
+    pub line: usize,
+    pub blocks: Vec<WrittenBlock>,
+}
+
+/// A block written in a script, on its own line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WrittenBlock {
+    pub line: usize,
+    pub kind: Kind,
+    pub indent: Indent,
+    pub text: String,
+}
+
+/// The library that `notes` describe, as one save: one notebook whose notes are created an hour apart, with fixed
+/// ids and order keys.
+pub fn written_library(notes: &[WrittenNote]) -> Result<Save, Failure> {
+    let mut numbers = SeededNumbers::new(SEED);
+    let notebook = NotebookId::new(Id::new(FIRST_NOTE_CREATED, numbers.bytes()));
+    let mut save = Save {
+        notebooks: vec![NotebookToPut {
+            id: notebook,
+            name: "Notebook written in a script".to_owned(),
+            created: FIRST_NOTE_CREATED,
+        }],
+        ..Save::default()
+    };
+    for (hours_after_first, note) in (0..).zip(notes) {
+        let created = Time::from_unix_millis(
+            FIRST_NOTE_CREATED.unix_millis() + hours_after_first * HOUR_MILLIS,
+        );
+        let id = NoteId::new(Id::new(created, numbers.bytes()));
+        save.notes.push(NoteToPut {
+            id,
+            notebook,
+            created,
+            modified: created,
+        });
+        let block_count =
+            u32::try_from(note.blocks.len()).expect("a note of fewer than 2^32 blocks");
+        for (block_index, written) in (0..).zip(&note.blocks) {
+            let block = Block::new(BlockParts {
+                id: BlockId::new(Id::new(
+                    Time::from_unix_millis(created.unix_millis() + i64::from(block_index)),
+                    numbers.bytes(),
+                )),
+                order_key: evenly_spread_order_key(block_index, block_count),
+                kind: written.kind,
+                indent: written.indent,
+                text: written.text.clone(),
+                spans: Vec::new(),
+            })
+            .map_err(|refusal| Failure {
+                line: written.line,
+                message: format!("the block is refused: {refusal:?}"),
+            })?;
+            save.blocks.push(NoteBlock { note: id, block });
+        }
+    }
+    Ok(save)
+}
