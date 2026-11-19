@@ -47,6 +47,14 @@ pub struct Utf16Document<'a> {
     text: String,
 }
 
+impl std::fmt::Debug for Utf16Document<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Utf16Document")
+            .field("text", &self.text)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> Utf16Document<'a> {
     /// The document, read to convert.
     pub fn new(document: &'a mut dyn TextInputDocument) -> Self {

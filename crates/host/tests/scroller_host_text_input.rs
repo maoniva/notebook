@@ -62,7 +62,7 @@ fn hosting(app: DocumentApp) -> ScrollerHost<DocumentApp> {
     )
 }
 
-fn arrow_left() -> KeyEvent {
+const fn arrow_left() -> KeyEvent {
     KeyEvent {
         key: Key::Named(NamedKey::ArrowLeft),
         state: KeyState::Pressed,
@@ -141,7 +141,7 @@ fn the_platform_reads_and_changes_the_document_in_utf16_code_units() {
 
     let length = host.with_text_input(|document| document.len());
     host.with_text_input(|document| {
-        document.insert_text("é", Some(Utf16Range { start: 1, end: 3 }))
+        document.insert_text("é", Some(Utf16Range { start: 1, end: 3 }));
     });
 
     assert_eq!(length, Some(4));

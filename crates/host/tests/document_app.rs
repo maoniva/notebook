@@ -47,7 +47,7 @@ impl DocumentApp {
         self
     }
 
-    pub fn composing(mut self, range: (usize, usize)) -> Self {
+    pub const fn composing(mut self, range: (usize, usize)) -> Self {
         self.composing = Some(InputRange {
             start: InputOffset(range.0),
             end: InputOffset(range.1),
@@ -55,7 +55,7 @@ impl DocumentApp {
         self
     }
 
-    pub fn selection_bytes(&self) -> (usize, usize) {
+    pub const fn selection_bytes(&self) -> (usize, usize) {
         (self.selection.anchor.0, self.selection.head.0)
     }
 
