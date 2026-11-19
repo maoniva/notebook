@@ -3,7 +3,9 @@ use notebook_library::apply_patch;
 use notebook_model::NoteBlock;
 use proptest::prelude::*;
 
-use crate::patches::{generated_block, generated_edit, keeps_list_item_rule, moved, notebook_blocks};
+use crate::patches::{
+    generated_block, generated_edit, keeps_list_item_rule, moved, notebook_blocks,
+};
 
 fn shown(blocks: &[NoteBlock]) -> Vec<String> {
     blocks

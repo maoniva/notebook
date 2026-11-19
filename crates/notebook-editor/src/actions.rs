@@ -182,8 +182,7 @@ const UNDERSCORE: KeyChord = KeyChord::letter('_');
 
 use Action::{
     ChangeTextSize, Delete, Extend, Indent, Move, MoveBlocks, MoveToNotebookEnd, NewNote, Outdent,
-    Redo,
-    SelectAll, SetKind, SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind, Undo,
+    Redo, SelectAll, SetKind, SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind, Undo,
 };
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 

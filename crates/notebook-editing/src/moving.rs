@@ -125,5 +125,11 @@ fn moved_past(
         (stepped, moved_blocks.as_slice())
     };
     let outside = moved.start.min(stepped_over.start)..moved.end.max(stepped_over.end);
-    Ok([&blocks[..outside.start], first, second, &blocks[outside.end..]].concat())
+    Ok([
+        &blocks[..outside.start],
+        first,
+        second,
+        &blocks[outside.end..],
+    ]
+    .concat())
 }

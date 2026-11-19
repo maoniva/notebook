@@ -91,7 +91,10 @@ fn put_note(database: &mut impl Database, note: &NoteToPut) -> Result<(), StoreE
     Ok(())
 }
 
-fn free_block_place(database: &mut impl Database, note_block: &NoteBlock) -> Result<(), StoreError> {
+fn free_block_place(
+    database: &mut impl Database,
+    note_block: &NoteBlock,
+) -> Result<(), StoreError> {
     database.run(
         FREE_BLOCK_PLACE,
         &[
