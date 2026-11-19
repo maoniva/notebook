@@ -6,7 +6,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use crate::database::{Database, DatabaseError};
 use crate::error::StoreError;
 use crate::library_file::open_library_file;
-use crate::read::{read_at_launch, read_blocks};
+use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
 
@@ -143,6 +143,9 @@ fn answer<D: Database>(
         }
         StorageRequest::ReadBlocks(blocks) => {
             Ok(StorageAnswer::Blocks(read_blocks(open(library)?, &blocks)?))
+        }
+        StorageRequest::ReadNote(note) => {
+            Ok(StorageAnswer::Blocks(read_note(open(library)?, &note)?))
         }
         StorageRequest::Save(save) => {
             write_save(open(library)?, &save)?;

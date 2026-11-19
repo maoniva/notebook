@@ -47,6 +47,26 @@ pub struct BlocksRequest {
     pub count: u32,
 }
 
+/// Which blocks of a note to read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotePart {
+    /// Up to this many of its first blocks.
+    First(u32),
+    /// Up to this many of its last blocks.
+    Last(u32),
+    /// Every block of the note.
+    Whole,
+}
+
+/// A read that starts at a note rather than at a block, and stays inside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteRequest {
+    /// The note to read.
+    pub note: NoteId,
+    /// Which of its blocks to read.
+    pub part: NotePart,
+}
+
 /// A block, and the note it is in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NoteBlock {
@@ -186,6 +206,8 @@ pub enum StorageRequest {
     ReadAtLaunch(LaunchRequest),
     /// Read the blocks beside a block.
     ReadBlocks(BlocksRequest),
+    /// Read blocks of one note.
+    ReadNote(NoteRequest),
     /// Write a save.
     Save(Box<Save>),
     /// Close the library file and end the storage thread.

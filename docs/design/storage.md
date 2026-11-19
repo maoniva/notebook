@@ -458,6 +458,25 @@ The answer holds the notebook's id and name, the notes in order, the anchor, and
 its note's id, in notebook order. These are statements that Phase 1 reuses: scrolling asks for more blocks with the
 same step 5 from another block.
 
+## Reading a note
+
+A place far from the loaded blocks, such as the start or the end of the notebook, or both ends of the note the caret
+is in, is reached by a read that starts at a note rather than at a block. The request names the note by its id and
+says which of its blocks to read: up to a count of its first blocks, up to a count of its last ones, or all of them.
+It stays inside the note; reading on into the notes beside it is step 5's, from the block the read ended at.
+
+It is one read transaction of one statement, after finding the note's row (`SELECT note_row FROM notes WHERE id =
+:note_id`; none refuses the request, naming the note as unknown):
+
+```sql
+SELECT id, order_key, kind, task_done, indent, text, spans FROM blocks
+WHERE note_row = :note_row ORDER BY order_key LIMIT :count;
+```
+
+The last blocks use `DESC` and are turned round in Rust, and the whole note has no `LIMIT`. Each is one seek in
+`blocks_in_order`, so the first or last blocks of the 8,200-block note cost what a screen costs. The answer is the
+blocks in notebook order, each tagged with the note's id, as step 5's are.
+
 ## Knowing the notebook height
 
 The notebook height is every note view and note separator (`GLOSSARY.md`). Step 3 of the launch read gives
