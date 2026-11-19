@@ -1,5 +1,10 @@
 use super::NotebookApp;
-use crate::block_layouts::{LayingOut, lay_out_loaded_blocks};
+use std::collections::hash_map::Entry;
+
+use notebook_drawing::{ListNumbering, lay_out_block};
+use text_layout::TextLayoutEnvironment;
+
+use crate::block_layouts::LayingOut;
 use crate::environment::text_layout_environment;
 use host_contract::HostRequest;
 use notebook_model::Selection;
@@ -47,13 +52,7 @@ impl NotebookApp {
                 (LayingOut::OnlyBlocksLaidOut, None) => return brought_blocks,
             }
         }
-        lay_out_loaded_blocks(
-            &mut self.fonts,
-            &mut self.layouts,
-            self.library.loaded_blocks(),
-            environment,
-            laying_out,
-        );
+        self.lay_out_loaded_blocks(environment, laying_out);
         let run = self.laid_out_run();
         if let Some(view) = self.view.as_mut() {
             view.set_laid_out_run(run);
@@ -72,6 +71,30 @@ impl NotebookApp {
 }
 
 impl NotebookApp {
+    /// Lays out again each laid out block whose list number changed, and, for `EveryLoadedBlock`, every loaded
+    /// block that is not laid out.
+    pub(super) fn lay_out_loaded_blocks(
+        &mut self,
+        environment: TextLayoutEnvironment,
+        laying_out: LayingOut,
+    ) {
+        let mut numbering = ListNumbering::default();
+        for note_block in self.library.loaded_blocks() {
+            let block = &note_block.block;
+            let list_number = numbering.number(note_block.note, block);
+            match self.layouts.entry(block.id()) {
+                Entry::Occupied(laid_out) if laid_out.get().list_number() == list_number => {}
+                Entry::Occupied(mut laid_out) => {
+                    laid_out.insert(lay_out_block(&mut self.fonts, block, list_number, environment));
+                }
+                Entry::Vacant(vacant) if laying_out == LayingOut::EveryLoadedBlock => {
+                    vacant.insert(lay_out_block(&mut self.fonts, block, list_number, environment));
+                }
+                Entry::Vacant(_) => {}
+            }
+        }
+    }
+
     /// How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out
     /// yet, because storage had not sent them or they were waiting to be laid out.
     ///

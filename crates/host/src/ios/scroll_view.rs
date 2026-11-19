@@ -15,7 +15,7 @@ use objc2_ui_kit::{
 };
 
 use super::IOS_ABILITIES;
-use crate::apple::{ScrollerChange, ScrollerHost, StartingState, ViewSize, present};
+use crate::apple::{MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, present};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 
