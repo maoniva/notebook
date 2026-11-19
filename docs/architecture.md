@@ -271,15 +271,15 @@ other than the scroll.
 
 | What | Budget | Measured |
 |---|---|---|
-| The work for one keystroke: edit, layout and display list, from the key arriving to the end of the app's part of its frame | 95 in 100 within 3 ms | 95 in 100 within 1.57 to 1.67 ms over three runs of 200 keys; the slowest 2.4 ms |
-| A key press to its frame: from the key arriving to its frame presented, and how many frames it took | 99 in 100 within 16.7 ms, each in one frame with its glyph and its caret | 99 in 100 within 12.2 to 14.3 ms over three runs, every key in one frame; the slowest 15.0 ms |
-| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 0.5 frames in 100 over 16.7 ms | 0.28 to 0.39 in 100 over three runs of about 22,700 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton |
-| Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | 0 pixels: no block moves except by the scroll itself | 0 pixels in every one of 68,073 frames over three runs |
+| The work for one keystroke: edit, layout and display list, from the key arriving to the end of the app's part of its frame | 95 in 100 within 3 ms | 95 in 100 within 1.57 to 1.67 ms over five runs of 200 keys; the slowest 2.4 ms |
+| A key press to its frame: from the key arriving to its frame presented, and how many frames it took | 99 in 100 within 16.7 ms, each in one frame with its glyph and its caret | 99 in 100 within 12.1 to 14.3 ms over five runs, every key in one frame; the slowest 15.0 ms |
+| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 0.5 frames in 100 over 16.7 ms | 0.28 to 0.43 in 100 over five runs of about 22,500 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton |
+| Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | 0 pixels: no block moves except by the scroll itself | 0 pixels in every one of 112,271 frames over five runs |
 | Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 53.8 ms with kinds and formats drawn; 49.2 to 50.0 ms over four runs from the skeleton |
 | Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 41.4 ms with kinds and formats drawn; 35.8 to 37.6 ms over four runs from the skeleton |
 | Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 80 ms | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton |
 | Reading one screen of blocks from storage: 36 blocks on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms |
-| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.30 ms over three runs; the slowest 4.3 ms, the first save of a run |
+| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run |
 
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
   because its launch read adds the library file's text layout environment, which writes to the file and waits for
@@ -299,16 +299,16 @@ other than the scroll.
   so the budget stands for one at 60 Hz with 16.7 ms, and asks that each key is presented in one frame: the frame
   drawn after a key holds the edit and the caret together, so a key in one frame never shows its glyph without its
   caret. It lets 1 key in 100 over the 16.7 ms, because drawing and presenting the image are most of the time and a
-  frame that Xvfb is slow to take would otherwise fail the check on noise; the slowest of 600 keys took 15.0 ms.
+  frame that Xvfb is slow to take would otherwise fail the check on noise; the slowest of 1,000 keys took 15.0 ms.
 - The provisional budget for saving was 5 ms. The measured budget is tighter for 95 saves in 100 and lets 5 in 100
   go over it, as reading does: a save is about a millisecond, but the first of a run, which finds the library file
-  cold, reached 4.3 ms, and one slow save would otherwise fail the check on noise. It is measured by
+  cold, reached 4.8 ms, and one slow save would otherwise fail the check on noise. It is measured by
   `measure-saving` through `notebook-library`, on the code the app runs when a save is due, and not in the real
   program, whose save shows only as part of a wake.
-- Scrolling is slower with kinds and formats drawn, 0.28 to 0.39 frames in 100 against 0.04 to 0.23 from the
-  skeleton, and still within its budget. Every slow frame was still one that read and laid out blocks while waiting
+- Scrolling is slower with kinds and formats drawn, 0.28 to 0.43 frames in 100 against 0.04 to 0.23 from the
+  skeleton, and still within its budget, though with less room than the budget was set to leave. Every slow frame was still one that read and laid out blocks while waiting
   for storage (`docs/not-yet.md`).
-- Select All in the 8,200-block note has no budget. It takes 1.05 to 1.07 s from the key to its frame over three
+- Select All in the 8,200-block note has no budget. It takes 1.02 to 1.08 s from the key to its frame over five
   runs, nearly all of it in handling the key, which reads the whole note and lays out every block of it; a profile
   puts about three quarters of that in shaping and breaking the text into lines, and under 1 in 100 in SQLite
   (`docs/not-yet.md`).
