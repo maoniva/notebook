@@ -7,8 +7,7 @@ use host_contract::{
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
 };
 use notebook_drawing::{
-    BlockLayout, composing_underlines, draw_caret, draw_composing_underlines, draw_paper,
-    draw_viewport,
+    BlockLayout, draw_caret, draw_composing_underlines, draw_paper, draw_viewport,
 };
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
@@ -71,10 +70,9 @@ use text_input::{InputStretch, OpenComposition};
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
-/// waits for its answer; one storage refuses is tried again 5 s later.
-///
-/// An input method's composing text is drawn in its block, underlined, but goes into the block only when the
-/// composition ends, as one edit and one undo step; a press or a key the app acts on ends the composition first.
+/// waits for its answer; one storage refuses is tried again 5 s later. An input method's composing text is drawn in
+/// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
+/// key the app acts on, leaving the screen or closing makes happen first.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -406,12 +404,8 @@ impl App for NotebookApp {
             HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 self.requests.push(HostRequest::Frame);
             }
-            HostEventKind::Lifecycle(Lifecycle::Background) => {
-                self.end_composition_for_own_change();
-                self.save(event.time);
-            }
+            HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
-                self.end_composition_for_own_change();
                 self.save_and_close(event.time);
             }
             _ => return EventOutcome::Ignored,
@@ -441,10 +435,8 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
-        if let (Some(composing), Some(view)) = (self.shown_composing_text(), self.view.as_ref()) {
-            let underlines = composing_underlines(view, &self.layouts, &composing, picture);
-            draw_composing_underlines(&underlines, picture, &mut display_list);
-        }
+        let underlines = self.composing_underlines(picture);
+        draw_composing_underlines(&underlines, picture, &mut display_list);
         self.follow_drawn_blocks_with_input_text();
         self.drawn_scrolled_distance = self
             .view

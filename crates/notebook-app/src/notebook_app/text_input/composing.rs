@@ -1,10 +1,13 @@
 use std::ops::Range;
 
+use geometry::Rect;
 use host_contract::{
     ComposingClause, Composition, HostRequest, InputOffset, InputRange, InputSelection,
     TextInputRequest,
 };
-use notebook_drawing::{ComposingText, ComposingUnderline, lay_out_block};
+use notebook_drawing::{
+    ComposingText, ComposingUnderline, ViewportPicture, composing_underlines, lay_out_block,
+};
 use notebook_editing::{Edit, StepJoining, plan_edit};
 use notebook_model::{Block, BlockId, Formats, Selection, TextOffset, TextPosition};
 
@@ -327,7 +330,18 @@ impl NotebookApp {
         }
     }
 
-    pub(in crate::notebook_app) fn shown_composing_text(&self) -> Option<ComposingText<'_>> {
+    pub(in crate::notebook_app) fn composing_underlines(
+        &self,
+        picture: ViewportPicture,
+    ) -> Vec<Rect> {
+        let (Some(composing), Some(view)) = (self.shown_composing_text(), self.view.as_ref())
+        else {
+            return Vec::new();
+        };
+        composing_underlines(view, &self.layouts, &composing, picture)
+    }
+
+    fn shown_composing_text(&self) -> Option<ComposingText<'_>> {
         let composition = self.composition.as_ref()?;
         let start = composition.replaced.start;
         let underlines = if composition.clauses.is_empty() {
