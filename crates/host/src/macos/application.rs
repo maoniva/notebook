@@ -1,6 +1,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
+use drawing_vello::RendererPreparation;
 use host_contract::App;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -8,17 +9,17 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
     NSApplicationTerminateReply, NSBackingStoreType, NSEvent, NSEventModifierFlags, NSEventType,
-    NSMenu, NSMenuItem, NSWindow, NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask,
-    NSWindowTitleVisibility,
+    NSMenu, NSMenuItem, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWindowDelegate,
+    NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
 };
 
-use super::WindowOptions;
-use super::host_view::{HostContentView, Timing};
+use super::host_view::{HostContentView, Starting, Timing};
 use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracing;
+use super::{ScreenRegion, ScrollTraceError, WINDOW_REGION_VARIABLE, WindowOptions};
 use crate::frame_log::FrameLog;
 
 struct Launch {
@@ -27,10 +28,12 @@ struct Launch {
     title: String,
     size: NSSize,
     trace: Option<ScrollTraceOptions>,
+    renderer_preparation: RendererPreparation,
 }
 
 pub struct AppDelegateIvars {
     launch: RefCell<Option<Launch>>,
+    graphics_card_unavailable: RefCell<Option<String>>,
     window: OnceCell<Retained<NSWindow>>,
     content_view: OnceCell<Retained<HostContentView>>,
 }
@@ -84,13 +87,15 @@ define_class!(
 );
 
 /// Runs `app` in one window until it closes, recording a scroll trace when `trace` asks for one, and returns once
-/// the trace is written.
+/// the trace is written. The graphics card is made ready on a thread of its own from the start, while `AppKit`
+/// launches.
 pub fn run(
     app: Box<dyn App>,
     options: WindowOptions,
     trace: Option<ScrollTraceOptions>,
-) -> std::io::Result<()> {
+) -> Result<(), ScrollTraceError> {
     let started = Instant::now();
+    let renderer_preparation = RendererPreparation::start();
     let mtm = MainThreadMarker::new().expect("the macOS host is run on the main thread");
     let frame_log = options.frame_log.map(FrameLog::new);
     if let Some(frame_log) = &frame_log {
@@ -106,6 +111,7 @@ pub fn run(
             f64::from(options.surface_size.height),
         ),
         trace,
+        renderer_preparation,
     };
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -113,10 +119,16 @@ pub fn run(
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     application.setMainMenu(Some(&main_menu(mtm)));
     application.run();
-    scroll_tracing::finish().map(|_| ())
+    if let Some(why) = delegate.ivars().graphics_card_unavailable.take() {
+        return Err(ScrollTraceError::GraphicsCardUnavailable(why));
+    }
+    scroll_tracing::finish()
+        .map(|_| ())
+        .map_err(ScrollTraceError::Unwritten)
 }
 
-/// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen.
+/// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen, or at the
+/// top left corner of the region `NOTEBOOK_WINDOW_REGION` names and fitted into it, when it names one.
 pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained<NSWindow> {
     let style = NSWindowStyleMask::Titled
         | NSWindowStyleMask::Closable
@@ -142,7 +154,37 @@ pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained
     window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
     window.setTitlebarAppearsTransparent(true);
     window.center();
+    if let Some(region) = std::env::var(WINDOW_REGION_VARIABLE)
+        .ok()
+        .and_then(|text| ScreenRegion::parse(&text))
+    {
+        place_in(&window, region, mtm);
+    }
     window
+}
+
+fn place_in(window: &NSWindow, region: ScreenRegion, mtm: MainThreadMarker) {
+    let Some(main_display) = NSScreen::screens(mtm).firstObject() else {
+        return;
+    };
+    let size = window.frame().size;
+    let (x, y, width, height) =
+        region.window_frame(size.width, size.height, main_display.frame().size.height);
+    window.setFrame_display(
+        NSRect::new(NSPoint::new(x, y), NSSize::new(width, height)),
+        true,
+    );
+}
+
+/// Puts `window` in front of its app's windows in whichever Space is active, over an app in full screen too, for a
+/// window that measures or is driven: one that cannot be seen gets no drawable from the graphics card, so it would
+/// draw no frames.
+pub fn keep_in_sight(window: &NSWindow) {
+    window.setCollectionBehavior(
+        NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::FullScreenAuxiliary,
+    );
+    window.orderFrontRegardless();
 }
 
 /// Asks the application to stop once the event it handles now is done, and wakes its event loop so that it does.
@@ -169,6 +211,7 @@ impl AppDelegate {
     fn new(mtm: MainThreadMarker, launch: Launch) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(AppDelegateIvars {
             launch: RefCell::new(Some(launch)),
+            graphics_card_unavailable: RefCell::new(None),
             window: OnceCell::new(),
             content_view: OnceCell::new(),
         });
@@ -186,7 +229,34 @@ impl AppDelegate {
         }
         let window = make_window(mtm, &launch.title, launch.size);
         let frame = NSRect::new(NSPoint::ZERO, launch.size);
-        let content_view = HostContentView::new(mtm, frame, launch.app, launch.timing);
+        let prepared = launch.renderer_preparation.finish();
+        if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
+            frame_log.happening(
+                "graphics card ready",
+                &format!(
+                    "device_ms={:.3} shaders_ms={:.3}",
+                    renderer.preparation_times().device.as_secs_f64() * 1000.0,
+                    renderer.preparation_times().shaders.as_secs_f64() * 1000.0
+                ),
+            );
+        }
+        let content_view = match prepared.and_then(|renderer| {
+            let starting = Starting {
+                app: launch.app,
+                timing: launch.timing,
+                renderer,
+            };
+            HostContentView::new(mtm, frame, starting)
+        }) {
+            Ok(content_view) => content_view,
+            Err(unavailable) => {
+                self.ivars()
+                    .graphics_card_unavailable
+                    .replace(Some(unavailable.reason));
+                stop_application(mtm);
+                return;
+            }
+        };
         window.setContentView(Some(&content_view));
         window.setDelegate(Some(ProtocolObject::from_ref(self)));
         window.makeKeyAndOrderFront(None);

@@ -1,12 +1,16 @@
 //! Runs any app that implements the host contract, with one folder per platform.
 //!
 //! [`desktop`] is the host for Linux: one window through winit, whose frames are drawn on the processor with
-//! `drawing-cpu` and presented through softbuffer. [`macos`] is the host for macOS, on `AppKit`, and [`ios`] the
-//! host for iOS, on `UIKit`: each owns a scroll view of its platform's that takes the person's scrolling, and draws its
-//! frames on the processor too. [`apple`] holds what the two Apple hosts share.
+//! `drawing-vello` and presented through softbuffer. [`macos`] is the host for macOS, on `AppKit`, and [`ios`] the
+//! host for iOS, on `UIKit`: each owns a scroll view of its platform's that takes the person's scrolling. The macOS
+//! host draws its frames on the graphics card, onto a Metal layer that presents with the scroll view's commit; the
+//! iOS host draws them on the processor. Every host draws through the seam `drawing::FrameRenderer`. [`apple`] holds
+//! what the two Apple hosts share.
 
-/// What the macOS and iOS hosts share: the contract's rules for an app in a scroll view the host owns, presenting
-/// an image drawn on the processor, and the data folder.
+/// What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
+///
+/// Drawing is on the graphics card onto a Metal layer ([`apple::LayerDrawing`]), or an image drawn on the processor
+/// set as a layer's contents, which the iOS host still does. The data folder is here too.
 ///
 /// [`apple::ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that
 /// talk to Apple's libraries are built for macOS and iOS alone.
@@ -45,7 +49,7 @@ pub mod ios;
 /// and whose place it reports to the app through an [`apple::ScrollerHost`]. What the host can say about `AppKit`
 /// without `AppKit`, such as how the scroll view is moving ([`macos::ScrollerMotionTracker`]) and what the title
 /// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
-/// [`macos::run`] returns [`macos::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
+/// [`macos::run`] returns [`macos::RunError::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
 pub mod macos;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod platform_input;

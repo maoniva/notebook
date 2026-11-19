@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use drawing_cpu::Image;
+use drawing_vello::Image;
 
 const UPDATE_VARIABLE: &str = "UPDATE_STORED_IMAGES";
 

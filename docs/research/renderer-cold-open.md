@@ -26,7 +26,7 @@ the commands and versions needed to repeat it.
   of 10 later launches under Xvfb. After a reboot, when the program and its libraries are not yet in memory,
   **120 ms**. See "A cold open budget for Linux".
 
-The choice is recorded in `docs/adr/0010-draw-on-the-processor.md`.
+The choice is recorded in `docs/adr/0010-draw-on-the-graphics-card.md`.
 
 ## Versions
 

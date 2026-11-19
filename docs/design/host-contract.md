@@ -255,35 +255,38 @@ Frame        { size: Size, scale: Scale, display_list: DisplayList }
 
 ### Who turns a display list into pixels
 
-**The host does**, with a renderer adapter. Today that is `drawing-cpu` (ADR 0010): the host hands it the display
-list, the scale and the drawing target's size in device pixels, and presents the pixels that come back. On Linux it
-copies them into the softbuffer buffer; on iOS it gives them to its layer. The host keeps the renderer between frames,
-so whatever the renderer caches, such as glyph outlines, lives as long as the window.
+**The host does**, with a renderer adapter behind the seam `drawing::FrameRenderer` (ADR 0010): the host hands it
+the display list and the scale, and a target that knows its own size in device pixels. Each adapter has its own
+target:
 
-This is the choice that lets a renderer on the graphics card arrive without touching shared code. Such a renderer
-would be a new adapter beside `drawing-cpu`, used by the host's platform folder for its own drawing target, and the
-program would pick it when it starts the host. The display list, `host-contract`, `drawing` and every `notebook-`
-crate stay as they are, because none of them ever sees pixels or a graphics device. Two other places were weighed
-and rejected:
+- `drawing-vello`'s graphics card target (vello_gpu) draws onto a surface of the graphics card that the host made from its window or layer, and presents
+  it there. The macOS host makes it from a `CAMetalLayer` and draws in its scroll view's layout pass, so the frame
+  reaches the screen in the same commit as the scroll view's move.
+- `drawing-vello`'s processor target (vello_cpu) draws onto an `Image` in memory, which the host then presents itself: on Linux it copies the pixels
+  into the softbuffer buffer, on iOS it gives them to its layer. The test host draws this way only when a test asks
+  for an image, single threaded.
 
-- **The app renders and hands over pixels.** The app would have to depend on `drawing-cpu`, which `layers.toml`
+A host names its adapter in one place, where it makes the renderer and its target, and draws every frame through
+the seam. It keeps the renderer between frames, so whatever the renderer caches, such as glyph outlines or compiled
+shaders, lives as long as the window.
+
+The display list, `host-contract` and every `notebook-` crate never see pixels or a graphics device, so a renderer
+is chosen or replaced without touching shared code. Two other places were weighed and rejected:
+
+- **The app renders and hands over pixels.** The app would have to depend on an adapter, which `layers.toml`
   forbids (an adapter is used only by the programs and by tests), and the contract would carry pixels. A renderer on
-  the graphics card draws into a surface the host owns, so it would then need a second kind of frame, and every app
+  the graphics card draws onto a surface the host owns, so it would then need a second kind of frame, and every app
   would change.
-- **A renderer trait in a shared crate.** A trait that both renderers implement would have to name the drawing
-  target, which is a pixel buffer for one and a graphics surface for the other. The trait would change on the day
-  the second renderer arrives.
+- **A seam that gives back an image.** The renderer on the graphics card has no image to give: its frame stays on
+  the graphics card. A seam of "give me an image" would make it read every frame back. The seam is "draw this display
+  list onto this target" instead, and each adapter names its target as an associated type.
 
-**This refines ADR 0010.** The record said that the contract carries pixels, not a graphics device. It carries
-neither: it carries a display list, and the pixels exist only inside the host, between `drawing-cpu` and the
-drawing target. The record's consequence is corrected in the same change as this note. Drawing on the processor,
-in the apps and in tests, is unchanged.
+**This refines ADR 0010.** The contract carries neither pixels nor a graphics device: it carries a display list, and
+pixels exist only inside the host, between the renderer and its target.
 
-- **Redrawing only what changed**, the second answer ADR 0010 gives to a missed budget, needs no change here either:
-  the display list is plain data that can be compared, so the renderer can compare a frame's list with the last one
-  and redraw only what differs. It is a row in `docs/not-yet.md`.
-- **The test host** keeps display lists as data, and turns one into pixels with `drawing-cpu`, single threaded, only
-  when a test asks for an image.
+- **Redrawing only what changed** needs no change here either: the display list is plain data that can be compared,
+  so a renderer can compare a frame's list with the last one and redraw only what differs. It is a row in
+  `docs/not-yet.md`.
 
 ### When frames are drawn
 
@@ -949,7 +952,7 @@ against the same promises a real host keeps:
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for
   one since the last, so a test never sees a frame drawn inside a batch. `force_frame` draws one unasked. Either
   comes back as a `Frame` holding its display list. An image of a frame, `host_test::draw_image`, through
-  `drawing-cpu` on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
+  `drawing-vello`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
   answers them.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a

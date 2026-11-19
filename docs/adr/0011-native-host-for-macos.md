@@ -40,4 +40,6 @@ which left a native host for macOS out of scope.
 - Linux no longer stands in for the macOS host. Shared code is unaffected: the test host plays the macOS host's
   abilities on Linux, and the Apple hosts' code is still checked from Linux. But more host code now runs only on
   the Mac, which is only sometimes free.
-- Drawing is unchanged (ADR 0010): the app draws on the processor and the native host presents the image.
+- Drawing was unchanged at first: the app drew on the processor and the native host presented the image. Since
+  ticket #78 the native host draws on the graphics card into a `CAMetalLayer`, inside its scroll view's commit
+  (ADR 0010).

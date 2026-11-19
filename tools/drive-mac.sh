@@ -1,8 +1,9 @@
 #!/bin/sh
 # Runs scripts against the real program on the Mac, through the script driver, which opens a window of the native
-# macOS host on the owner's screen for each script, gives the host each step's input inside the program and saves
-# every frame the host presents. The window ignores the mouse and never takes the keyboard, and closes when its script
-# ends. Each script's frames, frame log and report go to its own folder under NOTEBOOK_DRIVEN_FOLDER, which is
+# macOS host for each script on the display marked for agents, which it leases (tools/mac-agent-display.sh), and
+# counts a script only once its window was seen there. The driver gives the host each step's input inside the
+# program and saves every frame the host presents. The window ignores the mouse and never takes the keyboard, and
+# closes when its script ends. Each script's frames, frame log and report go to its own folder under NOTEBOOK_DRIVEN_FOLDER, which is
 # /var/tmp/notebook-rust/driven unless set. A script that runs under another platform's host abilities is not run.
 # Run it through `livetree task drive`, with script names after `--`.
 #
@@ -14,11 +15,13 @@ scripts_folder="$repository_root/crates/notebook-test-support/scripts"
 output_root=${NOTEBOOK_DRIVEN_FOLDER:-/var/tmp/notebook-rust/driven}
 
 cd "$repository_root"
+. tools/mac-agent-display.sh
 cargo build --locked -j 2 -p notebook-script-driver --bin notebook-script-driver
 
 if [ "$#" -eq 0 ]; then
     set -- $(ls "$scripts_folder" | sed -n 's/\.script$//p')
 fi
+on_agent_display "$0" "$@"
 
 mkdir -p "$output_root"
 passed=0
@@ -28,7 +31,8 @@ for name in "$@"; do
     output_folder="$output_root/$name"
     rm -rf "$output_folder"
     status=0
-    target/debug/notebook-script-driver "$scripts_folder/$name.script" "$output_folder" || status=$?
+    run_on_agent_display target/debug/notebook-script-driver "$scripts_folder/$name.script" "$output_folder" ||
+        status=$?
     case "$status" in
         0) passed=$((passed + 1)) ;;
         3) not_run=$((not_run + 1)) ;;

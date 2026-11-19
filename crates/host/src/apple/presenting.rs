@@ -1,6 +1,6 @@
 use std::ptr;
 
-use drawing_cpu::Image;
+use drawing_vello::Image;
 use objc2_core_foundation::{CFData, CFType};
 use objc2_core_graphics::{
     CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo,

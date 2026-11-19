@@ -11,7 +11,8 @@
 //! `notebook-script-driver trace <scroll> app <library-file> <trace-file>` runs the program on the library file on
 //! macOS and records a scroll trace while it plays the scroll named, inside the program; `trace <scroll> native
 //! <generated-library> <trace-file>` does the same for the platform's own text view showing that generated library's
-//! text. The scroll `by-hand` plays nothing and ends when the person closes the window.
+//! text. The scroll `by-hand` plays nothing and ends when the person closes the window. With `NOTEBOOK_FRAME_LOG` set,
+//! a trace of the app also writes the desktop program's frame log to standard error.
 //! `notebook-script-driver compare <app-trace> <native-trace>` prints where two traces of one scroll differ.
 //!
 //! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2

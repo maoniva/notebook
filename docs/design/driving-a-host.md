@@ -52,9 +52,13 @@ replaces, and shares everything else with it.
   `WindowHost`, which the event loop also feeds.
 - **The native macOS host (ADR 0011).** `host::macos::DrivenWindow` makes the host's own views, the drawing layer
   under a transparent `NSScrollView`, in a window that ignores the mouse and is shown without becoming the key
-  window, so none of the person's input reaches it. Its event loop is turned with
+  window, so none of the person's input reaches it. It opens on the display leased for agents, in the region
+  `NOTEBOOK_WINDOW_REGION` names, and joins the active Space there, as a scroll trace's window does: a window that
+  cannot be seen gets no drawable from the graphics card. Its event loop is turned with
   `nextEventMatchingMask:untilDate:inMode:dequeue:`, passing on AppKit's own events and dropping input. A refresh runs
-  the host's layout pass, the same function the content view's `layout` runs, and presents to the drawing layer.
+  the host's layout pass, the same function the content view's `layout` runs, and presents to the drawing layer, a
+  `CAMetalLayer` drawn on the graphics card. The driven window keeps each frame readable, so the image it hands the
+  driver is the frame presented, read back from the graphics card (ADR 0010).
   Since the host owns its scroller, a move of the scroller puts the scroll view where the step says, with the motion
   it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes one and
   given to the scroll view's `scrollWheel:`. What the macOS host does not take yet, keys and pointer presses among
@@ -86,7 +90,8 @@ windowing libraries and `notebook-desktop` never reaches the runner.
   the last 10 besides, kept in memory and saved when the script ends, passed or failed. The report names every frame
   and says which were saved. `expect frame like` compares the last one with the stored image. Stored images are
   drawn at one image pixel per pixel, so the driver compares only at a scale of 1 and fails the expectation at
-  another (`docs/not-yet.md`).
+  another (`docs/not-yet.md`). On the Mac the image comes from the graphics card, not from the processor target the
+  stored images were drawn with; `docs/design/scripts.md` says how far the two may differ.
 - **Frames only when something changed.** After the last step, the driver turns the event loop for half a second
   with nothing happening, refreshing as the screen would, and fails if a frame is presented then. A script ends with
   the app at rest.

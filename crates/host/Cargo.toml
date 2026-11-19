@@ -19,7 +19,8 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
-drawing-cpu = { path = "../drawing-cpu" }
+drawing = { path = "../drawing" }
+drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 
@@ -39,6 +40,7 @@ winit = { version = "=0.31.0-beta.4", default-features = false, features = [
 ] }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+drawing-vello = { path = "../drawing-vello", features = ["metal"] }
 objc2 = "=0.6.5"
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
@@ -72,6 +74,7 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "CABase",
     "CADisplayLink",
     "CALayer",
+    "CAMetalLayer",
     "CATransaction",
     "objc2-core-foundation",
 ] }
@@ -95,6 +98,7 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSResponder",
     "NSRunningApplication",
     "NSScrollView",
+    "NSScreen",
     "NSScroller",
     "NSText",
     "NSTextContainer",
@@ -128,4 +132,3 @@ objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-drawing = { path = "../drawing" }
