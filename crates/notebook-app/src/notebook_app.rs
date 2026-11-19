@@ -6,37 +6,39 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
 };
-use notebook_drawing::{
-    BlockLayout, NoteContents, draw_caret, draw_paper, draw_viewport, estimated_note_height,
-};
+use notebook_drawing::{BlockLayout, draw_caret, draw_paper, draw_viewport};
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
-use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock};
+use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::block_layouts::lay_out_loaded_blocks;
 use crate::environment::{body_line_height, text_layout_environment};
-use crate::settings::{
-    NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
-};
+use crate::new_ids::NewIds;
+use crate::settings::{SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT};
 use crate::wakes::Wakes;
 
 mod caret;
+mod editing;
 mod far_places;
 mod keys;
 mod pointer;
 mod scroller;
 mod selecting;
+mod text_input;
+mod view;
 
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
+use text_input::InputStretch;
 
 /// Notebook, as an app any host can run.
 ///
-/// It is given the storage thread and the path of the library file when it is made, and the time it launched,
-/// since it reads no clock of its own. It reads at launch once the host has started and reported the app area's
+/// It is given the storage thread and the path of the library file when it is made, the time it launched and a random
+/// seed, since it reads no clock and makes no random numbers of its own: a block an edit makes takes its id from the
+/// launch time plus the host's time since it started, and from numbers made from the seed. It reads at launch once the host has started and reported the app area's
 /// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
 /// It waits for the replies to its reads when it draws a frame, handles a scroll or the app area changes size, and
 /// right after sending one only when a key needs blocks that are not loaded.
@@ -50,12 +52,18 @@ use selecting::PointerSelecting;
 /// selects a word or a block, Shift with a press extends the selection, and dragging past the viewport scrolls
 /// toward the pointer. It draws the caret unless the host does, blinking while the window has the keyboard's focus,
 /// and the selection unless the host does.
+///
+/// Once the caret is placed it starts text input, and is its own text input document: the platform's typing replaces
+/// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
+/// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
     fonts: Fonts,
     layout_fingerprint: [u8; 8],
     launch_time: Time,
+    new_ids: NewIds,
+    last_event_time: HostTime,
     host_state: Option<HostState>,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
@@ -73,16 +81,24 @@ pub struct NotebookApp {
     caret_blink: CaretBlink,
     drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
+    text_input_started: bool,
+    input_stretch: Option<InputStretch>,
     wakes: Wakes,
     requests: Vec<HostRequest>,
 }
 
 impl NotebookApp {
-    /// An app that opens the library file at `library_path` through `storage`, launched at `launch_time`.
+    /// An app that opens the library file at `library_path` through `storage`, launched at `launch_time`, making
+    /// the random part of new ids from `random_seed`.
     ///
     /// It asks storage to open the file at once, without waiting, so the file opens while the host opens its window.
     #[must_use]
-    pub fn new(storage: Storage, library_path: PathBuf, launch_time: Time) -> Self {
+    pub fn new(
+        storage: Storage,
+        library_path: PathBuf,
+        launch_time: Time,
+        random_seed: u64,
+    ) -> Self {
         let fonts = Fonts::bundled();
         let layout_fingerprint = fonts.layout_fingerprint();
         Self {
@@ -90,6 +106,8 @@ impl NotebookApp {
             fonts,
             layout_fingerprint,
             launch_time,
+            new_ids: NewIds::new(random_seed),
+            last_event_time: HostTime::default(),
             host_state: None,
             launch_environment: None,
             view: None,
@@ -107,6 +125,8 @@ impl NotebookApp {
             caret_blink: CaretBlink::new(None),
             drawn_caret: None,
             pointer_shape: None,
+            text_input_started: false,
+            input_stretch: None,
             wakes: Wakes::default(),
             requests: Vec::new(),
         }
@@ -123,6 +143,15 @@ impl NotebookApp {
             .iter()
             .map(|note_block| note_block.block.id())
             .collect()
+    }
+
+    /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
+    ///
+    /// A host sees the text input document but not the blocks behind it, so this is how a script sees their kinds,
+    /// indents, texts and ids.
+    #[must_use]
+    pub fn loaded_run(&self) -> notebook_editing::LoadedRun<'_> {
+        self.library.loaded_run()
     }
 
     /// The viewport offset, or `None` until the notebook view is open.
@@ -245,67 +274,7 @@ impl NotebookApp {
                 .placing_caret()
                 .and_then(|placing| placing.caret_at_launch())
                 .map(Selection::caret);
-        }
-    }
-
-    fn open_view(
-        &self,
-        environment: TextLayoutEnvironment,
-        run: LaidOutRun,
-    ) -> Option<NotebookView> {
-        let notebook = self.library.notebook()?;
-        let saved_heights_hold = self.launch_environment == Some(environment);
-        let notes = notebook
-            .notes
-            .iter()
-            .map(|summary| NoteEntry {
-                id: summary.id,
-                block_count: summary.block_count,
-                exact_height: summary.height.filter(|_| saved_heights_hold),
-                estimated_height: estimated_note_height(
-                    NoteContents {
-                        block_count: summary.block_count,
-                        text_bytes: summary.text_bytes,
-                        large_heading_count: summary.large_heading_count,
-                        small_heading_count: summary.small_heading_count,
-                    },
-                    environment,
-                ),
-            })
-            .collect();
-        let mut view = NotebookView::new(notes, NOTE_VIEW_MARGINS, self.viewport_height());
-        view.set_laid_out_run(run);
-        match notebook
-            .anchor
-            .and_then(|anchor| Some((anchor.block, anchor.distance_below_viewport_top?)))
-        {
-            Some((block, distance)) => view.set_viewport_anchor(notebook_view::ViewportAnchor {
-                block,
-                distance_below_viewport_top: i64::from(distance),
-            }),
-            None => view.scroll_to_end(),
-        }
-        Some(view)
-    }
-
-    fn laid_out_run(&self) -> LaidOutRun {
-        let blocks = self
-            .library
-            .loaded_blocks()
-            .iter()
-            .filter_map(|note_block| {
-                let block = note_block.block.id();
-                Some(LaidOutBlock {
-                    note: note_block.note,
-                    block,
-                    height: self.layouts.get(&block)?.height(),
-                })
-            })
-            .collect();
-        LaidOutRun {
-            blocks,
-            reaches_start: self.library.reaches_start(),
-            reaches_end: self.library.reaches_end(),
+            self.start_text_input();
         }
     }
 
@@ -394,6 +363,7 @@ impl NotebookApp {
 
 impl App for NotebookApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        self.last_event_time = event.time;
         match event.kind {
             HostEventKind::Started(state) => self.start(state),
             HostEventKind::StateChanged(state) => self.change_state(state),
@@ -441,6 +411,7 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
+        self.follow_drawn_blocks_with_input_text();
         self.drawn_scrolled_distance = self
             .view
             .as_ref()
@@ -459,7 +430,8 @@ impl App for NotebookApp {
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        None
+        self.text_input_started
+            .then_some(self as &mut dyn TextInputDocument)
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {

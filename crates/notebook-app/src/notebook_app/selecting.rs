@@ -69,6 +69,7 @@ impl NotebookApp {
         });
         self.caret_blink.restart(time);
         self.requests.push(HostRequest::Frame);
+        self.report_own_change(false);
         EventOutcome::Handled
     }
 
@@ -80,7 +81,11 @@ impl NotebookApp {
         let viewport_offset_before = self.view.as_ref().map(NotebookView::viewport_offset);
         self.scroll_while_selecting(time);
         let viewport_offset = self.view.as_ref().map(NotebookView::viewport_offset);
-        if self.follow_pointer_with_selection_head() || viewport_offset != viewport_offset_before {
+        let selection_moved = self.follow_pointer_with_selection_head();
+        if selection_moved {
+            self.report_own_change(false);
+        }
+        if selection_moved || viewport_offset != viewport_offset_before {
             self.requests.push(HostRequest::Frame);
         }
         self.keep_scrolling_while_selecting();

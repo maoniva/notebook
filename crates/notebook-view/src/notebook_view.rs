@@ -123,6 +123,26 @@ impl NotebookView {
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
+    /// Tells the view an edit changed a note: it now holds `block_count` blocks, and its blocks grew by
+    /// `height_change` pixels, or shrank when it is negative. Its exact note height, or its estimate when none is
+    /// known, changes by as much, so the parts of the note that are not laid out keep their heights. The viewport
+    /// anchor keeps its block where it was on screen.
+    pub fn change_note(&mut self, note: NoteId, block_count: u64, height_change: i64) {
+        let Some(entry) = self.notes.iter_mut().find(|entry| entry.id == note) else {
+            return;
+        };
+        let changed = |height: u32| {
+            let height = i64::from(height).saturating_add(height_change).max(0);
+            u32::try_from(height).unwrap_or(u32::MAX)
+        };
+        entry.block_count = block_count;
+        match entry.exact_height.as_mut() {
+            Some(exact) => *exact = changed(*exact),
+            None => entry.estimated_height = changed(entry.estimated_height),
+        }
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
+    }
+
     /// Changes the height of the viewport, keeping the viewport anchor.
     pub fn set_viewport_height(&mut self, viewport_height: u32) {
         self.viewport_height = viewport_height;

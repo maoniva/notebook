@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use notebook_model::{Block, BlockId, NoteId, NotebookId, Time};
+use notebook_model::{BlockId, NoteId, NotebookId, Time};
 
 /// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
 /// `text-layout` that changes whenever its fonts or line breaking change.
@@ -67,14 +67,7 @@ pub struct NoteRequest {
     pub part: NotePart,
 }
 
-/// A block, and the note it is in.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NoteBlock {
-    /// The note the block is in.
-    pub note: NoteId,
-    /// The block.
-    pub block: Block,
-}
+pub use notebook_model::NoteBlock;
 
 /// One note as the launch read gives it: enough to know its note height without reading its blocks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

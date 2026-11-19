@@ -1,0 +1,69 @@
+use notebook_drawing::{NoteContents, estimated_note_height};
+use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, ViewportAnchor};
+use text_layout::TextLayoutEnvironment;
+
+use super::NotebookApp;
+use crate::settings::NOTE_VIEW_MARGINS;
+
+impl NotebookApp {
+    pub(super) fn open_view(
+        &self,
+        environment: TextLayoutEnvironment,
+        run: LaidOutRun,
+    ) -> Option<NotebookView> {
+        let notebook = self.library.notebook()?;
+        let saved_heights_hold = self.launch_environment == Some(environment);
+        let notes = notebook
+            .notes
+            .iter()
+            .map(|summary| NoteEntry {
+                id: summary.id,
+                block_count: summary.block_count,
+                exact_height: summary.height.filter(|_| saved_heights_hold),
+                estimated_height: estimated_note_height(
+                    NoteContents {
+                        block_count: summary.block_count,
+                        text_bytes: summary.text_bytes,
+                        large_heading_count: summary.large_heading_count,
+                        small_heading_count: summary.small_heading_count,
+                    },
+                    environment,
+                ),
+            })
+            .collect();
+        let mut view = NotebookView::new(notes, NOTE_VIEW_MARGINS, self.viewport_height());
+        view.set_laid_out_run(run);
+        match notebook
+            .anchor
+            .and_then(|anchor| Some((anchor.block, anchor.distance_below_viewport_top?)))
+        {
+            Some((block, distance)) => view.set_viewport_anchor(ViewportAnchor {
+                block,
+                distance_below_viewport_top: i64::from(distance),
+            }),
+            None => view.scroll_to_end(),
+        }
+        Some(view)
+    }
+
+    pub(super) fn laid_out_run(&self) -> LaidOutRun {
+        let blocks = self
+            .library
+            .loaded_blocks()
+            .iter()
+            .filter_map(|note_block| {
+                let block = note_block.block.id();
+                Some(LaidOutBlock {
+                    note: note_block.note,
+                    block,
+                    height: self.layouts.get(&block)?.height(),
+                })
+            })
+            .collect();
+        LaidOutRun {
+            blocks,
+            reaches_start: self.library.reaches_start(),
+            reaches_end: self.library.reaches_end(),
+        }
+    }
+}

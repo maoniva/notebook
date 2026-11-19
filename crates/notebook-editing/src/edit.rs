@@ -1,0 +1,114 @@
+use std::error::Error;
+use std::fmt;
+
+use notebook_model::{BlockId, Formats, Kind, NoteBlock, Selection, TextOffset, TextPosition};
+
+/// One change to a notebook's content, stated as data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Edit {
+    /// Replaces the text from `start` to `end` of one block with `text`, which takes exactly `formats`, and puts the
+    /// caret after it. The text holds no line break: a line break is a [`Edit::SplitBlock`].
+    ReplaceText {
+        /// The block.
+        block: BlockId,
+        /// Where the replaced text starts.
+        start: TextOffset,
+        /// Where the replaced text ends.
+        end: TextOffset,
+        /// The text put in its place.
+        text: String,
+        /// The formats the text put in takes.
+        formats: Formats,
+    },
+    /// Splits a block at a text position, as Return does.
+    ///
+    /// The text after the position goes to a new block, `new_block`, after the block, with the same indent: a list
+    /// item of the same kind for a list item, unchecked for a checkbox list item, and a body block otherwise. The
+    /// caret goes to the new block's start. At the start of a block that holds text, the new block is an empty one
+    /// put before it instead, and the caret stays. An empty list item is not split: it becomes a body block.
+    SplitBlock {
+        /// Where the block is split.
+        at: TextPosition,
+        /// The id of the block it makes.
+        new_block: BlockId,
+    },
+    /// Joins a block to the one before it in its note, as Backspace at a block's start does.
+    ///
+    /// The block's text and formats go to the end of the block before, which keeps its id, kind and indent, and the
+    /// caret goes between the two texts. When the block before is empty, it is removed instead, and the block keeps
+    /// its own id, kind and indent, with the caret at its start.
+    JoinBlock {
+        /// The block joined to the one before.
+        block: BlockId,
+    },
+    /// Gives a block another kind, keeping its text, formats and indent.
+    SetKind {
+        /// The block.
+        block: BlockId,
+        /// Its new kind.
+        kind: Kind,
+    },
+}
+
+/// The loaded blocks an edit is planned on: blocks next to each other in notebook order, crossing from note to note.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LoadedRun<'a> {
+    /// The blocks, in notebook order.
+    pub blocks: &'a [NoteBlock],
+    /// Whether the first block is the first of the notebook.
+    pub reaches_start: bool,
+    /// Whether the last block is the last of the notebook.
+    pub reaches_end: bool,
+}
+
+/// The change an edit produces: blocks to put, blocks to remove and the selection afterwards.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Patch {
+    /// Blocks to put, whole, in notebook order: each replaces the block of the same id, or is added to its note at
+    /// its order key.
+    pub put: Vec<NoteBlock>,
+    /// Blocks to remove.
+    pub remove: Vec<BlockId>,
+    /// The selection once the patch is applied.
+    pub selection: Selection,
+}
+
+/// An edit planned: the patch that makes it, and the inverse patch, which restores the blocks exactly and puts back
+/// the selection from before the edit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlannedEdit {
+    /// The patch that makes the edit.
+    pub patch: Patch,
+    /// The patch that reverses it.
+    pub inverse: Patch,
+}
+
+/// Why an edit cannot be planned on the loaded blocks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// The block the edit names is not loaded.
+    BlockNotLoaded,
+    /// The edit needs a block beside the loaded ones, such as the block before the first loaded block.
+    NeighbourNotLoaded,
+    /// The edit joins the first block of a note, which has no block before it in its note.
+    FirstBlockOfNote,
+    /// A text offset of the edit is past its block's text or inside one of its characters, or a range ends before
+    /// it starts.
+    OffTheText,
+    /// The text the edit puts in holds a line break or a NUL character.
+    TextNotAllowed,
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::BlockNotLoaded => "the block the edit names is not loaded",
+            Self::NeighbourNotLoaded => "the edit needs a block that is not loaded",
+            Self::FirstBlockOfNote => "the first block of a note has no block before it to join",
+            Self::OffTheText => "a text offset of the edit is not on its block's text",
+            Self::TextNotAllowed => "the text holds a line break or a NUL character",
+        })
+    }
+}
+
+impl Error for Refusal {}

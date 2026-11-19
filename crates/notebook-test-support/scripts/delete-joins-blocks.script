@@ -1,0 +1,39 @@
+# Delete removes the character after the caret. At a block's end it joins the next block of the note to it, and at
+# a note's last block it does nothing.
+
+note
+  body "Tea"
+  numbered "and cake"
+note
+  body "Later"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 1 offset 5
+press keys for delete forward
+expect ignored
+expect note 2 blocks body "Later"
+
+press keys for move up
+press keys for move up
+press keys for move to line start
+expect caret at note 1 block 1 offset 0
+press keys for delete forward
+expect handled
+expect note 1 blocks body "ea", numbered "and cake"
+press keys for move to line end
+press keys for delete forward
+expect note 1 blocks body "eaand cake"
+expect caret at note 1 block 1 offset 2
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d"
+
+# The note's last block: Delete at its end does not reach into the next note.
+press keys for move to line end
+press keys for delete forward
+expect ignored
+expect note 1 blocks body "eaand cake"
+expect note 2 blocks body "Later"
+refresh
+expect frame

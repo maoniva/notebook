@@ -51,6 +51,11 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("move to notebook start", &["Control+Home"]),
             ("move to notebook end", &["Control+End"]),
             ("select all", &["Control+A"]),
+            ("split block", &["Enter"]),
+            ("delete backward", &["Backspace"]),
+            ("delete forward", &["Delete"]),
+            ("delete word backward", &["Control+Backspace"]),
+            ("delete word forward", &["Control+Delete"]),
         ])
     );
 }
@@ -91,6 +96,11 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
                 &["Command+ArrowDown", "Command+End"]
             ),
             ("select all", &["Command+A"]),
+            ("split block", &["Enter"]),
+            ("delete backward", &["Backspace"]),
+            ("delete forward", &["Delete"]),
+            ("delete word backward", &["Alt+Backspace"]),
+            ("delete word forward", &["Alt+Delete"]),
         ])
     );
 }
@@ -222,6 +232,30 @@ fn a_move_from_the_platform_names_the_same_actions() {
             Some(Action::MoveToNotebookEnd(NotebookEnd::End)),
             None,
             Some(Action::SelectAll),
+            None,
+        ]
+    );
+}
+
+#[test]
+fn a_line_break_and_a_deletion_from_the_platform_name_the_typing_actions() {
+    use TextDirection::{Backward, Forward};
+    let delete = |direction, unit| TextCommand::Delete { direction, unit };
+    assert_eq!(
+        [
+            action_for_text_command(TextCommand::InsertLineBreak),
+            action_for_text_command(delete(Backward, TextUnit::Character)),
+            action_for_text_command(delete(Forward, TextUnit::Character)),
+            action_for_text_command(delete(Backward, TextUnit::Word)),
+            action_for_text_command(delete(Forward, TextUnit::Word)),
+            action_for_text_command(delete(Forward, TextUnit::Paragraph)),
+        ],
+        [
+            Some(Action::SplitBlock),
+            Some(Action::Delete(CaretMovement::Left)),
+            Some(Action::Delete(CaretMovement::Right)),
+            Some(Action::Delete(CaretMovement::WordLeft)),
+            Some(Action::Delete(CaretMovement::WordRight)),
             None,
         ]
     );

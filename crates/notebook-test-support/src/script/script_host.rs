@@ -70,6 +70,9 @@ pub trait ScriptHost {
     /// Sends a key going down or up, as the platform reports it.
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome;
 
+    /// Commits text from an input method, over the composing text if there is any and the selection otherwise.
+    fn commit_text(&mut self, text: &str) -> EventOutcome;
+
     /// Gives the window the keyboard's focus, or takes it away.
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome;
 
@@ -172,6 +175,11 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
         Self::set_window_focus(self, focused)
+    }
+
+    fn commit_text(&mut self, text: &str) -> EventOutcome {
+        Self::commit_text(self, text);
+        EventOutcome::Handled
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {

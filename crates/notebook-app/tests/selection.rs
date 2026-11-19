@@ -15,7 +15,7 @@ fn open_small_library_in(state: HostState) -> TestHost<NotebookApp> {
     notebook_test_support::make_generated_library(&notebook_test_support::Recipe::SMALL, &path)
         .expect("the small library is made");
     let storage = notebook_store_sqlite::start_storage_thread().expect("the storage thread starts");
-    TestHost::new(NotebookApp::new(storage, path, LAUNCH_TIME), state)
+    TestHost::new(NotebookApp::new(storage, path, LAUNCH_TIME, 0), state)
 }
 
 fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {

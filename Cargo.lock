@@ -1002,6 +1002,7 @@ dependencies = [
  "host-contract",
  "host-test",
  "notebook-drawing",
+ "notebook-editing",
  "notebook-editor",
  "notebook-library",
  "notebook-model",
@@ -1037,6 +1038,9 @@ dependencies = [
 [[package]]
 name = "notebook-editing"
 version = "0.0.0"
+dependencies = [
+ "notebook-model",
+]
 
 [[package]]
 name = "notebook-editor"
@@ -1044,6 +1048,7 @@ version = "0.0.0"
 dependencies = [
  "geometry",
  "host-contract",
+ "notebook-editing",
  "notebook-model",
  "notebook-view",
  "text-layout",
@@ -1063,8 +1068,10 @@ dependencies = [
 name = "notebook-library"
 version = "0.0.0"
 dependencies = [
+ "notebook-editing",
  "notebook-model",
  "notebook-store",
+ "proptest",
 ]
 
 [[package]]
@@ -1111,6 +1118,7 @@ dependencies = [
  "host-contract",
  "host-test",
  "notebook-app",
+ "notebook-editing",
  "notebook-editor",
  "notebook-library",
  "notebook-model",

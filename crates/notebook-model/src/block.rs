@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::{BlockId, Indent, OrderKey, Span};
+use crate::{BlockId, Indent, NoteId, OrderKey, Span};
 
 /// What sort of block a block is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -25,6 +25,15 @@ pub enum Kind {
 
 const SECTION_BREAK_TEXTS: [&str; 4] = ["***", "...", "•••", "…"];
 
+/// A block, and the note it is in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoteBlock {
+    /// The note the block is in.
+    pub note: NoteId,
+    /// The block.
+    pub block: Block,
+}
+
 /// The values a [`Block`] is built from, before they are checked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockParts {
@@ -44,6 +53,8 @@ pub struct BlockParts {
 
 /// One paragraph-sized piece of a note: text with a kind, an indent and formats.
 ///
+/// Its text holds no NUL character and no line break.
+///
 /// A block's spans are in one canonical form: in order and apart, each holding text and at least one format, on
 /// character boundaries of the text, with no two touching spans carrying the same formats.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +65,8 @@ pub struct Block(BlockParts);
 pub enum BlockError {
     /// The text holds a NUL character.
     TextHoldsNul,
+    /// The text holds a line break, `"\n"` or `"\r"`. A line break in typed text splits a block instead.
+    TextHoldsLineBreak,
     /// A span starts before the span ahead of it ends.
     SpansOutOfOrder,
     /// A span starts where it ends.
@@ -70,6 +83,7 @@ impl fmt::Display for BlockError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::TextHoldsNul => "a block's text cannot hold a NUL character",
+            Self::TextHoldsLineBreak => "a block's text cannot hold a line break",
             Self::SpansOutOfOrder => "a block's spans must be in order and apart",
             Self::SpanIsEmpty => "a span must hold some text",
             Self::SpanHasNoFormats => "a span must carry a format",
@@ -86,10 +100,14 @@ impl Block {
     ///
     /// # Errors
     ///
-    /// Returns an error when the text holds a NUL character or the spans are not in canonical form.
+    /// Returns an error when the text holds a NUL character or a line break, or the spans are not in canonical
+    /// form.
     pub fn new(parts: BlockParts) -> Result<Self, BlockError> {
         if parts.text.contains('\0') {
             return Err(BlockError::TextHoldsNul);
+        }
+        if parts.text.contains(['\n', '\r']) {
+            return Err(BlockError::TextHoldsLineBreak);
         }
         check_spans(&parts.text, &parts.spans)?;
         Ok(Self(parts))

@@ -1,6 +1,6 @@
 use host_contract::{EventOutcome, HostRequest, HostTime, KeyEvent, ScrollReason, TextCommand};
 use notebook_editor::{
-    Action, CaretBlock, action_for_key, action_for_text_command, move_selection,
+    Action, CaretBlock, TypedPiece, action_for_key, action_for_text_command, move_selection,
 };
 use notebook_model::TextPosition;
 use notebook_store::Direction;
@@ -32,7 +32,9 @@ impl NotebookApp {
     fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
         match action {
-            Action::Move(_) | Action::Extend(_) => self.move_selection_for(action, time),
+            Action::Move(_) | Action::Extend(_) | Action::SplitBlock | Action::Delete(_) => {
+                self.move_selection_for(action, time)
+            }
             Action::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, time),
             Action::SelectAll => self.select_note(time),
         }
@@ -43,6 +45,36 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         self.load_blocks_beside(selection.head);
+        let edited = match action {
+            Action::SplitBlock => self.type_pieces(&[TypedPiece::LineBreak]),
+            Action::Delete(movement) => self.delete_towards(movement),
+            Action::Move(_)
+            | Action::Extend(_)
+            | Action::MoveToNotebookEnd(_)
+            | Action::SelectAll => {
+                return self.move_selection_by(action, time);
+            }
+        };
+        if !edited {
+            return EventOutcome::Ignored;
+        }
+        self.show_selection_moved(time, true);
+        EventOutcome::Handled
+    }
+
+    pub(super) fn show_selection_moved(&mut self, time: HostTime, text_changed: bool) {
+        self.caret_blink.restart(time);
+        if let Some(selection) = self.selection {
+            self.reveal(selection.head);
+        }
+        self.requests.push(HostRequest::Frame);
+        self.report_own_change(text_changed);
+    }
+
+    fn move_selection_by(&mut self, action: Action, time: HostTime) -> EventOutcome {
+        let Some(selection) = self.selection else {
+            return EventOutcome::Ignored;
+        };
         let Some(moved) = self
             .with_caret_blocks(|blocks| move_selection(blocks, selection, self.caret_goal, action))
             .flatten()
@@ -51,13 +83,11 @@ impl NotebookApp {
         };
         self.selection = Some(moved.selection);
         self.caret_goal = moved.caret_goal;
-        self.caret_blink.restart(time);
-        self.reveal(moved.selection.head);
-        self.requests.push(HostRequest::Frame);
+        self.show_selection_moved(time, false);
         EventOutcome::Handled
     }
 
-    fn load_blocks_beside(&mut self, position: TextPosition) {
+    pub(super) fn load_blocks_beside(&mut self, position: TextPosition) {
         let loaded = self.library.loaded_blocks();
         let first = loaded.first().map(|note_block| note_block.block.id());
         let last = loaded.last().map(|note_block| note_block.block.id());
@@ -73,7 +103,10 @@ impl NotebookApp {
         self.bring_view_up_to_date();
     }
 
-    fn with_caret_blocks<T>(&self, use_blocks: impl FnOnce(&[CaretBlock<'_>]) -> T) -> Option<T> {
+    pub(super) fn with_caret_blocks<T>(
+        &self,
+        use_blocks: impl FnOnce(&[CaretBlock<'_>]) -> T,
+    ) -> Option<T> {
         let text_left = f32::from(picture(self.host_state?).text_left);
         let blocks: Vec<CaretBlock<'_>> = self
             .library
@@ -93,7 +126,7 @@ impl NotebookApp {
         Some(use_blocks(&blocks))
     }
 
-    fn reveal(&mut self, position: TextPosition) {
+    pub(super) fn reveal(&mut self, position: TextPosition) {
         let Some(view) = self.view.as_mut() else {
             return;
         };

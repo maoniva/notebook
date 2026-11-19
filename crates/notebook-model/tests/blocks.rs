@@ -74,6 +74,29 @@ fn a_block_text_cannot_hold_a_nul_character() {
 }
 
 #[test]
+fn a_block_text_cannot_hold_a_line_break() {
+    for text in ["one\ntwo", "one\rtwo", "one\r\ntwo", "\n"] {
+        assert_eq!(
+            Block::new(parts(text, vec![])),
+            Err(BlockError::TextHoldsLineBreak),
+            "{text:?}"
+        );
+    }
+    assert_eq!(
+        Block::new(parts("one\ttwo", vec![])).map(|block| block.text().to_owned()),
+        Ok("one\ttwo".to_owned())
+    );
+}
+
+#[test]
+fn formats_without_others_drop_only_those() {
+    let bold_highlight = Formats::BOLD.with(Formats::HIGHLIGHT);
+    assert_eq!(bold_highlight.without(Formats::HIGHLIGHT), Formats::BOLD);
+    assert_eq!(Formats::BOLD.without(Formats::ITALIC), Formats::BOLD);
+    assert_eq!(Formats::NONE.without(Formats::BOLD), Formats::NONE);
+}
+
+#[test]
 fn spans_must_be_in_order_and_apart() {
     let text = "Hello world";
     let overlapping = vec![

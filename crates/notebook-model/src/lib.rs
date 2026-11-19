@@ -11,7 +11,7 @@ mod order_key;
 mod selection;
 mod text;
 
-pub use block::{Block, BlockError, BlockParts, Kind};
+pub use block::{Block, BlockError, BlockParts, Kind, NoteBlock};
 pub use id::{BlockId, Id, NoteId, NotebookId, Time};
 pub use order_key::{OrderKey, OrderKeyError};
 pub use selection::{Selection, TextPosition};

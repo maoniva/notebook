@@ -18,6 +18,7 @@ path = "tests/main.rs"
 [dependencies]
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
+notebook-editing = { path = "../notebook-editing" }
 notebook-model = { path = "../notebook-model" }
 notebook-view = { path = "../notebook-view" }
 text-layout = { path = "../text-layout" }

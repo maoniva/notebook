@@ -130,6 +130,12 @@ impl Formats {
         Self(self.0 | other.0)
     }
 
+    /// These formats without any of the formats in `other`.
+    #[must_use]
+    pub const fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
     /// Whether these formats hold every format in `other`.
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {

@@ -22,6 +22,7 @@ use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 
+mod block_checks;
 mod loading_checks;
 mod pointer_steps;
 mod scroller_checks;
@@ -30,6 +31,8 @@ mod selection_checks;
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
 const MOST_REPEATS: u32 = 100_000;
+
+const RANDOM_SEED: u64 = 32;
 
 static NEXT_LIBRARY: AtomicU32 = AtomicU32::new(0);
 
@@ -106,6 +109,7 @@ impl ScriptRun {
     fn take_one(&mut self, step: &Step) -> Result<(), String> {
         let taken = self.take_input(step).unwrap_or_else(|| self.check(step));
         self.take_requests();
+        self.names.follow(self.host.app().loaded_run());
         taken
     }
 
@@ -166,6 +170,8 @@ impl ScriptRun {
             Step::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             Step::LaunchAgain(anchor) => return Some(self.launch_again(anchor)),
             Step::PressKeysFor(row) => self.press_keys_for(row),
+            Step::Type(ref text) => Ok(self.type_text(text)),
+            Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
             _ => return None,
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
@@ -258,6 +264,8 @@ impl ScriptRun {
                 self.check_only_blocks_loaded(*first, *last)
             }
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
+            Step::ExpectNoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
+            Step::ExpectNoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)
@@ -269,7 +277,9 @@ impl ScriptRun {
             | Step::Pointer(..)
             | Step::WindowFocus(_)
             | Step::LaunchAgain(_)
-            | Step::PressKeysFor(_) => unreachable!("input is taken, not checked"),
+            | Step::PressKeysFor(_)
+            | Step::Type(_)
+            | Step::InputMethodCommits(_) => unreachable!("input is taken, not checked"),
         }
     }
 
@@ -436,6 +446,7 @@ fn launched_app(library_path: &Path, launched_at: Time) -> Result<NotebookApp, S
         storage,
         library_path.to_path_buf(),
         launched_at,
+        RANDOM_SEED,
     ))
 }
 

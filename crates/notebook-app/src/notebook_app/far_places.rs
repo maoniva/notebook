@@ -47,6 +47,7 @@ impl NotebookApp {
         self.caret_goal = None;
         self.caret_blink.restart(time);
         self.requests.push(HostRequest::Frame);
+        self.report_own_change(false);
         EventOutcome::Handled
     }
 
@@ -78,6 +79,7 @@ impl NotebookApp {
         self.caret_goal = None;
         self.caret_blink.restart(time);
         self.requests.push(HostRequest::Frame);
+        self.report_own_change(false);
         EventOutcome::Handled
     }
 

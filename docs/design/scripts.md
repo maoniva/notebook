@@ -28,7 +28,7 @@ ticket extends this one format with the steps and expectations it needs. The run
 A script is lines of words. A blank line is skipped, and so is a line whose first character, after any spaces, is
 `#`: a script explains itself in such lines, because a script is not code. Spaces at the start of a line are
 ignored, so the blocks of a note can be indented under it. Words are separated by spaces, and a comma is a word of
-its own; text in double quotes is one word, in which `\"` is a quote and `\\` a backslash.
+its own; text in double quotes is one word, in which `\"` is a quote, `\\` a backslash and `\n` a line break.
 
 The first lines set the scene, and every other line is a step. The scene is complete at the first step, and the
 host starts the app there, at host time zero:
@@ -91,6 +91,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
 | `shift click at <x> <y>` | The same with Shift held down |
 | `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. |
+| `type "<text>"` | Each character of the text is typed with a key of its own, pressed and released with its text: the app ignores the key, so the host types its text over the selection through the text input document. `expect handled` and `expect ignored` look at the last press. |
+| `input method commits "<text>"` | An input method commits the text over the composing text if there is any and the selection otherwise, through the text input document; the text may hold line breaks, written `\n` |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
 | `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would. The app saves nothing itself yet (`docs/not-yet.md`). |
@@ -114,6 +116,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
+| `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, and the text in quotes. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
+| `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
 | `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
@@ -126,7 +130,8 @@ Every step means what it means on the test host, with these differences:
 - `scroll` gives the host a wheel turned by lines or by device pixels at the middle of the app area, in the units the
   platform reports.
 - `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
-  them.
+  them, and `type` gives it each character's key going down with its text and then up.
+- `input method commits` gives the host an input method's commit, which it applies through the text input document.
 - `move pointer to`, `press at`, `release at`, `click at` and `shift click at` give the host the modifier keys held,
   the pointer's place in device pixels and the primary button going down or up there; `window gains focus` and
   `window loses focus` give it the focus.

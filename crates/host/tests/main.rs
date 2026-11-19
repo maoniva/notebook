@@ -6,4 +6,6 @@ mod macos_host;
 mod recording_app;
 mod scroller_host;
 #[cfg(target_os = "linux")]
+mod typing;
+#[cfg(target_os = "linux")]
 mod window_host;

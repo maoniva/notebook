@@ -106,7 +106,9 @@ impl<A: App> TestHost<A> {
             panic!("text input is started, but the app has no text input document")
         });
         change(document);
+        self.changing_document = true;
         self.take_app_requests();
+        self.changing_document = false;
     }
 }
 

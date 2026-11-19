@@ -1,11 +1,11 @@
 #!/bin/sh
-# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves five
+# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves six
 # screenshots: the first screen, the screen after ten clicks of the wheel, the screen after a click on the text,
-# which puts the caret where it was clicked, the screen after the arrow keys move the caret, and the screen after a
-# drag across the text, which selects it. With no window manager the window has no keyboard focus, so it is given
-# the focus before the keys, which starts the caret blinking. It also counts the frames presented at launch, while
-# nothing happens, after the wheel, after the click, after the keys and after the drag. Run it through
-# `livetree task screenshot`.
+# which puts the caret where it was clicked, the screen after the arrow keys move the caret, the screen after typing
+# text with a Return in it, and the screen after a drag across the text, which selects it. With no window manager
+# the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
+# also counts the frames presented at launch, while nothing happens, after the wheel, after the click, after the
+# keys, while typing and after the drag. Run it through `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
 set -eu
@@ -17,6 +17,8 @@ screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"
 arrow_keys="Right Right Right Right Right Down Down Down"
+typed_text="Typed here"
+typed_after_return="on a line of its own"
 drag_start="300 250"
 drag_end="900 650"
 
@@ -100,11 +102,19 @@ frames_after_keys=$(($(frames) - frames_at_launch - frames_while_idle - frames_a
     frames_on_focus))
 screenshot after-keys.png
 
+frames_before_typing=$(frames)
+DISPLAY="$display" xdotool type --delay 50 "$typed_text"
+DISPLAY="$display" xdotool key --delay 50 Return
+DISPLAY="$display" xdotool type --delay 50 "$typed_after_return"
+sleep 0.2
+frames_after_typing=$(($(frames) - frames_before_typing))
+screenshot after-typing.png
+
+frames_before_drag=$(frames)
 sleep 0.6
 DISPLAY="$display" xdotool mousemove $drag_start mousedown 1 mousemove $drag_end mouseup 1
 sleep 0.2
-frames_after_drag=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click -
-    frames_on_focus - frames_after_keys))
+frames_after_drag=$(($(frames) - frames_before_drag))
 screenshot after-drag.png
 
 kill "$app_pid"
@@ -116,11 +126,12 @@ echo "Frames presented in 2 s with nothing happening: $frames_while_idle"
 echo "Frames presented after $wheel_clicks clicks of the wheel: $frames_after_wheel"
 echo "Frames presented in 0.2 s after a click at $click_place: $frames_after_click"
 echo "Frames presented in 0.2 s after the keys $arrow_keys: $frames_after_keys"
+echo "Frames presented while typing \"$typed_text\", Return and \"$typed_after_return\": $frames_after_typing"
 echo "Frames presented in 0.8 s around a drag from $drag_start to $drag_end, with the caret blinking before it: \
 $frames_after_drag"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
 echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png $output_folder/after-click.png" \
-    "$output_folder/after-keys.png $output_folder/after-drag.png"
+    "$output_folder/after-keys.png $output_folder/after-typing.png $output_folder/after-drag.png"
 echo "Frame log: $output_folder/frames.log"
 if [ "$frames_while_idle" -ne 0 ]; then
     echo "The program presented frames while nothing happened" >&2
@@ -138,7 +149,11 @@ if [ "$frames_after_keys" -eq 0 ] || cmp -s "$output_folder/after-click.png" "$o
     echo "The arrow keys did not move the caret" >&2
     exit 1
 fi
-if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-keys.png" "$output_folder/after-drag.png"; then
+if [ "$frames_after_typing" -eq 0 ] || cmp -s "$output_folder/after-keys.png" "$output_folder/after-typing.png"; then
+    echo "Typing showed no text" >&2
+    exit 1
+fi
+if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-typing.png" "$output_folder/after-drag.png"; then
     echo "The drag did not select" >&2
     exit 1
 fi

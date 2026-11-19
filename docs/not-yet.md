@@ -11,6 +11,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| Composing text through the text input document. `NotebookApp`'s `set_composing` and `end_composing` do nothing and `composing_range` is always `None`, so an input method's composing text is neither shown nor kept (ticket #48). | `notebook-editor`, `notebook-app` |
+| Reporting a change of where the text sits on screen. The app reports `Changed` with `geometry` only when the blocks the input text covers change, so a scroll that keeps the same blocks on screen leaves an input method's idea of the caret's rectangle behind (ticket #48). | `notebook-app` |
+| Sentences in the text input document. `unit_boundary` takes `TextUnit::Sentence` as a block, since text layout finds no sentence boundaries. | `text-layout`, `notebook-app` |
 | Right-to-left text: layout, caret movement and hit testing where the direction changes | `text-layout` |
 | Chinese, Japanese, Indic and Thai layout and line breaks, and their fonts | `text-layout` |
 | Font fallback beyond one fallback font per platform | `text-layout` |
@@ -73,7 +76,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The iOS app in TestFlight or the App Store, or on a phone the team's profile does not list. `tools/bundle-ios.sh --device` signs for development with an Xcode-managed profile already on the Mac, and its version stays 0.0.0. | `tools/` |
 | The macOS app on another Mac: signing with a Developer ID and notarising. `tools/bundle-mac.sh` signs ad hoc, which Gatekeeper refuses in a copy downloaded on another Mac. | `tools/` |
 | Putting a library on an iPhone or a Mac from inside the app. `tools/install-mac.sh` and `tools/install-iphone.sh` copy a library file into the app's data folder from the Mac. | `notebook-store`, with sync |
-| Text input in the desktop host, and touches and pens on Linux. `WindowHost` passes the wheel, the mouse's moves and the presses and releases of its buttons, keys, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. The pointer entering and leaving the window is not passed either, nor are the presses winit makes up for keys held when the window gains the focus. | `host` (desktop) |
+| Input methods in the desktop host, and touches and pens on Linux. `WindowHost` passes the wheel, the mouse's moves and the presses and releases of its buttons, keys, modifiers, the window's size, scale, focus and visibility and closing, and types each key's text through the text input document once the app starts text input; `WindowHost::commit_text` commits text the same way, but nothing calls it yet, since winit's input method is never enabled and its `Ime` events never reach the host (ticket #48). The pointer entering and leaving the window is not passed either, nor are the presses winit makes up for keys held when the window gains the focus. | `host` (desktop) |
 | Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
 | The app leaving the screen on Wayland. winit reports no `Occluded` there, so the desktop host sends no `Background` or `Foreground` on Wayland. | `host` (desktop) |
 | A title in the window's own decorations on Wayland. winit's `wayland-csd-adwaita-notitle` is used because drawing the title loads fontconfig and scans the system's fonts (`docs/research/renderer-cold-open.md`). | `host` (desktop) |
@@ -90,7 +93,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |
 | Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
 | Saving note heights for a text layout environment the library file does not hold. Only the launch read adds an environment; a save's heights for any other are dropped, since heights are rebuildable. | `notebook-store` |
-| Unsaved edits and when to save them. `OpenLibrary` holds loaded blocks only. | `notebook-library` |
+| Unsaved edits and when to save them. `OpenLibrary` applies edits to the loaded blocks only and saves nothing, so an edited block that scrolling takes far from the viewport is let go of like any other and read back as it was stored, losing the edit, and quitting loses every edit (ticket #35). | `notebook-library` |
 | Saving from the app. `notebook-app` never saves: no edits exist yet, and the note heights it finds and the viewport anchor are not written back. | `notebook-library`, `notebook-app` |
 | Giving an empty library its first notebook and note, and telling the person when the library cannot be opened or read. The app draws a blank viewport in both cases. | `notebook-library`, `notebook-app` |
 | Moving a scroll bar or a dragged scroller far from the loaded blocks at once. Only the start and the end of the notebook are reached at once, by a read that starts at a note; any other viewport far from the loaded blocks is reached by reading one screen of blocks after another from the nearer end of those loaded. | `notebook-library`, `notebook-app`, with a read that starts at a block anywhere |
@@ -101,17 +104,19 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| Deleting and typing over a selection across blocks or notes. `replace_range` over a range that crosses blocks, other than the one line break between two, does nothing, and so do typing, Return, Backspace and Delete while the selection crosses blocks (ticket #33). | `notebook-editing`, `notebook-editor` |
+| Undo steps. An edit is planned with its inverse patch, but nothing records the inverse, so nothing can be undone (ticket #34). | `notebook-editing`, `notebook-library` |
+| Keeping the list item rule past the loaded blocks. An edit that lowers the indent of a note's last loaded list item, when more of the note may follow unloaded, is refused, since the list items after it might need lowering too. Deleting is then ignored at that block. | `notebook-editing`, with a read of the blocks after it |
 | Blocks that hold other blocks, such as a table (ADR 0002) | `notebook-model`, with a new decision |
 | Marks on text beyond the five formats, such as a link or a date | `notebook-model` |
 | A title or a preview for a note. Defined when the list of notes is planned. | `notebook-model` |
 | Formatting kept when pasting from other apps | `notebook-editing` |
-| Which characters a block's text may hold beyond refusing NUL, such as whether it may contain a line break. `Block::new` refuses only NUL. | `notebook-model` |
 | Fragments. Phase 1 builds them with cut, copy and paste. `notebook-model` holds text positions and selections. | `notebook-model` |
 | Presses by a finger or a pen. `NotebookApp` places the caret and selects only with the primary button of a mouse; touch is ticket #47. | `notebook-app`, `notebook-editor` |
 | Keeping a caret's block loaded, and letting go of the blocks between a selection and a viewport far from it. The loaded blocks are one run, so `OpenLibrary::unload` keeps a selection that is not a caret loaded by keeping every block from it to the viewport, and lets go of a caret's block like any other, so that the run does not stretch from the caret to wherever the viewport goes; the caret is drawn again once its block is read back. Until then a key that moves the caret is ignored, and nothing scrolls back to it. Select All loads the whole of the caret's note and keeps it loaded while it is selected, laying out every block of it, 8,200 in the large generated library. | `notebook-library`, with loaded blocks in more than one run |
 | Extending the selection to the start or the end of the notebook, with Shift and the keys for them. They name no action, since the selection would keep every block between loaded. | `notebook-editor`, once loaded blocks can be in more than one run |
 | The pointer shape when the notebook view moves under a still pointer. `NotebookApp` works out the shape when the pointer moves or enters, so scrolling text under a still pointer leaves the shape it had. | `notebook-app` |
-| Formats on the blocks a script writes. A block line gives a kind, an indent and text, and its text carries no spans. | `notebook-test-support`, the block lines of `docs/design/scripts.md` |
+| Formats on the blocks a script writes and expects. A block line gives a kind, an indent and text, and its text carries no spans, so `expect note <n> blocks` checks no formats either; formats across an edit are tested in `notebook-editing`. | `notebook-test-support`, the block lines of `docs/design/scripts.md` |
 
 ## Checks
 
@@ -120,7 +125,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A check for duplicated code | `xtask` |
 | Queries built from pieces at run time, or written in a macro. The query check reads whole string literals and `.sql` files. | `xtask`, `database-queries` |
 | Platform checks made at run time other than `std::env::consts`, such as a build script reading `CARGO_CFG_TARGET_OS` | `xtask`, `platform-checks` |
-| A check in the test host that the app never reports a change made through the text input document back with `TextInputRequest::Changed`. The test host checks the document's offsets, frame sizes, service ids and `Close`, and records `Changed` without judging it. | `host-test` |
 | Docs written inside a macro, which the comment check cannot follow to the item the macro makes. Such a file would need an exception, and none has one: the id types are written out. | `xtask`, `comments` |
 | A check that every crate's `Cargo.toml` takes its lints from the workspace and switches none off | `xtask`, `lint-markers` |
 | The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |

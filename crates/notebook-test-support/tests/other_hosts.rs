@@ -87,6 +87,11 @@ impl ScriptHost for WatchedHost {
         self.host.set_window_focus(focused)
     }
 
+    fn commit_text(&mut self, text: &str) -> EventOutcome {
+        self.host.commit_text(text);
+        EventOutcome::Handled
+    }
+
     fn launch_again(&mut self, _app: NotebookApp) -> Result<(), String> {
         Err("this host launches once".to_owned())
     }

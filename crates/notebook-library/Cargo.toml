@@ -19,5 +19,9 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+notebook-editing = { path = "../notebook-editing" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
+
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

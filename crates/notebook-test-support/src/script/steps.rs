@@ -8,6 +8,7 @@ use host_contract::{
 
 use notebook_editor::{ActionRow, action_named};
 
+use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::words::{Values, Word, match_phrase};
 
 /// One line of a script after its scene: input to the app, or an expectation of what it did.
@@ -35,6 +36,8 @@ pub enum Step {
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),
     PressKeysFor(&'static ActionRow),
+    Type(String),
+    InputMethodCommits(String),
     ExpectFrame,
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
@@ -58,6 +61,14 @@ pub enum Step {
     },
     ExpectCaretDrawn(Option<Point>),
     ExpectPointerShape(PointerShape),
+    ExpectNoteBlocks {
+        note: usize,
+        blocks: Vec<BlockLine>,
+    },
+    ExpectNoteBlockIds {
+        note: usize,
+        ids: Vec<String>,
+    },
 }
 
 /// What a mouse's primary button does in a step, at a point of the app area.
@@ -166,6 +177,11 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
     ("launch again", read_launch_again),
     ("press keys for", read_press_keys_for),
+    ("type", |values| Ok(Step::Type(quoted(values)?))),
+    ("input method commits", |values| {
+        Ok(Step::InputMethodCommits(quoted(values)?))
+    }),
+    ("expect note", read_expect_note),
     ("expect frame", |_| Ok(Step::ExpectFrame)),
     ("expect no frame", |_| Ok(Step::ExpectNoFrame)),
     ("expect handled", |_| {

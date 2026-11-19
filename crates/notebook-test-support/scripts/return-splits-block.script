@@ -1,0 +1,54 @@
+# Return splits a block at the caret: the text after the caret goes to a new block after it, with a new id, and the
+# caret goes to the new block's start. A heading's new block is body, a list item's is a list item of its kind, a
+# checkbox list item's unchecked. Return in an empty list item makes it body, and Return at the start of a block
+# with text puts an empty block before it, leaving the caret where it was.
+
+note
+  large heading "Shopping"
+  checkbox checked indent 0 "Eggs and milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 13
+press keys for move word left
+expect caret at note 1 block 2 offset 9
+
+press keys for split block
+expect handled
+expect note 1 blocks large heading "Shopping", checkbox checked "Eggs and ", checkbox unchecked "milk"
+expect caret at note 1 block 3 offset 0
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "01a1f308-c280-7124-8eb5-277febeae439"
+
+# Return in the empty list item it makes turns it into body, at the same indent.
+press keys for move to line end
+press keys for split block
+expect note 1 blocks large heading "Shopping", checkbox checked "Eggs and ", checkbox unchecked "milk", checkbox unchecked ""
+press keys for split block
+expect note 1 blocks large heading "Shopping", checkbox checked "Eggs and ", checkbox unchecked "milk", body ""
+expect caret at note 1 block 4 offset 0
+
+# At the end of a heading, a second later, Return starts a body block, whose id begins with the time a second after
+# the launch.
+wait 1000 ms
+press keys for move up
+press keys for move up
+press keys for move up
+press keys for move to line end
+expect caret at note 1 block 1 offset 8
+press keys for split block
+expect note 1 blocks large heading "Shopping", body "", checkbox checked "Eggs and ", checkbox unchecked "milk", body ""
+expect caret at note 1 block 2 offset 0
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "01a1f308-c668-707e-84de-05bc2588ff01", "019b76da-a801-7a81-928a-f8fe9ad61584", "01a1f308-c280-7124-8eb5-277febeae439", "01a1f308-c280-79f4-92bc-39f0e248877c"
+
+# At the start of a block with text, the empty block goes before it, of the same kind as the new block after it would
+# be: here an unchecked checkbox list item.
+press keys for move down
+press keys for move to line start
+expect caret at note 1 block 3 offset 0
+press keys for split block
+expect note 1 blocks large heading "Shopping", body "", checkbox unchecked "", checkbox checked "Eggs and ", checkbox unchecked "milk", body ""
+expect caret at note 1 block 4 offset 0
+refresh
+expect frame
