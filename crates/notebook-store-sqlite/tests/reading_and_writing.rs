@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, OrderKey, Time};
+use notebook_model::{Block, BlockId, Kind, OrderKey, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     LaunchedNotebook, NoteBlock, NoteHeight, Save, StorageAnswer, StorageRequest, StoreError,
@@ -52,6 +52,11 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
     written
         .blocks
         .insert(4, formatted_block(1, 100, after_note_1));
+    for (index, kind) in [(0, Kind::LargeHeading), (5, Kind::SmallHeading)] {
+        let mut parts = written.blocks[index].block.clone().into_parts();
+        parts.kind = kind;
+        written.blocks[index].block = Block::new(parts).expect("a block");
+    }
     let mut asker = Asker::open(&path);
     save(&mut asker, written.clone());
     asker.close();
@@ -76,14 +81,23 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
     let summaries: Vec<_> = notebook
         .notes
         .iter()
-        .map(|note| (note.id, note.block_count, note.text_bytes, note.height))
+        .map(|note| {
+            (
+                note.id,
+                note.block_count,
+                note.text_bytes,
+                note.large_heading_count,
+                note.small_heading_count,
+                note.height,
+            )
+        })
         .collect();
     assert_eq!(
         summaries,
         [
-            (note_id(0), 2, 28, None),
-            (note_id(1), 3, 40, None),
-            (note_id(2), 2, 28, None)
+            (note_id(0), 2, 28, 1, 0, None),
+            (note_id(1), 3, 40, 0, 0, None),
+            (note_id(2), 2, 28, 0, 1, None)
         ]
     );
     assert_eq!(

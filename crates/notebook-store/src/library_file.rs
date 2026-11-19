@@ -5,7 +5,7 @@ use crate::error::StoreError;
 ///
 /// A file with another version is refused, never misread. A test in `notebook-store-sqlite` fails when the tables
 /// change while this number does not.
-pub const LIBRARY_FILE_VERSION: i64 = 1;
+pub const LIBRARY_FILE_VERSION: i64 = 2;
 
 const APPLICATION_ID: i64 = 0x4E62_5273;
 const TABLES: &str = include_str!("schema.sql");

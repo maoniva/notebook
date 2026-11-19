@@ -12,7 +12,9 @@ CREATE TABLE notes (
     created INTEGER NOT NULL,
     modified INTEGER NOT NULL,
     block_count INTEGER NOT NULL DEFAULT 0,
-    text_bytes INTEGER NOT NULL DEFAULT 0
+    text_bytes INTEGER NOT NULL DEFAULT 0,
+    large_heading_count INTEGER NOT NULL DEFAULT 0,
+    small_heading_count INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
@@ -57,7 +59,9 @@ CREATE TABLE saved_viewport_anchors (
 ) STRICT;
 
 CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
-    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
+        large_heading_count = large_heading_count + (NEW.kind = 1),
+        small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
     DELETE FROM note_heights WHERE note_row = NEW.note_row;
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -65,7 +69,9 @@ CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
 END;
 
 CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
-    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB)),
+        large_heading_count = large_heading_count - (OLD.kind = 1),
+        small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
     DELETE FROM note_heights WHERE note_row = OLD.note_row;
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -73,9 +79,13 @@ CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
 END;
 
 CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
-    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB)),
+        large_heading_count = large_heading_count - (OLD.kind = 1),
+        small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
-    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
+        large_heading_count = large_heading_count + (NEW.kind = 1),
+        small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
     DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL

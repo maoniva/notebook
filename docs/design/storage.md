@@ -81,7 +81,9 @@ CREATE TABLE notes (
     created INTEGER NOT NULL,
     modified INTEGER NOT NULL,
     block_count INTEGER NOT NULL DEFAULT 0,
-    text_bytes INTEGER NOT NULL DEFAULT 0
+    text_bytes INTEGER NOT NULL DEFAULT 0,
+    large_heading_count INTEGER NOT NULL DEFAULT 0,
+    small_heading_count INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
@@ -96,6 +98,7 @@ CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
 | `modified` | When a person last changed the note. Written by every save that changes one of its blocks. |
 | `block_count` | **Rebuildable.** How many blocks the note holds. With `text_bytes`, it lets `notebook-view` estimate a note height that has not been saved, without reading the note's blocks. Kept by triggers. |
 | `text_bytes` | **Rebuildable.** The total length in bytes of the note's block texts. Kept by triggers. |
+| `large_heading_count`, `small_heading_count` | **Rebuildable.** How many of the note's blocks are large headings (`kind` 1) and small headings (`kind` 2). A heading is set larger, with more space around it, than a body block, so the estimate adds what each heading's one line and spacing take beyond a body line's. List items and section breaks are as tall as body blocks of the same text, near enough, so no other kind is counted. Kept by triggers. |
 
 The order of notes in a notebook is `created`, then `id` to break a tie, so two notes made in the same millisecond
 still have one order on every device. `notes_in_order` serves that order, and finds the next or previous note of a
@@ -246,7 +249,9 @@ The rebuildable values are kept by triggers, so that no write path can forget th
 
 ```sql
 CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
-    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
+        large_heading_count = large_heading_count + (NEW.kind = 1),
+        small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
     DELETE FROM note_heights WHERE note_row = NEW.note_row;
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -254,7 +259,9 @@ CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
 END;
 
 CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
-    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB)),
+        large_heading_count = large_heading_count - (OLD.kind = 1),
+        small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
     DELETE FROM note_heights WHERE note_row = OLD.note_row;
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -262,9 +269,13 @@ CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
 END;
 
 CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
-    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB)),
+        large_heading_count = large_heading_count - (OLD.kind = 1),
+        small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
-    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
+        large_heading_count = large_heading_count + (NEW.kind = 1),
+        small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
     DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -407,7 +418,8 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
 3. **The notes.** One row per note, in order, with its saved height in this environment if it has one:
 
    ```sql
-   SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, h.height
+   SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, n.large_heading_count,
+          n.small_heading_count, h.height
    FROM notes AS n
    LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row
    WHERE n.notebook_row = :notebook_row
@@ -452,7 +464,7 @@ The notebook height is every note view and note separator (`GLOSSARY.md`). Step 
 `notebook-view` one row per note, and from those it works out the whole height without reading a block:
 
 - a note with a saved height in this environment uses it exactly;
-- a note without one is estimated from its `block_count` and `text_bytes`. The estimate needs the line height and
+- a note without one is estimated from its `block_count`, `text_bytes` and heading counts. The estimate needs the line height and
   how many bytes fit on a line, which `notebook-view` must not know (it holds no text), so `notebook-drawing` makes
   it (`estimated_note_height`) and `notebook-view` takes it as a number. It is not storage's arithmetic;
 - the margins and note separators are `notebook-view`'s arithmetic too.
@@ -544,7 +556,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first is `1`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -583,14 +595,16 @@ Every rebuildable value can be thrown away and made again from blocks, with no l
 ```sql
 UPDATE notes SET
     block_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row),
-    text_bytes = (SELECT coalesce(sum(length(CAST(text AS BLOB))), 0) FROM blocks WHERE blocks.note_row = notes.note_row);
+    text_bytes = (SELECT coalesce(sum(length(CAST(text AS BLOB))), 0) FROM blocks WHERE blocks.note_row = notes.note_row),
+    large_heading_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row AND kind = 1),
+    small_heading_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row AND kind = 2);
 DELETE FROM note_heights;
 UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL;
 DELETE FROM layout_environments;
 ```
 
 Saved heights then come back as notes are laid out. A storage test writes generated blocks through saves, runs
-these statements, and checks that `block_count` and `text_bytes` are what the triggers had kept.
+these statements, and checks that `block_count`, `text_bytes` and the heading counts are what the triggers had kept.
 
 ## What #14 builds from this
 
