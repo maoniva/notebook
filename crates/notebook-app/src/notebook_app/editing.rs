@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 
 use host_contract::{HostRequest, InputChanges, TextInputRequest};
-use notebook_editing::{Edit, Patch, plan_edit};
+use notebook_editing::{Edit, Patch, StepJoining, plan_edit};
 use notebook_editor::{CaretMovement, TypedPiece, deletion, typing_formats};
+use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
 
 use super::NotebookApp;
@@ -69,13 +70,18 @@ impl NotebookApp {
     }
 
     pub(super) fn apply_edit(&mut self, edit: &Edit) -> bool {
+        self.apply_edit_joining(edit, StepJoining::Typing)
+    }
+
+    pub(super) fn apply_edit_joining(&mut self, edit: &Edit, joining: StepJoining) -> bool {
         let Some(selection) = self.selection else {
             return false;
         };
         let Ok(planned) = plan_edit(edit, self.library.loaded_run(), selection) else {
             return false;
         };
-        self.apply_patch(&planned.patch);
+        let patch = planned.patch.clone();
+        self.apply_patch(&patch, |library| library.apply_edit(planned, joining));
         true
     }
 
@@ -139,7 +145,7 @@ impl NotebookApp {
         self.new_ids.block_id(time)
     }
 
-    fn apply_patch(&mut self, patch: &Patch) {
+    pub(super) fn apply_patch(&mut self, patch: &Patch, apply: impl FnOnce(&mut OpenLibrary)) {
         let mut height_changes: HashMap<NoteId, i64> = HashMap::new();
         let mut changed_blocks = patch.remove.clone();
         changed_blocks.extend(patch.put.iter().map(|put| put.block.id()));
@@ -153,7 +159,7 @@ impl NotebookApp {
                 *height_changes.entry(note_block.note).or_default() -= i64::from(layout.height());
             }
         }
-        self.library.apply(patch);
+        apply(&mut self.library);
         if let Some(state) = self.host_state {
             lay_out_loaded_blocks(
                 &mut self.fonts,

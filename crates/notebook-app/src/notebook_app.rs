@@ -31,6 +31,7 @@ mod pointer;
 mod scroller;
 mod selecting;
 mod text_input;
+mod undoing;
 mod view;
 
 use scroller::KnownScroller;
@@ -58,9 +59,11 @@ use text_input::{InputStretch, OpenComposition};
 ///
 /// Once the caret is placed it starts text input, and is its own text input document: the platform's typing replaces
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
-/// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again. An input
-/// method's composing text is drawn in its block, underlined, but goes into the block only when the composition ends,
-/// as one edit; a press or a key the app acts on ends the composition first.
+/// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again. The library
+/// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
+/// blocks are not loaded and moving the viewport just far enough to show the selection they put back.
+/// An input method's composing text is drawn in its block, underlined, but goes into the block only when the
+/// composition ends, as one edit and one undo step; a press or a key the app acts on ends the composition first.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,

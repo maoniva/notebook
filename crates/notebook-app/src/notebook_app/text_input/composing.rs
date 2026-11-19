@@ -5,7 +5,7 @@ use host_contract::{
     TextInputRequest,
 };
 use notebook_drawing::{ComposingText, ComposingUnderline, lay_out_block};
-use notebook_editing::{Edit, plan_edit};
+use notebook_editing::{Edit, StepJoining, plan_edit};
 use notebook_editor::typing_formats;
 use notebook_model::{Block, BlockId, Selection, TextOffset, TextPosition};
 
@@ -23,6 +23,7 @@ pub struct OpenComposition {
     text: String,
     clauses: Vec<ComposingClause>,
     shown_block: Block,
+    selection_before: Option<Selection>,
 }
 
 struct NewComposingText {
@@ -133,6 +134,7 @@ impl NotebookApp {
             selection_in_text,
             clauses,
         } = composing;
+        let selection_before = self.selection;
         let Some(block) = self.loaded_block(start.block).cloned() else {
             return;
         };
@@ -176,6 +178,7 @@ impl NotebookApp {
             text,
             clauses,
             shown_block,
+            selection_before,
         });
         self.selection = Some(Selection { anchor, head });
         self.caret_goal = None;
@@ -185,6 +188,7 @@ impl NotebookApp {
     }
 
     pub(super) fn end_composition(&mut self) {
+        let selection = self.selection;
         let Some(composition) = self.let_go_of_composition() else {
             return;
         };
@@ -198,17 +202,20 @@ impl NotebookApp {
         ) else {
             return;
         };
-        let selection = self.selection;
-        self.selection = Some(Selection {
-            anchor: TextPosition {
-                block: block_id,
-                offset: start,
-            },
-            head: TextPosition {
-                block: block_id,
-                offset: end,
-            },
-        });
+        let at = |offset| TextPosition {
+            block: block_id,
+            offset,
+        };
+        let backward = Selection {
+            anchor: at(end),
+            head: at(start),
+        };
+        if self.selection != Some(backward) {
+            self.selection = Some(Selection {
+                anchor: at(start),
+                head: at(end),
+            });
+        }
         let edit = Edit::ReplaceText {
             block: block_id,
             start,
@@ -216,7 +223,7 @@ impl NotebookApp {
             text: composition.text,
             formats: typing_formats(&block, start),
         };
-        if self.apply_edit(&edit) {
+        if self.apply_edit_joining(&edit, StepJoining::Alone) {
             self.selection = selection;
         }
         self.requests.push(HostRequest::Frame);
@@ -234,6 +241,9 @@ impl NotebookApp {
         let composition = self.composition.take()?;
         if let Some(block) = self.loaded_block(composition.block()).cloned() {
             self.show_block_as(&block);
+        }
+        if composition.selection_before.is_some() {
+            self.selection = composition.selection_before;
         }
         Some(composition)
     }

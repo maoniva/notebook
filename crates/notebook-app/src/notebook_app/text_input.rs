@@ -279,7 +279,9 @@ impl TextInputDocument for NotebookApp {
         if self.composition.is_some() {
             if let Some(range) = self.range_without_composition(range) {
                 self.let_go_of_composition();
+                self.library.end_undo_step();
                 self.replace_input_range(range, text);
+                self.library.end_undo_step();
                 return;
             }
             if self.replace_beside_composition(range, text) {
@@ -311,10 +313,17 @@ impl NotebookApp {
         self.load_blocks_beside(start);
         self.load_blocks_beside(end);
         let before = self.selection;
-        self.selection = Some(Selection {
+        let replaced = Selection {
             anchor: start,
             head: end,
-        });
+        };
+        let backward = Selection {
+            anchor: end,
+            head: start,
+        };
+        if before != Some(backward) {
+            self.selection = Some(replaced);
+        }
         let joined = self.is_one_line_break(start, end);
         if joined && !self.apply_edit(&Edit::JoinBlock { block: end.block }) {
             self.selection = before;

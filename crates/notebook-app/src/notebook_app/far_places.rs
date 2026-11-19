@@ -83,7 +83,7 @@ impl NotebookApp {
         EventOutcome::Handled
     }
 
-    fn let_go_of_layouts_not_loaded(&mut self) {
+    pub(super) fn let_go_of_layouts_not_loaded(&mut self) {
         let loaded: HashSet<BlockId> = self
             .library
             .loaded_blocks()

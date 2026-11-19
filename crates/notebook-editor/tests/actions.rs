@@ -56,6 +56,8 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("delete forward", &["Delete"]),
             ("delete word backward", &["Control+Backspace"]),
             ("delete word forward", &["Control+Delete"]),
+            ("undo", &["Control+Z"]),
+            ("redo", &["Shift+Control+Z", "Control+Y"]),
         ])
     );
 }
@@ -101,6 +103,8 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
             ("delete forward", &["Delete"]),
             ("delete word backward", &["Alt+Backspace"]),
             ("delete word forward", &["Alt+Delete"]),
+            ("undo", &["Command+Z"]),
+            ("redo", &["Shift+Command+Z"]),
         ])
     );
 }
@@ -258,5 +262,16 @@ fn a_line_break_and_a_deletion_from_the_platform_name_the_typing_actions() {
             Some(Action::Delete(CaretMovement::WordRight)),
             None,
         ]
+    );
+}
+
+#[test]
+fn undo_and_redo_from_the_platform_name_undo_and_redo() {
+    assert_eq!(
+        [
+            action_for_text_command(TextCommand::Undo),
+            action_for_text_command(TextCommand::Redo),
+        ],
+        [Some(Action::Undo), Some(Action::Redo)]
     );
 }

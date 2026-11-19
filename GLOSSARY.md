@@ -135,8 +135,10 @@ afterwards. Every patch has an inverse.
 _Avoid_: Diff, delta, transaction
 
 **Undo step**:
-What one Undo reverses: one edit, or a burst of typing joined into one. Undoing it also restores the selection from
-before the step.
+What one Undo reverses: one edit, or a burst of typing joined into one. Typing, Return, Backspace and Delete join
+the open undo step while they stay in one note, whatever moves the caret between them and however long they pause.
+Undo, Redo, a press, another kind of edit and typing in another note end it. Undoing it also restores the selection
+from before the step.
 _Avoid_: History entry, undo group
 
 **Fragment**:
