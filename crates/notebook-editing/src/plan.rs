@@ -7,6 +7,7 @@ use crate::across::{Across, plan_replace_across};
 use crate::adding_notes::plan_add_note;
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::formatting::{Formatting, plan_set_format};
+use crate::fragments::{Putting, plan_put_fragment};
 use crate::indents::plan_indents;
 use crate::kinds::{checked_given, kind_given, plan_kinds};
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
@@ -76,6 +77,21 @@ pub fn plan_edit(
         Edit::ChangeIndent { first, last, step } => {
             plan_indents(run, (*first, *last), selection, *step)
         }
+        Edit::PutFragment {
+            start,
+            end,
+            fragment,
+            new_blocks,
+        } => plan_put_fragment(
+            run,
+            &Putting {
+                start: *start,
+                end: *end,
+                fragment,
+                new_blocks,
+            },
+            selection,
+        ),
         Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
     }
 }

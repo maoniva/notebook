@@ -1,7 +1,15 @@
-use notebook_model::{Block, Fragment, FragmentBlock, NoteBlock, Selection, TextPosition};
+use std::collections::{HashMap, HashSet};
 
-use crate::edit::{LoadedRun, Refusal};
-use crate::spans::{spans_after, spans_before};
+use notebook_model::{
+    Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, NoteBlock, OrderKey, Selection, Span,
+    TextPosition,
+};
+
+use crate::across::{Across, plan_replace_across};
+use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
+use crate::note_blocks::{NoteBlocks, rebuilt};
+use crate::plan::caret_in;
+use crate::spans::{spans_after, spans_before, spans_joined};
 
 /// The fragment `selection` covers in the loaded blocks of `run`: the selected part of the first and the last
 /// block it touches and every block between, each with its kind, indent and formats, whatever note it is in.
@@ -66,4 +74,254 @@ fn part_of(block: &Block, from: usize, to: usize) -> Result<FragmentBlock, Refus
     let spans = spans_before(&after_from, to - from, part);
     Ok(FragmentBlock::new(block.kind(), block.indent(), part.to_owned(), spans)
         .expect("part of a block keeps its text and spans in canonical form"))
+}
+
+pub struct Putting<'a> {
+    pub start: TextPosition,
+    pub end: TextPosition,
+    pub fragment: &'a Fragment,
+    pub new_blocks: &'a [BlockId],
+}
+
+pub fn plan_put_fragment(
+    run: LoadedRun<'_>,
+    putting: &Putting<'_>,
+    selection: Selection,
+) -> Result<PlannedEdit, Refusal> {
+    if putting.new_blocks.len() + 1 != putting.fragment.blocks().len() {
+        return Err(Refusal::NewIdsMissing);
+    }
+    let deletion = if putting.start == putting.end {
+        None
+    } else {
+        let across = Across {
+            start: putting.start,
+            end: putting.end,
+            text: "",
+            formats: Formats::NONE,
+        };
+        Some(plan_replace_across(run, &across, selection)?)
+    };
+    let (deleted, caret) = match &deletion {
+        Some(deletion) => (
+            blocks_after_deletion(run.blocks, &deletion.patch),
+            deletion.patch.selection.head,
+        ),
+        None => (run.blocks.to_vec(), putting.start),
+    };
+    let deleted_run = LoadedRun {
+        blocks: &deleted,
+        ..run
+    };
+    let (after, caret_after) = put_at_caret(deleted_run, caret, putting)?;
+    let mut planned = differences(run.blocks, &after, selection, caret_after);
+    if planned.patch.put.is_empty() && planned.patch.remove.is_empty() {
+        return Err(Refusal::ChangesNothing);
+    }
+    if let Some(deletion) = deletion {
+        planned.patch.remove_notes = deletion.patch.remove_notes;
+        planned.inverse.put_notes = deletion.inverse.put_notes;
+    }
+    Ok(planned)
+}
+
+fn blocks_after_deletion(blocks: &[NoteBlock], deletion: &Patch) -> Vec<NoteBlock> {
+    let removed: HashSet<BlockId> = deletion.remove.iter().copied().collect();
+    let put: HashMap<BlockId, &NoteBlock> = deletion
+        .put
+        .iter()
+        .map(|note_block| (note_block.block.id(), note_block))
+        .collect();
+    blocks
+        .iter()
+        .filter(|note_block| !removed.contains(&note_block.block.id()))
+        .map(|note_block| {
+            put.get(&note_block.block.id())
+                .map_or_else(|| note_block.clone(), |put| (*put).clone())
+        })
+        .collect()
+}
+
+fn put_at_caret(
+    run: LoadedRun<'_>,
+    caret: TextPosition,
+    putting: &Putting<'_>,
+) -> Result<(Vec<NoteBlock>, Selection), Refusal> {
+    let note = NoteBlocks::around(run, caret.block)?;
+    let block = note.block();
+    let at = caret.offset.get();
+    if !block.text().is_char_boundary(at) {
+        return Err(Refusal::OffTheText);
+    }
+    let pieces = putting.fragment.blocks();
+    let mut edited = note.blocks.to_vec();
+    let caret_after = if let [only] = pieces {
+        let (text, spans) = around(block, at, only.text(), only.spans());
+        let caret_after = caret_in(block.id(), &text, at + only.text().len());
+        edited[note.index].block = rebuilt(block, |parts| {
+            parts.text = text;
+            parts.spans = spans;
+        });
+        caret_after
+    } else {
+        let made = split_around(&note, at, pieces, putting.new_blocks)?;
+        let caret_after = made.caret;
+        edited.splice(note.index..=note.index, made.blocks);
+        caret_after
+    };
+    let edited = note.keeping_list_item_rule(edited)?;
+    let note_start = run
+        .blocks
+        .iter()
+        .position(|note_block| note_block.block.id() == note.blocks[0].block.id())
+        .expect("a note's blocks are in the run");
+    let mut after = run.blocks.to_vec();
+    after.splice(note_start..note_start + note.blocks.len(), edited);
+    Ok((after, caret_after))
+}
+
+fn around(block: &Block, at: usize, inserted: &str, inserted_spans: &[Span]) -> (String, Vec<Span>) {
+    let text = block.text();
+    let (head, tail) = text.split_at(at);
+    let joined_head = [head, inserted].concat();
+    let head_spans = spans_joined(
+        &spans_before(block.spans(), at, head),
+        head.len(),
+        inserted_spans,
+        &joined_head,
+    );
+    let joined = [joined_head.as_str(), tail].concat();
+    let spans = spans_joined(
+        &head_spans,
+        joined_head.len(),
+        &spans_after(block.spans(), at, tail),
+        &joined,
+    );
+    (joined, spans)
+}
+
+struct Made {
+    blocks: Vec<NoteBlock>,
+    caret: Selection,
+}
+
+fn split_around(
+    note: &NoteBlocks<'_>,
+    at: usize,
+    pieces: &[FragmentBlock],
+    new_blocks: &[BlockId],
+) -> Result<Made, Refusal> {
+    let block = note.block();
+    let note_id = note.blocks[note.index].note;
+    let (head, tail) = block.text().split_at(at);
+    let first = &pieces[0];
+    let last = &pieces[pieces.len() - 1];
+    let first_text = [head, first.text()].concat();
+    let first_spans = spans_joined(
+        &spans_before(block.spans(), at, head),
+        head.len(),
+        first.spans(),
+        &first_text,
+    );
+    let takes_first_kind = head.is_empty();
+    let mut made = vec![NoteBlock {
+        note: note_id,
+        block: rebuilt(block, |parts| {
+            parts.text = first_text;
+            parts.spans = first_spans;
+            if takes_first_kind {
+                parts.kind = first.kind();
+                parts.indent = first.indent();
+            }
+        }),
+    }];
+    let keys = keys_between(Some(block.order_key()), note.key_after()?, new_blocks.len());
+    let later = &pieces[1..];
+    let last_number = later.len() - 1;
+    for (number, ((piece, id), order_key)) in later.iter().zip(new_blocks).zip(keys).enumerate() {
+        let (text, spans) = if number == last_number {
+            let text = [piece.text(), tail].concat();
+            let tail_spans = spans_after(block.spans(), at, tail);
+            let spans = spans_joined(piece.spans(), piece.text().len(), &tail_spans, &text);
+            (text, spans)
+        } else {
+            (piece.text().to_owned(), piece.spans().to_vec())
+        };
+        let parts = BlockParts {
+            id: *id,
+            order_key,
+            kind: piece.kind(),
+            indent: piece.indent(),
+            text,
+            spans,
+        };
+        made.push(NoteBlock {
+            note: note_id,
+            block: Block::new(parts).expect("a fragment block with text after it is in canonical form"),
+        });
+    }
+    let last_id = new_blocks[new_blocks.len() - 1];
+    let last_text = &made[made.len() - 1].block;
+    Ok(Made {
+        caret: caret_in(last_id, last_text.text(), last.text().len()),
+        blocks: made,
+    })
+}
+
+fn keys_between(low: Option<&OrderKey>, high: Option<&OrderKey>, count: usize) -> Vec<OrderKey> {
+    if count == 0 {
+        return Vec::new();
+    }
+    let before_middle = count / 2;
+    let middle = OrderKey::between(low, high);
+    let mut keys = keys_between(low, Some(&middle), before_middle);
+    let after = keys_between(Some(&middle), high, count - before_middle - 1);
+    keys.push(middle);
+    keys.extend(after);
+    keys
+}
+
+fn differences(
+    before: &[NoteBlock],
+    after: &[NoteBlock],
+    selection: Selection,
+    selection_after: Selection,
+) -> PlannedEdit {
+    let by_id = |blocks: &[NoteBlock]| -> HashMap<BlockId, NoteBlock> {
+        blocks
+            .iter()
+            .map(|note_block| (note_block.block.id(), note_block.clone()))
+            .collect()
+    };
+    let (before_by_id, after_by_id) = (by_id(before), by_id(after));
+    let changed = |blocks: &[NoteBlock], other: &HashMap<BlockId, NoteBlock>| -> Vec<NoteBlock> {
+        blocks
+            .iter()
+            .filter(|note_block| other.get(&note_block.block.id()) != Some(*note_block))
+            .cloned()
+            .collect()
+    };
+    let gone = |blocks: &[NoteBlock], other: &HashMap<BlockId, NoteBlock>| -> Vec<BlockId> {
+        blocks
+            .iter()
+            .map(|note_block| note_block.block.id())
+            .filter(|id| !other.contains_key(id))
+            .collect()
+    };
+    PlannedEdit {
+        patch: Patch {
+            put_notes: Vec::new(),
+            put: changed(after, &before_by_id),
+            remove: gone(before, &after_by_id),
+            remove_notes: Vec::new(),
+            selection: selection_after,
+        },
+        inverse: Patch {
+            put_notes: Vec::new(),
+            put: changed(before, &after_by_id),
+            remove: gone(after, &before_by_id),
+            remove_notes: Vec::new(),
+            selection,
+        },
+    }
 }

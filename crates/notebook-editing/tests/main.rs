@@ -8,5 +8,6 @@ mod fragments;
 mod indents;
 mod kinds;
 mod planning;
+mod putting_fragments;
 mod support;
 mod undo_steps;
