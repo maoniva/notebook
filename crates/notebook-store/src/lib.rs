@@ -5,6 +5,7 @@
 //! [`StorageRequest`]s through [`Storage`] and takes [`StorageReply`]s back. `docs/design/storage.md` holds the
 //! tables and the statements.
 
+mod app_data_folder;
 mod database;
 mod environments;
 mod error;
@@ -16,6 +17,7 @@ mod save;
 mod storage;
 mod walk;
 
+pub use app_data_folder::{APP_DATA_FOLDER_PREFIX, app_data_folders_holding};
 pub use database::{Database, DatabaseError, Row, Value};
 pub use error::StoreError;
 pub use library_file::LIBRARY_FILE_VERSION;

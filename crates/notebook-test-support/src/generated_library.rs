@@ -4,17 +4,17 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use notebook_store::{RequestNumber, StorageAnswer, StorageRequest, StoreError};
+use notebook_store::{
+    RequestNumber, app_data_folders_holding, StorageAnswer, StorageRequest, StoreError,
+};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::recipe::Recipe;
 
-const APP_DATA_FOLDER_PREFIX: &str = "com.avinoam.";
-
 /// Why a generated library could not be made.
 #[derive(Debug)]
 pub enum GeneratedLibraryError {
-    /// The path is inside an app's data folder, such as `com.avinoam.notebook-rust`.
+    /// The path is inside an app's data folder, such as `com.avinoam.notebook-rust`, by its name or through a link.
     InAppDataFolder(PathBuf),
     /// A file or folder could not be made, removed or renamed.
     Io(io::Error),
@@ -53,19 +53,22 @@ impl From<io::Error> for GeneratedLibraryError {
 ///
 /// # Errors
 ///
-/// Returns an error when `path` is inside an app's data folder, when the file cannot be written, or when storage
+/// Returns an error when `path` is inside an app's data folder, by its name or through a link, when the file cannot be written, or when storage
 /// refuses the library.
 pub fn make_generated_library(recipe: &Recipe, path: &Path) -> Result<(), GeneratedLibraryError> {
     let path = std::path::absolute(path)?;
-    if path
-        .iter()
-        .any(|part| part.to_string_lossy().starts_with(APP_DATA_FOLDER_PREFIX))
-    {
-        return Err(GeneratedLibraryError::InAppDataFolder(path));
-    }
+    let refuse_in_app_data_folder = || {
+        if app_data_folders_holding(&path).is_empty() {
+            Ok(())
+        } else {
+            Err(GeneratedLibraryError::InAppDataFolder(path.clone()))
+        }
+    };
+    refuse_in_app_data_folder()?;
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
+    refuse_in_app_data_folder()?;
     let partial_path = with_suffix(&path, ".partial");
     remove_library_file_and_sqlite_files(&partial_path)?;
     write_library_file(recipe, &partial_path)?;

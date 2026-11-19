@@ -93,6 +93,40 @@ fn a_library_inside_an_apps_data_folder_is_refused_and_nothing_is_written() {
 }
 
 #[test]
+fn a_library_reached_through_a_link_into_an_apps_data_folder_is_refused_and_nothing_there_changes() {
+    let folder = new_test_folder();
+    let stand_in_data_folder = folder.join("share/com.avinoam.notebook");
+    std::fs::create_dir_all(&stand_in_data_folder).unwrap();
+    for name in ["library.sqlite", "library.sqlite-wal", "library.sqlite-shm"] {
+        std::fs::write(stand_in_data_folder.join(name), b"real notes").unwrap();
+    }
+    std::os::unix::fs::symlink(&stand_in_data_folder, folder.join("x")).unwrap();
+    let path = folder.join("x/library.sqlite");
+
+    let refusal = make_generated_library(&Recipe::SMALL, &path);
+
+    assert!(
+        matches!(&refusal, Err(GeneratedLibraryError::InAppDataFolder(refused)) if *refused == path),
+        "{refusal:?}"
+    );
+    let mut names: Vec<String> = std::fs::read_dir(&stand_in_data_folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["library.sqlite", "library.sqlite-shm", "library.sqlite-wal"]
+    );
+    for name in &names {
+        assert_eq!(
+            std::fs::read(stand_in_data_folder.join(name)).unwrap(),
+            b"real notes"
+        );
+    }
+}
+
+#[test]
 fn a_library_goes_under_var_tmp_unless_told_otherwise() {
     assert_eq!(
         Recipe::SMALL.default_path(),
