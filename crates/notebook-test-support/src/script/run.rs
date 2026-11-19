@@ -3,15 +3,21 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use geometry::{Point, Vector};
 use host_contract::{
-    EventOutcome, HostRequest, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
+    EventOutcome, HostRequest, Modifiers, PointerPhase, PointerShape, ScrollDelta, ScrollEvent,
+    ScrollPhase, Scrolling,
 };
 use notebook_app::NotebookApp;
+use notebook_model::Time;
+use notebook_store::{Save, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
-use crate::generated_library::make_library_file;
+use crate::generated_library::{make_library_file, write_library_file};
+use crate::script::library_names::LibraryNames;
 use crate::script::scene::{Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
-use crate::script::steps::{ScrollerMove, Step};
+use crate::script::steps::{
+    BlockName, POINTER_SHAPES, PointerStep, SavedAnchor, ScrollerMove, Step,
+};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
@@ -27,6 +33,10 @@ pub struct ScriptRun {
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     requests: Vec<HostRequest>,
+    names: LibraryNames,
+    library_path: PathBuf,
+    launched_at: Time,
+    pointer_shape: Option<PointerShape>,
 }
 
 impl ScriptRun {
@@ -49,11 +59,10 @@ impl ScriptRun {
             NEXT_LIBRARY.fetch_add(1, Ordering::Relaxed)
         ));
         let path = folder.join("library.sqlite");
+        let names = LibraryNames::of(&save);
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
-        let storage = start_storage_thread()
-            .map_err(|error| failure(format!("the storage thread cannot start: {error}")))?;
-        let app = NotebookApp::new(storage, path, scene.launched_at);
+        let app = launched_app(&path, scene.launched_at).map_err(failure)?;
         let host = open_host(app, scene.host.state(scene.app_area), scene.host.words())
             .map_err(failure)?;
         let mut run = Self {
@@ -62,8 +71,12 @@ impl ScriptRun {
             last_refresh_drew: None,
             last_outcome: None,
             requests: Vec::new(),
+            names,
+            library_path: path,
+            launched_at: scene.launched_at,
+            pointer_shape: None,
         };
-        run.requests.extend(run.host.take_requests());
+        run.take_requests();
         Ok(run)
     }
 
@@ -71,8 +84,18 @@ impl ScriptRun {
     pub fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
         self.host.step_starting(line, text);
         let taken = self.take_input(step).unwrap_or_else(|| self.check(step));
-        self.requests.extend(self.host.take_requests());
+        self.take_requests();
         taken
+    }
+
+    fn take_requests(&mut self) {
+        let requests = self.host.take_requests();
+        for request in &requests {
+            if let HostRequest::PointerShape(shape) = request {
+                self.pointer_shape = Some(*shape);
+            }
+        }
+        self.requests.extend(requests);
     }
 
     fn take_input(&mut self, step: &Step) -> Option<Result<(), String>> {
@@ -102,9 +125,50 @@ impl ScriptRun {
                 Ok(self.host.move_scroller(offset, motion))
             }
             Step::AppArea(size) => self.host.resize_app_area(size),
+            Step::Pointer(pointer_step, point) => Ok(self.use_mouse(pointer_step, point)),
+            Step::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
+            Step::LaunchAgain(anchor) => return Some(self.launch_again(anchor)),
             _ => return None,
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
+    }
+
+    fn use_mouse(&mut self, pointer_step: PointerStep, point: Point) -> EventOutcome {
+        match pointer_step {
+            PointerStep::Move => self.host.send_mouse(PointerPhase::Move, point),
+            PointerStep::Press => self.host.send_mouse(PointerPhase::Down, point),
+            PointerStep::Release => self.host.send_mouse(PointerPhase::Up, point),
+            PointerStep::Click => {
+                let pressed = self.host.send_mouse(PointerPhase::Down, point);
+                self.host.send_mouse(PointerPhase::Up, point);
+                pressed
+            }
+        }
+    }
+
+    fn launch_again(&mut self, anchor: Option<SavedAnchor>) -> Result<(), String> {
+        if let Some(anchor) = anchor {
+            let notebook = self
+                .names
+                .notebook()
+                .ok_or("the library has no notebook to save a viewport anchor for")?;
+            let save = Save {
+                viewport_anchor: Some(ViewportAnchorToSave {
+                    notebook,
+                    block: self.names.block(anchor.block)?,
+                    distance_below_viewport_top: anchor.distance_below_viewport_top,
+                    height_above_in_note: None,
+                }),
+                ..Save::default()
+            };
+            write_library_file(save, &self.library_path)
+                .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))?;
+        }
+        let app = launched_app(&self.library_path, self.launched_at)?;
+        self.last_refresh_drew = None;
+        self.last_outcome = None;
+        self.pointer_shape = None;
+        self.host.launch_again(app)
     }
 
     fn scroll(&mut self, delta: ScrollDelta, phase: ScrollPhase) -> Result<EventOutcome, String> {
@@ -139,13 +203,19 @@ impl ScriptRun {
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
+            Step::ExpectCaret(block, offset) => self.check_caret(*block, *offset),
+            Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
+            Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)
             | Step::Fingers { .. }
             | Step::MoveScroller { .. }
             | Step::AppArea(_)
-            | Step::Wait(_) => unreachable!("input is taken, not checked"),
+            | Step::Wait(_)
+            | Step::Pointer(..)
+            | Step::WindowFocus(_)
+            | Step::LaunchAgain(_) => unreachable!("input is taken, not checked"),
         }
     }
 
@@ -294,6 +364,87 @@ impl ScriptRun {
             said(&asked)
         ))
     }
+}
+
+impl ScriptRun {
+    fn check_caret(&self, block: BlockName, offset: usize) -> Result<(), String> {
+        let expected = format!("the caret at {block} offset {offset}");
+        let expected_block = self.names.block(block)?;
+        let Some(selection) = self.host.app().selection() else {
+            return Err(format!("expected {expected}, but there is no selection"));
+        };
+        let Some(caret) = selection.caret_position() else {
+            return Err(format!(
+                "expected {expected}, but the selection is not a caret"
+            ));
+        };
+        if caret.block == expected_block && caret.offset.get() == offset {
+            return Ok(());
+        }
+        let found = self.names.name_of(caret.block).map_or_else(
+            || "a block the library does not name".to_owned(),
+            |name| name.to_string(),
+        );
+        Err(format!(
+            "expected {expected}, but it is at {found} offset {}",
+            caret.offset.get()
+        ))
+    }
+
+    fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {
+        let said = |place: Option<Point>| {
+            place.map_or_else(
+                || "no caret".to_owned(),
+                |place| format!("the caret at {} {}", place.x, place.y),
+            )
+        };
+        if !self.host.has_drawn_frame() {
+            return Err(format!(
+                "expected {} drawn, but no frame has been drawn",
+                said(expected)
+            ));
+        }
+        let drawn = self.host.app().drawn_caret().map(|rect| rect.origin);
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected {} drawn, but the last frame drew {}",
+            said(expected),
+            said(drawn)
+        ))
+    }
+
+    fn check_pointer_shape(&self, expected: PointerShape) -> Result<(), String> {
+        let said = |shape: PointerShape| {
+            POINTER_SHAPES
+                .iter()
+                .find(|(_, named)| *named == shape)
+                .map_or("an unnamed shape", |(words, _)| words)
+        };
+        match self.pointer_shape {
+            Some(shape) if shape == expected => Ok(()),
+            Some(shape) => Err(format!(
+                "expected the pointer shape {}, but the app last asked for {}",
+                said(expected),
+                said(shape)
+            )),
+            None => Err(format!(
+                "expected the pointer shape {}, but the app has asked for none",
+                said(expected)
+            )),
+        }
+    }
+}
+
+fn launched_app(library_path: &Path, launched_at: Time) -> Result<NotebookApp, String> {
+    let storage = start_storage_thread()
+        .map_err(|error| format!("the storage thread cannot start: {error}"))?;
+    Ok(NotebookApp::new(
+        storage,
+        library_path.to_path_buf(),
+        launched_at,
+    ))
 }
 
 fn joined(values: impl Iterator<Item = impl ToString>) -> String {

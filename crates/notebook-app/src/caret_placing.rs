@@ -1,0 +1,138 @@
+use std::collections::HashMap;
+
+use geometry::{Point, pixels_from_whole, whole_pixels_at_most};
+use notebook_drawing::BlockLayout;
+use notebook_library::OpenLibrary;
+use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
+use notebook_store::NoteBlock;
+use notebook_view::{NotebookView, PlacedBlock};
+
+pub struct PlacingCaret<'a> {
+    pub view: &'a NotebookView,
+    pub layouts: &'a HashMap<BlockId, BlockLayout>,
+    pub library: &'a OpenLibrary,
+    pub text_left: u16,
+}
+
+impl PlacingCaret<'_> {
+    pub fn text_position_at(&self, point: Point) -> Option<TextPosition> {
+        let below_viewport_top = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
+        let notebook_y = self.view.viewport_offset() + below_viewport_top;
+        let placed = self.view.laid_out_blocks();
+        if let Some(hit) = placed.iter().find(|placed| {
+            (placed.block_top..placed.block_top + u64::from(placed.height)).contains(&notebook_y)
+        }) {
+            return self.position_in_block(hit, point);
+        }
+        self.position_in_note_margin(notebook_y)
+    }
+
+    pub fn caret_at_launch(&self) -> Option<TextPosition> {
+        let anchor = self.library.notebook()?.anchor?;
+        if anchor.distance_below_viewport_top.is_none() {
+            return self.end_of(anchor.block);
+        }
+        let viewport = self.view.viewport_offset()..self.view.viewport_bottom();
+        let first_in_viewport = self
+            .view
+            .laid_out_blocks()
+            .iter()
+            .find(|placed| viewport.contains(&placed.block_top))
+            .map_or(anchor.block, |placed| placed.block);
+        Some(start_of(first_in_viewport))
+    }
+
+    fn position_in_block(&self, placed: &PlacedBlock, point: Point) -> Option<TextPosition> {
+        let note_block = self.loaded(placed.block)?;
+        let layout = self.layouts.get(&placed.block)?;
+        let block_top_in_viewport = placed.block_top.checked_sub(self.view.viewport_offset());
+        let block_top_y = block_top_in_viewport.map_or_else(
+            || -whole_pixels_as_f32(self.view.viewport_offset() - placed.block_top),
+            whole_pixels_as_f32,
+        );
+        let in_block = Point::new(
+            point.x - f32::from(self.text_left),
+            point.y - block_top_y,
+        );
+        let text = note_block.block.text();
+        let offset = TextOffset::new(text, layout.text_offset_at(in_block)).ok()?;
+        Some(TextPosition {
+            block: placed.block,
+            offset,
+        })
+    }
+
+    fn position_in_note_margin(&self, notebook_y: u64) -> Option<TextPosition> {
+        let note_index = self
+            .view
+            .note_separators()
+            .iter()
+            .filter(|separator_top| **separator_top < notebook_y)
+            .count();
+        let note = self.view.notes().get(note_index)?.id;
+        let loaded = self.library.loaded_blocks();
+        let in_note: Vec<usize> = (0..loaded.len())
+            .filter(|index| loaded[*index].note == note)
+            .collect();
+        let (first, last) = (*in_note.first()?, *in_note.last()?);
+        let first_top = self.placed(loaded[first].block.id())?.block_top;
+        if notebook_y < first_top {
+            return self
+                .starts_note(first, note)
+                .then(|| start_of(loaded[first].block.id()));
+        }
+        let last_placed = self.placed(loaded[last].block.id())?;
+        let last_bottom = last_placed.block_top + u64::from(last_placed.height);
+        if notebook_y >= last_bottom && self.ends_note(last, note) {
+            return self.end_of(loaded[last].block.id());
+        }
+        None
+    }
+
+    fn starts_note(&self, index: usize, note: NoteId) -> bool {
+        let loaded = self.library.loaded_blocks();
+        index
+            .checked_sub(1)
+            .map_or(self.library.reaches_start(), |before| loaded[before].note != note)
+    }
+
+    fn ends_note(&self, index: usize, note: NoteId) -> bool {
+        self.library
+            .loaded_blocks()
+            .get(index + 1)
+            .map_or(self.library.reaches_end(), |after| after.note != note)
+    }
+
+    fn end_of(&self, block: BlockId) -> Option<TextPosition> {
+        let note_block = self.loaded(block)?;
+        Some(TextPosition {
+            block,
+            offset: TextOffset::end_of(note_block.block.text()),
+        })
+    }
+
+    fn loaded(&self, block: BlockId) -> Option<&NoteBlock> {
+        self.library
+            .loaded_blocks()
+            .iter()
+            .find(|note_block| note_block.block.id() == block)
+    }
+
+    fn placed(&self, block: BlockId) -> Option<&PlacedBlock> {
+        self.view
+            .laid_out_blocks()
+            .iter()
+            .find(|placed| placed.block == block)
+    }
+}
+
+const fn start_of(block: BlockId) -> TextPosition {
+    TextPosition {
+        block,
+        offset: TextOffset::START,
+    }
+}
+
+fn whole_pixels_as_f32(pixels: u64) -> f32 {
+    pixels_from_whole(i32::try_from(pixels).unwrap_or(i32::MAX))
+}
