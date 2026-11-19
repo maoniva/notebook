@@ -4,8 +4,9 @@ use std::path::{Component, Path, PathBuf};
 /// The start of the name of the data folder of this app and of each old app, such as `com.avinoam.notebook`.
 pub const APP_DATA_FOLDER_PREFIX: &str = "com.avinoam.";
 
-/// The names of the app data folders a library file lies in, both those its path names and those it reaches through
-/// links, in the order they are met. An app data folder is any folder whose name starts with
+/// The names of the app data folders a library file lies in, by its path or through links.
+///
+/// They come in the order they are met. An app data folder is any folder whose name starts with
 /// [`APP_DATA_FOLDER_PREFIX`].
 ///
 /// Links are followed as far as the folders exist, so the answer is safe to act on before the file or its folder is

@@ -1,8 +1,9 @@
 /// The largest whole number of pixels, either side of zero, that an `f32` holds exactly: 2 to the 24th.
 pub const LARGEST_EXACT_WHOLE_PIXELS: i32 = 1 << 24;
 
-const F32_SIGNIFICAND_START: f64 = 8_388_608.0;
-const F32_SIGNIFICAND_END: f64 = 16_777_216.0;
+const F32_SIGNIFICAND_BITS: i32 = 23;
+const F64_SIGNIFICAND_BITS: u32 = 52;
+const F64_EXPONENT_BIAS: i32 = 1023;
 
 /// The length of `whole` pixels, which is exact within [`LARGEST_EXACT_WHOLE_PIXELS`] either side of zero.
 #[must_use]
@@ -61,17 +62,11 @@ pub fn pixels_from_f64(length: f64) -> f32 {
 }
 
 fn nearest_f32_of_positive(size: f64) -> f32 {
-    let mut significand = size;
-    let mut exponent = 0;
-    while significand >= F32_SIGNIFICAND_END {
-        significand /= 2.0;
-        exponent += 1;
-    }
-    while significand < F32_SIGNIFICAND_START {
-        significand *= 2.0;
-        exponent -= 1;
-    }
-    pixels_from_whole(whole_at_most(significand.round())) * 2.0_f32.powi(exponent)
+    let biased_exponent =
+        i32::try_from((size.to_bits() >> F64_SIGNIFICAND_BITS) & 0x7ff).unwrap_or(0);
+    let shift = F32_SIGNIFICAND_BITS - (biased_exponent - F64_EXPONENT_BIAS);
+    let significand = whole_at_most((size * 2.0_f64.powi(shift)).round());
+    pixels_from_whole(significand) * 2.0_f32.powi(-shift)
 }
 
 fn whole_at_most(length: f64) -> i32 {
