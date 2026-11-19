@@ -79,8 +79,10 @@ impl FragmentBlock {
     }
 }
 
-/// A piece of content lifted out of a notebook: a flat run of whole blocks with part-blocks at the ends, keeping
-/// kinds, indents and formats but not the boundaries between notes. What cut, copy and paste carry.
+/// A piece of content lifted out of a notebook, which cut, copy and paste carry.
+///
+/// It is a flat run of whole blocks with part-blocks at the ends, keeping kinds, indents and formats but not the
+/// boundaries between notes.
 ///
 /// It holds at least one block. A fragment of one block is text from inside a block; each further block stands for
 /// a line break between two blocks.

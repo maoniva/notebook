@@ -1,7 +1,9 @@
 use notebook_editing::{
     FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes, fragment_plain_text,
 };
-use notebook_model::{BlockError, Formats, Fragment, FragmentBlock, Indent, Kind, Span, TextOffset};
+use notebook_model::{
+    BlockError, Formats, Fragment, FragmentBlock, Indent, Kind, Span, TextOffset,
+};
 use proptest::prelude::*;
 
 fn fragment_block(kind: Kind, depth: u8, text: &str, spans: Vec<Span>) -> FragmentBlock {
@@ -24,15 +26,19 @@ fn span(text: &str, start: usize, end: usize, formats: Formats) -> Span {
 
 fn two_blocks() -> Fragment {
     Fragment::new(vec![
-        fragment_block(Kind::LargeHeading, 0, "Plan", vec![span("Plan", 0, 2, Formats::BOLD)]),
+        fragment_block(
+            Kind::LargeHeading,
+            0,
+            "Plan",
+            vec![span("Plan", 0, 2, Formats::BOLD)],
+        ),
         fragment_block(Kind::Checkbox { checked: true }, 1, "é", Vec::new()),
     ])
     .expect("a fragment")
 }
 
 const TWO_BLOCKS_BYTES: [u8; 40] = [
-    1, 2, 0, 0, 0, //
-    1, 0, 4, 0, 0, 0, b'P', b'l', b'a', b'n', 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, //
+    1, 2, 0, 0, 0, 1, 0, 4, 0, 0, 0, b'P', b'l', b'a', b'n', 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1,
     6, 1, 2, 0, 0, 0, 0xc3, 0xa9, 0, 0, 0, 0,
 ];
 
@@ -59,9 +65,18 @@ fn bytes_that_hold_no_fragment_are_refused() {
 
     assert_eq!(fragment_from_bytes(&[]), Err(FragmentBytesError::EndsEarly));
     assert_eq!(with(0, 2), Err(FragmentBytesError::UnknownVersion(2)));
-    assert_eq!(fragment_from_bytes(&[1, 0, 0, 0, 0]), Err(FragmentBytesError::NoBlocks));
-    assert_eq!(fragment_from_bytes(&TWO_BLOCKS_BYTES[..39]), Err(FragmentBytesError::EndsEarly));
-    assert_eq!(fragment_from_bytes(&longer), Err(FragmentBytesError::BytesAfterTheEnd));
+    assert_eq!(
+        fragment_from_bytes(&[1, 0, 0, 0, 0]),
+        Err(FragmentBytesError::NoBlocks)
+    );
+    assert_eq!(
+        fragment_from_bytes(&TWO_BLOCKS_BYTES[..39]),
+        Err(FragmentBytesError::EndsEarly)
+    );
+    assert_eq!(
+        fragment_from_bytes(&longer),
+        Err(FragmentBytesError::BytesAfterTheEnd)
+    );
     assert_eq!(with(5, 7), Err(FragmentBytesError::UnknownKind(7)));
     assert_eq!(with(6, 9), Err(FragmentBytesError::IndentOutOfRange(9)));
     assert_eq!(
@@ -71,7 +86,10 @@ fn bytes_that_hold_no_fragment_are_refused() {
     assert_eq!(with(34, 0xff), Err(FragmentBytesError::TextNotUtf8));
     assert_eq!(with(27, 255), Err(FragmentBytesError::UnknownFormats(255)));
     assert_eq!(with(23, 9), Err(FragmentBytesError::OffTheText));
-    assert_eq!(with(19, 3), Err(FragmentBytesError::Block(BlockError::SpanIsEmpty)));
+    assert_eq!(
+        with(19, 3),
+        Err(FragmentBytesError::Block(BlockError::SpanIsEmpty))
+    );
 }
 
 #[test]
@@ -104,7 +122,10 @@ fn generated_fragment_block(
     depth: u8,
     characters: &[(usize, usize)],
 ) -> FragmentBlock {
-    let text: String = characters.iter().map(|(character, _)| CHARACTERS[*character]).collect();
+    let text: String = characters
+        .iter()
+        .map(|(character, _)| CHARACTERS[*character])
+        .collect();
     let mut spans: Vec<Span> = Vec::new();
     let mut place = 0;
     for (character, formats) in characters {

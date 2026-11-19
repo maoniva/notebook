@@ -1,4 +1,4 @@
-use notebook_editing::{Edit, IndentStep, LoadedRun, lift_fragment, plan_edit};
+use notebook_editing::{Edit, FragmentPut, IndentStep, LoadedRun, lift_fragment, plan_edit};
 use notebook_library::apply_patch;
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, Id, Indent, Kind, NoteBlock,
@@ -284,20 +284,25 @@ fn fragment_put(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selec
     let fragment = lift_fragment(run, lifted_selection).unwrap_or_else(|_| {
         let typed = typed_text(generated).replace('\n', "");
         Fragment::new(vec![
-            FragmentBlock::new(Kind::Body, Indent::new(0).expect("an indent"), typed, Vec::new())
-                .expect("typed text without a line break"),
+            FragmentBlock::new(
+                Kind::Body,
+                Indent::new(0).expect("an indent"),
+                typed,
+                Vec::new(),
+            )
+            .expect("typed text without a line break"),
         ])
         .expect("one block")
     });
     let new_blocks = (1..fragment.blocks().len())
         .map(|number| BlockId::new(id(1_800_000_000_000, number)))
         .collect();
-    let edit = Edit::PutFragment {
+    let edit = Edit::PutFragment(FragmentPut {
         start: selection.head,
         end: selection.anchor,
         fragment,
         new_blocks,
-    };
+    });
     (edit, selection)
 }
 

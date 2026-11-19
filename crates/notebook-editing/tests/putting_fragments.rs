@@ -1,22 +1,24 @@
-use notebook_editing::{Edit, NotePlace, PutNote, Refusal, plan_edit};
+use notebook_editing::{Edit, FragmentPut, NotePlace, PutNote, Refusal, plan_edit};
 use notebook_model::{
     BlockId, Formats, Fragment, FragmentBlock, Indent, Kind, NoteBlock, Selection, Span,
     TextPosition,
 };
 
-use crate::support::{BODY, at, blocks, caret, id, indent, key, note, span, texts, whole_run, written};
+use crate::support::{
+    BODY, at, blocks, caret, id, indent, key, note, span, texts, whole_run, written,
+};
 
 fn fragment_block(kind: Kind, depth: u8, text: &str, spans: Vec<Span>) -> FragmentBlock {
     FragmentBlock::new(kind, indent(depth), text.to_owned(), spans).expect("a fragment block")
 }
 
 fn put(start: TextPosition, end: TextPosition, blocks: Vec<FragmentBlock>, new: &[u8]) -> Edit {
-    Edit::PutFragment {
+    Edit::PutFragment(FragmentPut {
         start,
         end,
         fragment: Fragment::new(blocks).expect("a fragment"),
         new_blocks: new.iter().map(|number| id(*number)).collect(),
-    }
+    })
 }
 
 fn kinds_and_indents(put: &[NoteBlock]) -> Vec<(BlockId, Kind, Indent)> {
@@ -35,7 +37,12 @@ fn a_fragment_of_one_block_goes_into_the_text_at_the_caret_with_its_formats() {
     let edit = put(
         at(1, "HEADTAIL", 4),
         at(1, "HEADTAIL", 4),
-        vec![fragment_block(Kind::Bullet, 2, "-mid-", vec![span(1, 4, Formats::BOLD)])],
+        vec![fragment_block(
+            Kind::Bullet,
+            2,
+            "-mid-",
+            vec![span(1, 4, Formats::BOLD)],
+        )],
         &[],
     );
 
@@ -43,7 +50,10 @@ fn a_fragment_of_one_block_goes_into_the_text_at_the_caret_with_its_formats() {
 
     assert_eq!(texts(&planned.patch.put), [(id(1), "HEAD-mid-TAIL")]);
     assert_eq!(planned.patch.put[0].block.kind(), Kind::LargeHeading);
-    assert_eq!(planned.patch.put[0].block.spans(), [span(5, 8, Formats::BOLD)]);
+    assert_eq!(
+        planned.patch.put[0].block.spans(),
+        [span(5, 8, Formats::BOLD)]
+    );
     assert_eq!(planned.patch.selection, caret(1, "HEAD-mid-TAIL", 9));
     assert_eq!(planned.inverse.put, before);
     assert_eq!(planned.inverse.remove, []);
@@ -61,7 +71,12 @@ fn a_fragment_of_blocks_splits_the_block_at_the_caret_around_new_blocks_with_the
         at(1, "HEADTAIL", 4),
         at(1, "HEADTAIL", 4),
         vec![
-            fragment_block(Kind::LargeHeading, 0, "Title", vec![span(0, 2, Formats::ITALIC)]),
+            fragment_block(
+                Kind::LargeHeading,
+                0,
+                "Title",
+                vec![span(0, 2, Formats::ITALIC)],
+            ),
             fragment_block(Kind::Checkbox { checked: true }, 0, "done", Vec::new()),
             fragment_block(Kind::Bullet, 1, "last", vec![span(0, 4, Formats::BOLD)]),
         ],
@@ -82,14 +97,26 @@ fn a_fragment_of_blocks_splits_the_block_at_the_caret_around_new_blocks_with_the
             (id(12), Kind::Bullet, indent(1)),
         ]
     );
-    assert_eq!(planned.patch.put[0].block.spans(), [span(4, 6, Formats::ITALIC)]);
-    assert_eq!(planned.patch.put[2].block.spans(), [span(0, 4, Formats::BOLD)]);
+    assert_eq!(
+        planned.patch.put[0].block.spans(),
+        [span(4, 6, Formats::ITALIC)]
+    );
+    assert_eq!(
+        planned.patch.put[2].block.spans(),
+        [span(0, 4, Formats::BOLD)]
+    );
     let keys: Vec<_> = planned.patch.put[1..]
         .iter()
         .map(|note_block| note_block.block.order_key().clone())
         .collect();
     assert_eq!(keys, [key(0x50), key(0x60)]);
-    assert!(planned.patch.put.iter().all(|note_block| note_block.note == note(1)));
+    assert!(
+        planned
+            .patch
+            .put
+            .iter()
+            .all(|note_block| note_block.note == note(1))
+    );
     assert_eq!(planned.patch.remove, []);
     assert_eq!(planned.patch.selection, caret(12, "lastTAIL", 4));
     assert_eq!(planned.inverse.put, before[..1]);
@@ -113,12 +140,16 @@ fn at_a_block_s_start_the_block_takes_the_kind_and_indent_of_the_fragment_s_firs
         &[11],
     );
 
-    let planned = plan_edit(&edit, whole_run(&before), caret(2, "", 0)).expect("a paste is planned");
+    let planned =
+        plan_edit(&edit, whole_run(&before), caret(2, "", 0)).expect("a paste is planned");
 
     assert_eq!(texts(&planned.patch.put), [(id(2), "Title"), (id(11), "")]);
     assert_eq!(
         kinds_and_indents(&planned.patch.put),
-        [(id(2), Kind::SmallHeading, indent(0)), (id(11), BODY, indent(0))]
+        [
+            (id(2), Kind::SmallHeading, indent(0)),
+            (id(11), BODY, indent(0))
+        ]
     );
     assert_eq!(planned.patch.selection, caret(11, "", 0));
 }
@@ -163,7 +194,10 @@ fn a_fragment_put_over_a_selection_across_notes_lands_in_the_note_at_its_start()
             place: NotePlace::After(note(1)),
         }]
     );
-    assert_eq!(planned.inverse.put, [before[1].clone(), before[2].clone(), before[3].clone()]);
+    assert_eq!(
+        planned.inverse.put,
+        [before[1].clone(), before[2].clone(), before[3].clone()]
+    );
     assert_eq!(planned.inverse.remove, [id(11)]);
     assert_eq!(planned.inverse.selection, selection);
 }
@@ -181,7 +215,8 @@ fn a_pasted_list_item_deeper_than_the_rule_allows_is_lowered() {
         &[11],
     );
 
-    let planned = plan_edit(&edit, whole_run(&before), caret(1, "ab", 1)).expect("a paste is planned");
+    let planned =
+        plan_edit(&edit, whole_run(&before), caret(1, "ab", 1)).expect("a paste is planned");
 
     assert_eq!(
         kinds_and_indents(&planned.patch.put),

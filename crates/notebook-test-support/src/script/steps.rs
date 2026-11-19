@@ -9,6 +9,7 @@ use host_contract::{
 use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
+use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
@@ -96,6 +97,8 @@ pub enum Step {
         time: Time,
     },
     ExpectNotebookName(String),
+    Clipboard(ClipboardStep),
+    ExpectNoteBlockCount(usize, usize),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -312,9 +315,8 @@ const REASONS: &[(&str, ScrollReason)] = &[
 
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
-    let (read, rest) = match_phrase(STEPS, words)
-        .or_else(|| match_phrase(SAVING_STEPS, words))
-        .or_else(|| match_phrase(CONTROL_STEPS, words))?;
+    let tables = [STEPS, SAVING_STEPS, CLIPBOARD_STEPS, CONTROL_STEPS];
+    let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }

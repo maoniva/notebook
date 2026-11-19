@@ -1,0 +1,47 @@
+# A fragment does not keep the boundaries between notes, so a paste always lands in the note at the caret. Here a
+# copy across two notes is pasted over a selection across the same two: the fragment's blocks all go into the
+# first note, the notes are not joined, and the second keeps its text after the selection.
+
+note
+  body "Monday"
+  body "Called the plumber."
+note
+  body "Tuesday"
+  body "The tap is fixed."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+press keys for move down
+press keys for move to line end
+press keys for move word left
+press keys for extend selection down
+press keys for extend selection to line start
+press keys for extend selection word right
+expect selection from note 1 block 2 offset 11 to note 2 block 1 offset 7
+press keys for copy
+clipboard answers
+expect clipboard plain text "plumber.\nTuesday"
+
+press keys for move to notebook end
+press keys for move to line start
+press keys for move word right
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection to line end
+expect selection from note 2 block 2 offset 3 to note 1 block 2 offset 19
+press keys for paste
+clipboard answers
+expect note count 2
+expect note 1 blocks body "Monday", body "Called the plumber.plumber.", body "Tuesday"
+expect note 2 blocks body " tap is fixed."
+expect caret at note 1 block 3 offset 7
+
+press keys for undo
+expect note count 2
+expect note 1 blocks body "Monday", body "Called the plumber."
+expect note 2 blocks body "Tuesday", body "The tap is fixed."
+refresh
+expect frame

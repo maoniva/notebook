@@ -13,6 +13,7 @@ use notebook_store::{Save, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::{make_library_file, write_library_file};
+use crate::script::clipboard_steps::ScriptClipboard;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
@@ -24,6 +25,7 @@ use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 
 mod block_checks;
+mod clipboard_checks;
 mod input_method_checks;
 mod loading_checks;
 mod pointer_steps;
@@ -52,6 +54,7 @@ pub struct ScriptRun {
     launched_at: Time,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
+    clipboard: ScriptClipboard,
 }
 
 impl ScriptRun {
@@ -99,6 +102,7 @@ impl ScriptRun {
             launched_at: scene.launched_at,
             pointer_shape: None,
             storage,
+            clipboard: ScriptClipboard::default(),
         };
         run.take_requests();
         Ok(Some(run))
@@ -148,6 +152,7 @@ impl ScriptRun {
                 self.pointer_shape = Some(*shape);
             }
         }
+        self.clipboard.take_requests(&requests);
         self.requests.extend(requests);
     }
 
@@ -182,6 +187,9 @@ impl ScriptRun {
             Step::Type(ref text) => Ok(self.type_text(text)),
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
+            Step::Clipboard(ref clipboard) if clipboard.is_input() => {
+                return Some(self.take_clipboard_input(clipboard));
+            }
             _ => return self.take_saving_input(step),
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
@@ -228,6 +236,7 @@ impl ScriptRun {
         self.last_refresh_drew = None;
         self.last_outcome = None;
         self.pointer_shape = None;
+        self.clipboard.forget_requests();
         self.host.launch_again(app)
     }
 
@@ -287,6 +296,8 @@ impl ScriptRun {
             | Step::ExpectNoteCreated { .. }
             | Step::ExpectNotebookName(_)
             | Step::ExpectViewportAnchor(_) => self.check_saving(step),
+            Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
+            Step::ExpectNoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)

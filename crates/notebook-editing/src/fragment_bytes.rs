@@ -2,7 +2,8 @@ use std::error::Error;
 use std::fmt;
 
 use notebook_model::{
-    BlockError, Formats, Fragment, FragmentBlock, Indent, Kind, Span, TextOffset,
+    BlockError, Formats, Fragment, FragmentBlock, FragmentError, Indent, IndentError, Kind, Span,
+    TextOffset,
 };
 
 /// The name of the app's own clipboard format, which carries a fragment as [`fragment_bytes`] writes it.
@@ -122,7 +123,7 @@ pub fn fragment_from_bytes(bytes: &[u8]) -> Result<Fragment, FragmentBytesError>
     if reader.place != bytes.len() {
         return Err(FragmentBytesError::BytesAfterTheEnd);
     }
-    Fragment::new(blocks).map_err(|_| FragmentBytesError::NoBlocks)
+    Fragment::new(blocks).map_err(|FragmentError::NoBlocks| FragmentBytesError::NoBlocks)
 }
 
 struct Reader<'a> {
@@ -149,7 +150,9 @@ impl<'a> Reader<'a> {
     fn number(&mut self) -> Result<usize, FragmentBytesError> {
         let mut four = [0; 4];
         four.copy_from_slice(self.taken(4)?);
-        usize::try_from(u32::from_le_bytes(four)).map_err(|_| FragmentBytesError::EndsEarly)
+        usize::try_from(u32::from_le_bytes(four))
+            .ok()
+            .ok_or(FragmentBytesError::EndsEarly)
     }
 
     fn block(&mut self) -> Result<FragmentBlock, FragmentBytesError> {
@@ -160,10 +163,13 @@ impl<'a> Reader<'a> {
             .map(|(kind, _)| *kind)
             .ok_or(FragmentBytesError::UnknownKind(kind_byte))?;
         let depth = self.byte()?;
-        let indent = Indent::new(depth).map_err(|_| FragmentBytesError::IndentOutOfRange(depth))?;
+        let indent = Indent::new(depth).map_err(|IndentError::OutOfRange(depth)| {
+            FragmentBytesError::IndentOutOfRange(depth)
+        })?;
         let length = self.number()?;
         let text = std::str::from_utf8(self.taken(length)?)
-            .map_err(|_| FragmentBytesError::TextNotUtf8)?
+            .ok()
+            .ok_or(FragmentBytesError::TextNotUtf8)?
             .to_owned();
         let span_count = self.number()?;
         let mut spans = Vec::with_capacity(span_count.min(self.bytes.len()));
@@ -174,7 +180,11 @@ impl<'a> Reader<'a> {
     }
 
     fn span(&mut self, text: &str) -> Result<Span, FragmentBytesError> {
-        let offset = |byte| TextOffset::new(text, byte).map_err(|_| FragmentBytesError::OffTheText);
+        let offset = |byte| {
+            TextOffset::new(text, byte)
+                .ok()
+                .ok_or(FragmentBytesError::OffTheText)
+        };
         let start = offset(self.number()?)?;
         let end = offset(self.number()?)?;
         let bits = self.byte()?;

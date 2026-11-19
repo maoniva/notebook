@@ -1,18 +1,20 @@
 use std::collections::{HashMap, HashSet};
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, NoteBlock, OrderKey, Selection, Span,
-    TextPosition,
+    Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, FragmentError, NoteBlock,
+    OrderKey, Selection, Span, TextPosition,
 };
 
 use crate::across::{Across, plan_replace_across};
-use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
+use crate::edit::{FragmentPut, LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
 use crate::plan::caret_in;
 use crate::spans::{spans_after, spans_before, spans_joined};
 
-/// The fragment `selection` covers in the loaded blocks of `run`: the selected part of the first and the last
-/// block it touches and every block between, each with its kind, indent and formats, whatever note it is in.
+/// The fragment `selection` covers in the loaded blocks of `run`.
+///
+/// It holds the selected part of the first and the last block the selection touches and every block between, each
+/// with its kind, indent and formats, whatever note it is in.
 ///
 /// # Errors
 ///
@@ -39,12 +41,26 @@ pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragmen
             part_of(block, from, to)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Fragment::new(lifted).map_err(|_| Refusal::NothingSelected)
+    Fragment::new(lifted).map_err(|FragmentError::NoBlocks| Refusal::NothingSelected)
+}
+
+/// The ends of `selection` in notebook order: the one that comes first in the loaded blocks of `run`, then the
+/// other.
+///
+/// # Errors
+///
+/// Returns [`Refusal::BlockNotLoaded`] when an end of the selection is not in a loaded block.
+pub fn selection_in_order(
+    run: LoadedRun<'_>,
+    selection: Selection,
+) -> Result<(TextPosition, TextPosition), Refusal> {
+    let (start, end) = in_notebook_order(run.blocks, selection)?;
+    Ok((start.1, end.1))
 }
 
 type Place = (usize, TextPosition);
 
-pub fn in_notebook_order(
+fn in_notebook_order(
     blocks: &[NoteBlock],
     selection: Selection,
 ) -> Result<(Place, Place), Refusal> {
@@ -72,20 +88,15 @@ fn part_of(block: &Block, from: usize, to: usize) -> Result<FragmentBlock, Refus
     let after_from = spans_after(block.spans(), from, &text[from..]);
     let part = &text[from..to];
     let spans = spans_before(&after_from, to - from, part);
-    Ok(FragmentBlock::new(block.kind(), block.indent(), part.to_owned(), spans)
-        .expect("part of a block keeps its text and spans in canonical form"))
-}
-
-pub struct Putting<'a> {
-    pub start: TextPosition,
-    pub end: TextPosition,
-    pub fragment: &'a Fragment,
-    pub new_blocks: &'a [BlockId],
+    Ok(
+        FragmentBlock::new(block.kind(), block.indent(), part.to_owned(), spans)
+            .expect("part of a block keeps its text and spans in canonical form"),
+    )
 }
 
 pub fn plan_put_fragment(
     run: LoadedRun<'_>,
-    putting: &Putting<'_>,
+    putting: &FragmentPut,
     selection: Selection,
 ) -> Result<PlannedEdit, Refusal> {
     if putting.new_blocks.len() + 1 != putting.fragment.blocks().len() {
@@ -102,13 +113,15 @@ pub fn plan_put_fragment(
         };
         Some(plan_replace_across(run, &across, selection)?)
     };
-    let (deleted, caret) = match &deletion {
-        Some(deletion) => (
-            blocks_after_deletion(run.blocks, &deletion.patch),
-            deletion.patch.selection.head,
-        ),
-        None => (run.blocks.to_vec(), putting.start),
-    };
+    let (deleted, caret) = deletion.as_ref().map_or_else(
+        || (run.blocks.to_vec(), putting.start),
+        |deletion| {
+            (
+                blocks_after_deletion(run.blocks, &deletion.patch),
+                deletion.patch.selection.head,
+            )
+        },
+    );
     let deleted_run = LoadedRun {
         blocks: &deleted,
         ..run
@@ -145,7 +158,7 @@ fn blocks_after_deletion(blocks: &[NoteBlock], deletion: &Patch) -> Vec<NoteBloc
 fn put_at_caret(
     run: LoadedRun<'_>,
     caret: TextPosition,
-    putting: &Putting<'_>,
+    putting: &FragmentPut,
 ) -> Result<(Vec<NoteBlock>, Selection), Refusal> {
     let note = NoteBlocks::around(run, caret.block)?;
     let block = note.block();
@@ -164,10 +177,9 @@ fn put_at_caret(
         });
         caret_after
     } else {
-        let made = split_around(&note, at, pieces, putting.new_blocks)?;
-        let caret_after = made.caret;
+        let made = split_around(&note, at, pieces, &putting.new_blocks)?;
         edited.splice(note.index..=note.index, made.blocks);
-        caret_after
+        made.caret
     };
     let edited = note.keeping_list_item_rule(edited)?;
     let note_start = run
@@ -180,7 +192,12 @@ fn put_at_caret(
     Ok((after, caret_after))
 }
 
-fn around(block: &Block, at: usize, inserted: &str, inserted_spans: &[Span]) -> (String, Vec<Span>) {
+fn around(
+    block: &Block,
+    at: usize,
+    inserted: &str,
+    inserted_spans: &[Span],
+) -> (String, Vec<Span>) {
     let text = block.text();
     let (head, tail) = text.split_at(at);
     let joined_head = [head, inserted].concat();
@@ -257,7 +274,8 @@ fn split_around(
         };
         made.push(NoteBlock {
             note: note_id,
-            block: Block::new(parts).expect("a fragment block with text after it is in canonical form"),
+            block: Block::new(parts)
+                .expect("a fragment block with text after it is in canonical form"),
         });
     }
     let last_id = new_blocks[new_blocks.len() - 1];

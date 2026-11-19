@@ -6,7 +6,7 @@ use drawing_cpu::Image;
 use geometry::{Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers, PointerButton,
-    ScrollPhase,
+    RequestId, ScrollPhase, ServiceResult,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -329,6 +329,13 @@ impl<A: App> DrivenWindow<A> {
             scale_factor,
         };
         let outcome = self.parts.host.resize(surface, self.parts.time);
+        self.end_turn();
+        outcome
+    }
+
+    /// Tells the app the answer to its host service request `id`. A driven window answers none itself.
+    pub fn answer_service(&mut self, id: RequestId, result: ServiceResult) -> EventOutcome {
+        let outcome = self.parts.host.answer_service(id, result, self.parts.time);
         self.end_turn();
         outcome
     }

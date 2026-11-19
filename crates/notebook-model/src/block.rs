@@ -162,7 +162,7 @@ impl Block {
     }
 }
 
-pub(crate) fn check_spans(text: &str, spans: &[Span]) -> Result<(), BlockError> {
+pub fn check_spans(text: &str, spans: &[Span]) -> Result<(), BlockError> {
     for span in spans {
         check_span(text, span)?;
     }

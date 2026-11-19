@@ -1,5 +1,7 @@
+use std::collections::{HashMap, HashSet};
+
 use notebook_editing::{NotePlace, Patch};
-use notebook_model::{NoteBlock, NoteId, Time};
+use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 use notebook_store::NoteSummary;
 
 /// Applies `patch` to `blocks`, loaded blocks next to each other in notebook order.
@@ -12,37 +14,76 @@ use notebook_store::NoteSummary;
 /// it names, or after every loaded block for a note at the end. It is not placed when the patch puts no such note
 /// back or the note it names has no loaded block either.
 pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
+    let removed: HashSet<BlockId> = patch.remove.iter().copied().collect();
+    let places: HashMap<BlockId, usize> = blocks
+        .iter()
+        .enumerate()
+        .map(|(place, note_block)| (note_block.block.id(), place))
+        .collect();
+    let mut moved = HashSet::new();
+    let mut inserted: Vec<&NoteBlock> = Vec::new();
     for put in &patch.put {
-        let same_id = blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == put.block.id());
-        if let Some(place) = same_id {
+        if let Some(&place) = places.get(&put.block.id()) {
             let kept_in_place = blocks[place].note == put.note
                 && blocks[place].block.order_key() == put.block.order_key();
             if kept_in_place {
                 blocks[place] = put.clone();
                 continue;
             }
-            blocks.remove(place);
+            moved.insert(put.block.id());
         }
-        let in_note = |note_block: &NoteBlock| note_block.note == put.note;
-        let Some(first) = blocks.iter().position(in_note) else {
-            if let Some(place) = place_of_put_note(blocks, patch, put.note) {
-                blocks.insert(place, put.clone());
-            }
-            continue;
-        };
-        let after_note = blocks[first..]
-            .iter()
-            .position(|note_block| !in_note(note_block))
-            .map_or(blocks.len(), |other| first + other);
-        let place = blocks[first..after_note]
-            .iter()
-            .position(|note_block| note_block.block.order_key() > put.block.order_key())
-            .map_or(after_note, |later| first + later);
-        blocks.insert(place, put.clone());
+        inserted.push(put);
     }
-    blocks.retain(|note_block| !patch.remove.contains(&note_block.block.id()));
+    if !moved.is_empty() {
+        blocks.retain(|note_block| !moved.contains(&note_block.block.id()));
+    }
+    for group in note_groups(&inserted) {
+        insert_into_note(blocks, patch, &group);
+    }
+    blocks.retain(|note_block| !removed.contains(&note_block.block.id()));
+}
+
+fn note_groups<'a>(inserted: &[&'a NoteBlock]) -> Vec<Vec<&'a NoteBlock>> {
+    let mut groups: Vec<Vec<&NoteBlock>> = Vec::new();
+    let mut group_of_note: HashMap<NoteId, usize> = HashMap::new();
+    for put in inserted {
+        let group = *group_of_note.entry(put.note).or_insert_with(|| {
+            groups.push(Vec::new());
+            groups.len() - 1
+        });
+        groups[group].push(put);
+    }
+    for group in &mut groups {
+        group.sort_by(|one, other| one.block.order_key().cmp(other.block.order_key()));
+    }
+    groups
+}
+
+fn insert_into_note(blocks: &mut Vec<NoteBlock>, patch: &Patch, group: &[&NoteBlock]) {
+    let note = group[0].note;
+    let in_note = |note_block: &NoteBlock| note_block.note == note;
+    let Some(first) = blocks.iter().position(in_note) else {
+        if let Some(place) = place_of_put_note(blocks, patch, note) {
+            blocks.splice(place..place, group.iter().map(|put| (*put).clone()));
+        }
+        return;
+    };
+    let after_note = blocks[first..]
+        .iter()
+        .position(|note_block| !in_note(note_block))
+        .map_or(blocks.len(), |other| first + other);
+    let kept: Vec<NoteBlock> = blocks.drain(first..after_note).collect();
+    let mut merged = Vec::with_capacity(kept.len() + group.len());
+    let mut kept = kept.into_iter().peekable();
+    for put in group {
+        while let Some(earlier) = kept.next_if(|old| old.block.order_key() <= put.block.order_key())
+        {
+            merged.push(earlier);
+        }
+        merged.push((*put).clone());
+    }
+    merged.extend(kept);
+    blocks.splice(first..first, merged);
 }
 
 fn place_of_put_note(blocks: &[NoteBlock], patch: &Patch, note: NoteId) -> Option<usize> {

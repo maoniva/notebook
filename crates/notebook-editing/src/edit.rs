@@ -2,7 +2,8 @@ use std::error::Error;
 use std::fmt;
 
 use notebook_model::{
-    BlockId, Formats, Fragment, Indent, Kind, NoteBlock, NoteId, Selection, TextOffset, TextPosition,
+    BlockId, Formats, Fragment, Indent, Kind, NoteBlock, NoteId, Selection, TextOffset,
+    TextPosition,
 };
 
 /// One change to a notebook's content, stated as data.
@@ -110,26 +111,8 @@ pub enum Edit {
         /// Whether the blocks go one deeper or one shallower.
         step: IndentStep,
     },
-    /// Puts a fragment in place of the text from `start` to `end`, as a paste does, with the caret after it.
-    ///
-    /// The text from `start` to `end` goes first, as [`Edit::ReplaceAcross`] deletes it, so a paste over a selection
-    /// across notes lands in the note that keeps the caret, and never makes, splits or joins notes. A fragment of one
-    /// block goes into the text at the caret with its formats, and the block keeps its kind and indent. A fragment of
-    /// more blocks splits the block at the caret: the block keeps the text before the caret, followed by the
-    /// fragment's first block, and keeps its id, kind and indent, unless no text was before the caret, when it takes
-    /// the kind and indent of the fragment's first block. Each later block of the fragment is a new block, with its
-    /// kind, indent, text and formats, and the last of them is followed by the text after the caret, with the caret
-    /// between the two. A list item that would break the rule is lowered.
-    PutFragment {
-        /// Where the replaced text starts.
-        start: TextPosition,
-        /// Where the replaced text ends, at or after `start` in notebook order.
-        end: TextPosition,
-        /// The fragment put in its place.
-        fragment: Fragment,
-        /// The ids of the blocks it makes, one for each block of the fragment after its first, in order.
-        new_blocks: Vec<BlockId>,
-    },
+    /// Puts a fragment in place of a range of text, as a paste does, with the caret after it.
+    PutFragment(FragmentPut),
     /// Adds a note at the end of the notebook, holding one empty body block, with the caret in it.
     AddNote {
         /// The id of the note it makes.
@@ -137,6 +120,28 @@ pub enum Edit {
         /// The id of the note's block.
         block: BlockId,
     },
+}
+
+/// Puts a fragment in place of the text from `start` to `end`, as a paste does, with the caret after it.
+///
+/// The text from `start` to `end` goes first, as [`Edit::ReplaceAcross`] deletes it, so a paste over a selection
+/// across notes lands in the note that keeps the caret, and never makes, splits or joins notes. A fragment of one
+/// block goes into the text at the caret with its formats, and the block keeps its kind and indent. A fragment of
+/// more blocks splits the block at the caret: the block keeps the text before the caret, followed by the
+/// fragment's first block, and keeps its id, kind and indent, unless no text was before the caret, when it takes
+/// the kind and indent of the fragment's first block. Each later block of the fragment is a new block, with its
+/// kind, indent, text and formats, and the last of them is followed by the text after the caret, with the caret
+/// between the two. A list item that would break the rule is lowered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FragmentPut {
+    /// Where the replaced text starts.
+    pub start: TextPosition,
+    /// Where the replaced text ends, at or after `start` in notebook order.
+    pub end: TextPosition,
+    /// The fragment put in its place.
+    pub fragment: Fragment,
+    /// The ids of the blocks it makes, one for each block of the fragment after its first, in order.
+    pub new_blocks: Vec<BlockId>,
 }
 
 /// Which way an [`Edit::ChangeIndent`] moves blocks.

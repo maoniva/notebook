@@ -53,6 +53,9 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("delete forward", &["Delete"]),
     ("delete word backward", &["Control+Backspace"]),
     ("delete word forward", &["Control+Delete"]),
+    ("cut", &["Control+X"]),
+    ("copy", &["Control+C"]),
+    ("paste", &["Control+V"]),
     ("undo", &["Control+Z"]),
     ("redo", &["Shift+Control+Z", "Control+Y"]),
     ("bold", &["Control+B"]),
@@ -123,6 +126,9 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("delete forward", &["Delete"]),
     ("delete word backward", &["Alt+Backspace"]),
     ("delete word forward", &["Alt+Delete"]),
+    ("cut", &["Command+X"]),
+    ("copy", &["Command+C"]),
+    ("paste", &["Command+V"]),
     ("undo", &["Command+Z"]),
     ("redo", &["Shift+Command+Z"]),
     ("bold", &["Command+B"]),
@@ -361,7 +367,9 @@ fn a_move_from_the_platform_names_the_same_actions() {
             action_for_text_command(command(Forward, TextUnit::Document, false)),
             action_for_text_command(command(Forward, TextUnit::Document, true)),
             action_for_text_command(TextCommand::SelectAll),
+            action_for_text_command(TextCommand::Cut),
             action_for_text_command(TextCommand::Copy),
+            action_for_text_command(TextCommand::Paste),
         ],
         [
             Some(Action::Move(CaretMovement::Left)),
@@ -372,7 +380,9 @@ fn a_move_from_the_platform_names_the_same_actions() {
             Some(Action::MoveToNotebookEnd(NotebookEnd::End)),
             None,
             Some(Action::SelectAll),
-            None,
+            Some(Action::Cut),
+            Some(Action::Copy),
+            Some(Action::Paste),
         ]
     );
 }
