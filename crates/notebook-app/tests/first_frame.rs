@@ -1,5 +1,5 @@
 use crate::stored_image::assert_matches_stored_image;
-use crate::support::{WINDOW, open_small_library, places};
+use crate::support::{WINDOW, open_small_library, wheel};
 
 #[test]
 fn the_small_library_opens_at_its_newest_block_and_draws_the_stored_frame() {
@@ -15,7 +15,7 @@ fn the_first_frame_ends_with_the_newest_block_of_the_notebook() {
     let mut host = open_small_library(WINDOW);
     host.refresh();
 
-    let drawn = host.app().drawn_blocks().iter().map(|placed| placed.block);
+    host.send_scroll(wheel(1.0));
 
-    assert_eq!(places(drawn).last(), Some(&37));
+    assert_eq!(host.refresh(), None);
 }

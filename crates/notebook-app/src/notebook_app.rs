@@ -66,13 +66,10 @@ impl NotebookApp {
         }
     }
 
-    /// The viewport offset, once the notebook is open.
-    #[must_use]
-    pub fn viewport_offset(&self) -> Option<u64> {
-        self.view.as_ref().map(NotebookView::viewport_offset)
-    }
-
     /// The blocks loaded from storage, in notebook order.
+    ///
+    /// A host sees which blocks are drawn but not which are loaded, so this is how a test sees that blocks far from
+    /// the viewport are let go of.
     #[must_use]
     pub fn loaded_blocks(&self) -> Vec<BlockId> {
         self.library
@@ -80,12 +77,6 @@ impl NotebookApp {
             .iter()
             .map(|note_block| note_block.block.id())
             .collect()
-    }
-
-    /// The blocks the last frame drew, in notebook order, with their block tops.
-    #[must_use]
-    pub fn drawn_blocks(&self) -> &[PlacedBlock] {
-        &self.drawn_blocks
     }
 
     fn start(&mut self, state: HostState) {
@@ -333,7 +324,7 @@ impl App for NotebookApp {
 
     fn hit_kind(&self, point: Point) -> HitKind {
         let over_a_block = self.drawn_blocks.iter().any(|placed| {
-            let viewport_offset = self.viewport_offset().unwrap_or(0);
+            let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
             let top = placed.block_top.saturating_sub(viewport_offset);
             let bottom =
                 (placed.block_top + u64::from(placed.height)).saturating_sub(viewport_offset);
