@@ -45,8 +45,9 @@ impl CaretBlink {
     /// Whether the caret is shown at `time`.
     #[must_use]
     pub fn is_shown(&self, time: HostTime) -> bool {
-        self.blinking_interval()
-            .is_none_or(|interval| intervals_since(self.shown_from, time, interval) % 2 == 0)
+        self.blinking_interval().is_none_or(|interval| {
+            intervals_since(self.shown_from, time, interval).is_multiple_of(2)
+        })
     }
 
     /// The next time after `time` at which the caret is shown or hidden, or `None` while it does not blink.
@@ -64,6 +65,6 @@ impl CaretBlink {
     }
 }
 
-fn intervals_since(start: HostTime, time: HostTime, interval: Duration) -> u128 {
+const fn intervals_since(start: HostTime, time: HostTime, interval: Duration) -> u128 {
     time.0.saturating_sub(start.0).as_nanos() / interval.as_nanos()
 }

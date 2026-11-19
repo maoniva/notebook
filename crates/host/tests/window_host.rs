@@ -342,7 +342,11 @@ fn a_resize_to_the_same_surface_sends_nothing_and_is_ignored() {
     assert_eq!(host.app().event_kinds().len(), 1);
 }
 
-fn mouse(phase: PointerPhase, position: Point, button: Option<PointerButton>) -> HostEventKind {
+const fn mouse(
+    phase: PointerPhase,
+    position: Point,
+    button: Option<PointerButton>,
+) -> HostEventKind {
     HostEventKind::Pointer(PointerEvent {
         pointer: PointerId(0),
         kind: PointerKind::Mouse,

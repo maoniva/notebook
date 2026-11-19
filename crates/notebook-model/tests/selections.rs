@@ -1,7 +1,10 @@
 use notebook_model::{BlockId, Id, Selection, TextOffset, TextPosition, Time};
 
 fn block(random: u8) -> BlockId {
-    BlockId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [random; 10]))
+    BlockId::new(Id::new(
+        Time::from_unix_millis(1_700_000_000_000),
+        [random; 10],
+    ))
 }
 
 fn position(block: BlockId, text: &str, byte: usize) -> TextPosition {

@@ -12,7 +12,7 @@ fn sample() -> ParagraphLayout {
     Fonts::bundled().lay_out_paragraph(Paragraph::plain(SAMPLE, BODY), NARROW)
 }
 
-fn place(x: f32, line_top: u32) -> CaretPlace {
+const fn place(x: f32, line_top: u32) -> CaretPlace {
     CaretPlace {
         x,
         line_top,
@@ -119,6 +119,10 @@ fn the_caret_after_a_stretch_of_a_line_sits_as_far_right_as_the_stretch_is_wide_
     let paragraph = fonts.lay_out_paragraph(Paragraph::plain(SAMPLE, BODY), NARROW);
     for (start, end) in [(0, 4), (0, 32), (117, 134)] {
         let alone = fonts.lay_out_paragraph(Paragraph::plain(&SAMPLE[start..end], BODY), NARROW);
-        assert_eq!(paragraph.caret_place(end).x, alone.width(), "{start}..{end}");
+        assert_eq!(
+            paragraph.caret_place(end).x,
+            alone.width(),
+            "{start}..{end}"
+        );
     }
 }

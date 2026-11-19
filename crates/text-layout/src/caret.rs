@@ -44,7 +44,10 @@ pub fn caret_stops_of_line(line: &parley::Line<'_, Highlighted>) -> Vec<CaretSto
 }
 
 fn push_stop(stops: &mut Vec<CaretStop>, text_offset: usize, x: f32) {
-    if stops.last().is_some_and(|last| last.text_offset == text_offset) {
+    if stops
+        .last()
+        .is_some_and(|last| last.text_offset == text_offset)
+    {
         return;
     }
     stops.push(CaretStop { text_offset, x });

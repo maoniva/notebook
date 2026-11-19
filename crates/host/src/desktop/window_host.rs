@@ -327,8 +327,7 @@ impl<A: App> WindowHost<A> {
                 HostRequest::Service { id, .. } => self.services_to_answer.push(id),
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
-                HostRequest::TextInput(_)
-                | HostRequest::SetScroller { .. } => {}
+                HostRequest::TextInput(_) | HostRequest::SetScroller { .. } => {}
             }
         }
     }

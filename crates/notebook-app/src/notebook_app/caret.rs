@@ -1,0 +1,62 @@
+use geometry::Rect;
+use host_contract::{EventOutcome, HostRequest, HostTime};
+use notebook_drawing::caret_rect_in_viewport;
+use notebook_model::Selection;
+
+use super::NotebookApp;
+use crate::caret_placing::PlacingCaret;
+use crate::environment::picture;
+
+impl NotebookApp {
+    /// The selection, or `None` until the notebook view opens with a block to put the caret in.
+    ///
+    /// A frame shows a caret as a fill, so this is how a script sees which text position it is at.
+    #[must_use]
+    pub const fn selection(&self) -> Option<Selection> {
+        self.selection
+    }
+
+    /// The caret's rectangle in the last frame, in the app area, or `None` when it drew no caret.
+    ///
+    /// A frame holds the caret as one fill among many, so this is how a script sees where it was drawn.
+    #[must_use]
+    pub const fn drawn_caret(&self) -> Option<Rect> {
+        self.drawn_caret
+    }
+
+    pub(super) fn placing_caret(&self) -> Option<PlacingCaret<'_>> {
+        Some(PlacingCaret {
+            view: self.view.as_ref()?,
+            layouts: &self.layouts,
+            library: &self.library,
+            text_left: picture(self.host_state?).text_left,
+        })
+    }
+
+    pub(super) fn app_draws_caret(&self) -> bool {
+        self.host_state
+            .is_some_and(|state| !state.abilities.draws_caret)
+    }
+
+    pub(super) fn caret_in_viewport(&self) -> Option<Rect> {
+        let caret = self.selection?.caret_position()?;
+        let view = self.view.as_ref().filter(|_| self.app_draws_caret())?;
+        caret_rect_in_viewport(view, &self.layouts, caret, picture(self.host_state?))
+    }
+
+    pub(super) fn set_window_focus(&mut self, focused: bool, time: HostTime) {
+        self.caret_blink.set_window_focused(focused, time);
+        self.requests.push(HostRequest::Frame);
+    }
+
+    pub(super) fn wake(&mut self, time: HostTime) -> EventOutcome {
+        self.wakes.woken();
+        let momentum = self.scrolling.has_momentum();
+        if momentum || self.wakes.caret_blink_is_due(time) {
+            self.requests.push(HostRequest::Frame);
+            EventOutcome::Handled
+        } else {
+            EventOutcome::Ignored
+        }
+    }
+}

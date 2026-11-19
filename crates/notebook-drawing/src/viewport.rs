@@ -92,7 +92,8 @@ pub fn caret_rect_in_viewport<S: BuildHasher>(
         ),
         rect.size,
     );
-    let shown = in_area.origin.y + in_area.size.height > 0.0 && in_area.origin.y < picture.area.height;
+    let shown =
+        in_area.origin.y + in_area.size.height > 0.0 && in_area.origin.y < picture.area.height;
     shown.then_some(in_area)
 }
 

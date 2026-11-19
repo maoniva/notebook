@@ -50,10 +50,7 @@ impl PlacingCaret<'_> {
             || -whole_pixels_as_f32(self.view.viewport_offset() - placed.block_top),
             whole_pixels_as_f32,
         );
-        let in_block = Point::new(
-            point.x - f32::from(self.text_left),
-            point.y - block_top_y,
-        );
+        let in_block = Point::new(point.x - f32::from(self.text_left), point.y - block_top_y);
         let text = note_block.block.text();
         let offset = TextOffset::new(text, layout.text_offset_at(in_block)).ok()?;
         Some(TextPosition {
@@ -91,16 +88,17 @@ impl PlacingCaret<'_> {
 
     fn starts_note(&self, index: usize, note: NoteId) -> bool {
         let loaded = self.library.loaded_blocks();
-        index
-            .checked_sub(1)
-            .map_or(self.library.reaches_start(), |before| loaded[before].note != note)
+        index.checked_sub(1).map_or_else(
+            || self.library.reaches_start(),
+            |before| loaded[before].note != note,
+        )
     }
 
     fn ends_note(&self, index: usize, note: NoteId) -> bool {
         self.library
             .loaded_blocks()
             .get(index + 1)
-            .map_or(self.library.reaches_end(), |after| after.note != note)
+            .map_or_else(|| self.library.reaches_end(), |after| after.note != note)
     }
 
     fn end_of(&self, block: BlockId) -> Option<TextPosition> {

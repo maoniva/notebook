@@ -212,10 +212,7 @@ impl ScriptHost for DrivenHost {
 
     fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome {
         let scale = self.scale();
-        let (x, y) = (
-            f64::from(position.x * scale),
-            f64::from(position.y * scale),
-        );
+        let (x, y) = (f64::from(position.x * scale), f64::from(position.y * scale));
         let moved = self.window.move_pointer(x, y);
         let (outcome, call) = match phase {
             PointerPhase::Down => (

@@ -7,8 +7,8 @@ use host_contract::{
     App, Appearance, HostTime, ModifierKey, Modifiers, PointerButton, PointerShape, ScrollPhase,
 };
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
 use winit::cursor::CursorIcon;
+use winit::dpi::LogicalSize;
 use winit::event::{
     ButtonSource, ElementState, MouseButton, MouseScrollDelta, ScrollSource, StartCause,
     TouchPhase, WindowEvent,

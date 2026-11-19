@@ -145,11 +145,14 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
     }),
-    ("expect no caret drawn", |_| Ok(Step::ExpectCaretDrawn(None))),
+    ("expect no caret drawn", |_| {
+        Ok(Step::ExpectCaretDrawn(None))
+    }),
     ("expect pointer shape", |values| {
-        Ok(Step::ExpectPointerShape(
-            values.one_of("arrow, text, hand, grab or grabbing", POINTER_SHAPES)?,
-        ))
+        Ok(Step::ExpectPointerShape(values.one_of(
+            "arrow, text, hand, grab or grabbing",
+            POINTER_SHAPES,
+        )?))
     }),
 ];
 
