@@ -1,0 +1,48 @@
+# A third press within the double click interval of the second, at the same place, selects the whole block under
+# the pointer: from the start of its text to its end, across its wrapped lines. Dragging after it selects by whole
+# blocks, up or down. A fourth quick press selects the block again.
+#
+# The first note is that of click-places-caret: the blocks' tops are 192, 250 and 310, and its body block's text is
+# 109 bytes long, on two lines.
+
+note
+  large heading "Groceries"
+  body "Eggs, milk and a loaf of bread from the market on the corner, and something sweet for after dinner on Sunday."
+  bullet "Apples"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 0
+expect block tops 192 250 310
+
+click at 150 260
+wait 100 ms
+click at 150 260
+wait 100 ms
+click at 150 260
+expect handled
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 109
+
+wait 100 ms
+click at 150 260
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 109
+
+# Three presses, the last held and dragged up into the heading: the selection runs from the end of the body block to
+# the start of the heading.
+wait 600 ms
+click at 150 285
+wait 100 ms
+click at 150 285
+wait 100 ms
+press at 150 285
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 109
+move pointer to 300 210
+expect selection from note 1 block 2 offset 109 to note 1 block 1 offset 0
+
+# Down into the bullet.
+move pointer to 300 320
+expect selection from note 1 block 2 offset 0 to note 1 block 3 offset 6
+release at 300 320
+refresh

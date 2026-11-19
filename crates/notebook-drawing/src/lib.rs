@@ -2,7 +2,7 @@
 //!
 //! [`lay_out_block`] lays a block out in a text layout environment, and [`draw_viewport`] draws what a
 //! [`NotebookView`](notebook_view::NotebookView)'s viewport shows: the blocks at their block tops and the note
-//! separators, over the paper. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it.
+//! separators, over the paper, with the selection behind the text it covers. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it.
 
 mod block_layout;
 mod estimate;

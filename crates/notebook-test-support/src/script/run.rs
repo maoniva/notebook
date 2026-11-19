@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use geometry::{Point, Vector};
 use host_contract::{
-    EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerPhase, PointerShape,
-    ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
+    EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerShape, ScrollDelta,
+    ScrollEvent, ScrollPhase, Scrolling,
 };
 use notebook_app::NotebookApp;
 use notebook_editor::ActionRow;
@@ -17,11 +17,12 @@ use crate::script::drawn_frames::DrawnFrames;
 use crate::script::library_names::LibraryNames;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
-use crate::script::steps::{POINTER_SHAPES, PointerStep, SavedAnchor, ScrollerMove, Step};
+use crate::script::steps::{POINTER_SHAPES, SavedAnchor, ScrollerMove, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 
+mod pointer_steps;
 mod selection_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
@@ -174,19 +175,6 @@ impl ScriptRun {
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
     }
 
-    fn use_mouse(&mut self, pointer_step: PointerStep, point: Point) -> EventOutcome {
-        match pointer_step {
-            PointerStep::Move => self.host.send_mouse(PointerPhase::Move, point),
-            PointerStep::Press => self.host.send_mouse(PointerPhase::Down, point),
-            PointerStep::Release => self.host.send_mouse(PointerPhase::Up, point),
-            PointerStep::Click => {
-                let pressed = self.host.send_mouse(PointerPhase::Down, point);
-                self.host.send_mouse(PointerPhase::Up, point);
-                pressed
-            }
-        }
-    }
-
     fn press_keys_for(&mut self, row: &ActionRow) -> Result<EventOutcome, String> {
         let conventions = self.host.state().abilities.key_conventions;
         let chord = row.keys(conventions).first().ok_or_else(|| {
@@ -265,6 +253,7 @@ impl ScriptRun {
             Step::ExpectNoDrift => self.drawn_frames.check_no_drift(),
             Step::RepeatUntilNoFrame(_) => unreachable!("a repeat takes the steps it holds"),
             Step::ExpectCaret(position) => self.check_caret(*position),
+            Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),

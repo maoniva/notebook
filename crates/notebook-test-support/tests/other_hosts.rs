@@ -6,7 +6,8 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, PointerPhase, ScrollEvent, ScrollerMotion,
+    EventOutcome, HostRequest, HostState, KeyEvent, Modifiers, PointerPhase, ScrollEvent,
+    ScrollerMotion,
 };
 use host_test::TestHost;
 use notebook_app::NotebookApp;
@@ -69,7 +70,12 @@ impl ScriptHost for WatchedHost {
         Err("this host keeps its size".to_owned())
     }
 
-    fn send_mouse(&mut self, _phase: PointerPhase, _position: Point) -> EventOutcome {
+    fn send_mouse(
+        &mut self,
+        _phase: PointerPhase,
+        _position: Point,
+        _modifiers: Modifiers,
+    ) -> EventOutcome {
         EventOutcome::Ignored
     }
 

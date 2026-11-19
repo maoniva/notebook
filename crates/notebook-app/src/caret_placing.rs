@@ -16,15 +16,22 @@ pub struct PlacingCaret<'a> {
 
 impl PlacingCaret<'_> {
     pub fn text_position_at(&self, point: Point) -> Option<TextPosition> {
-        let below_viewport_top = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
-        let notebook_y = self.view.viewport_offset() + below_viewport_top;
-        let placed = self.view.laid_out_blocks();
-        if let Some(hit) = placed.iter().find(|placed| {
-            (placed.block_top..placed.block_top + u64::from(placed.height)).contains(&notebook_y)
-        }) {
+        let notebook_y = self.notebook_y(point);
+        if let Some(hit) = self.block_at(notebook_y) {
             return self.position_in_block(hit, point);
         }
         self.position_in_note_margin(notebook_y)
+    }
+
+    pub fn notebook_y(&self, point: Point) -> u64 {
+        let below_viewport_top = u64::try_from(whole_pixels_at_most(point.y)).unwrap_or(0);
+        self.view.viewport_offset() + below_viewport_top
+    }
+
+    pub fn block_at(&self, notebook_y: u64) -> Option<&PlacedBlock> {
+        self.view.laid_out_blocks().iter().find(|placed| {
+            (placed.block_top..placed.block_top + u64::from(placed.height)).contains(&notebook_y)
+        })
     }
 
     pub fn caret_at_launch(&self) -> Option<TextPosition> {
@@ -42,15 +49,19 @@ impl PlacingCaret<'_> {
         Some(start_of(first_in_viewport))
     }
 
-    fn position_in_block(&self, placed: &PlacedBlock, point: Point) -> Option<TextPosition> {
-        let note_block = self.loaded(placed.block)?;
-        let layout = self.layouts.get(&placed.block)?;
+    pub fn point_in_block(&self, placed: &PlacedBlock, point: Point) -> Point {
         let block_top_in_viewport = placed.block_top.checked_sub(self.view.viewport_offset());
         let block_top_y = block_top_in_viewport.map_or_else(
             || -whole_pixels_as_f32(self.view.viewport_offset() - placed.block_top),
             whole_pixels_as_f32,
         );
-        let in_block = Point::new(point.x - f32::from(self.text_left), point.y - block_top_y);
+        Point::new(point.x - f32::from(self.text_left), point.y - block_top_y)
+    }
+
+    fn position_in_block(&self, placed: &PlacedBlock, point: Point) -> Option<TextPosition> {
+        let note_block = self.loaded(placed.block)?;
+        let layout = self.layouts.get(&placed.block)?;
+        let in_block = self.point_in_block(placed, point);
         let text = note_block.block.text();
         let offset = TextOffset::new(text, layout.text_offset_at(in_block)).ok()?;
         Some(TextPosition {
@@ -101,7 +112,7 @@ impl PlacingCaret<'_> {
             .map_or_else(|| self.library.reaches_end(), |after| after.note != note)
     }
 
-    fn end_of(&self, block: BlockId) -> Option<TextPosition> {
+    pub fn end_of(&self, block: BlockId) -> Option<TextPosition> {
         let note_block = self.loaded(block)?;
         Some(TextPosition {
             block,
@@ -109,7 +120,7 @@ impl PlacingCaret<'_> {
         })
     }
 
-    fn loaded(&self, block: BlockId) -> Option<&NoteBlock> {
+    pub fn loaded(&self, block: BlockId) -> Option<&NoteBlock> {
         self.library
             .loaded_blocks()
             .iter()
@@ -124,7 +135,7 @@ impl PlacingCaret<'_> {
     }
 }
 
-const fn start_of(block: BlockId) -> TextPosition {
+pub const fn start_of(block: BlockId) -> TextPosition {
     TextPosition {
         block,
         offset: TextOffset::START,

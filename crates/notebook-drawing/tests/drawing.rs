@@ -81,7 +81,7 @@ fn drawn_block(block: &Block, list_number: Option<u32>) -> Vec<String> {
         u16::try_from(view.blocks_in_viewport()[0].block_top).expect("a block top near 0"),
     );
     let layouts = HashMap::from([(block.id(), layout)]);
-    draw_viewport(&view, &layouts, PICTURE).items()[1..]
+    draw_viewport(&view, &layouts, PICTURE, None).items()[1..]
         .iter()
         .map(|item| match item {
             DisplayItem::FillRect { rect, colour } => Drawn::Fill(

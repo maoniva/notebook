@@ -60,7 +60,7 @@ fn measure_reading(library_file: PathBuf) -> Result<(), String> {
         let started = Instant::now();
         library.read_more(Direction::Backward, BLOCKS_PER_SCREEN);
         finish_step(&mut library, "screen read", started, Some(blocks_before))?;
-        library.unload(Direction::Forward, blocks_before);
+        library.unload(Direction::Forward, blocks_before, None);
     }
     Ok(())
 }
