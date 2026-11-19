@@ -6,14 +6,26 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 autotests = false
+autobins = false
 
 [lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "generate-library"
+path = "src/bin/generate_library.rs"
 test = false
 doctest = false
 
 [[test]]
 name = "notebook-test-support"
 path = "tests/main.rs"
+
+[dependencies]
+notebook-model = { path = "../notebook-model" }
+notebook-store = { path = "../notebook-store" }
+notebook-store-sqlite = { path = "../notebook-store-sqlite" }
 
 [lints]
 workspace = true
