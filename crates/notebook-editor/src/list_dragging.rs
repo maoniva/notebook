@@ -9,6 +9,7 @@ use notebook_view::{NotebookView, ViewportAnchor};
 
 use crate::drag_scrolling::DragScrolling;
 use crate::list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
+use crate::list_drag_slides::{Slide, distance_into_edge, remaining, whole};
 
 /// How far outside a list item's list marker a press still takes the marker, in pixels, on every side.
 pub const LIST_MARKER_REACH: f32 = 4.0;
@@ -109,14 +110,6 @@ struct Lifted {
     slides: Vec<Slide>,
     taking: Duration,
     scrolling: DragScrolling,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Slide {
-    from: i64,
-    to: i64,
-    since: HostTime,
-    taking: Duration,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -485,48 +478,7 @@ fn block_tops(view: &NotebookView) -> HashMap<BlockId, i64> {
         .collect()
 }
 
-impl Slide {
-    fn at(&self, time: HostTime) -> i64 {
-        let elapsed = time.0.saturating_sub(self.since.0);
-        if elapsed >= self.taking {
-            return self.to;
-        }
-        let travelled = i128::from(self.to - self.from)
-            * i128::try_from(elapsed.as_micros()).unwrap_or(0)
-            / i128::try_from(self.taking.as_micros()).unwrap_or(1).max(1);
-        self.from + i64::try_from(travelled).unwrap_or(0)
-    }
-
-    fn is_done(&self, time: HostTime) -> bool {
-        self.from == self.to || time.0.saturating_sub(self.since.0) >= self.taking
-    }
-}
-
-fn remaining(start: f32, progress: Duration, taking: Duration) -> f32 {
-    let left = taking.saturating_sub(progress).as_micros();
-    let whole_start = i128::from(whole_pixels_toward_zero(start));
-    let now = whole_start * i128::try_from(left).unwrap_or(0)
-        / i128::try_from(taking.as_micros()).unwrap_or(1).max(1);
-    pixels_from_whole(i32::try_from(now).unwrap_or(0))
-}
-
 fn notebook_y(point: Point, view: &NotebookView) -> i64 {
     i64::from(whole_pixels_at_most(point.y))
         + i64::try_from(view.viewport_offset()).unwrap_or(i64::MAX)
-}
-
-fn whole(pixels: i64) -> f32 {
-    pixels_from_whole(i32::try_from(pixels).unwrap_or(0))
-}
-
-fn distance_into_edge(y: f32, viewport_height: u32) -> f32 {
-    let height = pixels_from_whole(i32::try_from(viewport_height).unwrap_or(i32::MAX));
-    let edge = LIST_DRAG_SCROLL_EDGE.min(height / 4.0);
-    if y < edge {
-        y - edge
-    } else if y > height - edge {
-        y - (height - edge)
-    } else {
-        0.0
-    }
 }

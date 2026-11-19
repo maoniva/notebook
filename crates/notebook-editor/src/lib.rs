@@ -28,6 +28,7 @@ mod input_text;
 mod key_chords;
 mod kinds;
 mod list_drag_place;
+mod list_drag_slides;
 mod list_dragging;
 mod typing;
 mod viewport_scrolling;
