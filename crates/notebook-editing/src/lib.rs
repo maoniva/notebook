@@ -1,1 +1,18 @@
 //! Edits, planned into a patch and its inverse, undo steps, and fragments for the clipboard.
+//!
+//! An [`Edit`] is one change to a notebook's content, stated as data. [`plan_edit`] is the pure function that turns
+//! an edit, the loaded blocks and the selection before it into a [`PlannedEdit`]: the [`Patch`] that makes the
+//! change, with the selection afterwards, and the patch that reverses it, with the selection from before. The same
+//! edit on the same blocks always gives the same patches, since every id an edit needs is in the edit itself.
+//!
+//! Every patch leaves each note keeping the rule that a list item is at most one deeper than the block before it,
+//! and at 0 when it is the first block of its note: an edit that would break it lowers the indent of the list items
+//! that would, as part of its own patch. Applying a patch is `notebook-library`'s.
+
+mod edit;
+mod note_blocks;
+mod plan;
+mod spans;
+
+pub use edit::{Edit, LoadedRun, Patch, PlannedEdit, Refusal};
+pub use plan::plan_edit;
