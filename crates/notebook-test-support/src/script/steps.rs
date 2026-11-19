@@ -1,8 +1,10 @@
 use std::fmt;
 use std::time::Duration;
 
-use geometry::{Size, Vector};
-use host_contract::{EventOutcome, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion};
+use geometry::{Point, Size, Vector};
+use host_contract::{
+    EventOutcome, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
+};
 
 use crate::script::words::{Values, Word, match_phrase};
 
@@ -16,6 +18,9 @@ pub enum Step {
     MoveScroller { offset: f64, motion: ScrollerMotion },
     AppArea(Size),
     Wait(Duration),
+    Pointer(PointerStep, Point),
+    WindowFocus(bool),
+    LaunchAgain(Option<SavedAnchor>),
     ExpectFrame,
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
@@ -24,6 +29,38 @@ pub enum Step {
     ExpectListNumbers(Vec<u32>),
     ExpectFrameLike(String),
     ExpectScrollerMoves(Vec<ScrollerMove>),
+    ExpectCaret(BlockName, usize),
+    ExpectCaretDrawn(Option<Point>),
+    ExpectPointerShape(PointerShape),
+}
+
+/// What a mouse's primary button does in a step, at a point of the app area.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PointerStep {
+    Move,
+    Press,
+    Release,
+    Click,
+}
+
+/// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockName {
+    pub note: usize,
+    pub block: usize,
+}
+
+impl fmt::Display for BlockName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "note {} block {}", self.note, self.block)
+    }
+}
+
+/// A viewport anchor saved in the library file between two launches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SavedAnchor {
+    pub block: BlockName,
+    pub distance_below_viewport_top: i32,
 }
 
 /// A move of the host's scroller that the app asks for.
@@ -68,6 +105,21 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::AppArea(app_area_size(values)?))
     }),
     ("wait", read_wait),
+    ("move pointer to", |values| {
+        Ok(Step::Pointer(PointerStep::Move, point(values)?))
+    }),
+    ("press at", |values| {
+        Ok(Step::Pointer(PointerStep::Press, point(values)?))
+    }),
+    ("release at", |values| {
+        Ok(Step::Pointer(PointerStep::Release, point(values)?))
+    }),
+    ("click at", |values| {
+        Ok(Step::Pointer(PointerStep::Click, point(values)?))
+    }),
+    ("window gains focus", |_| Ok(Step::WindowFocus(true))),
+    ("window loses focus", |_| Ok(Step::WindowFocus(false))),
+    ("launch again", read_launch_again),
     ("expect frame", |_| Ok(Step::ExpectFrame)),
     ("expect no frame", |_| Ok(Step::ExpectNoFrame)),
     ("expect handled", |_| {
@@ -89,6 +141,28 @@ const STEPS: &[(&str, ReadStep)] = &[
         ))
     }),
     ("expect scroller moves", read_scroller_moves),
+    ("expect caret at", read_expect_caret),
+    ("expect caret drawn at", |values| {
+        Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
+    }),
+    ("expect no caret drawn", |_| {
+        Ok(Step::ExpectCaretDrawn(None))
+    }),
+    ("expect pointer shape", |values| {
+        Ok(Step::ExpectPointerShape(values.one_of(
+            "arrow, text, hand, grab or grabbing",
+            POINTER_SHAPES,
+        )?))
+    }),
+];
+
+/// The words for each pointer shape.
+pub const POINTER_SHAPES: &[(&str, PointerShape)] = &[
+    ("arrow", PointerShape::Arrow),
+    ("text", PointerShape::Text),
+    ("hand", PointerShape::Hand),
+    ("grab", PointerShape::Grab),
+    ("grabbing", PointerShape::Grabbing),
 ];
 
 type ScrollDistance = fn(f32) -> ScrollDelta;
@@ -128,6 +202,46 @@ pub fn app_area_size(values: &mut Values) -> Result<Size, String> {
     values.exactly("by")?;
     let height = values.number("a height in pixels")?;
     Ok(Size::new(width, height))
+}
+
+fn point(values: &mut Values) -> Result<Point, String> {
+    let x = values.number("an x in pixels")?;
+    let y = values.number("a y in pixels")?;
+    Ok(Point::new(x, y))
+}
+
+fn block_name(values: &mut Values) -> Result<BlockName, String> {
+    values.exactly("note")?;
+    let note = values.number("a note's number, from 1")?;
+    values.exactly("block")?;
+    let block = values.number("a block's number in its note, from 1")?;
+    Ok(BlockName { note, block })
+}
+
+fn read_expect_caret(values: &mut Values) -> Result<Step, String> {
+    let block = block_name(values)?;
+    values.exactly("offset")?;
+    let offset = values.number("a text offset in bytes")?;
+    Ok(Step::ExpectCaret(block, offset))
+}
+
+fn read_launch_again(values: &mut Values) -> Result<Step, String> {
+    if values.rest_is_empty() {
+        return Ok(Step::LaunchAgain(None));
+    }
+    for word in ["with", "the", "viewport", "anchor", "saved", "at"] {
+        values.exactly(word)?;
+    }
+    let block = block_name(values)?;
+    values.exactly(",")?;
+    let distance_below_viewport_top = values.number("a distance in pixels")?;
+    for word in ["pixels", "below", "the", "viewport", "top"] {
+        values.exactly(word)?;
+    }
+    Ok(Step::LaunchAgain(Some(SavedAnchor {
+        block,
+        distance_below_viewport_top,
+    })))
 }
 
 fn read_scroll(values: &mut Values) -> Result<Step, String> {

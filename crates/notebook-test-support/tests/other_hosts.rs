@@ -4,8 +4,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use drawing_cpu::Image;
-use geometry::Size;
-use host_contract::{EventOutcome, HostRequest, HostState, ScrollEvent, ScrollerMotion};
+use geometry::{Point, Size};
+use host_contract::{
+    EventOutcome, HostRequest, HostState, PointerPhase, ScrollEvent, ScrollerMotion,
+};
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 use notebook_test_support::{ScriptHost, run_script_on};
@@ -57,6 +59,18 @@ impl ScriptHost for WatchedHost {
 
     fn resize_app_area(&mut self, _size: Size) -> Result<EventOutcome, String> {
         Err("this host keeps its size".to_owned())
+    }
+
+    fn send_mouse(&mut self, _phase: PointerPhase, _position: Point) -> EventOutcome {
+        EventOutcome::Ignored
+    }
+
+    fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
+        self.host.set_window_focus(focused)
+    }
+
+    fn launch_again(&mut self, _app: NotebookApp) -> Result<(), String> {
+        Err("this host launches once".to_owned())
     }
 
     fn take_requests(&mut self) -> Vec<HostRequest> {

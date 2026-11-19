@@ -1,8 +1,11 @@
 use std::time::Duration;
 
 use drawing_cpu::Image;
-use geometry::Size;
-use host_contract::{EventOutcome, HostRequest, HostState, ScrollEvent, ScrollerMotion};
+use geometry::{Point, Size};
+use host_contract::{
+    EventOutcome, HostRequest, HostState, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
+};
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 
@@ -49,6 +52,19 @@ pub trait ScriptHost {
     ///
     /// Returns what went wrong when the host cannot take the new size.
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String>;
+
+    /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says.
+    fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome;
+
+    /// Gives the window the keyboard's focus, or takes it away.
+    fn set_window_focus(&mut self, focused: bool) -> EventOutcome;
+
+    /// Starts `app` in place of the app running, as when the program is quit and launched again.
+    ///
+    /// # Errors
+    ///
+    /// Returns what went wrong when the host cannot start the app.
+    fn launch_again(&mut self, app: NotebookApp) -> Result<(), String>;
 
     /// Every request the app made since the last call, in order.
     fn take_requests(&mut self) -> Vec<HostRequest>;
@@ -112,6 +128,29 @@ impl ScriptHost for TestHost<NotebookApp> {
         let mut state = Self::state(self);
         state.area.size = size;
         Ok(self.set_state(state))
+    }
+
+    fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome {
+        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
+            .then_some(PointerButton::Primary);
+        self.send_pointer(PointerEvent {
+            pointer: PointerId(0),
+            kind: PointerKind::Mouse,
+            phase,
+            position,
+            button,
+            modifiers: Modifiers::NONE,
+        })
+    }
+
+    fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
+        Self::set_window_focus(self, focused)
+    }
+
+    fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
+        let state = Self::state(self);
+        *self = Self::new(app, state);
+        Ok(())
     }
 
     fn take_requests(&mut self) -> Vec<HostRequest> {

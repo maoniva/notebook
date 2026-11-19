@@ -1,0 +1,67 @@
+# The caret blinks with the platform's caret blink interval, 500 ms on the Linux desktop's fallback, through the
+# wakes the app asks for: shown for one interval, hidden for the next. It blinks only while the window has the
+# keyboard's focus. Until the host says the window has it, and after it loses it, the caret stays shown and the app
+# asks for no frames. Gaining the focus, or a press, shows the caret at once and starts the blink from there.
+#
+# The note's one block sits 64 + 175 pixels down, and its text ends at 150 pixels right of the text's left edge,
+# which is 80 from the area's left: the caret, 2 pixels wide, is centred on 230.
+
+note
+  body "A caret that blinks."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect caret at note 1 block 1 offset 20
+expect caret drawn at 229 239
+wait 2000 ms
+refresh
+expect no frame
+
+# At 2000 ms the window gains the focus.
+window gains focus
+expect handled
+refresh
+expect frame
+expect caret drawn at 229 239
+wait 499 ms
+refresh
+expect no frame
+wait 1 ms
+refresh
+expect frame
+expect no caret drawn
+wait 499 ms
+refresh
+expect no frame
+wait 1 ms
+refresh
+expect frame
+expect caret drawn at 229 239
+
+# At 3250 ms, while the caret is shown, a press at the text's start shows it there and starts the blink again.
+wait 250 ms
+click at 60 250
+expect caret at note 1 block 1 offset 0
+refresh
+expect frame
+expect caret drawn at 79 239
+wait 499 ms
+refresh
+expect no frame
+wait 1 ms
+refresh
+expect frame
+expect no caret drawn
+
+# At 4000 ms, while the caret is hidden, the window loses the focus, and the caret is shown and stays.
+window loses focus
+expect handled
+refresh
+expect frame
+expect caret drawn at 79 239
+wait 2000 ms
+refresh
+expect no frame

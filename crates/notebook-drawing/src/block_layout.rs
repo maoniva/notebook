@@ -1,5 +1,5 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::{Block, Formats, Kind};
 use text_layout::{
     Fonts, Paragraph, ParagraphLayout, StyledRange, TextLayoutEnvironment, TextStyle,
@@ -40,6 +40,7 @@ pub struct BlockLayout {
     line_height: u16,
     marker_gap: u16,
     checkbox_size: u16,
+    caret_width: u16,
 }
 
 impl BlockLayout {
@@ -74,6 +75,30 @@ impl BlockLayout {
             Look::Numbered { number, .. } => Some(number),
             _ => None,
         }
+    }
+
+    /// The caret's rectangle at `text_offset`, a UTF-8 byte offset into the block's text, from the block's top left
+    /// corner: as tall as its line, as wide as the caret, and centred on a whole pixel.
+    #[must_use]
+    pub fn caret_rect(&self, text_offset: usize) -> Rect {
+        let place = self.paragraph.caret_place(text_offset);
+        let width = f32::from(self.caret_width);
+        let left = f32::from(self.text_left) + place.x.round() - (width / 2.0).floor();
+        let top = u32::from(self.text_top) + place.line_top;
+        Rect::new(
+            Point::new(left, whole_pixels_as_f32(top)),
+            Size::new(width, whole_pixels_as_f32(place.line_height)),
+        )
+    }
+
+    /// The text offset nearest to `point`, given from the block's top left corner, as a UTF-8 byte offset into the
+    /// block's text. A point in the space above or below the text hits its first or last line.
+    #[must_use]
+    pub fn text_offset_at(&self, point: Point) -> usize {
+        self.paragraph.text_offset_at(Point::new(
+            point.x - f32::from(self.text_left),
+            point.y - f32::from(self.text_top),
+        ))
     }
 
     pub(crate) fn draw(&self, block_left_top: Point, theme: Theme, display_list: &mut DisplayList) {
@@ -201,7 +226,12 @@ pub fn lay_out_block(
         line_height: kind_typography.paragraph.line_height,
         marker_gap: typography.marker_gap,
         checkbox_size: typography.checkbox_size,
+        caret_width: typography.caret_width,
     }
+}
+
+fn whole_pixels_as_f32(pixels: u32) -> f32 {
+    pixels_from_whole(i32::try_from(pixels).unwrap_or(i32::MAX))
 }
 
 const fn kind_typography(typography: &Typography, kind: Kind) -> KindTypography {

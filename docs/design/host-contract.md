@@ -122,7 +122,7 @@ gains a trackpad, a laptop's touch screen is touched.
 | `Lifecycle(Background)` | The app is about to leave the screen: iOS moves it to the background, a desktop window is minimised | Saves what is unsaved. A host may be stopped after this without another event. |
 | `Lifecycle(Foreground)` | The app is back | Requests a frame |
 | `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
-| `WindowFocus(bool)` | The window gained or lost the keyboard's focus | Stops the caret blinking while unfocused |
+| `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus. | Blinks the caret only while focused, and shows it steadily while unfocused |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
 
 - **`WakeAt(HostTime)`** asks for one `Wake` event at or after that time. The app keeps its own timers and asks only

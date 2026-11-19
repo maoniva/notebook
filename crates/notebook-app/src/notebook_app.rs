@@ -1,17 +1,17 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::{Point, pixels_from_f64, whole_pixels_at_most, whole_pixels_covering};
+use geometry::{Point, Rect, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, ScrollEvent, ScrollReason, Scrolling, TextInputDocument,
+    HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, TextInputDocument,
 };
 use notebook_drawing::{
-    BlockLayout, NoteContents, draw_paper, draw_viewport, estimated_note_height,
+    BlockLayout, NoteContents, draw_caret, draw_paper, draw_viewport, estimated_note_height,
 };
-use notebook_editor::ViewportScrolling;
+use notebook_editor::{CaretBlink, ViewportScrolling};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, Time};
+use notebook_model::{BlockId, Selection, Time};
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
@@ -21,6 +21,13 @@ use crate::environment::{body_line_height, picture, text_layout_environment};
 use crate::settings::{
     NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
 };
+use crate::wakes::Wakes;
+
+mod caret;
+mod pointer;
+mod scroller;
+
+use scroller::KnownScroller;
 
 /// Notebook, as an app any host can run.
 ///
@@ -29,6 +36,10 @@ use crate::settings::{
 /// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
 /// It waits for the replies to the reads it has sent, but never sends a read just to wait for it, at three
 /// moments: when it draws a frame, when it handles a scroll, and when the app area changes size.
+///
+/// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
+/// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
+/// the mouse moves it. It draws the caret unless the host does, blinking while the window has the keyboard's focus.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -42,30 +53,12 @@ pub struct NotebookApp {
     scrolling: ViewportScrolling,
     drawn_blocks: Vec<PlacedBlock>,
     scroller: Option<KnownScroller>,
+    selection: Option<Selection>,
+    caret_blink: CaretBlink,
+    drawn_caret: Option<Rect>,
+    pointer_shape: Option<PointerShape>,
+    wakes: Wakes,
     requests: Vec<HostRequest>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct KnownScroller {
-    extent: u64,
-    offset: f64,
-    viewport_offset: u64,
-}
-
-impl KnownScroller {
-    const fn of_view(view: &NotebookView, offset: f64) -> Self {
-        Self {
-            extent: view.notebook_height(),
-            offset,
-            viewport_offset: view.viewport_offset(),
-        }
-    }
-
-    fn moved_with(self, view: &NotebookView) -> Self {
-        let viewport_offset_change =
-            whole_pixels_as_f64(view.viewport_offset()) - whole_pixels_as_f64(self.viewport_offset);
-        Self::of_view(view, self.offset + viewport_offset_change)
-    }
 }
 
 impl NotebookApp {
@@ -88,6 +81,11 @@ impl NotebookApp {
             scrolling: ViewportScrolling::default(),
             drawn_blocks: Vec::new(),
             scroller: None,
+            selection: None,
+            caret_blink: CaretBlink::new(None),
+            drawn_caret: None,
+            pointer_shape: None,
+            wakes: Wakes::default(),
             requests: Vec::new(),
         }
     }
@@ -136,6 +134,7 @@ impl NotebookApp {
 
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
+        self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
         let environment = text_layout_environment(state);
         self.scrolling = scrolling_for(state);
         self.launch_environment = Some(environment);
@@ -151,6 +150,8 @@ impl NotebookApp {
 
     fn change_state(&mut self, state: HostState) {
         let before = self.host_state.replace(state);
+        self.caret_blink
+            .set_interval(state.preferences.caret_blink_interval);
         if before.map(scrolling_for) != Some(scrolling_for(state)) {
             self.scrolling = scrolling_for(state);
         }
@@ -181,49 +182,11 @@ impl NotebookApp {
         let Some(view) = self.view.as_mut() else {
             return;
         };
-        if let Some(request) = self.scrolling.follow_momentum(view, time) {
-            self.requests.push(request);
-        }
-    }
-
-    fn owns_scroller(&self) -> bool {
-        self.host_state
-            .is_some_and(|state| state.abilities.scrolling == Scrolling::HostScroller)
-    }
-
-    fn tell_scroller(&mut self) {
-        let Some(view) = self.view.as_ref().filter(|_| self.owns_scroller()) else {
-            return;
-        };
-        let (place, reason) = self.scroller.map_or_else(
-            || {
-                let offset = whole_pixels_as_f64(view.viewport_offset());
-                (KnownScroller::of_view(view, offset), ScrollReason::Jump)
-            },
-            |known| (known.moved_with(view), ScrollReason::KeepAnchor),
-        );
-        if self.scroller.replace(place) == Some(place) {
-            return;
-        }
-        self.requests.push(HostRequest::SetScroller {
-            extent: whole_pixels_as_f64(place.extent),
-            offset: place.offset,
-            reason,
-        });
-    }
-
-    fn follow_scroller(&mut self, offset: f64) {
-        self.bring_view_up_to_date();
-        let Some(view) = self.view.as_mut() else {
-            return;
-        };
-        let viewport_offset_before = view.viewport_offset();
-        let offset_in_whole_pixels =
-            u64::try_from(whole_pixels_at_most(pixels_from_f64(offset))).unwrap_or(0);
-        view.scroll_to(offset_in_whole_pixels);
-        self.scroller = Some(KnownScroller::of_view(view, offset));
-        if view.viewport_offset() != viewport_offset_before {
-            self.requests.push(HostRequest::Frame);
+        self.wakes.momentum = None;
+        match self.scrolling.follow_momentum(view, time) {
+            Some(HostRequest::WakeAt(wake_at)) => self.wakes.momentum = Some(wake_at),
+            Some(request) => self.requests.push(request),
+            None => {}
         }
     }
 
@@ -244,6 +207,12 @@ impl NotebookApp {
             view.set_laid_out_run(run);
         } else {
             self.view = self.open_view(environment, run);
+        }
+        if self.selection.is_none() {
+            self.selection = self
+                .placing_caret()
+                .and_then(|placing| placing.caret_at_launch())
+                .map(Selection::caret);
         }
     }
 
@@ -394,9 +363,9 @@ impl App for NotebookApp {
             HostEventKind::Started(state) => self.start(state),
             HostEventKind::StateChanged(state) => self.change_state(state),
             HostEventKind::Scroll(scroll) => self.scroll(scroll, event.time),
-            HostEventKind::Wake if self.scrolling.has_momentum() => {
-                self.requests.push(HostRequest::Frame);
-            }
+            HostEventKind::Wake => return self.wake(event.time),
+            HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),
+            HostEventKind::Pointer(pointer) => return self.handle_pointer(pointer, event.time),
             HostEventKind::ScrollerMoved { offset, .. } if self.owns_scroller() => {
                 self.follow_scroller(offset);
             }
@@ -419,7 +388,7 @@ impl App for NotebookApp {
             .host_state
             .expect("a host draws a frame only after it has started the app");
         let picture = picture(state);
-        let (display_list, drawn_blocks) = self.view.as_ref().map_or_else(
+        let (mut display_list, drawn_blocks) = self.view.as_ref().map_or_else(
             || (draw_paper(picture), Vec::new()),
             |view| {
                 (
@@ -429,6 +398,12 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
+        let caret = self.caret_in_viewport();
+        self.drawn_caret = caret.filter(|_| self.caret_blink.is_shown(request.time));
+        if let Some(rect) = self.drawn_caret {
+            draw_caret(rect, picture, &mut display_list);
+        }
+        self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
         Frame {
             size: state.area.size,
             scale: state.area.scale,
@@ -457,12 +432,9 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
     }
-}
-
-fn whole_pixels_as_f64(pixels: u64) -> f64 {
-    f64::from(u32::try_from(pixels).unwrap_or(u32::MAX))
 }
 
 fn scrolling_for(state: HostState) -> ViewportScrolling {

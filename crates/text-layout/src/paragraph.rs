@@ -5,6 +5,7 @@ use drawing::{Colour, DisplayItem, DisplayList, FontData, Glyph, GlyphRun};
 use geometry::{Point, Rect, Size};
 use parley::PositionedLayoutItem;
 
+use crate::caret::{CaretStop, caret_stops_of_line};
 use crate::style::TextColours;
 
 /// Everything outside a paragraph's text that changes where its lines break and how tall it is, apart from the
@@ -54,6 +55,7 @@ pub struct ParagraphLayout {
     width: f32,
     glyph_runs: Vec<GlyphRun>,
     decorations: Vec<Decoration>,
+    pub(crate) caret_stops: Vec<Vec<CaretStop>>,
 }
 
 type FontDataByBlob = HashMap<(u64, u32), FontData>;
@@ -70,6 +72,7 @@ impl ParagraphLayout {
             width: 0.0,
             glyph_runs: Vec::new(),
             decorations: Vec::new(),
+            caret_stops: Vec::new(),
         };
         for (line, index) in layout.lines().zip(0..) {
             let top = index * line_height;
@@ -80,6 +83,7 @@ impl ParagraphLayout {
                 baseline: line.metrics().baseline,
             });
             paragraph.width = paragraph.width.max(line.metrics().advance);
+            paragraph.caret_stops.push(caret_stops_of_line(&line));
             for item in line.items() {
                 let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
                     continue;

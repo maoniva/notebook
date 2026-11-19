@@ -4,9 +4,9 @@ use geometry::{Insets, Point, Scale, Size, Vector};
 use host::desktop::{SurfaceSize, WheelDelta, WindowHost};
 use host_contract::{
     AppArea, Appearance, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
-    KeyConventions, Lifecycle, ModifierKey, Modifiers, PointerKind, Preferences, RequestId,
-    ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceFailure, ServiceRequest,
-    ServiceResult,
+    KeyConventions, Lifecycle, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent,
+    ScrollPhase, Scrolling, ServiceFailure, ServiceRequest, ServiceResult,
 };
 
 use crate::recording_app::RecordingApp;
@@ -136,7 +136,7 @@ fn last_event(host: &WindowHost<RecordingApp>) -> HostEventKind {
 #[test]
 fn a_wheel_turned_towards_the_user_scrolls_towards_the_end_at_the_pointer() {
     let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
-    host.move_pointer(300.0, 100.0);
+    host.move_pointer(300.0, 100.0, AT_START);
     host.set_modifiers(Modifiers::NONE.with(ModifierKey::Shift));
 
     host.turn_wheel(
@@ -340,4 +340,74 @@ fn a_resize_to_the_same_surface_sends_nothing_and_is_ignored() {
 
     assert_eq!(outcome, host_contract::EventOutcome::Ignored);
     assert_eq!(host.app().event_kinds().len(), 1);
+}
+
+const fn mouse(
+    phase: PointerPhase,
+    position: Point,
+    button: Option<PointerButton>,
+) -> HostEventKind {
+    HostEventKind::Pointer(PointerEvent {
+        pointer: PointerId(0),
+        kind: PointerKind::Mouse,
+        phase,
+        position,
+        button,
+        modifiers: Modifiers::NONE,
+    })
+}
+
+#[test]
+fn a_pointer_that_moves_reaches_the_app_in_pixels() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+
+    host.move_pointer(300.0, 100.0, AT_START);
+
+    assert_eq!(
+        last_event(&host),
+        mouse(PointerPhase::Move, Point::new(150.0, 50.0), None)
+    );
+}
+
+#[test]
+fn a_button_pressed_and_released_reaches_the_app_at_the_pointer() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+    host.move_pointer(300.0, 100.0, AT_START);
+
+    host.press_button(PointerButton::Primary, AT_START);
+    assert_eq!(
+        last_event(&host),
+        mouse(
+            PointerPhase::Down,
+            Point::new(150.0, 50.0),
+            Some(PointerButton::Primary)
+        )
+    );
+    host.release_button(PointerButton::Primary, AT_START);
+    assert_eq!(
+        last_event(&host),
+        mouse(
+            PointerPhase::Up,
+            Point::new(150.0, 50.0),
+            Some(PointerButton::Primary)
+        )
+    );
+}
+
+#[test]
+fn the_pointer_shape_the_app_asks_for_is_kept_for_the_window_once() {
+    let mut host = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Pointer(_) => vec![HostRequest::PointerShape(PointerShape::Text)],
+            _ => Vec::new(),
+        }),
+        AT_SCALE_TWO,
+        AT_START,
+    );
+    assert_eq!(host.take_pointer_shape(), None);
+
+    host.move_pointer(300.0, 100.0, AT_START);
+
+    assert_eq!(host.take_pointer_shape(), Some(PointerShape::Text));
+    assert_eq!(host.take_pointer_shape(), None);
 }

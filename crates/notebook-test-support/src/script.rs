@@ -3,6 +3,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
 mod launch_time;
+mod library_names;
 mod run;
 mod scene;
 mod script_host;
