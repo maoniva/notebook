@@ -201,12 +201,6 @@ pub enum ScrollPhase {
     FingerMove,
     /// Fingers lifted from a trackpad.
     FingerEnd,
-    /// The platform's momentum started after the fingers lifted.
-    MomentumStart,
-    /// The platform's momentum moved.
-    MomentumMove,
-    /// The platform's momentum ended.
-    MomentumEnd,
 }
 
 /// A named editing command from the platform's input system.

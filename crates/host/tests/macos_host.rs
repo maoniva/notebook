@@ -1,0 +1,235 @@
+use std::time::Duration;
+
+use geometry::{Insets, Scale, Size};
+use host::apple::{ScrollerHost, StartingState, ViewSize};
+use host::macos::{MACOS_ABILITIES, ScrollEventPhase, ScrollerMotionTracker, covered_by_title_bar};
+use host_contract::{
+    AppArea, Appearance, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
+    KeyConventions, Lifecycle, PointerKind, Preferences, ScrollerMotion, Scrolling,
+};
+
+use crate::recording_app::RecordingApp;
+
+const AT_START: HostTime = HostTime(Duration::ZERO);
+const LATER: HostTime = HostTime(Duration::from_millis(16));
+
+const WINDOW: ViewSize = ViewSize {
+    width: 1200.0,
+    height: 900.0,
+    scale: 2.0,
+    covered: Insets {
+        top: 28.0,
+        right: 0.0,
+        bottom: 0.0,
+        left: 0.0,
+    },
+};
+
+const PREFERENCES: Preferences = Preferences {
+    appearance: Appearance::Light,
+    double_click_interval: Duration::from_millis(500),
+    caret_blink_interval: Some(Duration::from_millis(500)),
+    reduce_motion: false,
+};
+
+fn asking(
+    requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
+) -> ScrollerHost<RecordingApp> {
+    ScrollerHost::new(
+        RecordingApp::responding(requests),
+        StartingState {
+            view: WINDOW,
+            abilities: MACOS_ABILITIES,
+            preferences: PREFERENCES,
+        },
+        AT_START,
+    )
+}
+
+fn closing_when_asked() -> ScrollerHost<RecordingApp> {
+    asking(|kind| match kind {
+        HostEventKind::Lifecycle(Lifecycle::CloseRequested) => vec![HostRequest::Close],
+        _ => Vec::new(),
+    })
+}
+
+#[test]
+fn starts_the_app_with_the_macos_state_for_the_window() {
+    let host = asking(|_| Vec::new());
+
+    assert_eq!(
+        host.app().event_kinds(),
+        [HostEventKind::Started(HostState {
+            area: AppArea {
+                size: Size::new(1200.0, 900.0),
+                scale: Scale(2.0),
+                covered: Insets {
+                    top: 28.0,
+                    right: 0.0,
+                    bottom: 0.0,
+                    left: 0.0,
+                },
+                keyboard: None,
+            },
+            abilities: HostAbilities {
+                primary_pointer: PointerKind::Mouse,
+                draws_caret: false,
+                draws_selection: false,
+                handles_selection_gestures: false,
+                scrolling: Scrolling::HostScroller,
+                key_conventions: KeyConventions::CommandKey,
+            },
+            preferences: PREFERENCES,
+        })]
+    );
+}
+
+#[test]
+fn the_title_bar_covers_the_band_above_the_content_layout_rect() {
+    assert_eq!(
+        covered_by_title_bar(900.0, 872.0),
+        Insets {
+            top: 28.0,
+            right: 0.0,
+            bottom: 0.0,
+            left: 0.0,
+        }
+    );
+    assert_eq!(covered_by_title_bar(900.0, 900.0), Insets::ZERO);
+    assert_eq!(covered_by_title_bar(900.0, 950.0), Insets::ZERO);
+}
+
+#[test]
+fn a_close_asked_by_the_person_is_passed_on_and_closes_once_the_app_agrees() {
+    let mut host = closing_when_asked();
+    assert!(!host.wants_close());
+
+    host.request_close(LATER);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::Lifecycle(Lifecycle::CloseRequested)]
+    );
+    assert!(host.wants_close());
+}
+
+#[test]
+fn a_close_the_person_did_not_ask_for_is_ignored() {
+    let host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::Close],
+        _ => Vec::new(),
+    });
+
+    assert!(!host.wants_close());
+}
+
+#[test]
+fn the_window_gaining_and_losing_the_keyboard_s_focus_is_sent() {
+    let mut host = asking(|_| Vec::new());
+
+    host.set_focus(true, LATER);
+    host.set_focus(false, LATER);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::WindowFocus(true),
+            HostEventKind::WindowFocus(false)
+        ]
+    );
+}
+
+#[test]
+fn new_preferences_are_sent_once_as_a_new_state() {
+    let mut host = asking(|_| Vec::new());
+    let slower = Preferences {
+        double_click_interval: Duration::from_millis(800),
+        reduce_motion: true,
+        ..PREFERENCES
+    };
+
+    host.set_preferences(PREFERENCES, LATER);
+    host.set_preferences(slower, LATER);
+    host.set_preferences(slower, LATER);
+
+    let kinds = host.app().event_kinds();
+    assert_eq!(kinds.len(), 2);
+    assert_eq!(host.state().preferences, slower);
+    assert_eq!(kinds[1], HostEventKind::StateChanged(host.state()));
+}
+
+fn motion_after(steps: &[(ScrollEventPhase, ScrollEventPhase)]) -> ScrollerMotion {
+    let mut tracker = ScrollerMotionTracker::default();
+    for &(gesture, momentum) in steps {
+        tracker.scroll_event(gesture, momentum);
+    }
+    tracker.motion()
+}
+
+#[test]
+fn the_scroller_is_settled_before_anything_scrolls_it() {
+    assert_eq!(
+        ScrollerMotionTracker::default().motion(),
+        ScrollerMotion::Settled
+    );
+}
+
+#[test]
+fn fingers_on_the_trackpad_drag_the_scroller() {
+    use ScrollEventPhase::{Absent, Began, Changed, MayBegin};
+
+    assert_eq!(
+        motion_after(&[(MayBegin, Absent)]),
+        ScrollerMotion::Dragging
+    );
+    assert_eq!(
+        motion_after(&[(MayBegin, Absent), (Began, Absent), (Changed, Absent)]),
+        ScrollerMotion::Dragging
+    );
+}
+
+#[test]
+fn after_the_fingers_lift_the_scroller_decelerates_until_the_live_scroll_ends() {
+    use ScrollEventPhase::{Absent, Began, Changed, Ended};
+    let mut tracker = ScrollerMotionTracker::default();
+
+    tracker.scroll_event(Began, Absent);
+    tracker.scroll_event(Ended, Absent);
+    let after_lifting = tracker.motion();
+    tracker.scroll_event(Absent, Began);
+    tracker.scroll_event(Absent, Changed);
+    let in_momentum = tracker.motion();
+    tracker.scroll_event(Absent, Ended);
+    let after_momentum = tracker.motion();
+    tracker.live_scroll_ended();
+
+    assert_eq!(
+        [after_lifting, in_momentum, after_momentum, tracker.motion()],
+        [
+            ScrollerMotion::Decelerating,
+            ScrollerMotion::Decelerating,
+            ScrollerMotion::Decelerating,
+            ScrollerMotion::Settled,
+        ]
+    );
+}
+
+#[test]
+fn fingers_that_lift_without_scrolling_leave_the_scroller_settled() {
+    use ScrollEventPhase::{Absent, Cancelled, MayBegin};
+
+    assert_eq!(
+        motion_after(&[(MayBegin, Absent), (Cancelled, Absent)]),
+        ScrollerMotion::Settled
+    );
+}
+
+#[test]
+fn a_wheel_that_clicks_leaves_the_scroller_settled() {
+    use ScrollEventPhase::{Absent, Began};
+
+    assert_eq!(
+        motion_after(&[(Began, Absent), (Absent, Absent)]),
+        ScrollerMotion::Settled
+    );
+}

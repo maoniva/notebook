@@ -1,8 +1,5 @@
 mod event_loop;
-#[cfg(target_os = "linux")]
 mod linux;
-#[cfg(target_os = "macos")]
-mod macos;
 mod pixels;
 mod presenting;
 mod window_host;
@@ -11,17 +8,9 @@ use std::time::Instant;
 
 use geometry::Size;
 
-#[cfg(target_os = "macos")]
-pub use crate::apple::data_folder;
 pub use event_loop::run;
-#[cfg(target_os = "linux")]
 pub use linux::data_folder;
 pub use window_host::{SurfaceSize, WheelDelta, WindowHost};
-
-#[cfg(target_os = "linux")]
-use linux as platform;
-#[cfg(target_os = "macos")]
-use macos as platform;
 
 /// How [`run`] opens its window.
 #[derive(Clone, Debug, PartialEq)]

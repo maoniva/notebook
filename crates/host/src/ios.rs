@@ -1,18 +1,24 @@
 #[cfg(target_os = "ios")]
 mod application;
 #[cfg(target_os = "ios")]
-mod presenting;
-#[cfg(target_os = "ios")]
 mod scroll_view;
-mod scroller_host;
 
 #[cfg(not(target_os = "ios"))]
 use std::path::PathBuf;
 use std::time::Instant;
 
-use host_contract::App;
+use host_contract::{App, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
-pub use scroller_host::{IOS_ABILITIES, ScrollerChange, ScrollerHost, ViewSize};
+/// What the iOS host does itself: the platform draws the caret and the selection and runs the selection gestures,
+/// and the host owns a scroll view.
+pub const IOS_ABILITIES: HostAbilities = HostAbilities {
+    primary_pointer: PointerKind::Finger,
+    draws_caret: true,
+    draws_selection: true,
+    handles_selection_gestures: true,
+    scrolling: Scrolling::HostScroller,
+    key_conventions: KeyConventions::CommandKey,
+};
 
 /// How [`run`] starts the app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

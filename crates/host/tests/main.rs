@@ -2,7 +2,8 @@
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod data_folder;
+mod macos_host;
 mod recording_app;
 mod scroller_host;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 mod window_host;

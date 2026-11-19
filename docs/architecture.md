@@ -52,7 +52,7 @@ tools in `tools/`. Crates that know what a note is carry the `notebook-` prefix.
 | `drawing-cpu` | Turning a display list into pixels on the processor, for the apps and for tests (ADR 0010) | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, and where a line starts and ends. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
-| `host` | One folder per platform: `desktop/` for Linux; `ios/`; one for macOS (ADR 0011), which runs on `desktop/` until its own host is built; `apple/` for what the Apple platforms share. Runs any app that implements the contract. | Notebook types |
+| `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
 | `host-test` | The test host | A window |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments. Pure values. | Input or output, time, randomness |
@@ -222,7 +222,7 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Text layout | parley | `text-layout` |
 | Renderer | vello_cpu, on the processor (ADR 0010) | `drawing-cpu` |
 | Presenting pixels on Linux | softbuffer | `host` |
-| Windows on Linux, and on macOS until its own host is built | winit | `host` |
+| Windows on Linux | winit | `host` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 

@@ -6,8 +6,8 @@ use host_contract::{
     ScrollPhase, ServiceFailure, ServiceResult,
 };
 
+use super::linux;
 use super::pixels::device_pixels;
-use super::platform;
 use crate::fallback_preferences::fallback_preferences;
 
 const RENDERER_WORKER_THREADS: u16 = 4;
@@ -68,7 +68,7 @@ impl<A: App> WindowHost<A> {
     pub fn new(app: A, surface: SurfaceSize, now: HostTime) -> Self {
         let state = HostState {
             area: app_area(surface),
-            abilities: platform::ABILITIES,
+            abilities: linux::ABILITIES,
             preferences: fallback_preferences(Appearance::Light),
         };
         let mut host = Self {

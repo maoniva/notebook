@@ -1,5 +1,5 @@
-# On macOS the desktop host has its own momentum but owns no scroller, so a wheel scrolls the viewport offset as on
-# Linux, and the app sends no scroller moves.
+# On macOS the host owns its scroller, an NSScrollView, as on iOS: the app jumps it to the viewport offset at the
+# first frame, follows it as the person drags it, and keeps the notes still while it bounces past the end.
 
 library small
 host macos desktop
@@ -7,27 +7,28 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 4203
-expect block tops 4147 4207 4319 4379 4413
+expect scroller moves 4203 of 4563 for jump
 
-scroll 2 lines up
+move scroller to 4047 dragging
 expect handled
 refresh
+expect frame
 expect viewport offset 4047
 expect block tops 3975 4061 4147 4207 4319 4379
 expect scroller moves none
 
-# The platform makes the momentum on macOS, so fingers that lift moving fast start none of the app's own.
-fingers down
-wait 10 ms
-fingers move 20 pixels up
-wait 10 ms
-fingers move 20 pixels up
-wait 5 ms
-fingers up
+move scroller to 4263 dragging
 refresh
-expect frame
-expect viewport offset 4007
-wait 100 ms
+expect viewport offset 4203
+
+move scroller to 4230 decelerating
 refresh
 expect no frame
+expect scroller moves none
+
+move scroller to 4203 settled
+refresh
+expect no frame
+force frame
+expect viewport offset 4203
+expect block tops 4147 4207 4319 4379 4413

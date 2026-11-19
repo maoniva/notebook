@@ -1,6 +1,6 @@
 # The walking skeleton on macOS and in the iOS simulator
 
-What ticket #20 ran on the Mac on 19 November 2026: the skeleton on macOS through the shared desktop host, and in
+What ticket #20 ran on the Mac on 19 November 2026, and what ticket #66 ran there on the native macOS host (below): the skeleton on macOS through the shared desktop host, and in
 the iOS simulator through the new iOS host, with the cold open and scrolling measured on each. Apple platforms have
 no speed budgets (ADR 0010); these numbers are reported, not checked.
 
@@ -55,6 +55,56 @@ on a later launch, from the program's start:
   matter while scrolling, which could not be measured here.
 - macOS's first launch is not slower than a later one, unlike Linux's 49 against 36 ms: writing the text layout
   environment into the file costs little on APFS next to the 150 ms of AppKit and the window.
+
+## The native macOS host
+
+Ticket #66 replaced the shared desktop code on macOS with a native host on AppKit (ADR 0011,
+`docs/design/host-contract.md`, "The macOS host"), and ran it on the same Mac on 19 November 2026 with the large
+generated library. The window came out 1200 × 870 points: AppKit fitted the asked-for 900 to the owner's screen.
+The window's buttons sit in a band of 32 points that the host reports as covered, and the scroll view bounces at
+either end with the platform's own scroll bar.
+
+| Measurement | Shared desktop code (winit, Phase 0) | Native host | Linux budget |
+|---|---|---|---|
+| Cold open, first launch on a library file, median of 10 | 182 ms (126 to 195) | 171 ms (146 to 179) | 70 ms |
+| Cold open, later launch, median of 10 | 185 ms (177 to 196) | 182 ms (176 to 188) | 50 ms |
+| A frame while scrolling, median (app, image, presenting) | not measured; 13 to 30 ms to present a frame after the first | 3.0 ms (0.02, 2.3, 0.5) | |
+| A frame while scrolling, slowest of 177 | not measured | 9.0 ms; 99th percentile 6.9 ms | |
+| Frames over 16.7 ms while scrolling fast | not measured | 0 of 177 | 0.5 in 100 |
+
+- **Presenting.** Setting a `CGImage` as a layer's contents takes 0.5 ms, against 13 to 30 ms for softbuffer's copy
+  of 2400 × 1800 device pixels through CoreGraphics. A frame is now within a sixtieth of a second with room to spare.
+- **The cold open misses both Linux budgets**, by about 100 ms on a first launch and 130 ms on a later one, and the
+  native host saves only about 10 ms on winit. The time is AppKit's, not the app's: from the program's start, the
+  app is made at 0.9 ms, AppKit tells the app delegate it launched at 98 ms, the first frame is drawn at 158 ms,
+  when the window's content view is first laid out, and the window is on screen at 168 ms. Between the launch and
+  the first frame AppKit loads the window and its views; the app's own share of the first frame is about 4 ms of
+  drawing and 2 ms of presenting. The cold open is measured to the first frame presented, as on Linux; that frame
+  reaches the screen when the window does, about 10 ms later.
+- **Scrolling was driven from inside the program.** The agent's session still lacks the Accessibility and Screen
+  Recording permissions, so a throwaway library loaded with `DYLD_INSERT_LIBRARIES` sent scroll events with the
+  trackpad's gesture phases straight to the host's scroll view, 20 fast drags towards the start and one past the
+  end, and saved the presented layer's image as the screenshots. `NSScrollView` ignores momentum events it did not
+  make, so the platform's momentum needs a real trackpad, and the owner is asked to scroll by hand.
+
+What the frame log of those drags shows:
+
+- The host reported 231 moves of its scroll view with `ScrollerMoved`, each with its motion: `Dragging` while the
+  gesture ran, `Decelerating` while the bounce brought the scroll view back from past the end, and `Settled` once
+  the live scroll ended. The app followed each: a frame was drawn in the same layout pass whenever the viewport
+  offset moved, and none while it did not, such as while the scroll view was past the end, where the app holds the
+  notes still (`docs/not-yet.md`). Idle, the app presented 2 frames in 4 seconds, both at opening.
+- **`KeepAnchor` during a drag works on `NSScrollView`.** The app moved the scroll view 11 times while a drag was
+  under way, to keep the viewport anchor as notes were laid out; each time the next move AppKit reported was one
+  or two drag steps on from the new offset, never from the old one. The iOS run showed this only while
+  decelerating.
+- Closing the window with `performClose:`, the close button's action, and quitting with `terminate:`, which ⌘Q, the
+  Dock and logging out use, each sent `CloseRequested`, and the program ended by itself with status 0 once the app
+  sent `Close`.
+
+The throwaway drivers are in `/var/tmp/notebook-rust/ticket-66/mac/` on Linux: `scroll_driver.m`, `drive_once.sh`,
+`end_once.sh`, `cold_open.py` and `analyse_frames.py`. The frames the driver saved are in
+`/var/tmp/notebook-rust/ticket-66/frames/`.
 
 ## What the iOS host does
 
