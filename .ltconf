@@ -9,6 +9,4 @@ tasks:
   format:
     cmd: cargo fmt --all
     class: light
-  screenshot:
-    cmd: tools/screenshot-linux.sh
-    requiresDisplay: true
+  screenshot: tools/screenshot-linux.sh
