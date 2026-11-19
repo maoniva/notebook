@@ -62,11 +62,12 @@ fn made_up_blocks(
     note_created: Time,
     block_count: u32,
 ) -> Vec<NoteBlock> {
-    let mut list_indent = 0;
+    let mut previous_indent = None;
     (0..block_count)
         .map(|block_index| {
             let kind = made_up_kind(numbers);
-            list_indent = next_indent(numbers, kind, list_indent);
+            let indent = next_indent(numbers, kind, previous_indent);
+            previous_indent = Some(indent);
             let word_count = made_up_word_count(numbers);
             let made_up = made_up_text(numbers, word_count);
             let created =
@@ -75,7 +76,7 @@ fn made_up_blocks(
                 id: BlockId::new(Id::new(created, numbers.bytes())),
                 order_key: order_key(block_index, block_count),
                 kind,
-                indent: Indent::new(list_indent).expect("an indent from 0 to 8"),
+                indent: Indent::new(indent).expect("an indent from 0 to 8"),
                 text: made_up.text,
                 spans: made_up.spans,
             })
@@ -98,15 +99,21 @@ fn made_up_kind(numbers: &mut SeededNumbers) -> Kind {
     }
 }
 
-/// The indent of a block of `kind` after a list item at `list_indent`: a list item goes at most one deeper than the
-/// item before it, and anything else goes back to the margin.
-fn next_indent(numbers: &mut SeededNumbers, kind: Kind, list_indent: u8) -> u8 {
+/// The indent of a block of `kind` after a block at `previous_indent`, or as the first block of its note.
+///
+/// A list item goes at most one deeper than the block before it and starts a note at 0. A body block sometimes
+/// keeps the indent before it, and a heading goes back to the margin.
+fn next_indent(numbers: &mut SeededNumbers, kind: Kind, previous_indent: Option<u8>) -> u8 {
+    let Some(previous_indent) = previous_indent else {
+        return 0;
+    };
     match kind {
         Kind::Bullet | Kind::Numbered | Kind::Task { .. } => match numbers.number_from(1, 10) {
-            1..=4 => (list_indent + 1).min(Indent::DEEPEST),
-            5..=7 => list_indent,
-            _ => list_indent.saturating_sub(1),
+            1..=4 => (previous_indent + 1).min(Indent::DEEPEST),
+            5..=7 => previous_indent,
+            _ => previous_indent.saturating_sub(1),
         },
+        Kind::Body if numbers.chance(1, 3) => previous_indent,
         Kind::Body | Kind::LargeHeading | Kind::SmallHeading => 0,
     }
 }
