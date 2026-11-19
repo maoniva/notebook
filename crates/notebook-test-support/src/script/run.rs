@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use geometry::Point;
+use geometry::{Point, Vector};
 use host_contract::{
     EventOutcome, HostRequest, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
 };
@@ -82,7 +82,10 @@ impl ScriptRun {
                 self.host.advance_time(duration);
                 return Some(Ok(()));
             }
-            Step::Scroll(delta) => self.scroll(delta),
+            Step::Scroll(delta) => self.scroll(delta, ScrollPhase::Wheel),
+            Step::Fingers { phase, pixels } => {
+                self.scroll(ScrollDelta::Pixels(Vector::new(0.0, pixels)), phase)
+            }
             Step::MoveScroller { offset, motion } => {
                 if self.host.state().abilities.scrolling != Scrolling::HostScroller {
                     return Some(Err(
@@ -101,7 +104,7 @@ impl ScriptRun {
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
     }
 
-    fn scroll(&mut self, delta: ScrollDelta) -> Result<EventOutcome, String> {
+    fn scroll(&mut self, delta: ScrollDelta, phase: ScrollPhase) -> Result<EventOutcome, String> {
         let state = self.host.state();
         if state.abilities.scrolling == Scrolling::HostScroller {
             return Err(
@@ -112,7 +115,7 @@ impl ScriptRun {
         let middle = Point::new(state.area.size.width / 2.0, state.area.size.height / 2.0);
         Ok(self.host.send_scroll(ScrollEvent {
             delta,
-            phase: ScrollPhase::Wheel,
+            phase,
             position: middle,
             modifiers: Modifiers::NONE,
         }))
@@ -130,6 +133,7 @@ impl ScriptRun {
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)
+            | Step::Fingers { .. }
             | Step::MoveScroller { .. }
             | Step::AppArea(_)
             | Step::Wait(_) => unreachable!("input is taken, not checked"),
