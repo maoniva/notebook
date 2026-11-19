@@ -1,0 +1,39 @@
+# Check or uncheck checks every checkbox list item the selection touches, or unchecks them when every one is checked,
+# and leaves other blocks as they are. Each is an undo step of its own. Where the selection touches no checkbox list
+# item it changes nothing, and the key is still taken.
+
+note
+  body "Shopping"
+  checkbox unchecked "Eggs"
+  checkbox checked "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 3 offset 4
+press keys for check or uncheck
+expect handled
+expect note 1 blocks body "Shopping", checkbox unchecked "Eggs", checkbox unchecked "Milk"
+press keys for check or uncheck
+expect note 1 blocks body "Shopping", checkbox unchecked "Eggs", checkbox checked "Milk"
+
+press keys for extend selection up
+press keys for extend selection up
+press keys for check or uncheck
+expect note 1 blocks body "Shopping", checkbox checked "Eggs", checkbox checked "Milk"
+press keys for check or uncheck
+expect note 1 blocks body "Shopping", checkbox unchecked "Eggs", checkbox unchecked "Milk"
+
+press keys for undo
+expect note 1 blocks body "Shopping", checkbox checked "Eggs", checkbox checked "Milk"
+press keys for undo
+expect note 1 blocks body "Shopping", checkbox unchecked "Eggs", checkbox checked "Milk"
+
+press keys for move up
+expect caret at note 1 block 1 offset 0
+press keys for check or uncheck
+expect handled
+expect note 1 blocks body "Shopping", checkbox unchecked "Eggs", checkbox checked "Milk"
+refresh
+expect frame

@@ -3,9 +3,10 @@ use notebook_model::{Kind, NoteBlock};
 
 use crate::actions::Action;
 
-/// The edit a kind action makes on `touched`, the blocks the selection touches in notebook order, or `None` for
-/// another action, for no blocks, and for checking or unchecking when no checkbox list item is touched.
+/// The edit a kind action makes on `touched`, the blocks the selection touches in notebook order.
 ///
+/// It is `None` for another action, for no blocks, and for checking or unchecking when no checkbox list item is
+/// touched.
 /// A heading or body action sets the kind of every block touched. A list action sets the list kind, or body when
 /// every block touched already has it, every checkbox list item counting as the kind checkbox. Checking or
 /// unchecking checks the checkbox list items touched, or unchecks them when every one is checked.

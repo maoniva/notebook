@@ -189,13 +189,13 @@ pub fn edit_on(
         _ => Edit::SetChecked {
             first: block.id(),
             last: last_block(blocks, generated),
-            checked: generated.kind % 2 == 0,
+            checked: generated.kind.is_multiple_of(2),
         },
     };
     (edit, selection)
 }
 
-fn last_block(blocks: &[NoteBlock], generated: &GeneratedEdit) -> BlockId {
+const fn last_block(blocks: &[NoteBlock], generated: &GeneratedEdit) -> BlockId {
     let first = generated.block % blocks.len();
     blocks[first + generated.end_block % (blocks.len() - first)]
         .block

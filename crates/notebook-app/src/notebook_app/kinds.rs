@@ -2,7 +2,7 @@ use geometry::Point;
 use host_contract::{EventOutcome, HostRequest, HostTime};
 use notebook_editing::{Edit, StepJoining};
 use notebook_editor::{Action, kind_edit};
-use notebook_model::{BlockId, Kind, Selection};
+use notebook_model::{Block, BlockId, Kind, Selection};
 use notebook_store::NoteBlock;
 
 use super::NotebookApp;
@@ -33,8 +33,7 @@ impl NotebookApp {
     }
 
     pub(super) fn check_by_press(&mut self, block: BlockId, time: HostTime) -> EventOutcome {
-        let Some(Kind::Checkbox { checked }) = self.loaded_block(block).map(|block| block.kind())
-        else {
+        let Some(Kind::Checkbox { checked }) = self.loaded_block(block).map(Block::kind) else {
             return EventOutcome::Ignored;
         };
         self.library.end_undo_step();

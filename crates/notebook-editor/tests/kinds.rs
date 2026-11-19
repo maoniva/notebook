@@ -33,12 +33,12 @@ fn touched(kinds: &[Kind]) -> Vec<NoteBlock> {
         .collect()
 }
 
-fn set_kind(last: u8, kind: Kind) -> Option<Edit> {
-    Some(Edit::SetKind {
+fn set_kind(last: u8, kind: Kind) -> Edit {
+    Edit::SetKind {
         first: id(1),
         last: id(last),
         kind,
-    })
+    }
 }
 
 #[test]
@@ -51,7 +51,10 @@ fn a_heading_or_body_action_sets_the_kind_of_every_block_the_selection_touches()
             ),
             kind_edit(Action::SetKind(Kind::Body), &touched(&[Kind::SmallHeading])),
         ],
-        [set_kind(2, Kind::LargeHeading), set_kind(1, Kind::Body)]
+        [
+            Some(set_kind(2, Kind::LargeHeading)),
+            Some(set_kind(1, Kind::Body))
+        ]
     );
 }
 
@@ -71,11 +74,11 @@ fn a_list_action_makes_list_items_and_again_turns_them_back_to_body() {
             kind_edit(checkbox, &touched(&[CHECKED, UNCHECKED])),
         ],
         [
-            set_kind(2, Kind::Bullet),
-            set_kind(2, Kind::Body),
-            set_kind(1, Kind::Numbered),
-            set_kind(2, UNCHECKED),
-            set_kind(2, Kind::Body),
+            Some(set_kind(2, Kind::Bullet)),
+            Some(set_kind(2, Kind::Body)),
+            Some(set_kind(1, Kind::Numbered)),
+            Some(set_kind(2, UNCHECKED)),
+            Some(set_kind(2, Kind::Body)),
         ]
     );
 }

@@ -187,18 +187,18 @@ fn a_section_break_draws_a_centred_divider_and_no_text() {
     );
 }
 
-fn selected(block: &Block, from: usize, to: usize, filled: bool) -> Option<ViewportSelection> {
+fn selected(block: &Block, from: usize, to: usize, filled: bool) -> ViewportSelection {
     let position = |byte| TextPosition {
         block: block.id(),
         offset: TextOffset::new(block.text(), byte).expect("a character boundary"),
     };
-    Some(ViewportSelection {
+    ViewportSelection {
         selection: Selection {
             anchor: position(from),
             head: position(to),
         },
         filled,
-    })
+    }
 }
 
 #[test]
@@ -206,11 +206,19 @@ fn a_section_break_the_selection_touches_draws_its_text_so_that_it_can_be_edited
     let section_break = block(Kind::Body, 0, "***");
     let text = [format!("3 glyphs at 20 0 {INK}")];
     assert_eq!(
-        drawn_block_with(&section_break, None, selected(&section_break, 3, 3, true)),
+        drawn_block_with(
+            &section_break,
+            None,
+            Some(selected(&section_break, 3, 3, true))
+        ),
         text
     );
     assert_eq!(
-        drawn_block_with(&section_break, None, selected(&section_break, 0, 3, false)),
+        drawn_block_with(
+            &section_break,
+            None,
+            Some(selected(&section_break, 0, 3, false))
+        ),
         text
     );
 }
@@ -219,11 +227,11 @@ fn a_section_break_the_selection_touches_draws_its_text_so_that_it_can_be_edited
 fn a_selection_the_host_draws_is_not_filled() {
     let plain = block(Kind::Body, 0, "Plain");
     assert_eq!(
-        drawn_block_with(&plain, None, selected(&plain, 0, 5, false)),
+        drawn_block_with(&plain, None, Some(selected(&plain, 0, 5, false))),
         [format!("5 glyphs at 20 0 {INK}")]
     );
     assert_eq!(
-        drawn_block_with(&plain, None, selected(&plain, 0, 5, true)).len(),
+        drawn_block_with(&plain, None, Some(selected(&plain, 0, 5, true))).len(),
         2
     );
 }
