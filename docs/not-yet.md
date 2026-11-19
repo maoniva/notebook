@@ -18,7 +18,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
 | Formats and kinds in layout. `Fonts::lay_out_paragraph` lays out plain text in regular Inter at the text size, with lines one and a half times as tall. | `text-layout` |
-| Drawing kinds and formats: headings, list markers, task boxes, section breaks and the five formats. `notebook-drawing` draws every block as plain text at its indent. | `notebook-drawing`, with `text-layout` |
+| Drawing kinds and formats: headings, list markers, checkboxes, section breaks and the five formats. `notebook-drawing` draws every block as plain text at its indent. | `notebook-drawing`, with `text-layout` |
 | Where the caret sits, which text offset a point hits, and where a line starts and ends. Phase 1 builds them with the editor. | `text-layout` |
 | A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
 | Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition. winit's XIM drops them; IBus's D-Bus `InputContext` has them all (`docs/research/linux-text-input.md`). | `host` (desktop), talking to IBus beside winit |

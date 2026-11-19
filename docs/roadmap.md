@@ -59,7 +59,7 @@ Goal: a notebook you can write in. Each slice ends in something you can see in t
 | 1. A read-only notebook view | Scroll a large generated notebook, with every block exactly where it should be |
 | 2. Caret and selection | Click, drag and use the arrow keys to place the caret and select across blocks and notes |
 | 3. Typing, undo and saving | Write in it, undo and redo, quit, and find the text there on reopening |
-| 4. Formats, kinds and lists | Bold and the other formats, headings, bullets, numbered items, tasks and indents |
+| 4. Formats, kinds and lists | Bold and the other formats, headings, bullets, numbered items, checkbox list items and indents |
 | 5. Cut, copy and paste | Move fragments within the app, and plain text to and from other apps |
 | 6. Notes | Make a new note, and see note views with their margins and note separators |
 | 7. The interface kit and the toolbar | Press toolbar controls, with every one of them naming an action from one table |
