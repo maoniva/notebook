@@ -1,25 +1,24 @@
-//! Runs one script against the real Notebook Rust program, in a real window that it drives itself.
+//! Runs one script against the real Notebook Rust program, in a real window that it drives itself, and records
+//! and compares traces of scrolling on macOS.
 //!
 //! `notebook-script-driver <script> <output-folder>` opens the script's library with the program's storage thread,
-//! opens a window through the Linux host and takes the script's steps, as `docs/design/driving-a-host.md`
+//! opens a window through the platform's host and takes the script's steps, as `docs/design/driving-a-host.md`
 //! describes. Each step's input is given to the host where the platform's events arrive, and each frame the host
 //! presents is saved as `frame-<n>.png` in the output folder, beside the frame log `frame-log.txt` and the report
-//! `report.txt`. Nothing is posted to the system and nothing is read back from the screen. Only the Linux host offers
-//! a driven window so far: on macOS the driver runs no script, and says so.
+//! `report.txt`. Nothing is posted to the system and nothing is read back from the screen.
 //!
-//! It prints one line saying how the script went, and exits with 0 when it passed, 1 when it failed, 2 when the
-//! arguments are wrong, and 3 when it does not run the script: when the script runs under host abilities this host
-//! does not have, or on a platform whose host offers no driven window.
+//! `notebook-script-driver trace <scroll> app <library-file> <trace-file>` runs the program on the library file on
+//! macOS and records a scroll trace while it plays the scroll named, inside the program; `trace <scroll> native
+//! <generated-library> <trace-file>` does the same for the platform's own text view showing that generated library's
+//! text. The scroll `by-hand` plays nothing and ends when the person closes the window.
+//! `notebook-script-driver compare <app-trace> <native-trace>` prints where two traces of one scroll differ.
+//!
+//! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
+//! when the arguments are wrong, and 3 when it does not run: a script that runs under host abilities this host does
+//! not have, or a trace on a platform other than macOS.
 
-#[cfg(target_os = "linux")]
 mod driven_host;
-#[cfg(target_os = "macos")]
-mod no_driven_host;
-
-#[cfg(target_os = "linux")]
-use driven_host as platform_host;
-#[cfg(target_os = "macos")]
-use no_driven_host as platform_host;
+mod scroll_traces;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -29,36 +28,53 @@ use host_contract::HostState;
 use notebook_app::NotebookApp;
 use notebook_test_support::run_script_file_on;
 
-use crate::platform_host::{HOST_ABILITIES, NO_DRIVEN_WINDOW, open_driven_host};
+use crate::driven_host::{HOST_ABILITIES, open_driven_host};
+use crate::scroll_traces::{Traced, print_comparison, trace};
 
-const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>";
+const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app <library-file> \
+                     <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \
+                     <native-trace>";
 const NOT_RUN: u8 = 3;
 
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let [script, output_folder] = arguments.as_slice() else {
-        eprintln!("notebook-script-driver: {USAGE}");
-        return ExitCode::from(2);
-    };
-    drive(Path::new(script), &PathBuf::from(output_folder))
+    let words: Vec<&str> = arguments.iter().filter_map(|word| word.to_str()).collect();
+    match words.as_slice() {
+        ["trace", scroll, "app", library_file, trace_file] => trace(
+            scroll,
+            &Traced::App(Path::new(library_file)),
+            Path::new(trace_file),
+        ),
+        ["trace", scroll, "native", recipe, trace_file] => {
+            trace(scroll, &Traced::Native(recipe), Path::new(trace_file))
+        }
+        ["compare", app_trace, native_trace] => {
+            print_comparison(Path::new(app_trace), Path::new(native_trace))
+        }
+        _ => match arguments.as_slice() {
+            [script, output_folder] if !matches!(words.first(), Some(&"trace" | &"compare")) => {
+                drive(Path::new(script), &PathBuf::from(output_folder))
+            }
+            _ => {
+                eprintln!("notebook-script-driver: {USAGE}");
+                ExitCode::from(2)
+            }
+        },
+    }
 }
 
 fn drive(script: &Path, output_folder: &Path) -> ExitCode {
     let mut not_run = None;
     let mut ran_under_a_host = false;
     let mut open_host = |app: NotebookApp, state: HostState, host_words: &str| {
-        let why = if state.abilities != HOST_ABILITIES {
-            format!(
+        if state.abilities != HOST_ABILITIES {
+            not_run = Some(format!(
                 "the script runs under the host abilities of {host_words}, which this host does not have"
-            )
-        } else if let Some(why) = NO_DRIVEN_WINDOW {
-            why.to_owned()
-        } else {
-            ran_under_a_host = true;
-            return open_driven_host(app, state, script, output_folder).map(Some);
-        };
-        not_run = Some(why);
-        Ok(None)
+            ));
+            return Ok(None);
+        }
+        ran_under_a_host = true;
+        open_driven_host(app, state, script, output_folder).map(Some)
     };
     let result = run_script_file_on(script, &mut open_host);
     if let Some(why) = not_run.filter(|_| !ran_under_a_host) {

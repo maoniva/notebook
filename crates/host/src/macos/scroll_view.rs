@@ -10,6 +10,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, NSRect, NSSize};
 
+use super::scroll_tracing;
 use super::{ScrollEventPhase, ScrollerMotionTracker};
 use crate::apple::ScrollerChange;
 use crate::frame_log::FrameLog;
@@ -30,6 +31,7 @@ define_class!(
         #[unsafe(method(scrollWheel:))]
         fn scroll_wheel(&self, event: &NSEvent) {
             self.note_scroll_event(event);
+            scroll_tracing::note_scroll_event(event);
             // SAFETY: `scrollWheel:` takes the event and returns nothing, on NSScrollView as here.
             let () = unsafe { msg_send![super(self), scrollWheel: event] };
         }
@@ -41,6 +43,7 @@ define_class!(
 
         #[unsafe(method(clipViewBoundsDidChange:))]
         fn clip_view_bounds_did_change(&self, _notification: &NSNotification) {
+            scroll_tracing::note_scroller_moved();
             mark_content_view(self);
         }
     }
@@ -101,6 +104,25 @@ impl HostScrollView {
     /// How the scroll view is moving now.
     pub fn motion(&self) -> ScrollerMotion {
         self.ivars().motion.get().motion()
+    }
+
+    /// Puts the scroll view `offset` points from its start at once, moving as `motion` says, as the platform's
+    /// scrolling would leave it: for a driven window, whose scripts say where the scroll view goes.
+    pub fn drive_to(&self, offset: f64, motion: ScrollerMotion) {
+        let mut tracker = self.ivars().motion.get();
+        match motion {
+            ScrollerMotion::Dragging => {
+                tracker.scroll_event(ScrollEventPhase::Changed, ScrollEventPhase::Absent);
+            }
+            ScrollerMotion::Decelerating => {
+                tracker.scroll_event(ScrollEventPhase::Absent, ScrollEventPhase::Changed);
+            }
+            ScrollerMotion::Settled | ScrollerMotion::Animating => tracker.live_scroll_ended(),
+        }
+        self.ivars().motion.set(tracker);
+        let clip_view = self.contentView();
+        clip_view.setBoundsOrigin(NSPoint::new(0.0, offset));
+        self.reflectScrolledClipView(&clip_view);
     }
 
     fn note_scroll_event(&self, event: &NSEvent) {
@@ -173,7 +195,7 @@ pub fn apply(
     }
 }
 
-fn phase_of(phase: NSEventPhase) -> ScrollEventPhase {
+pub fn phase_of(phase: NSEventPhase) -> ScrollEventPhase {
     [
         (NSEventPhase::MayBegin, ScrollEventPhase::MayBegin),
         (NSEventPhase::Began, ScrollEventPhase::Began),

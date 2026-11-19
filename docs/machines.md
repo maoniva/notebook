@@ -70,6 +70,21 @@ none of which is on an `ssh` command's `PATH`.
 - A program that opens a window opens a real one on the owner's display. Open one only when an acceptance criterion
   needs it, and close it afterwards. Never run the desktop program's tests in a way that opens a window.
 
+### What an agent can drive there, and what needs the owner's hand
+
+- `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
+  (`tools/drive-mac.sh`): one window on the owner's screen per script, which ignores the mouse, never takes the
+  keyboard and closes when its script ends. Frames are saved at the screen's scale of 2, so `expect frame like`
+  fails there by design. The macOS host takes no keys or pointer presses yet, so scripts that use them fail.
+- `tools/compare-scrolling-mac.sh [scroll ...]` runs a scroll on the program and on `NSTextView` and prints where
+  their traces differ (`docs/design/driving-a-host.md`, "Scroll traces on macOS"). It plays trackpad drags, wheel
+  clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission.
+- Momentum needs the owner's hand: `NSScrollView` ignores momentum it did not make. The owner runs
+  `tools/compare-scrolling-mac.sh by-hand`, scrolls each of the two windows with the trackpad and closes it with
+  its red button.
+- Before a run that opens a window, check that the owner is not using the program: `pgrep -x notebook-desktop`.
+  Never stop it.
+
 ### The iOS simulator
 
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.

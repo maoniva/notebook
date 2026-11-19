@@ -1,0 +1,16 @@
+refresh 0.000 every 16.667
+refresh 16.667 every 16.667
+refresh 33.333 every 16.667
+refresh 50.000 every 16.667
+refresh 66.667 every 16.667
+scroller-extent 0.000 extent 1000.00 visible 900.00
+scroll-event 1.000 gesture began momentum absent delta -20.00
+scroll-event 17.667 gesture changed momentum absent delta -20.00
+scroll-event 34.333 gesture changed momentum absent delta -20.00
+scroll-event 51.000 gesture changed momentum absent delta -20.00
+scroller-moved 1.500 to 70.00
+committed 3.000 at 70.00 knob 0.7000 took 0.500
+scroller-moved 18.167 to 90.00
+committed 40.000 at 90.00 knob 0.9000 took 0.500
+scroller-moved 40.500 to 100.00
+committed 42.000 at 100.00 knob 1.0000 took 0.500

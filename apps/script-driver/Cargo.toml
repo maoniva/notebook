@@ -1,6 +1,6 @@
 [package]
 name = "notebook-script-driver"
-description = "Runs a script against the real Notebook Rust program, in a real window that it drives itself."
+description = "Runs a script against the real Notebook Rust program, in a real window that it drives itself, and records and compares traces of scrolling on macOS."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -24,5 +24,8 @@ drawing-cpu = { path = "../../crates/drawing-cpu" }
 geometry = { path = "../../crates/geometry" }
 host = { path = "../../crates/host" }
 host-contract = { path = "../../crates/host-contract" }
+host-test = { path = "../../crates/host-test" }
 notebook-app = { path = "../../crates/notebook-app" }
+notebook-model = { path = "../../crates/notebook-model" }
+notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
 notebook-test-support = { path = "../../crates/notebook-test-support" }

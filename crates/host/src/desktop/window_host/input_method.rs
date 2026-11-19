@@ -8,31 +8,7 @@ use super::WindowHost;
 /// The most bytes of surrounding text an input method is given, fewer than winit's limit of 4,000.
 pub const MOST_SURROUNDING_TEXT_BYTES: usize = 3_999;
 
-/// What an input method sends, as winit reports it, in UTF-8 bytes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum InputMethodEvent {
-    /// The input method is ready for the window, which winit says twice.
-    Enabled,
-    /// Composing text at the caret, with the selection within it, or `None` to hide the caret; empty text clears
-    /// it.
-    Preedit {
-        /// The composing text.
-        text: String,
-        /// The selection within the composing text, as its start and end.
-        selection: Option<(usize, usize)>,
-    },
-    /// Text to put over the composing text, or over the selection when there is none.
-    Commit(String),
-    /// Text to delete before and after the selection, measured from its ends in the text without the composing text.
-    DeleteSurrounding {
-        /// Bytes before the selection.
-        before_bytes: usize,
-        /// Bytes after the selection.
-        after_bytes: usize,
-    },
-    /// The input method let go of the window.
-    Disabled,
-}
+pub use crate::platform_input::InputMethodEvent;
 
 /// What the host tells the platform's input method, for the window to pass on.
 #[derive(Clone, Debug, PartialEq)]
