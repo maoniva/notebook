@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use geometry::{Point, Vector};
 use host_contract::{
-    EventOutcome, HostRequest, Modifiers, PointerPhase, PointerShape, ScrollDelta, ScrollEvent,
+    EventOutcome, HostRequest, ModifierKey, Modifiers, PointerPhase, PointerShape, ScrollDelta, ScrollEvent,
     ScrollPhase, Scrolling,
 };
 use notebook_app::NotebookApp;
@@ -134,13 +134,20 @@ impl ScriptRun {
     }
 
     fn use_mouse(&mut self, pointer_step: PointerStep, point: Point) -> EventOutcome {
+        let none = Modifiers::NONE;
+        let shift = Modifiers::NONE.with(ModifierKey::Shift);
         match pointer_step {
-            PointerStep::Move => self.host.send_mouse(PointerPhase::Move, point),
-            PointerStep::Press => self.host.send_mouse(PointerPhase::Down, point),
-            PointerStep::Release => self.host.send_mouse(PointerPhase::Up, point),
-            PointerStep::Click => {
-                let pressed = self.host.send_mouse(PointerPhase::Down, point);
-                self.host.send_mouse(PointerPhase::Up, point);
+            PointerStep::Move => self.host.send_mouse(PointerPhase::Move, point, none),
+            PointerStep::Press => self.host.send_mouse(PointerPhase::Down, point, none),
+            PointerStep::Release => self.host.send_mouse(PointerPhase::Up, point, none),
+            PointerStep::Click | PointerStep::ShiftClick => {
+                let held = if pointer_step == PointerStep::ShiftClick {
+                    shift
+                } else {
+                    none
+                };
+                let pressed = self.host.send_mouse(PointerPhase::Down, point, held);
+                self.host.send_mouse(PointerPhase::Up, point, held);
                 pressed
             }
         }

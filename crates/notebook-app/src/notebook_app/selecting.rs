@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use geometry::Point;
-use host_contract::{EventOutcome, HostRequest, HostTime};
+use host_contract::{EventOutcome, HostRequest, HostTime, ModifierKey, Modifiers};
 use notebook_editor::SelectingBy;
 use notebook_model::{Selection, TextPosition};
 
@@ -15,23 +15,44 @@ pub(super) struct PointerSelecting {
 }
 
 impl NotebookApp {
-    pub(super) fn start_selecting(&mut self, point: Point, time: HostTime) -> EventOutcome {
+    pub(super) fn start_selecting(
+        &mut self,
+        point: Point,
+        modifiers: Modifiers,
+        time: HostTime,
+    ) -> EventOutcome {
         let Some(state) = self.host_state else {
             return EventOutcome::Ignored;
         };
-        let by = self
-            .click_counting
-            .press(point, time, state.preferences.double_click_interval);
-        let Some(first_unit) = self
+        let extending = self
+            .selection
+            .filter(|_| modifiers.contains(ModifierKey::Shift));
+        let by = if extending.is_some() {
+            self.click_counting.forget();
+            SelectingBy::Character
+        } else {
+            self.click_counting
+                .press(point, time, state.preferences.double_click_interval)
+        };
+        let Some(unit) = self
             .placing_caret()
             .and_then(|placing| placing.text_unit_at(point, by))
         else {
             return EventOutcome::Ignored;
         };
-        self.selection = Some(Selection {
-            anchor: first_unit.start,
-            head: first_unit.end,
+        let first_unit = extending.map_or(unit.clone(), |selection| {
+            selection.anchor..selection.anchor
         });
+        self.selection = Some(extending.map_or(
+            Selection {
+                anchor: unit.start,
+                head: unit.end,
+            },
+            |selection| Selection {
+                anchor: selection.anchor,
+                head: unit.start,
+            },
+        ));
         self.pointer_selecting = Some(PointerSelecting {
             first_unit,
             by,

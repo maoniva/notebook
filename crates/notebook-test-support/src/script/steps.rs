@@ -45,6 +45,7 @@ pub enum PointerStep {
     Press,
     Release,
     Click,
+    ShiftClick,
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -133,6 +134,9 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("click at", |values| {
         Ok(Step::Pointer(PointerStep::Click, point(values)?))
+    }),
+    ("shift click at", |values| {
+        Ok(Step::Pointer(PointerStep::ShiftClick, point(values)?))
     }),
     ("window gains focus", |_| Ok(Step::WindowFocus(true))),
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),

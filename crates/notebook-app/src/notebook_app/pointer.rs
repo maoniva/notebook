@@ -20,7 +20,7 @@ impl NotebookApp {
                 EventOutcome::Handled
             }
             PointerPhase::Down if primary && !self.platform_runs_selection_gestures() => {
-                self.start_selecting(pointer.position, time)
+                self.start_selecting(pointer.position, pointer.modifiers, time)
             }
             PointerPhase::Up if primary => {
                 self.stop_selecting();

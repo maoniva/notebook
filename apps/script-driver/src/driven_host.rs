@@ -7,7 +7,7 @@ use drawing_cpu::Image;
 use geometry::{Point, Scale, Size};
 use host::desktop::{DrivenWindow, DrivenWindowOptions, WheelDelta};
 use host_contract::{
-    EventOutcome, HostAbilities, HostRequest, HostState, PointerButton, PointerPhase, ScrollDelta,
+    EventOutcome, HostAbilities, HostRequest, HostState, Modifiers, PointerButton, PointerPhase, ScrollDelta,
     ScrollEvent, ScrollerMotion,
 };
 use notebook_app::NotebookApp;
@@ -210,9 +210,15 @@ impl ScriptHost for DrivenHost {
         Ok(outcome)
     }
 
-    fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome {
+    fn send_mouse(
+        &mut self,
+        phase: PointerPhase,
+        position: Point,
+        modifiers: Modifiers,
+    ) -> EventOutcome {
         let scale = self.scale();
         let (x, y) = (f64::from(position.x * scale), f64::from(position.y * scale));
+        self.window.set_modifiers(modifiers);
         let moved = self.window.move_pointer(x, y);
         let (outcome, call) = match phase {
             PointerPhase::Down => (
@@ -226,7 +232,8 @@ impl ScriptHost for DrivenHost {
             _ => (moved, ""),
         };
         self.write_report(&format!(
-            "  input: WindowHost::move_pointer({x}, {y}){call}, in device pixels"
+            "  input: WindowHost::set_modifiers({modifiers:?}), WindowHost::move_pointer({x}, {y}){call}, in device \
+             pixels"
         ));
         outcome
     }
