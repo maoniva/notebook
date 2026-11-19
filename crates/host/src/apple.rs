@@ -5,6 +5,7 @@ mod main_thread_wake;
 #[cfg(target_os = "ios")]
 mod presenting;
 mod scroller_host;
+mod utf16_document;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::path::PathBuf;
@@ -16,6 +17,7 @@ pub(crate) use main_thread_wake::MainThreadWake;
 #[cfg(target_os = "ios")]
 pub(crate) use presenting::present;
 pub use scroller_host::{ScrollerChange, ScrollerHost, StartingState, ViewSize};
+pub use utf16_document::{Utf16Document, Utf16Range, Utf16Rect};
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use crate::data_folder::{DataFolderEnvironment, apple_data_folder};
