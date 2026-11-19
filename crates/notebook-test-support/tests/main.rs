@@ -2,6 +2,7 @@
 
 mod generate_library;
 mod other_hosts;
+mod reading_while_scrolling;
 mod recipes;
 mod runner;
 mod small_library;

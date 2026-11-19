@@ -10,6 +10,9 @@ launched at 2026-09-21 14:13:20
 refresh
 expect frame
 
+# Each scroll is half the viewport, so every frame shares blocks with the one before it.
 repeat until no frame, scroll 360 pixels up, refresh, expect no drift
 
+# At the start, the first block sits below its note view's top margin, with no blank paper above it.
 expect viewport offset 0
+expect block tops 64 98 418 452 564 650
