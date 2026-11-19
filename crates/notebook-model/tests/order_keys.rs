@@ -35,7 +35,10 @@ fn a_block_between_two_takes_the_midpoint_of_the_gap() {
     assert_eq!(between(Some(&[0x80]), Some(&[0x84])), [0x82]);
     assert_eq!(between(Some(&[0x80]), Some(&[0x81])), [0x80, 0x80]);
     assert_eq!(between(Some(&[0x80, 0x7f]), Some(&[0x81])), [0x80, 0x80]);
-    assert_eq!(between(Some(&[0x12, 0x34]), Some(&[0x12, 0x36])), [0x12, 0x35]);
+    assert_eq!(
+        between(Some(&[0x12, 0x34]), Some(&[0x12, 0x36])),
+        [0x12, 0x35]
+    );
 }
 
 #[test]

@@ -19,10 +19,10 @@ pub enum OrderKeyError {
 }
 
 impl fmt::Display for OrderKeyError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty => formatter.write_str("an order key cannot be empty"),
-            Self::EndsInZero => formatter.write_str("an order key cannot end in a zero byte"),
+            Self::Empty => f.write_str("an order key cannot be empty"),
+            Self::EndsInZero => f.write_str("an order key cannot end in a zero byte"),
         }
     }
 }
