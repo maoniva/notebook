@@ -40,7 +40,11 @@ Run these from the repository root. The tasks are named in `.ltconf`.
 |---|---|
 | `tools/setup-linux.sh` | Installs what the Linux machine lacks: system packages, the pinned toolchain and `cargo-nextest`. Safe to run again. |
 | `tools/setup-mac.sh` | Installs what the Mac lacks: the pinned toolchain with the simulator target, and `cargo-nextest`. It prints the `PATH` to build with, since the Mac's own `cargo` is not rustup's. Safe to run again. |
-| `tools/bundle-ios.sh <binary> <bundle.app>` | Makes the simulator app from a `notebook-ios` built with `IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --heavy -- cargo build --release -p notebook-ios --target aarch64-apple-ios-sim` on the Mac |
+| `tools/bundle-ios.sh [--device] <binary> <bundle.app>` | Makes the simulator app from a `notebook-ios` built with `IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --heavy -- cargo build --release -p notebook-ios --target aarch64-apple-ios-sim` on the Mac, or with `--device` the iPhone app, signed for development, from one built for `aarch64-apple-ios` |
+| `tools/in-login-session.sh <command>` | Runs a command on the Mac in the owner's logged-in session, where signing for the iPhone can use the login keychain |
+| `tools/install-iphone.sh [--replace-library] <bundle.app> <library>` | Installs the iPhone app on the paired iPhone, copies the library into its container if none is there, and launches it. `docs/installing.md` has the whole sequence. |
+| `tools/bundle-mac.sh <binary> <bundle.app>` | Makes "Notebook Rust.app" from a `notebook-desktop` built in release on the Mac |
+| `tools/install-mac.sh [--replace-library] <bundle.app> <library>` | Installs it in `/Applications` and copies the library into its data folder if none is there |
 | `livetree task build` | Builds every crate and target |
 | `livetree task test` | Runs the tests through `cargo-nextest`. Arguments after `--` go to `cargo nextest run`. |
 | `livetree task check` | Runs every check of the architecture's rules (`cargo xtask check`). `cargo xtask check <name>` runs one, and `cargo xtask` lists them. |

@@ -60,7 +60,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Drag and drop between the app and other apps | `host-contract`, `host` |
 | Text input on the web in browsers without `EditContext` | `host` (web) |
 | A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
-| Anything measured on a real iPhone. iOS means the simulator. | none |
+| Anything measured on a real iPhone. The app is installed on the owner's iPhone (`tools/install-iphone.sh`), but every check and number is the simulator's. | none |
 | Touches, keys and text input in the iOS host. Its scroll view takes every gesture, so the app is sent no `PointerEvent`, no key and no `TextCommand`, `hit_kind` is never asked, and no view answers `UITextInput`. | `host` (iOS) |
 | Host services in the iOS host. Every service request is answered `Failed(Unavailable)` when the layout pass ends, the clipboard included. | `host` (iOS) |
 | Wakes in the iOS host. `HostRequest::WakeAt` is ignored, so no `Wake` is sent; the skeleton asks for none. | `host` (iOS), with a timer on the main run loop |
@@ -68,7 +68,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The on-screen keyboard's place in the iOS host. `AppArea::keyboard` is always `None`, since no keyboard shows without text input. | `host` (iOS), from `keyboardLayoutGuide` |
 | Keeping what a person must read out of the covered parts of the app area. The iOS host reports the safe area in `AppArea::covered`; `NotebookApp` ignores it, and its top margin happens to clear the status bar. | `notebook-app`, with the interface kit's layout |
 | A frame time from the display. The iOS host draws in the scroll view's layout pass and gives the host's current time in `FrameRequest`, not the time the frame will reach the screen. | `host` (iOS), with `CADisplayLink` once something animates |
-| The iOS app on a device or in the App Store: an icon, signing for a device and a build for `aarch64-apple-ios` as an app. `tools/bundle-ios.sh` makes a bundle for the simulator, signed ad hoc. | `tools/` |
+| The iOS app in TestFlight or the App Store, or on a phone the team's profile does not list. `tools/bundle-ios.sh --device` signs for development with an Xcode-managed profile already on the Mac, and its version stays 0.0.0. | `tools/` |
+| The macOS app on another Mac: signing with a Developer ID and notarising. `tools/bundle-mac.sh` signs ad hoc, which Gatekeeper refuses in a copy downloaded on another Mac. | `tools/` |
+| Putting a library on an iPhone or a Mac from inside the app. `tools/install-mac.sh` and `tools/install-iphone.sh` copy a library file into the app's data folder from the Mac. | `notebook-store`, with sync |
 | Keys, pointer presses and text input in the desktop host. `WindowHost` passes the wheel, the pointer's position for it, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. | `host` (desktop) |
 | Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
 | Pointer shapes in the desktop host. `HostRequest::PointerShape` is ignored. | `host` (desktop) |
