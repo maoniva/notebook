@@ -559,9 +559,10 @@ contract (`docs/research/apple-skeleton.md` has the run):
 
 - **`KeepAnchor` on `UIScrollView`.** The host applies `KeepAnchor` by setting the scroll view's `contentOffset`
   property, and the platform's momentum carries on from the new offset. Over 40 fast swipes through the large
-  generated library, the app moved the scroll view 529 times to keep the viewport anchor while it decelerated, and
-  it was still decelerating after every one of them; the offsets it reported next carried on from where the app had
-  put it. `Jump` uses `setContentOffset:animated:` with `NO`, which stops the motion, and `Reveal` the same with
+  generated library, the app moved the scroll view 552 times to keep the viewport anchor while it decelerated, and
+  it was still decelerating after every one of them. Of the 305 moves larger than one step of the momentum, the
+  next place the scroll view reported was one step on from the new offset 241 times and from the old one 11 times;
+  the rest fit neither, mostly where a new swipe began. `Jump` uses `setContentOffset:animated:` with `NO`, which stops the motion, and `Reveal` the same with
   `YES`.
 - **Frames inside the platform's commit.** The host draws in the scroll view's `layoutSubviews`, which UIKit runs
   for every change of the offset, and sets the drawn image as a layer's contents there, so a frame reaches the
