@@ -59,4 +59,7 @@ else
     install -m 0755 "$download_folder/cargo-nextest" "$cargo_bin/cargo-nextest"
 fi
 
+git -C "$repository_root" config core.hooksPath .githooks
+echo "Pushes to main and phase branches run livetree task verify first (.githooks/pre-push)"
+
 echo "Setup done"
