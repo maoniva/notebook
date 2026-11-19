@@ -48,5 +48,9 @@ run_on_agent_display() {
     fi
     command_status=0
     wait "$command_pid" || command_status=$?
-
+    if [ "$placed" = no ] && [ "$command_status" -eq 0 ]; then
+        echo "the window of $1 ended before it could be checked on the leased display" >&2
+        return 1
+    fi
+    return "$command_status"
 }
