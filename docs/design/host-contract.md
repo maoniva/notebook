@@ -220,10 +220,10 @@ Frame        { size: Size, scale: Scale, display_list: DisplayList }
 the display list and the scale, and a target that knows its own size in device pixels. Each adapter has its own
 target:
 
-- `drawing-gpu` draws onto a surface of the graphics card that the host made from its window or layer, and presents
+- `drawing-vello`'s graphics card target (vello_gpu) draws onto a surface of the graphics card that the host made from its window or layer, and presents
   it there. The macOS host makes it from a `CAMetalLayer` and draws in its scroll view's layout pass, so the frame
   reaches the screen in the same commit as the scroll view's move.
-- `drawing-cpu` draws onto an `Image` in memory, which the host then presents itself: on Linux it copies the pixels
+- `drawing-vello`'s processor target (vello_cpu) draws onto an `Image` in memory, which the host then presents itself: on Linux it copies the pixels
   into the softbuffer buffer, on iOS it gives them to its layer. The test host draws this way only when a test asks
   for an image, single threaded.
 
@@ -899,7 +899,7 @@ against the same promises a real host keeps:
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for
   one since the last, so a test never sees a frame drawn inside a batch. `force_frame` draws one unasked. Either
   comes back as a `Frame` holding its display list. An image of a frame, `host_test::draw_image`, through
-  `drawing-cpu` on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
+  `drawing-vello`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
   answers them.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a

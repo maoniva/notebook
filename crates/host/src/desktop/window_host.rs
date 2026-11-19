@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use drawing::FrameRenderer;
-use drawing_cpu::{Image, ImageSize, Renderer};
+use drawing_vello::{Image, ImageSize, ProcessorRenderer};
 use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
@@ -61,7 +61,7 @@ pub struct WindowHost<A: App> {
     app: A,
     state: HostState,
     surface: SurfaceSize,
-    renderer: Renderer,
+    renderer: ProcessorRenderer,
     frame_wanted: bool,
     wake_at: Option<HostTime>,
     services_to_answer: Vec<(RequestId, ServiceRequest)>,
@@ -105,7 +105,7 @@ impl<A: App> WindowHost<A> {
             app,
             state,
             surface,
-            renderer: Renderer::new(RENDERER_WORKER_THREADS),
+            renderer: ProcessorRenderer::new(RENDERER_WORKER_THREADS),
             frame_wanted: false,
             wake_at: None,
             services_to_answer: Vec::new(),

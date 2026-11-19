@@ -61,7 +61,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
     );
 }
 
-fn pixel(image: &drawing_cpu::Image, x: usize, y: usize) -> [u8; 4] {
+fn pixel(image: &drawing_vello::Image, x: usize, y: usize) -> [u8; 4] {
     let start = (y * usize::from(image.width()) + x) * 4;
     image.premultiplied_rgba()[start..start + 4]
         .try_into()

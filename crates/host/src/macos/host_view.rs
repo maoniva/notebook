@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
+use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
 use host_contract::{App, HostTime, Lifecycle};
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -13,6 +14,14 @@ use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
 use super::scroll_view::HostScrollView;
 use crate::apple::{ScrollerHost, StartingState};
 use crate::frame_log::FrameLog;
+
+/// What the content view starts with: the app, waiting for the first layout pass, when the program started, and
+/// the renderer its frames are drawn with.
+pub struct Starting {
+    pub app: Box<dyn App>,
+    pub timing: Timing,
+    pub renderer: GraphicsCardRenderer,
+}
 
 /// When the program started, and the frame log, if there is one.
 pub struct Timing {
@@ -67,15 +76,24 @@ define_class!(
 
 impl HostContentView {
     /// The window's content view, `frame` large, holding the layer the app's frames are drawn into and, over it, a
-    /// transparent scroll view that takes the person's scrolling. The app is started at its first layout pass.
+    /// transparent scroll view that takes the person's scrolling. The app is started at its first layout pass, and
+    /// its frames are drawn with the renderer it starts with.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the drawing layer.
     pub fn new(
         mtm: MainThreadMarker,
         frame: NSRect,
-        app: Box<dyn App>,
-        timing: Timing,
-    ) -> Retained<Self> {
+        starting: Starting,
+    ) -> Result<Retained<Self>, GraphicsCardUnavailable> {
+        let Starting {
+            app,
+            timing,
+            renderer,
+        } = starting;
         let bounds = NSRect::new(NSPoint::ZERO, frame.size);
-        let (drawing_view, views) = HostViews::new(mtm, bounds);
+        let (drawing_view, views) = HostViews::new(mtm, bounds, renderer)?;
         let scroll_view = views.scroll_view.clone();
         let running = Running {
             waiting_app: Some(app),
@@ -94,7 +112,7 @@ impl HostContentView {
         content_view.addSubview(&drawing_view);
         content_view.addSubview(&scroll_view);
         content_view.setNeedsLayout(true);
-        content_view
+        Ok(content_view)
     }
 
     /// Writes the moment the window is made to the frame log, if there is one.
@@ -191,7 +209,12 @@ impl HostContentView {
             )),
             (None, None) => return false,
         };
-        let _ = lay_out_pass(host, &running.views, now, running.timing.frame_log.as_mut());
+        let _ = lay_out_pass(
+            host,
+            &mut running.views,
+            now,
+            running.timing.frame_log.as_mut(),
+        );
         if host.wants_layout() {
             self.setNeedsLayout(true);
         }

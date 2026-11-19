@@ -3,7 +3,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-use drawing_cpu::Image;
+use drawing_vello::Image;
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerPhase, RequestId,

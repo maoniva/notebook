@@ -1,6 +1,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
+use drawing_vello::RendererPreparation;
 use host_contract::App;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -15,10 +16,10 @@ use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
 };
 
-use super::WindowOptions;
-use super::host_view::{HostContentView, Timing};
+use super::host_view::{HostContentView, Starting, Timing};
 use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracing;
+use super::{ScrollTraceError, WindowOptions};
 use crate::frame_log::FrameLog;
 
 struct Launch {
@@ -27,10 +28,12 @@ struct Launch {
     title: String,
     size: NSSize,
     trace: Option<ScrollTraceOptions>,
+    renderer_preparation: RendererPreparation,
 }
 
 pub struct AppDelegateIvars {
     launch: RefCell<Option<Launch>>,
+    graphics_card_unavailable: RefCell<Option<String>>,
     window: OnceCell<Retained<NSWindow>>,
     content_view: OnceCell<Retained<HostContentView>>,
 }
@@ -84,13 +87,15 @@ define_class!(
 );
 
 /// Runs `app` in one window until it closes, recording a scroll trace when `trace` asks for one, and returns once
-/// the trace is written.
+/// the trace is written. The graphics card is made ready on a thread of its own from the start, while `AppKit`
+/// launches.
 pub fn run(
     app: Box<dyn App>,
     options: WindowOptions,
     trace: Option<ScrollTraceOptions>,
-) -> std::io::Result<()> {
+) -> Result<(), ScrollTraceError> {
     let started = Instant::now();
+    let renderer_preparation = RendererPreparation::start();
     let mtm = MainThreadMarker::new().expect("the macOS host is run on the main thread");
     let frame_log = options.frame_log.map(FrameLog::new);
     if let Some(frame_log) = &frame_log {
@@ -106,6 +111,7 @@ pub fn run(
             f64::from(options.surface_size.height),
         ),
         trace,
+        renderer_preparation,
     };
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -113,7 +119,12 @@ pub fn run(
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     application.setMainMenu(Some(&main_menu(mtm)));
     application.run();
-    scroll_tracing::finish().map(|_| ())
+    if let Some(why) = delegate.ivars().graphics_card_unavailable.take() {
+        return Err(ScrollTraceError::GraphicsCardUnavailable(why));
+    }
+    scroll_tracing::finish()
+        .map(|_| ())
+        .map_err(ScrollTraceError::Unwritten)
 }
 
 /// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen.
@@ -169,6 +180,7 @@ impl AppDelegate {
     fn new(mtm: MainThreadMarker, launch: Launch) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(AppDelegateIvars {
             launch: RefCell::new(Some(launch)),
+            graphics_card_unavailable: RefCell::new(None),
             window: OnceCell::new(),
             content_view: OnceCell::new(),
         });
@@ -186,7 +198,23 @@ impl AppDelegate {
         }
         let window = make_window(mtm, &launch.title, launch.size);
         let frame = NSRect::new(NSPoint::ZERO, launch.size);
-        let content_view = HostContentView::new(mtm, frame, launch.app, launch.timing);
+        let content_view = match launch.renderer_preparation.finish().and_then(|renderer| {
+            let starting = Starting {
+                app: launch.app,
+                timing: launch.timing,
+                renderer,
+            };
+            HostContentView::new(mtm, frame, starting)
+        }) {
+            Ok(content_view) => content_view,
+            Err(unavailable) => {
+                self.ivars()
+                    .graphics_card_unavailable
+                    .replace(Some(unavailable.reason));
+                stop_application(mtm);
+                return;
+            }
+        };
         window.setContentView(Some(&content_view));
         window.setDelegate(Some(ProtocolObject::from_ref(self)));
         window.makeKeyAndOrderFront(None);

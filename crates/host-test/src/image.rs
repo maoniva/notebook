@@ -1,5 +1,5 @@
 use drawing::FrameRenderer;
-use drawing_cpu::{Image, ImageSize, Renderer};
+use drawing_vello::{Image, ImageSize, ProcessorRenderer};
 use geometry::Scale;
 use host_contract::Frame;
 
@@ -13,7 +13,7 @@ pub fn draw_image(frame: &Frame) -> Image {
         width: pixels_covering(frame.size.width),
         height: pixels_covering(frame.size.height),
     });
-    let Ok(()) = Renderer::new(0).draw_frame(&frame.display_list, Scale(1.0), &mut image);
+    let Ok(()) = ProcessorRenderer::new(0).draw_frame(&frame.display_list, Scale(1.0), &mut image);
     image
 }
 

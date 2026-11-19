@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use drawing_cpu::Image;
+use drawing_vello::Image;
 use geometry::{Size, whole_pixels_covering};
 use host_contract::{
     App, Appearance, Frame, HostTime, Key, ModifierKey, Modifiers, NamedKey, PointerButton,

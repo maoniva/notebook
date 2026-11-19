@@ -1,11 +1,10 @@
-use drawing_cpu::{Image, ImageSize};
+use drawing_vello::{Image, ImageSize};
 
 #[test]
 fn image_from_pixels_keeps_them_row_by_row() {
-    let pixels = [
-        255, 0, 0, 255, 0, 255, 0, 255, //
-        0, 0, 255, 255, 10, 20, 30, 40,
-    ];
+    let top_row = [255, 0, 0, 255, 0, 255, 0, 255];
+    let bottom_row = [0, 0, 255, 255, 10, 20, 30, 40];
+    let pixels = [top_row, bottom_row].concat();
     let image = Image::from_premultiplied_rgba(
         ImageSize {
             width: 2,

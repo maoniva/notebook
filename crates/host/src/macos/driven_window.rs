@@ -1,7 +1,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use drawing_cpu::Image;
+use drawing_vello::{Image, RendererPreparation};
 use geometry::Size;
 use host_contract::{
     App, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers, PointerButton,
@@ -69,7 +69,8 @@ impl std::error::Error for DrivenWindowError {}
 /// mouse and never becomes the key window, so none of the platform's own input reaches it, and the events the
 /// platform delivers to the program are dropped with a line in the frame log. Input that the macOS host does not
 /// take yet, such as keys and pointer presses, is dropped the same way and answered as ignored. Nothing is posted to
-/// the system and nothing is read back from the screen: each image comes from the frame the host presented.
+/// the system and nothing is read back from the screen: each image is the frame the host presented, read back from
+/// the graphics card.
 pub struct DrivenWindow<A: App> {
     mtm: MainThreadMarker,
     window: Retained<NSWindow>,
@@ -110,7 +111,12 @@ impl<A: App> DrivenWindow<A> {
         window.setIgnoresMouseEvents(true);
         let bounds = NSRect::new(NSPoint::ZERO, size);
         let content_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
-        let (drawing_view, views) = HostViews::new(mtm, bounds);
+        let renderer = RendererPreparation::start()
+            .finish()
+            .map_err(|unavailable| failure(&unavailable.to_string()))?;
+        let (drawing_view, mut views) = HostViews::new(mtm, bounds, renderer)
+            .map_err(|unavailable| failure(&unavailable.to_string()))?;
+        views.drawing.keep_frames_readable();
         content_view.addSubview(&drawing_view);
         content_view.addSubview(&views.scroll_view);
         window.setContentView(Some(&content_view));
@@ -164,12 +170,20 @@ impl<A: App> DrivenWindow<A> {
         self.note_view_size()?;
         let presented = lay_out_pass(
             &mut self.host,
-            &self.views,
+            &mut self.views,
             self.time,
             Some(&mut self.frame_log),
         );
         CATransaction::flush();
-        Ok(presented.map(|image| &*self.last_image.insert(image)))
+        if !presented {
+            return Ok(None);
+        }
+        let image = self
+            .views
+            .drawing
+            .last_frame()
+            .ok_or_else(|| failure("the frame presented could not be read back"))?;
+        Ok(Some(&*self.last_image.insert(image)))
     }
 
     /// Presents a frame whether or not the app asked for one, as when the platform needs the window's content again,
@@ -180,15 +194,16 @@ impl<A: App> DrivenWindow<A> {
     /// Returns an error when the window has no size or the frame cannot be presented.
     pub fn force_frame(&mut self) -> Result<&Image, DrivenWindowError> {
         if self.refresh()?.is_none() {
-            let image = draw_frame(
+            if !draw_frame(
                 &mut self.host,
-                &self.views.drawing_layer,
+                &mut self.views,
                 self.time,
                 Some(&mut self.frame_log),
-            )
-            .ok_or_else(|| failure("the frame could not be presented"))?;
+            ) {
+                return Err(failure("the frame could not be presented"));
+            }
             CATransaction::flush();
-            self.last_image = Some(image);
+            self.last_image = self.views.drawing.last_frame();
         }
         self.last_image
             .as_ref()

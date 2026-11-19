@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::time::Instant;
 
 use drawing::FrameRenderer;
-use drawing_cpu::{Image, Renderer};
+use drawing_vello::{Image, ProcessorRenderer};
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion};
 use objc2::rc::Retained;
@@ -36,8 +36,12 @@ pub struct Running {
     waiting_app: Option<Box<dyn App>>,
     host: Option<ScrollerHost<Box<dyn App>>>,
     timing: Timing,
+    drawing: ProcessorDrawing,
+}
+
+struct ProcessorDrawing {
     drawing_view: Retained<UIView>,
-    renderer: Renderer,
+    renderer: ProcessorRenderer,
 }
 
 const RENDERER_WORKER_THREADS: u16 = 4;
@@ -100,8 +104,10 @@ impl HostScrollView {
             waiting_app: Some(launch.app),
             host: None,
             timing: launch.timing,
-            drawing_view: drawing_view.clone(),
-            renderer: Renderer::new(RENDERER_WORKER_THREADS),
+            drawing: ProcessorDrawing {
+                drawing_view: drawing_view.clone(),
+                renderer: ProcessorRenderer::new(RENDERER_WORKER_THREADS),
+            },
         };
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
@@ -179,23 +185,9 @@ impl HostScrollView {
         }
         host.move_scroller(offset, motion, now);
         if host.wants_frame() {
-            let frame_started = Instant::now();
-            let frame = host.frame(now);
-            let frame_drawn = Instant::now();
-            let mut image = Image::blank(host.frame_size().into());
-            let Ok(()) = running
-                .renderer
-                .draw_frame(&frame.display_list, frame.scale, &mut image);
-            let image_drawn = Instant::now();
-            let presented = present(&running.drawing_view.layer(), &image, view.scale);
-            if let Some(frame_log) = running.timing.frame_log.as_mut() {
-                match presented {
-                    Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
-                    Err(not_presented) => {
-                        frame_log.happening("frame not presented", not_presented.reason());
-                    }
-                }
-            }
+            running
+                .drawing
+                .draw_frame(host, running.timing.frame_log.as_mut(), now);
         }
         if let Some(change) = host.take_scroller_change() {
             self.apply(change, running.timing.frame_log.as_ref());
@@ -273,5 +265,32 @@ fn insets(edges: UIEdgeInsets) -> Insets {
         right: pixels_from_f64(edges.right),
         bottom: pixels_from_f64(edges.bottom),
         left: pixels_from_f64(edges.left),
+    }
+}
+
+impl ProcessorDrawing {
+    fn draw_frame(
+        &mut self,
+        host: &mut ScrollerHost<Box<dyn App>>,
+        frame_log: Option<&mut FrameLog>,
+        now: HostTime,
+    ) {
+        let frame_started = Instant::now();
+        let frame = host.frame(now);
+        let frame_drawn = Instant::now();
+        let mut image = Image::blank(host.frame_size().into());
+        let Ok(()) = self
+            .renderer
+            .draw_frame(&frame.display_list, frame.scale, &mut image);
+        let image_drawn = Instant::now();
+        let presented = present(&self.drawing_view.layer(), &image, f64::from(frame.scale.0));
+        if let Some(frame_log) = frame_log {
+            match presented {
+                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
+                Err(not_presented) => {
+                    frame_log.happening("frame not presented", not_presented.reason());
+                }
+            }
+        }
     }
 }

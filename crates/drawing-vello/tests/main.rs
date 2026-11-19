@@ -1,4 +1,4 @@
-//! Tests of `drawing-cpu` through its public interface.
+//! Tests of `drawing-vello` through its public interface.
 
 mod frame_renderer;
 mod image_from_pixels;

@@ -1,4 +1,6 @@
 #[cfg(any(target_os = "macos", target_os = "ios"))]
+mod layer_drawing;
+#[cfg(target_os = "ios")]
 mod presenting;
 mod scroller_host;
 
@@ -6,6 +8,8 @@ mod scroller_host;
 use std::path::PathBuf;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
+pub use layer_drawing::LayerDrawing;
+#[cfg(target_os = "ios")]
 pub(crate) use presenting::present;
 pub use scroller_host::{ScrollerChange, ScrollerHost, StartingState, ViewSize};
 

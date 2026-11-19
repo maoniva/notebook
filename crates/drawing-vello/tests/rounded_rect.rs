@@ -1,10 +1,10 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use drawing_cpu::Renderer;
+use drawing_vello::ProcessorRenderer;
 use geometry::{Point, Rect, Size};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
 
-fn pixel(image: &drawing_cpu::Image, x: usize, y: usize) -> [u8; 4] {
+fn pixel(image: &drawing_vello::Image, x: usize, y: usize) -> [u8; 4] {
     let start = (y * usize::from(image.width()) + x) * 4;
     image.premultiplied_rgba()[start..start + 4]
         .try_into()
@@ -19,7 +19,7 @@ fn a_rounded_rectangle_leaves_its_corners_clear_and_fills_its_middle() {
         corner_radius: 10.0,
         colour: RED,
     });
-    let image = Renderer::new(0).draw(&display_list, 60, 40);
+    let image = ProcessorRenderer::new(0).draw(&display_list, 60, 40);
     assert_eq!(pixel(&image, 10, 10), [0, 0, 0, 0]);
     assert_eq!(pixel(&image, 49, 29), [0, 0, 0, 0]);
     assert_eq!(pixel(&image, 30, 20), [200, 0, 0, 255]);

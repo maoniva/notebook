@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use drawing_cpu::Renderer;
+use drawing_vello::ProcessorRenderer;
 use geometry::{Point, Rect, Size};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
@@ -36,6 +36,6 @@ fn a_paragraph_draws_as_the_stored_image() {
         },
         &mut display_list,
     );
-    let image = Renderer::new(0).draw(&display_list, 400, 128);
+    let image = ProcessorRenderer::new(0).draw(&display_list, 400, 128);
     assert_matches_stored_image(image, "paragraph");
 }

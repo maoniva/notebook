@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer};
-use drawing_cpu::{Image, ImageSize, Renderer};
+use drawing_vello::{Image, ImageSize, ProcessorRenderer};
 use geometry::{Point, Rect, Scale, Size};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
@@ -26,7 +26,7 @@ fn a_frame_drawn_onto_an_image_fills_it_at_the_scale() {
         width: 40,
         height: 20,
     });
-    Renderer::new(0)
+    ProcessorRenderer::new(0)
         .draw_frame(&square_at(0.0), Scale(2.0), &mut image)
         .unwrap();
     assert_eq!(pixel(&image, 19, 19), [200, 0, 0, 255]);
@@ -39,7 +39,7 @@ fn a_frame_drawn_onto_an_image_replaces_the_last_one() {
         width: 40,
         height: 20,
     });
-    let mut renderer = Renderer::new(0);
+    let mut renderer = ProcessorRenderer::new(0);
     renderer
         .draw_frame(&square_at(0.0), Scale(1.0), &mut image)
         .unwrap();

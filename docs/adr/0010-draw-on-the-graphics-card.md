@@ -1,8 +1,9 @@
 # Draw on the graphics card in the apps, and on the processor in tests
 
-The apps turn display lists into frames on the graphics card with vello, through the adapter `drawing-gpu`, on every
-platform. The tests and the test host turn them into pixels on the processor with vello_cpu, through `drawing-cpu`,
-because a test must run with no graphics card and no driver. Both adapters stand behind one seam,
+The apps turn display lists into frames on the graphics card with vello_gpu, on every platform. The tests and the test
+host turn them into pixels on the processor with vello_cpu, because a test must run with no graphics card and no
+driver. Both are targets of one adapter, `drawing-vello`, which turns a display list into vello's drawing calls once:
+vello_cpu and vello_gpu take the same calls and share `vello_common` and `glifo`, so only the last step differs. Both adapters stand behind one seam,
 `drawing::FrameRenderer`: a host draws a frame the same way whichever it chose, and names its adapter in one place.
 This is the owner's decision of 19 November 2026. It replaces the earlier decision of this record, which drew on the
 processor in the apps too (below, under "Considered options").
@@ -52,9 +53,9 @@ Vulkan, which the Linux host needs next. The measurements and the choice follow.
 
 ## Consequences
 
-- `drawing-gpu`'s libraries (wgpu, naga, vello) are built only for the hosts that ask for them: on Apple targets
+- `drawing-vello`'s graphics card libraries (wgpu, naga, vello_gpu) are built only for the hosts that ask for them: on Apple targets
   after ticket #78. The daily loop of tests never links them.
-- Tests no longer see the apps' own pixels. A script's frame on the test host comes from `drawing-cpu`; on the Mac a
+- Tests no longer see the apps' own pixels. A script's frame on the test host comes from the processor target; on the Mac a
   driven window's frame is read back from the graphics card, and the two renderers' pixels may differ by the amount
   `docs/design/scripts.md` records.
 - The speed budgets in `docs/architecture.md` were set for the processor renderer on Linux; ticket #79 sets them
