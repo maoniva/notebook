@@ -33,3 +33,5 @@ expect composing range 1 to 3
 input method commits "xyz"
 expect note 1 blocks body "Mxyz"
 expect caret at note 1 block 1 offset 4
+refresh
+expect frame

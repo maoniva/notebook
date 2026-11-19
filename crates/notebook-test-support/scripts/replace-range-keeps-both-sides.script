@@ -36,3 +36,5 @@ expect note 1 blocks body "a😀the he", body "llo!", body "cut"
 # Offset 3 lies inside the emoji, which starts at 1.
 input method replaces 1 to 3 with "😁"
 expect note 1 blocks body "a😁😀the he", body "llo!", body "cut"
+refresh
+expect frame

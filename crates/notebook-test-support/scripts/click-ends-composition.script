@@ -28,3 +28,5 @@ press keys for split block
 expect no composing range
 expect note 1 blocks body "Ecd", body "ggs", body "Milkab"
 expect caret at note 1 block 2 offset 0
+refresh
+expect frame
