@@ -6,11 +6,9 @@ use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerShape, ScrollDelta,
     ScrollEvent, ScrollPhase, Scrolling,
 };
-use notebook_app::NotebookApp;
 use notebook_editor::ActionRow;
 use notebook_model::{NoteId, Time};
 use notebook_store::{Save, ViewportAnchorToSave};
-use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::{make_library_file, write_library_file};
 use crate::script::drawn_frames::DrawnFrames;
@@ -22,10 +20,12 @@ use crate::script::steps::{POINTER_SHAPES, SavedAnchor, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
+use launching::launched_app;
 
 mod block_checks;
 mod control_checks;
 mod input_method_checks;
+mod launching;
 mod loading_checks;
 mod pointer_steps;
 mod saving_checks;
@@ -36,8 +36,6 @@ mod window_checks;
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
 const MOST_REPEATS: u32 = 100_000;
-
-const RANDOM_SEED: u64 = 32;
 
 static NEXT_LIBRARY: AtomicU32 = AtomicU32::new(0);
 
@@ -478,26 +476,6 @@ impl ScriptRun {
             )),
         }
     }
-}
-
-fn launched_app(
-    library_path: &Path,
-    launched_at: Time,
-    default_text_size: DefaultTextSize,
-    recorded: &RecordedStorage,
-) -> Result<NotebookApp, String> {
-    let storage = start_storage_thread()
-        .map_err(|error| format!("the storage thread cannot start: {error}"))?;
-    let app = NotebookApp::new(
-        recorded.link(storage)?,
-        library_path.to_path_buf(),
-        launched_at,
-        RANDOM_SEED,
-    );
-    Ok(match default_text_size {
-        DefaultTextSize::Pixels(default_text_size) => app.with_default_text_size(default_text_size),
-        DefaultTextSize::TheApps => app,
-    })
 }
 
 fn joined(values: impl Iterator<Item = impl ToString>) -> String {

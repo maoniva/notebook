@@ -62,8 +62,6 @@ pub enum DefaultTextSize {
     TheApps,
 }
 
-/// The default text size of a script whose scene names none: the size every script was written at before the app's
-/// own default became 13 px, so that their literals hold.
 const UNNAMED_DEFAULT_TEXT_SIZE: u16 = 17;
 
 #[derive(Clone, Copy, Debug)]
