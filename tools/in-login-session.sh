@@ -2,7 +2,7 @@
 # Runs a command on the Mac inside the logged-in owner's session, as a launchd job in the gui domain, and waits for
 # it. Signing with the owner's Apple Development certificate needs the login keychain, which a shell over ssh cannot
 # use (codesign fails with errSecInternalComponent), even inside a livetree task. The command runs from the current
-# folder, with the current PATH; its output is printed and its exit status returned.
+# folder, with the current PATH; its output is printed when it ends and its exit status returned.
 #
 # Usage: tools/in-login-session.sh <command> [argument ...]
 set -eu
@@ -50,11 +50,8 @@ cat > "$scratch/job.plist" <<PLIST
 PLIST
 : > "$scratch/output"
 launchctl bootstrap "$domain" "$scratch/job.plist"
-tail -f "$scratch/output" &
-tail_pid=$!
 until [ -s "$scratch/status" ]; do
     sleep 1
 done
-sleep 1
-kill "$tail_pid" 2>/dev/null || true
+cat "$scratch/output"
 exit "$(cat "$scratch/status")"

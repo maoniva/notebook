@@ -51,8 +51,8 @@ first, since `devicectl` cannot delete a file in a container.
 
 ## By hand
 
-- The iPhone must be unlocked for `devicectl` to launch the app, and paired with the Mac with Developer Mode on. The first time an app signed by this developer is
-  launched, iOS may ask to trust the developer: Settings, General, VPN & Device Management, the developer's name,
-  Trust.
+- The iPhone must be paired with the Mac, with Developer Mode on, and unlocked for `devicectl` to launch the app.
+  The first time an app signed by this developer is launched, iOS may ask to trust the developer: Settings, General,
+  VPN & Device Management, the developer's name, Trust.
 - A development profile lasts a year. When Xcode's team profile has expired, opening any iOS project in Xcode with
   the team signed in makes a new one.
