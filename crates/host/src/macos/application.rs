@@ -9,7 +9,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
     NSApplicationTerminateReply, NSBackingStoreType, NSEvent, NSEventModifierFlags, NSEventType,
-    NSFloatingWindowLevel, NSMenu, NSMenuItem, NSWindow, NSWindowCollectionBehavior,
+    NSFloatingWindowLevel, NSMenu, NSMenuItem, NSScreen, NSWindow, NSWindowCollectionBehavior,
     NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
@@ -19,7 +19,7 @@ use objc2_foundation::{
 use super::host_view::{HostContentView, Starting, Timing};
 use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracing;
-use super::{ScrollTraceError, WindowOptions};
+use super::{ScreenRegion, ScrollTraceError, WINDOW_REGION_VARIABLE, WindowOptions};
 use crate::frame_log::FrameLog;
 
 struct Launch {
@@ -127,7 +127,8 @@ pub fn run(
         .map_err(ScrollTraceError::Unwritten)
 }
 
-/// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen.
+/// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen, or at the
+/// top left corner of the region `NOTEBOOK_WINDOW_REGION` names and fitted into it, when it names one.
 pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained<NSWindow> {
     let style = NSWindowStyleMask::Titled
         | NSWindowStyleMask::Closable
@@ -153,7 +154,26 @@ pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained
     window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
     window.setTitlebarAppearsTransparent(true);
     window.center();
+    if let Some(region) = std::env::var(WINDOW_REGION_VARIABLE)
+        .ok()
+        .and_then(|text| ScreenRegion::parse(&text))
+    {
+        place_in(&window, region, mtm);
+    }
     window
+}
+
+fn place_in(window: &NSWindow, region: ScreenRegion, mtm: MainThreadMarker) {
+    let Some(main_display) = NSScreen::screens(mtm).firstObject() else {
+        return;
+    };
+    let size = window.frame().size;
+    let (x, y, width, height) =
+        region.window_frame(size.width, size.height, main_display.frame().size.height);
+    window.setFrame_display(
+        NSRect::new(NSPoint::new(x, y), NSSize::new(width, height)),
+        true,
+    );
 }
 
 /// Puts `window` over other apps' windows, in whichever Space is active, over an app in full screen too, for a
