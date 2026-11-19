@@ -8,6 +8,7 @@ mod data_folder;
 mod input_method;
 mod macos_host;
 mod recording_app;
+mod scroll_comparison;
 mod scroller_host;
 #[cfg(target_os = "linux")]
 mod typing;
