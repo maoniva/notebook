@@ -51,3 +51,5 @@ expect caret at note 2 block 1 offset 13
 press keys for extend selection word left
 press keys for move up
 expect caret at note 1 block 1 offset 7
+refresh
+expect frame

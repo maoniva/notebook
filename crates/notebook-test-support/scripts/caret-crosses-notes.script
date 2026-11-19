@@ -40,3 +40,5 @@ press keys for move up
 press keys for move up
 expect caret at note 1 block 2 offset 13
 expect viewport offset 274
+refresh
+expect frame

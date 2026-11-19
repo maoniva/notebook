@@ -40,3 +40,5 @@ press keys for move left
 expect caret at note 1 block 1 offset 9
 press keys for move to line start
 expect caret at note 1 block 1 offset 0
+refresh
+expect frame

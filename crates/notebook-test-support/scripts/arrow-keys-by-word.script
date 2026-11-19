@@ -46,3 +46,5 @@ press keys for move word right
 expect caret at note 1 block 2 offset 11
 press keys for move word right
 expect caret at note 1 block 2 offset 11
+refresh
+expect frame
