@@ -1,3 +1,4 @@
 # Every exception to a check, one per line: check | place | reason
 # The check and the place are the first two fields of the failure that `cargo xtask check` prints.
 # An exception with no reason, or one that matches nothing, fails the check.
+database-queries | xtask/tests/database_queries.rs | the tests of the query check hold queries as the fixtures they check
