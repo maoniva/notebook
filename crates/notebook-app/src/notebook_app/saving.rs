@@ -56,7 +56,13 @@ impl NotebookApp {
         self.ask_for_the_save_wake();
     }
 
+    pub(super) fn save_on_leaving(&mut self, time: HostTime) {
+        self.end_composition_for_own_change();
+        self.save(time);
+    }
+
     pub(super) fn save_and_close(&mut self, time: HostTime) {
+        self.end_composition_for_own_change();
         self.save(time);
         self.requests.push(HostRequest::Close);
     }

@@ -17,7 +17,8 @@ use winit::window::{Window, WindowAttributes, WindowId};
 
 use super::event_loop::{appearance, cursor_icon, surface_size};
 use super::presenting::Presenter;
-use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use super::window_host::{InputMethodEvent, KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use super::winit_input_method::tell_input_method;
 use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
 
@@ -277,6 +278,12 @@ impl<A: App> DrivenWindow<A> {
         self.end_turn();
     }
 
+    /// Passes on what an input method sent, as the platform reports it.
+    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) {
+        self.parts.host.pass_input_method_event(event);
+        self.end_turn();
+    }
+
     /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the platform
     /// reports it. The window stays open after a close request, so a script can launch the app again in it.
     pub fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
@@ -335,6 +342,9 @@ impl<A: App> DrivenWindow<A> {
         self.parts.host.end_turn(self.parts.time);
         if let Some(shape) = self.parts.host.take_pointer_shape() {
             self.parts.window.set_cursor(cursor_icon(shape).into());
+        }
+        for request in self.parts.host.take_input_method_requests() {
+            tell_input_method(&*self.parts.window, request, Some(&self.parts.frame_log));
         }
     }
 

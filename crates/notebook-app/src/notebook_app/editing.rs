@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use host_contract::{HostRequest, InputChanges, TextInputRequest};
 use notebook_editing::{Edit, Patch, StepJoining, plan_edit};
-use notebook_editor::{CaretMovement, TypedPiece, deletion, typing_formats};
+use notebook_editor::{CaretMovement, TypedPiece, deletion};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
 
@@ -106,7 +106,7 @@ impl NotebookApp {
         let Some(block) = self.loaded_block(start.block) else {
             return false;
         };
-        let formats = typing_formats(block, start.offset);
+        let formats = self.typing_format(selection, block, start.offset);
         let edit = if start.block == end.block {
             Edit::ReplaceText {
                 block: start.block,
@@ -123,7 +123,9 @@ impl NotebookApp {
                 formats,
             }
         };
-        self.apply_edit(&edit)
+        let applied = self.apply_edit(&edit);
+        self.keep_typing_format_at(selection);
+        applied
     }
 
     fn split_at_caret(&mut self) -> bool {

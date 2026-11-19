@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 mod block_lines;
 mod drawn_frames;
+mod input_method_steps;
 mod launch_time;
 mod library_names;
 mod recorded_storage;
@@ -25,6 +26,7 @@ use crate::script::scene::{SceneLines, is_scene_line};
 use crate::script::steps::{Step, read_step};
 use crate::script::words::split_into_words;
 
+pub use crate::script::input_method_steps::InputMethodInput;
 pub use crate::script::script_host::ScriptHost;
 
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.

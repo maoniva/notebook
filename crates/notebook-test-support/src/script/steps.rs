@@ -9,6 +9,9 @@ use host_contract::{
 use notebook_editor::{ActionRow, action_named};
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
+use crate::script::input_method_steps::{
+    InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
+};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
 use crate::script::words::{Values, Word, match_phrase};
@@ -41,6 +44,7 @@ pub enum Step {
     PressKeysFor(&'static ActionRow),
     Type(String),
     InputMethodCommits(String),
+    InputMethod(InputMethodInput),
     ExpectFrame,
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
@@ -73,6 +77,8 @@ pub enum Step {
         note: usize,
         ids: Vec<String>,
     },
+    ExpectComposingRange(Option<host_contract::InputRange>),
+    ExpectInputText(String),
     ExpectNoteCount(usize),
     Lifecycle(Lifecycle),
     RefuseSaves(bool),
@@ -195,6 +201,19 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("type", |values| Ok(Step::Type(quoted(values)?))),
     ("input method commits", |values| {
         Ok(Step::InputMethodCommits(quoted(values)?))
+    }),
+    ("input method composes", read_composes),
+    ("input method ends composing", |_| {
+        Ok(Step::InputMethod(InputMethodInput::EndsComposing))
+    }),
+    ("input method deletes", read_deletes),
+    ("input method replaces", read_replaces),
+    ("expect composing range", read_expect_composing_range),
+    ("expect no composing range", |_| {
+        Ok(Step::ExpectComposingRange(None))
+    }),
+    ("expect input text", |values| {
+        Ok(Step::ExpectInputText(quoted(values)?))
     }),
     ("expect note", read_expect_note),
     ("expect note count", |values| {
