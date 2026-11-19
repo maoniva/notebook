@@ -38,9 +38,8 @@ use selecting::PointerSelecting;
 /// It is given the storage thread and the path of the library file when it is made, and the time it launched,
 /// since it reads no clock of its own. It reads at launch once the host has started and reported the app area's
 /// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
-/// It waits for the replies to the reads it has sent at three moments: when it draws a frame, when it handles a
-/// scroll, and when the app area changes size. It sends a read only to wait for it when a key needs blocks that are
-/// not loaded: beside the caret, at the start or the end of the notebook, or the whole of the caret's note.
+/// It waits for the replies to its reads when it draws a frame, handles a scroll or the app area changes size, and
+/// right after sending one only when a key needs blocks that are not loaded.
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
