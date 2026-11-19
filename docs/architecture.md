@@ -96,9 +96,10 @@ which crates may see each heavy library, and the folders where `unsafe` may appe
 
 1. A crate depends only on crates in a lower layer.
 2. A kit crate never depends on a `notebook-` crate.
-3. Heavy libraries appear only in the adapters: graphics and windowing libraries in `host` and `drawing-cpu`; Apple
-   bindings in `host`; the SQLite driver in `notebook-store-sqlite`. The heavy libraries and
-   the Notebook code are two trees that meet only in the programs, which keeps builds fast.
+3. Heavy libraries appear only in the crates that wrap them: graphics and windowing libraries in `host` and
+   `drawing-cpu`, and the renderer in `drawing-cpu` alone; Apple bindings in `host`; the SQLite driver in
+   `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
+   libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
 4. Database queries appear only in `notebook-store`.
 5. A check for the platform (`cfg(target_os)` and the like) appears only in `host`. Everything else asks about a
    host ability (ADR 0006).
