@@ -12,8 +12,8 @@
 //! [`UndoSteps`] records each planned edit as an [`UndoStep`], joining a burst of typing into one, and gives the
 //! patch that Undo or Redo applies.
 
-mod adding_notes;
 mod across;
+mod adding_notes;
 mod edit;
 mod note_blocks;
 mod plan;

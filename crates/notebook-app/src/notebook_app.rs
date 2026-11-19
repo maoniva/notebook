@@ -24,6 +24,7 @@ mod caret;
 mod editing;
 mod far_places;
 mod keys;
+mod new_note;
 mod pointer;
 mod saving;
 mod scroller;
@@ -60,6 +61,11 @@ use text_input::InputStretch;
 /// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again. The library
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
 /// blocks are not loaded and moving the viewport just far enough to show the selection they put back.
+///
+/// The new note action adds a note with one empty body block at the end of the notebook, or goes to the newest note
+/// when it is blank, and jumps the viewport so that the note's view starts at the top of the viewport. A library that
+/// holds no notebook gets one named "Notebook" once the read at launch finds none, and a notebook with no note gets
+/// its first note.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
@@ -262,6 +268,7 @@ impl NotebookApp {
 
     fn bring_view_up_to_date(&mut self) {
         self.library.wait_for_replies();
+        self.give_empty_library_its_first_note();
         let Some(state) = self.host_state else {
             return;
         };

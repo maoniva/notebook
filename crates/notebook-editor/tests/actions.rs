@@ -58,6 +58,7 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("delete word forward", &["Control+Delete"]),
             ("undo", &["Control+Z"]),
             ("redo", &["Shift+Control+Z", "Control+Y"]),
+            ("new note", &["Control+N"]),
         ])
     );
 }
@@ -105,6 +106,7 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
             ("delete word forward", &["Alt+Delete"]),
             ("undo", &["Command+Z"]),
             ("redo", &["Shift+Command+Z"]),
+            ("new note", &["Command+N"]),
         ])
     );
 }

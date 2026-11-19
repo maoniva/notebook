@@ -1,7 +1,7 @@
 use notebook_editing::{Edit, LoadedRun, NotePlace, PutNote, Refusal, plan_edit};
-use notebook_model::{Kind, OrderKey};
+use notebook_model::{Block, BlockParts, Kind, NoteBlock, OrderKey};
 
-use crate::support::{BODY, blocks, caret, id, note, whole_run, written};
+use crate::support::{BODY, blocks, caret, id, indent, note, whole_run, written};
 
 fn added(new_note: u8, new_block: u8) -> Edit {
     Edit::AddNote {
@@ -28,15 +28,22 @@ fn adding_a_note_puts_a_note_at_the_end_with_one_empty_body_block_and_the_caret_
             place: NotePlace::AtEnd,
         }]
     );
-    let [put] = planned.patch.put.as_slice() else {
-        panic!("one block is put, but {:?} are", planned.patch.put);
-    };
-    assert_eq!(put.note, note(3));
-    assert_eq!(put.block.id(), id(3));
-    assert_eq!(put.block.kind(), Kind::Body);
-    assert_eq!(put.block.indent().get(), 0);
-    assert_eq!(put.block.text(), "");
-    assert_eq!(put.block.order_key(), &OrderKey::between(None, None));
+    let empty_body = Block::new(BlockParts {
+        id: id(3),
+        order_key: OrderKey::between(None, None),
+        kind: Kind::Body,
+        indent: indent(0),
+        text: String::new(),
+        spans: Vec::new(),
+    })
+    .expect("an empty body block");
+    assert_eq!(
+        planned.patch.put,
+        [NoteBlock {
+            note: note(3),
+            block: empty_body,
+        }]
+    );
     assert_eq!(planned.patch.remove, []);
     assert_eq!(planned.patch.remove_notes, []);
     assert_eq!(planned.patch.selection, caret(3, "", 0));

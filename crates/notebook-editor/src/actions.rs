@@ -27,6 +27,8 @@ pub enum Action {
     Undo,
     /// Makes the latest undo step undone again, with the selection after it.
     Redo,
+    /// Adds a note at the end of the notebook and goes to it, or goes to the newest note when it is blank.
+    NewNote,
 }
 
 /// The start or the end of the notebook.
@@ -202,10 +204,11 @@ const fn command(chord: KeyChord) -> KeyChord {
 }
 
 const A: KeyChord = KeyChord::letter('a');
+const N: KeyChord = KeyChord::letter('n');
 const Y: KeyChord = KeyChord::letter('y');
 const Z: KeyChord = KeyChord::letter('z');
 
-use Action::{Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SplitBlock, Undo};
+use Action::{Delete, Extend, Move, MoveToNotebookEnd, NewNote, Redo, SelectAll, SplitBlock, Undo};
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
@@ -316,6 +319,7 @@ pub const ACTIONS: &[ActionRow] = &[
         &[shift(control(Z)), control(Y)],
         &[shift(command(Z))],
     ),
+    row(NewNote, "new note", &[control(N)], &[command(N)]),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.

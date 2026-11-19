@@ -39,6 +39,7 @@ impl NotebookApp {
             Action::SelectAll => self.select_note(time),
             Action::Undo => self.undo(time),
             Action::Redo => self.redo(time),
+            Action::NewNote => self.new_note(time),
         }
     }
 
@@ -56,7 +57,8 @@ impl NotebookApp {
             | Action::MoveToNotebookEnd(_)
             | Action::SelectAll
             | Action::Undo
-            | Action::Redo => {
+            | Action::Redo
+            | Action::NewNote => {
                 return self.move_selection_by(action, time);
             }
         };
