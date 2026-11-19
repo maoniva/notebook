@@ -75,10 +75,12 @@ impl Recipe {
         Self::ALL.into_iter().find(|recipe| recipe.name == name)
     }
 
-    /// Where the `generate-library` program writes this recipe's library unless told otherwise.
+    /// Where the `generate-library` program writes this recipe's library unless told otherwise: in a folder for the
+    /// library file version, so a library made before the version was raised is never opened in its place.
     #[must_use]
     pub fn default_path(&self) -> PathBuf {
         PathBuf::from("/var/tmp/notebook-rust/generated-libraries")
+            .join(format!("version-{}", notebook_store::LIBRARY_FILE_VERSION))
             .join(format!("{}.sqlite", self.name))
     }
 

@@ -197,6 +197,8 @@ pub struct Save {
     pub note_heights: Vec<NoteHeight>,
     /// The viewport anchor, when it moved.
     pub viewport_anchor: Option<ViewportAnchorToSave>,
+    /// The text size the person chose on this device, in whole pixels, when it changed.
+    pub text_size: Option<u32>,
 }
 
 /// A request to the storage thread.
@@ -204,6 +206,8 @@ pub struct Save {
 pub enum StorageRequest {
     /// Open the library file at the path, making it when it does not exist.
     Open(PathBuf),
+    /// Read the text size the person chose on this device.
+    ReadTextSize,
     /// The read at launch.
     ReadAtLaunch(LaunchRequest),
     /// Read the blocks beside a block.
@@ -221,6 +225,8 @@ pub enum StorageRequest {
 pub enum StorageAnswer {
     /// The library file is open.
     Opened,
+    /// The text size the person chose on this device, in whole pixels. `None` when they never changed it.
+    TextSize(Option<u32>),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read, in notebook order.

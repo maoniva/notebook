@@ -50,6 +50,7 @@ pub enum Step {
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
     ExpectViewportOffset(u64),
+    ExpectTextSize(u16),
     ExpectBlockTops(Vec<u64>),
     ExpectListNumbers(Vec<u32>),
     ExpectFrameLike(String),

@@ -131,13 +131,13 @@ fn a_library_reached_through_a_link_into_an_apps_data_folder_is_refused_and_noth
 }
 
 #[test]
-fn a_library_goes_under_var_tmp_unless_told_otherwise() {
+fn a_library_goes_under_var_tmp_in_a_folder_for_its_library_file_version_unless_told_otherwise() {
     assert_eq!(
         Recipe::SMALL.default_path(),
-        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/small.sqlite")
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-4/small.sqlite")
     );
     assert_eq!(
         Recipe::LARGE.default_path(),
-        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/large.sqlite")
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-4/large.sqlite")
     );
 }

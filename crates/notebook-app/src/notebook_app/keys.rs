@@ -50,6 +50,7 @@ impl NotebookApp {
             | Action::Indent
             | Action::Outdent => self.run_kind_action(action, time),
             Action::NewNote => self.new_note(time),
+            Action::ChangeTextSize(change) => self.change_text_size(change, time),
         }
     }
 

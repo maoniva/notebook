@@ -6,6 +6,7 @@ use crate::error::StoreError;
 use crate::library_file::in_write_transaction;
 use crate::requests::{NoteToPut, NotebookToPut, Save, ViewportAnchorToSave};
 use crate::rows::{block_values, id_value, number_value, time_value};
+use crate::text_size::save_text_size;
 
 /// Writes `save` in one transaction, which rolls back whole when any step fails.
 pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), StoreError> {
@@ -36,6 +37,9 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         save_heights(database, save, environment_row)?;
         if let Some(anchor) = &save.viewport_anchor {
             save_viewport_anchor(database, anchor, environment_row)?;
+        }
+        if let Some(text_size) = save.text_size {
+            save_text_size(database, text_size)?;
         }
         Ok(())
     })

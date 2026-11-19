@@ -31,7 +31,7 @@ mod typing;
 mod viewport_scrolling;
 
 pub use actions::{
-    ACTIONS, Action, ActionRow, CaretMovement, NotebookEnd, action_for_key,
+    ACTIONS, Action, ActionRow, CaretMovement, NotebookEnd, TextSizeChange, action_for_key,
     action_for_text_command, action_named,
 };
 pub use caret_blink::CaretBlink;

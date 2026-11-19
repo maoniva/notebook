@@ -101,6 +101,7 @@ struct SentSave {
     environment: Option<FingerprintedTextLayoutEnvironment>,
     note_heights: Vec<NoteHeight>,
     viewport_anchor: Option<ViewportAnchorToSave>,
+    text_size: Option<u32>,
     sent_at: Time,
 }
 
@@ -114,6 +115,8 @@ pub struct Saving {
     heights_environment: Option<FingerprintedTextLayoutEnvironment>,
     saved_heights: HashMap<NoteId, u32>,
     saved_anchor: Option<ViewportAnchorToSave>,
+    saved_text_size: Option<u32>,
+    unsaved_text_size: Option<(u32, Time)>,
 }
 
 impl Saving {
@@ -159,16 +162,30 @@ impl Saving {
         self.last_edit = Some(time);
     }
 
+    pub const fn take_in_saved_text_size(&mut self, text_size: Option<u32>) {
+        self.saved_text_size = text_size;
+    }
+
+    pub const fn note_text_size(&mut self, text_size: u32, time: Time) {
+        self.unsaved_text_size = Some((text_size, time));
+    }
+
+    pub fn text_size(&self) -> Option<u32> {
+        self.unsaved_text_size
+            .map(|(text_size, _)| text_size)
+            .or_else(|| self.sent.as_ref().and_then(|sent| sent.text_size))
+            .or(self.saved_text_size)
+    }
+
     pub const fn last_edit(&self) -> Option<Time> {
         self.last_edit
     }
 
     pub fn due(&self) -> Option<Time> {
-        if self.unsaved.is_empty() {
-            return None;
-        }
-        let after_edit = self.last_edit.map(|edit| later(edit, SAVE_DELAY));
-        after_edit.max(self.retry_at)
+        let edit = self.last_edit.filter(|_| !self.unsaved.is_empty());
+        let text_size_change = self.unsaved_text_size.map(|(_, time)| time);
+        let last_change = edit.max(text_size_change)?;
+        Some(later(last_change, SAVE_DELAY)).max(self.retry_at)
     }
 
     pub fn holds(&self, block: BlockId) -> bool {
@@ -205,24 +222,16 @@ impl Saving {
     ) -> Option<Save> {
         let changes = std::mem::take(&mut self.unsaved);
         let environment = view.as_ref().map(|view| view.environment);
-        let same_environment = environment == self.heights_environment;
-        let note_heights: Vec<NoteHeight> = view
-            .as_ref()
-            .map(|view| {
-                view.note_heights
-                    .iter()
-                    .filter(|height| {
-                        !same_environment
-                            || self.saved_heights.get(&height.note) != Some(&height.height)
-                    })
-                    .copied()
-                    .collect()
-            })
-            .unwrap_or_default();
+        let note_heights = self.note_heights_to_send(view.as_ref());
         let viewport_anchor = view
             .and_then(|view| view.viewport_anchor)
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
-        if changes.is_empty() && note_heights.is_empty() && viewport_anchor.is_none() {
+        let text_size = self.text_size_to_send();
+        if changes.is_empty()
+            && note_heights.is_empty()
+            && viewport_anchor.is_none()
+            && text_size.is_none()
+        {
             return None;
         }
         let save = Save {
@@ -250,15 +259,38 @@ impl Saving {
             }),
             note_heights: note_heights.clone(),
             viewport_anchor,
+            text_size,
         };
         self.sent = Some(SentSave {
             changes,
             environment,
             note_heights,
             viewport_anchor,
+            text_size,
             sent_at: now,
         });
         Some(save)
+    }
+
+    fn note_heights_to_send(&self, view: Option<&ViewToSave>) -> Vec<NoteHeight> {
+        let Some(view) = view else {
+            return Vec::new();
+        };
+        let same_environment = Some(view.environment) == self.heights_environment;
+        view.note_heights
+            .iter()
+            .filter(|height| {
+                !same_environment || self.saved_heights.get(&height.note) != Some(&height.height)
+            })
+            .copied()
+            .collect()
+    }
+
+    fn text_size_to_send(&mut self) -> Option<u32> {
+        self.unsaved_text_size
+            .take()
+            .map(|(text_size, _)| text_size)
+            .filter(|text_size| self.saved_text_size != Some(*text_size))
     }
 
     pub fn take_in_answer(&mut self, answer: &Result<StorageAnswer, StoreError>) {
@@ -269,6 +301,10 @@ impl Saving {
             let mut unsaved = sent.changes;
             unsaved.put_under(std::mem::take(&mut self.unsaved));
             self.unsaved = unsaved;
+            if let Some(text_size) = sent.text_size {
+                self.unsaved_text_size
+                    .get_or_insert((text_size, sent.sent_at));
+            }
             self.retry_at = Some(later(sent.sent_at, SAVE_RETRY_DELAY));
             return;
         }
@@ -282,6 +318,9 @@ impl Saving {
         }
         if sent.viewport_anchor.is_some() {
             self.saved_anchor = sent.viewport_anchor;
+        }
+        if sent.text_size.is_some() {
+            self.saved_text_size = sent.text_size;
         }
     }
 }

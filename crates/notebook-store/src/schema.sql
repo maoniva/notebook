@@ -58,6 +58,11 @@ CREATE TABLE saved_viewport_anchors (
     CHECK ((height_above_in_note IS NULL) = (environment_row IS NULL))
 ) STRICT;
 
+CREATE TABLE saved_text_size (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    text_size INTEGER NOT NULL CHECK (text_size > 0)
+) STRICT;
+
 CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
     UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
         large_heading_count = large_heading_count + (NEW.kind = 1),
