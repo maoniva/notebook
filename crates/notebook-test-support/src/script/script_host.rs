@@ -53,8 +53,14 @@ pub trait ScriptHost {
     /// Returns what went wrong when the host cannot take the new size.
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String>;
 
-    /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says.
-    fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome;
+    /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says, with
+    /// `modifiers` held down.
+    fn send_mouse(
+        &mut self,
+        phase: PointerPhase,
+        position: Point,
+        modifiers: Modifiers,
+    ) -> EventOutcome;
 
     /// Sends a key going down or up, as the platform reports it.
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome;
@@ -133,7 +139,12 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.set_state(state))
     }
 
-    fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome {
+    fn send_mouse(
+        &mut self,
+        phase: PointerPhase,
+        position: Point,
+        modifiers: Modifiers,
+    ) -> EventOutcome {
         let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
             .then_some(PointerButton::Primary);
         self.send_pointer(PointerEvent {
@@ -142,7 +153,7 @@ impl ScriptHost for TestHost<NotebookApp> {
             phase,
             position,
             button,
-            modifiers: Modifiers::NONE,
+            modifiers,
         })
     }
 

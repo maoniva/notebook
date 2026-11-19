@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
-use notebook_model::{NoteId, NotebookId};
+use notebook_model::{NoteId, NotebookId, Selection};
 use notebook_store::{
     BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock, NotePart,
     NoteRequest, NoteSummary, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
@@ -57,18 +57,6 @@ enum AwaitedAnswer {
     },
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
-    NoteEnd(NoteRequest),
-}
-
-/// The first and the last block of one note, read without loading the blocks between them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NoteEnds {
-    /// The note.
-    pub note: NoteId,
-    /// Its first block.
-    pub first: NoteBlock,
-    /// Its last block.
-    pub last: NoteBlock,
 }
 
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
@@ -81,7 +69,6 @@ pub struct OpenLibrary {
     loaded_blocks: Vec<NoteBlock>,
     reaches_start: bool,
     reaches_end: bool,
-    note_end_reads: (Option<NoteBlock>, Option<NoteBlock>),
     failure: Option<LibraryError>,
 }
 
@@ -97,7 +84,6 @@ impl OpenLibrary {
             loaded_blocks: Vec::new(),
             reaches_start: false,
             reaches_end: false,
-            note_end_reads: (None, None),
             failure: None,
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
@@ -152,37 +138,42 @@ impl OpenLibrary {
         );
     }
 
-    /// Asks for the first and the last block of `note`, without loading them or the blocks between, which
-    /// [`Self::note_ends`] gives once they come.
-    pub fn read_note_ends(&mut self, note: NoteId) {
-        self.note_end_reads = (None, None);
-        for part in [NotePart::First(1), NotePart::Last(1)] {
-            let request = NoteRequest { note, part };
-            self.send(
-                StorageRequest::ReadNote(request),
-                AwaitedAnswer::NoteEnd(request),
-            );
-        }
-    }
-
-    /// The ends of the note last asked for with [`Self::read_note_ends`], once both have come.
-    #[must_use]
-    pub fn note_ends(&self) -> Option<NoteEnds> {
-        let (Some(first), Some(last)) = &self.note_end_reads else {
-            return None;
+    /// Drops up to `count` loaded blocks from one end of the loaded blocks, and says how many it dropped.
+    ///
+    /// It keeps every block between the selection anchor and the selection head of `selection` loaded, unless the
+    /// selection is a caret: it stops before the first block it meets that holds either end. Since the loaded blocks
+    /// are next to each other, the blocks between the two stay loaded too, and so do those between the selection and
+    /// the other end. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
+    /// caret to wherever the viewport goes.
+    pub fn unload(
+        &mut self,
+        direction: Direction,
+        count: usize,
+        selection: Option<Selection>,
+    ) -> usize {
+        let kept = selection.filter(|selection| !selection.is_caret());
+        let holds_an_end = |note_block: &NoteBlock| {
+            kept.is_some_and(|selection| {
+                note_block.block.id() == selection.anchor.block
+                    || note_block.block.id() == selection.head.block
+            })
         };
-        Some(NoteEnds {
-            note: first.note,
-            first: first.clone(),
-            last: last.clone(),
-        })
-    }
-
-    /// Drops `count` loaded blocks from one end of the loaded blocks.
-    pub fn unload(&mut self, direction: Direction, count: usize) {
-        let count = count.min(self.loaded_blocks.len());
+        let droppable = match direction {
+            Direction::Forward => self
+                .loaded_blocks
+                .iter()
+                .rev()
+                .take_while(|note_block| !holds_an_end(note_block))
+                .count(),
+            Direction::Backward => self
+                .loaded_blocks
+                .iter()
+                .take_while(|note_block| !holds_an_end(note_block))
+                .count(),
+        };
+        let count = count.min(droppable);
         if count == 0 {
-            return;
+            return 0;
         }
         match direction {
             Direction::Forward => {
@@ -195,6 +186,7 @@ impl OpenLibrary {
                 self.reaches_start = false;
             }
         }
+        count
     }
 
     /// Waits for the reply to every request sent, and takes each in.
@@ -291,12 +283,6 @@ impl OpenLibrary {
             }
             (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(blocks)) => {
                 self.take_in_loaded_note(request, blocks);
-            }
-            (AwaitedAnswer::NoteEnd(request), StorageAnswer::Blocks(mut blocks)) => {
-                match request.part {
-                    NotePart::Last(_) => self.note_end_reads.1 = blocks.pop(),
-                    _ => self.note_end_reads.0 = blocks.into_iter().next(),
-                }
             }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
         }

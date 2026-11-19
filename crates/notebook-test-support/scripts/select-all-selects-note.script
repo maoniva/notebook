@@ -1,6 +1,6 @@
 # Select All selects the note the caret is in, from the start of its first block to the end of its last, here the
-# 8,200-block note of the large generated library from its middle. Nothing scrolls, and the blocks between its ends
-# are not read.
+# 8,200-block note of the large generated library from its middle. It loads the whole note, and keeps it loaded
+# while it is selected, and nothing on screen moves.
 
 library large
 host linux desktop, macos desktop
@@ -11,13 +11,15 @@ launch again with the viewport anchor saved at note 121 block 4100, 0 pixels bel
 refresh
 expect caret at note 121 block 4100 offset 0
 expect viewport offset 1268177
-expect loaded blocks from note 121 block 4096 to note 121 block 4122
+expect blocks loaded from note 121 block 4096 to note 121 block 4122 and no others
 
 press keys for select all
 expect handled
 refresh
 expect frame
+expect no drift
 expect selection from note 121 block 1 offset 0 to note 121 block 8200 offset 50
-expect viewport offset 1268177
-expect loaded blocks from note 121 block 4096 to note 121 block 4122
+# The note laid out in full has its exact note height, so the viewport offset moves while the screen stays still.
+expect viewport offset 1286938
+expect blocks loaded from note 121 block 1 to note 121 block 8200 and no others
 refresh

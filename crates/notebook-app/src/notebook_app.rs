@@ -9,7 +9,7 @@ use host_contract::{
 use notebook_drawing::{
     BlockLayout, NoteContents, draw_caret, draw_paper, draw_viewport, estimated_note_height,
 };
-use notebook_editor::{CaretBlink, ViewportScrolling};
+use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
@@ -28,8 +28,10 @@ mod far_places;
 mod keys;
 mod pointer;
 mod scroller;
+mod selecting;
 
 use scroller::KnownScroller;
+use selecting::PointerSelecting;
 
 /// Notebook, as an app any host can run.
 ///
@@ -38,15 +40,17 @@ use scroller::KnownScroller;
 /// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
 /// It waits for the replies to the reads it has sent at three moments: when it draws a frame, when it handles a
 /// scroll, and when the app area changes size. It sends a read only to wait for it when a key needs blocks that are
-/// not loaded: beside the caret, at the start or the end of the notebook, or at both ends of the caret's note.
+/// not loaded: beside the caret, at the start or the end of the notebook, or the whole of the caret's note.
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
 /// the mouse moves it, and so do the keys and text commands that name the actions that move the caret or extend the
 /// selection, after which the viewport moves as little as it must to show the selection head. The keys for the
 /// start and the end of the notebook load the blocks there in place of those loaded and jump the viewport to them,
-/// and Select All selects the note the caret is in. It draws the caret unless the host does, blinking while the
-/// window has the keyboard's focus.
+/// and Select All loads the note the caret is in and selects all of it. Dragging selects, a double or triple click
+/// selects a word or a block, Shift with a press extends the selection, and dragging past the viewport scrolls
+/// toward the pointer. It draws the caret unless the host does, blinking while the window has the keyboard's focus,
+/// and the selection unless the host does.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -62,6 +66,8 @@ pub struct NotebookApp {
     drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
     selection: Option<Selection>,
+    pointer_selecting: Option<PointerSelecting>,
+    click_counting: ClickCounting,
     caret_goal: Option<f32>,
     scroller_move_reason: Option<ScrollReason>,
     caret_blink: CaretBlink,
@@ -93,6 +99,8 @@ impl NotebookApp {
             drawn_scrolled_distance: 0,
             scroller: None,
             selection: None,
+            pointer_selecting: None,
+            click_counting: ClickCounting::default(),
             caret_goal: None,
             scroller_move_reason: None,
             caret_blink: CaretBlink::new(None),
@@ -341,17 +349,20 @@ impl NotebookApp {
             .rev()
             .take_while(|block| block.block_top >= keep_to)
             .count();
-        let far_blocks: Vec<BlockId> = placed[..far_above]
-            .iter()
-            .chain(&placed[placed.len() - far_below..])
-            .map(|block| block.block)
-            .collect();
-        if far_blocks.is_empty() {
+        if far_above + far_below == 0 {
             return;
         }
-        self.library.unload(Direction::Backward, far_above);
-        self.library.unload(Direction::Forward, far_below);
-        for block in far_blocks {
+        let blocks: Vec<BlockId> = placed.iter().map(|block| block.block).collect();
+        let dropped_above = self
+            .library
+            .unload(Direction::Backward, far_above, self.selection);
+        let dropped_below = self
+            .library
+            .unload(Direction::Forward, far_below, self.selection);
+        let far_blocks = blocks[..dropped_above]
+            .iter()
+            .chain(&blocks[blocks.len() - dropped_below..]);
+        for &block in far_blocks {
             self.layouts.remove(&block);
         }
         self.bring_view_up_to_date();
@@ -409,7 +420,10 @@ impl App for NotebookApp {
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.follow_momentum(request.time);
+        self.scroll_while_selecting(request.time);
         self.load_around_viewport();
+        let _ = self.follow_pointer_with_selection_head();
+        self.keep_scrolling_while_selecting();
         self.tell_scroller();
         let state = self
             .host_state
@@ -419,7 +433,7 @@ impl App for NotebookApp {
             || (draw_paper(picture), Vec::new()),
             |view| {
                 (
-                    draw_viewport(view, &self.layouts, picture),
+                    draw_viewport(view, &self.layouts, picture, self.drawn_selection()),
                     view.blocks_in_viewport(),
                 )
             },

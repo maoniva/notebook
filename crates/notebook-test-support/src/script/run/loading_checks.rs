@@ -4,12 +4,12 @@ use super::ScriptRun;
 use crate::script::steps::BlockName;
 
 impl ScriptRun {
-    pub(super) fn check_loaded_blocks(
+    pub(super) fn check_only_blocks_loaded(
         &self,
         first: BlockName,
         last: BlockName,
     ) -> Result<(), String> {
-        let expected = format!("the loaded blocks to run from {first} to {last}");
+        let expected = format!("the blocks from {first} to {last} loaded and no others");
         let loaded = self.host.app().loaded_blocks();
         let (Some(loaded_first), Some(loaded_last)) = (loaded.first(), loaded.last()) else {
             return Err(format!("expected {expected}, but no block is loaded"));
@@ -18,7 +18,7 @@ impl ScriptRun {
             return Ok(());
         }
         Err(format!(
-            "expected {expected}, but they run from {} to {}",
+            "expected {expected}, but the loaded blocks run from {} to {}",
             self.named(*loaded_first),
             self.named(*loaded_last)
         ))

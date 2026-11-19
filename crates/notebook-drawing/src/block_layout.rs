@@ -1,4 +1,6 @@
-use drawing::{DisplayItem, DisplayList};
+use std::ops::Range;
+
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole};
 use notebook_model::{Block, Formats, Kind};
 use text_layout::{
@@ -25,6 +27,24 @@ enum Look {
     Checkbox {
         checked: bool,
     },
+}
+
+/// The part of a block's text a selection covers, as its block is drawn.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectedInBlock {
+    /// The selected text, as UTF-8 byte offsets into the block's text.
+    pub text: Range<usize>,
+    /// Whether the selection goes on past the block's end.
+    pub runs_on: bool,
+}
+
+/// Where a block is drawn, and what part of it is selected.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DrawnBlock {
+    /// The block's top left corner.
+    pub left_top: Point,
+    /// The part of its text a selection covers, if any.
+    pub selected: Option<SelectedInBlock>,
 }
 
 /// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
@@ -101,15 +121,34 @@ impl BlockLayout {
         ))
     }
 
-    pub(crate) fn draw(&self, block_left_top: Point, theme: Theme, display_list: &mut DisplayList) {
+    /// The word under `point`, given from the block's top left corner, as a range of UTF-8 byte offsets into the
+    /// block's text. A point in the space above or below the text hits its first or last line.
+    #[must_use]
+    pub fn word_at(&self, point: Point) -> Range<usize> {
+        self.paragraph.word_at(Point::new(
+            point.x - f32::from(self.text_left),
+            point.y - f32::from(self.text_top),
+        ))
+    }
+
+    pub(crate) fn draw(&self, drawn: DrawnBlock, theme: Theme, display_list: &mut DisplayList) {
+        let (block_left_top, selected) = (drawn.left_top, drawn.selected);
         let text_origin = Point::new(
             block_left_top.x + f32::from(self.text_left),
             block_left_top.y + f32::from(self.text_top),
         );
         let marker_right = text_origin.x - f32::from(self.marker_gap);
+        let selection_rects = selected.map_or_else(Vec::new, |selected| {
+            self.paragraph.selection_rects(
+                selected.text,
+                selected.runs_on,
+                f32::from(self.text_width),
+            )
+        });
         match &self.look {
             Look::Text => {}
             Look::SectionBreak { divider_width } => {
+                fill_selection(&selection_rects, text_origin, theme.selection, display_list);
                 display_list.push(DisplayItem::FillRect {
                     rect: self.divider(text_origin, *divider_width),
                     colour: theme.separator,
@@ -132,8 +171,12 @@ impl BlockLayout {
             }
         }
         let checked = matches!(self.look, Look::Checkbox { checked: true });
+        let colours = theme.text_colours(checked);
         self.paragraph
-            .draw(text_origin, theme.text_colours(checked), display_list);
+            .draw_highlights(text_origin, colours, display_list);
+        fill_selection(&selection_rects, text_origin, theme.selection, display_list);
+        self.paragraph
+            .draw_over_highlights(text_origin, colours, display_list);
     }
 
     fn divider(&self, text_origin: Point, divider_width: u16) -> Rect {
@@ -227,6 +270,23 @@ pub fn lay_out_block(
         marker_gap: typography.marker_gap,
         checkbox_size: typography.checkbox_size,
         caret_width: typography.caret_width,
+    }
+}
+
+fn fill_selection(
+    selection_rects: &[Rect],
+    text_origin: Point,
+    colour: Colour,
+    display_list: &mut DisplayList,
+) {
+    for rect in selection_rects {
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(
+                Point::new(text_origin.x + rect.origin.x, text_origin.y + rect.origin.y),
+                rect.size,
+            ),
+            colour,
+        });
     }
 }
 

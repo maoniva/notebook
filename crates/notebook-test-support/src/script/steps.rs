@@ -41,15 +41,13 @@ pub enum Step {
     ExpectScrollerMoves(Vec<ScrollerMove>),
     ExpectNoDrift,
     ExpectCaret(PositionName),
+    ExpectBlocksLoaded(BlockName, BlockName),
+    ExpectOnlyBlocksLoaded(BlockName, BlockName),
     ExpectSelection {
         anchor: PositionName,
         head: PositionName,
     },
     ExpectCaretDrawn(Option<Point>),
-    ExpectLoadedBlocks {
-        first: BlockName,
-        last: BlockName,
-    },
     ExpectPointerShape(PointerShape),
 }
 
@@ -60,6 +58,7 @@ pub enum PointerStep {
     Press,
     Release,
     Click,
+    ShiftClick,
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -150,6 +149,9 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("click at", |values| {
         Ok(Step::Pointer(PointerStep::Click, point(values)?))
     }),
+    ("shift click at", |values| {
+        Ok(Step::Pointer(PointerStep::ShiftClick, point(values)?))
+    }),
     ("window gains focus", |_| Ok(Step::WindowFocus(true))),
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
     ("launch again", read_launch_again),
@@ -180,13 +182,13 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::ExpectCaret(position_name(values)?))
     }),
     ("expect selection from", read_expect_selection),
+    ("expect blocks loaded from", read_expect_blocks_loaded),
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
     }),
     ("expect no caret drawn", |_| {
         Ok(Step::ExpectCaretDrawn(None))
     }),
-    ("expect loaded blocks from", read_expect_loaded_blocks),
     ("expect pointer shape", |values| {
         Ok(Step::ExpectPointerShape(values.one_of(
             "arrow, text, hand, grab or grabbing",
@@ -271,11 +273,17 @@ fn read_expect_selection(values: &mut Values) -> Result<Step, String> {
     Ok(Step::ExpectSelection { anchor, head })
 }
 
-fn read_expect_loaded_blocks(values: &mut Values) -> Result<Step, String> {
+fn read_expect_blocks_loaded(values: &mut Values) -> Result<Step, String> {
     let first = block_name(values)?;
     values.exactly("to")?;
     let last = block_name(values)?;
-    Ok(Step::ExpectLoadedBlocks { first, last })
+    if !values.next_is("and") {
+        return Ok(Step::ExpectBlocksLoaded(first, last));
+    }
+    for word in ["and", "no", "others"] {
+        values.exactly(word)?;
+    }
+    Ok(Step::ExpectOnlyBlocksLoaded(first, last))
 }
 
 fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {

@@ -63,14 +63,17 @@ impl NotebookApp {
         else {
             return EventOutcome::Ignored;
         };
-        self.library.read_note_ends(note);
-        self.library.wait_for_replies();
-        let Some(ends) = self.library.note_ends().filter(|ends| ends.note == note) else {
+        self.library.load_note(note, NotePart::Whole);
+        self.bring_view_up_to_date();
+        self.let_go_of_layouts_not_loaded();
+        let loaded = self.library.loaded_blocks();
+        let in_note = || loaded.iter().filter(|note_block| note_block.note == note);
+        let (Some(first), Some(last)) = (in_note().next(), in_note().last()) else {
             return EventOutcome::Ignored;
         };
         self.selection = Some(Selection {
-            anchor: start_of(&ends.first),
-            head: end_of(&ends.last),
+            anchor: start_of(first),
+            head: end_of(last),
         });
         self.caret_goal = None;
         self.caret_blink.restart(time);

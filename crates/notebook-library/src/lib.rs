@@ -6,4 +6,4 @@
 
 mod open_library;
 
-pub use open_library::{LibraryError, NoteEnds, OpenLibrary, OpenNotebook};
+pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
