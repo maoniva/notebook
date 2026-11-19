@@ -442,7 +442,7 @@ impl TextInputView {
         ProtocolObject::from_retained(tokenizer.clone())
     }
 
-    fn send_command(&self, command: TextCommand) {
+    pub(super) fn send_command(&self, command: TextCommand) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.with_host(|host, now| host.send_text_command(command, now));
         }

@@ -180,6 +180,12 @@ impl HostScrollView {
         }
     }
 
+    /// Shows the start of the scroll view's content, at once, and lays it out.
+    pub fn show_start(&self) {
+        self.setContentOffset_animated(CGPoint::new(0.0, 0.0), false);
+        self.layoutIfNeeded();
+    }
+
     /// The text input view, in the scroll view's content.
     pub fn text_input_view(&self) -> Option<&TextInputView> {
         self.ivars().text_input_view.get().map(|view| &**view)

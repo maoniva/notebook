@@ -1,9 +1,13 @@
-use host_contract::{InputChanges, TextInputRequest};
+use host_contract::{InputChanges, TextCommand, TextInputRequest};
 use objc2::DefinedClass;
+use objc2::MainThreadOnly;
 use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2_core_foundation::CGRect;
 use objc2_ui_kit::{UITextInput, UITextInputDelegate, UITextSelectionDisplayInteraction};
 
 use super::TextInputView;
+use crate::apple::Utf16Range;
+use crate::ios::text_positions::TextPosition;
 
 impl TextInputView {
     /// Tells UIKit what the app asked of text input, in order.
@@ -43,6 +47,36 @@ impl TextInputView {
                 display.setNeedsSelectionUpdate();
             }
         }
+    }
+
+    /// Moves the selection as a script asks, from outside UIKit and the app, and tells UIKit.
+    pub fn select_from_outside(&self, range: Utf16Range) {
+        let delegate = self.input_delegate();
+        let me: Option<&ProtocolObject<dyn UITextInput>> = Some(ProtocolObject::from_ref(self));
+        if let Some(delegate) = &delegate {
+            delegate.selectionWillChange(me);
+        }
+        self.with_document(|document| document.set_selected_range(range));
+        if let Some(delegate) = &delegate {
+            delegate.selectionDidChange(me);
+        }
+        self.redraw_selection();
+    }
+
+    /// Undoes or redoes the app's latest change, as the app's undo command does.
+    pub fn undo_or_redo(&self, undo: bool) {
+        self.send_command(if undo {
+            TextCommand::Undo
+        } else {
+            TextCommand::Redo
+        });
+    }
+
+    /// The caret's rectangle `units` code units into the input text, in the window's coordinates.
+    pub fn caret_rect_on_screen(&self, units: usize) -> CGRect {
+        let position = TextPosition::at(self.mtm(), units);
+        let rect = self.caret_rect(&position);
+        self.convertRect_toView(rect, None)
     }
 
     pub(super) fn show_selection(&self) {
