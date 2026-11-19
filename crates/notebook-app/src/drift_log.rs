@@ -1,21 +1,43 @@
+use std::fmt;
+use std::io::Write;
+
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, TextInputDocument,
     WindowPlace,
 };
-use notebook_app::{DrawnPlaces, NotebookApp};
 
-/// The app, writing beside the host's frame log, for each frame it draws, how far the block that drifted most
-/// moved on screen by other than the scroll since the frame before: `frame drift: pixels=<n>`.
+use crate::{DrawnPlaces, Drift, NotebookApp};
+
+/// A [`NotebookApp`] that writes how far a block drifted in each frame it draws.
+///
+/// For each frame after its first, it writes how far the block that drifted most moved on screen by other than the
+/// scroll since the frame before: a line `frame drift: pixels=<n>`, 0 when none drifted.
+///
+/// A host runs it as it runs the app. It changes nothing the app does, so a program can write the lines beside the
+/// host's frame log to measure drift in the real program.
 pub struct DriftLog {
     app: NotebookApp,
+    destination: Box<dyn Write>,
     last_places: Option<DrawnPlaces>,
 }
 
+impl fmt::Debug for DriftLog {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DriftLog")
+            .field("app", &self.app)
+            .field("last_places", &self.last_places)
+            .finish_non_exhaustive()
+    }
+}
+
 impl DriftLog {
-    pub const fn new(app: NotebookApp) -> Self {
+    /// Runs `app`, writing a line to `destination` for each frame it draws.
+    #[must_use]
+    pub fn new(app: NotebookApp, destination: Box<dyn Write>) -> Self {
         Self {
             app,
+            destination,
             last_places: None,
         }
     }
@@ -33,10 +55,10 @@ impl App for DriftLog {
             let pixels = places
                 .drift_since(before)
                 .iter()
-                .map(notebook_app::Drift::pixels)
+                .map(Drift::pixels)
                 .max()
                 .unwrap_or(0);
-            eprintln!("frame drift: pixels={pixels}");
+            writeln!(self.destination, "frame drift: pixels={pixels}").unwrap_or_default();
         }
         self.last_places = Some(places);
         frame

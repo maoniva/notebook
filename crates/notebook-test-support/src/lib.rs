@@ -14,11 +14,13 @@ mod content;
 mod generated_library;
 mod random;
 mod recipe;
+mod saving_times;
 mod script;
 mod text;
 
 pub use generated_library::{GeneratedLibraryError, make_generated_library};
 pub use recipe::{LongNote, Recipe};
+pub use saving_times::time_saves;
 pub use script::{
     InputMethodInput, OpenScriptHost, ScriptFailure, ScriptHost, assert_script_file_passes,
     run_script, run_script_file, run_script_file_on, run_script_on, save_viewport_anchor,

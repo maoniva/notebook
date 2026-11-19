@@ -7,6 +7,7 @@
 //! Dragging, double and triple clicks and Shift with a press select with the mouse.
 //!
 //! [`DrawnPlaces`] finds drift between two frames: a block that moved on screen by other than the scroll.
+//! [`DriftLog`] runs the app and writes how far a block drifted in each frame, for measuring.
 //!
 //! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
@@ -15,6 +16,7 @@
 mod block_layouts;
 mod caret_placing;
 mod drawn_places;
+mod drift_log;
 mod environment;
 mod library_file;
 mod new_ids;
@@ -24,6 +26,7 @@ mod text_units;
 mod wakes;
 
 pub use drawn_places::{DrawnPlaces, Drift};
+pub use drift_log::DriftLog;
 pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, named_library_file, prepare_library_file,
 };
