@@ -119,7 +119,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A check for duplicated code | `xtask` |
 | Queries built from pieces at run time, or written in a macro. The query check reads whole string literals and `.sql` files. | `xtask`, `database-queries` |
 | Platform checks made at run time other than `std::env::consts`, such as a build script reading `CARGO_CFG_TARGET_OS` | `xtask`, `platform-checks` |
-| A check in the test host that the app never reports a change made through the text input document back with `TextInputRequest::Changed`. The test host checks the document's offsets, frame sizes, service ids and `Close`, and records `Changed` without judging it. | `host-test` |
 | Docs written inside a macro, which the comment check cannot follow to the item the macro makes. Such a file would need an exception, and none has one: the id types are written out. | `xtask`, `comments` |
 | A check that every crate's `Cargo.toml` takes its lints from the workspace and switches none off | `xtask`, `lint-markers` |
 | The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |

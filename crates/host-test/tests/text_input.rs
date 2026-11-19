@@ -1,6 +1,6 @@
 use geometry::Size;
 use host_contract::{
-    Capitalize, Composition, EventOutcome, HostEventKind, HostRequest, InputContentType,
+    Capitalize, Composition, EventOutcome, InputChanges, HostEventKind, HostRequest, InputContentType,
     InputOffset, InputSelection, Key, KeyEvent, KeyState, Modifiers, ReturnKey, TextDirection,
     TextInputRequest, TextUnit,
 };
@@ -58,6 +58,38 @@ fn a_pressed_key_the_app_ignores_is_typed_over_the_selection() {
 }
 
 #[test]
+#[should_panic(expected = "reported a change made through the text input document back with Changed")]
+fn an_app_that_reports_a_change_made_through_the_document_back_fails() {
+    let app = editing_app("café", caret(0)).reporting_document_changes();
+    let mut host = TestHost::new(app, linux_desktop_state(WINDOW));
+
+    host.send_key(typing_key("x"));
+}
+
+#[test]
+fn an_app_may_report_a_change_of_its_own_with_changed() {
+    let changed = HostRequest::TextInput(TextInputRequest::Changed(InputChanges {
+        text: false,
+        selection: true,
+        geometry: false,
+    }));
+    let app = RecordingApp::responding(move |kind| match kind {
+        HostEventKind::Started(_) => {
+            vec![HostRequest::TextInput(TextInputRequest::Start(NOTE_TEXT))]
+        }
+        HostEventKind::WindowFocus(true) => vec![changed.clone()],
+        _ => Vec::new(),
+    })
+    .with_document("café", caret(0));
+    let mut host = TestHost::new(app, linux_desktop_state(WINDOW));
+
+    host.set_window_focus(true);
+    host.commit_text("x");
+
+    assert_eq!(host.app().document().text, "xcafé");
+}
+
+#[test]
 fn a_typing_key_is_dropped_while_text_input_is_stopped() {
     let app = RecordingApp::new().with_document("café", caret(0));
     let mut host = TestHost::new(app, linux_desktop_state(WINDOW));
@@ -90,6 +122,8 @@ fn composing_then_committing_replaces_the_composing_text() {
             text: "a日本b".to_owned(),
             selection: caret(7),
             composition: None,
+            reports_its_changes: false,
+            reported: Vec::new(),
         }
     );
 }

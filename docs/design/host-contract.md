@@ -792,7 +792,8 @@ against the same promises a real host keeps:
   answers them.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a
   unit boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a
-  service request id is never used twice, and `Close` comes only after `CloseRequested`. A broken promise panics,
+  service request id is never used twice, `Close` comes only after `CloseRequested`, and a change made through
+  the document is never reported back with `TextInputRequest::Changed`. A broken promise panics,
   which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
 - **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
   input system changes while text input is stopped.

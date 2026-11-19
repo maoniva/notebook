@@ -2,8 +2,8 @@ use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
     App, AppArea, ComposingClause, Composition, EventOutcome, Frame, FrameRequest, HitKind,
-    HostEvent, HostEventKind, HostRequest, InputOffset, InputRange, InputSelection, RangeRect,
-    TextDirection, TextInputDocument, TextUnit, WritingDirection,
+    HostEvent, HostEventKind, HostRequest, InputChanges, InputOffset, InputRange, InputSelection, RangeRect,
+    TextDirection, TextInputDocument, TextInputRequest, TextUnit, WritingDirection,
 };
 
 type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
@@ -40,7 +40,16 @@ impl RecordingApp {
             text: text.to_owned(),
             selection,
             composition: None,
+            reports_its_changes: false,
+            reported: Vec::new(),
         });
+        self
+    }
+
+    pub fn reporting_document_changes(mut self) -> Self {
+        if let Some(document) = self.document.as_mut() {
+            document.reports_its_changes = true;
+        }
         self
     }
 
@@ -91,14 +100,19 @@ impl App for RecordingApp {
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         requests.append(&mut self.queued);
+        if let Some(document) = self.document.as_mut() {
+            requests.append(&mut document.reported);
+        }
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub struct PlainDocument {
     pub text: String,
     pub selection: InputSelection,
     pub composition: Option<Composition>,
+    pub reports_its_changes: bool,
+    pub reported: Vec<HostRequest>,
 }
 
 impl PlainDocument {
@@ -179,6 +193,14 @@ impl TextInputDocument for PlainDocument {
             anchor: replaced.end,
             head: replaced.end,
         };
+        if self.reports_its_changes {
+            self.reported
+                .push(HostRequest::TextInput(TextInputRequest::Changed(InputChanges {
+                    text: true,
+                    selection: true,
+                    geometry: false,
+                })));
+        }
     }
 
     fn set_composing(&mut self, composition: Composition) {

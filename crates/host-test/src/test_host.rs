@@ -33,6 +33,7 @@ pub struct TestHost<A: App> {
     last_frame: Option<Frame>,
     pressed_keys: HashSet<Key>,
     pub(crate) text_input_content_type: Option<InputContentType>,
+    pub(crate) changing_document: bool,
     end_composing_wanted: bool,
     used_request_ids: HashSet<RequestId>,
     unanswered_request_ids: Vec<RequestId>,
@@ -52,6 +53,7 @@ impl<A: App> TestHost<A> {
             last_frame: None,
             pressed_keys: HashSet::new(),
             text_input_content_type: None,
+            changing_document: false,
             end_composing_wanted: false,
             used_request_ids: HashSet::new(),
             unanswered_request_ids: Vec::new(),
@@ -304,8 +306,11 @@ impl<A: App> TestHost<A> {
                 );
                 self.window = WindowState::Closed;
             }
-            HostRequest::TextInput(TextInputRequest::Changed(_))
-            | HostRequest::PointerShape(_)
+            HostRequest::TextInput(TextInputRequest::Changed(changes)) => assert!(
+                !self.changing_document,
+                "the app reported a change made through the text input document back with Changed({changes:?})"
+            ),
+            HostRequest::PointerShape(_)
             | HostRequest::SetScroller { .. } => {}
         }
     }
