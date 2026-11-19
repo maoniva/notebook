@@ -6,8 +6,7 @@ use host_contract::{
 };
 use notebook_drawing::{ComposingText, ComposingUnderline, lay_out_block};
 use notebook_editing::{Edit, StepJoining, plan_edit};
-use notebook_editor::typing_formats;
-use notebook_model::{Block, BlockId, Selection, TextOffset, TextPosition};
+use notebook_model::{Block, BlockId, Formats, Selection, TextOffset, TextPosition};
 
 use crate::environment::text_layout_environment;
 use crate::notebook_app::NotebookApp;
@@ -24,6 +23,7 @@ pub struct OpenComposition {
     clauses: Vec<ComposingClause>,
     shown_block: Block,
     selection_before: Option<Selection>,
+    formats: Formats,
 }
 
 struct NewComposingText {
@@ -138,16 +138,18 @@ impl NotebookApp {
         let Some(block) = self.loaded_block(start.block).cloned() else {
             return;
         };
+        let selection = Selection {
+            anchor: start,
+            head: end,
+        };
+        let formats =
+            self.typing_format(selection_before.unwrap_or(selection), &block, start.offset);
         let edit = Edit::ReplaceText {
             block: start.block,
             start: start.offset,
             end: end.offset,
             text: text.clone(),
-            formats: typing_formats(&block, start.offset),
-        };
-        let selection = Selection {
-            anchor: start,
-            head: end,
+            formats,
         };
         let Ok(planned) = plan_edit(&edit, self.library.loaded_run(), selection) else {
             return;
@@ -179,6 +181,7 @@ impl NotebookApp {
             clauses,
             shown_block,
             selection_before,
+            formats,
         });
         self.selection = Some(Selection { anchor, head });
         self.caret_goal = None;
@@ -221,10 +224,13 @@ impl NotebookApp {
             start,
             end,
             text: composition.text,
-            formats: typing_formats(&block, start),
+            formats: composition.formats,
         };
         if self.apply_edit_joining(&edit, StepJoining::Alone) {
             self.selection = selection;
+            if let Some(before) = composition.selection_before {
+                self.keep_typing_format_at(before);
+            }
         }
         self.requests.push(HostRequest::Frame);
     }

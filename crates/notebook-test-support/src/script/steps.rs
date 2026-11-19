@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    EventOutcome, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
+    EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
 };
 
 use notebook_editor::{ActionRow, action_named};
@@ -12,7 +12,10 @@ use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
+use crate::script::recorded_storage::SaveAnswer;
+use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
 use crate::script::words::{Values, Word, match_phrase};
+use notebook_model::Time;
 
 /// One line of a script after its scene: input to the app, or an expectation of what it did.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +79,16 @@ pub enum Step {
     ExpectComposingRange(Option<host_contract::InputRange>),
     ExpectInputText(String),
     ExpectNoteCount(usize),
+    Lifecycle(Lifecycle),
+    RefuseSaves(bool),
+    StorageTakesTime(Duration),
+    ExpectSaveAnswers(Vec<SaveAnswer>),
+    ExpectWindowCloses(bool),
+    ExpectNoteModified {
+        note: usize,
+        time: Time,
+    },
+    ExpectViewportAnchor(SavedAnchor),
 }
 
 /// What a mouse's primary button does in a step, at a point of the app area.
@@ -139,7 +152,7 @@ impl fmt::Display for ScrollerMove {
     }
 }
 
-type ReadStep = fn(&mut Values) -> Result<Step, String>;
+pub type ReadStep = fn(&mut Values) -> Result<Step, String>;
 
 const STEPS: &[(&str, ReadStep)] = &[
     ("refresh", |_| Ok(Step::Refresh)),
@@ -287,7 +300,7 @@ const REASONS: &[(&str, ScrollReason)] = &[
 
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
-    let (read, rest) = match_phrase(STEPS, words)?;
+    let (read, rest) = match_phrase(STEPS, words).or_else(|| match_phrase(SAVING_STEPS, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
@@ -306,7 +319,7 @@ fn point(values: &mut Values) -> Result<Point, String> {
     Ok(Point::new(x, y))
 }
 
-fn block_name(values: &mut Values) -> Result<BlockName, String> {
+pub fn block_name(values: &mut Values) -> Result<BlockName, String> {
     values.exactly("note")?;
     let note = values.number("a note's number, from 1")?;
     values.exactly("block")?;
@@ -360,16 +373,7 @@ fn read_launch_again(values: &mut Values) -> Result<Step, String> {
     for word in ["with", "the", "viewport", "anchor", "saved", "at"] {
         values.exactly(word)?;
     }
-    let block = block_name(values)?;
-    values.exactly(",")?;
-    let distance_below_viewport_top = values.number("a distance in pixels")?;
-    for word in ["pixels", "below", "the", "viewport", "top"] {
-        values.exactly(word)?;
-    }
-    Ok(Step::LaunchAgain(Some(SavedAnchor {
-        block,
-        distance_below_viewport_top,
-    })))
+    Ok(Step::LaunchAgain(Some(saved_anchor(values)?)))
 }
 
 fn read_scroll(values: &mut Values) -> Result<Step, String> {

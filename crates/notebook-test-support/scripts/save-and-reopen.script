@@ -1,0 +1,40 @@
+# Text typed, the window closed and the app launched again on the same library file comes back: the blocks, the
+# note's modified time and the viewport anchor are saved. On the first launch no viewport anchor is saved, so the
+# caret is at the end of the newest note; on the second, the saved one is, so the caret is at the start of the first
+# block whose top is in the viewport (spec question 13).
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 2 offset 5
+expect note 2 modified at 2026-01-01 01:00:00.000
+
+wait 1500 ms
+type " and butter"
+expect note 2 blocks body "Milk", body "Bread and butter"
+expect note 2 modified at 2026-11-19 09:00:01.500
+refresh
+expect frame
+expect viewport anchor at note 2 block 1, 225 pixels below the viewport top
+
+close window
+expect saves saved
+expect window closes
+
+launch again
+refresh
+expect frame
+expect note 2 blocks body "Milk", body "Bread and butter"
+expect note 2 modified at 2026-11-19 09:00:01.500
+expect note 1 blocks body "The oldest note."
+expect note 1 modified at 2026-01-01 00:00:00.000
+expect viewport anchor at note 2 block 1, 225 pixels below the viewport top
+expect caret at note 2 block 1 offset 0
+expect window stays open

@@ -1,0 +1,41 @@
+# A save storage refuses keeps the blocks unsaved, and is tried again 5 s later until storage takes it. A close
+# request while storage refuses saves tries once more and closes all the same, losing what was unsaved.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+storage refuses saves
+type " and bread"
+wait 800 ms
+expect saves refused
+wait 4999 ms
+expect saves none
+wait 1 ms
+expect saves refused
+
+# An edit while a save waits to be tried again does not try it sooner.
+type " and jam"
+wait 4999 ms
+expect saves none
+storage accepts saves
+wait 1 ms
+expect saves saved
+wait 10000 ms
+expect saves none
+
+launch again
+refresh
+expect note 1 blocks body "Milk and bread and jam"
+
+storage refuses saves
+type "!"
+close window
+expect saves refused
+expect window closes
+launch again
+refresh
+expect note 1 blocks body "Milk and bread and jam"

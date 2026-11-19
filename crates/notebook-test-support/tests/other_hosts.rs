@@ -6,8 +6,8 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, Modifiers, PointerPhase, ScrollEvent,
-    ScrollerMotion,
+    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerPhase,
+    ScrollEvent, ScrollerMotion,
 };
 use host_test::TestHost;
 use notebook_app::NotebookApp;
@@ -85,6 +85,10 @@ impl ScriptHost for WatchedHost {
 
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
         self.host.set_window_focus(focused)
+    }
+
+    fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
+        self.host.send_lifecycle(lifecycle);
     }
 
     fn commit_text(&mut self, text: &str) -> EventOutcome {

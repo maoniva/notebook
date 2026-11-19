@@ -1,0 +1,42 @@
+# A format action clears its format over the selection when every character there already has it, keeping the rest
+# of the span and every other format, and sets it over the whole selection when only some characters have it.
+
+note
+  body "Milk and bread" bold 0 to 14
+  body "Oat milk" italic 0 to 4 bold italic 4 to 8
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 8
+
+# Bold everywhere in the selection: bold is cleared, and italic stays.
+press keys for extend selection word left
+press keys for bold
+expect note 1 blocks body "Milk and bread" bold 0 to 14, body "Oat milk" italic 0 to 8
+
+# Clearing inside a span keeps the span on either side.
+press keys for move up
+press keys for move to line start
+press keys for move word right
+press keys for move word right
+press keys for extend selection word left
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 5
+press keys for bold
+expect note 1 blocks body "Milk and bread" bold 0 to 5 bold 8 to 14, body "Oat milk" italic 0 to 8
+
+# Over a selection of which only some is bold, bold is set over all of it; the same action again clears it.
+press keys for extend selection word left
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 0
+press keys for bold
+expect note 1 blocks body "Milk and bread" bold 0 to 14, body "Oat milk" italic 0 to 8
+press keys for bold
+expect note 1 blocks body "Milk and bread" bold 8 to 14, body "Oat milk" italic 0 to 8
+
+# Strikethrough set and cleared again gives back the spans before.
+press keys for strikethrough
+press keys for strikethrough
+expect note 1 blocks body "Milk and bread" bold 8 to 14, body "Oat milk" italic 0 to 8
+refresh
+expect frame

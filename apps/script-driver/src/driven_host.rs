@@ -7,7 +7,7 @@ use drawing_cpu::Image;
 use geometry::{Point, Scale, Size};
 use host::desktop::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
 use host_contract::{
-    EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Modifiers,
+    EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
     PointerButton, PointerPhase, ScrollDelta, ScrollEvent, ScrollerMotion,
 };
 use notebook_app::NotebookApp;
@@ -300,6 +300,11 @@ impl ScriptHost for DrivenHost {
         let outcome = self.window.set_focus(focused);
         self.write_report(&format!("  input: WindowHost::set_focus({focused})"));
         outcome
+    }
+
+    fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
+        self.window.send_lifecycle(lifecycle);
+        self.write_report(&format!("  input: {lifecycle:?}"));
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {

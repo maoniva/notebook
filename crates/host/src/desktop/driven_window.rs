@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 use drawing_cpu::Image;
 use geometry::{Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
-    App, EventOutcome, HostRequest, HostState, HostTime, Key, Modifiers, PointerButton, ScrollPhase,
+    App, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers, PointerButton,
+    ScrollPhase,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -280,6 +281,17 @@ impl<A: App> DrivenWindow<A> {
     /// Passes on what an input method sent, as the platform reports it.
     pub fn pass_input_method_event(&mut self, event: InputMethodEvent) {
         self.parts.host.pass_input_method_event(event);
+        self.end_turn();
+    }
+
+    /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the platform
+    /// reports it. The window stays open after a close request, so a script can launch the app again in it.
+    pub fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
+        match lifecycle {
+            Lifecycle::Background => self.parts.host.set_occluded(true, self.parts.time),
+            Lifecycle::Foreground => self.parts.host.set_occluded(false, self.parts.time),
+            Lifecycle::CloseRequested => self.parts.host.request_close(self.parts.time),
+        }
         self.end_turn();
     }
 

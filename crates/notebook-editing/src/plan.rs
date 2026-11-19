@@ -5,6 +5,7 @@ use notebook_model::{
 
 use crate::across::{Across, plan_replace_across};
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
+use crate::formatting::{Formatting, plan_set_format};
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
 
@@ -49,6 +50,21 @@ pub fn plan_edit(
                 end: *end,
                 text,
                 formats: *formats,
+            },
+            selection,
+        ),
+        Edit::SetFormat {
+            start,
+            end,
+            format,
+            on,
+        } => plan_set_format(
+            run,
+            &Formatting {
+                start: *start,
+                end: *end,
+                format: *format,
+                on: *on,
             },
             selection,
         ),

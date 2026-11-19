@@ -1,0 +1,30 @@
+# Unsaved blocks are saved 800 ms after the last edit, through a wake the app asks the host for. An edit before then
+# puts the save off until 800 ms after it, and once everything is saved no save is made.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type "x"
+wait 799 ms
+expect saves none
+wait 1 ms
+expect saves saved
+
+type "y"
+wait 500 ms
+type "z"
+wait 799 ms
+expect saves none
+wait 1 ms
+expect saves saved
+wait 10000 ms
+expect saves none
+
+launch again
+refresh
+expect note 1 blocks body "Milkxyz"
+expect note 1 modified at 2026-11-19 09:00:01.300

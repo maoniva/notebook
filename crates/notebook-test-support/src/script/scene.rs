@@ -147,6 +147,7 @@ impl SceneLines {
             kind: block_line.kind,
             indent: block_line.indent,
             text: block_line.text,
+            spans: block_line.spans,
         });
         Ok(())
     }

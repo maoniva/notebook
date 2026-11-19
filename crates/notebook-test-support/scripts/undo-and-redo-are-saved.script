@@ -1,0 +1,43 @@
+# Undo and Redo mark what they change unsaved, modified at the time of the undo or the redo, and it is saved like
+# any edit: a short delay after it, or when the window closes.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 1 offset 4
+wait 1000 ms
+type " and bread"
+wait 800 ms
+expect saves saved
+
+wait 1000 ms
+press keys for undo
+expect handled
+expect note 2 blocks body "Milk"
+expect note 2 modified at 2026-11-19 09:00:02.800
+expect saves none
+wait 800 ms
+expect saves saved
+
+wait 1000 ms
+press keys for redo
+expect handled
+expect note 2 blocks body "Milk and bread"
+expect note 2 modified at 2026-11-19 09:00:04.600
+expect saves none
+close window
+expect saves saved
+expect window closes
+
+launch again
+refresh
+expect frame
+expect note 2 blocks body "Milk and bread"
+expect note 2 modified at 2026-11-19 09:00:04.600
+expect note 1 modified at 2026-01-01 00:00:00.000

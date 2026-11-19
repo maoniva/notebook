@@ -54,5 +54,11 @@ expect no composing range
 expect input text "Eggs\nMilk crèmepq"
 expect note 1 blocks body "Eggs", body "Milk crèmepq"
 expect caret at note 1 block 2 offset 13
+
+# A format chosen at the caret holds over the composing text as over typing.
+press keys for bold
+input method composes "ab"
+input method commits "ab"
+expect note 1 blocks body "Eggs", body "Milk crèmepqab" bold 13 to 15
 refresh
 expect frame

@@ -1,0 +1,109 @@
+# An unsaved block is never let go of while scrolling takes the viewport far from it, so an edit storage refused
+# is still there to be saved, and shown, when the viewport comes back. Once storage takes the save, the block is let
+# go of like any other.
+
+note
+  body "Note 1."
+note
+  body "Note 2."
+note
+  body "Note 3."
+note
+  body "Note 4."
+note
+  body "Note 5."
+note
+  body "Note 6."
+note
+  body "Note 7."
+note
+  body "Note 8."
+note
+  body "Note 9."
+note
+  body "Note 10."
+note
+  body "Note 11."
+note
+  body "Note 12."
+note
+  body "Note 13."
+note
+  body "Note 14."
+note
+  body "Note 15."
+note
+  body "Note 16."
+note
+  body "Note 17."
+note
+  body "Note 18."
+note
+  body "Note 19."
+note
+  body "Note 20."
+note
+  body "Note 21."
+note
+  body "Note 22."
+note
+  body "Note 23."
+note
+  body "Note 24."
+note
+  body "Note 25."
+note
+  body "Note 26."
+note
+  body "Note 27."
+note
+  body "Note 28."
+note
+  body "Note 29."
+note
+  body "Note 30."
+note
+  body "Note 31."
+note
+  body "Note 32."
+note
+  body "Note 33."
+note
+  body "Note 34."
+note
+  body "Note 35."
+note
+  body "Note 36."
+note
+  body "Note 37."
+note
+  body "Note 38."
+note
+  body "Note 39."
+note
+  body "Note 40."
+host linux desktop
+app area 800 by 200
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 40 block 1 offset 8
+storage refuses saves
+type " Edited."
+wait 800 ms
+expect saves refused
+
+repeat until no frame, scroll 10 lines up, refresh
+expect blocks loaded from note 1 block 1 to note 40 block 1
+
+storage accepts saves
+wait 5000 ms
+expect saves saved
+scroll 1 lines down
+refresh
+scroll 1 lines up
+refresh
+expect blocks loaded from note 1 block 1 to note 4 block 1 and no others
+
+repeat until no frame, scroll 10 lines down, refresh
+expect note 40 blocks body "Note 40. Edited."

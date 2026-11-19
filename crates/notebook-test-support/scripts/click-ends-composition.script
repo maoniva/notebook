@@ -1,6 +1,6 @@
 # A click while an input method composes ends the composition first, keeping its text in the block, and asks the
 # host to have its platform let go of it; the caret then goes where the click put it. A key the app acts on does
-# the same before its action.
+# the same before its action, and so does the app leaving the screen, so that the save it makes holds the text.
 
 note
   body "Eggs"
@@ -28,5 +28,12 @@ press keys for split block
 expect no composing range
 expect note 1 blocks body "Ecd", body "ggs", body "Milkab"
 expect caret at note 1 block 2 offset 0
+
+input method composes "ef"
+app goes to background
+expect no composing range
+expect note 1 blocks body "Ecd", body "efggs", body "Milkab"
+expect saves saved
+app comes to foreground
 refresh
 expect frame

@@ -1,9 +1,12 @@
-use notebook_model::{Block, BlockId, BlockParts, Id, Indent, Kind, NoteId, NotebookId, Time};
+use notebook_model::{
+    Block, BlockId, BlockParts, Id, Indent, Kind, NoteId, NotebookId, Span, TextOffset, Time,
+};
 use notebook_store::{NoteBlock, NoteToPut, NotebookToPut, Save};
 
 use crate::content::evenly_spread_order_key;
 use crate::random::SeededNumbers;
 use crate::script::Failure;
+use crate::script::block_lines::SpanLine;
 
 const FIRST_NOTE_CREATED: Time = Time::from_unix_millis(1_767_225_600_000);
 const HOUR_MILLIS: i64 = 3_600_000;
@@ -23,6 +26,7 @@ pub struct WrittenBlock {
     pub kind: Kind,
     pub indent: Indent,
     pub text: String,
+    pub spans: Vec<SpanLine>,
 }
 
 /// The library that `notes` describe, as one save: one notebook whose notes are created an hour apart, with fixed
@@ -52,6 +56,25 @@ pub fn written_library(notes: &[WrittenNote]) -> Result<Save, Failure> {
         let block_count =
             u32::try_from(note.blocks.len()).expect("a note of fewer than 2^32 blocks");
         for (block_index, written) in (0..).zip(&note.blocks) {
+            let refused = |message: String| Failure {
+                line: written.line,
+                message,
+            };
+            let offset = |byte| {
+                TextOffset::new(&written.text, byte)
+                    .map_err(|refusal| refused(format!("a span is off the text: {refusal}")))
+            };
+            let spans = written
+                .spans
+                .iter()
+                .map(|span| {
+                    Ok(Span {
+                        start: offset(span.start)?,
+                        end: offset(span.end)?,
+                        formats: span.formats,
+                    })
+                })
+                .collect::<Result<Vec<_>, Failure>>()?;
             let block = Block::new(BlockParts {
                 id: BlockId::new(Id::new(
                     Time::from_unix_millis(created.unix_millis() + i64::from(block_index)),
@@ -61,12 +84,9 @@ pub fn written_library(notes: &[WrittenNote]) -> Result<Save, Failure> {
                 kind: written.kind,
                 indent: written.indent,
                 text: written.text.clone(),
-                spans: Vec::new(),
+                spans,
             })
-            .map_err(|refusal| Failure {
-                line: written.line,
-                message: format!("the block is refused: {refusal:?}"),
-            })?;
+            .map_err(|refusal| refused(format!("the block is refused: {refusal:?}")))?;
             save.blocks.push(NoteBlock { note: id, block });
         }
     }

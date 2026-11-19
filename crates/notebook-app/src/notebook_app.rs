@@ -12,7 +12,7 @@ use notebook_drawing::{
 };
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Selection, Time};
+use notebook_model::{BlockId, Selection, Time};
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
 use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
@@ -26,14 +26,17 @@ use crate::wakes::Wakes;
 mod caret;
 mod editing;
 mod far_places;
+mod formatting;
 mod keys;
 mod pointer;
+mod saving;
 mod scroller;
 mod selecting;
 mod text_input;
 mod undoing;
 mod view;
 
+use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::{InputStretch, OpenComposition};
@@ -61,7 +64,15 @@ use text_input::{InputStretch, OpenComposition};
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
 /// edit is planned into a patch, applied to the open library, and the changed blocks are laid out again. The library
 /// records it as an undo step, and Undo and Redo apply a step's patches the same way, reading its note first when its
-/// blocks are not loaded and moving the viewport just far enough to show the selection they put back.
+/// blocks are not loaded and moving the viewport just far enough to show the selection they put back. A format action
+/// sets or clears its format over the selection as one undo step, and at a caret changes the typing format, which
+/// lasts while typing moves the caret and ends when anything else moves it.
+///
+/// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
+/// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
+/// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
+/// waits for its answer; one storage refuses is tried again 5 s later.
+///
 /// An input method's composing text is drawn in its block, underlined, but goes into the block only when the
 /// composition ends, as one edit and one undo step; a press or a key the app acts on ends the composition first.
 #[derive(Debug)]
@@ -84,6 +95,7 @@ pub struct NotebookApp {
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
     caret_goal: Option<f32>,
+    held_typing_format: Option<HeldTypingFormat>,
     scroller_move_reason: Option<ScrollReason>,
     drawn_bounce: i32,
     caret_blink: CaretBlink,
@@ -130,6 +142,7 @@ impl NotebookApp {
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
             caret_goal: None,
+            held_typing_format: None,
             scroller_move_reason: None,
             drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),
@@ -164,16 +177,6 @@ impl NotebookApp {
     #[must_use]
     pub fn loaded_run(&self) -> notebook_editing::LoadedRun<'_> {
         self.library.loaded_run()
-    }
-
-    /// The notebook's notes, in notebook order, as edits leave them.
-    ///
-    /// A host sees no note, so this is how a script sees which notes an edit removed.
-    #[must_use]
-    pub fn notes(&self) -> Vec<NoteId> {
-        self.library.notebook().map_or_else(Vec::new, |notebook| {
-            notebook.notes.iter().map(|summary| summary.id).collect()
-        })
     }
 
     /// The viewport offset, or `None` until the notebook view is open.
@@ -403,8 +406,13 @@ impl App for NotebookApp {
             HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 self.requests.push(HostRequest::Frame);
             }
+            HostEventKind::Lifecycle(Lifecycle::Background) => {
+                self.end_composition_for_own_change();
+                self.save(event.time);
+            }
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
-                self.requests.push(HostRequest::Close);
+                self.end_composition_for_own_change();
+                self.save_and_close(event.time);
             }
             _ => return EventOutcome::Ignored,
         }

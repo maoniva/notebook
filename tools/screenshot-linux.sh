@@ -2,10 +2,13 @@
 # Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves six
 # screenshots: the first screen, the screen after ten clicks of the wheel, the screen after a click on the text,
 # which puts the caret where it was clicked, the screen after the arrow keys move the caret, the screen after typing
-# text with a Return in it, and the screen after a drag across the text, which selects it. With no window manager
+# text with a Return in it, the screen after a drag across the text, which selects it, and the screen after the
+# window is closed and the program opened again on the same library, which shows the typed text where the notebook
+# was left. With no window manager
 # the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
 # also counts the frames presented at launch, while nothing happens, after the wheel, after the click, after the
-# keys, while typing and after the drag. Run it through `livetree task screenshot`.
+# keys, while typing and after the drag, and fails if the program does not end by itself once asked to close.
+# Run it through `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
 set -eu
@@ -117,9 +120,32 @@ sleep 0.2
 frames_after_drag=$(($(frames) - frames_before_drag))
 screenshot after-drag.png
 
+window_id=$(DISPLAY="$display" xdotool search --name "^Notebook Rust$" | head -n 1)
+DISPLAY="$display" tools/close-x11-window.py "$window_id"
+waited=0
+while kill -0 "$app_pid" 2>/dev/null; do
+    sleep 0.1
+    waited=$((waited + 1))
+    [ "$waited" -lt 50 ] || { echo "The program did not end within 5 s of being asked to close" >&2; exit 1; }
+done
+wait "$app_pid" 2>/dev/null || true
+app_pid=""
+
+env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 \
+    target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/frames-reopened.log" &
+app_pid=$!
+waited=0
+until grep -q "presented" "$output_folder/frames-reopened.log"; do
+    sleep 0.1
+    waited=$((waited + 1))
+    [ "$waited" -lt 100 ] || { echo "the reopened program presented no frame" >&2; exit 1; }
+done
+sleep 1
+screenshot after-reopening.png
 kill "$app_pid"
 wait "$app_pid" 2>/dev/null || true
 app_pid=""
+saved_text_found=$(cat "$output_folder"/library.sqlite* | grep -a -c "$typed_after_return" || true)
 
 echo "Frames presented at launch: $frames_at_launch"
 echo "Frames presented in 2 s with nothing happening: $frames_while_idle"
@@ -131,7 +157,8 @@ echo "Frames presented in 0.8 s around a drag from $drag_start to $drag_end, wit
 $frames_after_drag"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
 echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png $output_folder/after-click.png" \
-    "$output_folder/after-keys.png $output_folder/after-typing.png $output_folder/after-drag.png"
+    "$output_folder/after-keys.png $output_folder/after-typing.png $output_folder/after-drag.png" \
+    "$output_folder/after-reopening.png"
 echo "Frame log: $output_folder/frames.log"
 if [ "$frames_while_idle" -ne 0 ]; then
     echo "The program presented frames while nothing happened" >&2
@@ -155,5 +182,13 @@ if [ "$frames_after_typing" -eq 0 ] || cmp -s "$output_folder/after-keys.png" "$
 fi
 if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-typing.png" "$output_folder/after-drag.png"; then
     echo "The drag did not select" >&2
+    exit 1
+fi
+if [ "$saved_text_found" -eq 0 ]; then
+    echo "The typed text was not saved in the library file" >&2
+    exit 1
+fi
+if cmp -s "$output_folder/first-screen.png" "$output_folder/after-reopening.png"; then
+    echo "The program opened again at the end of the notebook, not where it was left" >&2
     exit 1
 fi

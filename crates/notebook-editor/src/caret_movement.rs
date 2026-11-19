@@ -50,7 +50,8 @@ pub fn move_selection(
         | Action::SplitBlock
         | Action::Delete(_)
         | Action::Undo
-        | Action::Redo => {
+        | Action::Redo
+        | Action::ToggleFormat(_) => {
             return None;
         }
     };
