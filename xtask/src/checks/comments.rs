@@ -13,6 +13,7 @@ pub const CHECK: Check = Check {
     name: "comments",
     rule: 10,
     summary: "comments are only /// docs on public items and // SAFETY: notes",
+    limits: None,
     run,
 };
 

@@ -1,5 +1,5 @@
-# Where every crate of the workspace sits. `cargo xtask check` enforces it (rules 1 to 3 and 6 of docs/architecture.md),
-# and the layer picture in docs/architecture.md must match it.
+# Where every crate of the workspace sits. `cargo xtask check` enforces it (rules 1 to 3 and 6 of
+# docs/architecture.md), and the layer picture in docs/architecture.md must match it.
 #
 # - A crate in a numbered layer depends only on crates in a lower layer, in its tests too.
 # - An adapter is used only by the top layer and by tests. It depends on adapters and on crates below the top layer.

@@ -8,6 +8,7 @@ pub const CHECK: Check = Check {
     name: "unsafe",
     rule: 6,
     summary: "unsafe appears only in the folders that layers.toml lists under unsafe-folders",
+    limits: None,
     run,
 };
 

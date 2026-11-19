@@ -6,6 +6,7 @@ pub const CHECK: Check = Check {
     name: "database-queries",
     rule: 4,
     summary: "database queries appear only in notebook-store",
+    limits: Some("queries built from pieces at run time or written in a macro (docs/not-yet.md)"),
     run,
 };
 

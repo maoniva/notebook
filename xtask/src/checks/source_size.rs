@@ -5,6 +5,7 @@ pub const CHECK: Check = Check {
     name: "source-size",
     rule: 8,
     summary: "a source file stays within 500 lines, a test file within 800 and a crate within 20,000",
+    limits: None,
     run,
 };
 

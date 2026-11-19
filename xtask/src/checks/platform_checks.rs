@@ -8,6 +8,7 @@ pub const CHECK: Check = Check {
     name: "platform-checks",
     rule: 5,
     summary: "a check for the platform appears only in host",
+    limits: Some("platform checks made at run time other than std::env::consts (docs/not-yet.md)"),
     run,
 };
 

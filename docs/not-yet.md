@@ -39,6 +39,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Saving the selection, so the caret comes back where it was on reopening. Only the viewport anchor is saved. | `notebook-store`, `notebook-library` |
 | Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |
 | Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
+| Saving note heights for a text layout environment the library file does not hold. Only the launch read adds an environment; a save's heights for any other are dropped, since heights are rebuildable. | `notebook-store` |
 
 ## Content
 
@@ -48,6 +49,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Marks on text beyond the five formats, such as a link or a date | `notebook-model` |
 | A title or a preview for a note. Defined when the list of notes is planned. | `notebook-model` |
 | Formatting kept when pasting from other apps | `notebook-editing` |
+| Which characters a block's text may hold beyond refusing NUL, such as whether it may contain a line break. `Block::new` refuses only NUL. | `notebook-model` |
+| Text positions, selections and fragments. Phase 1 builds them with the editor. | `notebook-model` |
 
 ## Checks
 
@@ -56,8 +59,12 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A check for duplicated code | `xtask` |
 | Queries built from pieces at run time, or written in a macro. The query check reads whole string literals and `.sql` files. | `xtask`, `database-queries` |
 | Platform checks made at run time other than `std::env::consts`, such as a build script reading `CARGO_CFG_TARGET_OS` | `xtask`, `platform-checks` |
+| Docs written inside a macro, which the comment check cannot follow to the item the macro makes. Such a file has an exception. | `xtask`, `comments` |
 | A check that every crate's `Cargo.toml` takes its lints from the workspace and switches none off | `xtask`, `lint-markers` |
 | The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
+| The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |
+| `notebook-store-sqlite` in the platforms check for macOS and iOS. It builds SQLite in, whose C cannot be compiled for Apple on Linux, so `exceptions.txt` excuses it and only the Mac compiles it for Apple. The built-in SQLite stays on purpose, so that every platform runs the SQLite the storage tests ran on: Apple's own SQLite is not the way to close this. | a way to compile C for Apple on Linux, then delete its two lines in `exceptions.txt` |
+| Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. They hold an empty `main`. | `xtask/src/checks/platforms.rs` |
 
 ## Later phases
 

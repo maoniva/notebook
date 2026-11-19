@@ -1,0 +1,83 @@
+CREATE TABLE notebooks (
+    notebook_row INTEGER PRIMARY KEY,
+    id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
+    name TEXT NOT NULL,
+    created INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE notes (
+    note_row INTEGER PRIMARY KEY,
+    id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
+    notebook_row INTEGER NOT NULL REFERENCES notebooks (notebook_row) ON DELETE CASCADE,
+    created INTEGER NOT NULL,
+    modified INTEGER NOT NULL,
+    block_count INTEGER NOT NULL DEFAULT 0,
+    text_bytes INTEGER NOT NULL DEFAULT 0
+) STRICT;
+
+CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
+
+CREATE TABLE blocks (
+    block_row INTEGER PRIMARY KEY,
+    id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
+    note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
+    order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
+    kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
+    task_done INTEGER NOT NULL DEFAULT 0 CHECK (task_done IN (0, 1) AND (task_done = 0 OR kind = 5)),
+    indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
+    text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
+    spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0)
+) STRICT;
+
+CREATE UNIQUE INDEX blocks_in_order ON blocks (note_row, order_key);
+
+CREATE TABLE layout_environments (
+    environment_row INTEGER PRIMARY KEY,
+    text_width INTEGER NOT NULL,
+    text_size INTEGER NOT NULL,
+    layout_fingerprint BLOB NOT NULL CHECK (length(layout_fingerprint) = 8),
+    last_used INTEGER NOT NULL,
+    UNIQUE (text_width, text_size, layout_fingerprint)
+) STRICT;
+
+CREATE TABLE note_heights (
+    note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
+    environment_row INTEGER NOT NULL REFERENCES layout_environments (environment_row) ON DELETE CASCADE,
+    height INTEGER NOT NULL CHECK (height >= 0),
+    PRIMARY KEY (note_row, environment_row)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE saved_viewport_anchors (
+    notebook_row INTEGER PRIMARY KEY REFERENCES notebooks (notebook_row) ON DELETE CASCADE,
+    block_row INTEGER REFERENCES blocks (block_row) ON DELETE SET NULL,
+    distance_below_viewport_top INTEGER NOT NULL,
+    height_above_in_note INTEGER CHECK (height_above_in_note >= 0),
+    environment_row INTEGER REFERENCES layout_environments (environment_row),
+    CHECK ((height_above_in_note IS NULL) = (environment_row IS NULL))
+) STRICT;
+
+CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+        WHERE note_row = NEW.note_row;
+    DELETE FROM note_heights WHERE note_row = NEW.note_row;
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+        WHERE note_row = OLD.note_row;
+    DELETE FROM note_heights WHERE note_row = OLD.note_row;
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+        WHERE note_row = OLD.note_row;
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+        WHERE note_row = NEW.note_row;
+    DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;

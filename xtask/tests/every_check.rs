@@ -9,8 +9,14 @@ fn check_with_no_names_runs_every_check_in_order() {
     assert_eq!(
         outcome.output,
         "layers-file: ok\nlayer-order: ok\nkit-crates: ok\nheavy-libraries: ok\nlayer-picture: ok\n\
-         database-queries: ok\nplatform-checks: ok\nunsafe: ok\nsource-size: ok\nlint-markers: ok\n\
-         comments: ok\n"
+         database-queries: ok\n  not checked: queries built from pieces at run time or written in a macro \
+         (docs/not-yet.md)\nplatform-checks: ok\n  not checked: platform checks made at run time other than \
+         std::env::consts (docs/not-yet.md)\nunsafe: ok\nplatforms: ok\n  \
+         not checked: linking a program, the targets x86_64-apple-darwin and aarch64-apple-ios-sim, the \
+         programs, the tools and the test-only crates, Objective-C method names in defined classes, which \
+         system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
+         source-size: ok\nlint-markers: ok\n  not checked: the lints tables of each Cargo.toml \
+         (docs/not-yet.md)\ncomments: ok\n"
     );
     assert!(outcome.succeeded);
 }
@@ -22,8 +28,8 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
     assert_eq!(
         outcome.output,
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
-         heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, source-size, \
-         lint-markers, comments\n"
+         heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
+         source-size, lint-markers, comments\n"
     );
     assert!(!outcome.succeeded);
 }

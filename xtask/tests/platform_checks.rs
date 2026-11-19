@@ -1,5 +1,7 @@
 use crate::fixture::{ALLOW_HINT, small_workspace};
 
+const NOT_CHECKED: &str = "  not checked: platform checks made at run time other than std::env::consts (docs/not-yet.md)\n";
+
 #[test]
 fn a_platform_check_outside_host_fails_naming_the_file_and_line() {
     let outcome = small_workspace("platform_check_outside_host")
@@ -16,6 +18,7 @@ fn a_platform_check_outside_host_fails_naming_the_file_and_line() {
          ability\n\
          platform-checks: 1 failure\n"
             .to_owned()
+            + NOT_CHECKED
             + ALLOW_HINT
     );
     assert!(!outcome.succeeded);
@@ -66,7 +69,8 @@ fn a_dependency_for_one_platform_outside_host_fails() {
         "platform-checks | crates/drawing-cpu/Cargo.toml | rule 5: crates/drawing-cpu/Cargo.toml:6 \
          checks the platform; outside host, code asks about a host ability\n\
          platform-checks: 1 failure\n"
-            .to_owned() + ALLOW_HINT
+            .to_owned()
+            + NOT_CHECKED + ALLOW_HINT
     );
 }
 
@@ -85,7 +89,10 @@ fn platform_checks_in_host_pass() {
         )
         .check(&["platform-checks"]);
 
-    assert_eq!(outcome.output, "platform-checks: ok\n");
+    assert_eq!(
+        outcome.output,
+        "platform-checks: ok\n".to_owned() + NOT_CHECKED
+    );
     assert!(outcome.succeeded);
 }
 

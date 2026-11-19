@@ -15,5 +15,8 @@ doctest = false
 name = "notebook-store"
 path = "tests/main.rs"
 
+[dependencies]
+notebook-model = { path = "../notebook-model" }
+
 [lints]
 workspace = true

@@ -1,5 +1,7 @@
 use crate::fixture::{ALLOW_HINT, SMALL_LAYERS, small_workspace};
 
+const NOT_CHECKED: &str = "  not checked: queries built from pieces at run time or written in a macro (docs/not-yet.md)\n";
+
 #[test]
 fn a_query_outside_notebook_store_fails_naming_the_file_and_line() {
     let outcome = small_workspace("query_outside_store")
@@ -16,6 +18,7 @@ fn a_query_outside_notebook_store_fails_naming_the_file_and_line() {
          notebook-store\n\
          database-queries: 1 failure\n"
             .to_owned()
+            + NOT_CHECKED
             + ALLOW_HINT
     );
     assert!(!outcome.succeeded);
@@ -39,7 +42,10 @@ fn queries_in_notebook_store_and_words_that_only_look_like_sql_pass() {
         )
         .check(&["database-queries"]);
 
-    assert_eq!(outcome.output, "database-queries: ok\n");
+    assert_eq!(
+        outcome.output,
+        "database-queries: ok\n".to_owned() + NOT_CHECKED
+    );
     assert!(outcome.succeeded);
 }
 
@@ -64,6 +70,7 @@ fn a_raw_string_query_and_a_file_of_queries_outside_notebook_store_fail() {
          notebook-store\n\
          database-queries: 3 failures\n"
             .to_owned()
+            + NOT_CHECKED
             + ALLOW_HINT
     );
     assert!(!outcome.succeeded);

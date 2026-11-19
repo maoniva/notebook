@@ -12,5 +12,6 @@ mod layer_picture;
 mod layers_file;
 mod lint_markers;
 mod platform_checks;
+mod platforms;
 mod source_size;
 mod unsafe_folders;

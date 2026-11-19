@@ -8,6 +8,7 @@ pub const CHECK: Check = Check {
     name: "lint-markers",
     rule: 9,
     summary: "nothing switches a lint or the formatter off at the spot in the code",
+    limits: Some("the lints tables of each Cargo.toml (docs/not-yet.md)"),
     run,
 };
 

@@ -1,5 +1,7 @@
 use crate::fixture::{ALLOW_HINT, small_workspace};
 
+const NOT_CHECKED: &str = "  not checked: the lints tables of each Cargo.toml (docs/not-yet.md)\n";
+
 #[test]
 fn an_attribute_that_switches_a_lint_off_fails_naming_the_file_and_line() {
     let outcome = small_workspace("lint_marker_allow")
@@ -15,6 +17,7 @@ fn an_attribute_that_switches_a_lint_off_fails_naming_the_file_and_line() {
          switches a check off; nothing is switched off at the spot in the code\n\
          lint-markers: 1 failure\n"
             .to_owned()
+            + NOT_CHECKED
             + ALLOW_HINT
     );
     assert!(!outcome.succeeded);

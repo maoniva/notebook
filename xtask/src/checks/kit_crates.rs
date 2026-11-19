@@ -5,6 +5,7 @@ pub const CHECK: Check = Check {
     name: "kit-crates",
     rule: 2,
     summary: "a kit crate never depends on a notebook- crate",
+    limits: None,
     run,
 };
 
