@@ -1,4 +1,4 @@
-use geometry::{Point, Vector, whole_pixels_covering};
+use geometry::{Point, Vector, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
     EventOutcome, HostRequest, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase, PointerShape, ScrollReason,
@@ -116,6 +116,11 @@ impl NotebookApp {
             self.host_state
                 .is_some_and(|state| state.preferences.reduce_motion),
         );
+        let keyboard_top = self
+            .host_state
+            .and_then(|state| state.area.keyboard)
+            .map(|keyboard| u32::try_from(whole_pixels_at_most(keyboard.origin.y)).unwrap_or(0));
+        self.list_drag.dragging.see_viewport_down_to(keyboard_top);
         let Some(view) = self.view.as_mut() else {
             return ListDragFrame::default();
         };

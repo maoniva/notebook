@@ -10,7 +10,7 @@ mod toolbar;
 
 pub use placement::{
     PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
-    selection_keeps_toolbar_place,
+    selection_keeps_toolbar_place, toolbar_reach_below_caret,
 };
 pub use toolbar::{
     ControlGroup, TOOLBAR_CONTROLS, Toolbar, ToolbarControl, ToolbarResponse, ToolbarState,

@@ -39,6 +39,7 @@ mod new_note;
 mod new_note_control;
 mod new_note_pull;
 mod pointer;
+mod revealing;
 mod saving;
 mod scroller;
 mod selecting;
@@ -152,6 +153,7 @@ pub struct NotebookApp {
     list_drag: ListDrag,
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
+    keyboard_room: u32,
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
@@ -207,6 +209,7 @@ impl NotebookApp {
             list_drag: ListDrag::default(),
             new_note_control: NewNoteControl::default(),
             new_note_pull: PulledNewNoteControl::default(),
+            keyboard_room: 0,
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
@@ -309,6 +312,7 @@ impl NotebookApp {
             let anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.lay_out_anew(anchor);
         }
+        self.follow_keyboard(before, state);
         self.requests.push(HostRequest::Frame);
     }
 

@@ -2,6 +2,7 @@ use geometry::{Insets, Point, Rect, Size};
 use host_contract::PointerKind;
 use notebook_model::{BlockId, Id, Selection, TextOffset, TextPosition, Time};
 use notebook_toolbar::{
+    toolbar_reach_below_caret,
     SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
     selection_keeps_toolbar_place,
 };
@@ -496,4 +497,16 @@ fn a_kept_place_whose_block_is_not_laid_out_places_afresh_at_the_grown_selection
     let mut placement = ToolbarPlacement::default();
     near_top().place(&mut placement);
     assert_eq!(grown_back(None).place(&mut placement), Some((300.0, 48.0)));
+}
+
+#[test]
+fn a_toolbar_under_a_caret_reaches_past_the_handle_with_a_finger_and_8_pixels_below_with_a_mouse() {
+    let toolbar = Size::new(316.0, 76.0);
+    assert_eq!(
+        [
+            toolbar_reach_below_caret(PointerKind::Finger, toolbar),
+            toolbar_reach_below_caret(PointerKind::Mouse, toolbar),
+        ],
+        [108.0, 84.0]
+    );
 }

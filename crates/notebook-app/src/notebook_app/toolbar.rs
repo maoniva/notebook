@@ -1,5 +1,5 @@
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size, pixels_from_whole};
+use geometry::{Point, Rect, Size, pixels_from_whole, whole_pixels_covering};
 use host_contract::{
     Appearance, EventOutcome, HostRequest, HostState, HostTime, PointerEvent, ScrollerMotion,
 };
@@ -8,11 +8,17 @@ use notebook_editor::{Action, formats_throughout};
 use notebook_model::{BlockId, Kind, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState, placement_input,
+    toolbar_reach_below_caret,
 };
 
 use super::NotebookApp;
 
 const ROOM_BESIDE_TOOLBAR_ON_BOTH_SIDES: f32 = 24.0;
+
+fn width_for_toolbar(state: HostState) -> f32 {
+    let area = state.area;
+    area.size.width - area.covered.left - area.covered.right - ROOM_BESIDE_TOOLBAR_ON_BOTH_SIDES
+}
 
 #[derive(Debug, Default)]
 pub struct ShownToolbar {
@@ -168,6 +174,19 @@ impl NotebookApp {
         controls
     }
 
+    /// How far below a caret's line the toolbar reaches when it floats under it, at the toolbar's size for the app
+    /// area of `state`, in whole pixels.
+    pub(super) fn toolbar_reach_below_caret(&mut self, state: HostState) -> u32 {
+        let Some(toolbar) = self.toolbar.toolbar.as_mut() else {
+            return 0;
+        };
+        toolbar.arrange_within(width_for_toolbar(state));
+        whole_pixels_covering(toolbar_reach_below_caret(
+            state.abilities.primary_pointer,
+            toolbar.size(),
+        ))
+    }
+
     pub(super) const fn toolbar_shown(&self) -> bool {
         self.toolbar.offered && self.selection.is_some()
     }
@@ -183,12 +202,7 @@ impl NotebookApp {
         let rect = self.selection_rect(selection)?;
         let area = state.area;
         toolbar.set_theme(theme_for(state));
-        toolbar.arrange_within(
-            area.size.width
-                - area.covered.left
-                - area.covered.right
-                - ROOM_BESIDE_TOOLBAR_ON_BOTH_SIDES,
-        );
+        toolbar.arrange_within(width_for_toolbar(state));
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before =
             |one: TextPosition, other: TextPosition| placing.comes_before(one, other);

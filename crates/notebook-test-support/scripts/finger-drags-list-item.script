@@ -104,3 +104,23 @@ expect handled
 repeat until no frame, wait 100 ms, refresh
 expect blocks drawn at 268 302 336 370 404 438
 expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet indent 1 "Rye", body indent 1 "From the baker", bullet "Dates"
+
+# With the keyboard up, a lifted item scrolls the viewport within 44 above the keyboard's top, at 508 - 44 = 464,
+# and not lower down by the bottom of the viewport. Ten pixels into that edge, it scrolls 200 pixels a second.
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 0
+finger down at 38 451
+wait 400 ms
+refresh
+finger moves to 38 460
+wait 100 ms
+refresh
+expect viewport offset 0
+finger moves to 38 474
+refresh
+wait 100 ms
+refresh
+expect viewport offset 20
+finger cancelled at 38 474
+repeat until no frame, wait 100 ms, refresh

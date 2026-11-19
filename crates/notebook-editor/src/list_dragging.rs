@@ -86,6 +86,7 @@ pub struct ListDragScene<'a> {
 pub struct ListDragging {
     state: State,
     reduces_motion: bool,
+    seen_height: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -129,6 +130,12 @@ impl ListDragging {
     /// preference for reduced motion asks.
     pub const fn reduce_motion(&mut self, reduces: bool) {
         self.reduces_motion = reduces;
+    }
+
+    /// Scrolls the viewport near the bottom of the part of it the person sees, `seen_height` from its top, such as
+    /// above an on-screen keyboard, in place of near its bottom; `None` sees all of it.
+    pub const fn see_viewport_down_to(&mut self, seen_height: Option<u32>) {
+        self.seen_height = seen_height;
     }
 
     const fn slide_time(&self) -> Duration {
@@ -305,10 +312,13 @@ impl ListDragging {
     /// What the frame at `time` draws, after scrolling the viewport of `view` while the lifted item is near its top or
     /// bottom. A drag whose blocks are no longer laid out stops.
     pub fn frame(&mut self, view: &mut NotebookView, time: HostTime) -> ListDragFrame {
+        let seen_height = self
+            .seen_height
+            .map_or(view.viewport_height(), |seen| seen.min(view.viewport_height()));
         match &mut self.state {
             State::Lifted(lifted) => {
                 let pointer = lifted.pointer;
-                let distance = distance_into_edge(pointer.y, view.viewport_height());
+                let distance = distance_into_edge(pointer.y, seen_height);
                 lifted.scrolling.follow(view, distance, time);
                 self.follow(pointer, view, time);
                 let State::Lifted(lifted) = &self.state else {
