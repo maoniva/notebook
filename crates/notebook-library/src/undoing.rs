@@ -91,6 +91,7 @@ impl OpenLibrary {
                                 note_is_loaded(other)
                                     || applied.put_notes.iter().any(|put| put.note == other)
                             }
+                            NotePlace::AtEnd => self.reaches_end(),
                         }
                 })
         };

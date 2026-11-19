@@ -2,19 +2,32 @@ use notebook_editing::Patch;
 use notebook_model::{Block, Kind, NoteBlock, NoteId, Time};
 use notebook_store::NoteSummary;
 
-/// Keeps the summaries of the notes `patch` changes in step with their blocks, given the blocks `before` it that it
-/// puts or removes: the counts and no saved note height. The summary of a note `patch` removes goes into
-/// `removed_notes`, and comes back from it for a note `patch` puts back.
+/// A patch applied at `time`, with the blocks `before` it that it puts or removes.
+#[derive(Clone, Copy)]
+pub struct AppliedPatch<'a> {
+    pub patch: &'a Patch,
+    pub before: &'a [NoteBlock],
+    pub time: Time,
+}
+
+/// Keeps the summaries of the notes the patch changes in step with their blocks: the counts and no saved note height.
+/// The summary of a note the patch removes goes into `removed_notes`, and comes back from it for a note the patch
+/// puts back. A note the patch adds gets a summary created at its time, or just after the note before it when that
+/// note was created later, so that the notes stay in the order they were created.
 pub fn change_summaries(
     notes: &mut Vec<NoteSummary>,
     removed_notes: &mut Vec<NoteSummary>,
-    patch: &Patch,
-    before: &[NoteBlock],
+    applied: &AppliedPatch<'_>,
 ) {
+    let AppliedPatch {
+        patch,
+        before,
+        time,
+    } = *applied;
     for old in before {
         change_summary(notes, old.note, &old.block, Change::Taken);
     }
-    crate::patches::move_note_summaries(notes, removed_notes, patch);
+    crate::patches::move_note_summaries(notes, removed_notes, patch, time);
     for put in &patch.put {
         change_summary(notes, put.note, &put.block, Change::Added);
     }

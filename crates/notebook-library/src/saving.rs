@@ -5,7 +5,7 @@ use notebook_editing::Patch;
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
-    Save, StorageAnswer, StoreError, ViewportAnchorToSave,
+    NotebookToPut, Save, StorageAnswer, StoreError, ViewportAnchorToSave,
 };
 
 use crate::open_library::OpenNotebook;
@@ -30,6 +30,7 @@ pub struct ViewToSave {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Changes {
+    notebooks: Vec<NotebookToPut>,
     blocks: Vec<(BlockId, Option<NoteBlock>)>,
     notes: Vec<NoteId>,
     notes_to_remove: Vec<NoteId>,
@@ -37,7 +38,15 @@ struct Changes {
 
 impl Changes {
     const fn is_empty(&self) -> bool {
-        self.blocks.is_empty() && self.notes.is_empty() && self.notes_to_remove.is_empty()
+        self.notebooks.is_empty()
+            && self.blocks.is_empty()
+            && self.notes.is_empty()
+            && self.notes_to_remove.is_empty()
+    }
+
+    fn put_notebook(&mut self, notebook: NotebookToPut) {
+        self.notebooks.retain(|put| put.id != notebook.id);
+        self.notebooks.push(notebook);
     }
 
     fn change_block(&mut self, block: BlockId, put: Option<NoteBlock>) {
@@ -63,6 +72,9 @@ impl Changes {
 
     fn put_under(&mut self, newer: Self) {
         let mut merged = std::mem::take(self);
+        for notebook in newer.notebooks {
+            merged.put_notebook(notebook);
+        }
         for (block, put) in newer.blocks {
             merged.change_block(block, put);
         }
@@ -124,6 +136,10 @@ impl Saving {
                 height_above_in_note: anchor.height_above_in_note,
             })
         });
+    }
+
+    pub fn note_new_notebook(&mut self, notebook: NotebookToPut) {
+        self.unsaved.put_notebook(notebook);
     }
 
     pub fn note_edit(&mut self, patch: &Patch, removed: &[NoteBlock], time: Time) {
@@ -210,6 +226,7 @@ impl Saving {
             return None;
         }
         let save = Save {
+            notebooks: changes.notebooks.clone(),
             notes: changes
                 .notes
                 .iter()
@@ -233,7 +250,6 @@ impl Saving {
             }),
             note_heights: note_heights.clone(),
             viewport_anchor,
-            ..Save::default()
         };
         self.sent = Some(SentSave {
             changes,

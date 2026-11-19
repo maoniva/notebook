@@ -47,6 +47,7 @@ impl NotebookApp {
             Action::SetKind(_) | Action::ToggleListKind(_) | Action::ToggleChecked => {
                 self.run_kind_action(action, time)
             }
+            Action::NewNote => self.new_note(time),
         }
     }
 

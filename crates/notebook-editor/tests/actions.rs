@@ -71,6 +71,7 @@ fn the_table_names_every_action_with_its_keys_under_the_control_key() {
             ("numbered", &["Shift+Control+9"]),
             ("checkbox", &["Shift+Control+L"]),
             ("check or uncheck", &["Control+Enter"]),
+            ("new note", &["Control+N"]),
         ])
     );
 }
@@ -130,6 +131,7 @@ fn the_table_names_every_action_with_its_keys_under_the_command_key() {
             ("numbered", &["Shift+Command+9"]),
             ("checkbox", &["Shift+Command+L"]),
             ("check or uncheck", &["Command+Enter"]),
+            ("new note", &["Command+N"]),
         ])
     );
 }

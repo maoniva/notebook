@@ -96,6 +96,13 @@ pub enum Edit {
         /// Whether the checkbox list items are checked afterwards.
         checked: bool,
     },
+    /// Adds a note at the end of the notebook, holding one empty body block, with the caret in it.
+    AddNote {
+        /// The id of the note it makes.
+        note: NoteId,
+        /// The id of the note's block.
+        block: BlockId,
+    },
 }
 
 /// The loaded blocks an edit is planned on: blocks next to each other in notebook order, crossing from note to note.
@@ -112,7 +119,7 @@ pub struct LoadedRun<'a> {
 /// The change an edit produces: blocks to put, blocks to remove and the selection afterwards.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Patch {
-    /// Notes to bring back, in notebook order, each with no block until `put` puts its blocks.
+    /// Notes to bring back or add, in notebook order, each with no block until `put` puts its blocks.
     pub put_notes: Vec<PutNote>,
     /// Blocks to put, whole, in notebook order: each replaces the block of the same id, or is added to its note at
     /// its order key.
@@ -125,10 +132,11 @@ pub struct Patch {
     pub selection: Selection,
 }
 
-/// A note a patch brings back, and where it goes among the notes.
+/// A note a patch brings back or adds, and where it goes among the notes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PutNote {
-    /// The note, as it was before the patch that removed it.
+    /// The note: as it was before the patch that removed it, or a new note, which holds no block until the patch
+    /// puts its blocks.
     pub note: NoteId,
     /// Where it goes.
     pub place: NotePlace,
@@ -141,6 +149,8 @@ pub enum NotePlace {
     After(NoteId),
     /// Just before the note.
     Before(NoteId),
+    /// After every note of the notebook.
+    AtEnd,
 }
 
 /// An edit planned: the patch that makes it, and the inverse patch, which restores the blocks exactly and puts back

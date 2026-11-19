@@ -1,10 +1,17 @@
 use host_contract::HostRequest;
 use notebook_model::Time;
+use notebook_store::NoteSummary;
 
 use super::ScriptRun;
 use crate::script::launch_time::utc_words;
 use crate::script::recorded_storage::{SAVE_ANSWERS, SaveAnswer};
 use crate::script::steps::{SavedAnchor, Step};
+
+type NoteTime = (&'static str, fn(&NoteSummary) -> Time);
+
+const CREATED: NoteTime = ("created", |summary| summary.created);
+
+const MODIFIED: NoteTime = ("modified", |summary| summary.modified);
 
 impl ScriptRun {
     pub(super) fn take_saving_input(&mut self, step: &Step) -> Option<Result<(), String>> {
@@ -21,7 +28,9 @@ impl ScriptRun {
         match *step {
             Step::ExpectSaveAnswers(ref expected) => self.check_save_answers(expected),
             Step::ExpectWindowCloses(expected) => self.check_window_closes(expected),
-            Step::ExpectNoteModified { note, time } => self.check_note_modified(note, time),
+            Step::ExpectNoteModified { note, time } => self.check_note_time(note, time, MODIFIED),
+            Step::ExpectNoteCreated { note, time } => self.check_note_time(note, time, CREATED),
+            Step::ExpectNotebookName(ref expected) => self.check_notebook_name(expected),
             Step::ExpectViewportAnchor(expected) => self.check_viewport_anchor(expected),
             _ => unreachable!("only the expectations about saving are checked here"),
         }
@@ -67,28 +76,45 @@ impl ScriptRun {
         }
     }
 
-    fn check_note_modified(&self, note: usize, expected: Time) -> Result<(), String> {
+    fn check_note_time(
+        &self,
+        note: usize,
+        expected: Time,
+        (which, time_of): NoteTime,
+    ) -> Result<(), String> {
         let id = self.names.note(note)?;
         let expected_text = utc_words(expected);
-        let modified = self
+        let time = self
             .host
             .app()
             .notes()
             .iter()
             .find(|summary| summary.id == id)
-            .map(|summary| summary.modified)
+            .map(time_of)
             .ok_or_else(|| {
                 format!(
-                    "expected note {note} modified at {expected_text}, but the notebook is not open"
+                    "expected note {note} {which} at {expected_text}, but the notebook is not open"
                 )
             })?;
-        if modified == expected {
+        if time == expected {
             return Ok(());
         }
         Err(format!(
-            "expected note {note} modified at {expected_text}, but it was modified at {}",
-            utc_words(modified)
+            "expected note {note} {which} at {expected_text}, but it was {which} at {}",
+            utc_words(time)
         ))
+    }
+
+    fn check_notebook_name(&self, expected: &str) -> Result<(), String> {
+        match self.host.app().notebook_name() {
+            Some(name) if name == expected => Ok(()),
+            Some(name) => Err(format!(
+                "expected the notebook named \"{expected}\", but it is named \"{name}\""
+            )),
+            None => Err(format!(
+                "expected the notebook named \"{expected}\", but no notebook is open"
+            )),
+        }
     }
 
     fn check_viewport_anchor(&self, expected: SavedAnchor) -> Result<(), String> {

@@ -90,6 +90,11 @@ pub enum Step {
         time: Time,
     },
     ExpectViewportAnchor(SavedAnchor),
+    ExpectNoteCreated {
+        note: usize,
+        time: Time,
+    },
+    ExpectNotebookName(String),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
