@@ -9,6 +9,9 @@
 //! and at 0 when it is the first block of its note: an edit that would break it lowers the indent of the list items
 //! that would, as part of its own patch. Applying a patch is `notebook-library`'s.
 //!
+//! [`lift_list_item`] finds a list item with its child blocks and the list it can be dropped in, as a list drag
+//! lifts it, and gives the [`Edit::MoveListItem`] that drops it.
+//!
 //! [`UndoSteps`] records each planned edit as an [`UndoStep`], joining a burst of typing into one, and gives the
 //! patch that Undo or Redo applies.
 

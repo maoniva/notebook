@@ -4,7 +4,7 @@ use notebook_model::{
     Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Time,
 };
 
-fn id(number: u8) -> BlockId {
+pub fn id(number: u8) -> BlockId {
     BlockId::new(Id::new(
         Time::from_unix_millis(1_700_000_000_000),
         [number; 10],
@@ -15,7 +15,7 @@ fn indent(depth: u8) -> Indent {
     Indent::new(depth).expect("an indent")
 }
 
-fn bullets(indents: &[u8]) -> Vec<NoteBlock> {
+pub fn bullets(indents: &[u8]) -> Vec<NoteBlock> {
     let mut order_key = None;
     indents
         .iter()
@@ -58,16 +58,16 @@ fn extents(spans: &[(i64, i64)]) -> Vec<BlockExtent> {
         .collect()
 }
 
-fn place(slot: usize, depth: u8, lift: i64, shifts: &[i64]) -> ListDragPlace {
+fn place(gap: usize, depth: u8, lift: i64, shifts: &[i64]) -> ListDragPlace {
     ListDragPlace {
-        slot,
+        gap,
         indent: indent(depth),
         lift,
         shifts: shifts.to_vec(),
     }
 }
 
-fn pointer(y: i64, sideways: f32, indent_step: u16) -> DragPointer {
+const fn pointer(y: i64, sideways: f32, indent_step: u16) -> DragPointer {
     DragPointer {
         y,
         grab: 10,
@@ -77,7 +77,7 @@ fn pointer(y: i64, sideways: f32, indent_step: u16) -> DragPointer {
 }
 
 #[test]
-fn going_down_the_slot_counts_the_blocks_whose_middle_the_lifted_bottom_has_passed_and_they_slide_up_by_the_item_s_pitch()
+fn going_down_the_gap_is_after_the_blocks_the_blocks_whose_middle_the_lifted_bottom_has_passed_and_they_slide_up_by_the_item_s_pitch()
  {
     let blocks = bullets(&[0, 1, 0, 0, 0, 1]);
     let item = lifted(&blocks, 1);
@@ -107,7 +107,7 @@ fn going_down_the_slot_counts_the_blocks_whose_middle_the_lifted_bottom_has_pass
 }
 
 #[test]
-fn going_up_the_slot_counts_the_blocks_whose_middle_is_still_above_the_lifted_top_and_they_slide_down_by_the_gap_below_the_last()
+fn going_up_the_gap_is_after_the_blocks_the_blocks_whose_middle_is_still_above_the_lifted_top_and_they_slide_down_by_the_gap_below_the_last()
  {
     let blocks = bullets(&[0, 1, 0]);
     let item = lifted(&blocks, 3);

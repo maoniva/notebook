@@ -4,10 +4,11 @@ use std::time::Duration;
 use geometry::{Point, Vector, pixels_from_whole, whole_pixels_at_most, whole_pixels_toward_zero};
 use host_contract::HostTime;
 use notebook_editing::{Edit, LiftedListItem, LoadedRun, lift_list_item};
-use notebook_model::{BlockId, Indent};
+use notebook_model::BlockId;
 use notebook_view::NotebookView;
 
 use crate::drag_scrolling::DragScrolling;
+use crate::list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
 
 /// How far outside a list item's list marker a press still takes the marker, in pixels, on every side.
 pub const LIST_MARKER_REACH: f32 = 4.0;
@@ -24,110 +25,6 @@ pub const LIST_DRAG_SLIDE: Duration = Duration::from_millis(200);
 /// The band is at most a quarter of the viewport's height. The viewport moves as [`DragScrolling`] moves it for a
 /// pointer that far past the band's inner edge.
 pub const LIST_DRAG_SCROLL_EDGE: f32 = 44.0;
-
-/// Where a block lies in the notebook view as layout places it, in whole pixels from the notebook view's top.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BlockExtent {
-    /// Its block top.
-    pub top: i64,
-    /// Its bottom: its block top and its height.
-    pub bottom: i64,
-}
-
-/// The pointer while a list item is dragged.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DragPointer {
-    /// How far the pointer is from the top of the notebook view, in whole pixels.
-    pub y: i64,
-    /// How far below the lifted item's block top the pointer was when it lifted, in whole pixels.
-    pub grab: i64,
-    /// How far right of where it pressed the pointer is, in pixels: negative to the left.
-    pub sideways: f32,
-    /// How far right one indent puts a block, in pixels.
-    pub indent_step: u16,
-}
-
-/// Where a lifted list item would land with the pointer where it is, and how its list makes room there.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ListDragPlace {
-    /// The slot it would land in: how many of the other blocks of its list come before it.
-    pub slot: usize,
-    /// The indent it would land at.
-    pub indent: Indent,
-    /// How far below its place the lifted item is drawn, in whole pixels: negative above it.
-    pub lift: i64,
-    /// How far each other block of the list slides down to open the gap at the slot, in order, in whole pixels:
-    /// negative up.
-    pub shifts: Vec<i64>,
-}
-
-/// Where `item` would land with the pointer at `pointer`, with its blocks and the other blocks of its list where
-/// layout places them, `lifted` and `others`, in order.
-///
-/// The lifted blocks are drawn with their top at the pointer less the grab. The slot is the number of other blocks
-/// whose middle is still above the lifted blocks' top, for those before the item's origin, or above their bottom, for
-/// those after it. Every indent step the pointer moves sideways is one indent, rounded half away from zero, from the
-/// item's own indent, down to 0 and up to the deepest the slot allows. The other blocks between the origin and the
-/// slot slide by the item's pitch toward its place: the distance from its top to the top of the block after it, or
-/// from the bottom of the block before it to its own bottom at the end of the list.
-#[must_use]
-pub fn list_drag_place(
-    item: &LiftedListItem,
-    lifted: &[BlockExtent],
-    others: &[BlockExtent],
-    pointer: DragPointer,
-) -> ListDragPlace {
-    let home_top = lifted.first().map_or(0, |extent| extent.top);
-    let home_bottom = lifted
-        .iter()
-        .map(|extent| extent.bottom)
-        .max()
-        .unwrap_or(home_top);
-    let origin = item.origin();
-    let top = pointer.y - pointer.grab;
-    let bottom = top + home_bottom - home_top;
-    let slot = others
-        .iter()
-        .enumerate()
-        .position(|(index, other)| {
-            other.top + other.bottom >= 2 * if index < origin { top } else { bottom }
-        })
-        .unwrap_or(others.len());
-    let pitch = match (others.get(origin), origin.checked_sub(1)) {
-        (Some(next), _) => next.top - home_top,
-        (None, Some(before)) => home_bottom - others[before].bottom,
-        (None, None) => 0,
-    };
-    let shifts = (0..others.len())
-        .map(|index| {
-            if (origin..slot).contains(&index) {
-                -pitch
-            } else if (slot..origin).contains(&index) {
-                pitch
-            } else {
-                0
-            }
-        })
-        .collect();
-    ListDragPlace {
-        slot,
-        indent: landing_indent(item, slot, pointer),
-        lift: top - home_top,
-        shifts,
-    }
-}
-
-fn landing_indent(item: &LiftedListItem, slot: usize, pointer: DragPointer) -> Indent {
-    let steps = whole_pixels_toward_zero(
-        (pointer.sideways / f32::from(pointer.indent_step.max(1))).round(),
-    );
-    let wanted = i32::from(item.indent().get()) + steps;
-    let deepest = item.deepest_indent_at(slot);
-    let depth = u8::try_from(wanted.max(0))
-        .unwrap_or(u8::MAX)
-        .min(deepest.get());
-    Indent::new(depth).expect("an indent no deeper than the deepest allowed")
-}
 
 /// A block a frame draws away from the place layout gives it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -177,13 +74,15 @@ pub struct ListDragScene<'a> {
 ///
 /// A press on a list marker arms it, and moving the pointer [`LIST_DRAG_THRESHOLD`] from there lifts the item with
 /// its child blocks out of its list, unless the list reaches past the loaded blocks. The lifted blocks follow the
-/// pointer, and the other blocks of the list slide over [`LIST_DRAG_SLIDE`] to open a gap where the item would land,
+/// pointer, and the other blocks of the list slide over [`LIST_DRAG_SLIDE`] to open a gap where the item would land, or at once
+/// where the platform asks for reduced motion,
 /// at the indent that moving sideways gives it ([`list_drag_place`]). Near the top or bottom of the viewport, the
 /// viewport scrolls ([`LIST_DRAG_SCROLL_EDGE`]). Releasing drops it, as one edit, and cancelling puts it back; either
 /// way every block moved then slides from where it was drawn to its place. All of it is timed on the host's clock.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ListDragging {
     state: State,
+    reduces_motion: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -208,6 +107,7 @@ struct Lifted {
     indent_step: u16,
     place: ListDragPlace,
     slides: Vec<Slide>,
+    taking: Duration,
     scrolling: DragScrolling,
 }
 
@@ -216,6 +116,7 @@ struct Slide {
     from: i64,
     to: i64,
     since: HostTime,
+    taking: Duration,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -223,10 +124,25 @@ struct Settling {
     drawn: Vec<(BlockId, i64, f32)>,
     keeps_sideways: bool,
     since: HostTime,
+    taking: Duration,
     starts: Option<Vec<MovedBlock>>,
 }
 
 impl ListDragging {
+    /// Makes the blocks go to their places at once instead of sliding, when `reduces` is true, as the platform's
+    /// preference for reduced motion asks.
+    pub const fn reduce_motion(&mut self, reduces: bool) {
+        self.reduces_motion = reduces;
+    }
+
+    const fn slide_time(&self) -> Duration {
+        if self.reduces_motion {
+            Duration::ZERO
+        } else {
+            LIST_DRAG_SLIDE
+        }
+    }
+
     /// Arms a drag of the list item `item`, whose list marker the pointer pressed at `point` of the viewport of
     /// `view`. Any blocks still sliding from an earlier drag go to their places.
     pub fn press(&mut self, item: BlockId, point: Point, view: &NotebookView) {
@@ -274,7 +190,7 @@ impl ListDragging {
                 let moved = Vector::new(point.x - at.x, point.y - at.y);
                 if moved.x.hypot(moved.y) >= LIST_DRAG_THRESHOLD {
                     let (item, press_x, press_y) = (*item, at.x, *notebook_y);
-                    self.state = lifted(item, (press_x, press_y), scene)
+                    self.state = lifted(item, (press_x, press_y), scene, self.slide_time())
                         .map_or(State::Idle, |lifted| State::Lifted(Box::new(lifted)));
                     self.follow(point, scene.view, time);
                 }
@@ -296,7 +212,7 @@ impl ListDragging {
             State::Lifted(lifted) => {
                 let edit = lifted
                     .item
-                    .landing_edit(lifted.place.slot, lifted.place.indent);
+                    .landing_edit(lifted.place.gap, lifted.place.indent);
                 self.state = State::Settling(settling(&lifted, view, edit.is_none(), time));
                 ListDragRelease::Dropped(edit)
             }
@@ -348,7 +264,7 @@ impl ListDragging {
                 }
                 let starts = settling.starts.as_deref().unwrap_or_default();
                 let progress = time.0.saturating_sub(settling.since.0);
-                if progress >= LIST_DRAG_SLIDE || starts.is_empty() {
+                if progress >= settling.taking || starts.is_empty() {
                     self.state = State::Idle;
                     return ListDragFrame::default();
                 }
@@ -358,8 +274,8 @@ impl ListDragging {
                         .map(|start| MovedBlock {
                             block: start.block,
                             offset: Vector::new(
-                                remaining(start.offset.x, progress),
-                                remaining(start.offset.y, progress),
+                                remaining(start.offset.x, progress, settling.taking),
+                                remaining(start.offset.y, progress, settling.taking),
                             ),
                         })
                         .collect(),
@@ -393,6 +309,7 @@ impl ListDragging {
                     from: slide.at(time),
                     to: *shift,
                     since: time,
+                    taking: lifted.taking,
                 };
             }
         }
@@ -403,6 +320,7 @@ fn lifted(
     item: BlockId,
     (press_x, press_y): (f32, i64),
     scene: &ListDragScene<'_>,
+    taking: Duration,
 ) -> Option<Lifted> {
     let item = lift_list_item(scene.run, item)?;
     let (lifted_extents, _) = extents(&item, scene.view)?;
@@ -413,7 +331,7 @@ fn lifted(
         pointer: Point::default(),
         indent_step: scene.indent_step,
         place: ListDragPlace {
-            slot: item.origin(),
+            gap: item.origin(),
             indent: item.indent(),
             lift: 0,
             shifts: vec![0; others],
@@ -423,9 +341,11 @@ fn lifted(
                 from: 0,
                 to: 0,
                 since: HostTime::default(),
+                taking,
             };
             others
         ],
+        taking,
         scrolling: DragScrolling::default(),
         item,
     })
@@ -505,6 +425,7 @@ fn settling(
         drawn,
         keeps_sideways,
         since: time,
+        taking: lifted.taking,
         starts: None,
     }
 }
@@ -541,25 +462,25 @@ fn block_tops(view: &NotebookView) -> HashMap<BlockId, i64> {
 impl Slide {
     fn at(&self, time: HostTime) -> i64 {
         let elapsed = time.0.saturating_sub(self.since.0);
-        if elapsed >= LIST_DRAG_SLIDE {
+        if elapsed >= self.taking {
             return self.to;
         }
         let travelled = i128::from(self.to - self.from)
             * i128::try_from(elapsed.as_micros()).unwrap_or(0)
-            / i128::try_from(LIST_DRAG_SLIDE.as_micros()).unwrap_or(1);
+            / i128::try_from(self.taking.as_micros()).unwrap_or(1).max(1);
         self.from + i64::try_from(travelled).unwrap_or(0)
     }
 
     fn is_done(&self, time: HostTime) -> bool {
-        self.from == self.to || time.0.saturating_sub(self.since.0) >= LIST_DRAG_SLIDE
+        self.from == self.to || time.0.saturating_sub(self.since.0) >= self.taking
     }
 }
 
-fn remaining(start: f32, progress: Duration) -> f32 {
-    let left = LIST_DRAG_SLIDE.saturating_sub(progress).as_micros();
+fn remaining(start: f32, progress: Duration, taking: Duration) -> f32 {
+    let left = taking.saturating_sub(progress).as_micros();
     let whole_start = i128::from(whole_pixels_toward_zero(start));
     let now = whole_start * i128::try_from(left).unwrap_or(0)
-        / i128::try_from(LIST_DRAG_SLIDE.as_micros()).unwrap_or(1);
+        / i128::try_from(taking.as_micros()).unwrap_or(1).max(1);
     pixels_from_whole(i32::try_from(now).unwrap_or(0))
 }
 

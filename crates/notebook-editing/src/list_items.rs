@@ -6,7 +6,7 @@ use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 /// A list item lifted to be moved with its child blocks, and the list it moves in, as a list drag finds them in the
 /// loaded blocks.
 ///
-/// The other blocks of the list are the places it can land between: a slot is a number from 0 to the number of other
+/// The other blocks of the list are the places it can land between: a gap is a number from 0 to the number of other
 /// blocks, saying how many of them come before it, and the item starts at its origin.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LiftedListItem {
@@ -87,7 +87,7 @@ impl LiftedListItem {
         self.others.iter().map(|(block, _)| *block)
     }
 
-    /// The slot the item starts at: how many other blocks of its list come before it.
+    /// The gap the item starts at: how many other blocks of its list come before it.
     #[must_use]
     pub const fn origin(&self) -> usize {
         self.origin
@@ -99,11 +99,11 @@ impl LiftedListItem {
         self.indent
     }
 
-    /// The deepest indent the item can land at in `slot`: one deeper than the block before that slot, or 0 as the
+    /// The deepest indent the item can land at in `gap`: one deeper than the block before that gap, or 0 as the
     /// first block of its note, and no deeper than keeps its deepest child block at 8.
     #[must_use]
-    pub fn deepest_indent_at(&self, slot: usize) -> Indent {
-        let before = slot
+    pub fn deepest_indent_at(&self, gap: usize) -> Indent {
+        let before = gap
             .checked_sub(1)
             .map_or(self.indent_before_list, |before| {
                 self.others.get(before).map(|(_, indent)| *indent)
@@ -112,16 +112,16 @@ impl LiftedListItem {
         indent_at_most(by_rule.min(Indent::DEEPEST - self.depth))
     }
 
-    /// The edit that drops the item in `slot` at `indent`, lowered to [`Self::deepest_indent_at`] that slot, or
+    /// The edit that drops the item in `gap` at `indent`, lowered to [`Self::deepest_indent_at`] that gap, or
     /// `None` when it would land where it started at the indent it had.
     #[must_use]
-    pub fn landing_edit(&self, slot: usize, indent: Indent) -> Option<Edit> {
-        let slot = slot.min(self.others.len());
-        let indent = indent.min(self.deepest_indent_at(slot));
-        if slot == self.origin && indent == self.indent {
+    pub fn landing_edit(&self, gap: usize, indent: Indent) -> Option<Edit> {
+        let gap = gap.min(self.others.len());
+        let indent = indent.min(self.deepest_indent_at(gap));
+        if gap == self.origin && indent == self.indent {
             return None;
         }
-        let landing = match (self.others.get(slot), self.others.last()) {
+        let landing = match (self.others.get(gap), self.others.last()) {
             (Some((before, _)), _) => Landing::Before(*before),
             (None, Some((after, _))) => Landing::After(*after),
             (None, None) => Landing::InPlace,

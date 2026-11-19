@@ -11,7 +11,7 @@ note
   bullet "Bread"
   bullet "Cheese"
   bullet "Dates"
-host linux desktop
+host linux desktop, macos desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 

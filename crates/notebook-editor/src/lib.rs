@@ -27,6 +27,7 @@ mod formatting;
 mod input_text;
 mod key_chords;
 mod kinds;
+mod list_drag_place;
 mod list_dragging;
 mod typing;
 mod viewport_scrolling;
@@ -43,10 +44,10 @@ pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
+pub use list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
 pub use list_dragging::{
-    BlockExtent, DragPointer, LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD,
-    LIST_MARKER_REACH, ListDragFrame, ListDragPlace, ListDragRelease, ListDragScene, ListDragging,
-    MovedBlock, list_drag_place,
+    LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragFrame,
+    ListDragRelease, ListDragScene, ListDragging, MovedBlock,
 };
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 

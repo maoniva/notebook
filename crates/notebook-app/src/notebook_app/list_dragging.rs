@@ -12,7 +12,6 @@ use notebook_model::{Block, BlockId, Kind};
 
 use super::NotebookApp;
 
-/// A list drag, with where the last frame drew the blocks for it.
 #[derive(Clone, Debug, Default)]
 pub(super) struct ListDrag {
     pub(super) dragging: ListDragging,
@@ -21,8 +20,6 @@ pub(super) struct ListDrag {
 }
 
 impl NotebookApp {
-    /// Takes a mouse's press on a list marker, and every move and release until it ends, for a list drag; and shows
-    /// the pointer as a hand that can grab over a list marker. Gives `None` for the input it leaves to the rest.
     pub(super) fn list_drag_takes_pointer(
         &mut self,
         pointer: &PointerEvent,
@@ -64,7 +61,6 @@ impl NotebookApp {
         }
     }
 
-    /// Puts a dragged list item back, as Escape does.
     pub(super) fn cancel_list_drag(&mut self, time: HostTime) -> EventOutcome {
         let Some(view) = self.view.as_ref() else {
             return EventOutcome::Ignored;
@@ -77,9 +73,11 @@ impl NotebookApp {
         EventOutcome::Handled
     }
 
-    /// The blocks the frame at `time` draws away from their places for a list drag, after scrolling while a lifted
-    /// item is near an edge of the viewport.
     pub(super) fn list_drag_frame(&mut self, time: HostTime) -> ListDragFrame {
+        self.list_drag.dragging.reduce_motion(
+            self.host_state
+                .is_some_and(|state| state.preferences.reduce_motion),
+        );
         let Some(view) = self.view.as_mut() else {
             return ListDragFrame::default();
         };
@@ -147,6 +145,10 @@ impl NotebookApp {
 
     fn move_list_drag(&mut self, point: Point, time: HostTime) {
         let was_lifted = self.list_drag.dragging.is_lifted();
+        self.list_drag.dragging.reduce_motion(
+            self.host_state
+                .is_some_and(|state| state.preferences.reduce_motion),
+        );
         let indent_step = Typography::at_text_size(self.text_size).indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {

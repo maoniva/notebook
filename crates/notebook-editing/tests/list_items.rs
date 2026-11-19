@@ -65,14 +65,13 @@ fn dropped(blocks: &[NoteBlock], edit: &Edit) -> Vec<NoteBlock> {
 }
 
 #[test]
-fn lifting_a_list_item_takes_its_child_blocks_and_each_slot_allows_one_level_past_the_block_before_it()
+fn lifting_a_list_item_takes_its_child_blocks_and_each_gap_allows_one_level_past_the_block_before_it()
  {
     let blocks = tour();
     let first = lifted(&blocks, 2);
     let child = lifted(&blocks, 3);
-    let deepest = |item: &LiftedListItem, slots: std::ops::RangeInclusive<usize>| {
-        slots
-            .map(|slot| item.deepest_indent_at(slot).get())
+    let deepest = |item: &LiftedListItem, gaps: std::ops::RangeInclusive<usize>| {
+        gaps.map(|gap| item.deepest_indent_at(gap).get())
             .collect::<Vec<_>>()
     };
     assert_eq!(first.lifted(), [id(2), id(3)]);
@@ -128,7 +127,7 @@ fn dropping_a_list_item_below_another_moves_it_with_its_child_blocks_and_keeps_e
 }
 
 #[test]
-fn a_sideways_drop_indents_the_lifted_blocks_together_clamped_to_the_slot_and_a_drop_where_it_started_is_no_edit()
+fn a_sideways_drop_indents_the_lifted_blocks_together_clamped_to_the_gap_and_a_drop_where_it_started_is_no_edit()
  {
     let blocks = tour();
     let first = lifted(&blocks, 2);

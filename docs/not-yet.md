@@ -67,6 +67,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The platform's edit and context menus, the macOS menu bar beyond its one item, Quit, and platform undo gestures, which need the app's undo state | `host-contract`, `host` |
 | Host services beyond the clipboard: opening a link, haptics, and the primary selection on Linux | `host-contract`, `host` |
 | Drag and drop between the app and other apps | `host-contract`, `host` |
+| List drag with a finger. A press on a list marker with a mouse lifts a list item; a hold of 400 ms with a finger (open question 10 of the Phase 1 spec) does nothing yet. | `notebook-editor`, `notebook-app`, ticket #47 |
+| A list drag over a list that reaches past the loaded blocks of its note. Such an item is not lifted, and a drag whose blocks stop being laid out while it scrolls stops. The old app's drag grew and trimmed its list as blocks loaded. | `notebook-editing` (`lift_list_item`), `notebook-editor` |
+| Sliding a lifted list item sideways, and laying it out again at its new indent. While lifted it is drawn at the indent it would land at at once, as laid out at its own indent, and it takes the new indent's width only when it drops; when that wraps it differently, the blocks below it jump to their places instead of sliding. | `notebook-editor`, `notebook-app` |
 | Text input on the web in browsers without `EditContext` | `host` (web) |
 | A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
 | Anything measured on a real iPhone. The app is installed on the owner's iPhone (`tools/install-iphone.sh`), but every check and number is the simulator's. | none |

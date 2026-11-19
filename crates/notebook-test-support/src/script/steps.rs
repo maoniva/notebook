@@ -13,6 +13,7 @@ use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
+use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
@@ -273,13 +274,6 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
     }),
-    ("expect blocks drawn at", read_blocks_drawn_at),
-    ("expect lifted item drawn at", |values| {
-        Ok(Step::ExpectLiftedItemDrawnAt(Some(point(values)?)))
-    }),
-    ("expect no lifted item", |_| {
-        Ok(Step::ExpectLiftedItemDrawnAt(None))
-    }),
     ("expect no caret drawn", |_| {
         Ok(Step::ExpectCaretDrawn(None))
     }),
@@ -329,7 +323,8 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let (read, rest) = match_phrase(STEPS, words)
         .or_else(|| match_phrase(SAVING_STEPS, words))
         .or_else(|| match_phrase(CONTROL_STEPS, words))
-        .or_else(|| match_phrase(WINDOW_STEPS, words))?;
+        .or_else(|| match_phrase(WINDOW_STEPS, words))
+        .or_else(|| match_phrase(LIST_DRAG_STEPS, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
@@ -466,14 +461,6 @@ fn read_block_tops(values: &mut Values) -> Result<Step, String> {
         block_tops.push(values.number("a block top")?);
     }
     Ok(Step::ExpectBlockTops(block_tops))
-}
-
-fn read_blocks_drawn_at(values: &mut Values) -> Result<Step, String> {
-    let mut tops = vec![values.number("a y in pixels")?];
-    while !values.rest_is_empty() {
-        tops.push(values.number("a y in pixels")?);
-    }
-    Ok(Step::ExpectBlocksDrawnAt(tops))
 }
 
 fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
