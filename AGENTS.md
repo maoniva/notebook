@@ -48,7 +48,8 @@ Phase 0's first ticket creates the checks and adds their commands here.
 
 - One spec per phase, and tickets that are vertical slices with blocking edges, all as GitHub issues.
 - A ticket is built test first, in its own worktree, on a branch off the phase branch.
-- A phase lands as one pull request from its phase branch into `main`, after code review.
+- A phase lands as one pull request from its phase branch into `main`. The agent running the phase merges it after
+  code review.
 - The process runs on the mattpocock skills: `grilling` and `domain-modeling` for decisions, `prototype` for
   experiments, `research`, `codebase-design` for a crate's interface, `tdd`, `code-review` and `pr`.
 - A ticket says what to build and leaves the choice of model to whoever picks it up.
