@@ -31,7 +31,7 @@ impl ListNumbering {
                 *count += 1;
                 Some(*count)
             }
-            Kind::Bullet | Kind::Task { .. } => None,
+            Kind::Bullet | Kind::Checkbox { .. } => None,
             Kind::Body | Kind::LargeHeading | Kind::SmallHeading => {
                 *count = 0;
                 None

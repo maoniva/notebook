@@ -1,0 +1,23 @@
+# A section break is drawn as a divider, except while the selection touches its block, when its text is drawn so
+# that it can be edited. The caret going into the block shows the text, and leaving it shows the divider again.
+
+note
+  body "Chapter one"
+  body "***"
+  body "Chapter two"
+host linux desktop
+app area 480 by 320
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 3 offset 11
+expect frame like section-break-while-editing-divider
+
+press keys for move up
+expect caret at note 1 block 2 offset 3
+refresh
+expect frame like section-break-while-editing-text
+
+press keys for move up
+refresh
+expect frame like section-break-while-editing-left

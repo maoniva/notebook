@@ -27,6 +27,7 @@ mod editing;
 mod far_places;
 mod formatting;
 mod keys;
+mod kinds;
 mod pointer;
 mod saving;
 mod scroller;
@@ -469,7 +470,7 @@ impl App for NotebookApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        self.hit_kind_at(point)
+        self.kind_of_hit(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

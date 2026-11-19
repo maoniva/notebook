@@ -22,7 +22,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
 | The numbers of a list that starts above the loaded blocks. `ListNumbering` counts from the first loaded block, so a numbered item whose list began in blocks not loaded yet is numbered too low until they load, when its layout is made again with the right number. | `notebook-library`, with a read of the kinds and indents before the loaded blocks |
-| A section break drawn as its text while the selection touches its block (spec question 6), so that it can be edited. Every section break is drawn as a divider, and a caret in one is drawn over the divider where its text would be. | `notebook-drawing`, with the selection |
 | A tick drawn in a checked checkbox. None of the bundled Inter files has a check mark and the display list has no lines, so a checked box is filled and its text drawn in a lighter ink. | `drawing` (lines), or a check mark glyph |
 | A caret at the end of a line that breaks inside a word. A text position has no affinity, so the text offset between such a line's last character and the next line's first is drawn at the next line's start, and a press past the end of such a line puts the caret before its last character. A line that breaks at a space is not affected: a press past its end puts the caret before the space. | `notebook-model` (an affinity on a text position), `text-layout` |
 | A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
@@ -32,6 +31,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Images and stickers sent by an on-screen keyboard (Android `commitContent`) | `host-contract`, `notebook-model` |
 | Text commands that move to a line's or a block's start and end, or by a sentence or the whole text. `TextCommand::Move` has a direction and a `TextUnit` but no way to say "to the boundary", so `action_for_text_command` takes a line backward as up and forward as down, and names no action for the other units; the native macOS host (`moveToBeginningOfLine:`, `moveToEndOfParagraph:`) needs them. | `host-contract`, `notebook-editor`, ticket #53 |
 | Shortcuts on keyboard layouts without Latin letters, which need the key a shortcut means beside the key typed | `host-contract` (`KeyEvent`), `host` |
+| Digit shortcuts with Shift, such as Mod+Shift+1 for a large heading, on layouts other than US. A key event names the character typed, not the key's place, so a digit chord matches the digit or the character Shift types with it on a US layout (`!` for `1`, `*` for `8`), and misses where Shift types another, as on a German or French layout. | `host-contract` (`KeyEvent`, with the key's place), `host`, `notebook-editor` (`ChordKey::Digit`) |
 
 ## Platforms
 

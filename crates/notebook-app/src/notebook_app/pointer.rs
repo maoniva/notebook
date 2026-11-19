@@ -23,9 +23,15 @@ impl NotebookApp {
                 }
                 EventOutcome::Handled
             }
-            PointerPhase::Down if primary && !self.platform_runs_selection_gestures() => {
+            PointerPhase::Down if primary => {
                 self.end_composition_for_own_change();
-                self.start_selecting(pointer.position, pointer.modifiers, time)
+                match self.checkbox_at(pointer.position) {
+                    Some(block) => self.check_by_press(block, time),
+                    None if !self.platform_runs_selection_gestures() => {
+                        self.start_selecting(pointer.position, pointer.modifiers, time)
+                    }
+                    None => EventOutcome::Ignored,
+                }
             }
             PointerPhase::Up if primary => {
                 self.stop_selecting();
@@ -39,8 +45,8 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn hit_kind_at(&self, point: Point) -> HitKind {
-        if self.toolbar_contains(point) {
+    pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
+        if self.toolbar_contains(point) || self.checkbox_at(point).is_some() {
             return HitKind::Control;
         }
         let over_a_block = self.drawn_blocks.iter().any(|placed| {
