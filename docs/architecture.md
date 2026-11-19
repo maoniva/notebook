@@ -37,13 +37,14 @@ These are words for how the code is built. They are defined here and kept out of
 - **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout
   and interface kit crates are kit crates.
 - **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
-- **Script**: a text file of input and actions that is run against the app through the test host.
-  `docs/design/scripts.md` gives its format.
+- **Script**: a text file of input and actions that is run against the app through the test host, or against the
+  real program through the script driver. `docs/design/scripts.md` gives its format.
 
 ## Crates
 
-Libraries live in `crates/`, the programs in `apps/desktop` and `apps/ios`, the checks in `xtask/`, and developer
-tools in `tools/`. Crates that know what a note is carry the `notebook-` prefix. Crates without it are kit crates.
+Libraries live in `crates/`, the programs in `apps/desktop` and `apps/ios`, the script driver in
+`apps/script-driver`, the checks in `xtask/`, and developer tools in `tools/`. Crates that know what a note is carry
+the `notebook-` prefix. Crates without it are kit crates.
 
 | Crate | Owns | Must not contain |
 |---|---|---|
@@ -74,7 +75,7 @@ The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and n
 A crate depends only on crates in a lower layer.
 
 ```
-6  notebook-desktop    notebook-ios         xtask
+6  notebook-desktop    notebook-ios         notebook-script-driver    xtask
 5  notebook-app
 4  notebook-toolbar
 3  notebook-editor     notebook-drawing     interface-kit
@@ -90,8 +91,10 @@ used only by tests and tools:
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
-and `notebook-ios` are the programs in `apps/`, and `xtask` holds the checks. The file also lists the kit crates and
-which crates may see each heavy library, and the folders where `unsafe` may appear.
+and `notebook-ios` are the programs in `apps/`, `notebook-script-driver` is the developer program that runs a script
+against the real program, on Linux so far (`docs/design/driving-a-host.md`), and `xtask` holds the checks. The
+script driver and `xtask` are tools, the only programs that may use the test-only crate. The file also lists the
+kit crates and which crates may see each heavy library, and the folders where `unsafe` may appear.
 
 ### Rules a check enforces
 
@@ -241,7 +244,7 @@ The aim is that time on the Mac finds host bugs only. Everything else fails on L
 | Display list tests | What a view draws, as data. Pixels through `drawing-cpu` for the few cases where pixels matter. | Linux |
 | Scripts on the test host | The whole app with no screen: keys, pointer, touch and scrolling in; display lists, requests and database rows out. Most behaviour tests live here. | Linux |
 | Checks for other platforms | The shared code compiles for Apple, Android and the web | Linux |
-| The real Linux app | Input methods, speed budgets and screenshots, under a virtual screen | Linux |
+| The real Linux app | Input methods, speed budgets, screenshots, and scripts run through the script driver, under a virtual screen | Linux |
 | The Mac | The macOS app and the iOS simulator | Mac, when it is free |
 
 The first six levels need no screen, no graphics card and no waiting, so they run on every change. The last two

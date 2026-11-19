@@ -1074,6 +1074,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-script-driver"
+version = "0.0.0"
+dependencies = [
+ "drawing-cpu",
+ "geometry",
+ "host",
+ "host-contract",
+ "notebook-app",
+ "notebook-test-support",
+]
+
+[[package]]
 name = "notebook-store"
 version = "0.0.0"
 dependencies = [

@@ -14,7 +14,7 @@ unsafe-folders = ["crates/host/src/apple", "crates/host/src/ios", "crates/host/s
 
 adapters = ["host", "host-test", "drawing-cpu", "notebook-store-sqlite"]
 test-only = ["notebook-test-support"]
-tools = ["xtask"]
+tools = ["notebook-script-driver", "xtask"]
 kit = [
     "geometry",
     "drawing",
@@ -33,7 +33,7 @@ kit = [
 3 = ["notebook-editor", "notebook-drawing", "interface-kit"]
 4 = ["notebook-toolbar"]
 5 = ["notebook-app"]
-6 = ["notebook-desktop", "notebook-ios", "xtask"]
+6 = ["notebook-desktop", "notebook-ios", "notebook-script-driver", "xtask"]
 
 [[heavy]]
 kind = "graphics and windowing"

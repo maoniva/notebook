@@ -796,3 +796,6 @@ against the same promises a real host keeps:
   which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
 - **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
   input system changes while text input is stopped.
+
+A real host's window can be driven by a script too, with the script's input in place of the platform's:
+`docs/design/driving-a-host.md`.

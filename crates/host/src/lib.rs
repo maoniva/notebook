@@ -19,8 +19,10 @@ pub mod apple;
 pub mod data_folder;
 /// The host for Linux.
 ///
-/// [`desktop::run`] opens one window and runs an app in it until the app closes it. [`desktop::WindowHost`] keeps the host
-/// contract's rules for that window without the window itself, so the rules can be tested with no screen.
+/// [`desktop::run`] opens one window and runs an app in it until the app closes it. [`desktop::DrivenWindow`] opens
+/// one whose event loop, clock and input a program gives instead, to run a script against it.
+/// [`desktop::WindowHost`] keeps the host contract's rules for that window without the window itself, so the rules
+/// can be tested with no screen.
 #[cfg(target_os = "linux")]
 pub mod desktop;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "ios"))]

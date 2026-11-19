@@ -61,11 +61,26 @@ pub struct WindowHost<A: App> {
     close_wanted: bool,
     pointer_position: Point,
     modifiers: Modifiers,
+    kept_requests: Option<Vec<HostRequest>>,
 }
 
 impl<A: App> WindowHost<A> {
     /// Starts `app` in a window whose surface is `surface`, sending it [`HostEventKind::Started`] at `now`.
     pub fn new(app: A, surface: SurfaceSize, now: HostTime) -> Self {
+        Self::starting(app, surface, now, None)
+    }
+
+    /// Starts `app` as [`Self::new`] does, and keeps every request it makes for [`Self::take_kept_requests`].
+    pub fn keeping_requests(app: A, surface: SurfaceSize, now: HostTime) -> Self {
+        Self::starting(app, surface, now, Some(Vec::new()))
+    }
+
+    fn starting(
+        app: A,
+        surface: SurfaceSize,
+        now: HostTime,
+        kept_requests: Option<Vec<HostRequest>>,
+    ) -> Self {
         let state = HostState {
             area: app_area(surface),
             abilities: linux::ABILITIES,
@@ -83,6 +98,7 @@ impl<A: App> WindowHost<A> {
             close_wanted: false,
             pointer_position: Point::default(),
             modifiers: Modifiers::NONE,
+            kept_requests,
         };
         host.deliver(now, HostEventKind::Started(state));
         host
@@ -149,14 +165,29 @@ impl<A: App> WindowHost<A> {
         }
     }
 
-    /// Tells the app of a new surface, if its size or scale changed.
-    pub fn resize(&mut self, surface: SurfaceSize, now: HostTime) {
+    /// Every request the app made since the last call, in order, when the host was started with
+    /// [`Self::keeping_requests`]; none otherwise.
+    pub fn take_kept_requests(&mut self) -> Vec<HostRequest> {
+        self.kept_requests
+            .as_mut()
+            .map(std::mem::take)
+            .unwrap_or_default()
+    }
+
+    /// The surface the app area is made from.
+    pub const fn surface(&self) -> SurfaceSize {
+        self.surface
+    }
+
+    /// Tells the app of a new surface, if its size or scale changed, and gives what the app answered; `Ignored`
+    /// when nothing changed.
+    pub fn resize(&mut self, surface: SurfaceSize, now: HostTime) -> EventOutcome {
         if surface == self.surface {
-            return;
+            return EventOutcome::Ignored;
         }
         self.surface = surface;
         self.state.area = app_area(surface);
-        self.deliver(now, HostEventKind::StateChanged(self.state));
+        self.deliver(now, HostEventKind::StateChanged(self.state))
     }
 
     /// Tells the app the platform's appearance changed, if it did.
@@ -183,8 +214,14 @@ impl<A: App> WindowHost<A> {
         self.modifiers = modifiers;
     }
 
-    /// Passes the app a turn of a wheel or a movement of fingers on a touchpad, as scrolling input at the pointer.
-    pub fn turn_wheel(&mut self, delta: WheelDelta, phase: ScrollPhase, now: HostTime) {
+    /// Passes the app a turn of a wheel or a movement of fingers on a touchpad, as scrolling input at the pointer,
+    /// and gives what the app answered.
+    pub fn turn_wheel(
+        &mut self,
+        delta: WheelDelta,
+        phase: ScrollPhase,
+        now: HostTime,
+    ) -> EventOutcome {
         let delta = match delta {
             WheelDelta::Lines { x, y } => ScrollDelta::Lines(Vector::new(-x, -y)),
             WheelDelta::DevicePixels { x, y } => {
@@ -201,7 +238,7 @@ impl<A: App> WindowHost<A> {
             position: self.pointer_position,
             modifiers: self.modifiers,
         };
-        self.deliver(now, HostEventKind::Scroll(scroll));
+        self.deliver(now, HostEventKind::Scroll(scroll))
     }
 
     /// Tells the app the window was hidden from view, such as by minimising it, or shown again.
@@ -243,6 +280,9 @@ impl<A: App> WindowHost<A> {
     fn take_app_requests(&mut self) {
         let mut requests = Vec::new();
         self.app.drain_requests(&mut requests);
+        if let Some(kept) = self.kept_requests.as_mut() {
+            kept.extend(requests.iter().cloned());
+        }
         for request in requests {
             match request {
                 HostRequest::Frame => self.frame_wanted = true,

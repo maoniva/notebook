@@ -25,6 +25,13 @@ impl HostKind {
             Self::Ios => ios_state(size),
         }
     }
+
+    pub fn words(self) -> &'static str {
+        HOSTS
+            .iter()
+            .find(|(_, host)| *host == self)
+            .map_or("an unnamed host", |(words, _)| words)
+    }
 }
 
 /// Where a script's library comes from.

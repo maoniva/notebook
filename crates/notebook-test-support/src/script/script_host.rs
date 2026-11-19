@@ -1,0 +1,128 @@
+use std::time::Duration;
+
+use drawing_cpu::Image;
+use geometry::Size;
+use host_contract::{EventOutcome, HostRequest, HostState, ScrollEvent, ScrollerMotion};
+use host_test::{TestHost, draw_image};
+use notebook_app::NotebookApp;
+
+/// A host a script runs against: the test host, or a real host's window driven by a program.
+///
+/// The runner takes every step of a script through these calls, so a step means the same on each host
+/// (`docs/design/driving-a-host.md`). An error is a failure of the host itself, such as a window system that stops
+/// answering, and fails the step that met it.
+pub trait ScriptHost {
+    /// The app, to read.
+    fn app(&self) -> &NotebookApp;
+
+    /// The state last sent to the app.
+    fn state(&self) -> HostState;
+
+    /// The screen refreshes: draws and presents a frame if the app asked for one since the last, and says whether
+    /// it did.
+    ///
+    /// # Errors
+    ///
+    /// Returns what went wrong when the frame cannot be presented.
+    fn refresh(&mut self) -> Result<bool, String>;
+
+    /// Draws and presents a frame whether or not the app asked for one, as when the platform needs the window's
+    /// content again.
+    ///
+    /// # Errors
+    ///
+    /// Returns what went wrong when the frame cannot be presented.
+    fn force_frame(&mut self) -> Result<(), String>;
+
+    /// Moves the host's clock on by `duration`, waking the app at each time it asked for on the way.
+    fn advance_time(&mut self, duration: Duration);
+
+    /// Sends scrolling input to a host that does not own its scroller.
+    fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome;
+
+    /// Sends a move of the scroller a host owns.
+    fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome;
+
+    /// Gives the app area a new size, as when the window is resized.
+    ///
+    /// # Errors
+    ///
+    /// Returns what went wrong when the host cannot take the new size.
+    fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String>;
+
+    /// Every request the app made since the last call, in order.
+    fn take_requests(&mut self) -> Vec<HostRequest>;
+
+    /// Whether any frame has been drawn yet.
+    fn has_drawn_frame(&self) -> bool;
+
+    /// An image of the last frame, at one image pixel per pixel, to compare with a stored image.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host has no such image, such as frames presented at another scale.
+    fn last_frame_image(&self) -> Result<Option<Image>, String>;
+
+    /// Tells the host the step on `line` of the script, whose words are `text`, is about to be taken.
+    fn step_starting(&mut self, line: usize, text: &str) {
+        let _ = (line, text);
+    }
+
+    /// Ends the run once every step has passed.
+    ///
+    /// # Errors
+    ///
+    /// Returns what went wrong after the last step, such as a frame presented while nothing happened.
+    fn finish(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+impl ScriptHost for TestHost<NotebookApp> {
+    fn app(&self) -> &NotebookApp {
+        Self::app(self)
+    }
+
+    fn state(&self) -> HostState {
+        Self::state(self)
+    }
+
+    fn refresh(&mut self) -> Result<bool, String> {
+        Ok(Self::refresh(self).is_some())
+    }
+
+    fn force_frame(&mut self) -> Result<(), String> {
+        Self::force_frame(self);
+        Ok(())
+    }
+
+    fn advance_time(&mut self, duration: Duration) {
+        Self::advance_time(self, duration);
+    }
+
+    fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome {
+        Self::send_scroll(self, scroll)
+    }
+
+    fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        Self::move_scroller(self, offset, motion)
+    }
+
+    fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self);
+        state.area.size = size;
+        Ok(self.set_state(state))
+    }
+
+    fn take_requests(&mut self) -> Vec<HostRequest> {
+        Self::take_requests(self)
+    }
+
+    fn has_drawn_frame(&self) -> bool {
+        self.last_frame().is_some()
+    }
+
+    fn last_frame_image(&self) -> Result<Option<Image>, String> {
+        Ok(self.last_frame().map(draw_image))
+    }
+}
