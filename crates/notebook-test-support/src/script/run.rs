@@ -16,13 +16,13 @@ use crate::script::drawn_frames::DrawnFrames;
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::{DefaultTextSize, HostKind, Scene, SceneLibrary};
+use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::steps::{POINTER_SHAPES, SavedAnchor, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
-use launching::launched_app;
+use launching::{AppSettings, launched_app};
 
 mod block_checks;
 mod clipboard_checks;
@@ -37,6 +37,7 @@ mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
 mod toolbar_checks;
+mod touch_checks;
 mod window_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
@@ -56,11 +57,12 @@ pub struct ScriptRun {
     names: LibraryNames,
     library_path: PathBuf,
     launched_at: Time,
-    default_text_size: DefaultTextSize,
+    app_settings: AppSettings,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
     haptics: ScriptHaptics,
     clipboard: ScriptClipboard,
+    text_input_requests: Vec<String>,
 }
 
 impl ScriptRun {
@@ -90,8 +92,12 @@ impl ScriptRun {
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
         let storage = RecordedStorage::default();
-        let app = launched_app(&path, scene.launched_at, scene.default_text_size, &storage)
-            .map_err(failure)?;
+        let app_settings = AppSettings {
+            default_text_size: scene.default_text_size,
+            blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
+        };
+        let app =
+            launched_app(&path, scene.launched_at, app_settings, &storage).map_err(failure)?;
         let Some(host) =
             open_host(app, host.state(scene.app_area), host.words()).map_err(failure)?
         else {
@@ -107,11 +113,12 @@ impl ScriptRun {
             names,
             library_path: path,
             launched_at: scene.launched_at,
-            default_text_size: scene.default_text_size,
+            app_settings,
             pointer_shape: None,
             storage,
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
+            text_input_requests: Vec::new(),
         };
         run.take_requests();
         Ok(Some(run))
@@ -163,6 +170,7 @@ impl ScriptRun {
         }
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
+        self.note_text_input_requests(&requests);
         self.requests.extend(requests);
     }
 
@@ -200,6 +208,7 @@ impl ScriptRun {
             Step::PlaceWindow(place) => self.host.place_window(place),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
             Step::Toolbar(ref toolbar_step) => return Some(self.take_toolbar_step(toolbar_step)),
+            Step::Touch(ref touch_step) => return Some(self.take_touch_step(touch_step)),
             Step::Clipboard(ref clipboard) if clipboard.is_input() => {
                 return Some(self.take_clipboard_input(clipboard));
             }
@@ -247,7 +256,7 @@ impl ScriptRun {
         let app = launched_app(
             &self.library_path,
             self.launched_at,
-            self.default_text_size,
+            self.app_settings,
             &self.storage,
         )?;
         self.requests.clear();
@@ -287,6 +296,7 @@ impl ScriptRun {
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
             Step::ExpectBlockTops(_) | Step::ExpectBlocksDrawn => self.check_drawn_blocks(step),
+            Step::ExpectPaperInPlaceOfBlocks(pixels) => self.check_paper_drawn(*pixels),
             Step::ListDrag(expectation) => self.check_list_drag(expectation),
             Step::ExpectTextSize(expected) => self.check_text_size(*expected),
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
@@ -295,7 +305,6 @@ impl ScriptRun {
             Step::ExpectScrollerAt { offset, extent } => self.check_scroller_at(*offset, *extent),
             Step::ExpectBounce(expected) => self.check_bounce(*expected),
             Step::ExpectNoDrift => self.drawn_frames.check_no_drift(),
-            Step::RepeatUntilNoFrame(_) => unreachable!("a repeat takes the steps it holds"),
             Step::ExpectCaret(position) => self.check_caret(*position),
             Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
@@ -320,26 +329,7 @@ impl ScriptRun {
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::ExpectNoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Step::ExpectWindowOpens(_) | Step::ExpectSavedWindowPlace(_) => self.check_window(step),
-            Step::Refresh
-            | Step::ForceFrame
-            | Step::Scroll(_)
-            | Step::Fingers { .. }
-            | Step::MoveScroller { .. }
-            | Step::MoveScrollerBy { .. }
-            | Step::AppArea(_)
-            | Step::Wait(_)
-            | Step::Pointer(..)
-            | Step::WindowFocus(_)
-            | Step::LaunchAgain(_)
-            | Step::PressKeysFor(_)
-            | Step::Type(_)
-            | Step::InputMethodCommits(_)
-            | Step::InputMethod(_)
-            | Step::Toolbar(_)
-            | Step::Lifecycle(_)
-            | Step::RefuseSaves(_)
-            | Step::StorageTakesTime(_)
-            | Step::PlaceWindow(_) => unreachable!("input is taken, not checked"),
+            _ => unreachable!("input is taken, not checked"),
         }
     }
 

@@ -24,7 +24,8 @@ impl Write for WrittenLines {
 }
 
 #[test]
-fn the_drift_log_writes_a_line_for_each_frame_after_the_first_and_no_drift_while_scrolling() {
+fn the_drift_log_writes_no_drift_after_the_first_frame_and_no_paper_in_place_of_blocks_while_scrolling()
+ {
     let path = new_test_folder().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
     let storage = start_storage_thread().expect("the storage thread starts");
@@ -43,6 +44,9 @@ fn the_drift_log_writes_a_line_for_each_frame_after_the_first_and_no_drift_while
 
     assert_eq!(
         String::from_utf8(written.0.borrow().clone()).expect("the lines are text"),
-        "frame drift: pixels=0\nframe drift: pixels=0\nframe drift: pixels=0\n"
+        "frame paper in place of blocks: pixels=0\n\
+         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\n\
+         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\n\
+         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\n"
     );
 }

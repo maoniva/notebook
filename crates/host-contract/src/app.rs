@@ -1,7 +1,7 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale, Size};
 
-use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, WindowPlace};
+use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace};
 
 /// The app's side of the contract, which a host runs.
 ///
@@ -29,6 +29,12 @@ pub trait App {
     fn window_place_at_open(&mut self) -> Option<WindowPlace> {
         None
     }
+
+    /// Takes the waker any of the app's threads may call to be woken on the main thread, given once by the host
+    /// before [`HostEventKind::Started`](crate::HostEventKind::Started).
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        let _ = waker;
+    }
 }
 
 impl<T: App + ?Sized> App for Box<T> {
@@ -54,6 +60,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn window_place_at_open(&mut self) -> Option<WindowPlace> {
         (**self).window_place_at_open()
+    }
+
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        (**self).wake_from_threads_with(waker);
     }
 }
 

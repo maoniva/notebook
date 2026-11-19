@@ -80,6 +80,22 @@ pub trait ScriptHost {
         modifiers: Modifiers,
     ) -> EventOutcome;
 
+    /// Sends a finger, the pointer `pointer`, touching down at `position`, moving there, lifting there or taken
+    /// away by the platform, as `phase` says.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform whose host passes no touches.
+    fn send_finger(
+        &mut self,
+        pointer: PointerId,
+        phase: PointerPhase,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let _ = (pointer, phase, position);
+        Err("this host passes no touches".to_owned())
+    }
+
     /// Sends a key going down or up, as the platform reports it.
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome;
 
@@ -154,6 +170,10 @@ pub trait ScriptHost {
         Err("this host's platform moves no selection through the text input document".to_owned())
     }
 
+    /// Delivers the wakes from another thread made since the last call to the app, as the host's main thread does
+    /// when its platform wakes it.
+    fn pass_thread_wakes(&mut self);
+
     /// Tells the host the step on `line` of the script, whose words are `text`, is about to be taken.
     fn step_starting(&mut self, line: usize, text: &str) {
         let _ = (line, text);
@@ -185,6 +205,10 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn force_frame(&mut self) -> Result<(), String> {
         Self::force_frame(self);
         Ok(())
+    }
+
+    fn pass_thread_wakes(&mut self) {
+        Self::pass_thread_wakes(self);
     }
 
     fn advance_time(&mut self, duration: Duration) {
@@ -236,6 +260,24 @@ impl ScriptHost for TestHost<NotebookApp> {
             button,
             modifiers,
         })
+    }
+
+    fn send_finger(
+        &mut self,
+        pointer: PointerId,
+        phase: PointerPhase,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
+            .then_some(PointerButton::Primary);
+        Ok(self.send_pointer(PointerEvent {
+            pointer,
+            kind: PointerKind::Finger,
+            phase,
+            position,
+            button,
+            modifiers: Modifiers::NONE,
+        }))
     }
 
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome {

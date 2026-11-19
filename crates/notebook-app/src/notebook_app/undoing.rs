@@ -22,7 +22,8 @@ impl NotebookApp {
     }
 
     fn take_in_read_note(&mut self) {
-        self.bring_view_up_to_date();
+        self.far_read_top_in_note = None;
+        self.wait_for_storage();
         self.let_go_of_layouts_not_loaded();
         self.bring_view_up_to_date();
     }

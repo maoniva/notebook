@@ -1,0 +1,51 @@
+# A host whose platform runs its own gestures over the text asks the app what lies under a point before letting one
+# begin: text goes to the platform's selection gestures, and a control, such as the toolbar or a list marker that a
+# finger holds to drag its item, goes to the app. Paper with no block on it is background.
+#
+# Each block is a line of 26 and margins of 8. Body text starts at 24. Bread's bullet is drawn from 36 to 41, and its
+# text starts at 53; Milk's checkbox is drawn from 29 to 43. With a finger, a list marker takes a point of its block
+# from 12 left of the marker to where the text starts, which is wider than a mouse's 4 on each side.
+
+note
+  body "Groceries for the week"
+  bullet "Bread"
+  checkbox unchecked "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 309 343 377
+expect hit kind at 100 322 text
+expect hit kind at 195 100 background
+expect hit kind at 100 356 text
+expect hit kind at 38 356 control
+expect hit kind at 26 350 control
+expect hit kind at 50 356 control
+expect hit kind at 55 356 text
+expect hit kind at 26 322 text
+expect hit kind at 36 390 control
+
+# The toolbar floats over Bread and Milk. Its rows are the app's, and beside its second row there is only paper.
+# A finger takes the control whose column of the row it touches: a tap at 30 401, below bold's 26 pixels from 372 to
+# 398, makes "Groceries" bold, where a mouse would press the row's edge and nothing else.
+platform selects 0 to 9
+refresh
+expect toolbar at 12 367 316 by 76
+expect hit kind at 100 390 control
+expect hit kind at 300 425 background
+tap at 30 401
+expect handled
+expect note 1 blocks body "Groceries for the week" bold 0 to 9, bullet "Bread", checkbox unchecked "Milk"
+
+# While the platform's scroller bounces 100 past the start, the frame draws every block 100 lower, and what lies
+# under a point is what the frame drew there: Bread's text and marker are at 456, and nothing is drawn at 322.
+move scroller to -100 dragging
+refresh
+expect bounce -100
+expect no toolbar
+expect hit kind at 100 456 text
+expect hit kind at 38 456 control
+expect hit kind at 100 322 background
+move scroller to 0 settled
+refresh

@@ -1,4 +1,6 @@
 use std::collections::HashSet;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use geometry::Point;
@@ -6,10 +8,11 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
     RequestId, ScrollEvent, ScrollerMotion, Scrolling, ServiceResult, TextCommand,
-    TextInputRequest, WindowPlace,
+    TextInputRequest, ThreadWaker, WindowPlace,
 };
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
+const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum WindowState {
@@ -40,6 +43,7 @@ pub struct TestHost<A: App> {
     window: WindowState,
     scroller: ScrollerPlace,
     window_place_at_open: Option<WindowPlace>,
+    woken_by_thread: Arc<AtomicBool>,
 }
 
 /// Where the scroller of a host that owns one is, as the platform's scroller holds it.
@@ -59,6 +63,11 @@ impl<A: App> TestHost<A> {
     /// `state`, at time zero.
     pub fn new(mut app: A, state: HostState) -> Self {
         let window_place_at_open = app.window_place_at_open();
+        let woken_by_thread = Arc::new(AtomicBool::new(false));
+        let woken = Arc::clone(&woken_by_thread);
+        app.wake_from_threads_with(ThreadWaker::new(move || {
+            woken.store(true, Ordering::SeqCst);
+        }));
         let mut host = Self {
             app,
             time: HostTime(Duration::ZERO),
@@ -76,6 +85,7 @@ impl<A: App> TestHost<A> {
             window: WindowState::Open,
             scroller: ScrollerPlace::default(),
             window_place_at_open,
+            woken_by_thread,
         };
         host.deliver(HostEventKind::Started(state));
         host
@@ -253,6 +263,17 @@ impl<A: App> TestHost<A> {
         matches!(self.window, WindowState::Closed)
     }
 
+    /// Delivers one [`HostEventKind::WokenByThread`] if a thread woke the app since the last, as a host's main thread
+    /// does when its platform wakes it. A wake made during a call to the app is delivered right after that call, so
+    /// this is for wakes made outside one, such as by a thread the test let go on.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the app wakes itself again in answer, over and over.
+    pub fn pass_thread_wakes(&mut self) {
+        self.take_app_requests();
+    }
+
     /// What lies under a point, as a host whose platform runs its own gestures asks.
     pub fn hit_kind(&self, point: Point) -> HitKind {
         self.app.hit_kind(point)
@@ -299,6 +320,25 @@ impl<A: App> TestHost<A> {
     }
 
     pub(crate) fn take_app_requests(&mut self) {
+        let mut wakes_in_a_row = 0;
+        loop {
+            self.take_requests_of_one_call();
+            if !self.woken_by_thread.swap(false, Ordering::SeqCst) {
+                return;
+            }
+            wakes_in_a_row += 1;
+            assert!(
+                wakes_in_a_row <= THREAD_WAKES_IN_A_ROW_LIMIT,
+                "the app woke itself from a thread more than {THREAD_WAKES_IN_A_ROW_LIMIT} times in a row"
+            );
+            self.app.handle_event(HostEvent {
+                time: self.time,
+                kind: HostEventKind::WokenByThread,
+            });
+        }
+    }
+
+    fn take_requests_of_one_call(&mut self) {
         loop {
             let mut drained = Vec::new();
             self.app.drain_requests(&mut drained);

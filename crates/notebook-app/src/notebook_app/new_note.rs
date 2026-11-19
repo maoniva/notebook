@@ -70,7 +70,8 @@ impl NotebookApp {
 
     fn take_in_note(&mut self, note: NoteId, part: NotePart) {
         self.library.load_note(note, part);
-        self.bring_view_up_to_date();
+        self.far_read_top_in_note = None;
+        self.wait_for_storage();
         self.let_go_of_layouts_not_loaded();
     }
 

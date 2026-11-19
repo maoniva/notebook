@@ -42,12 +42,13 @@ host starts the app there, at host time zero:
 | `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
+| `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
 text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
-default, such as `default-text-size`, names `default text size of the app`. The script driver runs each script at the
+default, such as `default-text-size`, names `default text size of the app`. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
 default text size its scene says, too; the real program run by `screenshot` and `speed` opens at the app's own.
 
 ### A library written in the script
@@ -110,6 +111,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `input method replaces <start> to <end> with "<text>"` | An input method replaces that range of the input text, in bytes, wherever the selection is, as macOS's and iOS's may |
 | `platform selects <anchor> to <head>` | The platform moves the selection to that selection anchor and head, in bytes of the input text, through the text input document, as its selection gestures do |
 | `covered insets <top> <right> <bottom> <left>` | The platform covers the app area that far in from each edge, as a phone's status bar and home indicator do |
+| `finger down at <x> <y>`, `finger moves to <x> <y>`, `finger up at <x> <y>` | A finger touches the app area at the point, moves there or lifts there: a pointer of its own, with `PointerKind::Finger`, as a host whose platform runs its own gestures passes a touch it leaves to the app. `finger cancelled at <x> <y>` is the platform taking the finger away (`Cancel`). |
+| `second finger down at <x> <y>`, `second finger up at <x> <y>` | A second finger, with a pointer of its own, touches or lifts while the first is down |
+| `tap at <x> <y>` | The finger touches the point and lifts there at once; `expect handled` and `expect ignored` look at the touch |
 | `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
@@ -118,6 +122,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `app goes to background`, `app comes to foreground` | The app leaves the screen or comes back: a `Lifecycle(Background)` or `Lifecycle(Foreground)` |
 | `close window` | The person asks to close the window: a `Lifecycle(CloseRequested)`. The test host closes it once the app asks to close, and `launch again` opens it again. |
 | `storage refuses saves`, `storage accepts saves` | From now on, storage answers every save as failed without writing it, or writes them again. Every other request is answered as before. |
+| `storage holds replies back` | From now on, storage keeps each reply the app does not wait for until the script lets it through, as a slow storage thread would. A reply the app waits for, such as a save's, comes when it waits, with every reply held before it, in the order they were sent. Until then storage answers at once: each reply is ready by the time the app next looks for one, which is what a script that says nothing gets. |
+| `storage lets replies through` | Every reply held back is ready, in order, and storage wakes the app through the host, as the storage thread does when it sends a reply; replies to later requests are still held. |
+| `storage answers at once` | Lets every held reply through as `storage lets replies through` does, and stops holding replies back. |
 | `storage takes <n> ms over each save` | From now on, storage takes `n` more milliseconds of the wall clock over each save, not of the host's clock. An app that waits for a save is then seen waiting, and one that does not is seen asking for more before the save is answered. |
 | `clipboard answers` | The clipboard answers the oldest request the app made of it that is not answered yet, as a clipboard would: a write is kept and answered as written, and a read is answered with what the clipboard holds in the formats the read asks for, in its order, which is nothing until something is written. The clipboard is the script's, so what it holds lasts over `launch again`, as the platform's does, and requests the app made before are forgotten. |
 | `clipboard refuses` | The clipboard refuses the oldest unanswered request the app made of it: `Failed(Refused)` |
@@ -134,7 +141,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
 | `expect viewport offset <n>` | The viewport offset now, in whole pixels |
 | `expect blocks drawn` | The last frame drew at least one block |
-| `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom |
+| `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom; `expect block tops none` when it drew none |
 | `expect text size <n>` | The text size blocks are laid out in now, in whole pixels |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
@@ -157,7 +164,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
 | `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
-| `expect block reads <read>, ...` | The reads of blocks the app sent storage since the last such expectation, in order, each `at launch`, `forward`, `backward`, `of a note` or `around a place`, and each written with a count before it, as in `20 around a place`, when it comes that many times in a row; `expect block reads none` when it sent none |
+| `expect block reads <read>, ...` | The reads of blocks the app sent storage since the last such expectation, in order, each `at launch`, `forward`, `backward`, `of a note` or `around a place`, and each written with a count before it, as in `20 around a place`, when it comes that many times in a row, and with `of <n> blocks` after it, as in `forward of 37 blocks`, to say how many blocks a read asked for; `expect block reads none` when it sent none |
 | `expect haptics <haptic> at <t> ms, ...` | The haptics the app asked the host to play since the last such expectation, each `armed` or `disarmed`, with the host's time when it asked, counted from the start in the script's waits; `expect haptics none` when there were none. Under a host that plays no haptics it expects none whatever it lists, since such a host gets no request, so one script checks both. |
 | `expect saves <answer>, ...` | Storage's answers to the saves the app sent since the last such expectation, in order, each `saved` or `refused`; `expect saves none` when it sent none. Every save the app sends is answered before the step that sent it ends. |
 | `expect window closes`, `expect window stays open` | Whether the app has asked the host to close the window since it was launched |
@@ -168,9 +175,12 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect toolbar at <x> <y> <width> by <height>` | The last frame drew the toolbar with its top left corner at that point of the app area and that size; `expect no toolbar` when it drew none |
 | `expect toolbar controls <action>, <action> ...` | The controls of the toolbar the last frame drew, row by row and from left to right, each by the name of its action, with `on` after it when it was shown on and `disabled` when it could not be pressed, as in `bold on, italic, undo disabled` |
 | `expect control for <action> at <x> <y>, <w> by <h>` | The last frame drew the control that names the action, such as `new note`, with its top left corner at that point of the app area and that size; `expect no control for <action>` when it drew none |
+| `expect hit kind at <x> <y> <kind>` | What the app says lies under the point when a host asks before letting one of the platform's gestures begin: `text`, `control` or `background` |
+| `expect text input requests <request>, ...` | The text input requests the app made since the last such expectation, in order, each `start`, `stop`, `end composing`, or `changed` and what changed, `text`, `selection` and `geometry` joined by `and`, as in `changed text and selection`; `expect text input requests none` when it made none |
 | `expect notebook height <n>` | The notebook height now, in whole pixels |
 | `expect window opens <w> by <h>`, `... at <x> <y>`, `... maximised` | What the app answered when the host last asked where to open the window, at launch or `launch again`, written as in `window placed`; `expect window opens where the host chooses` when it answered none |
 | `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
+| `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
 ## On the script driver
@@ -199,6 +209,7 @@ Every step means what it means on the test host, with these differences:
 - `window placed` asks the platform to move the window and to give its inside that size, or to maximise it, and
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
   leaves the window where it is, since it is the same window.
+- The finger steps and `tap at` fail the step: the Linux host passes no touches.
 - `platform selects`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1.

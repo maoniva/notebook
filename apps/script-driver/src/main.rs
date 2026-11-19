@@ -4,8 +4,9 @@
 //! `notebook-script-driver <script> <output-folder>` opens the script's library with the program's storage thread,
 //! opens a window through the platform's host and takes the script's steps, as `docs/design/driving-a-host.md`
 //! describes. Each step's input is given to the host where the platform's events arrive, and each frame the host
-//! presents is saved as `frame-<n>.png` in the output folder, beside the frame log `frame-log.txt` and the report
-//! `report.txt`. Nothing is posted to the system and nothing is read back from the screen.
+//! presents is saved as `frame-<n>.png` in the output folder (of a script that presents more than 100, only the
+//! first 100 and the last 10), beside the frame log `frame-log.txt` and the report `report.txt`. Nothing is posted
+//! to the system and nothing is read back from the screen.
 //!
 //! `notebook-script-driver trace <scroll> app <library-file> <trace-file>` runs the program on the library file on
 //! macOS and records a scroll trace while it plays the scroll named, inside the program; `trace <scroll> native
@@ -18,6 +19,7 @@
 //! not have, or a trace on a platform other than macOS.
 
 mod driven_host;
+mod presented_frames;
 mod scroll_traces;
 
 use std::ffi::OsString;

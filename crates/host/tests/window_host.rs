@@ -512,3 +512,43 @@ fn a_release_follows_its_press_and_a_release_with_no_press_is_dropped() {
         2
     );
 }
+
+#[test]
+fn a_wake_from_another_thread_signals_the_event_loop_and_reaches_the_app_once() {
+    let mut host = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::WokenByThread => vec![HostRequest::Frame],
+            _ => Vec::new(),
+        }),
+        SurfaceSize {
+            width: 1200,
+            height: 900,
+            scale_factor: 1.0,
+        },
+        AT_START,
+    );
+    let signals = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = std::sync::Arc::clone(&signals);
+    host.signal_thread_wakes_with(move || {
+        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    });
+    let waker = host
+        .app()
+        .thread_waker
+        .clone()
+        .expect("the app has its waker");
+
+    std::thread::spawn(move || waker.wake())
+        .join()
+        .expect("the waking thread ends");
+    assert!(!host.wants_frame());
+    host.pass_thread_wakes(AT_START);
+    host.pass_thread_wakes(AT_START);
+
+    assert_eq!(signals.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::WokenByThread]
+    );
+    assert!(host.wants_frame());
+}

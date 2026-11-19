@@ -16,6 +16,7 @@ tasks:
   input-method: tools/input-method-linux.sh
   window-place: tools/window-place-linux.sh
   clipboard: tools/clipboard-linux.sh
+  end-to-end: tools/end-to-end-linux.sh
   speed: cargo xtask speed
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling

@@ -1,6 +1,6 @@
 use std::fs::File;
 use std::io::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use drawing_vello::Image;
@@ -14,6 +14,8 @@ use host_contract::{
 use host_test::ScrollerPlace;
 use notebook_app::NotebookApp;
 use notebook_test_support::{InputMethodInput, ScriptHost};
+
+use crate::presented_frames::PresentedFrames;
 
 /// The host abilities of the host this driver drives.
 pub const HOST_ABILITIES: HostAbilities = host::driven::HOST_ABILITIES;
@@ -38,9 +40,8 @@ const SCREEN_REFRESH: Duration = Duration::from_millis(16);
 /// events arrive, and every frame it presents is saved.
 pub struct DrivenHost {
     window: DrivenWindow<NotebookApp>,
-    output_folder: PathBuf,
     report: File,
-    frames_saved: usize,
+    frames: PresentedFrames,
 }
 
 impl DrivenHost {
@@ -69,9 +70,8 @@ impl DrivenHost {
         .map_err(|error| format!("the window cannot be opened: {error}"))?;
         let mut host = Self {
             window,
-            output_folder: output_folder.to_path_buf(),
+            frames: PresentedFrames::new(output_folder),
             report,
-            frames_saved: 0,
         };
         host.write_report_header(script);
         let opened = host.window.state();
@@ -121,21 +121,27 @@ impl DrivenHost {
             .last_image()
             .cloned()
             .ok_or_else(|| "the host presented no image".to_owned())?;
-        self.frames_saved += 1;
-        let name = format!("frame-{:04}.png", self.frames_saved);
-        let path = self.output_folder.join(&name);
-        std::fs::write(&path, image.into_png())
-            .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
-        self.write_report(&format!(
-            "  frame {} presented by the host, saved as {name}",
-            self.frames_saved
-        ));
+        let line = self.frames.take(image)?;
+        self.write_report(&line);
         Ok(())
     }
 
     const fn scale(&self) -> f32 {
         let Scale(scale) = self.window.state().area.scale;
         scale
+    }
+}
+
+impl Drop for DrivenHost {
+    fn drop(&mut self) {
+        match self.frames.save_last_frames() {
+            Ok(lines) => {
+                for line in lines {
+                    self.write_report(&line);
+                }
+            }
+            Err(error) => eprintln!("notebook-script-driver: {error}"),
+        }
     }
 }
 
@@ -165,6 +171,10 @@ impl ScriptHost for DrivenHost {
             .force_frame()
             .map_err(|error| error.to_string())?;
         self.save_presented_frame()
+    }
+
+    fn pass_thread_wakes(&mut self) {
+        self.window.pass_thread_wakes();
     }
 
     fn advance_time(&mut self, duration: Duration) {
@@ -393,7 +403,7 @@ impl ScriptHost for DrivenHost {
             if self.refresh()? {
                 return Err(format!(
                     "the host presented frame {} while nothing happened",
-                    self.frames_saved
+                    self.frames.presented()
                 ));
             }
         }

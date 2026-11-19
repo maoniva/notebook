@@ -7,8 +7,8 @@ use notebook_editing::{LoadedRun, Patch, UndoSteps};
 use notebook_model::{BlockId, NoteBlock, NotebookId, Selection, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, NoteRequest, NoteSummary, PlaceRequest, RequestNumber, Storage,
-    StorageAnswer, StorageRequest, StoreError,
+    NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
+    StoreError,
 };
 
 use crate::saving::{Saving, ViewToSave};
@@ -127,9 +127,7 @@ impl OpenLibrary {
     /// Asks for up to `count` more blocks at one end of the loaded blocks. Does nothing when that end is the
     /// notebook's, when a read at that end is awaited, or when no block is loaded.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
-        let reading_there = self.awaited.iter().any(|(_, awaited)| {
-            matches!(awaited, AwaitedAnswer::Blocks(awaited) if awaited.direction == direction)
-        });
+        let reading_there = self.is_reading_more(direction);
         let edge = match direction {
             Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
             Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
@@ -212,20 +210,54 @@ impl OpenLibrary {
                 self.fail(LibraryError::StorageEnded);
                 return;
             };
-            let Some(place) = self
-                .awaited
-                .iter()
-                .position(|(number, _)| *number == reply.request_number)
-            else {
-                continue;
-            };
-            let (_, awaited) = self.awaited.remove(place);
-            match (awaited, reply.answer) {
-                (AwaitedAnswer::Saved, answer) => self.saving.take_in_answer(&answer),
-                (awaited, Ok(answer)) => self.take_in(awaited, answer),
-                (_, Err(error)) => self.fail(LibraryError::Store(error)),
-            }
+            self.take_in_reply(reply);
         }
+    }
+
+    /// Takes in every reply that has come, without waiting for any, and says whether one of them brought blocks.
+    pub fn take_in_ready_replies(&mut self) -> bool {
+        let mut brought_blocks = false;
+        while !self.awaited.is_empty() {
+            let Some(reply) = self.storage.try_reply() else {
+                break;
+            };
+            brought_blocks |= self.take_in_reply(reply);
+        }
+        brought_blocks
+    }
+
+    /// Calls `wake`, from the storage thread, each time a reply is ready, so that the caller can take it in without
+    /// waiting.
+    pub fn wake_on_reply(&self, wake: ReplyWake) {
+        self.storage.wake_on_reply(wake);
+    }
+
+    /// Whether the read at launch is taken in, or can no longer come.
+    #[must_use]
+    pub fn launch_read_is_in(&self) -> bool {
+        !self
+            .awaited
+            .iter()
+            .any(|(_, awaited)| matches!(awaited, AwaitedAnswer::Launch { .. }))
+    }
+
+    /// Whether a read of more blocks at the `direction` end of the loaded blocks is awaited.
+    #[must_use]
+    pub fn is_reading_more(&self, direction: Direction) -> bool {
+        self.awaited.iter().any(|(_, awaited)| {
+            matches!(awaited, AwaitedAnswer::Blocks(awaited) if awaited.direction == direction)
+        })
+    }
+
+    /// Whether a read whose blocks take the place of the loaded blocks is awaited: of a note, or around a place.
+    #[must_use]
+    pub fn is_loading_in_place(&self) -> bool {
+        self.awaited.iter().any(|(_, awaited)| {
+            matches!(
+                awaited,
+                AwaitedAnswer::LoadedNote(_) | AwaitedAnswer::Around(_)
+            )
+        })
     }
 
     /// Whether a request is waiting for its reply.
@@ -358,97 +390,9 @@ impl OpenLibrary {
         }
     }
 
-    fn fail(&mut self, error: LibraryError) {
+    pub(crate) fn fail(&mut self, error: LibraryError) {
         self.failure.get_or_insert(error);
         self.awaited.clear();
-    }
-
-    fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
-        match (awaited, answer) {
-            (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
-            (AwaitedAnswer::WindowPlace, StorageAnswer::WindowPlace(place)) => {
-                self.saving.take_in_window_place(place);
-            }
-            (AwaitedAnswer::TextSize, StorageAnswer::TextSize(text_size)) => {
-                self.saving.take_in_saved_text_size(text_size);
-            }
-            (
-                AwaitedAnswer::Launch {
-                    blocks_before,
-                    blocks_after,
-                    environment,
-                },
-                StorageAnswer::ReadAtLaunch(launched),
-            ) => {
-                self.take_in_launch(
-                    launched.map(|launched| *launched),
-                    blocks_before,
-                    blocks_after,
-                );
-                if let Some(notebook) = self.notebook.as_ref() {
-                    self.saving.take_in_launch(notebook, Some(environment));
-                }
-            }
-            (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(blocks)) => {
-                self.take_in_blocks(request, blocks);
-            }
-            (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(blocks)) => {
-                self.take_in_loaded_note(request, blocks);
-            }
-            (AwaitedAnswer::Around(request), StorageAnswer::BlocksAround(around)) => {
-                self.take_in_blocks_around(request, around);
-            }
-            (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
-        }
-    }
-
-    fn take_in_launch(
-        &mut self,
-        launched: Option<LaunchedNotebook>,
-        blocks_before: u32,
-        blocks_after: u32,
-    ) {
-        let Some(launched) = launched else {
-            self.found_no_notebook = true;
-            return;
-        };
-        let anchor_place = launched.anchor.and_then(|anchor| {
-            launched
-                .blocks
-                .iter()
-                .position(|note_block| note_block.block.id() == anchor.block)
-        });
-        let read_before = anchor_place.unwrap_or(0);
-        let read_after = launched.blocks.len() - read_before;
-        self.reaches_start = read_before < whole(blocks_before);
-        self.reaches_end = read_after < whole(blocks_after);
-        self.loaded_blocks = launched.blocks;
-        self.notebook = Some(OpenNotebook {
-            id: launched.id,
-            name: launched.name,
-            notes: launched.notes,
-            anchor: launched.anchor,
-        });
-    }
-
-    fn take_in_blocks(&mut self, request: BlocksRequest, mut blocks: Vec<NoteBlock>) {
-        self.saving.put_over_stored(&mut blocks);
-        let reaches = blocks.len() < whole(request.count);
-        let from = Some(request.from);
-        match request.direction {
-            Direction::Forward => {
-                if self.loaded_blocks.last().map(|edge| edge.block.id()) == from {
-                    self.loaded_blocks.extend(blocks);
-                    self.reaches_end = reaches;
-                }
-            }
-            Direction::Backward => {
-                if self.loaded_blocks.first().map(|edge| edge.block.id()) == from {
-                    self.loaded_blocks.splice(..0, blocks);
-                    self.reaches_start = reaches;
-                }
-            }
-        }
     }
 }
 

@@ -1,8 +1,13 @@
+use std::collections::HashMap;
 use std::time::Duration;
 
-use geometry::{pixels_from_whole, whole_pixels_toward_zero};
+use geometry::{Point, pixels_from_whole, whole_pixels_at_most, whole_pixels_toward_zero};
 use host_contract::HostTime;
+use notebook_editing::LiftedListItem;
+use notebook_model::BlockId;
+use notebook_view::NotebookView;
 
+use crate::list_drag_place::BlockExtent;
 use crate::list_dragging::LIST_DRAG_SCROLL_EDGE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,4 +57,46 @@ pub fn distance_into_edge(y: f32, viewport_height: u32) -> f32 {
     } else {
         0.0
     }
+}
+
+pub fn extents(
+    item: &LiftedListItem,
+    view: &NotebookView,
+) -> Option<(Vec<BlockExtent>, Vec<BlockExtent>)> {
+    let placed: HashMap<BlockId, BlockExtent> = view
+        .laid_out_blocks()
+        .iter()
+        .filter_map(|placed| {
+            let top = i64::try_from(placed.block_top).ok()?;
+            Some((
+                placed.block,
+                BlockExtent {
+                    top,
+                    bottom: top + i64::from(placed.height),
+                },
+            ))
+        })
+        .collect();
+    let lifted = item
+        .lifted()
+        .iter()
+        .map(|block| placed.get(block).copied())
+        .collect::<Option<Vec<_>>>()?;
+    let others = item
+        .others()
+        .map(|block| placed.get(&block).copied())
+        .collect::<Option<Vec<_>>>()?;
+    Some((lifted, others))
+}
+
+pub fn block_tops(view: &NotebookView) -> HashMap<BlockId, i64> {
+    view.laid_out_blocks()
+        .iter()
+        .filter_map(|placed| Some((placed.block, i64::try_from(placed.block_top).ok()?)))
+        .collect()
+}
+
+pub fn notebook_y(point: Point, view: &NotebookView) -> i64 {
+    i64::from(whole_pixels_at_most(point.y))
+        + i64::try_from(view.viewport_offset()).unwrap_or(i64::MAX)
 }

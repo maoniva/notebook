@@ -1,0 +1,150 @@
+use std::fmt;
+
+use geometry::Point;
+use host_contract::{HitKind, InputChanges, PointerPhase, TextInputRequest};
+
+use crate::script::steps::{ReadStep, Step};
+use crate::script::words::Values;
+
+/// A step about fingers on the screen, what lies under a point and the requests the app makes of text input.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TouchStep {
+    Finger {
+        finger: Finger,
+        phase: PointerPhase,
+        at: Point,
+    },
+    Tap(Point),
+    ExpectHitKind(Point, HitKind),
+    ExpectTextInputRequests(Vec<String>),
+}
+
+/// Which of two fingers a step moves: each has a pointer of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Finger {
+    First,
+    Second,
+}
+
+/// The steps about fingers and text input requests, read beside the others.
+pub const TOUCH_STEPS: &[(&str, ReadStep)] = &[
+    ("finger down at", |values| {
+        finger(values, Finger::First, PointerPhase::Down)
+    }),
+    ("finger moves to", |values| {
+        finger(values, Finger::First, PointerPhase::Move)
+    }),
+    ("finger up at", |values| {
+        finger(values, Finger::First, PointerPhase::Up)
+    }),
+    ("finger cancelled at", |values| {
+        finger(values, Finger::First, PointerPhase::Cancel)
+    }),
+    ("second finger down at", |values| {
+        finger(values, Finger::Second, PointerPhase::Down)
+    }),
+    ("second finger up at", |values| {
+        finger(values, Finger::Second, PointerPhase::Up)
+    }),
+    ("tap at", |values| {
+        Ok(Step::Touch(TouchStep::Tap(point(values)?)))
+    }),
+    ("expect hit kind at", |values| {
+        let at = point(values)?;
+        let kind = values.one_of("text, control or background", HIT_KINDS)?;
+        Ok(Step::Touch(TouchStep::ExpectHitKind(at, kind)))
+    }),
+    (
+        "expect text input requests",
+        read_expect_text_input_requests,
+    ),
+];
+
+const HIT_KINDS: &[(&str, HitKind)] = &[
+    ("text", HitKind::Text),
+    ("control", HitKind::Control),
+    ("background", HitKind::Background),
+];
+
+fn finger(values: &mut Values, finger: Finger, phase: PointerPhase) -> Result<Step, String> {
+    Ok(Step::Touch(TouchStep::Finger {
+        finger,
+        phase,
+        at: point(values)?,
+    }))
+}
+
+fn point(values: &mut Values) -> Result<Point, String> {
+    let x = values.number("an x in pixels")?;
+    let y = values.number("a y in pixels")?;
+    Ok(Point::new(x, y))
+}
+
+fn read_expect_text_input_requests(values: &mut Values) -> Result<Step, String> {
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::Touch(TouchStep::ExpectTextInputRequests(Vec::new())));
+    }
+    let mut requests = Vec::new();
+    for request_words in values.rest().split(|word| !word.quoted && word.text == ",") {
+        let words: Vec<&str> = request_words
+            .iter()
+            .map(|word| word.text.as_str())
+            .collect();
+        requests.push(written_text_input_request(&words)?);
+    }
+    Ok(Step::Touch(TouchStep::ExpectTextInputRequests(requests)))
+}
+
+fn written_text_input_request(words: &[&str]) -> Result<String, String> {
+    match words {
+        ["start" | "stop"] | ["end", "composing"] => Ok(words.join(" ")),
+        ["changed", parts @ ..] if !parts.is_empty() => {
+            let mut changes = InputChanges::default();
+            for (index, part) in parts.iter().enumerate() {
+                let wanted = if index % 2 == 0 { None } else { Some("and") };
+                match (wanted, *part) {
+                    (Some(and), word) if word == and => {}
+                    (None, "text") => changes.text = true,
+                    (None, "selection") => changes.selection = true,
+                    (None, "geometry") => changes.geometry = true,
+                    _ => {
+                        return Err(format!(
+                            "expected what changed: text, selection or geometry joined by \"and\", but found \"{}\"",
+                            words.join(" ")
+                        ));
+                    }
+                }
+            }
+            Ok(WrittenTextInputRequest(&TextInputRequest::Changed(changes)).to_string())
+        }
+        _ => Err(format!(
+            "expected a text input request: start, stop, end composing or changed, but found \"{}\"",
+            words.join(" ")
+        )),
+    }
+}
+
+/// A text input request written as a script writes it.
+pub struct WrittenTextInputRequest<'a>(pub &'a TextInputRequest);
+
+impl fmt::Display for WrittenTextInputRequest<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            TextInputRequest::Start(_) => write!(f, "start"),
+            TextInputRequest::Stop => write!(f, "stop"),
+            TextInputRequest::EndComposing => write!(f, "end composing"),
+            TextInputRequest::Changed(changes) => {
+                let parts: Vec<&str> = [
+                    (changes.text, "text"),
+                    (changes.selection, "selection"),
+                    (changes.geometry, "geometry"),
+                ]
+                .into_iter()
+                .filter_map(|(changed, part)| changed.then_some(part))
+                .collect();
+                write!(f, "changed {}", parts.join(" and "))
+            }
+        }
+    }
+}

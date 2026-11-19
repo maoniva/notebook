@@ -4,7 +4,8 @@ use notebook_store::NoteSummary;
 
 use super::ScriptRun;
 use crate::script::launch_time::utc_words;
-use crate::script::recorded_storage::{BLOCK_READS, BlockRead, SAVE_ANSWERS, SaveAnswer};
+use crate::script::recorded_storage::{BLOCK_READS, SAVE_ANSWERS, SaveAnswer, SentBlockRead};
+use crate::script::saving_steps::{StorageReplies, StorageStep};
 use crate::script::steps::{SavedAnchor, Step};
 
 type NoteTime = (&'static str, fn(&NoteSummary) -> Time);
@@ -17,8 +18,18 @@ impl ScriptRun {
     pub(super) fn take_saving_input(&mut self, step: &Step) -> Option<Result<(), String>> {
         match *step {
             Step::Lifecycle(lifecycle) => self.host.send_lifecycle(lifecycle),
-            Step::RefuseSaves(refusing) => self.storage.refuse_saves(refusing),
-            Step::StorageTakesTime(time) => self.storage.take_time_over_saves(time),
+            Step::Storage(StorageStep::RefuseSaves(refusing)) => {
+                self.storage.refuse_saves(refusing);
+            }
+            Step::Storage(StorageStep::TakesTime(time)) => self.storage.take_time_over_saves(time),
+            Step::Storage(StorageStep::Replies(replies)) => {
+                self.storage
+                    .hold_replies_back(replies == StorageReplies::HeldBack);
+                if replies != StorageReplies::HeldBack {
+                    self.storage.let_replies_through();
+                    self.host.pass_thread_wakes();
+                }
+            }
             _ => return None,
         }
         Some(Ok(()))
@@ -49,9 +60,13 @@ impl ScriptRun {
         ))
     }
 
-    fn check_block_reads(&self, expected: &[BlockRead]) -> Result<(), String> {
+    fn check_block_reads(&self, expected: &[SentBlockRead]) -> Result<(), String> {
         let sent = self.storage.take_block_reads();
-        if sent == expected {
+        let matches = |(expected, sent): (&SentBlockRead, &SentBlockRead)| {
+            expected.read == sent.read
+                && expected.count.is_none_or(|count| sent.count == Some(count))
+        };
+        if sent.len() == expected.len() && expected.iter().zip(&sent).all(matches) {
             return Ok(());
         }
         Err(format!(
@@ -156,18 +171,27 @@ fn words_for<T: PartialEq>(items: &[T], words: &[(&str, T)]) -> String {
         .join(", ")
 }
 
-fn counted_words_for(reads: &[BlockRead]) -> String {
+fn counted_words_for(reads: &[SentBlockRead]) -> String {
     if reads.is_empty() {
         return "none".to_owned();
     }
+    let reads: Vec<String> = reads
+        .iter()
+        .map(|sent| {
+            let words = words_for(&[sent.read], BLOCK_READS);
+            sent.count.map_or_else(
+                || words.clone(),
+                |count| format!("{words} of {count} blocks"),
+            )
+        })
+        .collect();
     reads
         .chunk_by(|ahead, behind| ahead == behind)
         .map(|same| {
-            let words = words_for(&same[..1], BLOCK_READS);
             if same.len() == 1 {
-                words
+                same[0].clone()
             } else {
-                format!("{} {words}", same.len())
+                format!("{} {}", same.len(), same[0])
             }
         })
         .collect::<Vec<_>>()

@@ -301,6 +301,45 @@ fn every_service_request_is_answered_unavailable_when_the_layout_pass_ends() {
     assert!(!host.wants_layout());
 }
 
+#[test]
+fn a_wake_from_another_thread_signals_the_main_thread_and_reaches_the_app_once() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::WokenByThread => vec![HostRequest::Frame],
+        _ => Vec::new(),
+    });
+    let _ = host.frame(AT_START);
+    let signals = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = std::sync::Arc::clone(&signals);
+    host.signal_thread_wakes_with(move || {
+        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    });
+    let waker = host
+        .app()
+        .thread_waker
+        .clone()
+        .expect("the app has its waker");
+
+    std::thread::spawn(move || {
+        waker.wake();
+        waker.wake();
+    })
+    .join()
+    .expect("the waking thread ends");
+    assert!(!host.wants_layout());
+    host.pass_thread_wakes(LATER);
+    host.pass_thread_wakes(LATER);
+
+    assert_eq!(signals.load(std::sync::atomic::Ordering::SeqCst), 2);
+    let woken = host
+        .app()
+        .event_kinds()
+        .into_iter()
+        .filter(|kind| *kind == HostEventKind::WokenByThread)
+        .count();
+    assert_eq!(woken, 1);
+    assert!(host.wants_layout());
+}
+
 fn driven_asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
 ) -> ScrollerHost<RecordingApp> {

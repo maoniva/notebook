@@ -2,6 +2,7 @@ use std::error::Error;
 use std::fmt;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::database::{Database, DatabaseError};
 use crate::error::StoreError;
@@ -38,14 +39,59 @@ impl fmt::Display for StorageEnded {
 
 impl Error for StorageEnded {}
 
-/// The caller's end of the link to the storage thread.
+/// A function the storage thread calls each time a reply is ready, from its own thread.
+#[derive(Clone)]
+pub struct ReplyWake(Arc<dyn Fn() + Send + Sync>);
+
+impl ReplyWake {
+    /// A wake that calls `wake`.
+    pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
+        Self(Arc::new(wake))
+    }
+
+    /// Calls the function.
+    pub fn wake(&self) {
+        (self.0)();
+    }
+}
+
+impl fmt::Debug for ReplyWake {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ReplyWake")
+    }
+}
+
+/// What carries requests to storage and replies back, behind [`Storage`]: the channels to the storage thread, or a
+/// test's own link that decides when each reply is ready.
+pub trait StorageLink: fmt::Debug + Send {
+    /// Sends a request, without waiting for it to be done.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when storage has ended.
+    fn send(
+        &self,
+        request_number: RequestNumber,
+        request: StorageRequest,
+    ) -> Result<(), StorageEnded>;
+
+    /// The next reply, if one is ready. Never waits.
+    fn try_reply(&self) -> Option<StorageReply>;
+
+    /// Waits for the next reply. `None` when storage has ended and every reply has been taken.
+    fn wait_for_reply(&self) -> Option<StorageReply>;
+
+    /// Calls `wake` each time a reply is ready from now on, and once at once, in case one became ready before.
+    fn wake_on_reply(&self, wake: ReplyWake);
+}
+
+/// The caller's end of the link to storage.
 ///
 /// Sending never waits. Replies come back in the order the requests were sent, and the caller waits for one only
 /// by choice, with [`Storage::wait_for_reply`].
 #[derive(Debug)]
 pub struct Storage {
-    requests: Sender<(RequestNumber, StorageRequest)>,
-    replies: Receiver<StorageReply>,
+    link: Box<dyn StorageLink>,
 }
 
 /// The storage thread's end of the link: it answers each request in turn.
@@ -53,6 +99,14 @@ pub struct Storage {
 pub struct StorageServer {
     requests: Receiver<(RequestNumber, StorageRequest)>,
     replies: Sender<StorageReply>,
+    wake: Arc<Mutex<Option<ReplyWake>>>,
+}
+
+#[derive(Debug)]
+struct ChannelLink {
+    requests: Sender<(RequestNumber, StorageRequest)>,
+    replies: Receiver<StorageReply>,
+    wake: Arc<Mutex<Option<ReplyWake>>>,
 }
 
 /// Makes the two ends of a link to the storage thread.
@@ -60,24 +114,22 @@ pub struct StorageServer {
 pub fn storage_link() -> (Storage, StorageServer) {
     let (request_sender, request_receiver) = mpsc::channel();
     let (reply_sender, reply_receiver) = mpsc::channel();
-    let storage = Storage {
+    let wake = Arc::new(Mutex::new(None));
+    let storage = Storage::over(ChannelLink {
         requests: request_sender,
         replies: reply_receiver,
-    };
+        wake: Arc::clone(&wake),
+    });
     let server = StorageServer {
         requests: request_receiver,
         replies: reply_sender,
+        wake,
     };
     (storage, server)
 }
 
-impl Storage {
-    /// Sends a request, without waiting for it to be done.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the storage thread has ended.
-    pub fn send(
+impl StorageLink for ChannelLink {
+    fn send(
         &self,
         request_number: RequestNumber,
         request: StorageRequest,
@@ -87,16 +139,57 @@ impl Storage {
             .map_err(|_unsent| StorageEnded)
     }
 
-    /// The next reply, if one has come. Never waits.
-    #[must_use]
-    pub fn try_reply(&self) -> Option<StorageReply> {
+    fn try_reply(&self) -> Option<StorageReply> {
         self.replies.try_recv().ok()
     }
 
-    /// Waits for the next reply. `None` when the storage thread has ended and every reply has been taken.
+    fn wait_for_reply(&self) -> Option<StorageReply> {
+        self.replies.recv().ok()
+    }
+
+    fn wake_on_reply(&self, wake: ReplyWake) {
+        *self.wake.lock().unwrap_or_else(PoisonError::into_inner) = Some(wake.clone());
+        wake.wake();
+    }
+}
+
+impl Storage {
+    /// The caller's end of `link`.
+    pub fn over(link: impl StorageLink + 'static) -> Self {
+        Self {
+            link: Box::new(link),
+        }
+    }
+
+    /// Sends a request, without waiting for it to be done.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when storage has ended.
+    pub fn send(
+        &self,
+        request_number: RequestNumber,
+        request: StorageRequest,
+    ) -> Result<(), StorageEnded> {
+        self.link.send(request_number, request)
+    }
+
+    /// The next reply, if one is ready. Never waits.
+    #[must_use]
+    pub fn try_reply(&self) -> Option<StorageReply> {
+        self.link.try_reply()
+    }
+
+    /// Waits for the next reply. `None` when storage has ended and every reply has been taken.
     #[must_use]
     pub fn wait_for_reply(&self) -> Option<StorageReply> {
-        self.replies.recv().ok()
+        self.link.wait_for_reply()
+    }
+
+    /// Calls `wake`, from the storage thread, each time a reply is ready from now on, and once at once, in case one
+    /// became ready before.
+    pub fn wake_on_reply(&self, wake: ReplyWake) {
+        self.link.wake_on_reply(wake);
     }
 }
 
@@ -113,9 +206,7 @@ impl StorageServer {
     }
 
     /// Answers each request with what `answer` gives, in the order they came, until [`StorageRequest::Close`] comes
-    /// or the caller's end is dropped.
-    ///
-    /// A test answers requests its own way through this, such as by passing them on to another storage thread.
+    /// or the caller's end is dropped, and wakes the caller after each reply when it asked to be woken.
     pub fn serve_with(
         self,
         mut answer: impl FnMut(StorageRequest) -> Result<StorageAnswer, StoreError>,
@@ -126,7 +217,18 @@ impl StorageServer {
                 request_number,
                 answer: answer(request),
             };
-            if self.replies.send(reply).is_err() || closing {
+            if self.replies.send(reply).is_err() {
+                return;
+            }
+            let wake = self
+                .wake
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            if let Some(wake) = wake {
+                wake.wake();
+            }
+            if closing {
                 return;
             }
         }

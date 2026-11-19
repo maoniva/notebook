@@ -1,4 +1,4 @@
-use host_contract::{EventOutcome, HostRequest, HostTime, KeyEvent, ScrollReason, TextCommand};
+use host_contract::{EventOutcome, HostRequest, HostTime, KeyEvent, TextCommand};
 use notebook_editor::{
     Action, CaretBlock, TypedPiece, action_for_key, action_for_text_command, move_selection,
 };
@@ -119,7 +119,7 @@ impl NotebookApp {
             self.library
                 .read_more(Direction::Forward, blocks_per_screen);
         }
-        self.bring_view_up_to_date();
+        self.wait_for_storage();
     }
 
     pub(super) fn with_caret_blocks<T>(
@@ -144,40 +144,4 @@ impl NotebookApp {
             .collect();
         Some(use_blocks(&blocks))
     }
-
-    pub(super) fn reveal(&mut self, position: TextPosition) {
-        let Some(view) = self.view.as_mut() else {
-            return;
-        };
-        let Some(placed) = view
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == position.block)
-            .copied()
-        else {
-            return;
-        };
-        let Some(layout) = self.layouts.get(&position.block) else {
-            return;
-        };
-        let caret = layout.caret_rect(position.offset.get());
-        let caret_top = placed.block_top + whole_pixels(caret.origin.y);
-        let caret_bottom = caret_top + whole_pixels(caret.size.height);
-        let viewport_offset = view.viewport_offset();
-        let revealed_offset = if caret_top < viewport_offset {
-            caret_top
-        } else if caret_bottom > view.viewport_bottom() {
-            caret_bottom - u64::from(view.viewport_height())
-        } else {
-            return;
-        };
-        view.scroll_to(revealed_offset);
-        if view.viewport_offset() != viewport_offset {
-            self.scroller_move_reason = Some(ScrollReason::Reveal);
-        }
-    }
-}
-
-fn whole_pixels(pixels: f32) -> u64 {
-    u64::try_from(geometry::whole_pixels_at_most(pixels)).unwrap_or(0)
 }

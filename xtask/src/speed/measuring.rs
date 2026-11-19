@@ -275,7 +275,7 @@ impl VirtualScreen {
         let copier = thread::spawn(move || {
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                 write_line(&copied_into, &line).unwrap_or_default();
-                if line.starts_with("frame ") && counted.fetch_add(1, Ordering::SeqCst) == 0 {
+                if is_presented_frame(&line) && counted.fetch_add(1, Ordering::SeqCst) == 0 {
                     first_frame.send(()).unwrap_or_default();
                 }
             }
@@ -301,6 +301,10 @@ impl VirtualScreen {
         program.stop();
         Ok(())
     }
+}
+
+fn is_presented_frame(line: &str) -> bool {
+    line.starts_with("frame ") && line.contains(" presented:")
 }
 
 impl Drop for VirtualScreen {
