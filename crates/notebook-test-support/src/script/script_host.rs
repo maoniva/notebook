@@ -6,7 +6,7 @@ use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Modifiers, PointerButton, PointerEvent,
     PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
 };
-use host_test::{TestHost, draw_image};
+use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;
 
 /// A host a script runs against: the test host, or a real host's window driven by a program.
@@ -45,6 +45,11 @@ pub trait ScriptHost {
 
     /// Sends a move of the scroller a host owns.
     fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome;
+
+    /// Where the scroller a host owns is, or `None` for a host that owns none or cannot tell.
+    fn scroller(&self) -> Option<ScrollerPlace> {
+        None
+    }
 
     /// Gives the app area a new size, as when the window is resized.
     ///
@@ -131,6 +136,10 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
         Self::move_scroller(self, offset, motion)
+    }
+
+    fn scroller(&self) -> Option<ScrollerPlace> {
+        Self::scroller(self)
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {

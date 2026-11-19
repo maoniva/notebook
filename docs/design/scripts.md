@@ -83,6 +83,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `fingers move <n> pixels up` or `down` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
 | `fingers up` | The fingers lift from the trackpad: a `FingerEnd` with no movement |
 | `move scroller to <offset> dragging` | The scroller the host owns moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scroller has one. |
+| `move scroller by <distance> dragging` | The scroller the host owns moves on by `distance` from where it is, as a platform scroller's motion carries on from where the app's last `SetScroller` put it; the motion words are as in `move scroller to`. The test host plays the platform's scroller: it takes each `SetScroller` and each move. |
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
 | `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
@@ -113,6 +114,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
+| `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |
+| `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
 ## On the script driver

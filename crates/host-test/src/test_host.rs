@@ -37,6 +37,19 @@ pub struct TestHost<A: App> {
     used_request_ids: HashSet<RequestId>,
     unanswered_request_ids: Vec<RequestId>,
     window: WindowState,
+    scroller: ScrollerPlace,
+}
+
+/// Where the scroller of a host that owns one is, as the platform's scroller holds it.
+///
+/// The app sets both with a `SetScroller`; the person and the platform's momentum move the offset, which may lie
+/// past either end while the platform bounces.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScrollerPlace {
+    /// How far the scroller is moved from its start.
+    pub offset: f64,
+    /// The full length that scrolls.
+    pub extent: f64,
 }
 
 impl<A: App> TestHost<A> {
@@ -56,6 +69,7 @@ impl<A: App> TestHost<A> {
             used_request_ids: HashSet::new(),
             unanswered_request_ids: Vec::new(),
             window: WindowState::Open,
+            scroller: ScrollerPlace::default(),
         };
         host.deliver(HostEventKind::Started(state));
         host
@@ -162,7 +176,13 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::Scroll(scroll))
     }
 
-    /// Sends a move of the scroller the host owns, made by the person or the platform's momentum.
+    /// Where the scroller the host owns is, or `None` for a host that owns none.
+    pub fn scroller(&self) -> Option<ScrollerPlace> {
+        (self.state.abilities.scrolling == Scrolling::HostScroller).then_some(self.scroller)
+    }
+
+    /// Moves the scroller the host owns to `offset`, as the person or the platform's momentum does, and sends the
+    /// move.
     ///
     /// # Panics
     ///
@@ -173,6 +193,7 @@ impl<A: App> TestHost<A> {
             Scrolling::HostScroller,
             "only a host that owns its scroller moves it"
         );
+        self.scroller.offset = offset;
         self.deliver(HostEventKind::ScrollerMoved { offset, motion })
     }
 
@@ -304,9 +325,14 @@ impl<A: App> TestHost<A> {
                 );
                 self.window = WindowState::Closed;
             }
-            HostRequest::TextInput(TextInputRequest::Changed(_))
-            | HostRequest::PointerShape(_)
-            | HostRequest::SetScroller { .. } => {}
+            HostRequest::SetScroller { extent, offset, .. } => {
+                self.scroller = ScrollerPlace {
+                    offset: *offset,
+                    extent: *extent,
+                };
+            }
+            HostRequest::TextInput(TextInputRequest::Changed(_)) | HostRequest::PointerShape(_) => {
+            }
         }
     }
 }

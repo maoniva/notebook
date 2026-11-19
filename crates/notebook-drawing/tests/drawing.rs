@@ -19,6 +19,7 @@ const PICTURE: ViewportPicture = ViewportPicture {
     text_left: 20,
     text_width: 360,
     theme: Theme::LIGHT,
+    bounce: 0,
 };
 
 enum Drawn {

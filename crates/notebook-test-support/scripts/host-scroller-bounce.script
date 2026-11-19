@@ -1,0 +1,49 @@
+# While the platform bounces its scroller past either end, the app draws the notebook view past that end with it:
+# the viewport offset stops at the end, and the frame is drawn the bounce's distance further on, so the notes move
+# with the scroll view. A change of heights during the bounce keeps the scroller as far past the end as it was.
+
+library small
+host ios, macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect scroller moves 4761 of 5121 for jump
+expect bounce 0
+
+move scroller by 60 dragging
+expect handled
+refresh
+expect frame
+expect viewport offset 4761
+expect bounce 60
+expect block tops 4703 4763
+expect scroller moves none
+
+move scroller by 0.5 dragging
+refresh
+expect no frame
+
+app area 720 by 360
+refresh
+expect scroller moves 3743.5 of 4043 for keep anchor
+expect viewport offset 3683
+expect bounce 60
+
+move scroller to 3683 decelerating
+refresh
+expect frame
+expect bounce 0
+expect viewport offset 3683
+
+move scroller to -40 dragging
+refresh
+expect frame
+expect viewport offset 0
+expect bounce -40
+expect frame like host-scroller-bounce-past-start
+
+move scroller to 0 settled
+refresh
+expect frame
+expect bounce 0
