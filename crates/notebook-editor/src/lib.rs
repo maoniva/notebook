@@ -29,9 +29,11 @@ mod formatting;
 mod input_text;
 mod key_chords;
 mod kinds;
+mod list_drag_lift;
 mod list_drag_place;
 mod list_drag_slides;
 mod list_dragging;
+mod list_marker_reach;
 mod new_note_pull;
 mod text_commands;
 mod typing;
@@ -49,11 +51,13 @@ pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
+pub use list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
 pub use list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
 pub use list_dragging::{
     LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragFrame,
     ListDragRelease, ListDragScene, ListDragging, MovedBlock,
 };
+pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use new_note_pull::{NewNotePull, PullChange};
 pub use text_commands::action_for_text_command;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};

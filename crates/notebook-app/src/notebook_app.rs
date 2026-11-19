@@ -39,6 +39,7 @@ mod new_note;
 mod new_note_control;
 mod new_note_pull;
 mod pointer;
+mod revealing;
 mod saving;
 mod scroller;
 mod selecting;
@@ -77,7 +78,15 @@ use toolbar::ShownToolbar;
 /// and Select All loads the note the caret is in and selects all of it. Dragging selects, a double or triple click
 /// selects a word or a block, Shift with a press extends the selection, and dragging past the viewport scrolls
 /// toward the pointer. It draws the caret unless the host does, blinking while the window has the keyboard's focus,
-/// and the selection unless the host does.
+/// and the selection unless the host does. Where the platform runs the selection gestures, the app starts none of
+/// its own and takes the selection the platform sets through the text input document; asked what lies under a point,
+/// it names the toolbar and list markers controls and the rest of a block text. While an on-screen keyboard covers
+/// part of the app area, the viewport moves to keep the caret as far above it as the toolbar reaches below a caret,
+/// frame by frame as the keyboard moves, and the notebook view keeps that much room below the last note.
+///
+/// A list item drags with its child blocks from its list marker: a mouse lifts it by pressing the marker and moving,
+/// a finger by holding the marker for 400 ms. A release drops it as one edit; Escape, the platform cancelling the
+/// touch or a second finger put it back.
 ///
 /// Once the caret is placed it starts text input, and is its own text input document: the platform's typing replaces
 /// the selection through it, and the keys and text commands that split a block and delete edit the blocks too. Each
@@ -152,6 +161,7 @@ pub struct NotebookApp {
     list_drag: ListDrag,
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
+    keyboard_room: u32,
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
@@ -207,6 +217,7 @@ impl NotebookApp {
             list_drag: ListDrag::default(),
             new_note_control: NewNoteControl::default(),
             new_note_pull: PulledNewNoteControl::default(),
+            keyboard_room: 0,
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
@@ -309,6 +320,7 @@ impl NotebookApp {
             let anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.lay_out_anew(anchor);
         }
+        self.follow_keyboard(before, state);
         self.requests.push(HostRequest::Frame);
     }
 

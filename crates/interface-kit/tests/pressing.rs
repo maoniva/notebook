@@ -197,3 +197,18 @@ fn a_control_can_be_shown_on_and_focused() {
     row.set_focused(None);
     assert_eq!(row.control_look(2), Some(PLAIN));
 }
+
+#[test]
+fn a_finger_takes_the_control_whose_column_of_the_row_it_presses_padding_and_gaps_included() {
+    let mut row = placed_row();
+    let finger = |phase, x, y| pointer(PointerKind::Finger, phase, x, y);
+    row.handle_pointer(&finger(PointerPhase::Down, 101.0, 51.0));
+    let released = row.handle_pointer(&finger(PointerPhase::Up, 103.0, 84.0));
+    assert_eq!(released.activated, Some(0));
+    row.handle_pointer(&finger(PointerPhase::Down, 160.5, 85.0));
+    let released = row.handle_pointer(&finger(PointerPhase::Up, 191.0, 52.0));
+    assert_eq!(released.activated, Some(2));
+    row.handle_pointer(&finger(PointerPhase::Down, 159.5, 60.0));
+    let released = row.handle_pointer(&finger(PointerPhase::Up, 159.5, 60.0));
+    assert_eq!(released.activated, Some(1));
+}

@@ -18,6 +18,12 @@ keyboard shows 400 pixels tall
 refresh
 expect no toolbar
 
+# The keyboard rising reveals the caret 108 above its top, at 26, and the person scrolls the line back under it.
+expect viewport offset 26
+move scroller to 0 settled
+refresh
+expect viewport offset 0
+
 # The platform selects "Lunch" as its selection gestures do. Below, 362 + 24 + 8 = 394, it would reach past the
 # keyboard's top at 444, so it floats above: 336 - 8 - 76 - 66 = 186.
 platform selects 0 to 5
@@ -42,10 +48,13 @@ covered insets 300 0 34 0
 refresh
 expect toolbar at 12 460 316 by 76
 
-# A keyboard whose top is at 344 leaves no room on either side between it and the covered top, so the toolbar is
-# not shown. It keeps the place it was given below the selection, 300, and shows again once there is room, moved
+# A keyboard whose top is at 344 reveals the selection head above it, and the person scrolls the line back under it.
+# Then it leaves no room on either side between it and the covered top, so the toolbar is not shown. It keeps the place it was given below the selection, 300, and shows again once there is room, moved
 # down only to clear the selection handles: 362 + 24 = 386.
 keyboard shows 500 pixels tall
+refresh
+expect viewport offset 126
+move scroller to 0 settled
 refresh
 expect no toolbar
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5

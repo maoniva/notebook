@@ -206,6 +206,18 @@ pub fn selection_keeps_toolbar_place(
         || (!was.is_caret() && comes_before(was_start, now_end) && comes_before(now_start, was_end))
 }
 
+/// How far below a caret's line a toolbar of size `toolbar` reaches when it floats under the caret, in pixels.
+///
+/// It reaches past the caret's handle and a gap with a finger, and past a gap with a mouse or a pen.
+#[must_use]
+pub fn toolbar_reach_below_caret(pointer: PointerKind, toolbar: Size) -> f32 {
+    let handle = match pointer {
+        PointerKind::Finger => HANDLE_ROOM,
+        PointerKind::Mouse | PointerKind::Pen => 0.0,
+    };
+    handle + GAP + toolbar.height
+}
+
 struct Room {
     pointer: PointerKind,
     rect: Rect,

@@ -1,0 +1,47 @@
+# Where the platform runs the selection gestures and draws the caret and the selection, as on iOS, the selection is
+# the one the platform sets through the text input document. The app takes it without reporting it back, draws
+# neither the caret nor the highlight, and a press of the mouse or a finger on the text starts no selection of its
+# own. A key that moves the selection is the app's own change, and the app reports it.
+#
+# The note's one block has its top at 336, and its line is 26 tall.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 1 offset 35
+expect text input requests start, changed geometry
+
+platform selects 6 to 9
+expect handled
+expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 9
+expect text input requests none
+refresh
+expect no caret drawn
+expect frame like platform-sets-selection
+
+press at 40 349
+expect ignored
+release at 40 349
+tap at 40 349
+expect ignored
+expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 9
+expect text input requests none
+
+platform selects 12 to 12
+expect caret at note 1 block 1 offset 12
+refresh
+expect no caret drawn
+wait 2000 ms
+refresh
+expect no frame
+
+press keys for move right
+expect handled
+expect caret at note 1 block 1 offset 13
+expect text input requests changed selection
+refresh
+expect no caret drawn

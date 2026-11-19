@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 use crate::{Button, Theme};
@@ -191,12 +191,12 @@ impl Row {
         let mut response = RowResponse::default();
         match event.phase {
             PointerPhase::Enter | PointerPhase::Move => {
-                response.taken = self.follow_held(event.position);
+                response.taken = self.follow_held(event.position, event.kind);
                 self.hovered = (event.kind == PointerKind::Mouse)
                     .then(|| self.control_at(event.position))
                     .flatten();
             }
-            PointerPhase::Down if primary => response.taken = self.hold(event.position),
+            PointerPhase::Down if primary => response.taken = self.hold(event.position, event.kind),
             PointerPhase::Up if primary => {
                 if let Some(held) = self.held.take() {
                     response.taken = true;
@@ -250,10 +250,10 @@ impl Row {
         }
     }
 
-    fn follow_held(&mut self, position: Point) -> bool {
+    fn follow_held(&mut self, position: Point, kind: PointerKind) -> bool {
         let over = self
             .held
-            .map(|held| self.control_at(position) == Some(held.control));
+            .map(|held| self.control_under(position, kind) == Some(held.control));
         match (self.held.as_mut(), over) {
             (Some(held), Some(over)) => {
                 held.pointer_over = over;
@@ -263,18 +263,34 @@ impl Row {
         }
     }
 
-    fn hold(&mut self, position: Point) -> bool {
+    fn hold(&mut self, position: Point, kind: PointerKind) -> bool {
         if !self.contains(position) {
             return false;
         }
         self.held = self
-            .control_at(position)
+            .control_under(position, kind)
             .filter(|&index| self.buttons[index].enabled)
             .map(|control| Held {
                 control,
                 pointer_over: true,
             });
         true
+    }
+
+    fn control_under(&self, point: Point, kind: PointerKind) -> Option<usize> {
+        if kind != PointerKind::Finger {
+            return self.control_at(point);
+        }
+        if !self.contains(point) || self.buttons.is_empty() {
+            return None;
+        }
+        let theme = &self.theme;
+        let step = f32::from(theme.control_size + theme.control_gap);
+        let first_column_start = self.top_left.x + f32::from(theme.row_side_padding)
+            - f32::from(theme.control_gap) / 2.0;
+        let column = whole_pixels_at_most((point.x - first_column_start) / step);
+        let last = self.buttons.len() - 1;
+        Some(usize::try_from(column).unwrap_or(0).min(last))
     }
 
     fn looks(&self) -> Vec<Option<ControlLook>> {
