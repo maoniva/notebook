@@ -1,0 +1,10 @@
+[workspace]
+resolver = "3"
+members = ["core", "host"]
+
+[patch.crates-io]
+wgpu-hal = { path = "patched-wgpu-hal" }
+
+[profile.release]
+debug = 0
+codegen-units = 4

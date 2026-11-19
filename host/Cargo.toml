@@ -1,0 +1,19 @@
+[package]
+name = "ios-host"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "NotebookRustHost"
+path = "src/main.rs"
+
+[dependencies]
+nb_core = { path = "../core" }
+objc2 = "0.6.5"
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2-foundation = "0.3.2"
+objc2-ui-kit = "0.3.2"
+objc2-quartz-core = "0.3.2"
+objc2-core-foundation = "0.3.2"
