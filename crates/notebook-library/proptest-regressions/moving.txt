@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 4ec551c5e7037693f95c60e81941ab9ffed6414ba49284ce540a7f631fe920f4 # shrinks to notes = [[GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }], [GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }], [GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }, GeneratedBlock { kind: 0, depth: 0, characters: [] }]], moves = [GeneratedEdit { which: 0, block: 1, end_block: 0, end: 0, start: 0, length: 2, text: [], formats: 0, kind: 0 }]
