@@ -314,9 +314,10 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
         .map(|row| row.action)
 }
 
-/// The action a command from the platform's input system names: a move by a character, a word or a line, where
-/// a line backward is up and forward is down, a move to either end of the document, which is the notebook, and
-/// selecting all. Other commands name none yet.
+/// The action a command from the platform's input system names, or `None` for the commands that name none yet.
+///
+/// A move by a character, a word or a line names a move, where a line backward is up and forward is down. A move to
+/// either end of the document names the move to that end of the notebook, and selecting all names Select All.
 #[must_use]
 pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
     let TextCommand::Move {
