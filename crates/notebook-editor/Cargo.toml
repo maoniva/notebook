@@ -15,5 +15,13 @@ doctest = false
 name = "notebook-editor"
 path = "tests/main.rs"
 
+[dependencies]
+geometry = { path = "../geometry" }
+host-contract = { path = "../host-contract" }
+notebook-view = { path = "../notebook-view" }
+
+[dev-dependencies]
+notebook-model = { path = "../notebook-model" }
+
 [lints]
 workspace = true

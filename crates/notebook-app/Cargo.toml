@@ -23,6 +23,7 @@ drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 notebook-drawing = { path = "../notebook-drawing" }
+notebook-editor = { path = "../notebook-editor" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }

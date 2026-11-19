@@ -1,16 +1,15 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::{
-    Point, pixels_from_whole, whole_pixels_at_most, whole_pixels_covering, whole_pixels_toward_zero,
-};
+use geometry::{Point, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
     App, Appearance, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, Lifecycle, ScrollDelta, ScrollEvent, TextInputDocument,
+    HostRequest, HostState, Lifecycle, ScrollEvent, TextInputDocument,
 };
 use notebook_drawing::{
     BlockLayout, Theme, ViewportPicture, draw_viewport, estimated_note_height, lay_out_block,
 };
+use notebook_editor::ViewportScrolling;
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest, Storage};
@@ -19,7 +18,7 @@ use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::settings::{
     LONGEST_TEXT_WIDTH, NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT,
-    SCREENS_LOADED_AROUND_VIEWPORT, SCROLL_LINE_IN_TEXT_LINES, SIDE_MARGIN, TEXT_SIZE,
+    SCREENS_LOADED_AROUND_VIEWPORT, SIDE_MARGIN, TEXT_SIZE,
 };
 
 /// Notebook, as an app any host can run.
@@ -39,7 +38,7 @@ pub struct NotebookApp {
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
-    scroll_remainder: f32,
+    scrolling: ViewportScrolling,
     drawn_blocks: Vec<PlacedBlock>,
     requests: Vec<HostRequest>,
 }
@@ -61,7 +60,7 @@ impl NotebookApp {
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
-            scroll_remainder: 0.0,
+            scrolling: ViewportScrolling::default(),
             drawn_blocks: Vec::new(),
             requests: Vec::new(),
         }
@@ -119,24 +118,11 @@ impl NotebookApp {
 
     fn scroll(&mut self, scroll: ScrollEvent) {
         self.bring_view_up_to_date();
-        let line_height = self
-            .host_state
-            .map_or(0, |state| text_layout_environment(state).line_height());
-        let pixels = match scroll.delta {
-            ScrollDelta::Lines(lines) => {
-                lines.y * f32::from(line_height) * f32::from(SCROLL_LINE_IN_TEXT_LINES)
-            }
-            ScrollDelta::Pixels(pixels) => pixels.y,
-        };
-        self.scroll_remainder += pixels;
-        let whole = whole_pixels_toward_zero(self.scroll_remainder);
-        self.scroll_remainder -= pixels_from_whole(whole);
-        let Some(view) = self.view.as_mut() else {
+        let (Some(state), Some(view)) = (self.host_state, self.view.as_mut()) else {
             return;
         };
-        let offset_before = view.viewport_offset();
-        view.scroll_by(i64::from(whole));
-        if view.viewport_offset() != offset_before {
+        let line_height = text_layout_environment(state).line_height();
+        if self.scrolling.scroll(view, scroll.delta, line_height) {
             self.requests.push(HostRequest::Frame);
         }
     }
