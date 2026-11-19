@@ -1,0 +1,76 @@
+# The machines
+
+What an agent needs to know to build, test and run things on the Linux machine and on the Mac. Each fact was true
+when written; check it still holds before relying on it, and fix this file when one no longer does.
+
+## Both machines
+
+- Run every build, test and other heavy command through `livetree task`, for example
+  `livetree task --heavy -- cargo test`. Read `livetree task --agents-md` once: it explains queueing, exit code 75
+  and the quiet lease for speed measurements. Several agents build at once, so expect to wait.
+- `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
+  `livetree` from your worktree and `cd` inside the command:
+  `livetree task -- sh -c 'cd /var/tmp/notebook-rust/ticket-<n> && ./run.sh'`.
+- To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
+  ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
+- Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
+  in a folder of your ticket's: `/var/tmp/notebook-rust/ticket-<n>/`.
+
+## The Linux machine
+
+- 12 cores, 15 GB of memory, Intel UHD 630 graphics. `sudo` needs no password. `tools/setup-linux.sh` installs what
+  the machine lacks. Other agents may hold the `apt` lock: pass `-o DPkg::Lock::Timeout=600`.
+- The one real display is the owner's and is asleep, and `livetree` will not wake it, so a display lease
+  (`--requires-display`, or `requiresDisplay` in `.ltconf`) is never granted and waits without end. A program run
+  under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
+  `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place` and `speed` tasks do this already.
+- Each worktree has its own `target` folder of several GB, so the first build in a new worktree is slow.
+- `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
+  worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
+  run only your scripts with `livetree task drive -- <script-name> ...`.
+- Generated libraries are kept in a folder per library file version,
+  `/var/tmp/notebook-rust/generated-libraries/version-<n>/`, so a branch that raises the version makes its own.
+
+## The Mac
+
+`ssh avinoam.local`. The owner shares it and may be using it: use it only for a ticket that needs the Mac, never
+stop or close anything of the owner's, and do every part that needs no Mac on Linux first. If the Mac stops
+answering or is too busy, finish the Linux part and say exactly what is left for the Mac.
+
+### Shell and toolchain
+
+- `livetree` is at `~/.nvm/versions/node/v24.14.0/bin/livetree`, and Homebrew's tools are in `/opt/homebrew/bin`,
+  neither of which is on an `ssh` command's `PATH`.
+- `~/.cargo/bin/cargo` is a plain cargo that ignores `rust-toolchain.toml`. Put the pinned toolchain first: the
+  `PATH` that `tools/setup-mac.sh` prints, which is the toolchain's `bin`, then `~/.cargo/bin`.
+- `idb`, for driving the iOS simulator, is in `~/.local/bin`.
+
+### Crates
+
+The Mac cannot resolve `index.crates.io`, so builds there are offline from vendored crates. The vendored crates sit
+in a folder under `/var/tmp/notebook-rust/` named by `/var/tmp/notebook-rust/.cargo/config.toml`, which any
+checkout under `/var/tmp/notebook-rust/` picks up. A new dependency needs `cargo vendor` run on Linux and the folder
+copied over.
+
+### Building
+
+- A `--heavy` job can wait without end for memory while the owner's apps run. Build with
+  `livetree task --medium -- cargo ... -j 2` (about 70 s for a release build of the desktop program).
+- Signing for the iPhone needs the login keychain, which an `ssh` shell cannot use: run it through
+  `tools/in-login-session.sh`. `docs/installing.md` has the whole install sequence.
+
+### What an agent cannot do there
+
+- Agent sessions lack the Accessibility and Screen Recording permissions: no synthetic scroll or key events to a
+  macOS app, and no `screencapture` of another app's window. Only the owner can grant them, in System Settings.
+  The app saves its own frames and takes scripted input instead (`docs/design/driving-a-host.md`).
+- A program that opens a window opens a real one on the owner's display. Open one only when an acceptance criterion
+  needs it, and close it afterwards. Never run the desktop program's tests in a way that opens a window.
+
+### The iOS simulator
+
+- `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
+  Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
+- `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
+- Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
+  data volume is small.
