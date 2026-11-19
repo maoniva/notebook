@@ -44,11 +44,9 @@ impl Fade {
         });
         let elapsed = time.0.saturating_sub(self.changed_at.0).as_millis();
         let distance = u128::from(goal.abs_diff(start));
-        let moved = if whole_fade == 0 {
-            distance
-        } else {
-            (elapsed * 255 / whole_fade).min(distance)
-        };
+        let moved = (elapsed * 255)
+            .checked_div(whole_fade)
+            .map_or(distance, |moved| moved.min(distance));
         let moved = u32::try_from(moved).unwrap_or(u32::MAX);
         let opacity = if self.shown {
             start + moved
@@ -62,6 +60,10 @@ impl Fade {
     #[must_use]
     pub fn is_still(&self, time: HostTime, theme: &Theme) -> bool {
         let opacity = self.opacity(time, theme);
-        if self.shown { opacity == 255 } else { opacity == 0 }
+        if self.shown {
+            opacity == 255
+        } else {
+            opacity == 0
+        }
     }
 }

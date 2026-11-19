@@ -142,6 +142,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect note <n> created at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n` was created, as the app holds it, in the same form |
 | `expect notebook named "<name>"` | The name of the open notebook, as the app holds it |
 | `expect viewport anchor at note <n> block <n>, <d> pixels below the viewport top` | The viewport anchor now: its block, and how far its top sits below the top of the viewport, negative when above it |
+| `expect control for <action> at <x> <y>, <w> by <h>` | The last frame drew the control that names the action, such as `new note`, with its top left corner at that point of the app area and that size; `expect no control for <action>` when it drew none |
+| `expect notebook height <n>` | The notebook height now, in whole pixels |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
 ## On the script driver

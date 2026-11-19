@@ -9,13 +9,6 @@
 # starts at 1202, and the room moves to its end, at the same place on screen.
 
 note
-# action does: it adds a note and jumps the viewport so that the new note's view starts at the top of the viewport.
-#
-# At 800 by 600 the last note's view is 536 pixels tall, from 601 to 1137, and the room runs from 1137 to 1201, which
-# is 536 to 600 on screen at the end. The control is a row of one button, 36 by 36, in the middle of the room: the
-# row at 382, 550 and its button at 387, 555, 26 by 26.
-
-note
   body "The oldest note."
 note
   body "Milk"
