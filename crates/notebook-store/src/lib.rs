@@ -31,5 +31,6 @@ pub use requests::{
     StorageAnswer, StorageRequest, ViewportAnchorToSave,
 };
 pub use storage::{
-    RequestNumber, Storage, StorageEnded, StorageReply, StorageServer, storage_link,
+    ReplyWake, RequestNumber, Storage, StorageEnded, StorageLink, StorageReply, StorageServer,
+    storage_link,
 };

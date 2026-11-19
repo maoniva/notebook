@@ -11,6 +11,8 @@ const BUDGETS: &str = "# Architecture
 | The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms |
 | A key press to its frame | 99 in 100 within 16.7 ms, each in one frame |
 | Drift while scrolling | 0 pixels: no block moves except by the scroll itself |
+| Paper in place of blocks while scrolling fast | 0 frames |
+| The app's part of a frame while scrolling fast | 8 ms |
 | Saving 3 unsaved blocks | 95 in 100 within 5 ms |
 | Cold open on Linux, the first launch on a library file: median under Xvfb, from process start to the first presented frame | 60 ms |
 | Cold open on Linux, a later launch: median under Xvfb, from process start to the first presented frame | 50 ms |
@@ -149,9 +151,20 @@ fn scrolling_log(slow_image_ms: f64, reached_start: u8) -> String {
 }
 
 fn scrolling_log_with_drift(slow_image_ms: f64, drift_pixels: &[u32]) -> String {
+    scrolling_log_with_paper(slow_image_ms, drift_pixels, &vec![0; drift_pixels.len()])
+}
+
+fn scrolling_log_with_paper(
+    slow_image_ms: f64,
+    drift_pixels: &[u32],
+    paper_pixels: &[u32],
+) -> String {
     let mut log = String::new();
     for pixels in drift_pixels {
         writeln!(log, "frame drift: pixels={pixels}").unwrap();
+    }
+    for pixels in paper_pixels {
+        writeln!(log, "frame paper in place of blocks: pixels={pixels}").unwrap();
     }
     log + &scrolling_log(slow_image_ms, 1)
 }
@@ -181,7 +194,9 @@ fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 4 of them took over 16.7 ms\n\
          \n\
          Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, over the budget of 1 in 100\n\
-         Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n"
+         Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n\
+         Paper in place of blocks while scrolling fast: 0 of 3 frames, 0 pixels at most, within 0 frames\n\
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -201,7 +216,9 @@ fn scrolling_within_the_budget_passes() {
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 0 of them took over 16.7 ms\n\
          \n\
          Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 1 in 100\n\
-         Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n"
+         Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
+         Paper in place of blocks while scrolling fast: 0 of 2 frames, 0 pixels at most, within 0 frames\n\
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -221,7 +238,9 @@ fn scrolling_over_its_budget_fails_naming_the_budget() {
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 4 of them took over 16.7 ms\n\
          \n\
          Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, over the budget of 1 in 100\n\
-         Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n"
+         Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n\
+         Paper in place of blocks while scrolling fast: 0 of 1 frames, 0 pixels at most, within 0 frames\n\
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -238,7 +257,27 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
 
     assert!(outcome.output.ends_with(
         "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 1 in 100\n\
-         Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n"
+         Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n\
+         Paper in place of blocks while scrolling fast: 0 of 4 frames, 0 pixels at most, within 0 frames\n\
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
+    ));
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_frame_that_draws_paper_in_place_of_blocks_while_scrolling_fails_its_budget() {
+    let outcome = Fixture::new("speed_scrolling_paper")
+        .file("docs/architecture.md", BUDGETS)
+        .file(
+            "logs/scrolling/scrolling.log",
+            &scrolling_log_with_paper(13.0, &[0, 0], &[0, 120, 0]),
+        )
+        .speed(&["scrolling", "--logs", "logs"]);
+
+    assert!(outcome.output.ends_with(
+        "Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
+         Paper in place of blocks while scrolling fast: 1 of 3 frames, 120 pixels at most, over the budget of 0 frames\n\
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
     ));
     assert!(!outcome.succeeded);
 }

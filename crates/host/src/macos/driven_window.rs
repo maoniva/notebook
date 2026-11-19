@@ -381,6 +381,12 @@ impl<A: App> DrivenWindow<A> {
         self.host.take_kept_requests()
     }
 
+    /// Tells the app a thread woke it, if one did outside a call to the app since the last time, as the main run
+    /// loop's wake would. A wake made during a call is passed on when that call returns.
+    pub fn pass_thread_wakes(&mut self) {
+        self.host.pass_thread_wakes(self.time);
+    }
+
     fn not_taken(&self, what: &str, input: impl std::fmt::Debug) -> EventOutcome {
         self.frame_log.write_line(&format!(
             "input dropped, since the macOS host takes none yet: {what}, {input:?}"

@@ -67,7 +67,10 @@ fn marked_text_replaces_the_composing_text_or_else_the_selection_with_its_select
     assert_eq!(app.text, "a日本b");
     assert_eq!(app.composing_bytes(), Some((1, 7)));
     assert_eq!(app.selection_bytes(), (1, 7));
-    assert_eq!(Utf16Document::new(&mut app).marked_range(), Some(units(1, 3)));
+    assert_eq!(
+        Utf16Document::new(&mut app).marked_range(),
+        Some(units(1, 3))
+    );
 }
 
 #[test]
@@ -77,7 +80,10 @@ fn empty_marked_text_removes_the_composition_and_unmarking_keeps_it_as_text() {
     let mut kept = DocumentApp::holding("a日b", (4, 4)).composing((1, 4));
     Utf16Document::new(&mut kept).unmark_text();
 
-    assert_eq!((removed.text.as_str(), removed.composing_bytes()), ("ab", None));
+    assert_eq!(
+        (removed.text.as_str(), removed.composing_bytes()),
+        ("ab", None)
+    );
     assert_eq!((kept.text.as_str(), kept.composing_bytes()), ("a日b", None));
 }
 

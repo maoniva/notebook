@@ -5,7 +5,7 @@ use geometry::{Point, Rect, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
-    WindowPlace,
+    ThreadWaker, WindowPlace,
 };
 use notebook_drawing::{
     BlockLayout, ViewportContents, draw_caret, draw_composing_underlines, draw_paper,
@@ -14,15 +14,16 @@ use notebook_drawing::{
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
-use notebook_store::{LaunchRequest, Storage};
+use notebook_store::{LaunchRequest, ReplyWake, Storage};
 use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
-use crate::block_layouts::lay_out_loaded_blocks;
+use crate::block_layouts::LayingOut;
 use crate::environment::{body_line_height, text_layout_environment};
 use crate::new_ids::NewIds;
+use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
-use crate::settings::DEFAULT_TEXT_SIZE;
+use crate::settings::{BLOCKS_LAID_OUT_IN_A_FRAME, DEFAULT_TEXT_SIZE};
 use crate::wakes::Wakes;
 
 mod around_viewport;
@@ -48,6 +49,7 @@ mod text_size;
 mod toolbar;
 mod undoing;
 mod view;
+mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
@@ -66,9 +68,11 @@ use toolbar::ShownToolbar;
 /// It is given the storage thread and the path of the library file when it is made, the time it launched and a random
 /// seed, since it reads no clock and makes no random numbers of its own: a block an edit makes takes its id from the
 /// launch time plus the host's time since it started, and from numbers made from the seed. It reads at launch once the host has started and reported the app area's
-/// size, and from then on reads more blocks whenever scrolling brings the viewport near the end of those loaded.
-/// It waits for the replies to its reads when it draws a frame, handles a scroll or the app area changes size, and
-/// right after sending one only when a key needs blocks that are not loaded.
+/// size, and from then on reads blocks ahead of the scroll, further ahead the faster it goes. It never waits for a
+/// read while it scrolls or draws a frame: the storage thread wakes it through the host when a reply is ready, it
+/// lays out at most a frame's amount of the blocks that came in each frame, nearest the viewport first, and where
+/// blocks are not in yet a frame draws the paper of their notes. It waits for storage only at launch, for a save, at
+/// close, and when a key needs blocks that are not loaded.
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
@@ -142,7 +146,12 @@ pub struct NotebookApp {
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
     scrolling: ViewportScrolling,
+    scroll_speed: ScrollSpeed,
+    far_read_top_in_note: Option<u64>,
+    blocks_laid_out_in_a_frame: usize,
+    layout_amount_left_in_frame: Option<usize>,
     drawn_blocks: Vec<PlacedBlock>,
+    drawn_paper_in_place_of_blocks: u32,
     drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
     selection: Option<Selection>,
@@ -198,7 +207,12 @@ impl NotebookApp {
             view: None,
             layouts: HashMap::new(),
             scrolling: ViewportScrolling::default(),
+            scroll_speed: ScrollSpeed::default(),
+            far_read_top_in_note: None,
+            blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
+            layout_amount_left_in_frame: None,
             drawn_blocks: Vec::new(),
+            drawn_paper_in_place_of_blocks: 0,
             drawn_scrolled_distance: 0,
             scroller: None,
             selection: None,
@@ -326,7 +340,7 @@ impl NotebookApp {
 
     fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
         self.withdraw_toolbar();
-        self.bring_view_up_to_date();
+        self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let Some(view) = self.view.as_mut() else {
             return;
         };
@@ -336,7 +350,7 @@ impl NotebookApp {
     }
 
     fn follow_momentum(&mut self, time: HostTime) {
-        self.bring_view_up_to_date();
+        self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let Some(view) = self.view.as_mut() else {
             return;
         };
@@ -345,34 +359,6 @@ impl NotebookApp {
             Some(HostRequest::WakeAt(wake_at)) => self.wakes.momentum = Some(wake_at),
             Some(request) => self.requests.push(request),
             None => {}
-        }
-    }
-
-    fn bring_view_up_to_date(&mut self) {
-        self.library.wait_for_replies();
-        self.give_empty_library_its_first_note();
-        let Some(state) = self.host_state else {
-            return;
-        };
-        let environment = text_layout_environment(state, self.text_size);
-        lay_out_loaded_blocks(
-            &mut self.fonts,
-            &mut self.layouts,
-            self.library.loaded_blocks(),
-            environment,
-        );
-        let run = self.laid_out_run();
-        if let Some(view) = self.view.as_mut() {
-            view.set_laid_out_run(run);
-        } else {
-            self.view = self.open_view(environment, run);
-        }
-        if self.selection.is_none() {
-            self.selection = self
-                .placing_caret()
-                .and_then(|placing| placing.caret_at_launch())
-                .map(Selection::caret);
-            self.start_text_input();
         }
     }
 
@@ -396,6 +382,7 @@ impl App for NotebookApp {
             HostEventKind::StateChanged(state) => self.change_state(state),
             HostEventKind::Scroll(scroll) => self.scroll(scroll, event.time),
             HostEventKind::Wake => return self.wake(event.time),
+            HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
             HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),
             HostEventKind::Pointer(pointer) => return self.handle_pointer(pointer, event.time),
             HostEventKind::Key(ref key) => return self.handle_key(key, event.time),
@@ -426,7 +413,7 @@ impl App for NotebookApp {
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.follow_momentum(request.time);
         self.scroll_while_selecting(request.time);
-        self.load_around_viewport();
+        self.load_around_viewport(request.time);
         let _ = self.follow_pointer_with_selection_head();
         self.keep_scrolling_while_selecting();
         self.tell_scroller();
@@ -450,6 +437,7 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
+        self.drawn_paper_in_place_of_blocks = self.paper_in_place_of_blocks();
         self.note_list_drag_drawn(&list_drag, places);
         let underlines = self.composing_underlines(picture);
         draw_composing_underlines(&underlines, picture, &mut display_list);
@@ -492,6 +480,11 @@ impl App for NotebookApp {
 
     fn window_place_at_open(&mut self) -> Option<WindowPlace> {
         self.saved_window_place()
+    }
+
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        self.library
+            .wake_on_reply(ReplyWake::new(move || waker.wake()));
     }
 }
 

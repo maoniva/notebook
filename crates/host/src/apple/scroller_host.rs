@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use drawing_cpu::{Image, ImageSize, Renderer};
 use geometry::{Insets, Scale, Size, pixels_from_f64, whole_pixels_at_most};
 use host_contract::{
@@ -5,6 +7,8 @@ use host_contract::{
     HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollReason,
     ScrollerMotion, ServiceFailure, ServiceResult, TextInputRequest,
 };
+
+use crate::thread_wakes::ThreadWakes;
 
 mod text_input;
 
@@ -77,6 +81,7 @@ pub struct ScrollerHost<A: App> {
     close_wanted: bool,
     text_input_requests: Vec<TextInputRequest>,
     platform_typing: bool,
+    thread_wakes: Arc<ThreadWakes>,
 }
 
 impl<A: App> ScrollerHost<A> {
@@ -126,9 +131,30 @@ impl<A: App> ScrollerHost<A> {
             close_wanted: false,
             text_input_requests: Vec::new(),
             platform_typing: false,
+            thread_wakes: Arc::new(ThreadWakes::default()),
         };
+        host.app.wake_from_threads_with(host.thread_wakes.waker());
         host.deliver(now, HostEventKind::Started(state));
         host
+    }
+
+    /// Calls `signal`, from the waking thread, each time a thread wakes the app from now on, so that the host can
+    /// wake its main thread and call [`Self::pass_thread_wakes`] there. A wake made during a call to the app is passed
+    /// on when that call returns, signal or not.
+    pub fn signal_thread_wakes_with(&self, signal: impl Fn() + Send + Sync + 'static) {
+        self.thread_wakes.signal_with(signal);
+    }
+
+    /// Tells the app a thread woke it, if one did since the last time. The caller then asks for its layout pass if
+    /// [`Self::wants_layout`] says so.
+    pub fn pass_thread_wakes(&mut self, now: HostTime) {
+        while self.thread_wakes.take() {
+            self.app.handle_event(HostEvent {
+                time: now,
+                kind: HostEventKind::WokenByThread,
+            });
+            self.take_app_requests();
+        }
     }
 
     /// The app, to read.
@@ -245,6 +271,7 @@ impl<A: App> ScrollerHost<A> {
         self.frame_wanted = false;
         let frame = self.app.draw_frame(FrameRequest { time: now });
         self.take_app_requests();
+        self.pass_thread_wakes(now);
         frame
     }
 
@@ -278,6 +305,7 @@ impl<A: App> ScrollerHost<A> {
     fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
         let outcome = self.app.handle_event(HostEvent { time: now, kind });
         self.take_app_requests();
+        self.pass_thread_wakes(now);
         outcome
     }
 

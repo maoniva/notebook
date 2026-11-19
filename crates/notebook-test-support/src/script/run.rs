@@ -16,13 +16,13 @@ use crate::script::drawn_frames::DrawnFrames;
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::{DefaultTextSize, HostKind, Scene, SceneLibrary};
+use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::steps::{POINTER_SHAPES, SavedAnchor, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
-use launching::launched_app;
+use launching::{AppSettings, launched_app};
 
 mod block_checks;
 mod clipboard_checks;
@@ -57,7 +57,7 @@ pub struct ScriptRun {
     names: LibraryNames,
     library_path: PathBuf,
     launched_at: Time,
-    default_text_size: DefaultTextSize,
+    app_settings: AppSettings,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
     haptics: ScriptHaptics,
@@ -92,8 +92,12 @@ impl ScriptRun {
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
         let storage = RecordedStorage::default();
-        let app = launched_app(&path, scene.launched_at, scene.default_text_size, &storage)
-            .map_err(failure)?;
+        let app_settings = AppSettings {
+            default_text_size: scene.default_text_size,
+            blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
+        };
+        let app =
+            launched_app(&path, scene.launched_at, app_settings, &storage).map_err(failure)?;
         let Some(host) =
             open_host(app, host.state(scene.app_area), host.words()).map_err(failure)?
         else {
@@ -109,7 +113,7 @@ impl ScriptRun {
             names,
             library_path: path,
             launched_at: scene.launched_at,
-            default_text_size: scene.default_text_size,
+            app_settings,
             pointer_shape: None,
             storage,
             haptics: ScriptHaptics::default(),
@@ -252,7 +256,7 @@ impl ScriptRun {
         let app = launched_app(
             &self.library_path,
             self.launched_at,
-            self.default_text_size,
+            self.app_settings,
             &self.storage,
         )?;
         self.requests.clear();
@@ -292,6 +296,7 @@ impl ScriptRun {
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
             Step::ExpectBlockTops(_) | Step::ExpectBlocksDrawn => self.check_drawn_blocks(step),
+            Step::ExpectPaperInPlaceOfBlocks(pixels) => self.check_paper_drawn(*pixels),
             Step::ListDrag(expectation) => self.check_list_drag(expectation),
             Step::ExpectTextSize(expected) => self.check_text_size(*expected),
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),

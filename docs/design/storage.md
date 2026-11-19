@@ -649,6 +649,13 @@ waits on the storage thread except by choice (ADR 0008).
 The requests are: open a library file, read the text size, read the window's place, the launch read, read blocks
 forward or backward from a block, read a note, read around a place in a note, save, and close.
 
+The caller's end, `Storage`, sends without waiting and gives the next reply either without waiting (`try_reply`,
+`None` when none has come) or by waiting for it (`wait_for_reply`). It can be given a function to call each time a
+reply is ready (`wake_on_reply`), which the storage thread calls after it sends each reply, and once at once in case
+one came before the function did; `notebook-app` passes one that calls the host's `ThreadWaker`. A test gives the
+app a `Storage` over a link of its own (`Storage::over`), which decides when each reply is ready, so that a script
+sees replies at the same points on every run.
+
 ## Reading the text size
 
 The launch read lays out in a text layout environment, and the text size is part of it, so the app needs the saved
@@ -658,33 +665,76 @@ app uses its default.
 
 ### When the app waits
 
-Nothing waits on the storage thread except by choice (ADR 0008). The host contract has no event that tells the app a
-reply has arrived, so the app chooses one place to wait, and building the walking skeleton (ticket #17) settled it:
+Nothing waits on the storage thread except by choice (ADR 0008, ADR 0012). The storage thread wakes the app through
+the host whenever it sends a reply (`docs/design/host-contract.md`, "Wakes from another thread"), so the app takes a
+reply in when it comes, and waits only where it cannot act until it has the answer:
 
 - **`notebook-app` sends without waiting** when it is made (opening the file, reading the text size and reading the
   window's place).
-- **It waits for the window's place** when the host asks where to open the window, which is before the host makes
-  it. Opening and the two one-row reads have then been running since the app was made, beside the host's start.
-- **It waits when the host starts it** and reports the app area's size, for the text size, and then sends the launch
-  read without waiting. The file was opened while the host opened its window, so the wait is for one row that has
-  long been read.
-- **It waits in `draw_frame`**, because a block is laid out before it can be seen (`docs/architecture.md`,
-  "Geometry"). It takes in every reply. When the viewport is more than three viewport heights from the laid out
-  blocks, as after a drag of the scroll bar, it reads around the place the note heights estimate at the viewport top,
-  one screen of blocks before it and two from it on, in place of the loaded blocks, and waits for that. Then, while
-  the laid out blocks reach less than one viewport height beyond either edge of the viewport and the notebook goes
-  on, it reads one screen of blocks at that end and waits again. Then it lets go of the blocks more than three viewport heights from the viewport. Waiting in one place keeps what
-  is loaded the same on every run of a test.
-- A scroll, or a new size of the app area, that comes before the launch read is taken in waits for it, since the
-  viewport offset needs the notebook.
-- **It waits for every save it sends**, where it sends it: on the wake 800 ms after the last edit, at `Background`,
-  and at `CloseRequested`, before it sends `Close`. A save of a few blocks is a fraction of a millisecond of work
-  (the budget is 5 ms), none of the three places draws a frame, and waiting there means the app always knows whether
-  the save was written before it decides anything else, such as closing. The one save it does not wait for is the
-  one sent before a read that starts at a note (going to a notebook end, Select All) or around a place, so the read
-  finds the unsaved blocks as they are; its answer is taken in with the read's.
+- **At launch.** It waits for the window's place when the host asks where to open the window, which is before the
+  host makes it, and for the text size when the host starts it and reports the app area's size; it then sends the
+  launch read without waiting. Opening and the two one-row reads have been running since the app was made, beside
+  the host's start. The first frame, and a scroll or a new size of the app area that comes before the launch read is
+  taken in, wait for the launch read, since there is no notebook view to draw or scroll until it is in.
+- **For a save**, where it sends it: on the wake 800 ms after the last edit and at `Background`. A save of a few
+  blocks is a fraction of a millisecond of work (the budget is 5 ms), neither place draws a frame, and waiting there
+  means the app always knows whether the save was written before it decides anything else. The one save it does not
+  wait for is the one sent before a read that starts at a note or around a place, so the read finds the unsaved
+  blocks as they are; its answer is taken in with the read's.
+- **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
+- **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
+  at either end reads one screen of blocks there and waits for it; the keys for the start and the end of the notebook
+  and Select All read the note they go to and wait for it, and so does Undo or Redo of a step whose note is not
+  loaded, and the new note action reading the newest note. A wait takes in every reply that comes before the one
+  waited for, in the order they were sent, and lays out every block they brought, since the key acts on them.
 
-A way for a reply to wake the app, so that a frame never waits on a read, is a row in `docs/not-yet.md`.
+Everything else is taken in without waiting: a reply is taken in when it has come, at the next `WokenByThread`, frame,
+scroll or other event, whichever is first. A wait of the list above takes in the replies before it too.
+
+### Reading ahead of a scroll
+
+A frame never waits for storage while the notebook scrolls. Blocks are read before they are needed, and where they
+are not in yet the frame draws what is laid out, with the note's paper, its separators and its margins where the
+note heights put them, and the viewport offset moves by the whole scroll all the same. Each frame, in `draw_frame`:
+
+1. **The viewport moves**, by the momentum, the selection being dragged past an edge or the host's scroller, as
+   before.
+2. **Replies that have come are taken in.** Their blocks join the loaded blocks at once, laid out or not.
+3. **Far blocks are let go of**: laid out blocks more than three viewport heights from the viewport
+   (`SCREENS_KEPT_AROUND_VIEWPORT`), as before, and at an end where some are let go of, every block beyond them that
+   is not laid out yet.
+4. **Reads are sent ahead.** The app keeps the scroll speed: the scrolled distance between this frame and the oldest
+   frame of the last 100 ms, over the host time between them, and 0 when no host time passed between them, as at
+   rest or in a script that does not move the clock. In the direction the viewport moves, it wants laid out blocks
+   reaching `1 + floor(speed × 100 ms / viewport height)` viewport heights past the viewport's edge, at most two;
+   behind it, and both ways at rest, one viewport height, as before. While the laid out blocks reach less than that
+   past an edge, the loaded blocks do not reach the notebook's end there, every block loaded there is laid out, and
+   no read is awaited at that end, it reads at that end as many blocks as fill that many screens
+   (`blocks_per_screen` each, the screen of the launch read). A read sent is not waited for; storage answers it in
+   about a millisecond, and wakes the app.
+5. **A viewport far from the loaded blocks**, more than three viewport heights from the laid out blocks, as after a
+   drag of the scroll bar, reads around the place the note heights estimate at the viewport top, one screen of blocks
+   before it and two from it on, in place of the loaded blocks, as "Reading around a place" says, and does not wait
+   for it either. No other read is sent while it is awaited, and only one is awaited at a time; until it comes, the
+   frame draws the paper of the notes the viewport shows.
+6. **A bounded amount is laid out.** At most `BLOCKS_LAID_OUT_IN_A_FRAME` loaded blocks that are not laid out yet are
+   laid out in one frame, nearest the viewport first: each in turn is the next block above or below the laid out
+   blocks, on the side where they reach less far past the viewport's edge, and the first after a read around a place
+   is the block at the place. What is left is laid out in the frames after, each asked for at once.
+7. **Steps 2 to 6 repeat** while a step 2 took in a reply, so that storage that has answered by then, as the test
+   host's always has unless a script holds replies back, gives the frame everything the old waiting gave it.
+
+What is on screen stays where it is as blocks come in, by the rule of `docs/architecture.md`, "Geometry": blocks
+come in at the edges of those laid out, and the viewport anchor keeps its block still while it is on screen; while
+the viewport shows only paper there is nothing on screen to move, and the blocks that come in are put where the note
+heights placed that paper. The speed run counts the pixels of each frame where paper was drawn in place of blocks
+not in yet (`docs/architecture.md`, the budgets table).
+
+A `WokenByThread` takes in the replies that have come, without laying anything out, and asks for a frame when it took
+one in. A scroll or a new size of the app area moves the viewport without waiting, except before the launch read is
+in. Taking a reply in never moves the selection: the edges a reply's blocks join are checked against the loaded
+blocks as before (a read of more whose edge an edit has changed since is not taken in), and unsaved blocks are put
+over the stored ones.
 
 ## The version number
 

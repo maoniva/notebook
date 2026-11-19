@@ -119,7 +119,7 @@ impl NotebookApp {
             self.library
                 .read_more(Direction::Forward, blocks_per_screen);
         }
-        self.bring_view_up_to_date();
+        self.wait_for_storage();
     }
 
     pub(super) fn with_caret_blocks<T>(

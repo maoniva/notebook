@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, HitKind, HostEventKind, HostTime, InputChanges, KeyEvent, PointerEvent,
-    TextCommand, TextInputRequest,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, InputChanges, KeyEvent,
+    PointerEvent, TextCommand, TextInputRequest,
 };
 
 use super::ScrollerHost;
@@ -20,7 +20,10 @@ impl<A: App> ScrollerHost<A> {
 
     /// Lets the platform read and change the app's text input document, counted in UTF-16 code units. It returns
     /// `None` when nothing that takes text has the focus.
-    pub fn with_text_input<R>(&mut self, call: impl FnOnce(&mut Utf16Document<'_>) -> R) -> Option<R> {
+    pub fn with_text_input<R>(
+        &mut self,
+        call: impl FnOnce(&mut Utf16Document<'_>) -> R,
+    ) -> Option<R> {
         let answer = self
             .app
             .text_input()
@@ -36,8 +39,13 @@ impl<A: App> ScrollerHost<A> {
     /// not handed back.
     pub fn send_typed_command(&mut self, command: TextCommand, now: HostTime) -> EventOutcome {
         self.platform_typing = true;
-        let outcome = self.deliver(now, HostEventKind::TextCommand(command));
+        let outcome = self.app.handle_event(HostEvent {
+            time: now,
+            kind: HostEventKind::TextCommand(command),
+        });
+        self.take_app_requests();
         self.platform_typing = false;
+        self.pass_thread_wakes(now);
         outcome
     }
 

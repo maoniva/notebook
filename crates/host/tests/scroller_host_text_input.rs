@@ -74,20 +74,22 @@ fn arrow_left() -> KeyEvent {
 
 #[test]
 fn what_the_app_asks_of_text_input_is_handed_over_in_order_with_changes_in_a_row_as_one() {
-    let mut host = hosting(DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
-        HostEventKind::Started(_) => vec![HostRequest::TextInput(TextInputRequest::Start(
-            NOTE_TEXT,
-        ))],
-        HostEventKind::Key(_) => vec![
-            HostRequest::TextInput(SELECTION_CHANGED),
-            HostRequest::TextInput(TextInputRequest::Changed(InputChanges {
-                text: false,
-                selection: false,
-                geometry: true,
-            })),
-        ],
-        _ => Vec::new(),
-    }));
+    let mut host = hosting(
+        DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
+            HostEventKind::Started(_) => {
+                vec![HostRequest::TextInput(TextInputRequest::Start(NOTE_TEXT))]
+            }
+            HostEventKind::Key(_) => vec![
+                HostRequest::TextInput(SELECTION_CHANGED),
+                HostRequest::TextInput(TextInputRequest::Changed(InputChanges {
+                    text: false,
+                    selection: false,
+                    geometry: true,
+                })),
+            ],
+            _ => Vec::new(),
+        }),
+    );
 
     let outcome = host.send_key(arrow_left(), LATER);
 
@@ -110,10 +112,12 @@ fn what_the_app_asks_of_text_input_is_handed_over_in_order_with_changes_in_a_row
 
 #[test]
 fn a_change_made_by_a_command_the_platform_typed_is_not_handed_back() {
-    let mut host = hosting(DocumentApp::holding("ab", (2, 2)).responding(|kind| match kind {
-        HostEventKind::TextCommand(_) => vec![HostRequest::TextInput(TEXT_CHANGED)],
-        _ => Vec::new(),
-    }));
+    let mut host = hosting(
+        DocumentApp::holding("ab", (2, 2)).responding(|kind| match kind {
+            HostEventKind::TextCommand(_) => vec![HostRequest::TextInput(TEXT_CHANGED)],
+            _ => Vec::new(),
+        }),
+    );
 
     host.send_typed_command(DELETE_BACKWARD, LATER);
     let after_typed = host.take_text_input_requests();
@@ -136,7 +140,9 @@ fn the_platform_reads_and_changes_the_document_in_utf16_code_units() {
     let mut host = hosting(DocumentApp::holding("a😀b", (0, 0)));
 
     let length = host.with_text_input(|document| document.len());
-    host.with_text_input(|document| document.insert_text("é", Some(Utf16Range { start: 1, end: 3 })));
+    host.with_text_input(|document| {
+        document.insert_text("é", Some(Utf16Range { start: 1, end: 3 }))
+    });
 
     assert_eq!(length, Some(4));
     assert_eq!(host.app().text, "aéb");
@@ -144,14 +150,16 @@ fn the_platform_reads_and_changes_the_document_in_utf16_code_units() {
 
 #[test]
 fn the_app_s_scroller_offset_is_the_move_it_asked_for_before_the_move_is_handed_over() {
-    let mut host = hosting(DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
-        HostEventKind::Key(_) => vec![HostRequest::SetScroller {
-            extent: 4000.0,
-            offset: 300.0,
-            reason: ScrollReason::Reveal,
-        }],
-        _ => Vec::new(),
-    }));
+    let mut host = hosting(
+        DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
+            HostEventKind::Key(_) => vec![HostRequest::SetScroller {
+                extent: 4000.0,
+                offset: 300.0,
+                reason: ScrollReason::Reveal,
+            }],
+            _ => Vec::new(),
+        }),
+    );
 
     host.move_scroller(120.0, ScrollerMotion::Dragging, LATER);
     let after_move = host.app_scroller_offset();

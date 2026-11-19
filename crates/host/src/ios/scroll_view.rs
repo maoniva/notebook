@@ -4,7 +4,7 @@ use std::time::Instant;
 use drawing_cpu::Image;
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -15,7 +15,9 @@ use objc2_ui_kit::{
 };
 
 use super::IOS_ABILITIES;
-use crate::apple::{ScrollerChange, ScrollerHost, StartingState, ViewSize, present};
+use crate::apple::{
+    MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, present,
+};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 
@@ -135,6 +137,36 @@ impl HostScrollView {
         }
     }
 
+    fn start_host(
+        &self,
+        app: Box<dyn App>,
+        starting: StartingState,
+        now: HostTime,
+    ) -> ScrollerHost<Box<dyn App>> {
+        let host = ScrollerHost::new(app, starting, now);
+        let scroll_view = Weak::new(self);
+        let wake = MainThreadWake::new(self.mtm(), move || {
+            if let Some(scroll_view) = scroll_view.load() {
+                scroll_view.pass_thread_wakes();
+            }
+        });
+        host.signal_thread_wakes_with(move || wake.wake());
+        host
+    }
+
+    fn pass_thread_wakes(&self) {
+        let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
+            return;
+        };
+        let now = HostTime(running.timing.started.elapsed());
+        if let Some(host) = running.host.as_mut() {
+            host.pass_thread_wakes(now);
+            if host.wants_layout() {
+                self.setNeedsLayout();
+            }
+        }
+    }
+
     fn lay_out(&self) {
         let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
             return;
@@ -153,7 +185,7 @@ impl HostScrollView {
                 host.set_preferences(fallback_preferences(appearance), now);
                 host
             }
-            (None, Some(app)) => running.host.insert(ScrollerHost::new(
+            (None, Some(app)) => running.host.insert(self.start_host(
                 app,
                 StartingState {
                     view,
