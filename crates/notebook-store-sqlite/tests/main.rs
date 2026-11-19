@@ -3,6 +3,7 @@
 
 mod library_file;
 mod messages;
+mod reading_a_note;
 mod reading_and_writing;
 mod rebuilding;
 mod support;

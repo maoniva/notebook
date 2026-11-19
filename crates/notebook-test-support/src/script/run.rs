@@ -22,6 +22,7 @@ use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 
+mod loading_checks;
 mod pointer_steps;
 mod scroller_checks;
 mod selection_checks;
@@ -253,6 +254,9 @@ impl ScriptRun {
             Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
+            Step::ExpectOnlyBlocksLoaded(first, last) => {
+                self.check_only_blocks_loaded(*first, *last)
+            }
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::Refresh
             | Step::ForceFrame

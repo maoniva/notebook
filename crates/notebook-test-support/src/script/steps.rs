@@ -51,6 +51,7 @@ pub enum Step {
     ExpectNoDrift,
     ExpectCaret(PositionName),
     ExpectBlocksLoaded(BlockName, BlockName),
+    ExpectOnlyBlocksLoaded(BlockName, BlockName),
     ExpectSelection {
         anchor: PositionName,
         head: PositionName,
@@ -197,11 +198,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::ExpectCaret(position_name(values)?))
     }),
     ("expect selection from", read_expect_selection),
-    ("expect blocks loaded from", |values| {
-        let first = block_name(values)?;
-        values.exactly("to")?;
-        Ok(Step::ExpectBlocksLoaded(first, block_name(values)?))
-    }),
+    ("expect blocks loaded from", read_expect_blocks_loaded),
     ("expect caret drawn at", |values| {
         Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
     }),
@@ -290,6 +287,19 @@ fn read_expect_selection(values: &mut Values) -> Result<Step, String> {
     values.exactly("to")?;
     let head = position_name(values)?;
     Ok(Step::ExpectSelection { anchor, head })
+}
+
+fn read_expect_blocks_loaded(values: &mut Values) -> Result<Step, String> {
+    let first = block_name(values)?;
+    values.exactly("to")?;
+    let last = block_name(values)?;
+    if !values.next_is("and") {
+        return Ok(Step::ExpectBlocksLoaded(first, last));
+    }
+    for word in ["and", "no", "others"] {
+        values.exactly(word)?;
+    }
+    Ok(Step::ExpectOnlyBlocksLoaded(first, last))
 }
 
 fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {

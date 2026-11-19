@@ -148,3 +148,18 @@ fn a_viewport_anchor_below_the_viewport_is_not_kept_and_leaves_no_blank_paper() 
     assert_eq!(view.paper_above_first_note(), 0);
     assert_eq!(tops(view.laid_out_blocks()), [86, 112, 138, 164, 418]);
 }
+
+#[test]
+fn scrolling_to_the_start_takes_the_blank_paper_away_and_counts_what_it_moved() {
+    let mut view = first_note_estimated_too_tall();
+    lay_out_every_block(&mut view);
+    view.scroll_by(40);
+    let scrolled_before = view.scrolled_distance();
+
+    view.scroll_to_start();
+
+    assert_eq!(view.viewport_offset(), 0);
+    assert_eq!(view.paper_above_first_note(), 0);
+    assert_eq!(tops(view.laid_out_blocks()), [86, 112, 138, 164, 418]);
+    assert_eq!(view.scrolled_distance() - scrolled_before, 22);
+}

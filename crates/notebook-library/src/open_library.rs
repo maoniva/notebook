@@ -2,10 +2,10 @@ use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
-use notebook_model::{NotebookId, Selection};
+use notebook_model::{NoteId, NotebookId, Selection};
 use notebook_store::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock,
-    NoteSummary, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock, NotePart,
+    NoteRequest, NoteSummary, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
 };
 
 /// Why the open library stopped reading.
@@ -56,6 +56,7 @@ enum AwaitedAnswer {
         blocks_after: u32,
     },
     Blocks(BlocksRequest),
+    LoadedNote(NoteRequest),
 }
 
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
@@ -122,6 +123,18 @@ impl OpenLibrary {
         self.send(
             StorageRequest::ReadBlocks(request),
             AwaitedAnswer::Blocks(request),
+        );
+    }
+
+    /// Asks for the blocks of `part` of `note`, which take the place of the loaded blocks when they come. A read of
+    /// more at either end that is still awaited is then not taken in.
+    pub fn load_note(&mut self, note: NoteId, part: NotePart) {
+        self.awaited
+            .retain(|(_, awaited)| !matches!(awaited, AwaitedAnswer::Blocks(_)));
+        let request = NoteRequest { note, part };
+        self.send(
+            StorageRequest::ReadNote(request),
+            AwaitedAnswer::LoadedNote(request),
         );
     }
 
@@ -268,6 +281,9 @@ impl OpenLibrary {
             (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(blocks)) => {
                 self.take_in_blocks(request, blocks);
             }
+            (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(blocks)) => {
+                self.take_in_loaded_note(request, blocks);
+            }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
         }
     }
@@ -317,6 +333,23 @@ impl OpenLibrary {
                 }
             }
         }
+    }
+
+    fn take_in_loaded_note(&mut self, request: NoteRequest, blocks: Vec<NoteBlock>) {
+        let notes = self
+            .notebook
+            .as_ref()
+            .map_or(&[][..], |notebook| &notebook.notes);
+        let is_first = notes.first().map(|first| first.id) == Some(request.note);
+        let is_last = notes.last().map(|last| last.id) == Some(request.note);
+        let (from_start, to_end) = match request.part {
+            NotePart::First(count) => (true, blocks.len() < whole(count)),
+            NotePart::Last(count) => (blocks.len() < whole(count), true),
+            NotePart::Whole => (true, true),
+        };
+        self.reaches_start = is_first && from_start;
+        self.reaches_end = is_last && to_end;
+        self.loaded_blocks = blocks;
     }
 }
 

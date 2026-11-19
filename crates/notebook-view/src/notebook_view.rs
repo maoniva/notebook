@@ -147,13 +147,21 @@ impl NotebookView {
         self.move_viewport_to(viewport_offset);
     }
 
+    /// Moves the viewport to the start of the notebook view. Any blank paper above the first note goes.
+    pub fn scroll_to_start(&mut self) {
+        let before = self.viewport_position();
+        self.scrolled_distance -= before;
+        self.set_viewport_position(0);
+    }
+
     /// Moves the viewport to the end of the notebook view.
     pub fn scroll_to_end(&mut self) {
         self.move_viewport_to(u64::MAX);
     }
 
     /// How far scrolling has moved the viewport through the notebook since the view opened, towards the end when
-    /// positive: the sum of every move by [`Self::scroll_by`], [`Self::scroll_to`] and [`Self::scroll_to_end`].
+    /// positive: the sum of every move by [`Self::scroll_by`], [`Self::scroll_to`], [`Self::scroll_to_start`] and
+    /// [`Self::scroll_to_end`].
     ///
     /// Keeping the viewport anchor and putting blank paper right change the viewport offset without moving what is
     /// on screen, and are not counted, so between two frames everything drawn in both moves by the change in this.

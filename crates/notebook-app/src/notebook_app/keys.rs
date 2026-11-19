@@ -31,6 +31,14 @@ impl NotebookApp {
 
     fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
+        match action {
+            Action::Move(_) | Action::Extend(_) => self.move_selection_for(action, time),
+            Action::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, time),
+            Action::SelectAll => self.select_note(time),
+        }
+    }
+
+    fn move_selection_for(&mut self, action: Action, time: HostTime) -> EventOutcome {
         let Some(selection) = self.selection else {
             return EventOutcome::Ignored;
         };
