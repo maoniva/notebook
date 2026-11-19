@@ -348,7 +348,7 @@ impl ListDragging {
                 }
                 let starts = settling.starts.as_deref().unwrap_or_default();
                 let progress = time.0.saturating_sub(settling.since.0);
-                if progress >= LIST_DRAG_SLIDE {
+                if progress >= LIST_DRAG_SLIDE || starts.is_empty() {
                     self.state = State::Idle;
                     return ListDragFrame::default();
                 }
