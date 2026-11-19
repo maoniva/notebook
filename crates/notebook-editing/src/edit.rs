@@ -1,7 +1,9 @@
 use std::error::Error;
 use std::fmt;
 
-use notebook_model::{BlockId, Formats, Kind, NoteBlock, NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{
+    BlockId, Formats, Kind, NoteBlock, NoteId, Selection, TextOffset, TextPosition,
+};
 
 /// One change to a notebook's content, stated as data.
 #[derive(Clone, Debug, PartialEq, Eq)]

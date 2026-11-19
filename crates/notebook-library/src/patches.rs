@@ -44,7 +44,10 @@ pub fn apply_patch(blocks: &mut Vec<NoteBlock>, patch: &Patch) {
 }
 
 fn place_of_put_note(blocks: &[NoteBlock], patch: &Patch, note: NoteId) -> Option<usize> {
-    let put_note = patch.put_notes.iter().find(|put_note| put_note.note == note)?;
+    let put_note = patch
+        .put_notes
+        .iter()
+        .find(|put_note| put_note.note == note)?;
     match put_note.place {
         NotePlace::After(other) => blocks
             .iter()

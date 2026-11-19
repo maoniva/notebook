@@ -1,9 +1,7 @@
 use notebook_editing::{Edit, LoadedRun, NotePlace, PutNote, Refusal, plan_edit};
 use notebook_model::{Formats, Kind, Selection, TextPosition};
 
-use crate::support::{
-    BODY, at, blocks, caret, id, indent, note, span, texts, whole_run, written,
-};
+use crate::support::{BODY, at, blocks, caret, id, indent, note, span, texts, whole_run, written};
 
 fn replaced(start: TextPosition, end: TextPosition, typed: &str) -> Edit {
     Edit::ReplaceAcross {
@@ -19,7 +17,8 @@ const fn selected(anchor: TextPosition, head: TextPosition) -> Selection {
 }
 
 #[test]
-fn a_replace_across_blocks_keeps_the_first_block_with_the_text_around_the_range_and_removes_the_rest() {
+fn a_replace_across_blocks_keeps_the_first_block_with_the_text_around_the_range_and_removes_the_rest()
+ {
     let before = blocks(&[
         written((1, 1, 0x20), BODY, "a0"),
         written((1, 2, 0x40), BODY, "a1"),
@@ -211,9 +210,8 @@ fn the_kept_block_keeps_the_formats_around_the_range_and_the_typed_text_takes_it
 #[test]
 fn a_range_that_ends_before_it_starts_or_needs_a_block_that_is_not_loaded_is_refused() {
     let before = three_notes();
-    let plan = |edit: &Edit, run: LoadedRun<'_>| {
-        plan_edit(edit, run, caret(1, "a0", 0)).map(|_| ())
-    };
+    let plan =
+        |edit: &Edit, run: LoadedRun<'_>| plan_edit(edit, run, caret(1, "a0", 0)).map(|_| ());
     let partly_loaded = LoadedRun {
         blocks: &before[1..6],
         reaches_start: false,
@@ -221,11 +219,17 @@ fn a_range_that_ends_before_it_starts_or_needs_a_block_that_is_not_loaded_is_ref
     };
 
     assert_eq!(
-        plan(&replaced(at(4, "b1", 1), at(1, "a0", 1), ""), whole_run(&before)),
+        plan(
+            &replaced(at(4, "b1", 1), at(1, "a0", 1), ""),
+            whole_run(&before)
+        ),
         Err(Refusal::OffTheText)
     );
     assert_eq!(
-        plan(&replaced(at(1, "a0", 1), at(4, "b1", 1), "a\nb"), whole_run(&before)),
+        plan(
+            &replaced(at(1, "a0", 1), at(4, "b1", 1), "a\nb"),
+            whole_run(&before)
+        ),
         Err(Refusal::TextNotAllowed)
     );
     assert_eq!(

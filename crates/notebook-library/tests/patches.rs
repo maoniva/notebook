@@ -203,14 +203,23 @@ fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Se
             offset: boundary_at_or_before(block.text(), byte % (block.text().len() + 1)),
         }
     };
-    let (start, end) = (position(first, generated.start), position(last, generated.end));
+    let (start, end) = (
+        position(first, generated.start),
+        position(last, generated.end),
+    );
     let edit = Edit::ReplaceAcross {
         start,
         end,
         text: typed_text(generated).replace('\n', ""),
         formats: FORMATS[generated.formats],
     };
-    (edit, Selection { anchor: end, head: start })
+    (
+        edit,
+        Selection {
+            anchor: end,
+            head: start,
+        },
+    )
 }
 
 fn notes_holding_blocks(blocks: &[NoteBlock]) -> Vec<NoteId> {

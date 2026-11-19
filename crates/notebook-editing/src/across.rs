@@ -1,4 +1,4 @@
-use notebook_model::{Block, Formats, NoteId, Selection, TextPosition};
+use notebook_model::{Block, Formats, NoteBlock, NoteId, Selection, TextPosition};
 
 use crate::edit::{LoadedRun, NotePlace, PlannedEdit, PutNote, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
@@ -106,8 +106,7 @@ fn across_notes(
     let end_index = at_end.index;
     let end_block = at_end.block();
     let start_whole = range.start.offset.get() == 0 && first.previous()?.is_none();
-    let end_whole =
-        range.end.offset.get() == end_block.text().len() && at_end.next()?.is_none();
+    let end_whole = range.end.offset.get() == end_block.text().len() && at_end.next()?.is_none();
     let caret_in_end_note = start_whole && !end_whole;
     let note_of = |note: &NoteBlocks<'_>| note.blocks[0].note;
     let mut caret = selection;
@@ -117,31 +116,14 @@ fn across_notes(
         let is_first = number == 0;
         let is_last = number == notes.len() - 1;
         let edited = if is_first && !caret_in_end_note {
-            let start_block = note.block();
-            let text_end = start_block.text().len();
-            let (kept, after) = joined(
-                start_block,
-                (start_block, range.start.offset.get()),
-                range,
-                (start_block, text_end),
-            );
+            let (edited, after) = start_note_kept(note, range);
             caret = after;
-            let mut edited = note.blocks[..=note.index].to_vec();
-            edited[note.index].block = kept;
             Some(edited)
         } else if is_last && (caret_in_end_note || !end_whole) {
-            let typed = if caret_in_end_note { range } else { &Range { inserted: "", ..*range } };
-            let (kept, after) = joined(
-                end_block,
-                (end_block, 0),
-                typed,
-                (end_block, range.end.offset.get()),
-            );
+            let (edited, after) = end_note_kept(note, end_index, range, caret_in_end_note);
             if caret_in_end_note {
                 caret = after;
             }
-            let mut edited = note.blocks[end_index..].to_vec();
-            edited[0].block = kept;
             Some(edited)
         } else {
             None
@@ -163,6 +145,43 @@ fn across_notes(
         })
         .collect();
     Ok(merged(planned, removed, put_notes, caret))
+}
+
+fn start_note_kept(note: &NoteBlocks<'_>, range: &Range<'_>) -> (Vec<NoteBlock>, Selection) {
+    let start_block = note.block();
+    let text_end = start_block.text().len();
+    let (kept, caret) = joined(
+        start_block,
+        (start_block, range.start.offset.get()),
+        range,
+        (start_block, text_end),
+    );
+    let mut edited = note.blocks[..=note.index].to_vec();
+    edited[note.index].block = kept;
+    (edited, caret)
+}
+
+fn end_note_kept(
+    note: &NoteBlocks<'_>,
+    end_index: usize,
+    range: &Range<'_>,
+    takes_typed_text: bool,
+) -> (Vec<NoteBlock>, Selection) {
+    let end_block = &note.blocks[end_index].block;
+    let untyped = Range {
+        inserted: "",
+        ..*range
+    };
+    let typed = if takes_typed_text { range } else { &untyped };
+    let (kept, caret) = joined(
+        end_block,
+        (end_block, 0),
+        typed,
+        (end_block, range.end.offset.get()),
+    );
+    let mut edited = note.blocks[end_index..].to_vec();
+    edited[0].block = kept;
+    (edited, caret)
 }
 
 fn note_before(notes: &[NoteBlocks<'_>], note: NoteId) -> NoteId {
