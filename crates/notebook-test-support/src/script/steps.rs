@@ -9,6 +9,7 @@ use host_contract::{
 use notebook_editor::{ActionRow, action_named};
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
+use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
 use crate::script::words::{Values, Word, match_phrase};
@@ -83,24 +84,6 @@ pub enum Step {
         time: Time,
     },
     ExpectViewportAnchor(SavedAnchor),
-}
-
-/// What a mouse's primary button does in a step, at a point of the app area.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PointerStep {
-    Move,
-    Press,
-    Release,
-    Click,
-    ShiftClick,
-}
-
-/// Where a pointer step puts the pointer: a point of the app area, or the middle of the control the last frame
-/// drew for an action.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum PointerPlace {
-    At(Point),
-    OnControlFor(&'static ActionRow),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.

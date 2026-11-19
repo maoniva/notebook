@@ -38,7 +38,6 @@ pub const TOOLBAR_CONTROLS: &[ToolbarControl] = &[
     control("highlight", "A", TextStyle::HIGHLIGHT),
 ];
 
-/// How far the toolbar's bottom edge sits above the app area's, in pixels.
 const ROOM_BELOW_TOOLBAR: f32 = 16.0;
 
 /// The bar of controls that floats over a notebook view.

@@ -6,6 +6,7 @@ mod block_lines;
 mod drawn_frames;
 mod launch_time;
 mod library_names;
+mod pointer_place;
 mod recorded_storage;
 mod run;
 mod saving_steps;

@@ -2,7 +2,7 @@ use geometry::Point;
 use host_contract::{EventOutcome, ModifierKey, Modifiers, PointerPhase};
 
 use super::ScriptRun;
-use crate::script::steps::{PointerPlace, PointerStep};
+use crate::script::pointer_place::{PointerPlace, PointerStep};
 
 impl ScriptRun {
     pub(super) fn use_mouse(
