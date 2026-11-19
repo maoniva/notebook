@@ -18,6 +18,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
 | Formats and kinds in layout. `Fonts::lay_out_paragraph` lays out plain text in regular Inter at the text size, with lines one and a half times as tall. | `text-layout` |
+| Drawing kinds and formats: headings, list markers, task boxes, section breaks and the five formats. `notebook-drawing` draws every block as plain text at its indent. | `notebook-drawing`, with `text-layout` |
 | Where the caret sits, which text offset a point hits, and where a line starts and ends. Phase 1 builds them with the editor. | `text-layout` |
 | A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
 | Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition. winit's XIM drops them; IBus's D-Bus `InputContext` has them all (`docs/research/linux-text-input.md`). | `host` (desktop), talking to IBus beside winit |
@@ -41,6 +42,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | More than one scrolled region in a host that owns its scroller (`Scrolling::HostScroller`). The contract has one. | `host-contract`, `host` |
 | Reading the Linux desktop's own settings: double click time, caret blink, dark mode and reduced motion. The Linux host reports fixed fallbacks (`docs/design/host-contract.md`). | `host` (desktop) |
 | The platform's preferred text size, such as Dynamic Type on iOS, which would change the text layout environment | `host-contract` (`Preferences`), `text-layout` |
+| Momentum and trackpad gestures in the app. Every `ScrollEvent` moves the viewport offset by its delta, whatever its phase, and nothing moves after `FingerEnd`. | `notebook-app` |
+| A host that owns its scroller (`Scrolling::HostScroller`). The app sends no `SetScroller` and ignores `ScrollerMoved`. | `notebook-app` |
+| Reading at launch while the host opens its window. The text width comes from the app area's size, so the app sends the launch read when `Started` arrives; only opening the file runs beside the window. | `notebook-app`, with the program stating the window's first size |
+| Reading blocks without the interface thread waiting. `NotebookApp::draw_frame` waits for every read it sent, because the contract has no event that wakes the app when a reply from the storage thread arrives (`docs/design/storage.md`, "When the app waits"). | `host-contract`, `notebook-app` |
 | Redrawing only the part of a frame that changed. Every frame is drawn whole; the renderer can compare a display list with the last one, so the contract needs no change. | `drawing-cpu`, `host` |
 | The platform's edit and context menus, the macOS menu bar, and platform undo gestures, which need the app's undo state | `host-contract`, `host` |
 | Host services beyond the clipboard: opening a link, haptics, and the primary selection on Linux | `host-contract`, `host` |
@@ -61,6 +66,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |
 | Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
 | Saving note heights for a text layout environment the library file does not hold. Only the launch read adds an environment; a save's heights for any other are dropped, since heights are rebuildable. | `notebook-store` |
+| Saving from the app. `notebook-app` never saves: no edits exist yet, and the note heights it finds and the viewport anchor are not written back. | `notebook-library`, `notebook-app` |
+| Giving an empty library its first notebook and note, and telling the person when the library cannot be opened or read. The app draws a blank viewport in both cases. | `notebook-library`, `notebook-app` |
+| Reaching a place far from the loaded blocks at once. A viewport far from them is reached by reading one screen of blocks after another from the nearer end of those loaded. A scroll bar or a jump would need a read that starts at a note. | `notebook-store`, `notebook-library` |
+| Keeping what is on screen still when an estimate above it was too large. When the blocks above are laid out and the anchor's block top would need a viewport offset below 0, the offset stops at 0 and the text moves. | `notebook-view` |
 | Saved note heights and a saved viewport anchor in a generated library. It opens as a library on its first launch does, at its newest block, with every note height unknown. | `notebook-test-support`, once `text-layout` can measure a note |
 
 ## Content
