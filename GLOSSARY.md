@@ -27,11 +27,11 @@ saved, laid out, undone and synced on its own.
 _Avoid_: Paragraph, line, item, node
 
 **Kind**:
-What sort of block a block is: body, large heading, small heading, bullet, numbered or task.
-_Avoid_: Type; paragraph for body; title for heading; checklist item or to-do for task
+What sort of block a block is: body, large heading, small heading, bullet, numbered or checkbox.
+_Avoid_: Type; paragraph for body; title for heading; task, checklist item or to-do for checkbox
 
 **List item**:
-A block whose kind is bullet, numbered or task.
+A block whose kind is bullet, numbered or checkbox. One whose kind is checkbox is a checkbox list item.
 
 **List**:
 List items in one note that follow one another, with their child blocks between them. A numbered item's number
@@ -39,11 +39,11 @@ comes from its place in the list.
 _Avoid_: Checklist
 
 **List marker**:
-What is drawn before a list item's text: a bullet, a number or a task box.
+What is drawn before a list item's text: a bullet, a number or a checkbox.
 _Avoid_: Bullet for all three
 
 **Checked**:
-Whether a task has been ticked. A task is checked or unchecked, and only a task can be.
+Whether a checkbox list item has been ticked. It is checked or unchecked, and only a checkbox list item can be.
 _Avoid_: Done, completed
 
 **Indent**:
