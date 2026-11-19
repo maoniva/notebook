@@ -8,6 +8,7 @@ mod host_view;
 mod host_views;
 #[cfg(target_os = "macos")]
 mod native_reference;
+mod key_presses;
 mod screen_region;
 mod scroll_comparison;
 mod scroll_input;
@@ -19,6 +20,7 @@ mod scroll_tracing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
+mod text_commands;
 
 #[cfg(not(target_os = "macos"))]
 use std::path::PathBuf;
@@ -29,11 +31,15 @@ use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Sc
 
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
+pub use key_presses::{
+    KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
+};
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroll_comparison::{ScrollComparison, ScrollTraceSummary, compare, summarize};
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
 pub use scroll_trace::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
+pub use text_commands::{standard_selector, text_command_for_selector};
 
 /// What the macOS host does itself: it owns a scroll view. The app draws the caret and the selection and runs the
 /// selection gestures.

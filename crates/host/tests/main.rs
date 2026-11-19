@@ -8,6 +8,7 @@ mod document_app;
 #[cfg(target_os = "linux")]
 mod input_method;
 mod macos_host;
+mod macos_keys;
 mod recording_app;
 mod scroll_comparison;
 mod scroller_host;
