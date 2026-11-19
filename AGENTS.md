@@ -25,7 +25,7 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
 - **`unsafe`** belongs only where Rust talks to code outside Rust.
 - **Platform differences** go through a host ability (ADR 0006).
 - **Deferrals.** A change that skips, stubs or simplifies something adds a row to `docs/not-yet.md`.
-- **Exceptions to a check** are one line in the exceptions file, with the reason. Leave the code free of markers
+- **Exceptions to a check** are one line in `exceptions.txt`, with the reason. Leave the code free of markers
   that switch a check off.
 - **Tests** check behaviour through the highest seam that shows it, against literal values, with a fixed clock.
   Most belong in scripts on the test host.
@@ -40,6 +40,7 @@ Run these from the repository root. The tasks are named in `.ltconf`.
 | `tools/setup-linux.sh` | Installs what the Linux machine lacks: system packages, the pinned toolchain and `cargo-nextest`. Safe to run again. |
 | `livetree task build` | Builds every crate and target |
 | `livetree task test` | Runs the tests through `cargo-nextest`. Arguments after `--` go to `cargo nextest run`. |
+| `livetree task check` | Runs every check of the architecture's rules (`cargo xtask check`). `cargo xtask check <name>` runs one, and `cargo xtask` lists them. |
 | `livetree task lint` | Checks formatting, then runs clippy with every warning treated as an error |
 | `livetree task format` | Formats the workspace |
 
