@@ -1,12 +1,13 @@
 use geometry::Size;
 use host_contract::HostState;
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
-use notebook_model::{Indent, Kind, Time};
+use notebook_model::Time;
 
 use crate::recipe::Recipe;
 use crate::script::launch_time::utc_time;
 use crate::script::steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
+use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::{Failure, written_library::WrittenBlock, written_library::WrittenNote};
 
 /// The hosts a script can run under, each reporting the abilities and preferences of that platform's host.
@@ -55,7 +56,6 @@ pub struct Scene {
 enum SceneWord {
     Library,
     Note,
-    Block(Kind),
     Host,
     AppArea,
     LaunchedAt,
@@ -64,19 +64,6 @@ enum SceneWord {
 const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("library", SceneWord::Library),
     ("note", SceneWord::Note),
-    ("body", SceneWord::Block(Kind::Body)),
-    ("large heading", SceneWord::Block(Kind::LargeHeading)),
-    ("small heading", SceneWord::Block(Kind::SmallHeading)),
-    ("bullet", SceneWord::Block(Kind::Bullet)),
-    ("numbered", SceneWord::Block(Kind::Numbered)),
-    (
-        "checkbox checked",
-        SceneWord::Block(Kind::Task { done: true }),
-    ),
-    (
-        "checkbox unchecked",
-        SceneWord::Block(Kind::Task { done: false }),
-    ),
     ("host", SceneWord::Host),
     ("app area", SceneWord::AppArea),
     ("launched at", SceneWord::LaunchedAt),
@@ -92,7 +79,7 @@ const HOST_CHOICES: &str = "linux desktop, macos desktop or ios";
 
 /// Whether `words` set the scene rather than take a step.
 pub fn is_scene_line(words: &[Word]) -> bool {
-    match_phrase(SCENE_LINES, words).is_some()
+    match_phrase(SCENE_LINES, words).is_some() || read_block_line(words).is_some()
 }
 
 /// The scene as its lines are read, until the first step completes it.
@@ -107,6 +94,9 @@ pub struct SceneLines {
 
 impl SceneLines {
     pub fn read(&mut self, line: usize, words: &[Word]) -> Result<(), String> {
+        if let Some(block_line) = read_block_line(words) {
+            return self.read_block(line, block_line?);
+        }
         let (scene_word, rest) =
             match_phrase(SCENE_LINES, words).expect("a scene line spells a scene word");
         let mut values = Values::new(rest);
@@ -121,7 +111,6 @@ impl SceneLines {
                 line,
                 blocks: Vec::new(),
             }),
-            SceneWord::Block(kind) => self.read_block(line, kind, &mut values)?,
             SceneWord::Host => {
                 let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
                 while values.next_is(",") {
@@ -148,31 +137,16 @@ impl SceneLines {
         values.end()
     }
 
-    fn read_block(&mut self, line: usize, kind: Kind, values: &mut Values) -> Result<(), String> {
+    fn read_block(&mut self, line: usize, block_line: BlockLine) -> Result<(), String> {
         let note = self
             .notes
             .last_mut()
             .ok_or_else(|| "a block line belongs under a note line".to_owned())?;
-        let depth = if values.next_is("indent") {
-            values.exactly("indent")?;
-            values.number("an indent from 0 to 8")?
-        } else {
-            0
-        };
-        let indent = Indent::new(depth)
-            .map_err(|_refused| format!("expected an indent from 0 to 8, but found {depth}"))?;
-        let text = values.word("the block's text in quotes")?;
-        if !text.quoted {
-            return Err(format!(
-                "expected the block's text in quotes, but found \"{}\"",
-                text.text
-            ));
-        }
         note.blocks.push(WrittenBlock {
             line,
-            kind,
-            indent,
-            text: text.text.clone(),
+            kind: block_line.kind,
+            indent: block_line.indent,
+            text: block_line.text,
         });
         Ok(())
     }

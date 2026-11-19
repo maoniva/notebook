@@ -13,6 +13,7 @@ mod block_layouts;
 mod caret_placing;
 mod environment;
 mod library_file;
+mod new_ids;
 mod notebook_app;
 mod settings;
 mod wakes;

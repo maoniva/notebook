@@ -8,6 +8,7 @@ use host_contract::{
 
 use notebook_editor::{ActionRow, action_named};
 
+use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::words::{Values, Word, match_phrase};
 
 /// One line of a script after its scene: input to the app, or an expectation of what it did.
@@ -31,6 +32,8 @@ pub enum Step {
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),
     PressKeysFor(&'static ActionRow),
+    Type(String),
+    InputMethodCommits(String),
     ExpectFrame,
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
@@ -47,6 +50,14 @@ pub enum Step {
     },
     ExpectCaretDrawn(Option<Point>),
     ExpectPointerShape(PointerShape),
+    ExpectNoteBlocks {
+        note: usize,
+        blocks: Vec<BlockLine>,
+    },
+    ExpectNoteBlockIds {
+        note: usize,
+        ids: Vec<String>,
+    },
 }
 
 /// What a mouse's primary button does in a step, at a point of the app area.
@@ -150,6 +161,11 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
     ("launch again", read_launch_again),
     ("press keys for", read_press_keys_for),
+    ("type", |values| Ok(Step::Type(quoted(values)?))),
+    ("input method commits", |values| {
+        Ok(Step::InputMethodCommits(quoted(values)?))
+    }),
+    ("expect note", read_expect_note),
     ("expect frame", |_| Ok(Step::ExpectFrame)),
     ("expect no frame", |_| Ok(Step::ExpectNoFrame)),
     ("expect handled", |_| {
@@ -396,4 +412,37 @@ fn read_scroller_moves(values: &mut Values) -> Result<Step, String> {
         });
     }
     Ok(Step::ExpectScrollerMoves(moves))
+}
+
+fn quoted(values: &mut Values) -> Result<String, String> {
+    let text = values.word("text in quotes")?;
+    if text.quoted {
+        Ok(text.text.clone())
+    } else {
+        Err(format!("expected text in quotes, but found \"{}\"", text.text))
+    }
+}
+
+fn read_expect_note(values: &mut Values) -> Result<Step, String> {
+    let note = values.number("a note's number, from 1")?;
+    if values.next_is("blocks") {
+        values.exactly("blocks")?;
+        let mut blocks = Vec::new();
+        for line_words in values.rest().split(|word| !word.quoted && word.text == ",") {
+            let block = read_block_line(line_words).unwrap_or_else(|| {
+                Err("expected a block line: a kind, an indent if any, and text in quotes".to_owned())
+            })?;
+            blocks.push(block);
+        }
+        return Ok(Step::ExpectNoteBlocks { note, blocks });
+    }
+    values.exactly("block")?;
+    values.exactly("ids")?;
+    let mut ids = Vec::new();
+    for id_words in values.rest().split(|word| !word.quoted && word.text == ",") {
+        let mut id_values = Values::new(id_words);
+        ids.push(quoted(&mut id_values)?);
+        id_values.end()?;
+    }
+    Ok(Step::ExpectNoteBlockIds { note, ids })
 }

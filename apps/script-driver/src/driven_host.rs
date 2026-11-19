@@ -247,6 +247,12 @@ impl ScriptHost for DrivenHost {
         outcome
     }
 
+    fn commit_text(&mut self, text: &str) -> EventOutcome {
+        self.window.commit_text(text);
+        self.write_report(&format!("  input: WindowHost::commit_text({text:?})"));
+        EventOutcome::Handled
+    }
+
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
         let outcome = self.window.set_focus(focused);
         self.write_report(&format!("  input: WindowHost::set_focus({focused})"));

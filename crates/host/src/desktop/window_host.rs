@@ -6,7 +6,7 @@ use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Key, KeyEvent, KeyState, Lifecycle, Modifiers, PointerButton,
     PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape, RequestId, ScrollDelta,
-    ScrollEvent, ScrollPhase, ServiceFailure, ServiceResult,
+    ScrollEvent, ScrollPhase, ServiceFailure, ServiceResult, TextInputRequest,
 };
 
 use super::linux;
@@ -77,6 +77,7 @@ pub struct WindowHost<A: App> {
     modifiers: Modifiers,
     pressed_keys: HashSet<Key>,
     pointer_shape_wanted: Option<PointerShape>,
+    text_input_started: bool,
     kept_requests: Option<Vec<HostRequest>>,
 }
 
@@ -116,6 +117,7 @@ impl<A: App> WindowHost<A> {
             modifiers: Modifiers::NONE,
             pressed_keys: HashSet::new(),
             pointer_shape_wanted: None,
+            text_input_started: false,
             kept_requests,
         };
         host.deliver(now, HostEventKind::Started(state));
@@ -262,8 +264,16 @@ impl<A: App> WindowHost<A> {
     }
 
     /// Passes the app a key going down, with the modifier keys held.
+    ///
+    /// When the app ignores it and has started text input, the key's text is typed over the selection through the
+    /// app's text input document, unless it is a control character such as a tab, Return or Escape, which types
+    /// nothing.
     pub fn press_key(&mut self, press: KeyPress, now: HostTime) -> EventOutcome {
         self.pressed_keys.insert(press.key.clone());
+        let typed = press
+            .text
+            .clone()
+            .filter(|text| !text.chars().any(char::is_control));
         let key = KeyEvent {
             key: press.key,
             state: KeyState::Pressed,
@@ -271,7 +281,30 @@ impl<A: App> WindowHost<A> {
             modifiers: self.modifiers,
             text: press.text,
         };
-        self.deliver(now, HostEventKind::Key(key))
+        let outcome = self.deliver(now, HostEventKind::Key(key));
+        if let Some(text) = typed
+            && outcome == EventOutcome::Ignored
+        {
+            self.type_over_selection(&text);
+        }
+        outcome
+    }
+
+    /// Commits text from an input method over the selection, through the app's text input document, when the app
+    /// has started text input.
+    pub fn commit_text(&mut self, text: &str) {
+        self.type_over_selection(text);
+    }
+
+    fn type_over_selection(&mut self, text: &str) {
+        if !self.text_input_started {
+            return;
+        }
+        if let Some(document) = self.app.text_input() {
+            let selection = document.selection().range();
+            document.replace_range(selection, text);
+        }
+        self.take_app_requests();
     }
 
     /// Passes the app a key going up, or drops it and gives `Ignored` when its press was not passed, as when an
@@ -371,6 +404,8 @@ impl<A: App> WindowHost<A> {
                 HostRequest::Service { id, .. } => self.services_to_answer.push(id),
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
+                HostRequest::TextInput(TextInputRequest::Start(_)) => self.text_input_started = true,
+                HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_started = false,
                 HostRequest::TextInput(_) | HostRequest::SetScroller { .. } => {}
             }
         }

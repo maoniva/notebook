@@ -32,7 +32,7 @@ pub fn open_small_library(size: Size) -> TestHost<NotebookApp> {
     let path = new_test_folder().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
     let storage = start_storage_thread().expect("the storage thread starts");
-    let app = NotebookApp::new(storage, path, LAUNCH_TIME);
+    let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0);
     TestHost::new(app, linux_desktop_state(size))
 }
 

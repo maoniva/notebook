@@ -5,7 +5,9 @@
 //! another app's data folder. With `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of
 //! opening and for each frame it presents, with the times, for measuring.
 
+use std::collections::hash_map::RandomState;
 use std::error::Error;
+use std::hash::BuildHasher;
 use std::process::ExitCode;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -34,13 +36,22 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
     let named = named_library_file(std::env::args_os())?;
     let library_file =
         prepare_library_file(data_folder(APP_IDENTIFIER).as_deref(), named.as_deref())?;
-    let app = NotebookApp::new(start_storage_thread()?, library_file, launch_time);
+    let app = NotebookApp::new(
+        start_storage_thread()?,
+        library_file,
+        launch_time,
+        random_seed(),
+    );
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,
         frame_log: std::env::var_os("NOTEBOOK_FRAME_LOG").map(|_| program_started),
     };
     Ok(run(app, options)?)
+}
+
+fn random_seed() -> u64 {
+    RandomState::new().hash_one(std::process::id())
 }
 
 fn wall_clock() -> Time {

@@ -22,6 +22,7 @@ workspace = true
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 notebook-drawing = { path = "../notebook-drawing" }
+notebook-editing = { path = "../notebook-editing" }
 notebook-editor = { path = "../notebook-editor" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }

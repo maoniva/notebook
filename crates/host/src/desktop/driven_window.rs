@@ -270,6 +270,12 @@ impl<A: App> DrivenWindow<A> {
         outcome
     }
 
+    /// Commits `text` from an input method, as the platform reports it.
+    pub fn commit_text(&mut self, text: &str) {
+        self.parts.host.commit_text(text);
+        self.end_turn();
+    }
+
     /// Releases `key`, as the platform reports it, and gives what the app answered.
     pub fn release_key(&mut self, key: Key) -> EventOutcome {
         let outcome = self.parts.host.release_key(key, self.parts.time);
