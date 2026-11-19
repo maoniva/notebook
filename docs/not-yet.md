@@ -20,6 +20,11 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Formats and kinds in layout. `Fonts::lay_out_paragraph` lays out plain text in regular Inter at the text size, with lines one and a half times as tall. | `text-layout` |
 | Where the caret sits, which text offset a point hits, and where a line starts and ends. Phase 1 builds them with the editor. | `text-layout` |
 | A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
+| Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition. winit's XIM drops them; IBus's D-Bus `InputContext` has them all (`docs/research/linux-text-input.md`). | `host` (desktop), talking to IBus beside winit |
+| Stating the cause of a change on Wayland (`set_text_change_cause`), which text-input-v3 asks for and winit never sends | `host` (desktop), one call on winit's text input object |
+| Dictation placeholders on iOS (`insertTextPlaceholderWithSize:`), which show where dictated text will land | `host-contract`, as a document call; `host` (iOS) |
+| Images and stickers sent by an on-screen keyboard (Android `commitContent`) | `host-contract`, `notebook-model` |
+| Shortcuts on keyboard layouts without Latin letters, which need the key a shortcut means beside the key typed | `host-contract` (`KeyEvent`), `host` |
 
 ## Platforms
 
@@ -32,6 +37,15 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Lines and clips in the display list. It holds filled rectangles and glyph runs. | `drawing`, `drawing-cpu` |
 | Drawing for a screen with more than one pixel per point. `Renderer::draw` draws a display list at one image pixel per pixel. | `drawing-cpu`, with the scale from the host |
 | Glyph outlines kept between frames. `Renderer::draw` prepares every glyph again for each image. | `drawing-cpu` |
+| More than one window, each with its own app area | `host-contract`, `host` |
+| More than one scrolled region in a host that owns its scroller (`Scrolling::HostScroller`). The contract has one. | `host-contract`, `host` |
+| Reading the Linux desktop's own settings: double click time, caret blink, dark mode and reduced motion. The Linux host reports fixed fallbacks (`docs/design/host-contract.md`). | `host` (desktop) |
+| The platform's preferred text size, such as Dynamic Type on iOS, which would change the text layout environment | `host-contract` (`Preferences`), `text-layout` |
+| Redrawing only the part of a frame that changed. Every frame is drawn whole; the renderer can compare a display list with the last one, so the contract needs no change. | `drawing-cpu`, `host` |
+| The platform's edit and context menus, the macOS menu bar, and platform undo gestures, which need the app's undo state | `host-contract`, `host` |
+| Host services beyond the clipboard: opening a link, haptics, and the primary selection on Linux | `host-contract`, `host` |
+| Drag and drop between the app and other apps | `host-contract`, `host` |
+| Text input on the web in browsers without `EditContext` | `host` (web) |
 | A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
 | Anything measured on a real iPhone. iOS means the simulator. | none |
 | The programs. `apps/desktop` and `apps/ios` hold an empty `main` until a host and `notebook-app` exist. | `apps/` |

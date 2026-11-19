@@ -26,7 +26,10 @@ apps and one on the processor for tests. Only `drawing-cpu` exists.
 
 ## Consequences
 
-- A frame that reaches the host is a buffer of pixels. The host contract carries pixels, not a graphics device.
+- A frame crosses the host contract as a display list, and the host turns it into pixels with `drawing-cpu` and
+  presents them. The contract carries neither pixels nor a graphics device, so a renderer on the graphics card can
+  be added inside the host without changing it (`docs/design/host-contract.md`, which corrected this line: it first
+  said the contract carries pixels).
 - `wgpu`, `naga` and the shader compilers leave the build and the program.
 - The speed budgets can assume no first launch penalty on any platform that draws on the processor.
 - **Big screens are the risk.** A 4K screen, or 120 Hz, is not measured. When a measured frame misses its budget, the
