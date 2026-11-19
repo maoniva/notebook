@@ -1,0 +1,55 @@
+use std::error::Error;
+use std::fmt;
+
+use crate::{DatabaseError, LIBRARY_FILE_VERSION};
+
+/// Why storage could not do what it was asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StoreError {
+    /// The file is a database, but not a Notebook Rust library.
+    NotALibrary,
+    /// The file is a Notebook Rust library of a version this app does not read.
+    OtherVersion {
+        /// The version number in the file.
+        file_version: i64,
+    },
+    /// The database failed, with its own message.
+    Database(DatabaseError),
+    /// A row breaks a rule that `notebook-model` enforces, so it cannot be read.
+    BadRow(String),
+    /// A request came before a library file was opened.
+    NotOpen,
+    /// A request named a block that is not in the library.
+    UnknownBlock,
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotALibrary => f.write_str("the file is not a Notebook Rust library"),
+            Self::OtherVersion { file_version } => write!(
+                f,
+                "the library file is version {file_version}, and this app reads only version {LIBRARY_FILE_VERSION}"
+            ),
+            Self::Database(error) => error.fmt(f),
+            Self::BadRow(reason) => write!(f, "a row of the library file cannot be read: {reason}"),
+            Self::NotOpen => f.write_str("no library file is open"),
+            Self::UnknownBlock => f.write_str("the block is not in the library"),
+        }
+    }
+}
+
+impl Error for StoreError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Database(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<DatabaseError> for StoreError {
+    fn from(error: DatabaseError) -> Self {
+        Self::Database(error)
+    }
+}

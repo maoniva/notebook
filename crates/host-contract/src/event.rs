@@ -1,0 +1,80 @@
+use std::time::Duration;
+
+use crate::{
+    HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
+};
+
+/// A time on the host's clock: how long since the host started. It is monotonic and never the wall clock.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct HostTime(pub Duration);
+
+/// One event from the host, with the time it happened.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostEvent {
+    /// When the event happened.
+    pub time: HostTime,
+    /// What happened.
+    pub kind: HostEventKind,
+}
+
+/// What happened, in one event from the host.
+#[derive(Clone, Debug, PartialEq)]
+pub enum HostEventKind {
+    /// Always the first event, once the window and its drawing target exist.
+    Started(HostState),
+    /// Some part of what the host reports changed. The whole state comes again.
+    StateChanged(HostState),
+    /// The app is leaving the screen, coming back, or being asked to close.
+    Lifecycle(Lifecycle),
+    /// The window gained (`true`) or lost (`false`) the keyboard's focus.
+    WindowFocus(bool),
+    /// The time the app asked for with [`HostRequest::WakeAt`](crate::HostRequest::WakeAt) has come.
+    Wake,
+    /// A mouse, a finger or a pen.
+    Pointer(PointerEvent),
+    /// A key went down or up.
+    Key(KeyEvent),
+    /// Scrolling input, from a host that does not own a scroller.
+    Scroll(ScrollEvent),
+    /// The person or the platform's momentum moved the scroller the host owns.
+    ScrollerMoved {
+        /// How far the scroller is moved from its start. It may lie outside the extent while the platform bounces.
+        offset: f64,
+        /// What is moving the scroller.
+        motion: ScrollerMotion,
+    },
+    /// A named editing command from the platform's input system.
+    TextCommand(TextCommand),
+    /// The reply to a host service request.
+    ServiceReply {
+        /// The id the request was sent with.
+        id: RequestId,
+        /// What the service did.
+        result: ServiceResult,
+    },
+}
+
+/// The app leaving the screen, coming back, or being asked to close.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Lifecycle {
+    /// The app is about to leave the screen. The host may be stopped after this without another event.
+    Background,
+    /// The app is back on the screen.
+    Foreground,
+    /// The person asked to close the window. The host closes only once the app sends
+    /// [`HostRequest::Close`](crate::HostRequest::Close).
+    CloseRequested,
+}
+
+/// What is moving a scroller the host owns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ScrollerMotion {
+    /// The person is dragging it.
+    Dragging,
+    /// It moves on after the person let go.
+    Decelerating,
+    /// It moves to reveal something, as the app asked.
+    Animating,
+    /// It has stopped.
+    Settled,
+}

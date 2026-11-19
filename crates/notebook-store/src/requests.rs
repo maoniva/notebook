@@ -1,0 +1,204 @@
+use std::path::PathBuf;
+
+use notebook_model::{Block, BlockId, NoteId, NotebookId, Time};
+
+/// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
+/// `text-layout` that changes whenever its fonts or line breaking change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FingerprintedTextLayoutEnvironment {
+    /// The width given to text, in whole pixels.
+    pub text_width: u32,
+    /// The text size, in whole pixels.
+    pub text_size: u32,
+    /// The fingerprint of the fonts and the line breaking.
+    pub layout_fingerprint: [u8; 8],
+}
+
+/// The read at launch: the first notebook, its notes and one screen of blocks around its viewport anchor.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LaunchRequest {
+    /// The text layout environment the launch lays out in.
+    pub environment: FingerprintedTextLayoutEnvironment,
+    /// How many blocks to read before the anchor's block.
+    pub blocks_before: u32,
+    /// How many blocks to read from the anchor's block on, the anchor's block included.
+    pub blocks_after: u32,
+    /// The time of the launch.
+    pub now: Time,
+}
+
+/// Which way to read blocks in notebook order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction {
+    /// Towards the end of the notebook.
+    Forward,
+    /// Towards the start of the notebook.
+    Backward,
+}
+
+/// A read of the blocks beside a block, crossing from note to note in notebook order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlocksRequest {
+    /// The block to read from. It is not itself read.
+    pub from: BlockId,
+    /// Which way to read.
+    pub direction: Direction,
+    /// The most blocks to read.
+    pub count: u32,
+}
+
+/// A block, and the note it is in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoteBlock {
+    /// The note the block is in.
+    pub note: NoteId,
+    /// The block.
+    pub block: Block,
+}
+
+/// One note as the launch read gives it: enough to know its note height without reading its blocks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteSummary {
+    /// The note.
+    pub id: NoteId,
+    /// When a person began it.
+    pub created: Time,
+    /// When a person last changed it.
+    pub modified: Time,
+    /// How many blocks it holds.
+    pub block_count: u64,
+    /// The total length in UTF-8 bytes of its block texts.
+    pub text_bytes: u64,
+    /// Its saved note height in the launch's text layout environment, when one is saved.
+    pub height: Option<u32>,
+}
+
+/// The viewport anchor a notebook opens at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LaunchAnchor {
+    /// The note of the anchor's block.
+    pub note: NoteId,
+    /// The anchor's block.
+    pub block: BlockId,
+    /// How far the block's top sits below the top of the viewport. `None` when nothing was saved, and the block
+    /// goes at the bottom of the viewport.
+    pub distance_below_viewport_top: Option<i32>,
+    /// The height of the blocks before the anchor's block in its note, when it was saved in the launch's text
+    /// layout environment.
+    pub height_above_in_note: Option<u32>,
+}
+
+/// What the launch read found in a library that holds a notebook.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LaunchedNotebook {
+    /// The notebook.
+    pub id: NotebookId,
+    /// Its name.
+    pub name: String,
+    /// Its notes, in notebook order.
+    pub notes: Vec<NoteSummary>,
+    /// Where it opens. `None` when it holds no block.
+    pub anchor: Option<LaunchAnchor>,
+    /// The blocks around the anchor, in notebook order.
+    pub blocks: Vec<NoteBlock>,
+}
+
+/// A notebook to write.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotebookToPut {
+    /// The notebook.
+    pub id: NotebookId,
+    /// Its name.
+    pub name: String,
+    /// When it was made.
+    pub created: Time,
+}
+
+/// A note to write, without its blocks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteToPut {
+    /// The note.
+    pub id: NoteId,
+    /// The notebook it is in, written in the same save or before.
+    pub notebook: NotebookId,
+    /// When a person began it.
+    pub created: Time,
+    /// When a person last changed it.
+    pub modified: Time,
+}
+
+/// A note height to save.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteHeight {
+    /// The note.
+    pub note: NoteId,
+    /// Its exact note height, in whole pixels.
+    pub height: u32,
+}
+
+/// A viewport anchor to save for a notebook.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ViewportAnchorToSave {
+    /// The notebook.
+    pub notebook: NotebookId,
+    /// The anchor's block.
+    pub block: BlockId,
+    /// How far the block's top sits below the top of the viewport, in whole pixels.
+    pub distance_below_viewport_top: i32,
+    /// The exact height of the blocks before it in its note, in the save's text layout environment.
+    pub height_above_in_note: Option<u32>,
+}
+
+/// Everything one save writes, in one transaction.
+///
+/// Heights are measured in `environment`. They are rebuildable, so heights for an environment that the library
+/// file no longer holds, or with no environment, are not saved.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Save {
+    /// Notebooks to write.
+    pub notebooks: Vec<NotebookToPut>,
+    /// Notes to write.
+    pub notes: Vec<NoteToPut>,
+    /// Notes to remove, with their blocks.
+    pub notes_to_remove: Vec<NoteId>,
+    /// Blocks to write.
+    pub blocks: Vec<NoteBlock>,
+    /// Blocks to remove.
+    pub blocks_to_remove: Vec<BlockId>,
+    /// The text layout environment the heights were measured in.
+    pub environment: Option<FingerprintedTextLayoutEnvironment>,
+    /// Exact note heights.
+    pub note_heights: Vec<NoteHeight>,
+    /// The viewport anchor, when it moved.
+    pub viewport_anchor: Option<ViewportAnchorToSave>,
+}
+
+/// A request to the storage thread.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StorageRequest {
+    /// Open the library file at the path, making it when it does not exist.
+    Open(PathBuf),
+    /// The read at launch.
+    ReadAtLaunch(LaunchRequest),
+    /// Read the blocks beside a block.
+    ReadBlocks(BlocksRequest),
+    /// Write a save.
+    Save(Box<Save>),
+    /// Close the library file and end the storage thread.
+    Close,
+}
+
+/// What the storage thread did with a request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StorageAnswer {
+    /// The library file is open.
+    Opened,
+    /// The read at launch. `None` when the library holds no notebook.
+    ReadAtLaunch(Option<Box<LaunchedNotebook>>),
+    /// The blocks read, in notebook order.
+    Blocks(Vec<NoteBlock>),
+    /// The save is written.
+    Saved,
+    /// The library file is closed and the storage thread has ended.
+    Closed,
+}

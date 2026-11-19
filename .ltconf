@@ -1,0 +1,17 @@
+name: notebook-rust
+
+tasks:
+  build: cargo build --locked --workspace --all-targets
+  test: cargo nextest run --locked --workspace
+  check: cargo xtask check
+  platforms: cargo xtask check platforms
+  lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
+  large-library: cargo run --locked --release -p notebook-test-support --bin generate-library -- large
+  format:
+    cmd: cargo fmt --all
+    class: light
+  screenshot: tools/screenshot-linux.sh
+  speed: cargo xtask speed
+  speed-cold-open: cargo xtask speed cold-open
+  speed-scrolling: cargo xtask speed scrolling
+  speed-reading: cargo xtask speed reading

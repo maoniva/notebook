@@ -1,0 +1,106 @@
+//! SQLite, on the storage thread.
+//!
+//! [`start_storage_thread`] starts the thread that owns the one connection to the library file and answers the
+//! requests of `notebook-store` on it. This crate holds no statement of its own: every one comes from
+//! `notebook-store` through its `Database` interface.
+
+use std::path::Path;
+use std::thread;
+
+use notebook_store::{Database, DatabaseError, Row, Storage, Value, storage_link};
+use rusqlite::types::Value as SqliteValue;
+use rusqlite::{Connection, ToSql};
+
+/// Starts the storage thread and returns the caller's end of its link.
+///
+/// The thread ends when it is sent `StorageRequest::Close` or when the returned end is dropped.
+///
+/// # Errors
+///
+/// Returns an error when the operating system cannot start a thread.
+pub fn start_storage_thread() -> std::io::Result<Storage> {
+    let (storage, server) = storage_link();
+    thread::Builder::new()
+        .name("storage".to_owned())
+        .spawn(move || server.serve(SqliteDatabase::open))?;
+    Ok(storage)
+}
+
+struct SqliteDatabase(Connection);
+
+impl SqliteDatabase {
+    fn open(path: &Path) -> Result<Self, DatabaseError> {
+        Connection::open(path).map(Self).map_err(database_error)
+    }
+}
+
+fn database_error(error: rusqlite::Error) -> DatabaseError {
+    match error {
+        rusqlite::Error::SqliteFailure(_, Some(message)) => DatabaseError::new(message),
+        other => DatabaseError::new(other.to_string()),
+    }
+}
+
+fn to_sqlite(value: &Value) -> SqliteValue {
+    match value {
+        Value::Null => SqliteValue::Null,
+        Value::Integer(number) => SqliteValue::Integer(*number),
+        Value::Text(text) => SqliteValue::Text(text.clone()),
+        Value::Bytes(bytes) => SqliteValue::Blob(bytes.clone()),
+    }
+}
+
+fn from_sqlite(value: SqliteValue) -> Result<Value, DatabaseError> {
+    match value {
+        SqliteValue::Null => Ok(Value::Null),
+        SqliteValue::Integer(number) => Ok(Value::Integer(number)),
+        SqliteValue::Text(text) => Ok(Value::Text(text)),
+        SqliteValue::Blob(bytes) => Ok(Value::Bytes(bytes)),
+        SqliteValue::Real(_) => Err(DatabaseError::new("a column holds a real number")),
+    }
+}
+
+impl Database for SqliteDatabase {
+    fn run_batch(&mut self, sql: &str) -> Result<(), DatabaseError> {
+        self.0.execute_batch(sql).map_err(database_error)
+    }
+
+    fn run(&mut self, sql: &str, values: &[(&str, Value)]) -> Result<Vec<Row>, DatabaseError> {
+        let mut statement = self.0.prepare_cached(sql).map_err(database_error)?;
+        let column_count = statement.column_count();
+        let sqlite_values: Vec<SqliteValue> =
+            values.iter().map(|(_, value)| to_sqlite(value)).collect();
+        let named: Vec<(&str, &dyn ToSql)> = values
+            .iter()
+            .zip(&sqlite_values)
+            .map(|((name, _), value)| (*name, value as &dyn ToSql))
+            .collect();
+        let mut rows = statement.query(named.as_slice()).map_err(database_error)?;
+        let mut result = Vec::new();
+        while let Some(row) = rows.next().map_err(database_error)? {
+            let values = (0..column_count)
+                .map(|column| {
+                    row.get::<_, SqliteValue>(column)
+                        .map_err(database_error)
+                        .and_then(from_sqlite)
+                })
+                .collect::<Result<Row, _>>()?;
+            result.push(values);
+        }
+        Ok(result)
+    }
+
+    fn read_pragma(&mut self, name: &str) -> Result<Value, DatabaseError> {
+        let value: SqliteValue = self
+            .0
+            .pragma_query_value(None, name, |row| row.get(0))
+            .map_err(database_error)?;
+        from_sqlite(value)
+    }
+
+    fn set_pragma(&mut self, name: &str, value: Value) -> Result<(), DatabaseError> {
+        self.0
+            .pragma(None, name, to_sqlite(&value), |_| Ok(()))
+            .map_err(database_error)
+    }
+}

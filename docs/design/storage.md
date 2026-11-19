@@ -1,0 +1,600 @@
+# Storage
+
+The tables of a library file, and how `notebook-store` reads and writes them. This note fills in the points that
+`docs/architecture.md` settles under "Storage" and creates only what Phase 1 needs: notebooks, notes, blocks, saved
+note heights for each text layout environment, and the viewport anchor that a notebook reopens at.
+
+The design is fresh (ADR 0001). `docs/research/ts-editor.md` describes how the TypeScript editor stored the same
+things; where this note agrees with it, the reason given here is the reason.
+
+## The file
+
+- **One SQLite file per library**, named `library.sqlite` in the data folder (`docs/architecture.md`, "Identity").
+  Tests and generated libraries put theirs under `/var/tmp/notebook-rust/`.
+- **Text is UTF-8.** SQLite's default database encoding is UTF-8 and the file never sets another, so a block's
+  text comes back byte for byte as it was written and text offsets count the same bytes (ADR 0004).
+- **Every table is `STRICT`,** so SQLite refuses a value of the wrong type instead of converting it.
+- **Every connection sets these pragmas on opening,** after the version check below has accepted the file:
+
+| Pragma | Value | Why |
+|---|---|---|
+| `foreign_keys` | `ON` | Deleting a note deletes its blocks and saved heights; a block cannot point at a note that does not exist. SQLite turns this off on every new connection, so it is set every time. |
+| `journal_mode` | `WAL` | Reads at launch never wait for a save, and a save writes the log once instead of the pages twice. It is stored in the file, but setting it again is harmless. |
+| `synchronous` | `NORMAL` | With WAL this never corrupts the file. A power cut can lose the last saves made before it; a crash of the app loses nothing that was committed. The alternative, `FULL`, waits for the disk on every save and threatens the 5 ms budget for saving three blocks. |
+
+## Ids and row numbers
+
+Each notebook, note and block has two keys, as `docs/architecture.md` settles:
+
+- **The id** is made on the device and is what every other crate sees. It is 16 bytes, stored as a `BLOB` of
+  exactly 16 bytes, laid out as a UUID of version 7: 48 bits of milliseconds since the Unix epoch, then the version
+  and variant bits, then 74 random bits. `notebook-model` makes ids from a time and random bytes that are passed in,
+  so tests get fixed ids. Ids made one after another are close in value, so new rows land beside each other in the
+  id index instead of all over it. Random bits keep two devices from making the same id.
+- **The row number** is an `INTEGER PRIMARY KEY`, which SQLite uses as the row's own key. It is 1 to 8 bytes
+  instead of 16, so every reference from one table to another, and every index that holds one, is small. It never
+  leaves `notebook-store`, and the store keeps none of them between two requests: every request names things by
+  id and turns ids into row numbers inside its own transaction. That is why the tables need no `AUTOINCREMENT`: a
+  row number freed by a delete may be reused, and nothing outside the database remembers the old one.
+
+The row number columns are called `notebook_row`, `note_row`, `block_row` and `environment_row`, both in the table
+they belong to and in every table that refers to it.
+
+## Times
+
+**Created** and **modified** are whole milliseconds since the Unix epoch, in UTC, stored as `INTEGER`. The time is
+passed in from outside, never read by the store, so a test with a fixed clock writes fixed rows.
+
+## Tables
+
+Values marked **rebuildable** are worked out from blocks. Deleting them loses nothing: "Rebuilding" below gives the
+statements that make them again. Every other value is content or a person's own state.
+
+### `notebooks`
+
+```sql
+CREATE TABLE notebooks (
+    notebook_row INTEGER PRIMARY KEY,
+    id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
+    name TEXT NOT NULL,
+    created INTEGER NOT NULL
+) STRICT;
+```
+
+| Column | Why |
+|---|---|
+| `notebook_row` | The small key that notes refer to. |
+| `id` | The notebook's id made on the device. |
+| `name` | A notebook is a named collection (`GLOSSARY.md`). Names need not be unique: nothing in Phase 1 looks a notebook up by name. |
+| `created` | When the notebook was made. Nothing in Phase 1 shows it, but it cannot be recovered later, and sync will need it to order notebooks the same way on every device. |
+
+Phase 1 opens one notebook. Launch opens the notebook with the smallest `notebook_row`. A library with none is
+given one by `notebook-library` with an ordinary save (see `docs/not-yet.md`).
+
+### `notes`
+
+```sql
+CREATE TABLE notes (
+    note_row INTEGER PRIMARY KEY,
+    id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
+    notebook_row INTEGER NOT NULL REFERENCES notebooks (notebook_row) ON DELETE CASCADE,
+    created INTEGER NOT NULL,
+    modified INTEGER NOT NULL,
+    block_count INTEGER NOT NULL DEFAULT 0,
+    text_bytes INTEGER NOT NULL DEFAULT 0
+) STRICT;
+
+CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
+```
+
+| Column | Why |
+|---|---|
+| `note_row` | The small key that blocks and saved heights refer to. |
+| `id` | The note's id made on the device. |
+| `notebook_row` | The notebook the note is in. |
+| `created` | Notes appear in a notebook in the order they were created (`GLOSSARY.md`). |
+| `modified` | When a person last changed the note. Written by every save that changes one of its blocks. |
+| `block_count` | **Rebuildable.** How many blocks the note holds. With `text_bytes`, it lets `notebook-view` estimate a note height that has not been saved, without reading the note's blocks. Kept by triggers. |
+| `text_bytes` | **Rebuildable.** The total length in bytes of the note's block texts. Kept by triggers. |
+
+The order of notes in a notebook is `created`, then `id` to break a tie, so two notes made in the same millisecond
+still have one order on every device. `notes_in_order` serves that order, and finds the next or previous note of a
+note with one seek.
+
+A note always holds at least one block (`GLOSSARY.md`). That is a rule of the edits, not of the tables: a check in
+SQLite would need a trigger on every delete, and a save that removes a note's last block in the same transaction
+as it adds the next would trip it halfway.
+
+A note has no title, preview or blank flag in storage. Those are defined when the list of notes is planned
+(`docs/not-yet.md`).
+
+### `blocks`
+
+```sql
+CREATE TABLE blocks (
+    block_row INTEGER PRIMARY KEY,
+    id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
+    note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
+    order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
+    kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
+    task_done INTEGER NOT NULL DEFAULT 0 CHECK (task_done IN (0, 1) AND (task_done = 0 OR kind = 5)),
+    indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
+    text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
+    spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0)
+) STRICT;
+
+CREATE UNIQUE INDEX blocks_in_order ON blocks (note_row, order_key);
+```
+
+One row per block, as `docs/architecture.md` settles. A block is the smallest thing that is saved and synced on its
+own (`GLOSSARY.md`), so a row holds the whole block and nothing about any other block.
+
+| Column | Why |
+|---|---|
+| `block_row` | The small key. |
+| `id` | The block's id made on the device. A patch names blocks by id (ADR 0003). |
+| `note_row` | The note the block is in. A block that moves to another note keeps its id and changes this. |
+| `order_key` | The block's place among the blocks of its note. See "Order keys". |
+| `kind` | See "How a block is stored". |
+| `task_done` | Whether a task is done. It can be 1 only on a task, so a block that stops being a task cannot carry a stale state. |
+| `indent` | From 0 to 8, as `GLOSSARY.md` defines. The rule that a list item is at most one deeper than the block before it belongs to the edits (ADR 0002) and is not checked here. |
+| `text` | The block's text, UTF-8. |
+| `spans` | The block's formats. See "How a block is stored". |
+
+`blocks_in_order` gives the order of a note's blocks, finds the blocks before and after any block with one seek,
+and makes two blocks with the same order key in one note impossible.
+
+The `CHECK`s repeat rules that `notebook-model` already enforces when it builds a value. They are there so that a
+bug in `notebook-store` cannot write a row that `notebook-model` would refuse to read back.
+
+Nothing about a block's layout is stored: not its height, not its line count. A block is laid out before it can be
+seen (`docs/architecture.md`, "Geometry"), and the notebook height comes from note heights.
+
+### `layout_environments`
+
+```sql
+CREATE TABLE layout_environments (
+    environment_row INTEGER PRIMARY KEY,
+    text_width INTEGER NOT NULL,
+    text_size INTEGER NOT NULL,
+    layout_fingerprint BLOB NOT NULL CHECK (length(layout_fingerprint) = 8),
+    last_used INTEGER NOT NULL,
+    UNIQUE (text_width, text_size, layout_fingerprint)
+) STRICT;
+```
+
+A text layout environment is everything outside the content that changes how tall blocks are (`GLOSSARY.md`). A
+saved note height is only true in the environment it was laid out in, so each one names its environment.
+
+| Column | Why |
+|---|---|
+| `environment_row` | The small key that saved heights refer to. |
+| `text_width` | The width given to text, in whole pixels. |
+| `text_size` | The text size, in whole pixels, as the text layout environment defines it. |
+| `layout_fingerprint` | 8 bytes from `text-layout` that change whenever the bundled fonts or the way it breaks lines change. A font upgrade or a layout library upgrade then makes old heights unused instead of wrong. `text-layout` owns how it is made; storage only compares it. |
+| `last_used` | When a launch last used this environment, so the oldest can be dropped. |
+
+Every column is **rebuildable** in the sense that matters: the table holds no content, and an environment that is
+missing is added again the next time it is used.
+
+**At most four environments are kept.** Resizing a window or changing the text size makes a new environment, and
+each one holds a height for every note. When the launch read adds a fifth, the store drops the one with the oldest
+`last_used`, with its heights. Four covers a phone held both ways and a desktop at two widths.
+
+### `note_heights`
+
+```sql
+CREATE TABLE note_heights (
+    note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
+    environment_row INTEGER NOT NULL REFERENCES layout_environments (environment_row) ON DELETE CASCADE,
+    height INTEGER NOT NULL CHECK (height >= 0),
+    PRIMARY KEY (note_row, environment_row)
+) STRICT, WITHOUT ROWID;
+```
+
+| Column | Why |
+|---|---|
+| `note_row` | The note. |
+| `environment_row` | The text layout environment it was laid out in. |
+| `height` | **Rebuildable.** The note height, in whole pixels: its blocks as laid out, without its margins (`GLOSSARY.md`). |
+
+The table has no row number of its own (`WITHOUT ROWID`): it is only ever reached by its key, so the key is the
+row. The key starts with `note_row` because the triggers delete a note's heights in every environment at once, and
+the launch read looks up one note in one environment, which the same key serves.
+
+A height is saved only when it is exact. `notebook-view` knows a note's height exactly when it has laid out every
+block of the note, or when it started from an exact saved height and laid out every block that changed since.
+Otherwise the save carries no height for that note, and the next launch estimates it.
+
+### `saved_viewport_anchors`
+
+```sql
+CREATE TABLE saved_viewport_anchors (
+    notebook_row INTEGER PRIMARY KEY REFERENCES notebooks (notebook_row) ON DELETE CASCADE,
+    block_row INTEGER REFERENCES blocks (block_row) ON DELETE SET NULL,
+    distance_below_viewport_top INTEGER NOT NULL,
+    height_above_in_note INTEGER CHECK (height_above_in_note >= 0),
+    environment_row INTEGER REFERENCES layout_environments (environment_row),
+    CHECK ((height_above_in_note IS NULL) = (environment_row IS NULL))
+) STRICT;
+```
+
+The viewport anchor is what is saved so that a notebook reopens at the same place (`GLOSSARY.md`). It is the
+person's own state on this device, not content, so it is in a table of its own that sync will leave alone, instead
+of in a column on `notebooks`.
+
+| Column | Why |
+|---|---|
+| `notebook_row` | One saved anchor per notebook. |
+| `block_row` | The anchor's block. If the block is deleted it becomes null, and launch falls back as described below. |
+| `distance_below_viewport_top` | How far the block's top sits below the top of the viewport, in whole pixels. Negative when the block starts above the viewport. |
+| `height_above_in_note` | **Rebuildable.** The total height of the blocks before the anchor's block in its note, in `environment_row`. With the saved note heights, it gives the anchor's block top at launch without reading the blocks above it. |
+| `environment_row` | The environment `height_above_in_note` was measured in. |
+
+`height_above_in_note` and `environment_row` are set together or not at all. Any write to `blocks` clears them
+(see "Triggers"), and a save that carries an anchor writes it after its blocks, so a stale value never survives a
+save. They are used at launch only when `environment_row` is the launch environment. Otherwise `notebook-view`
+estimates the anchor's place in its note, and the viewport anchor keeps what is on screen still while the rest of
+the note is laid out.
+
+`environment_row` has no `ON DELETE` action on purpose: dropping an environment first clears these two columns in
+the same transaction, and forgetting to would fail loudly instead of leaving half a pair.
+
+### Triggers
+
+The rebuildable values are kept by triggers, so that no write path can forget them:
+
+```sql
+CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+        WHERE note_row = NEW.note_row;
+    DELETE FROM note_heights WHERE note_row = NEW.note_row;
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+        WHERE note_row = OLD.note_row;
+    DELETE FROM note_heights WHERE note_row = OLD.note_row;
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+        WHERE note_row = OLD.note_row;
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+        WHERE note_row = NEW.note_row;
+    DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+```
+
+`length(CAST(text AS BLOB))` counts bytes; `length(text)` would count characters. A change to any column of a block
+clears the note's heights, because kind, indent, text and formats all change how tall a block is, and an order key
+change moves the block. Clearing the saved anchor's height on any block write is cruder than needed, but the row is
+one per notebook and every save that matters writes a fresh one.
+
+## How a block is stored
+
+**Kind** is a small whole number. The numbers are fixed forever once a library holds them; a new kind takes the
+next number.
+
+| Kind | `kind` |
+|---|---|
+| body | 0 |
+| large heading | 1 |
+| small heading | 2 |
+| bullet | 3 |
+| numbered | 4 |
+| task | 5 |
+
+A number is one byte in the row where a name would be up to thirteen, and a typing mistake in a name cannot slip
+past the `CHECK`. A numbered item's number is not stored: it comes from its place in the list (`GLOSSARY.md`).
+Whether a block is a section break is read from its kind and text, never stored.
+
+**Indent** is the whole number itself, 0 to 8.
+
+**Text** is the block's text in UTF-8. Storage holds any text without a NUL character, which SQLite's text functions
+would cut short. Which characters a block's text may hold beyond that, such as whether it may contain a line break,
+is a rule of `notebook-model`.
+
+**Spans** are stored in one `BLOB`, a run of 9-byte records, one for each span that carries at least one format:
+
+| Bytes | Value |
+|---|---|
+| 0 to 3 | The text offset where the span starts, in UTF-8 bytes, an unsigned 32-bit number, least significant byte first |
+| 4 to 7 | The text offset where the span ends, the same way |
+| 8 | The formats, one bit each: bold 1, italic 2, underline 4, strikethrough 8, highlight 16 |
+
+The block with the text `Hello world`, bold on `Hello` and bold and italic on `wor`, has two records:
+
+| Record | start | end | formats |
+|---|---|---|---|
+| 1 | `00000000` (0) | `05000000` (5) | `01` (bold) |
+| 2 | `06000000` (6) | `09000000` (9) | `03` (bold, italic) |
+
+so the column holds `x'000000000500000001' || x'060000000900000003'`, 18 bytes. Text with no formats has
+`spans = x''`.
+
+A stored spans value is in one canonical form, so the same block always has the same bytes:
+
+- records are sorted by start, and never overlap;
+- every record has start before end, and its formats are not zero;
+- both offsets lie on character boundaries of the text, and the end is at most the text's length in bytes;
+- two records that touch and carry the same formats are joined into one.
+
+Unformatted stretches are not stored, so a block's spans are the gaps between records plus the records.
+`notebook-model` builds and checks this form; `notebook-store` turns the bytes into spans and back, and refuses a
+row that breaks it.
+
+Why a packed `BLOB` and not a table of spans or JSON: a block is saved and read as a whole, so its spans belong in
+its row, and a separate table would turn every block read into a join and every save into a delete and reinserts.
+JSON would need a parser in `notebook-store` and costs several times the bytes. A fixed record size makes the
+format easy to check (`length(spans) % 9 = 0`) and to read in a test as a literal. 32 bits allow a block of 4 GB,
+far beyond a paragraph.
+
+## Order keys
+
+An order key is a non-empty string of bytes whose last byte is not `0x00`. Keys are compared byte by byte, with a
+shorter key first when it is the start of a longer one, which is exactly how SQLite compares `BLOB`s, so
+`ORDER BY order_key` gives a note's order without any work in Rust. A key never ends in `0x00` so that there is
+always room for a key before it.
+
+`notebook-model` makes every key with one function, `between(low, high)`. Either neighbour may be missing: `low` at
+the start of a note, `high` at the end, both in an empty note. It never changes `low` or `high`, and the key it
+makes is greater than `low` and less than `high`.
+
+Think of a key as the digits of a fraction in base 256, and of a missing `low` as all zeros and a missing `high` as
+having no limit. The function walks both keys one byte at a time, from the first byte, building the new key:
+
+1. Take `l`, the byte of `low` at this place, or 0 when `low` has run out or is missing.
+   Take `h`, the byte of `high` at this place, or 256 when `high` is missing or no longer limits the new key.
+2. If `l = h`, push `l` and move to the next place. (This copies the bytes the neighbours share.)
+3. If `h = l + 1`, there is no byte strictly between them. Push `l`; from the next place on, `high` no longer
+   limits the new key, which is already below it. Move to the next place.
+4. Otherwise there is room at this place. Push one byte and stop:
+   - when `high` does not limit the key and `low` has not run out: `l + 1`, so a key added at the end is barely
+     longer than the one before it;
+   - when `low` has run out and `high` limits the key: `h - 1`, so a key added at the start is barely shorter;
+   - when neither limits the key: `0x80`, the middle;
+   - when both limit it: `l + (h - l) / 2`, rounded down, so repeated inserts in one gap halve it evenly.
+
+The byte pushed in step 4 is never 0, so the key never ends in `0x00`. `high` can never run out while step 2 copies
+bytes, because a key that is the start of another key is smaller than it, `low` is smaller than `high`, and
+`high` never ends in `0x00`.
+
+Examples, in hexadecimal:
+
+| `low` | `high` | New key | Why |
+|---|---|---|---|
+| none | none | `80` | the first block of a note |
+| `80` | none | `81` | Enter at the end of a note |
+| `ff` | none | `ff 80` | no room left in the first byte: push `ff`, then the middle |
+| none | `80` | `7f` | a block added at the start |
+| none | `01` | `00 80` | `h = l + 1`: push 0, then the middle |
+| `80` | `84` | `82` | room in the gap: the midpoint |
+| `80` | `81` | `80 80` | `h = l + 1`: push 80, then the middle |
+| `80 7f` | `81` | `80 80` | push 80, then `l + 1` |
+| `12 34` | `12 36` | `12 35` | the shared byte is copied, then the midpoint |
+
+A run of new blocks, such as a paste, takes its keys one after another: the first from `between(low, high)`, each
+next one from `between(previous, high)`.
+
+Keys grow slowly: a byte for every 127 or so blocks added at one end, and a byte for every 8 or so blocks inserted
+one after another into one gap. Shortening long keys is an ordinary edit that can come later (`docs/not-yet.md`).
+
+## Reading at launch
+
+Launch makes one request to the storage thread, which answers in one read transaction, so everything comes from one
+moment of the file. The request carries:
+
+- the text layout environment: `text_width`, `text_size` and `layout_fingerprint`;
+- `blocks_before` and `blocks_after`: how many blocks to read on each side of the anchor's block. The caller works
+  them out as `ceil(viewport height / smallest possible block height) + 1` each way. The smallest block is one line
+  of the smallest text size, and margins only add space, so this always fills the viewport whatever the saved
+  distance below the viewport top turns out to be.
+- the time, for `last_used`.
+
+The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs these steps:
+
+1. **The notebook.** `SELECT notebook_row, id, name FROM notebooks ORDER BY notebook_row LIMIT 1`. None means an
+   empty library, and the answer says so.
+2. **The environment.** Find the row with the three values, or insert it. Set its `last_used`. If there are now
+   more than four, clear the saved anchors that refer to the oldest, then delete it (its heights go with it).
+3. **The notes.** One row per note, in order, with its saved height in this environment if it has one:
+
+   ```sql
+   SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, h.height
+   FROM notes AS n
+   LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row
+   WHERE n.notebook_row = :notebook_row
+   ORDER BY n.created, n.id;
+   ```
+
+   This walks `notes_in_order` and looks each height up by its key. It reads one row per note and no block.
+4. **The anchor.** The notebook's row in `saved_viewport_anchors`, with the block's id, its note and its order key.
+   `height_above_in_note` is returned only when its `environment_row` is this one. If there is no saved anchor, or
+   its block is gone, the anchor is the last block of the newest note, with no distance: `notebook-view` then moves
+   the viewport to the end of the notebook view, so that block is the last one seen, above its note's bottom
+   margin. That is where a first launch opens.
+5. **One screen of blocks.** Starting at the anchor's block, read up to `blocks_after` blocks forward and up to
+   `blocks_before` blocks backward, crossing from note to note in notebook order. Forward, as a loop in Rust:
+
+   ```sql
+   -- the anchor's block and those after it in its note
+   SELECT id, order_key, kind, task_done, indent, text, spans FROM blocks
+   WHERE note_row = :note_row AND order_key >= :order_key
+   ORDER BY order_key LIMIT :remaining;
+
+   -- when the note runs out before :remaining does: the next note
+   SELECT note_row, id FROM notes
+   WHERE notebook_row = :notebook_row AND (created, id) > (:created, :note_id)
+   ORDER BY created, id LIMIT 1;
+
+   -- and its blocks from the start
+   SELECT id, order_key, kind, task_done, indent, text, spans FROM blocks
+   WHERE note_row = :note_row ORDER BY order_key LIMIT :remaining;
+   ```
+
+   Backward is the same with `<`, `>` turned round and `DESC`. Each statement is one seek in an index and then
+   reads only the rows it returns, so the cost depends on the size of a screen, not of the notebook.
+
+The answer holds the notebook's id and name, the notes in order, the anchor, and the blocks read, each tagged with
+its note's id, in notebook order. These are statements that Phase 1 reuses: scrolling asks for more blocks with the
+same step 5 from another block.
+
+## Knowing the notebook height
+
+The notebook height is every note view and note separator (`GLOSSARY.md`). Step 3 of the launch read gives
+`notebook-view` one row per note, and from those it works out the whole height without reading a block:
+
+- a note with a saved height in this environment uses it exactly;
+- a note without one is estimated from its `block_count` and `text_bytes`. The estimate needs the line height and
+  how many bytes fit on a line, which `notebook-view` must not know (it holds no text), so `notebook-drawing` makes
+  it (`estimated_note_height`) and `notebook-view` takes it as a number. It is not storage's arithmetic;
+- the margins and note separators are `notebook-view`'s arithmetic too.
+
+The anchor's block top is the heights of the note views above it, plus its note's top margin, plus
+`height_above_in_note`. When every note above has a saved height and `height_above_in_note` is present, the
+viewport offset at launch is exact. When something is estimated, what is on screen is still exact, because it is
+laid out before it is drawn, and the viewport anchor keeps it still as estimates are replaced.
+
+When a note is laid out in full, its height becomes exact and the next save carries it.
+
+## Writing
+
+A save is one request with one write transaction (`BEGIN IMMEDIATE`). It carries what `notebook-library` has not yet
+saved, as values named by id:
+
+- notebooks to put (id, name, created);
+- notes to put (id, notebook id, created, modified) and notes to remove (id);
+- blocks to put (id, note id, order key, kind, task done, indent, text, spans) and blocks to remove (id);
+- exact note heights for the current environment (note id, height), with that environment's three values;
+- the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
+  in its note when that is exact).
+
+The steps run in this order, each for its reason:
+
+1. **Put notebooks, then notes**, with `INSERT ... ON CONFLICT (id) DO UPDATE`, so the blocks that follow have a note
+   to refer to.
+2. **Remove blocks.** Before any block is put, so that a block put by this save can take the order key of a block
+   this save removes without breaking `blocks_in_order`.
+3. **Put blocks**, again as an upsert on `id`, turning the note id into `note_row` in the statement:
+
+   ```sql
+   INSERT INTO blocks (id, note_row, order_key, kind, task_done, indent, text, spans)
+   VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :task_done, :indent, :text, :spans)
+   ON CONFLICT (id) DO UPDATE SET
+       note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind,
+       task_done = excluded.task_done, indent = excluded.indent, text = excluded.text, spans = excluded.spans;
+   ```
+
+   An edit never gives a block an order key that another live block holds (see "Order keys"), so no put conflicts
+   with another put.
+4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
+5. **Save note heights**, with `INSERT OR REPLACE`. After the blocks, because the triggers in steps 2 and 3 cleared
+   the old ones.
+6. **Save the viewport anchor**, with `INSERT OR REPLACE`. Last, for the same reason.
+
+A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
+blocks unsaved and decides when to try again. The store never retries by itself.
+
+## Talking to the database
+
+`notebook-store` holds every statement above and turns rows into values and back. It talks to the database through
+a small interface of its own (`docs/architecture.md`):
+
+- run a batch of statements with no results, for creating the tables and for `BEGIN IMMEDIATE`, `COMMIT` and
+  `ROLLBACK`, so that the statements that begin and end a transaction come from `notebook-store` too;
+- run one statement with values bound by name, and get its rows back;
+- read and set a pragma.
+
+A value is one of SQLite's four that these tables use: null, a 64-bit integer, text, or bytes. `notebook-store-sqlite`
+implements the interface on rusqlite and runs the storage thread. The thread takes requests from a channel and
+answers each on another channel, in the order they came, with the number the caller gave the request, so nothing
+waits on the storage thread except by choice (ADR 0008).
+
+The requests are: open a library file, the launch read, read blocks forward or backward from a block, save, and
+close.
+
+### When the app waits
+
+Nothing waits on the storage thread except by choice (ADR 0008). The host contract has no event that tells the app a
+reply has arrived, so the app chooses one place to wait, and building the walking skeleton (ticket #17) settled it:
+
+- **`notebook-app` sends without waiting** when it is made (opening the file) and when the host starts it and
+  reports the app area's size (the launch read).
+- **It waits in `draw_frame`**, because a block is laid out before it can be seen (`docs/architecture.md`,
+  "Geometry"). It takes in every reply, and while the laid out blocks reach less than one viewport height beyond
+  either edge of the viewport and the notebook goes on, it reads one screen of blocks at that end and waits again.
+  Then it lets go of the blocks more than three viewport heights from the viewport. Waiting in one place keeps what
+  is loaded the same on every run of a test.
+- A scroll, or a new size of the app area, that comes before the launch read is taken in waits for it, since the
+  viewport offset needs the notebook.
+
+A way for a reply to wake the app, so that a frame never waits on a read, is a row in `docs/not-yet.md`.
+
+## The version number
+
+The file says what it is in two numbers that SQLite keeps in the file's header:
+
+- `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
+  so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
+- `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
+  The first is `1`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+
+The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
+
+**Opening a file** reads both numbers before changing anything, because setting `journal_mode` would already write to
+a file that may not be ours:
+
+| `application_id` | `user_version` | Tables in the file | What happens |
+|---|---|---|---|
+| 0 | 0 | none | A new library: in one transaction, run the SQL text and set both numbers. Then set the pragmas. |
+| `0x4E625273` | `LIBRARY_FILE_VERSION` | any | Set the pragmas and open it. |
+| `0x4E625273` | another number | any | Refuse: the file is a library of another version, and the error names both numbers. |
+| anything else | anything | any | Refuse: the file is not a Notebook Rust library. |
+
+A file that SQLite cannot read as a database is refused with SQLite's own message. Nothing is upgraded from one
+version to another until real data exists (`docs/not-yet.md`).
+
+**The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
+new library and reads back what SQLite holds:
+
+```sql
+SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name;
+```
+
+It joins the rows into one text and takes its 64-bit FNV-1a hash, written in hexadecimal. The test holds a literal
+list of every version with its hash, such as `[(1, "…")]`, and fails unless the last entry is
+`LIBRARY_FILE_VERSION` with today's hash. A change to any table, index or trigger changes the hash, and the failure
+prints the new text and hash and says to raise the version and add a line. The list only grows, so a hash changed
+under an old version shows in review as an edited line. Reading `sqlite_schema` instead of hashing the SQL text in
+the source means the test sees what SQLite really built, and a change to whitespace or comments in the source does
+not count as a change to the tables.
+
+## Rebuilding
+
+Every rebuildable value can be thrown away and made again from blocks, with no loss:
+
+```sql
+UPDATE notes SET
+    block_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row),
+    text_bytes = (SELECT coalesce(sum(length(CAST(text AS BLOB))), 0) FROM blocks WHERE blocks.note_row = notes.note_row);
+DELETE FROM note_heights;
+UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL;
+DELETE FROM layout_environments;
+```
+
+Saved heights then come back as notes are laid out. A storage test writes generated blocks through saves, runs
+these statements, and checks that `block_count` and `text_bytes` are what the triggers had kept.
+
+## What #14 builds from this
+
+Everything above, with the tests `docs/architecture.md` asks of storage: write blocks and read them back on real
+SQLite, refuse a file with another version, refuse a file that is not a library, the version guard, `between`
+checked with generated keys, and the launch read returning one screen of blocks from a notebook it does not read in
+full.

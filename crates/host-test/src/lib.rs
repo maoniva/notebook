@@ -1,0 +1,17 @@
+//! The test host: a host with no window that a test feeds input and reads frames from.
+//!
+//! [`TestHost`] runs any [`App`](host_contract::App) and plays the host's side of every rule in
+//! `docs/design/host-contract.md`, so a test runs against the same promises a real host keeps. Time moves only
+//! when the test says, so the same test gives the same frames on every run. A broken promise of the app's panics,
+//! which fails the test.
+
+mod checked_document;
+mod image;
+mod input_system;
+mod linux_desktop;
+mod test_host;
+
+pub use checked_document::CheckedDocument;
+pub use image::draw_image;
+pub use linux_desktop::linux_desktop_state;
+pub use test_host::TestHost;

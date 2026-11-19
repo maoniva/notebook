@@ -1,0 +1,17 @@
+too-many-lines-threshold = 60
+too-many-arguments-threshold = 4
+cognitive-complexity-threshold = 15
+
+# Versions that winit 0.31.0-beta.4 and softbuffer 0.4.8, the newest of each, pull in twice between them and their
+# Android and Redox dependencies. Only `host` sees them (docs/architecture.md, rule 3), and none can be lined up from
+# here.
+allowed-duplicate-crates = [
+    "jni-sys",
+    "libloading",
+    "redox_syscall",
+    "syn",
+    "thiserror",
+    "thiserror-impl",
+    "x11rb",
+    "x11rb-protocol",
+]

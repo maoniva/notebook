@@ -1,0 +1,38 @@
+[package]
+name = "notebook-app"
+description = "Puts the parts together and implements the app side of the host contract."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-app"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+geometry = { path = "../geometry" }
+host-contract = { path = "../host-contract" }
+notebook-drawing = { path = "../notebook-drawing" }
+notebook-editor = { path = "../notebook-editor" }
+notebook-library = { path = "../notebook-library" }
+notebook-model = { path = "../notebook-model" }
+notebook-store = { path = "../notebook-store" }
+notebook-view = { path = "../notebook-view" }
+text-layout = { path = "../text-layout" }
+
+[dev-dependencies]
+drawing = { path = "../drawing" }
+drawing-cpu = { path = "../drawing-cpu" }
+host-test = { path = "../host-test" }
+notebook-store-sqlite = { path = "../notebook-store-sqlite" }
+notebook-test-support = { path = "../notebook-test-support" }
+png = "=0.18.1"

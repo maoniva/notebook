@@ -1,0 +1,18 @@
+//! Puts the parts together and implements the app side of the host contract.
+//!
+//! [`NotebookApp`] opens a library through the storage thread it is given, lays out the blocks near the viewport,
+//! places them in a notebook view and draws the viewport when the host asks for a frame. Scrolling input moves the
+//! viewport offset, and the blocks it brings near the viewport are read from storage before they are drawn.
+//!
+//! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
+//! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
+//! inside another app's data folder.
+
+mod library_file;
+mod notebook_app;
+mod settings;
+
+pub use library_file::{
+    APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, named_library_file, prepare_library_file,
+};
+pub use notebook_app::NotebookApp;

@@ -1,0 +1,111 @@
+//! Points, sizes and rectangles, in pixels that do not depend on the screen's density.
+
+mod pixels;
+
+pub use pixels::{
+    LARGEST_EXACT_WHOLE_PIXELS, pixels_from_f64, pixels_from_whole, whole_pixels_at_most,
+    whole_pixels_covering, whole_pixels_toward_zero,
+};
+
+/// A place, measured right and down from an origin.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Point {
+    /// How far right of the origin.
+    pub x: f32,
+    /// How far below the origin.
+    pub y: f32,
+}
+
+impl Point {
+    /// The point `x` right of and `y` below the origin.
+    #[must_use]
+    pub const fn new(x: f32, y: f32) -> Self {
+        Self { x, y }
+    }
+}
+
+/// A width and a height.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Size {
+    /// The width.
+    pub width: f32,
+    /// The height.
+    pub height: f32,
+}
+
+impl Size {
+    /// The size `width` wide and `height` tall.
+    #[must_use]
+    pub const fn new(width: f32, height: f32) -> Self {
+        Self { width, height }
+    }
+}
+
+/// A rectangle with sides parallel to the axes: its top left corner and its size.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rect {
+    /// The top left corner.
+    pub origin: Point,
+    /// The width and the height.
+    pub size: Size,
+}
+
+impl Rect {
+    /// The rectangle with its top left corner at `origin` and the given size.
+    #[must_use]
+    pub const fn new(origin: Point, size: Size) -> Self {
+        Self { origin, size }
+    }
+}
+
+/// A distance with a direction, such as how far to scroll: `x` to the right and `y` down.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Vector {
+    /// The distance to the right.
+    pub x: f32,
+    /// The distance down.
+    pub y: f32,
+}
+
+impl Vector {
+    /// The vector `x` to the right and `y` down.
+    #[must_use]
+    pub const fn new(x: f32, y: f32) -> Self {
+        Self { x, y }
+    }
+}
+
+/// How far in from each edge of a rectangle.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Insets {
+    /// How far down from the top edge.
+    pub top: f32,
+    /// How far left from the right edge.
+    pub right: f32,
+    /// How far up from the bottom edge.
+    pub bottom: f32,
+    /// How far right from the left edge.
+    pub left: f32,
+}
+
+impl Insets {
+    /// No distance in from any edge.
+    pub const ZERO: Self = Self::new(0.0, 0.0, 0.0, 0.0);
+
+    /// The insets with these distances, clockwise from the top.
+    #[must_use]
+    pub const fn new(top: f32, right: f32, bottom: f32, left: f32) -> Self {
+        Self {
+            top,
+            right,
+            bottom,
+            left,
+        }
+    }
+}
+
+/// How many device pixels make one pixel along each axis, such as 1.0, 2.0, 3.0 or 1.25.
+///
+/// Only a renderer multiplies by it: everything else is in pixels that do not depend on the screen's density.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scale(pub f32);

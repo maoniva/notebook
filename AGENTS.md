@@ -20,18 +20,39 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   and are for reading: "the old app did it" is evidence about behaviour and never a reason for a design (ADR 0001).
 - **Names.** Build a name from glossary terms and plain words, such as `note_height` or `viewport_offset`. Qualify
   a general word with what it belongs to.
-- **Comments.** The only comments are `///` docs on public items and `// SAFETY:` notes on `unsafe` blocks. What
+- **Comments.** The only comments are `///` docs on public items, the `//!` doc at the top of a crate's root file
+  (`lib.rs`, `main.rs`, a `src/bin` file, `tests/main.rs`) and `// SAFETY:` notes on `unsafe` blocks. What
   another comment would say goes into a name or a test.
 - **`unsafe`** belongs only where Rust talks to code outside Rust.
 - **Platform differences** go through a host ability (ADR 0006).
 - **Deferrals.** A change that skips, stubs or simplifies something adds a row to `docs/not-yet.md`.
-- **Exceptions to a check** are one line in the exceptions file, with the reason. Leave the code free of markers
+- **Exceptions to a check** are one line in `exceptions.txt`, with the reason. Leave the code free of markers
   that switch a check off.
 - **Tests** check behaviour through the highest seam that shows it, against literal values, with a fixed clock.
   Most belong in scripts on the test host.
 - **Style.** rustfmt with default settings, the Rust API Guidelines and Microsoft's Pragmatic Rust Guidelines.
 
-Phase 0's first ticket creates the checks and adds their commands here.
+## Commands
+
+Run these from the repository root. The tasks are named in `.ltconf`.
+
+| Command | What it does |
+|---|---|
+| `tools/setup-linux.sh` | Installs what the Linux machine lacks: system packages, the pinned toolchain and `cargo-nextest`. Safe to run again. |
+| `livetree task build` | Builds every crate and target |
+| `livetree task test` | Runs the tests through `cargo-nextest`. Arguments after `--` go to `cargo nextest run`. |
+| `livetree task check` | Runs every check of the architecture's rules (`cargo xtask check`). `cargo xtask check <name>` runs one, and `cargo xtask` lists them. |
+| `livetree task platforms` | Checks the shared crates for the web and Android targets, and the shared crates and adapters for macOS and iOS (`cargo xtask check platforms`, which `livetree task check` also runs) |
+| `livetree task lint` | Checks formatting, then runs clippy with every warning treated as an error |
+| `livetree task format` | Formats the workspace |
+| `livetree task screenshot` | Runs the program on a copy of the large generated library under a virtual X screen, saves screenshots of the first screen and of the screen after ten clicks of the wheel to `/var/tmp/notebook-rust/screenshots/`, and fails if a frame is presented while nothing happens |
+| `livetree task speed` | Builds the program in release and measures it under a virtual X screen of its own, against the budgets in `docs/architecture.md`: the cold open, scrolling fast and reading from storage. Fails when one is over its budget. `speed-cold-open`, `speed-scrolling` and `speed-reading` measure one each. Run it only when a change could affect speed: it takes about two and a half minutes under a quiet lease. `cargo xtask speed <measurement> --logs <folder>` reports logs already taken. |
+| `livetree task large-library` | Makes the large generated library at `/var/tmp/notebook-rust/generated-libraries/large.sqlite`. `cargo run -p notebook-test-support --bin generate-library -- <small\|large> [--path <file>]` makes either recipe anywhere outside an app's data folder. |
+
+- The toolchain is pinned in `rust-toolchain.toml`. The lint settings are in `[workspace.lints]` in `Cargo.toml`,
+  and the limits on function length, parameters and branching are in `clippy.toml`.
+- Each library crate has one test program, `tests/main.rs`, which holds its tests as modules. A crate has no unit
+  tests or doc tests, because each would be another program to link.
 
 ## The machines
 

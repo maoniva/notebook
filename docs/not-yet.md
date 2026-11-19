@@ -14,8 +14,18 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Right-to-left text: layout, caret movement and hit testing where the direction changes | `text-layout` |
 | Chinese, Japanese, Indic and Thai layout and line breaks, and their fonts | `text-layout` |
 | Font fallback beyond one fallback font per platform | `text-layout` |
+| Vietnamese letters (U+1EA0 to U+1EF1) and their combining marks, which none of the bundled Inter files covers | `text-layout`, as a fallback font or a further Inter file |
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
+| Formats and kinds in layout. `Fonts::lay_out_paragraph` lays out plain text in regular Inter at the text size, with lines one and a half times as tall. | `text-layout` |
+| Drawing kinds and formats: headings, list markers, task boxes, section breaks and the five formats. `notebook-drawing` draws every block as plain text at its indent. | `notebook-drawing`, with `text-layout` |
+| Where the caret sits, which text offset a point hits, and where a line starts and ends. Phase 1 builds them with the editor. | `text-layout` |
+| A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
+| Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition. winit's XIM drops them; IBus's D-Bus `InputContext` has them all (`docs/research/linux-text-input.md`). | `host` (desktop), talking to IBus beside winit |
+| Stating the cause of a change on Wayland (`set_text_change_cause`), which text-input-v3 asks for and winit never sends | `host` (desktop), one call on winit's text input object |
+| Dictation placeholders on iOS (`insertTextPlaceholderWithSize:`), which show where dictated text will land | `host-contract`, as a document call; `host` (iOS) |
+| Images and stickers sent by an on-screen keyboard (Android `commitContent`) | `host-contract`, `notebook-model` |
+| Shortcuts on keyboard layouts without Latin letters, which need the key a shortcut means beside the key typed | `host-contract` (`KeyEvent`), `host` |
 
 ## Platforms
 
@@ -25,7 +35,32 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
+| Lines and clips in the display list. It holds filled rectangles and glyph runs. | `drawing`, `drawing-cpu` |
+| Images of frames at their scale in tests. The test host's `draw_image` draws at one image pixel per pixel whatever the frame's scale; the desktop host draws at the surface's scale with `Renderer::draw_at_scale`. | `host-test` |
+| Glyph outlines kept between frames. `Renderer::draw` prepares every glyph again for each image. | `drawing-cpu` |
+| More than one window, each with its own app area | `host-contract`, `host` |
+| More than one scrolled region in a host that owns its scroller (`Scrolling::HostScroller`). The contract has one. | `host-contract`, `host` |
+| Reading the Linux desktop's own settings: double click time, caret blink, dark mode and reduced motion. The Linux host reports fixed fallbacks (`docs/design/host-contract.md`). | `host` (desktop) |
+| The platform's preferred text size, such as Dynamic Type on iOS, which would change the text layout environment | `host-contract` (`Preferences`), `text-layout` |
+| Momentum and trackpad gestures. Every `ScrollEvent` moves the viewport offset by its delta, whatever its phase, and nothing moves after `FingerEnd` (`ViewportScrolling`). | `notebook-editor` |
+| A host that owns its scroller (`Scrolling::HostScroller`). The app sends no `SetScroller` and ignores `ScrollerMoved`. | `notebook-app` |
+| Reading at launch while the host opens its window. The text width comes from the app area's size, so the app sends the launch read when `Started` arrives; only opening the file runs beside the window. Measured cost (`livetree task speed`): the event loop and the window take 20 ms before the read is sent, and the first frame then waits for it, so a first launch is up to 15 ms slower and a later launch up to 3 ms. | `notebook-app`, with the program stating the window's first size |
+| Reading blocks without the interface thread waiting. `NotebookApp` waits for every read it sent when it draws a frame (`draw_frame`), handles a scroll and handles a change of the app area's size, each through `bring_view_up_to_date`, because the contract has no event that wakes the app when a reply from the storage thread arrives (`docs/design/storage.md`, "When the app waits"). Measured cost (`livetree task speed`): scrolling fast, about 4 frames in 100 read and lay out blocks, taking a median of 3 ms in the app; one screen read takes a median of 0.15 ms of that on a later launch and 0.4 to 1.3 ms on a first. Every frame over 16.7 ms was one of them, with up to 22 ms in the app. | `host-contract`, `notebook-app` |
+| The theme: one place for the design values, which `docs/architecture.md` asks for. It comes with the interface kit. Until then the colours sit in `notebook_drawing::Theme`, the text size, side margin, longest text width, note view margins and screens loaded in `crates/notebook-app/src/settings.rs`, `INDENT_STEP` and `BLOCK_SPACING` in `crates/notebook-drawing/src/block_layout.rs`, and the share of a short note's room that goes above it (`ROOM_ABOVE_SHORT_NOTE`) in `crates/notebook-view/src/placing.rs`. | `interface-kit` |
+| Redrawing only the part of a frame that changed. Every frame is drawn whole; the renderer can compare a display list with the last one, so the contract needs no change. | `drawing-cpu`, `host` |
+| The platform's edit and context menus, the macOS menu bar, and platform undo gestures, which need the app's undo state | `host-contract`, `host` |
+| Host services beyond the clipboard: opening a link, haptics, and the primary selection on Linux | `host-contract`, `host` |
+| Drag and drop between the app and other apps | `host-contract`, `host` |
+| Text input on the web in browsers without `EditContext` | `host` (web) |
+| A renderer on the graphics card. The apps draw on the processor (ADR 0010). vello_gpu 0.4 is the measured runner-up, for when caching glyphs and redrawing only what changed still miss a frame budget on a large or fast screen. | a new adapter beside `drawing-cpu` |
 | Anything measured on a real iPhone. iOS means the simulator. | none |
+| The iOS program. `apps/ios` holds an empty `main` until the iOS host exists. | `apps/ios` |
+| Keys, pointer presses and text input in the desktop host. `WindowHost` passes the wheel, the pointer's position for it, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. | `host` (desktop) |
+| Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
+| Pointer shapes in the desktop host. `HostRequest::PointerShape` is ignored. | `host` (desktop) |
+| The app leaving the screen on Wayland. winit reports no `Occluded` there, so the desktop host sends no `Background` or `Foreground` on Wayland. | `host` (desktop) |
+| A title in the window's own decorations on Wayland. winit's `wayland-csd-adwaita-notitle` is used because drawing the title loads fontconfig and scans the system's fonts (`docs/research/renderer-cold-open.md`). | `host` (desktop) |
+| A window size chosen by the person and kept between launches. The program opens a 1200 by 900 window. | `host` (desktop), `notebook-store` |
 
 ## Storage
 
@@ -33,6 +68,17 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 |---|---|
 | Upgrading a library file from one version to the next. Until real data exists, a file with a different version number is refused. | `notebook-store` |
 | Undo that survives closing the app | `notebook-editing`, `notebook-store` |
+| Choosing which notebook opens at launch when a library holds several. Launch opens the one with the smallest row number (`docs/design/storage.md`). | `notebook-store`, `notebook-library` |
+| Saving the selection, so the caret comes back where it was on reopening. Only the viewport anchor is saved. | `notebook-store`, `notebook-library` |
+| Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |
+| Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
+| Saving note heights for a text layout environment the library file does not hold. Only the launch read adds an environment; a save's heights for any other are dropped, since heights are rebuildable. | `notebook-store` |
+| Unsaved edits and when to save them. `OpenLibrary` holds loaded blocks only. | `notebook-library` |
+| Saving from the app. `notebook-app` never saves: no edits exist yet, and the note heights it finds and the viewport anchor are not written back. | `notebook-library`, `notebook-app` |
+| Giving an empty library its first notebook and note, and telling the person when the library cannot be opened or read. The app draws a blank viewport in both cases. | `notebook-library`, `notebook-app` |
+| Reaching a place far from the loaded blocks at once. A viewport far from them is reached by reading one screen of blocks after another from the nearer end of those loaded. A scroll bar or a jump would need a read that starts at a note. | `notebook-store`, `notebook-library` |
+| Keeping what is on screen still when an estimate above it was too large. When the blocks above are laid out and the anchor's block top would need a viewport offset below 0, the offset stops at 0 and the text moves. | `notebook-view` |
+| Saved note heights and a saved viewport anchor in a generated library. It opens as a library on its first launch does, at its newest block, with every note height unknown. | `notebook-test-support`, once `text-layout` can measure a note |
 
 ## Content
 
@@ -42,12 +88,26 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Marks on text beyond the five formats, such as a link or a date | `notebook-model` |
 | A title or a preview for a note. Defined when the list of notes is planned. | `notebook-model` |
 | Formatting kept when pasting from other apps | `notebook-editing` |
+| Which characters a block's text may hold beyond refusing NUL, such as whether it may contain a line break. `Block::new` refuses only NUL. | `notebook-model` |
+| Text positions, selections and fragments. Phase 1 builds them with the editor. | `notebook-model` |
 
 ## Checks
 
 | Missing | Where it plugs in |
 |---|---|
 | A check for duplicated code | `xtask` |
+| The script runner, Phase 1's main test seam: a script of host events and the frames and requests the test host should see, run against `NotebookApp`. Tests drive the test host from Rust. | `notebook-test-support`, with `host-test` |
+| Queries built from pieces at run time, or written in a macro. The query check reads whole string literals and `.sql` files. | `xtask`, `database-queries` |
+| Platform checks made at run time other than `std::env::consts`, such as a build script reading `CARGO_CFG_TARGET_OS` | `xtask`, `platform-checks` |
+| A check in the test host that the app never reports a change made through the text input document back with `TextInputRequest::Changed`. The test host checks the document's offsets, frame sizes, service ids and `Close`, and records `Changed` without judging it. | `host-test` |
+| Docs written inside a macro, which the comment check cannot follow to the item the macro makes. Such a file would need an exception, and none has one: the id types are written out. | `xtask`, `comments` |
+| A check that every crate's `Cargo.toml` takes its lints from the workspace and switches none off | `xtask`, `lint-markers` |
+| The setup script for the Mac. `tools/setup-linux.sh` covers Linux only. | `tools/` |
+| The Apple targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim` in the platforms check. Their code paths match the two it checks, and each costs about 40 seconds cold. | `PLATFORMS` in `xtask/src/checks/platforms.rs`, and `targets` in `rust-toolchain.toml` |
+| `notebook-store-sqlite` in the platforms check for macOS and iOS. It builds SQLite in, whose C cannot be compiled for Apple on Linux, so `exceptions.txt` excuses it and only the Mac compiles it for Apple. The built-in SQLite stays on purpose, so that every platform runs the SQLite the storage tests ran on: Apple's own SQLite is not the way to close this. | a way to compile C for Apple on Linux, then delete its two lines in `exceptions.txt` |
+| Measuring the budgets for a keystroke, a key press to its frame, drift while scrolling and saving 3 unsaved blocks. The skeleton has no editing and never saves, so they stay provisional (`docs/architecture.md`, "Speed budgets"). | `xtask` (`cargo xtask speed`), with Phase 1's editor |
+| Speed measured on Wayland, on the Mac and the iOS simulator, after a real reboot, and on screens larger than 1200 × 900. `cargo xtask speed` measures under Xvfb on Linux, and drops the kernel's page cache to stand for a reboot. | `xtask` (`cargo xtask speed`) |
+| Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. The platforms check leaves the programs out. | `xtask/src/checks/platforms.rs` |
 
 ## Later phases
 

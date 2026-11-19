@@ -1,0 +1,26 @@
+[package]
+name = "notebook-store-sqlite"
+description = "SQLite, on the storage thread."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-store-sqlite"
+path = "tests/main.rs"
+
+[dependencies]
+notebook-store = { path = "../notebook-store" }
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+
+[dev-dependencies]
+notebook-model = { path = "../notebook-model" }
+
+[lints]
+workspace = true

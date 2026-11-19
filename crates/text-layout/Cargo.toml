@@ -1,0 +1,24 @@
+[package]
+name = "text-layout"
+description = "Lays out a paragraph's text into lines, and fingerprints the fonts and rules a layout depends on."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "text-layout"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+parley = { version = "=0.13.0", default-features = false, features = ["std"] }
+drawing = { path = "../drawing" }
+geometry = { path = "../geometry" }

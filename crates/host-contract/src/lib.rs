@@ -1,0 +1,33 @@
+//! The types and traits that pass between the app and a host.
+//!
+//! The host calls the app with events, asks it the few questions that need an answer at once, and takes the
+//! requests the app queued after every call. `docs/design/host-contract.md` gives the rules both sides keep.
+
+mod app;
+mod event;
+mod input;
+mod request;
+mod state;
+mod text_input;
+mod utf16;
+
+pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
+pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
+pub use input::{
+    Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,
+    PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand,
+};
+pub use request::{
+    AppData, Capitalize, ClipboardContent, HostRequest, InputChanges, InputContentType,
+    PointerShape, RequestId, ReturnKey, ScrollReason, ServiceFailure, ServiceRequest,
+    ServiceResult, TextInputRequest,
+};
+pub use state::{
+    AppArea, Appearance, HostAbilities, HostState, KeyConventions, PointerKind, Preferences,
+    Scrolling,
+};
+pub use text_input::{
+    ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,
+    TextDirection, TextInputDocument, TextUnit, WritingDirection,
+};
+pub use utf16::{input_offset_from_utf16, utf16_from_input_offset};

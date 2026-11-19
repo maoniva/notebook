@@ -1,0 +1,30 @@
+const LAYOUT_LIBRARY: &str = "parley 0.13.0";
+
+const LAYOUT_RULES_VERSION: u64 = 1;
+
+const FNV_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+
+const fn mix(hash: u64, word: u64) -> u64 {
+    (hash ^ word).wrapping_mul(FNV_PRIME)
+}
+
+fn mix_bytes(hash: u64, bytes: &[u8]) -> u64 {
+    let (words, rest) = bytes.as_chunks::<8>();
+    let hash = words
+        .iter()
+        .fold(hash, |hash, word| mix(hash, u64::from_le_bytes(*word)));
+    let hash = rest
+        .iter()
+        .fold(hash, |hash, &byte| mix(hash, u64::from(byte)));
+    mix(hash, bytes.len() as u64)
+}
+
+pub fn layout_fingerprint(font_files: &[&[u8]]) -> [u8; 8] {
+    let hash = mix_bytes(FNV_OFFSET_BASIS, LAYOUT_LIBRARY.as_bytes());
+    let hash = mix(hash, LAYOUT_RULES_VERSION);
+    font_files
+        .iter()
+        .fold(hash, |hash, font_file| mix_bytes(hash, font_file))
+        .to_le_bytes()
+}

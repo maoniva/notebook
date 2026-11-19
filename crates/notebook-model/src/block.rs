@@ -1,0 +1,169 @@
+use std::error::Error;
+use std::fmt;
+
+use crate::{BlockId, Indent, OrderKey, Span};
+
+/// What sort of block a block is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// Body text.
+    Body,
+    /// A large heading.
+    LargeHeading,
+    /// A small heading.
+    SmallHeading,
+    /// A bullet list item.
+    Bullet,
+    /// A numbered list item, whose number comes from its place in the list.
+    Numbered,
+    /// A task list item, and whether it is done.
+    Task {
+        /// Whether the task is done.
+        done: bool,
+    },
+}
+
+/// The values a [`Block`] is built from, before they are checked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlockParts {
+    /// The block's id.
+    pub id: BlockId,
+    /// The block's place among the blocks of its note.
+    pub order_key: OrderKey,
+    /// What sort of block it is.
+    pub kind: Kind,
+    /// How deeply it is nested.
+    pub indent: Indent,
+    /// Its text.
+    pub text: String,
+    /// The stretches of its text that carry formats, in order. Unformatted text has no span.
+    pub spans: Vec<Span>,
+}
+
+/// One paragraph-sized piece of a note: text with a kind, an indent and formats.
+///
+/// A block's spans are in one canonical form: in order and apart, each holding text and at least one format, on
+/// character boundaries of the text, with no two touching spans carrying the same formats.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Block(BlockParts);
+
+/// Why values cannot make a [`Block`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockError {
+    /// The text holds a NUL character.
+    TextHoldsNul,
+    /// A span starts before the span ahead of it ends.
+    SpansOutOfOrder,
+    /// A span starts where it ends.
+    SpanIsEmpty,
+    /// A span carries no format.
+    SpanHasNoFormats,
+    /// A span ends past the text, or inside one of its characters.
+    SpanOffTheText,
+    /// Two spans touch and carry the same formats.
+    SpansNotJoined,
+}
+
+impl fmt::Display for BlockError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::TextHoldsNul => "a block's text cannot hold a NUL character",
+            Self::SpansOutOfOrder => "a block's spans must be in order and apart",
+            Self::SpanIsEmpty => "a span must hold some text",
+            Self::SpanHasNoFormats => "a span must carry a format",
+            Self::SpanOffTheText => "a span must lie on character boundaries of its block's text",
+            Self::SpansNotJoined => "touching spans with the same formats must be one span",
+        })
+    }
+}
+
+impl Error for BlockError {}
+
+impl Block {
+    /// Checks `parts` and builds a block from them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the text holds a NUL character or the spans are not in canonical form.
+    pub fn new(parts: BlockParts) -> Result<Self, BlockError> {
+        if parts.text.contains('\0') {
+            return Err(BlockError::TextHoldsNul);
+        }
+        check_spans(&parts.text, &parts.spans)?;
+        Ok(Self(parts))
+    }
+
+    /// The block's id.
+    #[must_use]
+    pub const fn id(&self) -> BlockId {
+        self.0.id
+    }
+
+    /// The block's place among the blocks of its note.
+    #[must_use]
+    pub const fn order_key(&self) -> &OrderKey {
+        &self.0.order_key
+    }
+
+    /// What sort of block it is.
+    #[must_use]
+    pub const fn kind(&self) -> Kind {
+        self.0.kind
+    }
+
+    /// How deeply it is nested.
+    #[must_use]
+    pub const fn indent(&self) -> Indent {
+        self.0.indent
+    }
+
+    /// Its text.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.0.text
+    }
+
+    /// The stretches of its text that carry formats, in order.
+    #[must_use]
+    pub fn spans(&self) -> &[Span] {
+        &self.0.spans
+    }
+
+    /// The values the block was built from.
+    #[must_use]
+    pub fn into_parts(self) -> BlockParts {
+        self.0
+    }
+}
+
+fn check_spans(text: &str, spans: &[Span]) -> Result<(), BlockError> {
+    for span in spans {
+        check_span(text, span)?;
+    }
+    for pair in spans.windows(2) {
+        let [ahead, behind] = pair else { continue };
+        if behind.start < ahead.end {
+            return Err(BlockError::SpansOutOfOrder);
+        }
+        let touching = behind.start == ahead.end;
+        if touching && behind.formats == ahead.formats {
+            return Err(BlockError::SpansNotJoined);
+        }
+    }
+    Ok(())
+}
+
+fn check_span(text: &str, span: &Span) -> Result<(), BlockError> {
+    if span.formats.is_none() {
+        return Err(BlockError::SpanHasNoFormats);
+    }
+    if span.end <= span.start {
+        return Err(BlockError::SpanIsEmpty);
+    }
+    let on_text = |byte: usize| text.is_char_boundary(byte);
+    if on_text(span.start.get()) && on_text(span.end.get()) {
+        Ok(())
+    } else {
+        Err(BlockError::SpanOffTheText)
+    }
+}

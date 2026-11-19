@@ -1,0 +1,23 @@
+[package]
+name = "notebook-library"
+description = "The open library in memory: the loaded blocks, and the reads that load more."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-library"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+notebook-model = { path = "../notebook-model" }
+notebook-store = { path = "../notebook-store" }

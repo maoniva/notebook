@@ -48,7 +48,7 @@ tools in `tools/`. Crates that know what a note is carry the `notebook-` prefix.
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data | A renderer |
-| `drawing-gpu`, `drawing-cpu` | Turning a display list into pixels: on the graphics card for the apps, on the processor for tests. Phase 0 measures the candidates and fixes this set. | Anything else |
+| `drawing-cpu` | Turning a display list into pixels on the processor, for the apps and for tests (ADR 0010) | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, and where a line starts and ends. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | One folder per platform: `desktop/` for Linux and, at first, macOS; `ios/`; `apple/` for what the Apple platforms share. Runs any app that implements the contract. | Notebook types |
@@ -73,7 +73,7 @@ The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and n
 A crate depends only on crates in a lower layer.
 
 ```
-6  apps/desktop        apps/ios             tools
+6  notebook-desktop    notebook-ios         xtask
 5  notebook-app
 4  notebook-toolbar
 3  notebook-editor     notebook-drawing     interface-kit
@@ -82,35 +82,43 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry
 
 adapters, used only by layer 6 and by tests:
-   host    host-test    drawing-gpu    drawing-cpu    notebook-store-sqlite
+   host    host-test    drawing-cpu    notebook-store-sqlite
 
 used only by tests and tools:
    notebook-test-support
 ```
 
-This picture is the design. Once Phase 0 has created `layers.toml`, that file is the authority, a check enforces
-it, and this picture is corrected to match in the same change.
+`layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
+and `notebook-ios` are the programs in `apps/`, and `xtask` holds the checks. The file also lists the kit crates and
+which crates may see each heavy library, and the folders where `unsafe` may appear.
 
 ### Rules a check enforces
 
 1. A crate depends only on crates in a lower layer.
 2. A kit crate never depends on a `notebook-` crate.
-3. Heavy libraries appear only in the adapters: graphics and windowing libraries in `host`, `drawing-gpu` and
-   `drawing-cpu`; Apple bindings in `host`; the SQLite driver in `notebook-store-sqlite`. The heavy libraries and
-   the Notebook code are two trees that meet only in the programs, which keeps builds fast.
+3. Heavy libraries appear only in the crates that wrap them: graphics and windowing libraries in `host` and
+   `drawing-cpu`, and the renderer in `drawing-cpu` alone; Apple bindings in `host`; the SQLite driver in
+   `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
+   libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
 4. Database queries appear only in `notebook-store`.
 5. A check for the platform (`cfg(target_os)` and the like) appears only in `host`. Everything else asks about a
    host ability (ADR 0006).
-6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name.
+6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.
 7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
+   The check runs the linter for `wasm32-unknown-unknown` and `aarch64-linux-android`, and for
+   `aarch64-apple-darwin` and `aarch64-apple-ios` with the adapters added, so the host's Apple code is checked from
+   Linux. It leaves out the programs, the tools and the test-only crate, which never ship there, and what
+   `docs/research/apple-check-from-linux.md` says cannot be checked without a Mac.
 8. A source file stays under about 500 lines and a test file under about 800. A crate stays under about 20,000
    lines; one that passes that is split along a concept.
 9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with
    every warning treated as an error.
-10. Comments are only `///` docs on public items and `// SAFETY:` notes on `unsafe` blocks.
+10. Comments are only `///` docs on public items, the `//!` doc at the top of a crate's root file (a library's
+    `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`), which `missing_docs` asks
+    for, and `// SAFETY:` notes on `unsafe` blocks. A `//!` anywhere else fails.
 
-An exception to any rule is one line in a single file, naming the rule, the place and the reason. Nothing is
-switched off at the spot in the code.
+An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
+switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
 
 ## How a change flows
 
@@ -163,7 +171,7 @@ Two threads and no async runtime (ADR 0008):
 - **Storage thread:** owns the one database connection. Requests go in and replies come back as messages.
 
 Launch runs the slow things side by side. The storage thread opens the file and reads the first screen of blocks
-while the host opens the window and prepares the renderer. The interface thread then lays out one screen and
+while the host opens the window and its surface. The interface thread then lays out one screen and
 presents it once, with the viewport where it was left.
 
 The launch path never scans the system's fonts, loads a spelling dictionary or builds anything that is not on
@@ -211,7 +219,8 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Job | Choice | Seen only by |
 |---|---|---|
 | Text layout | parley | `text-layout` |
-| Renderer | chosen in Phase 0 from the vello family, by measurement | `drawing-gpu`, `drawing-cpu` |
+| Renderer | vello_cpu, on the processor (ADR 0010) | `drawing-cpu` |
+| Presenting pixels on Linux | softbuffer | `host` |
 | Windows on the desktop | winit | `host` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
@@ -239,32 +248,56 @@ run only when a change could affect them.
 
 ## Speed budgets
 
-These numbers are provisional. The last ticket of Phase 0 replaces them with numbers measured on the walking
-skeleton, and from then on a check enforces them.
+The measured budgets were set on 19 November 2026 from the walking skeleton on the Linux machine (Intel Core
+i5-10400T, 6 cores), with the program in a 1200 × 900 window on Xvfb and the large generated library. Each budget
+leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
+does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
+speed-cold-open`, `speed-scrolling` and `speed-reading` measure one each. They run only when asked, when a change
+could affect speed, because they take about two and a half minutes and hold a quiet lease that stops every other
+job on the machine. The command reads its budgets from this table, by the start of the first cell.
 
-| What | Budget |
-|---|---|
-| The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms |
-| A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame |
-| Scrolling fast through 200 notes | at most 1 frame in 100 over 16.7 ms |
-| Drift while scrolling | 0 pixels: no block moves except by the scroll itself |
-| Cold open on Linux, from process start to a presented frame | 150 ms |
-| Reading one screen of blocks from storage | 3 ms |
-| Saving 3 unsaved blocks | 5 ms |
+Four budgets stay provisional until Phase 1: the skeleton has no editing and never saves, so there is nothing to
+measure them on (`docs/not-yet.md`).
+
+| What | Budget | Measured |
+|---|---|---|
+| The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms | provisional until Phase 1 |
+| A key press to its frame | the next screen refresh, with the glyph and the caret in the same frame | provisional until Phase 1 |
+| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, 78 px each, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app, image and presenting take over 16.7 ms | at most 0.5 frames in 100 over 16.7 ms | 0.04 to 0.23 in 100 over four runs, of about 22,800 frames each |
+| Drift while scrolling | 0 pixels: no block moves except by the scroll itself | provisional until Phase 1 |
+| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 70 ms | 49.2 to 50.0 ms over four runs |
+| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 50 ms | 35.8 to 37.6 ms over four runs |
+| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 80 ms | 56.1 to 56.5 ms over four runs |
+| Reading one screen of blocks from storage: 36 blocks on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 3 ms | 95 in 100 within 1.0 to 2.8 ms over eight runs; the slowest read 4.9 ms |
+| Saving 3 unsaved blocks | 5 ms | provisional until Phase 1 |
+
+- The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
+  because its launch read adds the library file's text layout environment, which writes to the file and waits for
+  the disk.
+- The provisional budget for scrolling was at most 1 frame in 100 over 16.7 ms. The runs vary about fivefold, from
+  0.04 to 0.23 in 100, because each slow frame is a frame that waited for storage (`docs/not-yet.md`), so the
+  measured budget of 0.5 in 100 leaves about twice the slowest run, which holds a run on noise and still fails one
+  that doubles the slow frames.
+- The provisional budget for reading one screen was 3 ms for every read. The measured budget lets 5 reads in 100
+  go over it: a read is a fraction of a millisecond of work, but on a first launch, after the launch read has written to the
+  file, the slowest of the 1,106 reads in a run reaches 4.9 ms, and one slow read in a thousand would otherwise fail the check
+  on noise.
+- What the measurements leave out is in `docs/not-yet.md`: Wayland, the Mac, a real reboot and screens beyond
+  1200 × 900.
 
 ## Build speed
 
 - **Heavy and stable below, edited and light above.** The graphics and windowing libraries compile once and are not
   rebuilt for a change to Notebook code (rule 3).
 - **Wide, not deep.** Crates that sit beside each other build in parallel.
-- **The daily loop never links a graphics library.** Tests of shared code run on the test host and `drawing-cpu`.
+- **The daily loop never links a graphics card library.** Tests of shared code run on the test host and `drawing-cpu`.
 - **One test program per crate,** because each test file is otherwise a separate link.
 
 ## Risks
 
 | Risk | What we do about it |
 |---|---|
-| The renderer starts slowly the first time it runs | Phase 0 measures three candidates and the cold open before anything is built on one |
+| Drawing on the processor cannot keep up on a 4K or 120 Hz screen | Measure it before it matters. Cache glyphs, redraw only what changed, and add a renderer on the graphics card only if both fall short (ADR 0010) |
 | Input methods on the Linux desktop | Phase 0 tries the windowing library's support under a real input method |
 | We own the caret, selection and scrolling everywhere except where a host does them | It is Phase 1's main work, built once in shared code and tested on the test host |
 | The layout and drawing libraries are young and change often | Exact versions, one wrapping crate each, and an upgrade as its own ticket |

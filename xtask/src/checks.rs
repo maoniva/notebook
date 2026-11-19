@@ -1,0 +1,69 @@
+mod comments;
+mod database_queries;
+mod heavy_libraries;
+mod kit_crates;
+mod layer_order;
+mod layer_picture;
+mod layers_file;
+mod lint_markers;
+mod platform_checks;
+mod platforms;
+mod source_size;
+mod unsafe_folders;
+
+use crate::workspace::Workspace;
+
+/// One check of the workspace against a rule of `docs/architecture.md`.
+///
+/// To add a check, write a module under `checks/` with a function of this shape and add its `Check` to `ALL`.
+pub struct Check {
+    /// The name that `cargo xtask check <name>` and `exceptions.txt` use.
+    pub name: &'static str,
+    /// The rule's number in `docs/architecture.md`.
+    pub rule: u8,
+    /// What the check enforces, in one line.
+    pub summary: &'static str,
+    /// What the check leaves out, printed after its result, if it leaves out anything a reader could expect.
+    pub limits: Option<&'static str>,
+    /// Finds every place that breaks the rule, or says why the check could not run.
+    pub run: fn(&Workspace) -> Result<Vec<Violation>, String>,
+}
+
+/// One place that breaks a check's rule.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Violation {
+    /// Where the rule is broken, in the form an exception names it, such as `notebook-view -> notebook-app`.
+    pub place: String,
+    /// What is wrong, naming the rule.
+    pub message: String,
+}
+
+/// Every check, in the order `cargo xtask check` runs them.
+pub const ALL: &[Check] = &[
+    layers_file::CHECK,
+    layer_order::CHECK,
+    kit_crates::CHECK,
+    heavy_libraries::CHECK,
+    layer_picture::CHECK,
+    database_queries::CHECK,
+    platform_checks::CHECK,
+    unsafe_folders::CHECK,
+    platforms::CHECK,
+    source_size::CHECK,
+    lint_markers::CHECK,
+    comments::CHECK,
+];
+
+/// The place a dependency from one crate on another is named by.
+pub fn dependency_place(from: &str, to: &str) -> String {
+    format!("{from} -> {to}")
+}
+
+/// A violation at one line of a file. The place is the file, which stays the same when unrelated lines move, and
+/// the message starts with the rule and the file and line.
+pub fn line_violation(rule: u8, path: &str, line: usize, problem: &str) -> Violation {
+    Violation {
+        place: path.to_owned(),
+        message: format!("rule {rule}: {path}:{line} {problem}"),
+    }
+}
