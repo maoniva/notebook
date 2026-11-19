@@ -186,7 +186,9 @@ screen.
 Owning the layout engine makes these promises possible, and `notebook-view` exists to keep them:
 
 - **Text a person is looking at never moves because of something off screen.** When heights above the viewport
-  change, the viewport anchor keeps its block where it was.
+  change, the viewport anchor keeps its block where it was. Where the blocks above turned out shorter than their
+  estimate and that would need a viewport offset below 0, the difference stays as blank paper above the first note,
+  put right only as scrolling takes it off screen.
 - **A block is laid out before it can be seen,** so what is on screen is always exact.
 - **Note heights are saved** for each text layout environment, so the notebook height is known at launch without
   loading every block.
@@ -296,6 +298,10 @@ measure them on (`docs/not-yet.md`).
 - **Wide, not deep.** Crates that sit beside each other build in parallel.
 - **The daily loop never links a graphics card library.** Tests of shared code run on the test host and `drawing-cpu`.
 - **One test program per crate,** because each test file is otherwise a separate link.
+- **Libraries are optimised in the dev profile** (`opt-level = 2` for every package outside the workspace). Text
+  shaping and SQLite built without optimisation made a script that scrolls the large generated library take over a
+  minute; optimised, it takes under twenty seconds. They build once, so the cost is paid on a clean build only, and
+  Notebook's own crates stay unoptimised for quick rebuilds.
 
 ## Risks
 

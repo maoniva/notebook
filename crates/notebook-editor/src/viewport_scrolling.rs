@@ -112,10 +112,9 @@ impl ViewportScrolling {
         let since_start = time.0.saturating_sub(momentum.start.0);
         let whole_pixels = momentum.whole_pixels_at(since_start);
         let asked = whole_pixels - momentum.whole_pixels_moved;
-        let viewport_offset_before = view.viewport_offset();
+        let scrolled_before = view.scrolled_distance();
         view.scroll_by(i64::from(asked));
-        let moved = view.viewport_offset().abs_diff(viewport_offset_before);
-        if moved != u64::from(asked.unsigned_abs()) {
+        if view.scrolled_distance() - scrolled_before != i64::from(asked) {
             return None;
         }
         momentum.whole_pixels_moved = whole_pixels;
@@ -179,9 +178,9 @@ impl ViewportScrolling {
         self.pixels_carried += pixels;
         let whole_pixels = whole_pixels_toward_zero(self.pixels_carried);
         self.pixels_carried -= pixels_from_whole(whole_pixels);
-        let viewport_offset_before = view.viewport_offset();
+        let scrolled_before = view.scrolled_distance();
         view.scroll_by(i64::from(whole_pixels));
-        view.viewport_offset() != viewport_offset_before
+        view.scrolled_distance() != scrolled_before
     }
 }
 

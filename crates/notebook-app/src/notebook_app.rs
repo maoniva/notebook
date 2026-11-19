@@ -54,6 +54,7 @@ pub struct NotebookApp {
     layouts: HashMap<BlockId, BlockLayout>,
     scrolling: ViewportScrolling,
     drawn_blocks: Vec<PlacedBlock>,
+    drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
     selection: Option<Selection>,
     caret_goal: Option<f32>,
@@ -84,6 +85,7 @@ impl NotebookApp {
             layouts: HashMap::new(),
             scrolling: ViewportScrolling::default(),
             drawn_blocks: Vec::new(),
+            drawn_scrolled_distance: 0,
             scroller: None,
             selection: None,
             caret_goal: None,
@@ -125,6 +127,16 @@ impl NotebookApp {
     #[must_use]
     pub fn drawn_blocks(&self) -> &[PlacedBlock] {
         &self.drawn_blocks
+    }
+
+    /// How far scrolling had moved the viewport through the notebook when the last frame was drawn, towards the end
+    /// when positive, counted from when the notebook view opened.
+    ///
+    /// Keeping the viewport anchor moves the viewport offset without counting here, so this is how a script sees that
+    /// what moved on screen from one frame to the next moved only by scrolling.
+    #[must_use]
+    pub const fn drawn_scrolled_distance(&self) -> i64 {
+        self.drawn_scrolled_distance
     }
 
     /// The numbers the last frame drew before its numbered items, top to bottom.
@@ -408,6 +420,10 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
+        self.drawn_scrolled_distance = self
+            .view
+            .as_ref()
+            .map_or(0, NotebookView::scrolled_distance);
         let caret = self.caret_in_viewport();
         self.drawn_caret = caret.filter(|_| self.caret_blink.is_shown(request.time));
         if let Some(rect) = self.drawn_caret {

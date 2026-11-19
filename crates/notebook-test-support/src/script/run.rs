@@ -13,6 +13,7 @@ use notebook_store::{Save, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::{make_library_file, write_library_file};
+use crate::script::drawn_frames::DrawnFrames;
 use crate::script::library_names::LibraryNames;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
@@ -25,6 +26,8 @@ mod selection_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
 
+const MOST_REPEATS: u32 = 100_000;
+
 static NEXT_LIBRARY: AtomicU32 = AtomicU32::new(0);
 
 /// A script being run: the app on a script host, and what the steps so far saw of it.
@@ -34,6 +37,7 @@ pub struct ScriptRun {
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     requests: Vec<HostRequest>,
+    drawn_frames: DrawnFrames,
     names: LibraryNames,
     library_path: PathBuf,
     launched_at: Time,
@@ -77,6 +81,7 @@ impl ScriptRun {
             last_refresh_drew: None,
             last_outcome: None,
             requests: Vec::new(),
+            drawn_frames: DrawnFrames::default(),
             names,
             library_path: path,
             launched_at: scene.launched_at,
@@ -89,9 +94,35 @@ impl ScriptRun {
     /// Takes one step, the words `text` on `line`, saying what differed if it is not met.
     pub fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
         self.host.step_starting(line, text);
+        if let Step::RepeatUntilNoFrame(steps) = step {
+            return self.repeat_until_no_frame(steps);
+        }
+        self.take_one(step)
+    }
+
+    fn take_one(&mut self, step: &Step) -> Result<(), String> {
         let taken = self.take_input(step).unwrap_or_else(|| self.check(step));
         self.take_requests();
         taken
+    }
+
+    fn repeat_until_no_frame(&mut self, steps: &[Step]) -> Result<(), String> {
+        for round in 1..=MOST_REPEATS {
+            for step in steps {
+                self.take_one(step)
+                    .map_err(|message| format!("in round {round}, {message}"))?;
+                if *step == Step::Refresh && self.last_refresh_drew == Some(false) {
+                    return Ok(());
+                }
+            }
+        }
+        Err(format!(
+            "expected a refresh to draw no frame within {MOST_REPEATS} rounds, but each drew one"
+        ))
+    }
+
+    fn note_frame_drawn(&mut self) {
+        self.drawn_frames.note(self.host.app());
     }
 
     fn take_requests(&mut self) {
@@ -107,13 +138,16 @@ impl ScriptRun {
     fn take_input(&mut self, step: &Step) -> Option<Result<(), String>> {
         let outcome = match *step {
             Step::Refresh => {
-                return Some(
-                    self.host
-                        .refresh()
-                        .map(|drew| self.last_refresh_drew = Some(drew)),
-                );
+                return Some(self.host.refresh().map(|drew| {
+                    self.last_refresh_drew = Some(drew);
+                    if drew {
+                        self.note_frame_drawn();
+                    }
+                }));
             }
-            Step::ForceFrame => return Some(self.host.force_frame()),
+            Step::ForceFrame => {
+                return Some(self.host.force_frame().map(|()| self.note_frame_drawn()));
+            }
             Step::Wait(duration) => {
                 self.host.advance_time(duration);
                 return Some(Ok(()));
@@ -228,6 +262,8 @@ impl ScriptRun {
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
             Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
+            Step::ExpectNoDrift => self.drawn_frames.check_no_drift(),
+            Step::RepeatUntilNoFrame(_) => unreachable!("a repeat takes the steps it holds"),
             Step::ExpectCaret(position) => self.check_caret(*position),
             Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
             Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
