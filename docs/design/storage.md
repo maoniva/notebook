@@ -2,7 +2,7 @@
 
 The tables of a library file, and how `notebook-store` reads and writes them. This note fills in the points that
 `docs/architecture.md` settles under "Storage" and creates only what Phase 1 needs: notebooks, notes, blocks, saved
-note heights for each text layout environment, and the viewport anchor that a notebook reopens at.
+note heights for each text layout environment, the viewport anchor that a notebook reopens at, and the text size.
 
 The design is fresh (ADR 0001). `docs/research/ts-editor.md` describes how the TypeScript editor stored the same
 things; where this note agrees with it, the reason given here is the reason.
@@ -242,6 +242,27 @@ the note is laid out.
 
 `environment_row` has no `ON DELETE` action on purpose: dropping an environment first clears these two columns in
 the same transaction, and forgetting to would fail loudly instead of leaving half a pair.
+
+### `saved_text_size`
+
+```sql
+CREATE TABLE saved_text_size (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    text_size INTEGER NOT NULL CHECK (text_size > 0)
+) STRICT;
+```
+
+The text size a person chose on this device (`GLOSSARY.md`). Like the viewport anchor it is the person's own state
+on one device, not content, so it is in a table of its own that sync will leave alone. A library file is one
+device's copy of the library, so the table holds at most one row, and none until the person first changes the size.
+
+| Column | Why |
+|---|---|
+| `only_row` | Makes a second row impossible, so reading the size needs no rule for choosing between two. |
+| `text_size` | The size of body text, in whole pixels. Which sizes a person can choose is the app's rule, not storage's: a size the app no longer offers is still read back, and the app takes the nearest one it offers. |
+
+The size is not a column of `layout_environments`: that table holds every environment a note height was measured
+in, and the size the person chose is one value that holds whether or not anything was measured in it.
 
 ### Triggers
 
@@ -507,7 +528,8 @@ saved, as values named by id:
 - exact note heights for the current environment (note id, height), with that environment's three values and the
   time of the save;
 - the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
-  in its note when that is exact).
+  in its note when that is exact);
+- the text size, if the person changed it since it was last saved.
 
 The steps run in this order, each for its reason:
 
@@ -534,6 +556,8 @@ The steps run in this order, each for its reason:
    have been resized since launch, and heights laid out in the new width are as true as any. Adding it may drop the
    environment used longest ago, with its heights.
 6. **Save the viewport anchor**, with `INSERT OR REPLACE`. Last, for the same reason.
+7. **Save the text size**, with `INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, :text_size)`.
+   It refers to nothing, so its place is free; it goes last with the other state of the person's own.
 
 A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
 blocks unsaved and decides when to try again. The store never retries by itself.
@@ -553,16 +577,25 @@ implements the interface on rusqlite and runs the storage thread. The thread tak
 answers each on another channel, in the order they came, with the number the caller gave the request, so nothing
 waits on the storage thread except by choice (ADR 0008).
 
-The requests are: open a library file, the launch read, read blocks forward or backward from a block, save, and
-close.
+The requests are: open a library file, read the text size, the launch read, read blocks forward or backward from a
+block, save, and close.
+
+## Reading the text size
+
+The launch read lays out in a text layout environment, and the text size is part of it, so the app needs the saved
+size before it can ask for the launch read. It asks for it right after opening the file, without waiting:
+`SELECT text_size FROM saved_text_size`, one row or none. None means the person never changed the size, and the
+app uses its default.
 
 ### When the app waits
 
 Nothing waits on the storage thread except by choice (ADR 0008). The host contract has no event that tells the app a
 reply has arrived, so the app chooses one place to wait, and building the walking skeleton (ticket #17) settled it:
 
-- **`notebook-app` sends without waiting** when it is made (opening the file) and when the host starts it and
-  reports the app area's size (the launch read).
+- **`notebook-app` sends without waiting** when it is made (opening the file and reading the text size).
+- **It waits when the host starts it** and reports the app area's size, for the text size, and then sends the launch
+  read without waiting. The file was opened while the host opened its window, so the wait is for one row that has
+  long been read.
 - **It waits in `draw_frame`**, because a block is laid out before it can be seen (`docs/architecture.md`,
   "Geometry"). It takes in every reply, and while the laid out blocks reach less than one viewport height beyond
   either edge of the viewport and the notebook goes on, it reads one screen of blocks at that end and waits again.
@@ -586,7 +619,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` added `saved_text_size`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
