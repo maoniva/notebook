@@ -115,7 +115,7 @@ impl OpenLibrary {
     }
 
     /// Notes where the window is now, to be saved with the next save when it differs from the place saved.
-    pub fn place_window(&mut self, place: SavedWindowPlace) {
+    pub const fn place_window(&mut self, place: SavedWindowPlace) {
         self.saving.place_window(place);
     }
 

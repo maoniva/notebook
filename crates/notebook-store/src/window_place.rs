@@ -15,13 +15,13 @@ pub fn read_window_place(
     };
     let whole = |column| {
         let value = integer(row, column)?;
-        u32::try_from(value).map_err(|_| bad_row(format!("the window's size {value} is out of range")))
+        u32::try_from(value).map_err(|error| bad_row(format!("the window's size {value}: {error}")))
     };
     let position_part = |column| {
         optional_integer(row, column)?
             .map(|value| {
                 i32::try_from(value)
-                    .map_err(|_| bad_row(format!("the window's position {value} is out of range")))
+                    .map_err(|error| bad_row(format!("the window's position {value}: {error}")))
             })
             .transpose()
     };

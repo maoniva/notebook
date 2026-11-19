@@ -5,8 +5,8 @@ use crate::environments::use_environment;
 use crate::error::StoreError;
 use crate::library_file::in_write_transaction;
 use crate::requests::{NoteToPut, NotebookToPut, Save, ViewportAnchorToSave};
-use crate::window_place::save_window_place;
 use crate::rows::{block_values, id_value, number_value, time_value};
+use crate::window_place::save_window_place;
 
 /// Writes `save` in one transaction, which rolls back whole when any step fails.
 pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), StoreError> {

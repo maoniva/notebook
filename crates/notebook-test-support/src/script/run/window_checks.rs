@@ -3,7 +3,6 @@ use host_contract::{ScreenPosition, WindowPlace};
 use notebook_store::{RequestNumber, StorageAnswer, StorageRequest};
 use notebook_store_sqlite::start_storage_thread;
 
-
 use super::ScriptRun;
 use crate::script::window_steps::window_place_words;
 
@@ -54,9 +53,7 @@ impl ScriptRun {
             storage
                 .send(RequestNumber(number), request)
                 .map_err(|_ended| "the storage thread ended".to_owned())?;
-            let reply = storage
-                .wait_for_reply()
-                .ok_or("the storage thread ended")?;
+            let reply = storage.wait_for_reply().ok_or("the storage thread ended")?;
             match reply.answer {
                 Ok(StorageAnswer::WindowPlace(saved)) => place = saved,
                 Ok(_) => {}

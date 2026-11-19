@@ -39,7 +39,7 @@ fn a_new_library_file_is_marked_with_its_application_id_and_version() {
     let path = new_library_path();
     Asker::open(&path).close();
     assert_eq!(LIBRARY_FILE_VERSION, 3);
-    assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 2));
+    assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 3));
 }
 
 #[test]

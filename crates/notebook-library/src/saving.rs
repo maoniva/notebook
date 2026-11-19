@@ -5,7 +5,7 @@ use notebook_editing::Patch;
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
-    SavedWindowPlace, Save, StorageAnswer, StoreError, ViewportAnchorToSave,
+    Save, SavedWindowPlace, StorageAnswer, StoreError, ViewportAnchorToSave,
 };
 
 use crate::open_library::OpenNotebook;
@@ -200,20 +200,7 @@ impl Saving {
     ) -> Option<Save> {
         let changes = std::mem::take(&mut self.unsaved);
         let environment = view.as_ref().map(|view| view.environment);
-        let same_environment = environment == self.heights_environment;
-        let note_heights: Vec<NoteHeight> = view
-            .as_ref()
-            .map(|view| {
-                view.note_heights
-                    .iter()
-                    .filter(|height| {
-                        !same_environment
-                            || self.saved_heights.get(&height.note) != Some(&height.height)
-                    })
-                    .copied()
-                    .collect()
-            })
-            .unwrap_or_default();
+        let note_heights = self.note_heights_to_save(view.as_ref());
         let viewport_anchor = view
             .and_then(|view| view.viewport_anchor)
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
@@ -263,6 +250,20 @@ impl Saving {
             sent_at: now,
         });
         Some(save)
+    }
+
+    fn note_heights_to_save(&self, view: Option<&ViewToSave>) -> Vec<NoteHeight> {
+        let Some(view) = view else {
+            return Vec::new();
+        };
+        let same_environment = Some(view.environment) == self.heights_environment;
+        view.note_heights
+            .iter()
+            .filter(|height| {
+                !same_environment || self.saved_heights.get(&height.note) != Some(&height.height)
+            })
+            .copied()
+            .collect()
     }
 
     pub fn take_in_answer(&mut self, answer: &Result<StorageAnswer, StoreError>) {

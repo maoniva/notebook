@@ -5,8 +5,6 @@ use notebook_store::SavedWindowPlace;
 use super::NotebookApp;
 
 impl NotebookApp {
-    /// The window's place saved in the library file, for the host to open the window at, waiting for storage to
-    /// open the file and read it.
     pub(super) fn saved_window_place(&mut self) -> Option<WindowPlace> {
         self.library
             .window_place_at_open()

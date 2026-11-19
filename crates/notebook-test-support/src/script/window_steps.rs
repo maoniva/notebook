@@ -28,7 +28,6 @@ fn read_expect_window_opens(values: &mut Values) -> Result<Step, String> {
     Ok(Step::ExpectWindowOpens(Some(window_place(values)?)))
 }
 
-/// A window's place written as `<width> by <height>`, then optionally `at <x> <y>`, then optionally `maximised`.
 fn window_place(values: &mut Values) -> Result<WindowPlace, String> {
     let size: Size = app_area_size(values)?;
     let position = if values.next_is("at") {
@@ -55,12 +54,13 @@ pub fn window_place_words(place: Option<WindowPlace>) -> String {
     let Some(place) = place else {
         return "none".to_owned();
     };
-    let mut words = format!("{} by {}", place.size.width, place.size.height);
-    if let Some(position) = place.position {
-        words.push_str(&format!(" at {} {}", position.x, position.y));
-    }
-    if place.maximised {
-        words.push_str(" maximised");
-    }
-    words
+    let position = place
+        .position
+        .map(|position| format!(" at {} {}", position.x, position.y))
+        .unwrap_or_default();
+    let maximised = if place.maximised { " maximised" } else { "" };
+    format!(
+        "{} by {}{position}{maximised}",
+        place.size.width, place.size.height
+    )
 }

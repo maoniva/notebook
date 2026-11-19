@@ -120,23 +120,13 @@ impl<A: App> DesktopLoop<A> {
         let Some(open) = self.open_window.as_mut() else {
             return Ok(());
         };
+        if pass_window_change(open, event, now) {
+            return Ok(());
+        }
         let host = &mut open.host;
         match *event {
-            WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } => {
-                host.resize(surface_size(&*open.window), now);
-                host.report_window(window_report(&*open.window), now);
-            }
-            WindowEvent::Moved(_) => host.report_window(window_report(&*open.window), now),
-            WindowEvent::CloseRequested => {
-                host.report_window(window_report(&*open.window), now);
-                host.request_close(now);
-            }
             WindowEvent::Focused(focused) => {
                 host.set_focus(focused, now);
-            }
-            WindowEvent::Occluded(occluded) => {
-                host.report_window(window_report(&*open.window), now);
-                host.set_occluded(occluded, now);
             }
             WindowEvent::ThemeChanged(theme) => host.set_appearance(appearance(Some(theme)), now),
             WindowEvent::PointerMoved { position, .. } => {
@@ -252,6 +242,32 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
     }
 }
 
+fn pass_window_change<A: App>(
+    open: &mut OpenWindow<A>,
+    event: &WindowEvent,
+    now: HostTime,
+) -> bool {
+    let host = &mut open.host;
+    let window = &*open.window;
+    match *event {
+        WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+            host.resize(surface_size(window), now);
+            host.report_window(window_report(window), now);
+        }
+        WindowEvent::Moved(_) => host.report_window(window_report(window), now),
+        WindowEvent::CloseRequested => {
+            host.report_window(window_report(window), now);
+            host.request_close(now);
+        }
+        WindowEvent::Occluded(occluded) => {
+            host.report_window(window_report(window), now);
+            host.set_occluded(occluded, now);
+        }
+        _ => return false,
+    }
+    true
+}
+
 pub(super) fn window_attributes(
     attributes: WindowAttributes,
     default_size: Size,
@@ -272,13 +288,10 @@ pub(super) fn window_attributes(
 
 pub(super) fn window_report(window: &dyn Window) -> WindowReport {
     WindowReport {
-        position: window
-            .outer_position()
-            .ok()
-            .map(|position| ScreenPosition {
-                x: position.x,
-                y: position.y,
-            }),
+        position: window.outer_position().ok().map(|position| ScreenPosition {
+            x: position.x,
+            y: position.y,
+        }),
         maximised: window.is_maximized(),
     }
 }
@@ -296,7 +309,11 @@ pub(super) fn log_frame_sizes(
     );
     let presented = (u32::from(image.width()), u32::from(image.height()));
     let window_size = window.surface_size();
-    frame_log.frame_sizes(drawn_for, presented, (window_size.width, window_size.height));
+    frame_log.frame_sizes(
+        drawn_for,
+        presented,
+        (window_size.width, window_size.height),
+    );
 }
 
 pub(super) fn surface_size(window: &dyn Window) -> SurfaceSize {

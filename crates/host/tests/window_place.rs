@@ -32,8 +32,8 @@ fn places_sent(host: &WindowHost<RecordingApp>) -> Vec<WindowPlace> {
         .collect()
 }
 
-const fn at(x: i32, y: i32) -> Option<ScreenPosition> {
-    Some(ScreenPosition { x, y })
+const fn at(x: i32, y: i32) -> ScreenPosition {
+    ScreenPosition { x, y }
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn the_window_s_place_is_reported_in_the_app_s_pixels() {
 
     host.report_window(
         WindowReport {
-            position: at(100, -50),
+            position: Some(at(100, -50)),
             maximised: false,
         },
         AT_START,
@@ -52,7 +52,7 @@ fn the_window_s_place_is_reported_in_the_app_s_pixels() {
         places_sent(&host),
         [WindowPlace {
             size: Size::new(1200.0, 900.0),
-            position: at(100, -50),
+            position: Some(at(100, -50)),
             maximised: false,
         }]
     );
@@ -62,7 +62,7 @@ fn the_window_s_place_is_reported_in_the_app_s_pixels() {
 fn a_report_that_changes_nothing_sends_nothing() {
     let mut host = host_with_surface(800, 600, 1.0);
     let report = WindowReport {
-        position: at(10, 20),
+        position: Some(at(10, 20)),
         maximised: false,
     };
 
@@ -77,7 +77,7 @@ fn a_report_after_a_resize_gives_the_new_size_after_the_new_state() {
     let mut host = host_with_surface(800, 600, 1.0);
     host.report_window(
         WindowReport {
-            position: at(10, 20),
+            position: Some(at(10, 20)),
             maximised: false,
         },
         AT_START,
@@ -93,19 +93,22 @@ fn a_report_after_a_resize_gives_the_new_size_after_the_new_state() {
     );
     host.report_window(
         WindowReport {
-            position: at(10, 20),
+            position: Some(at(10, 20)),
             maximised: false,
         },
         LATER,
     );
 
     let kinds = host.app().event_kinds();
-    assert!(matches!(kinds[kinds.len() - 2], HostEventKind::StateChanged(_)));
+    assert!(matches!(
+        kinds[kinds.len() - 2],
+        HostEventKind::StateChanged(_)
+    ));
     assert_eq!(
         kinds[kinds.len() - 1],
         HostEventKind::WindowPlaced(WindowPlace {
             size: Size::new(900.0, 700.0),
-            position: at(10, 20),
+            position: Some(at(10, 20)),
             maximised: false,
         })
     );
@@ -116,7 +119,7 @@ fn a_maximised_window_reports_the_size_and_position_it_returns_to() {
     let mut host = host_with_surface(800, 600, 1.0);
     host.report_window(
         WindowReport {
-            position: at(10, 20),
+            position: Some(at(10, 20)),
             maximised: false,
         },
         AT_START,
@@ -132,7 +135,7 @@ fn a_maximised_window_reports_the_size_and_position_it_returns_to() {
     );
     host.report_window(
         WindowReport {
-            position: at(0, 0),
+            position: Some(at(0, 0)),
             maximised: true,
         },
         LATER,
@@ -142,7 +145,7 @@ fn a_maximised_window_reports_the_size_and_position_it_returns_to() {
         places_sent(&host).last(),
         Some(&WindowPlace {
             size: Size::new(800.0, 600.0),
-            position: at(10, 20),
+            position: Some(at(10, 20)),
             maximised: true,
         })
     );
@@ -154,12 +157,12 @@ fn a_window_opened_maximised_returns_to_the_place_it_was_opened_at() {
 
     host.opened_at(WindowPlace {
         size: Size::new(900.0, 700.0),
-        position: at(30, 40),
+        position: Some(at(30, 40)),
         maximised: true,
     });
     host.report_window(
         WindowReport {
-            position: at(0, 0),
+            position: Some(at(0, 0)),
             maximised: true,
         },
         AT_START,
@@ -169,7 +172,7 @@ fn a_window_opened_maximised_returns_to_the_place_it_was_opened_at() {
         places_sent(&host),
         [WindowPlace {
             size: Size::new(900.0, 700.0),
-            position: at(30, 40),
+            position: Some(at(30, 40)),
             maximised: true,
         }]
     );
