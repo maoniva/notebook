@@ -10,7 +10,7 @@ impl ScriptRun {
         }
     }
 
-    pub(super) fn check_paper_in_place_of_blocks(&self, expected: u32) -> Result<(), String> {
+    pub(super) fn check_paper_drawn(&self, expected: u32) -> Result<(), String> {
         if !self.host.has_drawn_frame() {
             return Err(format!(
                 "expected paper in place of blocks {expected} pixels, but no frame has been drawn"

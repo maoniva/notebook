@@ -18,7 +18,7 @@ use crate::script::input_method_steps::{
 };
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
-use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
+use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
@@ -88,9 +88,7 @@ pub enum Step {
     ExpectInputText(String),
     ExpectNoteCount(usize),
     Lifecycle(Lifecycle),
-    RefuseSaves(bool),
-    StorageTakesTime(Duration),
-    StorageReplies(StorageReplies),
+    Storage(StorageStep),
     ExpectPaperInPlaceOfBlocks(u32),
     ExpectSaveAnswers(Vec<SaveAnswer>),
     ExpectBlockReads(Vec<SentBlockRead>),
@@ -141,14 +139,6 @@ impl fmt::Display for PositionName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} offset {}", self.block, self.offset)
     }
-}
-
-/// When storage makes its replies ready.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StorageReplies {
-    HeldBack,
-    LetThrough,
-    AtOnce,
 }
 
 /// A viewport anchor saved in the library file between two launches.

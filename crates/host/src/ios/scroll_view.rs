@@ -15,7 +15,9 @@ use objc2_ui_kit::{
 };
 
 use super::IOS_ABILITIES;
-use crate::apple::{MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, present};
+use crate::apple::{
+    MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, present,
+};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 
@@ -135,6 +137,23 @@ impl HostScrollView {
         }
     }
 
+    fn start_host(
+        &self,
+        app: Box<dyn App>,
+        starting: StartingState,
+        now: HostTime,
+    ) -> ScrollerHost<Box<dyn App>> {
+        let host = ScrollerHost::new(app, starting, now);
+        let scroll_view = Weak::new(self);
+        let wake = MainThreadWake::new(self.mtm(), move || {
+            if let Some(scroll_view) = scroll_view.load() {
+                scroll_view.pass_thread_wakes();
+            }
+        });
+        host.signal_thread_wakes_with(move || wake.wake());
+        host
+    }
+
     fn pass_thread_wakes(&self) {
         let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
             return;
@@ -166,25 +185,15 @@ impl HostScrollView {
                 host.set_preferences(fallback_preferences(appearance), now);
                 host
             }
-            (None, Some(app)) => {
-                let host = running.host.insert(ScrollerHost::new(
-                    app,
-                    StartingState {
-                        view,
-                        abilities: IOS_ABILITIES,
-                        preferences: fallback_preferences(appearance),
-                    },
-                    now,
-                ));
-                let scroll_view = Weak::new(self);
-                let wake = MainThreadWake::new(self.mtm(), move || {
-                    if let Some(scroll_view) = scroll_view.load() {
-                        scroll_view.pass_thread_wakes();
-                    }
-                });
-                host.signal_thread_wakes_with(move || wake.wake());
-                host
-            }
+            (None, Some(app)) => running.host.insert(self.start_host(
+                app,
+                StartingState {
+                    view,
+                    abilities: IOS_ABILITIES,
+                    preferences: fallback_preferences(appearance),
+                },
+                now,
+            )),
             (None, None) => return,
         };
         let offset = self.contentOffset().y;

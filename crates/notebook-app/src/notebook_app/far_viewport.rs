@@ -35,9 +35,6 @@ impl NotebookApp {
         self.far_read_top_in_note.is_some() && !self.library.is_loading_in_place()
     }
 
-    /// Lays out the block at the place the far read was sent for and, up to `amount` blocks in all (every one when
-    /// `None`), those nearest the viewport around it, and places them where the note heights estimated the place.
-    /// Says how many it laid out.
     pub(super) fn place_far_read(&mut self, amount: Option<usize>) -> usize {
         let Some(top_in_note) = self.far_read_top_in_note.take() else {
             return 0;

@@ -5,7 +5,7 @@ use notebook_store::NoteSummary;
 use super::ScriptRun;
 use crate::script::launch_time::utc_words;
 use crate::script::recorded_storage::{BLOCK_READS, SAVE_ANSWERS, SaveAnswer, SentBlockRead};
-use crate::script::steps::StorageReplies;
+use crate::script::saving_steps::{StorageReplies, StorageStep};
 use crate::script::steps::{SavedAnchor, Step};
 
 type NoteTime = (&'static str, fn(&NoteSummary) -> Time);
@@ -18,9 +18,11 @@ impl ScriptRun {
     pub(super) fn take_saving_input(&mut self, step: &Step) -> Option<Result<(), String>> {
         match *step {
             Step::Lifecycle(lifecycle) => self.host.send_lifecycle(lifecycle),
-            Step::RefuseSaves(refusing) => self.storage.refuse_saves(refusing),
-            Step::StorageTakesTime(time) => self.storage.take_time_over_saves(time),
-            Step::StorageReplies(replies) => {
+            Step::Storage(StorageStep::RefuseSaves(refusing)) => {
+                self.storage.refuse_saves(refusing);
+            }
+            Step::Storage(StorageStep::TakesTime(time)) => self.storage.take_time_over_saves(time),
+            Step::Storage(StorageStep::Replies(replies)) => {
                 self.storage
                     .hold_replies_back(replies == StorageReplies::HeldBack);
                 if replies != StorageReplies::HeldBack {
@@ -177,8 +179,10 @@ fn counted_words_for(reads: &[SentBlockRead]) -> String {
         .iter()
         .map(|sent| {
             let words = words_for(&[sent.read], BLOCK_READS);
-            sent.count
-                .map_or(words.clone(), |count| format!("{words} of {count} blocks"))
+            sent.count.map_or_else(
+                || words.clone(),
+                |count| format!("{words} of {count} blocks"),
+            )
         })
         .collect();
     reads

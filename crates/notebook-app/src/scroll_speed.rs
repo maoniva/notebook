@@ -30,7 +30,7 @@ impl ScrollSpeed {
         else {
             return 0.0;
         };
-        let seconds = (time.0 - oldest_time.0).as_secs_f64();
+        let seconds = time.0.saturating_sub(oldest_time.0).as_secs_f64();
         if seconds == 0.0 {
             return 0.0;
         }

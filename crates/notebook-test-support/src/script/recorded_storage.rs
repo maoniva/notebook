@@ -74,16 +74,16 @@ struct RecordedLink {
 
 impl RecordedStorage {
     /// The end the app talks to, passing every request on to `real`.
-    pub fn link(&self, real: Storage) -> Result<Storage, String> {
+    pub fn link(&self, real: Storage) -> Storage {
         self.with(|recording| {
             recording.ready.clear();
             recording.held.clear();
             recording.wake = None;
         });
-        Ok(Storage::over(RecordedLink {
+        Storage::over(RecordedLink {
             real,
             recording: self.clone(),
-        }))
+        })
     }
 
     /// Makes storage refuse every save from now on, or write them again.

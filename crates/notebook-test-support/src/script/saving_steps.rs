@@ -4,7 +4,7 @@ use host_contract::Lifecycle;
 
 use crate::script::block_lines::quoted;
 use crate::script::recorded_storage::{BLOCK_READS, SAVE_ANSWERS, SentBlockRead};
-use crate::script::steps::{ReadStep, SavedAnchor, Step, StorageReplies, block_name};
+use crate::script::steps::{ReadStep, SavedAnchor, Step, block_name};
 use crate::script::words::Values;
 
 /// The steps about the lifecycle, storage and the person's own state that storage keeps, read beside the others.
@@ -23,16 +23,24 @@ pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
     ("close window", |_| {
         Ok(Step::Lifecycle(Lifecycle::CloseRequested))
     }),
-    ("storage refuses saves", |_| Ok(Step::RefuseSaves(true))),
-    ("storage accepts saves", |_| Ok(Step::RefuseSaves(false))),
+    ("storage refuses saves", |_| {
+        Ok(Step::Storage(StorageStep::RefuseSaves(true)))
+    }),
+    ("storage accepts saves", |_| {
+        Ok(Step::Storage(StorageStep::RefuseSaves(false)))
+    }),
     ("storage holds replies back", |_| {
-        Ok(Step::StorageReplies(StorageReplies::HeldBack))
+        Ok(Step::Storage(StorageStep::Replies(
+            StorageReplies::HeldBack,
+        )))
     }),
     ("storage lets replies through", |_| {
-        Ok(Step::StorageReplies(StorageReplies::LetThrough))
+        Ok(Step::Storage(StorageStep::Replies(
+            StorageReplies::LetThrough,
+        )))
     }),
     ("storage answers at once", |_| {
-        Ok(Step::StorageReplies(StorageReplies::AtOnce))
+        Ok(Step::Storage(StorageStep::Replies(StorageReplies::AtOnce)))
     }),
     ("storage takes", read_storage_takes),
     ("expect saves", read_expect_saves),
@@ -54,7 +62,9 @@ fn read_storage_takes(values: &mut Values) -> Result<Step, String> {
     for word in ["ms", "over", "each", "save"] {
         values.exactly(word)?;
     }
-    Ok(Step::StorageTakesTime(Duration::from_millis(millis)))
+    Ok(Step::Storage(StorageStep::TakesTime(
+        Duration::from_millis(millis),
+    )))
 }
 
 fn read_expect_saves(values: &mut Values) -> Result<Step, String> {
@@ -125,4 +135,20 @@ pub fn saved_anchor(values: &mut Values) -> Result<SavedAnchor, String> {
 
 fn read_expect_viewport_anchor(values: &mut Values) -> Result<Step, String> {
     Ok(Step::ExpectViewportAnchor(saved_anchor(values)?))
+}
+
+/// A change to how storage answers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StorageStep {
+    RefuseSaves(bool),
+    TakesTime(Duration),
+    Replies(StorageReplies),
+}
+
+/// When storage makes its replies ready.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StorageReplies {
+    HeldBack,
+    LetThrough,
+    AtOnce,
 }

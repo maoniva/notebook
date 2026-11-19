@@ -20,6 +20,9 @@ const LOG_FILE: &str = "scrolling.log";
 const BUDGET_ROW: &str = "Scrolling fast through 200 notes";
 const DRIFT_BUDGET_ROW: &str = "Drift while scrolling";
 const FRAME_DRIFT: &str = "frame drift";
+const PAPER_BUDGET_ROW: &str = "Paper in place of blocks while scrolling fast";
+const APP_PART_BUDGET_ROW: &str = "The app's part of a frame while scrolling fast";
+const FRAME_PAPER: &str = "frame paper in place of blocks";
 const WHEEL_STARTED: &str = "wheel started";
 const WHEEL_STOPPED: &str = "wheel stopped";
 const CLICKS_PER_TURN: u32 = 100;
@@ -135,7 +138,47 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         share <= budget.fraction(),
         &format!("{} in {}", budget.count, budget.out_of),
     );
-    Ok(report_drift(root, &log, &folder.join(LOG_FILE))? && within_slow_frames)
+    let within_drift = report_drift(root, &log, &folder.join(LOG_FILE))?;
+    let within_paper = report_paper(root, &log, &folder.join(LOG_FILE))?;
+    let within_app_part = report_longest_app_part(root, &frames)?;
+    Ok(within_slow_frames && within_drift && within_paper && within_app_part)
+}
+
+fn report_paper(root: &Path, log: &Log, log_path: &Path) -> Result<bool, String> {
+    let papers: Vec<f64> = log
+        .values_of_every(FRAME_PAPER, &["pixels"])?
+        .into_iter()
+        .flatten()
+        .collect();
+    if papers.is_empty() {
+        return Err(format!(
+            "{} has no line \"{FRAME_PAPER}\"",
+            log_path.display()
+        ));
+    }
+    let budget = budgets::frames(root, PAPER_BUDGET_ROW)?;
+    let with_paper = papers.iter().filter(|pixels| **pixels > 0.0).count();
+    let most = Sorted::new(papers.clone()).largest();
+    Ok(measuring::report_against_budget(
+        PAPER_BUDGET_ROW,
+        &format!(
+            "{with_paper} of {} frames, {most:.0} pixels at most",
+            papers.len()
+        ),
+        u64::try_from(with_paper).unwrap_or(u64::MAX) <= budget,
+        &format!("{budget} frames"),
+    ))
+}
+
+fn report_longest_app_part(root: &Path, frames: &[PresentedFrame]) -> Result<bool, String> {
+    let budget = budgets::milliseconds(root, APP_PART_BUDGET_ROW)?;
+    let longest = Sorted::new(frames.iter().map(|frame| frame.app).collect()).largest();
+    Ok(measuring::report_against_budget(
+        APP_PART_BUDGET_ROW,
+        &format!("{longest:.1} ms at the longest"),
+        longest <= budget,
+        &format!("{budget} ms"),
+    ))
 }
 
 fn report_drift(root: &Path, log: &Log, log_path: &Path) -> Result<bool, String> {

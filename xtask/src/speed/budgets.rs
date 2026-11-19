@@ -45,6 +45,17 @@ pub fn pixels(root: &Path, row: &str) -> Result<u64, String> {
     .ok_or_else(|| unreadable(row, &cell, "<number> pixels"))
 }
 
+/// The budget in the row whose first cell starts with `row`, written `<number> frames`.
+pub fn frames(root: &Path, row: &str) -> Result<u64, String> {
+    let cell = budget_cell(root, row)?;
+    let words: Vec<&str> = cell.split_whitespace().collect();
+    match words.as_slice() {
+        [number, "frames" | "frame" | "frames:" | "frames,", ..] => number.parse().ok(),
+        _ => None,
+    }
+    .ok_or_else(|| unreadable(row, &cell, "<number> frames"))
+}
+
 /// The budget in the row whose first cell starts with `row`, written `at most <count> frame in <out of> over
 /// <number> ms`.
 pub fn slow_frame_share(root: &Path, row: &str) -> Result<ShareBudget, String> {

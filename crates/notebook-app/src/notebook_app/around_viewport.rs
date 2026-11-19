@@ -27,8 +27,6 @@ impl LaidOutStretch {
 }
 
 impl NotebookApp {
-    /// Takes in what storage sent, lets go of far blocks, reads ahead of the scroll and lays out at most a frame's
-    /// amount of blocks, nearest the viewport first, without waiting for storage.
     pub(super) fn load_around_viewport(&mut self, time: HostTime) {
         if let Some(view) = self.view.as_ref() {
             self.scroll_speed.follow(time, view.scrolled_distance());

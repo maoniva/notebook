@@ -290,6 +290,7 @@ impl ScriptRun {
             Step::ExpectOutcome(expected) => self.check_outcome(*expected),
             Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
             Step::ExpectBlockTops(_) | Step::ExpectBlocksDrawn => self.check_drawn_blocks(step),
+            Step::ExpectPaperInPlaceOfBlocks(pixels) => self.check_paper_drawn(*pixels),
             Step::ExpectTextSize(expected) => self.check_text_size(*expected),
             Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
             Step::ExpectFrameLike(name) => self.check_frame_like(name),
@@ -297,9 +298,6 @@ impl ScriptRun {
             Step::ExpectScrollerAt { offset, extent } => self.check_scroller_at(*offset, *extent),
             Step::ExpectBounce(expected) => self.check_bounce(*expected),
             Step::ExpectNoDrift => self.drawn_frames.check_no_drift(),
-            Step::ExpectPaperInPlaceOfBlocks(expected) => {
-                self.check_paper_in_place_of_blocks(*expected)
-            }
             Step::RepeatUntilNoFrame(_) => unreachable!("a repeat takes the steps it holds"),
             Step::ExpectCaret(position) => self.check_caret(*position),
             Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
@@ -343,9 +341,7 @@ impl ScriptRun {
             | Step::InputMethod(_)
             | Step::Toolbar(_)
             | Step::Lifecycle(_)
-            | Step::RefuseSaves(_)
-            | Step::StorageTakesTime(_)
-            | Step::StorageReplies(_)
+            | Step::Storage(_)
             | Step::PlaceWindow(_) => unreachable!("input is taken, not checked"),
         }
     }

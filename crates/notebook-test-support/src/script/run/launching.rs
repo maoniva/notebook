@@ -9,7 +9,6 @@ use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize};
 
 const RANDOM_SEED: u64 = 32;
 
-/// What the scene sets of the app it launches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct AppSettings {
     pub default_text_size: DefaultTextSize,
@@ -25,7 +24,7 @@ pub(super) fn launched_app(
     let storage = start_storage_thread()
         .map_err(|error| format!("the storage thread cannot start: {error}"))?;
     let app = NotebookApp::new(
-        recorded.link(storage)?,
+        recorded.link(storage),
         library_path.to_path_buf(),
         launched_at,
         RANDOM_SEED,

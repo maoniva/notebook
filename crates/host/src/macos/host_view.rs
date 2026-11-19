@@ -187,6 +187,23 @@ impl HostContentView {
         }
     }
 
+    fn start_host(
+        &self,
+        app: Box<dyn App>,
+        starting: StartingState,
+        now: HostTime,
+    ) -> ScrollerHost<Box<dyn App>> {
+        let host = ScrollerHost::new(app, starting, now);
+        let content_view = Weak::new(self);
+        let wake = MainThreadWake::new(self.mtm(), move || {
+            if let Some(content_view) = content_view.load() {
+                content_view.with_host(ScrollerHost::pass_thread_wakes);
+            }
+        });
+        host.signal_thread_wakes_with(move || wake.wake());
+        host
+    }
+
     fn lay_out_running(&self, running: &mut Running) -> bool {
         let Some(view) = self.view_size() else {
             return false;
@@ -199,25 +216,15 @@ impl HostContentView {
                 host.set_preferences(preferences, now);
                 host
             }
-            (None, Some(app)) => {
-                let host = running.host.insert(ScrollerHost::new(
-                    app,
-                    StartingState {
-                        view,
-                        abilities: MACOS_ABILITIES,
-                        preferences,
-                    },
-                    now,
-                ));
-                let content_view = Weak::new(self);
-                let wake = MainThreadWake::new(self.mtm(), move || {
-                    if let Some(content_view) = content_view.load() {
-                        content_view.with_host(ScrollerHost::pass_thread_wakes);
-                    }
-                });
-                host.signal_thread_wakes_with(move || wake.wake());
-                host
-            }
+            (None, Some(app)) => running.host.insert(self.start_host(
+                app,
+                StartingState {
+                    view,
+                    abilities: MACOS_ABILITIES,
+                    preferences,
+                },
+                now,
+            )),
             (None, None) => return false,
         };
         let clip_bounds = running.scroll_view.contentView().bounds();

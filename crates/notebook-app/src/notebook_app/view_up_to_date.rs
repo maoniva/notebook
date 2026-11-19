@@ -10,21 +10,15 @@ use host_contract::HostRequest;
 use notebook_model::Selection;
 
 impl NotebookApp {
-    /// Takes in the replies that have come, waiting only for the read at launch, and lays out every loaded block.
     pub(super) fn bring_view_up_to_date(&mut self) {
         self.follow_storage(LayingOut::EveryLoadedBlock);
     }
 
-    /// Waits for the reply to every request sent, then brings the view up to date, for a key or an edit that needs
-    /// the blocks it asked for before it can act.
     pub(super) fn wait_for_storage(&mut self) {
         self.library.wait_for_replies();
         self.bring_view_up_to_date();
     }
 
-    /// Takes in the replies that have come, waiting only for the read at launch, and places the blocks already laid
-    /// out, laying out only blocks whose list number changed, and every loaded block while the view is not open.
-    /// Says whether a reply brought blocks.
     pub(super) fn follow_storage(&mut self, laying_out: LayingOut) -> bool {
         if !self.library.launch_read_is_in() {
             self.library.wait_for_replies();
@@ -71,8 +65,6 @@ impl NotebookApp {
 }
 
 impl NotebookApp {
-    /// Lays out again each laid out block whose list number changed, and, for `EveryLoadedBlock`, every loaded
-    /// block that is not laid out.
     pub(super) fn lay_out_loaded_blocks(
         &mut self,
         environment: TextLayoutEnvironment,
@@ -85,10 +77,20 @@ impl NotebookApp {
             match self.layouts.entry(block.id()) {
                 Entry::Occupied(laid_out) if laid_out.get().list_number() == list_number => {}
                 Entry::Occupied(mut laid_out) => {
-                    laid_out.insert(lay_out_block(&mut self.fonts, block, list_number, environment));
+                    laid_out.insert(lay_out_block(
+                        &mut self.fonts,
+                        block,
+                        list_number,
+                        environment,
+                    ));
                 }
                 Entry::Vacant(vacant) if laying_out == LayingOut::EveryLoadedBlock => {
-                    vacant.insert(lay_out_block(&mut self.fonts, block, list_number, environment));
+                    vacant.insert(lay_out_block(
+                        &mut self.fonts,
+                        block,
+                        list_number,
+                        environment,
+                    ));
                 }
                 Entry::Vacant(_) => {}
             }
