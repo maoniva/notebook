@@ -15,8 +15,8 @@ use std::process::ExitCode;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use geometry::Size;
-use host_contract::App;
 use host::window::{WindowOptions, data_folder, run};
+use host_contract::App;
 use notebook_app::{APP_IDENTIFIER, NotebookApp, named_library_file, prepare_library_file};
 use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;

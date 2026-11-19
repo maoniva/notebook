@@ -46,7 +46,14 @@ fn take(root: &Path, folder: &Path) -> Result<(), String> {
     thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
     xdotool(
         &screen,
-        &["search", "--sync", "--name", "^Notebook Rust$", "windowfocus", "--sync"],
+        &[
+            "search",
+            "--sync",
+            "--name",
+            "^Notebook Rust$",
+            "windowfocus",
+            "--sync",
+        ],
     )?;
     thread::sleep(WAIT_AFTER_FOCUS);
     type_keys(&screen, &program)?;
@@ -64,7 +71,12 @@ fn type_keys(screen: &VirtualScreen, program: &RunningProgram) -> Result<(), Str
     ))?;
     xdotool(
         screen,
-        &["type", "--delay", &MILLISECONDS_BETWEEN_KEYS.to_string(), &text],
+        &[
+            "type",
+            "--delay",
+            &MILLISECONDS_BETWEEN_KEYS.to_string(),
+            &text,
+        ],
     )?;
     thread::sleep(WAIT_AFTER_TYPING);
     program.write_to_log(&format!(
@@ -200,7 +212,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let keys = typed_keys(&log)?;
     if keys.is_empty() {
-        return Err(format!("{} has no key pressed while typing", LOG_FILE));
+        return Err(format!("{LOG_FILE} has no key pressed while typing"));
     }
     let work_budget = budgets::share_within(root, WORK_BUDGET_ROW)?;
     let frame_budget = budgets::share_within(root, FRAME_BUDGET_ROW)?;
@@ -215,49 +227,53 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         "\nKeys: {}, of which {in_one_frame} were presented in one frame each\n",
         keys.len()
     );
-    let within_work = report_share(
-        WORK_BUDGET_ROW,
+    let work_at_rank = at_rank(
         &work_budget,
         &keys.iter().map(TypedKey::work).collect::<Vec<_>>(),
-        "",
-        true,
+    );
+    let within_work = measuring::report_against_budget(
+        WORK_BUDGET_ROW,
+        &format!(
+            "{} in {} within {work_at_rank:.2} ms",
+            work_budget.count, work_budget.out_of
+        ),
+        work_at_rank <= work_budget.milliseconds,
+        &share_budget(&work_budget),
     );
     let all_in_one_frame = in_one_frame == keys.len();
-    let within_frame = report_share(
-        FRAME_BUDGET_ROW,
+    let frame_at_rank = at_rank(
         &frame_budget,
         &keys.iter().map(TypedKey::to_its_frame).collect::<Vec<_>>(),
-        &if all_in_one_frame {
-            ", each in one frame".to_owned()
-        } else {
-            format!(", {} of them not in one frame", keys.len() - in_one_frame)
-        },
-        all_in_one_frame,
+    );
+    let frames_of_each = if all_in_one_frame {
+        "each in one frame".to_owned()
+    } else {
+        format!("{} of them not in one frame", keys.len() - in_one_frame)
+    };
+    let within_frame = measuring::report_against_budget(
+        FRAME_BUDGET_ROW,
+        &format!(
+            "{} in {} within {frame_at_rank:.2} ms, {frames_of_each}",
+            frame_budget.count, frame_budget.out_of
+        ),
+        all_in_one_frame && frame_at_rank <= frame_budget.milliseconds,
+        &share_budget(&frame_budget),
     );
     report_select_all(&log)?;
     Ok(within_work && within_frame)
 }
 
-fn report_share(
-    row: &str,
-    budget: &ShareBudget,
-    times: &[Option<f64>],
-    more: &str,
-    otherwise_within: bool,
-) -> bool {
-    let missing = times.iter().filter(|time| time.is_none()).count();
-    let mut sorted: Vec<f64> = times.iter().flatten().copied().collect();
-    sorted.extend(std::iter::repeat_n(f64::INFINITY, missing));
-    let sorted = Sorted::new(sorted);
-    let at_rank = sorted.at_rank(budget.fraction());
-    measuring::report_against_budget(
-        row,
-        &format!(
-            "{} in {} within {at_rank:.2} ms{more}",
-            budget.count, budget.out_of
-        ),
-        otherwise_within && at_rank <= budget.milliseconds,
-        &format!("{} in {} within {} ms", budget.count, budget.out_of, budget.milliseconds),
+fn at_rank(budget: &ShareBudget, times: &[Option<f64>]) -> f64 {
+    let never_presented = times.iter().filter(|time| time.is_none()).count();
+    let mut known: Vec<f64> = times.iter().flatten().copied().collect();
+    known.extend(std::iter::repeat_n(f64::INFINITY, never_presented));
+    Sorted::new(known).at_rank(budget.fraction())
+}
+
+fn share_budget(budget: &ShareBudget) -> String {
+    format!(
+        "{} in {} within {} ms",
+        budget.count, budget.out_of, budget.milliseconds
     )
 }
 

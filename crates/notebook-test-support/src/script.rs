@@ -140,9 +140,10 @@ pub fn assert_script_file_passes(path: &Path) {
     }
 }
 
-/// Saves a viewport anchor into the library file at `path`, which holds the library of `recipe`: block `block` of
-/// note `note`, both counted from 1, at the viewport top, as a script's `launch again with the viewport anchor saved
-/// at` does. The next launch on the file opens there, with the caret at the start of that block.
+/// Saves a viewport anchor at the top of block `block` of note `note` into the library of `recipe` at `path`.
+///
+/// The note and the block are counted from 1, as a script's `launch again with the viewport anchor saved at` counts
+/// them. The next launch on the file opens there, with the caret at the start of that block.
 ///
 /// # Errors
 ///

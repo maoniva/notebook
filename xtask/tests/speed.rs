@@ -250,9 +250,11 @@ fn scrolling_with_no_drift_in_its_log_is_not_reported() {
         .file("logs/scrolling/scrolling.log", &scrolling_log(13.0, 1))
         .speed(&["scrolling", "--logs", "logs"]);
 
-    assert!(outcome.output.ends_with(
-        "/logs/scrolling/scrolling.log has no line \"frame drift\"\n"
-    ));
+    assert!(
+        outcome
+            .output
+            .ends_with("/logs/scrolling/scrolling.log has no line \"frame drift\"\n")
+    );
     assert!(!outcome.succeeded);
 }
 
@@ -347,18 +349,26 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
     assert!(!outcome.succeeded);
 }
 
-fn key_and_frame(log: &mut String, arrived_at: f64, handled_ms: f64, app_ms: f64, frames: u32) {
+struct TypedKey {
+    arrived_at: f64,
+    handled_ms: f64,
+    app_ms: f64,
+    frames: u32,
+}
+
+fn key_and_frame(log: &mut String, key: &TypedKey) {
     writeln!(
         log,
-        "key pressed: since_start_ms=0.000 unix_ms={arrived_at:.3} handled_ms={handled_ms:.3}"
+        "key pressed: since_start_ms=0.000 unix_ms={:.3} handled_ms={:.3}",
+        key.arrived_at, key.handled_ms
     )
     .unwrap();
-    for frame_number in 0..frames {
+    for frame_number in 0..key.frames {
         log.push_str("frame drift: pixels=0\n");
         log.push_str(&frame(
             1,
-            arrived_at + 10.0 + f64::from(frame_number),
-            app_ms,
+            key.arrived_at + 10.0 + f64::from(frame_number),
+            key.app_ms,
             6.0,
         ));
     }
@@ -374,7 +384,15 @@ fn typing_log(slow_key_frames: u32) -> String {
             18 => (1.0, 2.0, 1),
             _ => (0.5, 1.0, 1),
         };
-        key_and_frame(&mut log, arrived_at, handled_ms, app_ms, frames);
+        key_and_frame(
+            &mut log,
+            &TypedKey {
+                arrived_at,
+                handled_ms,
+                app_ms,
+                frames,
+            },
+        );
     }
     log.push_str("typing stopped: unix_ms=3100.000\n");
     log.push_str("select all started: unix_ms=5000.000\n");

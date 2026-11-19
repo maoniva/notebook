@@ -52,7 +52,10 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         "Saving: 3 unsaved blocks of the 8,200-block note at a time, with the viewport anchor, waiting for storage \
          to answer, in milliseconds\n"
     );
-    println!("| Saves | First | Median | {} in {} within | Slowest |", budget.count, budget.out_of);
+    println!(
+        "| Saves | First | Median | {} in {} within | Slowest |",
+        budget.count, budget.out_of
+    );
     println!("|---|---|---|---|---|");
     println!(
         "| {} | {first:.2} | {:.2} | {at_rank:.2} | {:.2} |\n",
@@ -62,7 +65,10 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     );
     Ok(measuring::report_against_budget(
         BUDGET_ROW,
-        &format!("{} in {} within {at_rank:.2} ms", budget.count, budget.out_of),
+        &format!(
+            "{} in {} within {at_rank:.2} ms",
+            budget.count, budget.out_of
+        ),
         saves.count() > 0 && at_rank <= budget.milliseconds,
         &format!("{} ms", budget.milliseconds),
     ))

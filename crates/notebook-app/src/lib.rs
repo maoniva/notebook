@@ -23,7 +23,7 @@ mod settings;
 mod text_units;
 mod wakes;
 
-pub use drawn_places::{Drift, DrawnPlaces};
+pub use drawn_places::{DrawnPlaces, Drift};
 pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, named_library_file, prepare_library_file,
 };
