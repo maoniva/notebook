@@ -111,6 +111,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `input method replaces <start> to <end> with "<text>"` | An input method replaces that range of the input text, in bytes, wherever the selection is, as macOS's and iOS's may |
 | `platform selects <anchor> to <head>` | The platform moves the selection to that selection anchor and head, in bytes of the input text, through the text input document, as its selection gestures do |
 | `covered insets <top> <right> <bottom> <left>` | The platform covers the app area that far in from each edge, as a phone's status bar and home indicator do |
+| `finger down at <x> <y>`, `finger moves to <x> <y>`, `finger up at <x> <y>` | A finger touches the app area at the point, moves there or lifts there: a pointer of its own, with `PointerKind::Finger`, as a host whose platform runs its own gestures passes a touch it leaves to the app. `finger cancelled at <x> <y>` is the platform taking the finger away (`Cancel`). |
+| `second finger down at <x> <y>`, `second finger up at <x> <y>` | A second finger, with a pointer of its own, touches or lifts while the first is down |
+| `tap at <x> <y>` | The finger touches the point and lifts there at once; `expect handled` and `expect ignored` look at the touch |
 | `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
@@ -172,6 +175,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect toolbar at <x> <y> <width> by <height>` | The last frame drew the toolbar with its top left corner at that point of the app area and that size; `expect no toolbar` when it drew none |
 | `expect toolbar controls <action>, <action> ...` | The controls of the toolbar the last frame drew, row by row and from left to right, each by the name of its action, with `on` after it when it was shown on and `disabled` when it could not be pressed, as in `bold on, italic, undo disabled` |
 | `expect control for <action> at <x> <y>, <w> by <h>` | The last frame drew the control that names the action, such as `new note`, with its top left corner at that point of the app area and that size; `expect no control for <action>` when it drew none |
+| `expect hit kind at <x> <y> <kind>` | What the app says lies under the point when a host asks before letting one of the platform's gestures begin: `text`, `control` or `background` |
+| `expect text input requests <request>, ...` | The text input requests the app made since the last such expectation, in order, each `start`, `stop`, `end composing`, or `changed` and what changed, `text`, `selection` and `geometry` joined by `and`, as in `changed text and selection`; `expect text input requests none` when it made none |
 | `expect notebook height <n>` | The notebook height now, in whole pixels |
 | `expect window opens <w> by <h>`, `... at <x> <y>`, `... maximised` | What the app answered when the host last asked where to open the window, at launch or `launch again`, written as in `window placed`; `expect window opens where the host chooses` when it answered none |
 | `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
@@ -204,6 +209,7 @@ Every step means what it means on the test host, with these differences:
 - `window placed` asks the platform to move the window and to give its inside that size, or to maximise it, and
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
   leaves the window where it is, since it is the same window.
+- The finger steps and `tap at` fail the step: the Linux host passes no touches.
 - `platform selects`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1.

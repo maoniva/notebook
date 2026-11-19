@@ -92,7 +92,9 @@ HostState
 - **The keyboard while it moves.** While the platform animates the keyboard in or out, the host reports
   `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
   frame. The app therefore follows the keyboard by ordinary state, frame by frame, as the prototype's caret did
-  (it stayed exactly 76 points above the keyboard). There is no animation curve in the contract.
+  (it stayed exactly 76 points above the keyboard). Here the caret stays as far above the keyboard as the toolbar
+  reaches below a caret, 108 pixels on a phone, and the notebook view keeps that much room below the last note.
+  There is no animation curve in the contract.
 - **One app area per host.** A second window is a row in `docs/not-yet.md`.
 
 ### `Preferences`: settings the person chose on the platform
@@ -667,6 +669,11 @@ A host whose platform runs its own gestures over the text (`handles_selection_ge
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
 
+The app answers `Control` over the toolbar and over a list marker, which a finger holds for 400 ms to drag its list
+item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
+the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
+first holds a list item puts the item back, as a `Cancel` of the first does.
+
 ## Host abilities
 
 Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbilities`, which the host reports in
@@ -745,7 +752,9 @@ The skeleton also left two scrolling points open:
 - **An animated `Reveal`.** `setContentOffset:animated:` with `YES` moves the scroll view through layout passes
   that the host cannot tell from the person's moves, so each would reach the app as a `ScrollerMoved`, breaking
   the rule that a `SetScroller` is not reported back, and none would say `Animating`. Until an animated reveal is
-  built and proven in the simulator, the iOS host applies `Reveal` as a `Jump`. The app sends no `Reveal` yet.
+  built and proven in the simulator, the iOS host applies `Reveal` as a `Jump`. The app sends a `Reveal` when a key,
+  typing or composing moves the caret out of view, and in each frame in which an on-screen keyboard rising over the
+  caret moves it, so a keyboard's animation brings a `Reveal` with every frame it moves the caret in.
 
 Nothing above affects the desktop host or the test host, so ticket #12 builds them as written.
 

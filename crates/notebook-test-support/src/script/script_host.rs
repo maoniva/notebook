@@ -80,6 +80,22 @@ pub trait ScriptHost {
         modifiers: Modifiers,
     ) -> EventOutcome;
 
+    /// Sends a finger, the pointer `pointer`, touching down at `position`, moving there, lifting there or taken
+    /// away by the platform, as `phase` says.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform whose host passes no touches.
+    fn send_finger(
+        &mut self,
+        pointer: PointerId,
+        phase: PointerPhase,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let _ = (pointer, phase, position);
+        Err("this host passes no touches".to_owned())
+    }
+
     /// Sends a key going down or up, as the platform reports it.
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome;
 
@@ -244,6 +260,24 @@ impl ScriptHost for TestHost<NotebookApp> {
             button,
             modifiers,
         })
+    }
+
+    fn send_finger(
+        &mut self,
+        pointer: PointerId,
+        phase: PointerPhase,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
+            .then_some(PointerButton::Primary);
+        Ok(self.send_pointer(PointerEvent {
+            pointer,
+            kind: PointerKind::Finger,
+            phase,
+            position,
+            button,
+            modifiers: Modifiers::NONE,
+        }))
     }
 
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome {

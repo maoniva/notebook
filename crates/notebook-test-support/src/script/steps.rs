@@ -21,6 +21,7 @@ use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, act
 use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
+use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 use notebook_model::Time;
@@ -109,6 +110,7 @@ pub enum Step {
     ExpectNotebookName(String),
     ListDrag(ListDragExpectation),
     Toolbar(ToolbarStep),
+    Touch(TouchStep),
     Clipboard(ClipboardStep),
     ExpectNoteBlockCount(usize, usize),
     ExpectControl(&'static ActionRow, Option<Rect>),
@@ -339,6 +341,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         WINDOW_STEPS,
         TOOLBAR_STEPS,
         HAPTIC_STEPS,
+        TOUCH_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);

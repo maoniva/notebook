@@ -59,12 +59,13 @@ impl NotebookApp {
         Row::new(vec![button], theme)
     }
 
-    pub(super) const fn room_below_last_note(&self) -> u32 {
-        if self.new_note_control.shown.is_some() {
+    pub(super) fn room_below_last_note(&self) -> u32 {
+        let control_room = if self.new_note_control.shown.is_some() {
             NEW_NOTE_CONTROL_ROOM
         } else {
             0
-        }
+        };
+        control_room.max(self.keyboard_room)
     }
 
     pub(super) fn new_note_control_takes_pointer(
