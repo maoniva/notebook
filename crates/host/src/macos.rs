@@ -10,6 +10,8 @@ mod host_views;
 mod native_reference;
 mod scroll_comparison;
 mod scroll_input;
+#[cfg(target_os = "macos")]
+mod scroll_playing;
 mod scroll_trace;
 #[cfg(target_os = "macos")]
 mod scroll_tracing;

@@ -20,7 +20,7 @@ use super::MACOS_ABILITIES;
 use super::ScrollEventPhase;
 use super::application::make_window;
 use super::host_views::{HostViews, draw_frame, lay_out_pass, preferences_of, view_size_of};
-use super::scroll_tracing::send_scroll_event;
+use super::scroll_playing::send_scroll_event;
 use crate::apple::{ScrollerHost, StartingState};
 use crate::frame_log::FrameLog;
 use crate::platform_input::{InputMethodEvent, WheelDelta};
