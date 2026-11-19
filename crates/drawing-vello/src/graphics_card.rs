@@ -44,9 +44,9 @@ fn unavailable(reason: impl std::fmt::Display) -> GraphicsCardUnavailable {
 /// Why a frame did not reach the surface, which leaves the last frame presented there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotPresented {
-    /// The surface gave no texture to draw onto, as when it was lost or changed size; it is set up again for the
-    /// next frame.
-    NoSurfaceTexture,
+    /// The surface gave no texture to draw onto, for the reason the graphics library named, such as `Occluded` when
+    /// the window cannot be seen or `Outdated` when it changed size; it is set up again for the next frame.
+    NoSurfaceTexture(&'static str),
     /// The renderer refused the frame.
     Refused(String),
 }
@@ -56,7 +56,7 @@ impl NotPresented {
     #[must_use]
     pub fn reason(&self) -> String {
         match self {
-            Self::NoSurfaceTexture => "reason=no_surface_texture".to_owned(),
+            Self::NoSurfaceTexture(status) => format!("reason=no_surface_texture status={status}"),
             Self::Refused(why) => format!("reason=refused {why}"),
         }
     }

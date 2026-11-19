@@ -149,9 +149,9 @@ impl GraphicsCardSurface {
                     | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => {
                         Ok(NextTexture::Platform(texture))
                     }
-                    _ => {
+                    other => {
                         self.needs_configuring = true;
-                        Err(NotPresented::NoSurfaceTexture)
+                        Err(NotPresented::NoSurfaceTexture(status_name(&other)))
                     }
                 }
             }
@@ -161,7 +161,7 @@ impl GraphicsCardSurface {
                 }
                 kept.clone()
                     .map(NextTexture::OffScreen)
-                    .ok_or(NotPresented::NoSurfaceTexture)
+                    .ok_or(NotPresented::NoSurfaceTexture("OffScreen"))
             }
         }
     }
@@ -200,6 +200,18 @@ impl GraphicsCardSurface {
             size,
             bytes_per_row,
         });
+    }
+}
+
+const fn status_name(status: &wgpu::CurrentSurfaceTexture) -> &'static str {
+    match status {
+        wgpu::CurrentSurfaceTexture::Success(_) => "Success",
+        wgpu::CurrentSurfaceTexture::Suboptimal(_) => "Suboptimal",
+        wgpu::CurrentSurfaceTexture::Timeout => "Timeout",
+        wgpu::CurrentSurfaceTexture::Occluded => "Occluded",
+        wgpu::CurrentSurfaceTexture::Outdated => "Outdated",
+        wgpu::CurrentSurfaceTexture::Lost => "Lost",
+        wgpu::CurrentSurfaceTexture::Validation => "Validation",
     }
 }
 
