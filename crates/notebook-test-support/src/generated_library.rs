@@ -9,7 +9,6 @@ use notebook_store_sqlite::start_storage_thread;
 
 use crate::recipe::Recipe;
 
-/// The start of the name of every app's data folder, which a generated library is never written into.
 const APP_DATA_FOLDER_PREFIX: &str = "com.avinoam.";
 
 /// Why a generated library could not be made.
@@ -68,9 +67,9 @@ pub fn make_generated_library(recipe: &Recipe, path: &Path) -> Result<(), Genera
         std::fs::create_dir_all(folder)?;
     }
     let partial_path = with_suffix(&path, ".partial");
-    remove_library_file(&partial_path)?;
+    remove_library_file_and_sqlite_files(&partial_path)?;
     write_library_file(recipe, &partial_path)?;
-    remove_library_file(&path)?;
+    remove_library_file_and_sqlite_files(&path)?;
     std::fs::rename(&partial_path, &path)?;
     Ok(())
 }
@@ -101,8 +100,7 @@ fn write_library_file(recipe: &Recipe, path: &Path) -> Result<(), GeneratedLibra
     Ok(())
 }
 
-/// Removes a library file and the files SQLite keeps beside it, when they exist.
-fn remove_library_file(path: &Path) -> io::Result<()> {
+fn remove_library_file_and_sqlite_files(path: &Path) -> io::Result<()> {
     for file in [
         path.to_path_buf(),
         with_suffix(path, "-wal"),

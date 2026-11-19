@@ -66,9 +66,9 @@ fn made_up_blocks(
     let mut previous_kind = None;
     (0..block_count)
         .map(|block_index| {
-            let kind = made_up_kind(numbers, previous_kind);
+            let kind = kind_after(numbers, previous_kind);
             previous_kind = Some(kind);
-            let indent = next_indent(numbers, kind, previous_indent);
+            let indent = indent_after(numbers, kind, previous_indent);
             previous_indent = Some(indent);
             let word_count = made_up_word_count(numbers);
             let made_up = made_up_text(numbers, word_count);
@@ -76,7 +76,7 @@ fn made_up_blocks(
                 Time::from_unix_millis(note_created.unix_millis() + i64::from(block_index));
             let block = Block::new(BlockParts {
                 id: BlockId::new(Id::new(created, numbers.bytes())),
-                order_key: order_key(block_index, block_count),
+                order_key: evenly_spread_order_key(block_index, block_count),
                 kind,
                 indent: Indent::new(indent).expect("an indent from 0 to 8"),
                 text: made_up.text,
@@ -88,11 +88,7 @@ fn made_up_blocks(
         .collect()
 }
 
-/// The kind of a block after a block of `previous_kind`, or of the first block of a note.
-///
-/// A note often starts with a heading, and a list item is often followed by another of its kind, so lists run long
-/// enough to nest deeply.
-fn made_up_kind(numbers: &mut SeededNumbers, previous_kind: Option<Kind>) -> Kind {
+fn kind_after(numbers: &mut SeededNumbers, previous_kind: Option<Kind>) -> Kind {
     match previous_kind {
         None if numbers.chance(1, 2) => {
             return if numbers.chance(1, 2) {
@@ -123,11 +119,7 @@ fn made_up_kind(numbers: &mut SeededNumbers, previous_kind: Option<Kind>) -> Kin
     }
 }
 
-/// The indent of a block of `kind` after a block at `previous_indent`, or as the first block of its note.
-///
-/// A list item goes at most one deeper than the block before it and starts a note at 0. A body block sometimes
-/// keeps the indent before it, and a heading goes back to the margin.
-fn next_indent(numbers: &mut SeededNumbers, kind: Kind, previous_indent: Option<u8>) -> u8 {
+fn indent_after(numbers: &mut SeededNumbers, kind: Kind, previous_indent: Option<u8>) -> u8 {
     let Some(previous_indent) = previous_indent else {
         return 0;
     };
@@ -152,9 +144,7 @@ fn made_up_word_count(numbers: &mut SeededNumbers) -> u32 {
     }
 }
 
-/// The order key of the block at `block_index` among `block_count` blocks: keys of one length, spread evenly, so
-/// an edit can put a block between any two.
-fn order_key(block_index: u32, block_count: u32) -> OrderKey {
+fn evenly_spread_order_key(block_index: u32, block_count: u32) -> OrderKey {
     let mut digit_count = 1;
     while 255_u64.pow(digit_count) < u64::from(block_count) {
         digit_count += 1;
