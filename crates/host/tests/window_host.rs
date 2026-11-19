@@ -1,12 +1,13 @@
 use std::time::Duration;
 
 use geometry::{Insets, Point, Scale, Size, Vector};
-use host::desktop::{SurfaceSize, WheelDelta, WindowHost};
+use host::desktop::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use host_contract::{
-    AppArea, Appearance, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
-    KeyConventions, Lifecycle, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent,
-    ScrollPhase, Scrolling, ServiceFailure, ServiceRequest, ServiceResult,
+    AppArea, Appearance, EventOutcome, HostAbilities, HostEventKind, HostRequest, HostState,
+    HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey, Modifiers, NamedKey,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape, Preferences,
+    RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceFailure, ServiceRequest,
+    ServiceResult,
 };
 
 use crate::recording_app::RecordingApp;
@@ -410,4 +411,67 @@ fn the_pointer_shape_the_app_asks_for_is_kept_for_the_window_once() {
 
     assert_eq!(host.take_pointer_shape(), Some(PointerShape::Text));
     assert_eq!(host.take_pointer_shape(), None);
+}
+
+#[test]
+fn a_key_reaches_the_app_with_the_modifier_keys_held_and_its_text() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+    host.set_modifiers(Modifiers::NONE.with(ModifierKey::Shift));
+
+    host.press_key(
+        KeyPress {
+            key: Key::Character("A".to_owned()),
+            text: Some("A".to_owned()),
+            repeat: false,
+        },
+        AT_START,
+    );
+
+    assert_eq!(
+        last_event(&host),
+        HostEventKind::Key(KeyEvent {
+            key: Key::Character("A".to_owned()),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE.with(ModifierKey::Shift),
+            text: Some("A".to_owned()),
+        })
+    );
+}
+
+#[test]
+fn a_release_follows_its_press_and_a_release_with_no_press_is_dropped() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+    let arrow = Key::Named(NamedKey::ArrowLeft);
+
+    let dropped = host.release_key(arrow.clone(), AT_START);
+    host.press_key(
+        KeyPress {
+            key: arrow.clone(),
+            text: None,
+            repeat: false,
+        },
+        AT_START,
+    );
+    host.release_key(arrow.clone(), AT_START);
+
+    let released = KeyEvent {
+        key: arrow,
+        state: KeyState::Released,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+        text: None,
+    };
+    assert_eq!(
+        (dropped, host.app().event_kinds().last().cloned()),
+        (EventOutcome::Ignored, Some(HostEventKind::Key(released)))
+    );
+    assert_eq!(
+        host.app()
+            .event_kinds()
+            .iter()
+            .filter(|kind| matches!(kind, HostEventKind::Key(_)))
+            .count(),
+        2
+    );
 }

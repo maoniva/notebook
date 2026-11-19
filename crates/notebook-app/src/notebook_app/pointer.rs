@@ -39,6 +39,7 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         self.selection = Some(Selection::caret(position));
+        self.caret_goal = None;
         self.caret_blink.restart(time);
         self.requests.push(HostRequest::Frame);
         EventOutcome::Handled

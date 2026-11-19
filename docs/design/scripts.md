@@ -37,7 +37,7 @@ host starts the app there, at host time zero:
 |---|---|
 | `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small` |
 | `note`, then block lines | Open a library written in the script instead (below) |
-| `host linux desktop`, `host macos desktop`, `host ios` | The host abilities and preferences the test host reports, as that platform's host reports them |
+| `host linux desktop`, `host macos desktop`, `host ios` | The host abilities and preferences the test host reports, as that platform's host reports them. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. |
 | `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 
@@ -88,6 +88,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
 | `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
+| `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
 | `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would. The app saves nothing itself yet (`docs/not-yet.md`). |
@@ -105,6 +106,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
+| `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
 | `expect caret drawn at <x> <y>` | The last frame drew the caret with its top left corner at that point of the app area |
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
@@ -118,6 +120,8 @@ Every step means what it means on the test host, with these differences:
 - `refresh` and `force frame` present the frame through the host's presenting path, and save the image presented.
 - `scroll` gives the host a wheel turned by lines or by device pixels at the middle of the app area, in the units the
   platform reports.
+- `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
+  them.
 - `move pointer to`, `press at`, `release at` and `click at` give the host the pointer's place in device pixels and
   the primary button going down or up there; `window gains focus` and `window loses focus` give it the focus.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.

@@ -3,8 +3,8 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
+    EventOutcome, HostRequest, HostState, KeyEvent, Modifiers, PointerButton, PointerEvent,
+    PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
@@ -55,6 +55,9 @@ pub trait ScriptHost {
 
     /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says.
     fn send_mouse(&mut self, phase: PointerPhase, position: Point) -> EventOutcome;
+
+    /// Sends a key going down or up, as the platform reports it.
+    fn send_key(&mut self, key: KeyEvent) -> EventOutcome;
 
     /// Gives the window the keyboard's focus, or takes it away.
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome;
@@ -141,6 +144,10 @@ impl ScriptHost for TestHost<NotebookApp> {
             button,
             modifiers: Modifiers::NONE,
         })
+    }
+
+    fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
+        Self::send_key(self, key).unwrap_or(EventOutcome::Ignored)
     }
 
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {

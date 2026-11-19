@@ -45,6 +45,7 @@ fn main() -> ExitCode {
 
 fn drive(script: &Path, output_folder: &Path) -> ExitCode {
     let mut not_run = None;
+    let mut ran_under_a_host = false;
     let mut open_host = |app: NotebookApp, state: HostState, host_words: &str| {
         let why = if state.abilities != HOST_ABILITIES {
             format!(
@@ -53,13 +54,14 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         } else if let Some(why) = NO_DRIVEN_WINDOW {
             why.to_owned()
         } else {
-            return open_driven_host(app, state, script, output_folder);
+            ran_under_a_host = true;
+            return open_driven_host(app, state, script, output_folder).map(Some);
         };
-        not_run = Some(why.clone());
-        Err(why)
+        not_run = Some(why);
+        Ok(None)
     };
     let result = run_script_file_on(script, &mut open_host);
-    if let Some(why) = not_run {
+    if let Some(why) = not_run.filter(|_| !ran_under_a_host) {
         println!("{}: not run: {why}", script.display());
         return ExitCode::from(NOT_RUN);
     }

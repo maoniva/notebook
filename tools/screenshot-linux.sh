@@ -1,8 +1,10 @@
 #!/bin/sh
-# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves three
-# screenshots: the first screen, the screen after ten clicks of the wheel, and the screen after a click on the text,
-# which puts the caret where it was clicked. It also counts the frames presented at launch, while nothing happens,
-# after the wheel and after the click. Run it through `livetree task screenshot`.
+# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves four
+# screenshots: the first screen, the screen after ten clicks of the wheel, the screen after a click on the text,
+# which puts the caret where it was clicked, and the screen after the arrow keys move the caret. With no window
+# manager the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It also counts the
+# frames presented at launch, while nothing happens, after the wheel, after the click and after the keys. Run it
+# through `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
 set -eu
@@ -13,6 +15,7 @@ large_library=/var/tmp/notebook-rust/generated-libraries/large.sqlite
 screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"
+arrow_keys="Right Right Right Right Right Down Down Down"
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
@@ -85,6 +88,15 @@ sleep 0.2
 frames_after_click=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel))
 screenshot after-click.png
 
+DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" windowfocus --sync
+sleep 0.2
+frames_on_focus=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click))
+DISPLAY="$display" xdotool key --delay 50 $arrow_keys
+sleep 0.2
+frames_after_keys=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click -
+    frames_on_focus))
+screenshot after-keys.png
+
 kill "$app_pid"
 wait "$app_pid" 2>/dev/null || true
 app_pid=""
@@ -93,8 +105,9 @@ echo "Frames presented at launch: $frames_at_launch"
 echo "Frames presented in 2 s with nothing happening: $frames_while_idle"
 echo "Frames presented after $wheel_clicks clicks of the wheel: $frames_after_wheel"
 echo "Frames presented in 0.2 s after a click at $click_place: $frames_after_click"
+echo "Frames presented in 0.2 s after the keys $arrow_keys: $frames_after_keys"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
-echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png $output_folder/after-click.png"
+echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png $output_folder/after-click.png $output_folder/after-keys.png"
 echo "Frame log: $output_folder/frames.log"
 if [ "$frames_while_idle" -ne 0 ]; then
     echo "The program presented frames while nothing happened" >&2
@@ -106,5 +119,9 @@ if [ "$frames_after_wheel" -eq 0 ] || cmp -s "$output_folder/first-screen.png" "
 fi
 if [ "$frames_after_click" -eq 0 ] || cmp -s "$output_folder/after-wheel.png" "$output_folder/after-click.png"; then
     echo "The click did not move the caret" >&2
+    exit 1
+fi
+if [ "$frames_after_keys" -eq 0 ] || cmp -s "$output_folder/after-click.png" "$output_folder/after-keys.png"; then
+    echo "The arrow keys did not move the caret" >&2
     exit 1
 fi
