@@ -22,6 +22,11 @@ pub enum Action {
     /// Deletes the selection, or the text from the caret to where the movement would take it: a character or a
     /// word, to the left or the right. At a block's start or end it joins the block to its neighbour in the note.
     Delete(CaretMovement),
+    /// Reverses the latest undo step and puts back the selection from before it, reading its blocks and bringing
+    /// them into view when they are not on screen.
+    Undo,
+    /// Makes the latest undo step undone again, with the selection after it.
+    Redo,
 }
 
 /// The start or the end of the notebook.
@@ -197,8 +202,10 @@ const fn command(chord: KeyChord) -> KeyChord {
 }
 
 const A: KeyChord = KeyChord::letter('a');
+const Y: KeyChord = KeyChord::letter('y');
+const Z: KeyChord = KeyChord::letter('z');
 
-use Action::{Delete, Extend, Move, MoveToNotebookEnd, SelectAll, SplitBlock};
+use Action::{Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SplitBlock, Undo};
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
@@ -302,6 +309,13 @@ pub const ACTIONS: &[ActionRow] = &[
         &[control(DELETE)],
         &[alt(DELETE)],
     ),
+    row(Undo, "undo", &[control(Z)], &[command(Z)]),
+    row(
+        Redo,
+        "redo",
+        &[shift(control(Z)), control(Y)],
+        &[shift(command(Z))],
+    ),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.
@@ -341,12 +355,14 @@ pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Act
 ///
 /// A line break splits the block. A move or a deletion by a character or a word, and a move by a line, name theirs,
 /// where a line backward is up and forward is down. A move to either end of the document names the move to that end
-/// of the notebook, and selecting all names Select All.
+/// of the notebook, selecting all names Select All, and undo and redo name Undo and Redo.
 #[must_use]
 pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
     match command {
         TextCommand::InsertLineBreak => Some(SplitBlock),
         TextCommand::SelectAll => Some(SelectAll),
+        TextCommand::Undo => Some(Undo),
+        TextCommand::Redo => Some(Redo),
         TextCommand::Delete { direction, unit } => match (unit, direction) {
             (TextUnit::Character, TextDirection::Backward) => Some(Delete(Left)),
             (TextUnit::Character, TextDirection::Forward) => Some(Delete(Right)),

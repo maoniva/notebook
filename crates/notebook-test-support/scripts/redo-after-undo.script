@@ -1,0 +1,38 @@
+# Redo makes an undone step again, with the selection after it, and Undo and Redo can go back and forth. Redo with
+# nothing undone does nothing.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for redo
+expect ignored
+
+type " and"
+press keys for split block
+type "jam"
+expect note 1 blocks body "Milk and", body "jam"
+expect caret at note 1 block 2 offset 3
+
+press keys for undo
+expect note 1 blocks body "Milk"
+expect caret at note 1 block 1 offset 4
+
+press keys for redo
+expect handled
+expect note 1 blocks body "Milk and", body "jam"
+expect caret at note 1 block 2 offset 3
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "01a1f308-c280-7124-8eb5-277febeae439"
+press keys for redo
+expect ignored
+
+press keys for undo
+press keys for redo
+expect note 1 blocks body "Milk and", body "jam"
+press keys for undo
+expect note 1 blocks body "Milk"
+refresh
+expect frame

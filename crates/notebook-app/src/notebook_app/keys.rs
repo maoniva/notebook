@@ -37,6 +37,8 @@ impl NotebookApp {
             }
             Action::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, time),
             Action::SelectAll => self.select_note(time),
+            Action::Undo => self.undo(time),
+            Action::Redo => self.redo(time),
         }
     }
 
@@ -51,7 +53,9 @@ impl NotebookApp {
             Action::Move(_)
             | Action::Extend(_)
             | Action::MoveToNotebookEnd(_)
-            | Action::SelectAll => {
+            | Action::SelectAll
+            | Action::Undo
+            | Action::Redo => {
                 return self.move_selection_by(action, time);
             }
         };

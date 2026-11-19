@@ -1,0 +1,42 @@
+use host_contract::{EventOutcome, HostTime};
+use notebook_library::OpenLibrary;
+
+use super::NotebookApp;
+
+impl NotebookApp {
+    pub(super) fn undo(&mut self, time: HostTime) -> EventOutcome {
+        if self.library.read_to_undo() {
+            self.take_in_read_note();
+        }
+        let patch = self.library.patch_to_undo();
+        self.apply_undo_patch(patch, OpenLibrary::undo, time)
+    }
+
+    pub(super) fn redo(&mut self, time: HostTime) -> EventOutcome {
+        if self.library.read_to_redo() {
+            self.take_in_read_note();
+        }
+        let patch = self.library.patch_to_redo();
+        self.apply_undo_patch(patch, OpenLibrary::redo, time)
+    }
+
+    fn take_in_read_note(&mut self) {
+        self.bring_view_up_to_date();
+        self.let_go_of_layouts_not_loaded();
+        self.bring_view_up_to_date();
+    }
+
+    fn apply_undo_patch(
+        &mut self,
+        patch: Option<notebook_editing::Patch>,
+        apply: fn(&mut OpenLibrary),
+        time: HostTime,
+    ) -> EventOutcome {
+        let Some(patch) = patch else {
+            return EventOutcome::Ignored;
+        };
+        self.apply_patch(&patch, apply);
+        self.show_selection_moved(time, true);
+        EventOutcome::Handled
+    }
+}

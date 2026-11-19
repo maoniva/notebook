@@ -270,10 +270,17 @@ impl TextInputDocument for NotebookApp {
         self.load_blocks_beside(start);
         self.load_blocks_beside(end);
         let before = self.selection;
-        self.selection = Some(Selection {
+        let replaced = Selection {
             anchor: start,
             head: end,
-        });
+        };
+        let backward = Selection {
+            anchor: end,
+            head: start,
+        };
+        if before != Some(backward) {
+            self.selection = Some(replaced);
+        }
         if start.block != end.block && !self.join_across(start, end) {
             self.selection = before;
             return;
