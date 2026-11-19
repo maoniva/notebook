@@ -6,7 +6,9 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
 };
-use notebook_drawing::{BlockLayout, draw_caret, draw_paper, draw_viewport};
+use notebook_drawing::{
+    BlockLayout, draw_caret, draw_composing_underlines, draw_paper, draw_viewport,
+};
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
@@ -32,7 +34,7 @@ mod view;
 
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
-use text_input::InputStretch;
+use text_input::{InputStretch, OpenComposition};
 
 /// Notebook, as an app any host can run.
 ///
@@ -83,6 +85,7 @@ pub struct NotebookApp {
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
+    composition: Option<OpenComposition>,
     wakes: Wakes,
     requests: Vec<HostRequest>,
 }
@@ -127,6 +130,7 @@ impl NotebookApp {
             pointer_shape: None,
             text_input_started: false,
             input_stretch: None,
+            composition: None,
             wakes: Wakes::default(),
             requests: Vec::new(),
         }
@@ -411,6 +415,9 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
+        if let (Some(composing), Some(view)) = (self.shown_composing_text(), self.view.as_ref()) {
+            draw_composing_underlines(view, &self.layouts, &composing, picture, &mut display_list);
+        }
         self.follow_drawn_blocks_with_input_text();
         self.drawn_scrolled_distance = self
             .view

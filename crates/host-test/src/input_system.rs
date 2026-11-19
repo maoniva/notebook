@@ -81,6 +81,16 @@ impl<A: App> TestHost<A> {
         });
     }
 
+    /// Replaces `range` with `text` from the input system, wherever the selection is, as macOS's and iOS's input
+    /// systems may.
+    ///
+    /// # Panics
+    ///
+    /// Panics unless text input is started.
+    pub fn replace_text(&mut self, range: InputRange, text: &str) {
+        self.change_document(|document| document.replace_range(range, text));
+    }
+
     /// Moves the selection from the input system, as a platform's selection gestures do.
     ///
     /// # Panics

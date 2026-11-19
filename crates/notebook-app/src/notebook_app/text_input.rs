@@ -12,7 +12,10 @@ use notebook_model::{BlockId, Selection, TextPosition};
 use super::NotebookApp;
 use crate::environment::picture;
 
+mod composing;
 mod unit_boundaries;
+
+pub use composing::OpenComposition;
 
 const NOTE_TEXT: InputContentType = InputContentType {
     multiline: true,
@@ -41,7 +44,7 @@ impl NotebookApp {
 
     pub(super) fn follow_drawn_blocks_with_input_text(&mut self) {
         let stretch = self.stretch_over_screen_and_selection();
-        if stretch != self.input_stretch && self.text_input_started {
+        if stretch != self.input_stretch && self.text_input_started && self.composition.is_none() {
             self.input_stretch = stretch;
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(
@@ -55,6 +58,9 @@ impl NotebookApp {
     }
 
     pub(super) fn follow_selection_with_input_text(&mut self) {
+        if self.composition.is_some() {
+            return;
+        }
         self.input_stretch = self.stretch_over_screen_and_selection();
     }
 
@@ -95,7 +101,7 @@ impl NotebookApp {
         InputText::new(
             loaded[range]
                 .iter()
-                .map(|note_block| (note_block.block.id(), note_block.block.text())),
+                .map(|note_block| (note_block.block.id(), self.shown_text(&note_block.block))),
         )
     }
 
@@ -184,17 +190,11 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn selection(&self) -> InputSelection {
-        let input = self.input_text();
-        let offset_of = |position| input.input_offset(position).unwrap_or_default();
-        self.selection
-            .map_or_else(InputSelection::default, |selection| InputSelection {
-                anchor: offset_of(selection.anchor),
-                head: offset_of(selection.head),
-            })
+        self.selection_in_input()
     }
 
     fn composing_range(&self) -> Option<InputRange> {
-        None
+        self.composing_input_range()
     }
 
     fn line_rects(&self, range: InputRange) -> Vec<RangeRect> {
@@ -264,6 +264,35 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
+        if self.composition.is_some() {
+            if let Some(range) = self.range_without_composition(range) {
+                self.let_go_of_composition();
+                self.replace_input_range(range, text);
+                return;
+            }
+            if self.replace_beside_composition(range, text) {
+                return;
+            }
+            self.end_composition();
+        }
+        self.replace_input_range(range, text);
+    }
+
+    fn set_composing(&mut self, composition: Composition) {
+        self.compose(composition);
+    }
+
+    fn end_composing(&mut self) {
+        self.end_composition();
+    }
+
+    fn set_selection(&mut self, selection: InputSelection) {
+        self.set_input_selection(selection);
+    }
+}
+
+impl NotebookApp {
+    fn replace_input_range(&mut self, range: InputRange, text: &str) {
         let Some((start, end)) = self.input_range_positions(range) else {
             return;
         };
@@ -287,11 +316,17 @@ impl TextInputDocument for NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn set_composing(&mut self, _composition: Composition) {}
+    fn selection_in_input(&self) -> InputSelection {
+        let input = self.input_text();
+        let offset_of = |position| input.input_offset(position).unwrap_or_default();
+        self.selection
+            .map_or_else(InputSelection::default, |selection| InputSelection {
+                anchor: offset_of(selection.anchor),
+                head: offset_of(selection.head),
+            })
+    }
 
-    fn end_composing(&mut self) {}
-
-    fn set_selection(&mut self, selection: InputSelection) {
+    fn set_input_selection(&mut self, selection: InputSelection) {
         let input = self.input_text();
         let (Some(anchor), Some(head)) = (
             input.text_position(selection.anchor),

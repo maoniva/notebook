@@ -31,6 +31,7 @@ impl NotebookApp {
 
     fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
+        self.end_composition_for_own_change();
         match action {
             Action::Move(_) | Action::Extend(_) | Action::SplitBlock | Action::Delete(_) => {
                 self.move_selection_for(action, time)

@@ -11,7 +11,7 @@ use host_contract::{
     PointerButton, PointerPhase, ScrollDelta, ScrollEvent, ScrollerMotion,
 };
 use notebook_app::NotebookApp;
-use notebook_test_support::ScriptHost;
+use notebook_test_support::{InputMethodInput, ScriptHost};
 
 /// The host abilities of the host this driver drives.
 pub const HOST_ABILITIES: HostAbilities = host::desktop::HOST_ABILITIES;
@@ -258,6 +258,10 @@ impl ScriptHost for DrivenHost {
         self.window.commit_text(text);
         self.write_report(&format!("  input: WindowHost::commit_text({text:?})"));
         EventOutcome::Handled
+    }
+
+    fn use_input_method(&mut self, input: &InputMethodInput) -> Result<EventOutcome, String> {
+        Err(format!("{input:?} is not driven yet"))
     }
 
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {

@@ -1,0 +1,59 @@
+# An input method's composing text shows in the block at the caret, with one underline under it, as Linux's input
+# methods give no clauses. The input text holds it, but the block does not until the composition ends: committing
+# puts the committed text in its place, and ending the composition keeps the composing text. Empty composing text
+# takes the composition away and leaves the block as it was. The caret can sit inside the composing text.
+
+note
+  body "Eggs"
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 4
+type " "
+expect no composing range
+
+input method composes "c"
+expect input text "Eggs\nMilk c"
+expect composing range 10 to 11
+expect caret at note 1 block 2 offset 6
+expect note 1 blocks body "Eggs", body "Milk "
+input method composes "cr"
+expect composing range 10 to 12
+input method composes "crème"
+expect input text "Eggs\nMilk crème"
+expect composing range 10 to 16
+expect caret at note 1 block 2 offset 11
+refresh
+expect frame
+expect frame like compose-and-commit
+
+input method commits "crème"
+expect no composing range
+expect note 1 blocks body "Eggs", body "Milk crème"
+expect caret at note 1 block 2 offset 11
+# Wayland clears the composing text after a commit: with no composition, that does nothing.
+input method composes ""
+expect note 1 blocks body "Eggs", body "Milk crème"
+expect caret at note 1 block 2 offset 11
+
+input method composes "pq" with caret at 1
+expect composing range 16 to 18
+expect caret at note 1 block 2 offset 12
+input method ends composing
+expect no composing range
+expect note 1 blocks body "Eggs", body "Milk crèmepq"
+expect caret at note 1 block 2 offset 12
+
+press keys for move to line end
+input method composes "x"
+expect input text "Eggs\nMilk crèmepqx"
+input method composes ""
+expect no composing range
+expect input text "Eggs\nMilk crèmepq"
+expect note 1 blocks body "Eggs", body "Milk crèmepq"
+expect caret at note 1 block 2 offset 13
+refresh
+expect frame
