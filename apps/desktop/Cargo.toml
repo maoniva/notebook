@@ -22,6 +22,7 @@ workspace = true
 [dependencies]
 geometry = { path = "../../crates/geometry" }
 host = { path = "../../crates/host" }
+host-contract = { path = "../../crates/host-contract" }
 notebook-app = { path = "../../crates/notebook-app" }
 notebook-model = { path = "../../crates/notebook-model" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
