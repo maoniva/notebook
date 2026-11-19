@@ -241,6 +241,11 @@ dependencies = [
 [[package]]
 name = "notebook-test-support"
 version = "0.0.0"
+dependencies = [
+ "notebook-model",
+ "notebook-store",
+ "notebook-store-sqlite",
+]
 
 [[package]]
 name = "notebook-toolbar"
