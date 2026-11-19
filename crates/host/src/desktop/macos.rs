@@ -1,5 +1,9 @@
 use std::time::Duration;
 
+use winit::error::EventLoopError;
+use winit::event_loop::EventLoop;
+use winit::platform::macos::EventLoopBuilderExtMacOS;
+
 use host_contract::{
     Appearance, HostAbilities, KeyConventions, PointerKind, Preferences, Scrolling,
 };
@@ -20,4 +24,13 @@ pub const fn preferences(appearance: Appearance) -> Preferences {
         caret_blink_interval: Some(Duration::from_millis(500)),
         reduce_motion: false,
     }
+}
+
+/// The event loop, which leaves the app in the background when it is launched while another app is active, as
+/// macOS asks of apps since activation became cooperative. Launched from the Finder or the Dock, the system
+/// activates it.
+pub fn event_loop() -> Result<EventLoop, EventLoopError> {
+    EventLoop::builder()
+        .with_activate_ignoring_other_apps(false)
+        .build()
 }
