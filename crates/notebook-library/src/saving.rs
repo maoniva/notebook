@@ -148,6 +148,10 @@ impl Saving {
         self.saved_window_place = place;
     }
 
+    pub const fn saved_window_place(&self) -> Option<SavedWindowPlace> {
+        self.saved_window_place
+    }
+
     pub const fn place_window(&mut self, place: SavedWindowPlace) {
         self.window_place = Some(place);
     }

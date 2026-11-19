@@ -6,8 +6,8 @@ use notebook_editing::{LoadedRun, Patch, UndoSteps};
 use notebook_model::{NoteBlock, NoteId, NotebookId, Selection, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, NotePart, NoteRequest, NoteSummary, RequestNumber, SavedWindowPlace, Storage,
-    StorageAnswer, StorageRequest, StoreError,
+    LaunchedNotebook, NotePart, NoteRequest, NoteSummary, RequestNumber, Storage, StorageAnswer,
+    StorageRequest, StoreError,
 };
 
 use crate::saving::{Saving, ViewToSave};
@@ -83,7 +83,6 @@ pub struct OpenLibrary {
     failure: Option<LibraryError>,
     pub(crate) undo_steps: UndoSteps,
     pub(crate) saving: Saving,
-    window_place_at_open: Option<SavedWindowPlace>,
 }
 
 impl OpenLibrary {
@@ -104,24 +103,11 @@ impl OpenLibrary {
             failure: None,
             undo_steps: UndoSteps::default(),
             saving: Saving::default(),
-            window_place_at_open: None,
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
         library.send(StorageRequest::ReadTextSize, AwaitedAnswer::TextSize);
         library
-    }
-
-    /// The window's place saved in the library file, which [`Self::open`] asked for right after opening it, waiting
-    /// for storage to answer; `None` when none is saved or storage failed.
-    pub fn window_place_at_open(&mut self) -> Option<SavedWindowPlace> {
-        self.wait_for_replies();
-        self.window_place_at_open
-    }
-
-    /// Notes where the window is now, to be saved with the next save when it differs from the place saved.
-    pub const fn place_window(&mut self, place: SavedWindowPlace) {
-        self.saving.place_window(place);
     }
 
     /// Asks for the read at launch: the first notebook, its notes and the blocks around its viewport anchor.
@@ -396,7 +382,6 @@ impl OpenLibrary {
         match (awaited, answer) {
             (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
             (AwaitedAnswer::WindowPlace, StorageAnswer::WindowPlace(place)) => {
-                self.window_place_at_open = place;
                 self.saving.take_in_window_place(place);
             }
             (AwaitedAnswer::TextSize, StorageAnswer::TextSize(text_size)) => {
