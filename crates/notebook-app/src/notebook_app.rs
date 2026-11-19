@@ -6,7 +6,9 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
 };
-use notebook_drawing::{BlockLayout, draw_caret, draw_paper, draw_viewport};
+use notebook_drawing::{
+    BlockLayout, draw_caret, draw_composing_underlines, draw_paper, draw_viewport,
+};
 use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
@@ -36,7 +38,7 @@ mod view;
 use formatting::HeldTypingFormat;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
-use text_input::InputStretch;
+use text_input::{InputStretch, OpenComposition};
 
 /// Notebook, as an app any host can run.
 ///
@@ -68,7 +70,9 @@ use text_input::InputStretch;
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
-/// waits for its answer; one storage refuses is tried again 5 s later.
+/// waits for its answer; one storage refuses is tried again 5 s later. An input method's composing text is drawn in
+/// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
+/// key the app acts on, leaving the screen or closing makes happen first.
 #[derive(Debug)]
 pub struct NotebookApp {
     library: OpenLibrary,
@@ -97,6 +101,8 @@ pub struct NotebookApp {
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
+    composition: Option<OpenComposition>,
+    input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
     requests: Vec<HostRequest>,
 }
@@ -142,6 +148,8 @@ impl NotebookApp {
             pointer_shape: None,
             text_input_started: false,
             input_stretch: None,
+            composition: None,
+            input_viewport_place: None,
             wakes: Wakes::default(),
             requests: Vec::new(),
         }
@@ -396,7 +404,7 @@ impl App for NotebookApp {
             HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 self.requests.push(HostRequest::Frame);
             }
-            HostEventKind::Lifecycle(Lifecycle::Background) => self.save(event.time),
+            HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);
             }
@@ -427,6 +435,8 @@ impl App for NotebookApp {
             },
         );
         self.drawn_blocks = drawn_blocks;
+        let underlines = self.composing_underlines(picture);
+        draw_composing_underlines(&underlines, picture, &mut display_list);
         self.follow_drawn_blocks_with_input_text();
         self.drawn_scrolled_distance = self
             .view

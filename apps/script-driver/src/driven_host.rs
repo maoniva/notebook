@@ -5,13 +5,13 @@ use std::time::{Duration, Instant};
 
 use drawing_cpu::Image;
 use geometry::{Point, Scale, Size};
-use host::desktop::{DrivenWindow, DrivenWindowOptions, WheelDelta};
+use host::desktop::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
     PointerButton, PointerPhase, ScrollDelta, ScrollEvent, ScrollerMotion,
 };
 use notebook_app::NotebookApp;
-use notebook_test_support::ScriptHost;
+use notebook_test_support::{InputMethodInput, ScriptHost};
 
 /// The host abilities of the host this driver drives.
 pub const HOST_ABILITIES: HostAbilities = host::desktop::HOST_ABILITIES;
@@ -258,6 +258,42 @@ impl ScriptHost for DrivenHost {
         self.window.commit_text(text);
         self.write_report(&format!("  input: WindowHost::commit_text({text:?})"));
         EventOutcome::Handled
+    }
+
+    fn use_input_method(&mut self, input: &InputMethodInput) -> Result<EventOutcome, String> {
+        let event = match input {
+            InputMethodInput::Composes {
+                text,
+                selection_in_text,
+                clauses,
+            } => {
+                if !clauses.is_empty() {
+                    return Err("winit gives composing text no clauses".to_owned());
+                }
+                InputMethodEvent::Preedit {
+                    text: text.clone(),
+                    selection: Some((selection_in_text.start.0, selection_in_text.end.0)),
+                }
+            }
+            InputMethodInput::EndsComposing => {
+                return Err("winit ends a composition only with a commit".to_owned());
+            }
+            InputMethodInput::DeletesAroundSelection {
+                before_bytes,
+                after_bytes,
+            } => InputMethodEvent::DeleteSurrounding {
+                before_bytes: *before_bytes,
+                after_bytes: *after_bytes,
+            },
+            InputMethodInput::Replaces { .. } => {
+                return Err("winit cannot replace a range away from the caret".to_owned());
+            }
+        };
+        self.write_report(&format!(
+            "  input: WindowHost::pass_input_method_event({event:?})"
+        ));
+        self.window.pass_input_method_event(event);
+        Ok(EventOutcome::Handled)
     }
 
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {

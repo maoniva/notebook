@@ -31,6 +31,7 @@ impl NotebookApp {
 
     fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
         self.bring_view_up_to_date();
+        self.end_composition_for_own_change();
         if !matches!(action, Action::ToggleFormat(_)) {
             self.held_typing_format = None;
         }
