@@ -26,11 +26,29 @@ processor in the apps too (below, under "Considered options").
 - **The contract does not change.** A frame crosses it as a display list, so a renderer is chosen inside the host
   (`docs/design/host-contract.md`).
 
-## Which vello renderer
+## Which vello renderer: vello_gpu
 
-Chosen by measuring both on the Mac, with the processor-drawn image shown through the same Metal layer in the same
-commit beside them, so that the record shows what the graphics card itself buys. Both renderers also run on Linux's
-Vulkan, which the Linux host needs next. The measurements and the choice follow.
+The apps draw with vello_gpu 0.4. It takes the same drawing calls as vello_cpu and shares `vello_common` and `glifo`
+with it, so `drawing-vello` turns a display list into vello's calls once for both targets, and the tests' pixels stay
+a fair stand-in for the app's: on the Mac, vello_gpu's frame differs from vello_cpu's by at most 1 in any channel of
+any pixel. It runs on Vulkan as on Metal, which the Linux host needs next.
+
+Measured on the Mac on 19 November 2026 (`docs/research/macos-scrolling.md`, "Drawing on the graphics card", with
+the commands), each filling the same `CAMetalLayer` in the same commit:
+
+| Way | Trackpad drag, frames late (app, `NSTextView`) | Wheel | Scroll bar | A frame, median and slowest | First launch | Later launch |
+|---|---|---|---|---|---|---|
+| Before: an image as a layer's contents | 60 of 60, 1 of 60 | 20 of 20, 1 of 20 | 59 of 59, 5 of 57 | 3.3 ms, 9.5 ms | 171 ms | 182 ms |
+| vello_gpu | 1 of 60, 1 of 60 | 1 of 20, 1 of 20 | 1 of 59, 6 of 57 | 0.3 ms, 6.0 ms | 1,192 ms | 172 ms |
+| classic vello | 1 of 60, 1 of 60 | 2 of 28, 1 of 20 | 6 of 58, 11 of 55 | 0.5 ms, 18.3 ms | 741 ms | 181 ms |
+| the processor-drawn image | 1 of 60, 13 of 60 | 2 of 20, 1 of 20 | 3 of 58, 18 of 51 | 4.2 ms, 16.7 ms | 211 ms | 158 ms |
+
+- **Classic vello was not chosen.** It met the frames-late criterion too, and compiles its shaders in about 0.6 s
+  against vello_gpu's 1.05 s, but it has a scene of its own and cannot draw without a graphics card, so the tests
+  would need a second translation of the display list to keep.
+- **The processor-drawn image shown through the same layer is about as timely.** Presenting inside the commit is
+  what removed the late frames. The graphics card cuts a frame's work on the main thread from about 4 ms to 0.3 ms
+  at the median, and costs about 1 s on a first launch after an install, while it compiles shaders.
 
 ## Considered options
 
