@@ -14,8 +14,8 @@ mod utf16;
 pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
 pub use input::{
-    Key, KeyEvent, KeyState, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId,
-    PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand,
+    Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,
+    PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand,
 };
 pub use request::{
     AppData, Capitalize, ClipboardContent, HostRequest, InputChanges, InputContentType,

@@ -55,17 +55,51 @@ pub enum PointerButton {
     Forward,
 }
 
-/// The modifier keys held down.
+/// The modifier keys held down: a set of [`ModifierKey`]s.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Modifiers {
+    held_keys: u8,
+}
+
+impl Modifiers {
+    /// No modifier key held down.
+    pub const NONE: Self = Self { held_keys: 0 };
+
+    /// These modifiers with `key` held down too.
+    #[must_use]
+    pub const fn with(self, key: ModifierKey) -> Self {
+        Self {
+            held_keys: self.held_keys | key_bit(key),
+        }
+    }
+
+    /// Whether `key` is held down.
+    #[must_use]
+    pub const fn contains(self, key: ModifierKey) -> bool {
+        self.held_keys & key_bit(key) != 0
+    }
+}
+
+const fn key_bit(key: ModifierKey) -> u8 {
+    match key {
+        ModifierKey::Shift => 1,
+        ModifierKey::Control => 2,
+        ModifierKey::Alt => 4,
+        ModifierKey::Command => 8,
+    }
+}
+
+/// A modifier key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ModifierKey {
     /// Shift.
-    pub shift: bool,
+    Shift,
     /// Control.
-    pub control: bool,
+    Control,
     /// Alt, which is ⌥ on an Apple keyboard.
-    pub alt: bool,
+    Alt,
     /// ⌘ on an Apple keyboard, and the Super or Windows key elsewhere.
-    pub command: bool,
+    Command,
 }
 
 /// A key going down or up.

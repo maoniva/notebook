@@ -28,10 +28,7 @@ fn utf16_units_become_an_input_offset() {
         .into_iter()
         .map(|units| input_offset_from_utf16(MIXED_TEXT, units))
         .collect();
-    assert_eq!(
-        offsets,
-        [0, 1, 3, 7, 8].map(InputOffset),
-    );
+    assert_eq!(offsets, [0, 1, 3, 7, 8].map(InputOffset),);
 }
 
 #[test]

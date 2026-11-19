@@ -1,0 +1,312 @@
+use std::collections::HashSet;
+use std::time::Duration;
+
+use geometry::Point;
+use host_contract::{
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
+    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
+    RequestId, ScrollEvent, ScrollerMotion, Scrolling, ServiceResult, TextCommand,
+    TextInputRequest,
+};
+
+const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WindowState {
+    Open,
+    CloseRequested,
+    Closed,
+}
+
+/// A host with no window, which a test feeds input and reads frames and requests from.
+///
+/// It sends [`HostEventKind::Started`] at time zero when it is made, and takes the app's requests after every call
+/// it makes to the app.
+#[derive(Debug)]
+pub struct TestHost<A: App> {
+    pub(crate) app: A,
+    time: HostTime,
+    state: HostState,
+    requests: Vec<HostRequest>,
+    frame_wanted: bool,
+    wake_at: Option<HostTime>,
+    last_frame: Option<Frame>,
+    pressed_keys: HashSet<Key>,
+    pub(crate) text_input_content_type: Option<InputContentType>,
+    end_composing_wanted: bool,
+    used_request_ids: HashSet<RequestId>,
+    unanswered_request_ids: Vec<RequestId>,
+    window: WindowState,
+}
+
+impl<A: App> TestHost<A> {
+    /// Starts `app` with `state`, at time zero.
+    pub fn new(app: A, state: HostState) -> Self {
+        let mut host = Self {
+            app,
+            time: HostTime(Duration::ZERO),
+            state,
+            requests: Vec::new(),
+            frame_wanted: false,
+            wake_at: None,
+            last_frame: None,
+            pressed_keys: HashSet::new(),
+            text_input_content_type: None,
+            end_composing_wanted: false,
+            used_request_ids: HashSet::new(),
+            unanswered_request_ids: Vec::new(),
+            window: WindowState::Open,
+        };
+        host.deliver(HostEventKind::Started(state));
+        host
+    }
+
+    /// The app, to read.
+    pub const fn app(&self) -> &A {
+        &self.app
+    }
+
+    /// The time on the host's clock.
+    pub const fn time(&self) -> HostTime {
+        self.time
+    }
+
+    /// The state last sent to the app.
+    pub const fn state(&self) -> HostState {
+        self.state
+    }
+
+    /// Moves the clock on by `duration`, delivering a [`HostEventKind::Wake`] at each time the app asked for on the
+    /// way, the last one included.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the app asks to be woken at one time again and again, which would never let the clock move.
+    pub fn advance_time(&mut self, duration: Duration) {
+        let target = HostTime(self.time.0 + duration);
+        let mut wakes_at_one_time = 0;
+        while let Some(wake_at) = self.wake_at.filter(|wake_at| *wake_at <= target) {
+            self.wake_at = None;
+            if wake_at > self.time {
+                self.time = wake_at;
+                wakes_at_one_time = 0;
+            }
+            wakes_at_one_time += 1;
+            assert!(
+                wakes_at_one_time <= WAKES_AT_ONE_TIME_LIMIT,
+                "the app asked to be woken at {:?} more than {WAKES_AT_ONE_TIME_LIMIT} times",
+                self.time
+            );
+            self.deliver(HostEventKind::Wake);
+        }
+        self.time = target;
+    }
+
+    /// Sends a new state, as when the window is resized or an ability changes.
+    pub fn set_state(&mut self, state: HostState) -> EventOutcome {
+        self.state = state;
+        self.deliver(HostEventKind::StateChanged(state))
+    }
+
+    /// Sends a change in the app's lifecycle.
+    pub fn send_lifecycle(&mut self, lifecycle: Lifecycle) -> EventOutcome {
+        if lifecycle == Lifecycle::CloseRequested {
+            self.window = WindowState::CloseRequested;
+        }
+        self.deliver(HostEventKind::Lifecycle(lifecycle))
+    }
+
+    /// Sends the window gaining or losing the keyboard's focus.
+    pub fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
+        self.deliver(HostEventKind::WindowFocus(focused))
+    }
+
+    /// Sends a pointer event.
+    pub fn send_pointer(&mut self, pointer: PointerEvent) -> EventOutcome {
+        self.deliver(HostEventKind::Pointer(pointer))
+    }
+
+    /// Sends a key going down or up, or drops a release whose press was never sent and gives `None`.
+    ///
+    /// A pressed key the app ignores, with text, is typed through the text input document over the selection when
+    /// text input is started, as on a real host, and dropped otherwise.
+    pub fn send_key(&mut self, key: KeyEvent) -> Option<EventOutcome> {
+        let pressed = key.state == KeyState::Pressed;
+        if pressed {
+            self.pressed_keys.insert(key.key.clone());
+        } else if !self.pressed_keys.remove(&key.key) {
+            return None;
+        }
+        let typed_text = key.text.clone().filter(|_| pressed);
+        let outcome = self.deliver(HostEventKind::Key(key));
+        if let Some(text) = typed_text
+            && outcome == EventOutcome::Ignored
+            && self.text_input_content_type.is_some()
+        {
+            self.type_over_selection(&text);
+        }
+        Some(outcome)
+    }
+
+    /// Sends scrolling input.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the host owns its scroller, since such a host sends no scrolling input.
+    pub fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome {
+        assert_ne!(
+            self.state.abilities.scrolling,
+            Scrolling::HostScroller,
+            "a host that owns its scroller sends no scrolling input; move the scroller instead"
+        );
+        self.deliver(HostEventKind::Scroll(scroll))
+    }
+
+    /// Sends a move of the scroller the host owns, made by the person or the platform's momentum.
+    ///
+    /// # Panics
+    ///
+    /// Panics unless the host owns its scroller.
+    pub fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        assert_eq!(
+            self.state.abilities.scrolling,
+            Scrolling::HostScroller,
+            "only a host that owns its scroller moves it"
+        );
+        self.deliver(HostEventKind::ScrollerMoved { offset, motion })
+    }
+
+    /// Sends a named editing command from the input system.
+    pub fn send_text_command(&mut self, command: TextCommand) -> EventOutcome {
+        self.deliver(HostEventKind::TextCommand(command))
+    }
+
+    /// The host service requests the app made that have no reply yet, oldest first.
+    pub fn unanswered_services(&self) -> &[RequestId] {
+        &self.unanswered_request_ids
+    }
+
+    /// Replies to a host service request.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the app made no request with that id, or it was answered already.
+    pub fn answer_service(&mut self, id: RequestId, result: ServiceResult) -> EventOutcome {
+        let place = self
+            .unanswered_request_ids
+            .iter()
+            .position(|unanswered| *unanswered == id)
+            .unwrap_or_else(|| panic!("the app has no unanswered service request {id:?}"));
+        self.unanswered_request_ids.remove(place);
+        self.deliver(HostEventKind::ServiceReply { id, result })
+    }
+
+    /// Every request the app made since the last call, in order.
+    pub fn take_requests(&mut self) -> Vec<HostRequest> {
+        std::mem::take(&mut self.requests)
+    }
+
+    /// The kind of text the app last started text input for, or `None` while text input is stopped.
+    pub const fn text_input_content_type(&self) -> Option<InputContentType> {
+        self.text_input_content_type
+    }
+
+    /// Whether the app closed the window.
+    pub const fn is_closed(&self) -> bool {
+        matches!(self.window, WindowState::Closed)
+    }
+
+    /// What lies under a point, as a host whose platform runs its own gestures asks.
+    pub fn hit_kind(&self, point: Point) -> HitKind {
+        self.app.hit_kind(point)
+    }
+
+    /// The screen refreshes: draws a frame if the app asked for one since the last frame, and gives it.
+    pub fn refresh(&mut self) -> Option<&Frame> {
+        self.frame_wanted.then(|| self.draw_frame())
+    }
+
+    /// Draws a frame whether or not the app asked for one, as a host does when the platform needs the window's
+    /// content again.
+    pub fn force_frame(&mut self) -> &Frame {
+        self.draw_frame()
+    }
+
+    /// The last frame drawn, if any.
+    pub const fn last_frame(&self) -> Option<&Frame> {
+        self.last_frame.as_ref()
+    }
+
+    fn draw_frame(&mut self) -> &Frame {
+        self.frame_wanted = false;
+        let frame = self.app.draw_frame(FrameRequest { time: self.time });
+        self.take_app_requests();
+        assert!(
+            frame.size == self.state.area.size && frame.scale == self.state.area.scale,
+            "the app drew a frame of {:?} at {:?}, but the app area is {:?} at {:?}",
+            frame.size,
+            frame.scale,
+            self.state.area.size,
+            self.state.area.scale
+        );
+        self.last_frame.insert(frame)
+    }
+
+    fn deliver(&mut self, kind: HostEventKind) -> EventOutcome {
+        let outcome = self.app.handle_event(HostEvent {
+            time: self.time,
+            kind,
+        });
+        self.take_app_requests();
+        outcome
+    }
+
+    pub(crate) fn take_app_requests(&mut self) {
+        loop {
+            let mut drained = Vec::new();
+            self.app.drain_requests(&mut drained);
+            for request in &drained {
+                self.apply(request);
+            }
+            self.requests.append(&mut drained);
+            if !std::mem::take(&mut self.end_composing_wanted) {
+                return;
+            }
+            if let Some(document) = self.app.text_input() {
+                document.end_composing();
+            }
+        }
+    }
+
+    fn apply(&mut self, request: &HostRequest) {
+        match request {
+            HostRequest::Frame => self.frame_wanted = true,
+            HostRequest::WakeAt(time) => self.wake_at = Some(*time),
+            HostRequest::TextInput(TextInputRequest::Start(content_type)) => {
+                self.text_input_content_type = Some(*content_type);
+            }
+            HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_content_type = None,
+            HostRequest::TextInput(TextInputRequest::EndComposing) => {
+                self.end_composing_wanted = true;
+            }
+            HostRequest::Service { id, .. } => {
+                assert!(
+                    self.used_request_ids.insert(*id),
+                    "the app used the service request id {id:?} twice"
+                );
+                self.unanswered_request_ids.push(*id);
+            }
+            HostRequest::Close => {
+                assert_ne!(
+                    self.window,
+                    WindowState::Open,
+                    "the app closed the window before the host asked it to close"
+                );
+                self.window = WindowState::Closed;
+            }
+            HostRequest::TextInput(TextInputRequest::Changed(_))
+            | HostRequest::PointerShape(_)
+            | HostRequest::SetScroller { .. } => {}
+        }
+    }
+}
