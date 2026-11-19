@@ -70,6 +70,7 @@ pub struct ScrollerHost<A: App> {
     scroller: ScrollerPlace,
     scroller_change: Option<ScrollerChange>,
     services_to_answer: Vec<RequestId>,
+    driven: Option<Vec<HostRequest>>,
     close_requested: bool,
     close_wanted: bool,
 }
@@ -78,6 +79,22 @@ impl<A: App> ScrollerHost<A> {
     /// Starts `app` in the view, host and platform that `starting` describes, sending it
     /// [`HostEventKind::Started`] at `now`.
     pub fn new(app: A, starting: StartingState, now: HostTime) -> Self {
+        Self::starting(app, starting, None, now)
+    }
+
+    /// Starts `app` as [`Self::new`] does, for a driven window: every request the app makes is also kept, in order,
+    /// for [`Self::take_kept_requests`], and its host service requests are left for the driver to answer with
+    /// [`Self::answer_service`].
+    pub fn driven(app: A, starting: StartingState, now: HostTime) -> Self {
+        Self::starting(app, starting, Some(Vec::new()), now)
+    }
+
+    fn starting(
+        app: A,
+        starting: StartingState,
+        driven: Option<Vec<HostRequest>>,
+        now: HostTime,
+    ) -> Self {
         let StartingState {
             view,
             abilities,
@@ -100,6 +117,7 @@ impl<A: App> ScrollerHost<A> {
             },
             scroller_change: None,
             services_to_answer: Vec::new(),
+            driven,
             close_requested: false,
             close_wanted: false,
         };
@@ -128,14 +146,29 @@ impl<A: App> ScrollerHost<A> {
         self.frame_wanted || self.scroller_change.is_some() || !self.services_to_answer.is_empty()
     }
 
+    /// Every request the app made since the last call, in order, for a host made with [`Self::driven`].
+    pub fn take_kept_requests(&mut self) -> Vec<HostRequest> {
+        self.driven.as_mut().map(std::mem::take).unwrap_or_default()
+    }
+
+    /// Passes the driver's answer to the host service request `id` on to the app.
+    pub fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+        now: HostTime,
+    ) -> EventOutcome {
+        self.deliver(now, HostEventKind::ServiceReply { id, result })
+    }
+
     /// Tells the app of a new view size or scale, if either changed.
-    pub fn resize(&mut self, view: ViewSize, now: HostTime) {
+    pub fn resize(&mut self, view: ViewSize, now: HostTime) -> EventOutcome {
         if view == self.view {
-            return;
+            return EventOutcome::Ignored;
         }
         self.view = view;
         self.state.area = app_area(view);
-        self.deliver(now, HostEventKind::StateChanged(self.state));
+        self.deliver(now, HostEventKind::StateChanged(self.state))
     }
 
     /// Tells the app the platform's preferences changed, if they did.
@@ -153,8 +186,8 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Tells the app its window gained or lost the keyboard's focus.
-    pub fn set_focus(&mut self, focused: bool, now: HostTime) {
-        self.deliver(now, HostEventKind::WindowFocus(focused));
+    pub fn set_focus(&mut self, focused: bool, now: HostTime) -> EventOutcome {
+        self.deliver(now, HostEventKind::WindowFocus(focused))
     }
 
     /// Tells the app the person asked to close its window. The window closes once [`Self::wants_close`] says so.
@@ -170,7 +203,12 @@ impl<A: App> ScrollerHost<A> {
 
     /// Tells the app where the scroll view is and how it moves, `offset` points from its start, unless that is
     /// where the host last reported it or the app last moved it to, in the same motion.
-    pub fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion, now: HostTime) {
+    pub fn move_scroller(
+        &mut self,
+        offset: f64,
+        motion: ScrollerMotion,
+        now: HostTime,
+    ) -> EventOutcome {
         let place = ScrollerPlace {
             offset,
             motion: Some(motion),
@@ -178,10 +216,10 @@ impl<A: App> ScrollerHost<A> {
         let same_offset = place.offset.total_cmp(&self.scroller.offset).is_eq();
         if same_offset && (self.scroller.motion.is_none() || place.motion == self.scroller.motion) {
             self.scroller.motion = place.motion;
-            return;
+            return EventOutcome::Ignored;
         }
         self.scroller = place;
-        self.deliver(now, HostEventKind::ScrollerMoved { offset, motion });
+        self.deliver(now, HostEventKind::ScrollerMoved { offset, motion })
     }
 
     /// The move of the scroll view the app asked for since the last call, if any, which the caller applies. Of
@@ -216,8 +254,12 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Ends a layout pass: answers each host service the app asked for since the last pass. None is offered yet,
-    /// so each is unavailable.
+    /// so each is unavailable. A host made with [`Self::driven`] answers none, and leaves them to its driver.
     pub fn end_layout_pass(&mut self, now: HostTime) {
+        if self.driven.is_some() {
+            self.services_to_answer.clear();
+            return;
+        }
         for id in std::mem::take(&mut self.services_to_answer) {
             let result = ServiceResult::Failed(ServiceFailure::Unavailable);
             self.deliver(now, HostEventKind::ServiceReply { id, result });
@@ -233,6 +275,9 @@ impl<A: App> ScrollerHost<A> {
     fn take_app_requests(&mut self) {
         let mut requests = Vec::new();
         self.app.drain_requests(&mut requests);
+        if let Some(kept) = self.driven.as_mut() {
+            kept.extend(requests.iter().cloned());
+        }
         for request in requests {
             match request {
                 HostRequest::Frame => self.frame_wanted = true,

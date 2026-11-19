@@ -1,7 +1,18 @@
 #[cfg(target_os = "macos")]
 mod application;
 #[cfg(target_os = "macos")]
+mod driven_window;
+#[cfg(target_os = "macos")]
 mod host_view;
+#[cfg(target_os = "macos")]
+mod host_views;
+#[cfg(target_os = "macos")]
+mod native_reference;
+mod scroll_comparison;
+mod scroll_input;
+mod scroll_trace;
+#[cfg(target_os = "macos")]
+mod scroll_tracing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
@@ -13,6 +24,11 @@ use std::time::Instant;
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{App, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
+#[cfg(target_os = "macos")]
+pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
+pub use scroll_comparison::{ScrollComparison, ScrollTraceSummary, compare, summarize};
+pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
+pub use scroll_trace::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
 
 /// What the macOS host does itself: it owns a scroll view. The app draws the caret and the selection and runs the
@@ -65,13 +81,92 @@ impl std::error::Error for NotMacos {}
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), NotMacos> {
     #[cfg(target_os = "macos")]
     {
-        application::run(Box::new(app), options);
+        let _ = application::run(Box::new(app), options, None);
         Ok(())
     }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (app, options);
         Err(NotMacos)
+    }
+}
+
+/// Why a scroll trace was not recorded.
+#[derive(Debug)]
+pub enum ScrollTraceError {
+    /// The program does not run on macOS.
+    NotMacos,
+    /// The trace's file could not be written.
+    Unwritten(std::io::Error),
+}
+
+impl std::fmt::Display for ScrollTraceError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotMacos => NotMacos.fmt(f),
+            Self::Unwritten(error) => write!(f, "the scroll trace cannot be written: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for ScrollTraceError {}
+
+/// Runs `app` as [`run`] does, and records a scroll trace of its window as `trace` says.
+///
+/// The trace holds the scroll view's moves, each scroll event and drag of the knob, each frame drawn, each commit to
+/// the screen and each refresh of the display, while the scroll `trace` gives is played inside the program. It
+/// returns once the window is closed and the trace is written.
+///
+/// # Errors
+///
+/// Returns [`ScrollTraceError::NotMacos`] on every platform but macOS, and [`ScrollTraceError::Unwritten`] when the
+/// trace cannot be written.
+pub fn trace_scrolling<A: App + 'static>(
+    app: A,
+    options: WindowOptions,
+    trace: ScrollTraceOptions,
+) -> Result<(), ScrollTraceError> {
+    #[cfg(target_os = "macos")]
+    {
+        application::run(Box::new(app), options, Some(trace)).map_err(ScrollTraceError::Unwritten)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, options, trace);
+        Err(ScrollTraceError::NotMacos)
+    }
+}
+
+/// Shows `text` in the platform's own `NSTextView` at `text_size` points, in the same kind of window and scroll view
+/// as [`run`], and records a scroll trace of it as [`trace_scrolling`] does, to compare with the app's.
+///
+/// # Errors
+///
+/// As [`trace_scrolling`].
+pub fn trace_native_scrolling(
+    text: &str,
+    options: &WindowOptions,
+    text_size: f64,
+    trace: ScrollTraceOptions,
+) -> Result<(), ScrollTraceError> {
+    #[cfg(target_os = "macos")]
+    {
+        let size = objc2_foundation::NSSize::new(
+            f64::from(options.surface_size.width),
+            f64::from(options.surface_size.height),
+        );
+        let window = native_reference::ReferenceWindow {
+            title: &options.title,
+            size,
+            text_size,
+        };
+        native_reference::run(text, &window, trace)
+            .map_err(ScrollTraceError::Unwritten)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (text, options, text_size, trace);
+        Err(ScrollTraceError::NotMacos)
     }
 }
 

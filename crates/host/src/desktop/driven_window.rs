@@ -25,6 +25,7 @@ use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
 
 mod placing;
+mod scroller;
 mod services;
 
 const PLATFORM_WAIT_LIMIT: Duration = Duration::from_secs(10);

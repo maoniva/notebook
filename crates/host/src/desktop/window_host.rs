@@ -17,6 +17,7 @@ mod input_method;
 use super::pixels::device_pixels;
 use super::window_placing::WindowPlacing;
 use crate::fallback_preferences::fallback_preferences;
+pub use crate::platform_input::WheelDelta;
 use input_method::InputMethodPushes;
 pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
@@ -34,26 +35,6 @@ pub struct SurfaceSize {
     pub height: u32,
     /// Device pixels per pixel, as the platform gives it.
     pub scale_factor: f64,
-}
-
-/// A movement of a wheel or of fingers on a touchpad, as the platform reports it: a positive `y` moves the content
-/// down, which shows what lies above it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum WheelDelta {
-    /// Lines, from a wheel that clicks.
-    Lines {
-        /// Lines to the right.
-        x: f32,
-        /// Lines down.
-        y: f32,
-    },
-    /// Device pixels, from a touchpad or a smooth wheel.
-    DevicePixels {
-        /// Device pixels to the right.
-        x: f64,
-        /// Device pixels down.
-        y: f64,
-    },
 }
 
 /// A key going down, as the platform reports it.

@@ -44,24 +44,32 @@ objc2-core-foundation = { version = "=0.3.2", default-features = false, features
     "objc2",
     "CFCGTypes",
     "CFData",
+    "CFDate",
+    "CFRunLoop",
 ] }
 objc2-core-graphics = { version = "=0.3.2", default-features = false, features = [
     "std",
     "CGColorSpace",
     "CGDataProvider",
+    "CGEvent",
+    "CGEventTypes",
     "CGImage",
 ] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
     "NSArray",
+    "NSDate",
     "NSDictionary",
     "NSGeometry",
     "NSNotification",
     "NSObject",
+    "NSRunLoop",
     "NSString",
 ] }
 objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "CABase",
+    "CADisplayLink",
     "CALayer",
     "CATransaction",
     "objc2-core-foundation",
@@ -76,7 +84,9 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSAppearance",
     "NSApplication",
     "NSClipView",
+    "NSControl",
     "NSEvent",
+    "NSFont",
     "NSGraphics",
     "NSGraphicsContext",
     "NSMenu",
@@ -84,9 +94,14 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSResponder",
     "NSRunningApplication",
     "NSScrollView",
+    "NSScroller",
+    "NSText",
+    "NSTextContainer",
+    "NSTextView",
     "NSView",
     "NSWindow",
     "NSWorkspace",
+    "objc2-core-graphics",
 ] }
 
 [target.'cfg(target_os = "ios")'.dependencies]

@@ -12,7 +12,7 @@ tasks:
     cmd: cargo fmt --all
     class: light
   screenshot: tools/screenshot-linux.sh
-  drive: tools/drive-linux.sh
+  drive: tools/drive.sh
   input-method: tools/input-method-linux.sh
   window-place: tools/window-place-linux.sh
   speed: cargo xtask speed

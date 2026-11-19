@@ -7,7 +7,8 @@ use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
-    NSApplicationTerminateReply, NSBackingStoreType, NSMenu, NSMenuItem, NSWindow,
+    NSApplicationTerminateReply, NSBackingStoreType, NSEvent, NSEventModifierFlags, NSEventType, NSMenu,
+    NSMenuItem, NSWindow,
     NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
@@ -16,6 +17,8 @@ use objc2_foundation::{
 
 use super::WindowOptions;
 use super::host_view::{HostContentView, Timing};
+use super::scroll_input::ScrollTraceOptions;
+use super::scroll_tracing;
 use crate::frame_log::FrameLog;
 
 struct Launch {
@@ -23,6 +26,7 @@ struct Launch {
     timing: Timing,
     title: String,
     size: NSSize,
+    trace: Option<ScrollTraceOptions>,
 }
 
 pub struct AppDelegateIvars {
@@ -79,7 +83,13 @@ define_class!(
     }
 );
 
-pub fn run(app: Box<dyn App>, options: WindowOptions) {
+/// Runs `app` in one window until it closes, recording a scroll trace when `trace` asks for one, and returns once
+/// the trace is written.
+pub fn run(
+    app: Box<dyn App>,
+    options: WindowOptions,
+    trace: Option<ScrollTraceOptions>,
+) -> std::io::Result<()> {
     let started = Instant::now();
     let mtm = MainThreadMarker::new().expect("the macOS host is run on the main thread");
     let frame_log = options.frame_log.map(FrameLog::new);
@@ -95,6 +105,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) {
             f64::from(options.surface_size.width),
             f64::from(options.surface_size.height),
         ),
+        trace,
     };
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -102,6 +113,56 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) {
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     application.setMainMenu(Some(&main_menu(mtm)));
     application.run();
+    scroll_tracing::finish().map(|_| ())
+}
+
+/// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen.
+pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained<NSWindow> {
+    let style = NSWindowStyleMask::Titled
+        | NSWindowStyleMask::Closable
+        | NSWindowStyleMask::Miniaturizable
+        | NSWindowStyleMask::Resizable
+        | NSWindowStyleMask::FullSizeContentView;
+    let frame = NSRect::new(NSPoint::ZERO, size);
+    // SAFETY: the window is made on the main thread with a rectangle, a style made of AppKit's own flags, a
+    // buffered backing store and no deferring, which is what the initialiser takes.
+    let window = unsafe {
+        NSWindow::initWithContentRect_styleMask_backing_defer(
+            NSWindow::alloc(mtm),
+            frame,
+            style,
+            NSBackingStoreType::Buffered,
+            false,
+        )
+    };
+    // SAFETY: whoever makes the window keeps it for as long as the program runs, so AppKit must not also release
+    // it when it closes.
+    unsafe { window.setReleasedWhenClosed(false) };
+    window.setTitle(&NSString::from_str(title));
+    window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
+    window.setTitlebarAppearsTransparent(true);
+    window.center();
+    window
+}
+
+/// Asks the application to stop once the event it handles now is done, and wakes its event loop so that it does.
+pub fn stop_application(mtm: MainThreadMarker) {
+    let application = NSApplication::sharedApplication(mtm);
+    application.stop(None);
+    let wake = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+        NSEventType::ApplicationDefined,
+        NSPoint::ZERO,
+        NSEventModifierFlags::empty(),
+        0.0,
+        0,
+        None,
+        0,
+        0,
+        0,
+    );
+    if let Some(wake) = wake {
+        application.postEvent_atStart(&wake, true);
+    }
 }
 
 impl AppDelegate {
@@ -123,35 +184,16 @@ impl AppDelegate {
         if let Some(frame_log) = &launch.timing.frame_log {
             frame_log.event_loop_made(Instant::now());
         }
-        let style = NSWindowStyleMask::Titled
-            | NSWindowStyleMask::Closable
-            | NSWindowStyleMask::Miniaturizable
-            | NSWindowStyleMask::Resizable
-            | NSWindowStyleMask::FullSizeContentView;
+        let window = make_window(mtm, &launch.title, launch.size);
         let frame = NSRect::new(NSPoint::ZERO, launch.size);
-        // SAFETY: the window is made on the main thread with a rectangle, a style made of AppKit's own flags, a
-        // buffered backing store and no deferring, which is what the initialiser takes.
-        let window = unsafe {
-            NSWindow::initWithContentRect_styleMask_backing_defer(
-                NSWindow::alloc(mtm),
-                frame,
-                style,
-                NSBackingStoreType::Buffered,
-                false,
-            )
-        };
-        // SAFETY: the delegate keeps the window in its ivars for as long as the program runs, so AppKit must not
-        // also release it when it closes.
-        unsafe { window.setReleasedWhenClosed(false) };
-        window.setTitle(&NSString::from_str(&launch.title));
-        window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
-        window.setTitlebarAppearsTransparent(true);
         let content_view = HostContentView::new(mtm, frame, launch.app, launch.timing);
         window.setContentView(Some(&content_view));
         window.setDelegate(Some(ProtocolObject::from_ref(self)));
-        window.center();
         window.makeKeyAndOrderFront(None);
         content_view.note_window_opened();
+        if let Some(trace) = launch.trace {
+            scroll_tracing::start(&window, &content_view.scroll_view(), trace);
+        }
         let _ = self.ivars().window.set(window);
         let _ = self.ivars().content_view.set(content_view);
     }

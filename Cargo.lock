@@ -1098,7 +1098,10 @@ dependencies = [
  "geometry",
  "host",
  "host-contract",
+ "host-test",
  "notebook-app",
+ "notebook-model",
+ "notebook-store-sqlite",
  "notebook-test-support",
 ]
 
@@ -1205,6 +1208,7 @@ dependencies = [
  "bitflags",
  "objc2",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
 ]

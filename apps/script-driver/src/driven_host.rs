@@ -5,22 +5,20 @@ use std::time::{Duration, Instant};
 
 use drawing_cpu::Image;
 use geometry::{Point, Scale, Size};
-use host::desktop::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
+use host::driven::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
     PointerButton, PointerPhase, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion,
     ServiceResult, WindowPlace,
 };
+use host_test::ScrollerPlace;
 use notebook_app::NotebookApp;
 use notebook_test_support::{InputMethodInput, ScriptHost};
 
 /// The host abilities of the host this driver drives.
-pub const HOST_ABILITIES: HostAbilities = host::desktop::HOST_ABILITIES;
+pub const HOST_ABILITIES: HostAbilities = host::driven::HOST_ABILITIES;
 
-/// Why this platform's host cannot be driven, if it cannot: the Linux host can.
-pub const NO_DRIVEN_WINDOW: Option<&str> = None;
-
-/// Opens the Linux host's driven window for the scene's `state` as a script host, writing its frames, frame log
+/// Opens the platform's host's driven window for the scene's `state` as a script host, writing its frames, frame log
 /// and report into `output_folder`.
 pub fn open_driven_host(
     app: NotebookApp,
@@ -36,7 +34,7 @@ const WINDOW_TITLE: &str = "Notebook Rust, driven by a script";
 const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(500);
 const SCREEN_REFRESH: Duration = Duration::from_millis(16);
 
-/// The desktop host's driven window as a script host: every step's input goes to the host where the platform's
+/// The desktop program's host's driven window as a script host: every step's input goes to the host where the platform's
 /// events arrive, and every frame it presents is saved.
 pub struct DrivenHost {
     window: DrivenWindow<NotebookApp>,
@@ -76,12 +74,16 @@ impl DrivenHost {
             frames_saved: 0,
         };
         host.write_report_header(script);
-        if host.window.state() != state {
+        let opened = host.window.state();
+        if (opened.abilities, opened.preferences) != (state.abilities, state.preferences) {
             return Err(format!(
-                "the window opened with the state {:?}, but the scene names {state:?}",
-                host.window.state()
+                "the window opened with the abilities {:?} and the preferences {:?}, but the scene names {:?} and \
+                 {:?}",
+                opened.abilities, opened.preferences, state.abilities, state.preferences
             ));
         }
+        host.write_report(&format!("The app area as the host reports it: {:?}", opened.area));
+        host.write_report("");
         Ok(host)
     }
 
@@ -95,10 +97,10 @@ impl DrivenHost {
     fn write_report_header(&mut self, script: &Path) {
         for line in [
             format!("Script: {}", script.display()),
-            "Window: a real one, opened by the desktop host's DrivenWindow through the platform's window system, \
-             with the program's storage thread; the host's clock moves only with the script"
+            "Window: a real one, opened by the host's DrivenWindow through the platform's window system, with the \
+             program's storage thread; the host's clock moves only with the script"
                 .to_owned(),
-            "Input: each step's input is given to the desktop host's WindowHost, where the platform's events arrive; \
+            "Input: each step's input is given to the host's DrivenWindow, where the platform's events arrive; \
              nothing is posted to the system"
                 .to_owned(),
             "Frames: each is the image the host drew and presented to the window, saved as the host presented it; \
@@ -190,22 +192,31 @@ impl ScriptHost for DrivenHost {
         self.window.set_modifiers(scroll.modifiers);
         let outcome = self.window.turn_wheel(delta, scroll.phase);
         self.write_report(&format!(
-            "  input: WindowHost::move_pointer({x}, {y}) and WindowHost::turn_wheel({delta:?}, {:?}), in device \
+            "  input: DrivenWindow::move_pointer({x}, {y}) and DrivenWindow::turn_wheel({delta:?}, {:?}), in device \
              pixels",
             scroll.phase
         ));
         outcome
     }
 
-    fn move_scroller(&mut self, _offset: f64, _motion: ScrollerMotion) -> EventOutcome {
-        self.write_report("  input: none, since the desktop host owns no scroller");
-        EventOutcome::Ignored
+    fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        let outcome = self.window.move_scroller(offset, motion);
+        self.write_report(&format!(
+            "  input: DrivenWindow::move_scroller({offset}, {motion:?}), in points"
+        ));
+        outcome
+    }
+
+    fn scroller(&self) -> Option<ScrollerPlace> {
+        self.window
+            .scroller()
+            .map(|(offset, extent)| ScrollerPlace { offset, extent })
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
         let outcome = self.window.resize(size);
         self.write_report(&format!(
-            "  input: the window asked for an inside of {} by {} pixels, and WindowHost::resize told of it",
+            "  input: the window asked for an inside of {} by {} pixels, and DrivenWindow::resize told of it",
             size.width, size.height
         ));
         Ok(outcome)
@@ -214,7 +225,7 @@ impl ScriptHost for DrivenHost {
     fn place_window(&mut self, place: WindowPlace) -> Result<EventOutcome, String> {
         let outcome = self.window.place_window(place);
         self.write_report(&format!(
-            "  input: the window asked to be placed at {place:?}, and WindowHost::report_window told of it"
+            "  input: the window asked to be placed at {place:?}, and DrivenWindow::report_window told of it"
         ));
         Ok(outcome)
     }
@@ -236,16 +247,16 @@ impl ScriptHost for DrivenHost {
         let (outcome, call) = match phase {
             PointerPhase::Down => (
                 self.window.press_button(PointerButton::Primary),
-                " and WindowHost::press_button(Primary)",
+                " and DrivenWindow::press_button(Primary)",
             ),
             PointerPhase::Up => (
                 self.window.release_button(PointerButton::Primary),
-                " and WindowHost::release_button(Primary)",
+                " and DrivenWindow::release_button(Primary)",
             ),
             _ => (moved, ""),
         };
         self.write_report(&format!(
-            "  input: WindowHost::set_modifiers({modifiers:?}), WindowHost::move_pointer({x}, {y}){call}, in device \
+            "  input: DrivenWindow::set_modifiers({modifiers:?}), DrivenWindow::move_pointer({x}, {y}){call}, in device \
              pixels"
         ));
         outcome
@@ -261,7 +272,7 @@ impl ScriptHost for DrivenHost {
             KeyState::Released => (self.window.release_key(key.key.clone()), "release_key"),
         };
         self.write_report(&format!(
-            "  input: WindowHost::set_modifiers({:?}) and WindowHost::{call}({:?})",
+            "  input: DrivenWindow::set_modifiers({:?}) and DrivenWindow::{call}({:?})",
             key.modifiers, key.key
         ));
         outcome
@@ -269,7 +280,7 @@ impl ScriptHost for DrivenHost {
 
     fn commit_text(&mut self, text: &str) -> EventOutcome {
         self.window.commit_text(text);
-        self.write_report(&format!("  input: WindowHost::commit_text({text:?})"));
+        self.write_report(&format!("  input: DrivenWindow::commit_text({text:?})"));
         EventOutcome::Handled
     }
 
@@ -303,7 +314,7 @@ impl ScriptHost for DrivenHost {
             }
         };
         self.write_report(&format!(
-            "  input: WindowHost::pass_input_method_event({event:?})"
+            "  input: DrivenWindow::pass_input_method_event({event:?})"
         ));
         self.window.pass_input_method_event(event);
         Ok(EventOutcome::Handled)
@@ -311,7 +322,7 @@ impl ScriptHost for DrivenHost {
 
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
         let outcome = self.window.set_focus(focused);
-        self.write_report(&format!("  input: WindowHost::set_focus({focused})"));
+        self.write_report(&format!("  input: DrivenWindow::set_focus({focused})"));
         outcome
     }
 
