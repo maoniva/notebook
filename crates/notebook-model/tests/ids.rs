@@ -38,3 +38,15 @@ fn an_id_comes_back_from_its_bytes() {
         Id::from_bytes(bytes)
     );
 }
+
+#[test]
+fn an_id_is_written_as_a_uuid() {
+    assert_eq!(
+        Id::new(TIME, RANDOM).to_string(),
+        "01901234-5678-7fff-bfff-ffffffffffff"
+    );
+    assert_eq!(
+        BlockId::new(Id::new(TIME, [0; 10])).to_string(),
+        "01901234-5678-7000-8000-000000000000"
+    );
+}
