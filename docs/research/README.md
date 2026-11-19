@@ -16,6 +16,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `linux-text-input.md` | Phase 0 verdict: what winit delivers from an input method on Wayland and X11, and what it cannot express of a document the platform queries |
 | `apple-check-from-linux.md` | Verdict: Apple host code passes `cargo check` and clippy for macOS and iOS on Linux, without linking |
 | `renderer-cold-open.md` | Phase 0 verdict: where the time goes from process start to the first frame on Linux for vello, vello_gpu and vello_cpu, and a cold open budget |
+| `ios-host-in-rust.md` | Phase 0 verdict: the iOS host written in Rust with objc2 passes the prototype's text input scenarios, and no Swift has to stay |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.
