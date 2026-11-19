@@ -53,11 +53,15 @@ fn the_small_library_reads_back_as_its_recipe_wrote_it() {
 
     assert_eq!(notebook.name, "Small generated notebook");
     let block_counts: Vec<u64> = notebook.notes.iter().map(|note| note.block_count).collect();
-    assert_eq!(block_counts, [10, 10, 11, 7]);
+    assert_eq!(block_counts, [10, 11, 10, 11]);
     let first = &notebook.blocks[0].block;
-    assert_eq!(first.text(), "Über made.");
+    assert_eq!(
+        first.text(),
+        "Cold cold rendezvous forgot morning crème crème without while started large piñata through under \
+         kitchen — evening façade résumé slow vu forgot brûlée façade before."
+    );
     assert_eq!(first.kind(), Kind::Body);
-    assert_eq!((first.indent().get(), first.spans().len()), (0, 0));
+    assert_eq!((first.indent().get(), first.spans().len()), (0, 3));
     let content = Recipe::SMALL.content();
     let read_back: Vec<_> = notebook
         .blocks

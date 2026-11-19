@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::path::PathBuf;
 
 use geometry::{Point, pixels_from_f64, whole_pixels_at_most, whole_pixels_covering};
@@ -7,8 +8,8 @@ use host_contract::{
     HostRequest, HostState, Lifecycle, ScrollEvent, ScrollReason, Scrolling, TextInputDocument,
 };
 use notebook_drawing::{
-    BlockLayout, Theme, ViewportPicture, draw_paper, draw_viewport, estimated_note_height,
-    lay_out_block,
+    BlockLayout, ListNumbering, NoteContents, Theme, Typography, ViewportPicture, draw_paper,
+    draw_viewport, estimated_note_height, lay_out_block,
 };
 use notebook_editor::ViewportScrolling;
 use notebook_library::OpenLibrary;
@@ -153,10 +154,10 @@ impl NotebookApp {
 
     fn scroll(&mut self, scroll: ScrollEvent) {
         self.bring_view_up_to_date();
-        let (Some(state), Some(view)) = (self.host_state, self.view.as_mut()) else {
+        let Some(view) = self.view.as_mut() else {
             return;
         };
-        let line_height = text_layout_environment(state).line_height();
+        let line_height = body_line_height();
         if self.scrolling.scroll(view, scroll.delta, line_height) {
             self.requests.push(HostRequest::Frame);
         }
@@ -210,10 +211,20 @@ impl NotebookApp {
         };
         let environment = text_layout_environment(state);
         let fonts = &mut self.fonts;
+        let mut numbering = ListNumbering::default();
         for note_block in self.library.loaded_blocks() {
-            self.layouts
-                .entry(note_block.block.id())
-                .or_insert_with(|| lay_out_block(fonts, &note_block.block, environment));
+            let block = &note_block.block;
+            let list_number = numbering.number(note_block.note, block);
+            let layout = self.layouts.entry(block.id());
+            match layout {
+                Entry::Occupied(mut laid_out) if laid_out.get().list_number() != list_number => {
+                    laid_out.insert(lay_out_block(fonts, block, list_number, environment));
+                }
+                Entry::Occupied(_) => {}
+                Entry::Vacant(vacant) => {
+                    vacant.insert(lay_out_block(fonts, block, list_number, environment));
+                }
+            }
         }
         let run = self.laid_out_run();
         if let Some(view) = self.view.as_mut() {
@@ -238,8 +249,12 @@ impl NotebookApp {
                 block_count: summary.block_count,
                 exact_height: summary.height.filter(|_| saved_heights_hold),
                 estimated_height: estimated_note_height(
-                    summary.block_count,
-                    summary.text_bytes,
+                    NoteContents {
+                        block_count: summary.block_count,
+                        text_bytes: summary.text_bytes,
+                        large_heading_count: summary.large_heading_count,
+                        small_heading_count: summary.small_heading_count,
+                    },
                     environment,
                 ),
             })
@@ -343,11 +358,8 @@ impl NotebookApp {
     }
 
     fn blocks_per_screen(&self) -> u32 {
-        let line_height = self
-            .host_state
-            .map_or(1, |state| text_layout_environment(state).line_height());
         self.viewport_height()
-            .div_ceil(u32::from(line_height.max(1)))
+            .div_ceil(u32::from(body_line_height().max(1)))
             + 1
     }
 
@@ -447,6 +459,10 @@ fn text_layout_environment(state: HostState) -> TextLayoutEnvironment {
             .clamp(1, LONGEST_TEXT_WIDTH),
         text_size: TEXT_SIZE,
     }
+}
+
+fn body_line_height() -> u16 {
+    Typography::at_text_size(TEXT_SIZE).body.paragraph.line_height
 }
 
 fn laid_out_reach(view: &NotebookView) -> (u64, u64) {

@@ -17,6 +17,7 @@ fn kind_names(content: &Save) -> BTreeSet<&'static str> {
         .blocks
         .iter()
         .map(|note_block| match note_block.block.kind() {
+            Kind::Body if note_block.block.is_section_break() => "section break",
             Kind::Body => "body",
             Kind::LargeHeading => "large heading",
             Kind::SmallHeading => "small heading",
@@ -44,12 +45,13 @@ fn formats_used(content: &Save) -> Formats {
         .fold(Formats::NONE, |formats, span| formats.with(span.formats))
 }
 
-const EVERY_KIND: [&str; 7] = [
+const EVERY_KIND: [&str; 8] = [
     "body",
     "bullet",
     "done task",
     "large heading",
     "numbered",
+    "section break",
     "small heading",
     "task",
 ];
@@ -88,7 +90,7 @@ fn the_large_recipe_holds_every_kind_indent_and_format() {
 fn the_small_recipe_holds_every_kind_and_format_in_four_notes() {
     let content = Recipe::SMALL.content();
 
-    assert_eq!(block_counts(&content), [10, 10, 11, 7]);
+    assert_eq!(block_counts(&content), [10, 11, 10, 11]);
     assert_eq!(
         kind_names(&content).into_iter().collect::<Vec<_>>(),
         EVERY_KIND
