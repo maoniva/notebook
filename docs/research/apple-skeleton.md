@@ -14,12 +14,15 @@ no speed budgets (ADR 0010); these numbers are reported, not checked.
   `apple-skeleton/ios-scrolled.png`.
 - **iOS: `KeepAnchor` works on `UIScrollView`.** Setting `contentOffset` while it decelerates keeps the momentum
   going from the new offset (`docs/design/host-contract.md`, "Settled by the iOS skeleton").
-- **macOS: opens, unchecked when scrolled.** The program opens the large generated library in a window and presents
-  frames at the Retina scale of 2, with a cold open of about 185 ms. Scrolling it and taking a screenshot of it
-  could not be done from an agent's session: macOS refuses both posting input events and capturing another app's
-  window without the Accessibility and Screen Recording permissions (`CGPreflightPostEventAccess` and
+- **macOS: opens, and scrolls when the owner scrolls it.** The program opens the large generated library in a
+  window and presents frames at the Retina scale of 2, with a cold open of about 185 ms. Scrolling it and taking a
+  screenshot of it could not be done from an agent's session: macOS refuses both posting input events and capturing
+  another app's window without the Accessibility and Screen Recording permissions (`CGPreflightPostEventAccess` and
   `CGPreflightScreenCaptureAccess` both `false`, over ssh and inside a `livetree task`). Granting them is the
-  owner's choice in System Settings.
+  owner's choice in System Settings. On 19 November 2026 the owner opened the app installed in `/Applications`,
+  scrolled it by hand and took `apple-skeleton/macos-scrolled.png`: it works and scrolls. The owner found two
+  things to change in Phase 1, both rows in `docs/not-yet.md`: the notebook does not bounce at an end as macOS
+  scroll views do, and the window has a title bar that should not be there.
 - **The test suite passes on the Mac**: 234 of 234 under `livetree task test`, the exact stored image tests
   included, so the processor renderer gives the same pixels on the M1 as on x86.
 
