@@ -123,6 +123,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect no frame` | The last `refresh` drew none, because the app asked for none |
 | `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
 | `expect viewport offset <n>` | The viewport offset now, in whole pixels |
+| `expect blocks drawn` | The last frame drew at least one block |
 | `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom |
 | `expect text size <n>` | The text size blocks are laid out in now, in whole pixels |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
@@ -144,6 +145,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
 | `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
+| `expect block reads <read>, ...` | The reads of blocks the app sent storage since the last such expectation, in order, each `at launch`, `forward`, `backward`, `of a note` or `around a place`, and each written with a count before it, as in `20 around a place`, when it comes that many times in a row; `expect block reads none` when it sent none |
 | `expect saves <answer>, ...` | Storage's answers to the saves the app sent since the last such expectation, in order, each `saved` or `refused`; `expect saves none` when it sent none. Every save the app sends is answered before the step that sent it ends. |
 | `expect window closes`, `expect window stays open` | Whether the app has asked the host to close the window since it was launched |
 | `expect note <n> modified at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n`, from 1, was last modified, as the app holds it, in UTC with milliseconds |

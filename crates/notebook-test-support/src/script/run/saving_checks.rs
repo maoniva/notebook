@@ -4,7 +4,7 @@ use notebook_store::NoteSummary;
 
 use super::ScriptRun;
 use crate::script::launch_time::utc_words;
-use crate::script::recorded_storage::{SAVE_ANSWERS, SaveAnswer};
+use crate::script::recorded_storage::{BLOCK_READS, BlockRead, SAVE_ANSWERS, SaveAnswer};
 use crate::script::steps::{SavedAnchor, Step};
 
 type NoteTime = (&'static str, fn(&NoteSummary) -> Time);
@@ -27,6 +27,7 @@ impl ScriptRun {
     pub(super) fn check_saving(&self, step: &Step) -> Result<(), String> {
         match *step {
             Step::ExpectSaveAnswers(ref expected) => self.check_save_answers(expected),
+            Step::ExpectBlockReads(ref expected) => self.check_block_reads(expected),
             Step::ExpectWindowCloses(expected) => self.check_window_closes(expected),
             Step::ExpectNoteModified { note, time } => self.check_note_time(note, time, MODIFIED),
             Step::ExpectNoteCreated { note, time } => self.check_note_time(note, time, CREATED),
@@ -41,25 +42,22 @@ impl ScriptRun {
         if answered == expected {
             return Ok(());
         }
-        let said = |answers: &[SaveAnswer]| {
-            if answers.is_empty() {
-                return "none".to_owned();
-            }
-            answers
-                .iter()
-                .map(|answer| {
-                    SAVE_ANSWERS
-                        .iter()
-                        .find(|(_, named)| named == answer)
-                        .map_or("an unnamed answer", |(words, _)| words)
-                })
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
         Err(format!(
             "expected the saves answered {}, but they were answered {}",
-            said(expected),
-            said(&answered)
+            words_for(expected, SAVE_ANSWERS),
+            words_for(&answered, SAVE_ANSWERS)
+        ))
+    }
+
+    fn check_block_reads(&self, expected: &[BlockRead]) -> Result<(), String> {
+        let sent = self.storage.take_block_reads();
+        if sent == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the block reads {}, but the app sent {}",
+            counted_words_for(expected),
+            counted_words_for(&sent)
         ))
     }
 
@@ -140,4 +138,38 @@ impl ScriptRun {
             anchor.distance_below_viewport_top
         ))
     }
+}
+
+fn words_for<T: PartialEq>(items: &[T], words: &[(&str, T)]) -> String {
+    if items.is_empty() {
+        return "none".to_owned();
+    }
+    items
+        .iter()
+        .map(|item| {
+            words
+                .iter()
+                .find(|(_, named)| named == item)
+                .map_or("an unnamed one", |(said, _)| said)
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn counted_words_for(reads: &[BlockRead]) -> String {
+    if reads.is_empty() {
+        return "none".to_owned();
+    }
+    reads
+        .chunk_by(|ahead, behind| ahead == behind)
+        .map(|same| {
+            let words = words_for(&same[..1], BLOCK_READS);
+            if same.len() == 1 {
+                words
+            } else {
+                format!("{} {words}", same.len())
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }

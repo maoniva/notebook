@@ -52,27 +52,27 @@ refresh
 move scroller to 1559 decelerating
 refresh
 expect no drift
-expect viewport offset 1056
-expect block tops 635
-expect scroller moves 1056 of 3519 for keep anchor
+expect viewport offset 1559
+expect block tops 1138
+expect scroller moves none
 
-move scroller to 356 decelerating
+move scroller to 859 decelerating
 refresh
 expect no drift
 expect viewport offset 0
 expect block tops 245 279
-expect scroller moves 0 of 3700 for keep anchor
+expect scroller moves 0 of 2660 for keep anchor
 
 move scroller to 100 decelerating
 refresh
 expect no drift
 expect viewport offset 0
 expect block tops 145 179
-expect scroller moves 0 of 3600 for keep anchor
+expect scroller moves 0 of 2560 for keep anchor
 
 move scroller to 100 decelerating
 refresh
 expect no drift
 expect viewport offset 19
 expect block tops 64 98
-expect scroller moves 19 of 3519 for keep anchor
+expect scroller moves 19 of 2479 for keep anchor
