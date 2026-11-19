@@ -9,7 +9,10 @@ use host_contract::{
 use notebook_editor::{ActionRow, action_named};
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
-use crate::script::pointer_place::{PointerPlace, PointerStep};
+use crate::script::input_method_steps::{
+    InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
+};
+use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::recorded_storage::SaveAnswer;
 use crate::script::saving_steps::{SAVING_STEPS, saved_anchor};
 use crate::script::words::{Values, Word, match_phrase};
@@ -42,6 +45,7 @@ pub enum Step {
     PressKeysFor(&'static ActionRow),
     Type(String),
     InputMethodCommits(String),
+    InputMethod(InputMethodInput),
     ExpectFrame,
     ExpectNoFrame,
     ExpectOutcome(EventOutcome),
@@ -73,6 +77,8 @@ pub enum Step {
         note: usize,
         ids: Vec<String>,
     },
+    ExpectComposingRange(Option<host_contract::InputRange>),
+    ExpectInputText(String),
     ExpectNoteCount(usize),
     Lifecycle(Lifecycle),
     RefuseSaves(bool),
@@ -193,18 +199,6 @@ const STEPS: &[(&str, ReadStep)] = &[
             PointerPlace::At(point(values)?),
         ))
     }),
-    ("press control for", |values| {
-        Ok(Step::Pointer(
-            PointerStep::Press,
-            PointerPlace::OnControlFor(action_row(values)?),
-        ))
-    }),
-    ("click control for", |values| {
-        Ok(Step::Pointer(
-            PointerStep::Click,
-            PointerPlace::OnControlFor(action_row(values)?),
-        ))
-    }),
     ("window gains focus", |_| Ok(Step::WindowFocus(true))),
     ("window loses focus", |_| Ok(Step::WindowFocus(false))),
     ("launch again", read_launch_again),
@@ -212,6 +206,19 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("type", |values| Ok(Step::Type(quoted(values)?))),
     ("input method commits", |values| {
         Ok(Step::InputMethodCommits(quoted(values)?))
+    }),
+    ("input method composes", read_composes),
+    ("input method ends composing", |_| {
+        Ok(Step::InputMethod(InputMethodInput::EndsComposing))
+    }),
+    ("input method deletes", read_deletes),
+    ("input method replaces", read_replaces),
+    ("expect composing range", read_expect_composing_range),
+    ("expect no composing range", |_| {
+        Ok(Step::ExpectComposingRange(None))
+    }),
+    ("expect input text", |values| {
+        Ok(Step::ExpectInputText(quoted(values)?))
     }),
     ("expect note", read_expect_note),
     ("expect note count", |values| {
@@ -299,7 +306,9 @@ const REASONS: &[(&str, ScrollReason)] = &[
 
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
-    let (read, rest) = match_phrase(STEPS, words).or_else(|| match_phrase(SAVING_STEPS, words))?;
+    let (read, rest) = match_phrase(STEPS, words)
+        .or_else(|| match_phrase(SAVING_STEPS, words))
+        .or_else(|| match_phrase(CONTROL_STEPS, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
@@ -355,17 +364,6 @@ fn read_expect_blocks_loaded(values: &mut Values) -> Result<Step, String> {
 
 fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {
     action_row(values).map(Step::PressKeysFor)
-}
-
-fn action_row(values: &mut Values) -> Result<&'static ActionRow, String> {
-    let name = values
-        .rest()
-        .iter()
-        .map(|word| word.text.as_str())
-        .collect::<Vec<_>>()
-        .join(" ");
-    action_named(&name)
-        .ok_or_else(|| format!("expected the name of an action, but found \"{name}\""))
 }
 
 fn read_launch_again(values: &mut Values) -> Result<Step, String> {

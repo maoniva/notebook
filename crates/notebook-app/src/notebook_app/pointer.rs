@@ -24,6 +24,7 @@ impl NotebookApp {
                 EventOutcome::Handled
             }
             PointerPhase::Down if primary && !self.platform_runs_selection_gestures() => {
+                self.end_composition_for_own_change();
                 self.start_selecting(pointer.position, pointer.modifiers, time)
             }
             PointerPhase::Up if primary => {
