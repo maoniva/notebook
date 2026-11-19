@@ -170,6 +170,21 @@ impl Fixture {
         }
     }
 
+    pub fn speed(&self, arguments: &[&str]) -> CheckOutcome {
+        self.write();
+        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .arg("speed")
+            .args(arguments)
+            .current_dir(&self.root)
+            .output()
+            .unwrap();
+        CheckOutcome {
+            succeeded: output.status.success(),
+            output: String::from_utf8(output.stdout).unwrap()
+                + &String::from_utf8(output.stderr).unwrap(),
+        }
+    }
+
     fn write(&self) {
         fs::create_dir_all(&self.root).unwrap();
         fs::write(

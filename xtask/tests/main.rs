@@ -1,4 +1,4 @@
-//! Tests of `cargo xtask check`, each run on a small fixture workspace.
+//! Tests of `cargo xtask check` and `cargo xtask speed`, each run on a small fixture workspace.
 
 mod comments;
 mod database_queries;
@@ -14,4 +14,5 @@ mod lint_markers;
 mod platform_checks;
 mod platforms;
 mod source_size;
+mod speed;
 mod unsafe_folders;

@@ -1,0 +1,158 @@
+use std::path::Path;
+use std::process::Command;
+use std::thread;
+use std::time::Duration;
+
+use super::Measurement;
+use super::budgets;
+use super::logs::{Log, PresentedFrame};
+use super::measuring::{self, RunningProgram, VirtualScreen};
+use super::statistics::{Sorted, whole_count};
+
+pub const MEASUREMENT: Measurement = Measurement {
+    name: "scrolling",
+    summary: "turns the wheel fast from the end of the large generated library to its start",
+    take,
+    report,
+};
+
+const LOG_FILE: &str = "scrolling.log";
+const BUDGET_ROW: &str = "Scrolling fast through 200 notes";
+const WHEEL_STARTED: &str = "wheel started";
+const WHEEL_STOPPED: &str = "wheel stopped";
+const CLICKS_PER_TURN: u32 = 100;
+const MILLISECONDS_BETWEEN_CLICKS: u32 = 4;
+const MOST_TURNS: u32 = 1000;
+const WAIT_FOR_A_LATE_FRAME: Duration = Duration::from_millis(250);
+const BUSY_APP_MILLISECONDS: f64 = 1.0;
+const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(1);
+const WHEEL_TOWARDS_THE_START: &str = "4";
+
+fn take(root: &Path, folder: &Path) -> Result<(), String> {
+    let screen = VirtualScreen::start()?;
+    let library = folder.join("library.sqlite");
+    measuring::copy_large_library(&library)?;
+    let quiet = measuring::QuietLease::acquire()?;
+    let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;
+    program.wait_for_first_frame()?;
+    thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
+    program.write_to_log(&format!(
+        "{WHEEL_STARTED}: unix_ms={:.3}",
+        measuring::unix_milliseconds()
+    ))?;
+    let (clicks, reached_start) = turn_wheel_to_the_start(&screen, &program)?;
+    program.write_to_log(&format!(
+        "{WHEEL_STOPPED}: unix_ms={:.3} clicks={clicks} reached_start={}",
+        measuring::unix_milliseconds(),
+        u8::from(reached_start)
+    ))?;
+    program.stop();
+    quiet.release()
+}
+
+fn turn_wheel_to_the_start(
+    screen: &VirtualScreen,
+    program: &RunningProgram,
+) -> Result<(u32, bool), String> {
+    measuring::run_to_end(
+        Command::new("xdotool")
+            .args(["mousemove", "600", "450"])
+            .env("DISPLAY", screen.display()),
+    )?;
+    for turn in 0..MOST_TURNS {
+        let frames_before = program.presented_frames();
+        measuring::run_to_end(
+            Command::new("xdotool")
+                .args(["click", "--repeat", &CLICKS_PER_TURN.to_string()])
+                .args([
+                    "--delay",
+                    &MILLISECONDS_BETWEEN_CLICKS.to_string(),
+                    WHEEL_TOWARDS_THE_START,
+                ])
+                .env("DISPLAY", screen.display()),
+        )?;
+        if program.presented_frames() == frames_before {
+            thread::sleep(WAIT_FOR_A_LATE_FRAME);
+        }
+        if program.presented_frames() == frames_before {
+            return Ok(((turn + 1) * CLICKS_PER_TURN, true));
+        }
+    }
+    Ok((MOST_TURNS * CLICKS_PER_TURN, false))
+}
+
+fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+    let log = Log::read(&folder.join(LOG_FILE))?;
+    let wheel_started = log.value(WHEEL_STARTED, "unix_ms")?;
+    let clicks = log.value(WHEEL_STOPPED, "clicks")?;
+    if log.value(WHEEL_STOPPED, "reached_start")? < 1.0 {
+        return Err(format!(
+            "{clicks} clicks of the wheel did not reach the start of the notebook"
+        ));
+    }
+    let frames: Vec<PresentedFrame> = log
+        .presented_frames()?
+        .into_iter()
+        .filter(|frame| frame.started_at() >= wheel_started)
+        .collect();
+    let budget = budgets::slow_frame_share(root, BUDGET_ROW)?;
+    println!(
+        "Scrolling: {clicks} clicks of the wheel, {MILLISECONDS_BETWEEN_CLICKS} ms apart, from the end of the \
+         notebook to its start\n"
+    );
+    print_frame_times(&frames);
+    let is_slow = |frame: &PresentedFrame| frame.whole_frame() > budget.milliseconds;
+    let slow_frames = frames.iter().filter(|frame| is_slow(frame)).count();
+    let busy_app_frames: Vec<&PresentedFrame> = frames
+        .iter()
+        .filter(|frame| frame.app > BUSY_APP_MILLISECONDS)
+        .collect();
+    println!(
+        "\nFrames: {}, of which {slow_frames} took over {} ms\n\
+         Frames in which the app's part took over {BUSY_APP_MILLISECONDS} ms: {}, with a median of {:.1} ms, \
+         and {} of them took over {} ms\n",
+        frames.len(),
+        budget.milliseconds,
+        busy_app_frames.len(),
+        Sorted::new(busy_app_frames.iter().map(|frame| frame.app).collect()).median(),
+        busy_app_frames
+            .iter()
+            .filter(|frame| is_slow(frame))
+            .count(),
+        budget.milliseconds
+    );
+    let share = whole_count(slow_frames) / whole_count(frames.len()).max(1.0);
+    Ok(measuring::report_against_budget(
+        BUDGET_ROW,
+        &format!(
+            "{:.2} frames in {} over {} ms",
+            share * budget.out_of,
+            budget.out_of,
+            budget.milliseconds
+        ),
+        share <= budget.fraction(),
+        &format!("{} in {}", budget.count, budget.out_of),
+    ))
+}
+
+type FramePart = (&'static str, fn(&PresentedFrame) -> f64);
+
+fn print_frame_times(frames: &[PresentedFrame]) {
+    println!("| Milliseconds | Median | 99 in 100 within | Slowest |");
+    println!("|---|---|---|---|");
+    let parts: [FramePart; 4] = [
+        ("Frame", PresentedFrame::whole_frame),
+        ("The app, with any wait for storage", |frame| frame.app),
+        ("Drawing the image", |frame| frame.image),
+        ("Presenting", |frame| frame.presenting),
+    ];
+    for (part, time_of) in parts {
+        let times = Sorted::new(frames.iter().map(time_of).collect());
+        println!(
+            "| {part} | {:.1} | {:.1} | {:.1} |",
+            times.median(),
+            times.at_rank(0.99),
+            times.largest()
+        );
+    }
+}
