@@ -1,0 +1,40 @@
+# Typed keys put their text at the caret, and typed text replaces a selection inside one block. A block keeps its
+# id as its text changes. An input method's text that holds a line break splits the block there.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 1 offset 4
+
+type " and bread"
+expect note 2 blocks body "Milk and bread"
+expect caret at note 2 block 1 offset 14
+expect note 2 block ids "019b7711-9680-7922-910a-e3d566858484"
+
+# Shift and the left arrow select "bread", which the typed word replaces.
+press keys for extend selection word left
+expect selection from note 2 block 1 offset 14 to note 2 block 1 offset 9
+type "jam"
+expect note 2 blocks body "Milk and jam"
+expect caret at note 2 block 1 offset 12
+
+# Typing in the middle of a word, with a letter of two bytes.
+press keys for move word left
+type "é"
+expect note 2 blocks body "Milk and éjam"
+expect caret at note 2 block 1 offset 11
+
+input method commits "x\ny"
+expect note 2 blocks body "Milk and éx", body "yjam"
+expect caret at note 2 block 2 offset 1
+# The new block's id begins with the time of the edit: the launch time, as no host time has passed.
+expect note 2 block ids "019b7711-9680-7922-910a-e3d566858484", "01a1f308-c280-7124-8eb5-277febeae439"
+expect note 1 blocks body "Eggs"
+refresh
+expect frame

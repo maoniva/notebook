@@ -1,0 +1,42 @@
+# Backspace deletes the character before the caret. At a block's start it joins the block to the one before, which
+# keeps its id and kind, with the caret between the two texts; onto an empty block it removes the empty block
+# instead. At the start of a list item it makes the item body.
+
+note
+  small heading "Plan"
+  body ""
+  body "Walk"
+  bullet "the dog"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 4 offset 7
+press keys for delete backward
+expect handled
+expect note 1 blocks small heading "Plan", body "", body "Walk", bullet "the do"
+
+# At the start of a list item, Backspace makes it body and joins nothing.
+press keys for move to line start
+press keys for delete backward
+expect note 1 blocks small heading "Plan", body "", body "Walk", body "the do"
+expect caret at note 1 block 4 offset 0
+
+# Then it joins the block to the one before.
+press keys for delete backward
+expect note 1 blocks small heading "Plan", body "", body "Walkthe do"
+expect caret at note 1 block 3 offset 4
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484"
+
+# Onto an empty block, the empty block goes and the block keeps its own id.
+press keys for move to line start
+press keys for delete backward
+expect note 1 blocks small heading "Plan", body "Walkthe do"
+expect caret at note 1 block 2 offset 0
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a802-7922-910a-e3d566858484"
+press keys for delete backward
+expect note 1 blocks small heading "PlanWalkthe do"
+expect caret at note 1 block 1 offset 4
+refresh
+expect frame
