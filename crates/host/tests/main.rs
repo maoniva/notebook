@@ -1,5 +1,7 @@
 //! Tests of `host` through its public interface, driving small apps.
 
+#[cfg(target_os = "linux")]
+mod clipboard;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod data_folder;
 #[cfg(target_os = "linux")]

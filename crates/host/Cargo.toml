@@ -24,6 +24,7 @@ geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+clipboard-rs = { version = "=0.3.5", default-features = false }
 softbuffer = { version = "=0.4.8", default-features = false, features = [
     "x11",
     "x11-dlopen",
