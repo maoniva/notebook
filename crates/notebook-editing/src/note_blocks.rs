@@ -71,6 +71,23 @@ impl<'a> NoteBlocks<'a> {
         Ok(self.next()?.map(Block::order_key))
     }
 
+    /// The place just after the block at `index` and its child blocks: every block after a list item in its note
+    /// that is deeper than it, up to the first that is not. Any other block has none.
+    pub fn child_blocks_end(&self, index: usize) -> Result<usize, Refusal> {
+        let block = &self.blocks[index].block;
+        if !is_list_item(block.kind()) {
+            return Ok(index + 1);
+        }
+        match self.blocks[index + 1..]
+            .iter()
+            .position(|note_block| note_block.block.indent() <= block.indent())
+        {
+            Some(after) => Ok(index + 1 + after),
+            None if self.ends_note => Ok(self.blocks.len()),
+            None => Err(Refusal::NeighbourNotLoaded),
+        }
+    }
+
     pub fn finish(
         &self,
         mut edited: Vec<NoteBlock>,

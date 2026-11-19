@@ -69,6 +69,8 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("check or uncheck", &["Control+Enter"]),
     ("indent", &["Tab", "Control+]"]),
     ("outdent", &["Shift+Tab", "Control+["]),
+    ("move blocks up", &["Control+Alt+ArrowUp"]),
+    ("move blocks down", &["Control+Alt+ArrowDown"]),
     ("new note", &["Control+N"]),
     (
         "larger text size",
@@ -139,6 +141,8 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("check or uncheck", &["Command+Enter"]),
     ("indent", &["Tab", "Command+]"]),
     ("outdent", &["Shift+Tab", "Command+["]),
+    ("move blocks up", &["Alt+Command+ArrowUp"]),
+    ("move blocks down", &["Alt+Command+ArrowDown"]),
     ("new note", &["Command+N"]),
     (
         "larger text size",

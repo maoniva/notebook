@@ -1,6 +1,7 @@
 use host_contract::{
     KeyConventions, KeyEvent, KeyState, ModifierKey, NamedKey, TextCommand, TextDirection, TextUnit,
 };
+use notebook_editing::MoveDirection;
 use notebook_model::{Formats, Kind};
 
 use crate::key_chords::KeyChord;
@@ -41,6 +42,9 @@ pub enum Action {
     Indent,
     /// Makes every block the selection touches one shallower, a list item with its child blocks.
     Outdent,
+    /// Moves every block the selection touches one place up or down in its note, a list item with its child blocks,
+    /// keeping the selection on the text moved.
+    MoveBlocks(MoveDirection),
     /// Adds a note at the end of the notebook and goes to it, or goes to the newest note when it is blank.
     NewNote,
     /// Steps the text size, keeping the caret's block where it is on screen when the caret is in view, and the
@@ -177,7 +181,8 @@ const MINUS: KeyChord = KeyChord::letter('-');
 const UNDERSCORE: KeyChord = KeyChord::letter('_');
 
 use Action::{
-    ChangeTextSize, Delete, Extend, Indent, Move, MoveToNotebookEnd, NewNote, Outdent, Redo,
+    ChangeTextSize, Delete, Extend, Indent, Move, MoveBlocks, MoveToNotebookEnd, NewNote, Outdent,
+    Redo,
     SelectAll, SetKind, SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind, Undo,
 };
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
@@ -373,6 +378,18 @@ pub const ACTIONS: &[ActionRow] = &[
         "outdent",
         &[shift(TAB), control(OPENING_BRACKET)],
         &[shift(TAB), command(OPENING_BRACKET)],
+    ),
+    row(
+        MoveBlocks(MoveDirection::Up),
+        "move blocks up",
+        &[alt(control(UP))],
+        &[alt(command(UP))],
+    ),
+    row(
+        MoveBlocks(MoveDirection::Down),
+        "move blocks down",
+        &[alt(control(DOWN))],
+        &[alt(command(DOWN))],
     ),
     row(NewNote, "new note", &[control(N)], &[command(N)]),
     row(
