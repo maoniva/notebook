@@ -40,19 +40,8 @@ impl ProcessorRenderer {
     /// Draws a display list into a new image `width` by `height` pixels, which starts clear, at one image pixel per
     /// pixel of the display list.
     pub fn draw(&mut self, display_list: &DisplayList, width: u16, height: u16) -> Image {
-        self.draw_at_scale(display_list, Scale(1.0), ImageSize { width, height })
-    }
-
-    /// Draws a display list into a new image of `size`, which starts clear, at `scale` image pixels per pixel of
-    /// the display list.
-    pub fn draw_at_scale(
-        &mut self,
-        display_list: &DisplayList,
-        scale: Scale,
-        size: ImageSize,
-    ) -> Image {
-        let mut image = Image::blank(size);
-        self.draw_onto(display_list, scale, &mut image);
+        let mut image = Image::blank(ImageSize { width, height });
+        self.draw_onto(display_list, Scale(1.0), &mut image);
         image
     }
 

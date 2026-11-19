@@ -24,7 +24,6 @@ enum SurfaceKind {
     OffScreen(Option<wgpu::Texture>),
 }
 
-/// The texture the next frame is drawn onto, which is presented once drawn when it belongs to a platform's surface.
 pub(super) enum NextTexture {
     Platform(wgpu::SurfaceTexture),
     OffScreen(wgpu::Texture),
