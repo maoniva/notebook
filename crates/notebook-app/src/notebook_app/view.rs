@@ -1,9 +1,8 @@
-use notebook_drawing::{NoteContents, estimated_note_height};
+use notebook_drawing::{NOTE_VIEW_MARGINS, NoteContents, estimated_note_height};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, ViewportAnchor};
 use text_layout::TextLayoutEnvironment;
 
 use super::NotebookApp;
-use crate::settings::NOTE_VIEW_MARGINS;
 
 impl NotebookApp {
     pub(super) fn open_view(
