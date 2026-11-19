@@ -50,8 +50,15 @@ pub struct Scene {
     pub hosts: Vec<HostKind>,
     pub app_area: Size,
     pub launched_at: Time,
+    /// The text size the app opens at when the library holds none, and goes back to with the key for the default
+    /// text size; `None` for the app's own default.
+    pub default_text_size: Option<u16>,
     pub first_step_line: usize,
 }
+
+/// The default text size of a script whose scene names none: the size every script was written at before the app's
+/// own default became 13 px, so that their literals hold.
+const UNNAMED_DEFAULT_TEXT_SIZE: u16 = 17;
 
 #[derive(Clone, Copy, Debug)]
 enum SceneWord {
@@ -60,6 +67,7 @@ enum SceneWord {
     Host,
     AppArea,
     LaunchedAt,
+    DefaultTextSize,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -68,6 +76,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("host", SceneWord::Host),
     ("app area", SceneWord::AppArea),
     ("launched at", SceneWord::LaunchedAt),
+    ("default text size", SceneWord::DefaultTextSize),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -91,6 +100,7 @@ pub struct SceneLines {
     hosts: Option<Vec<HostKind>>,
     app_area: Option<Size>,
     launched_at: Option<Time>,
+    default_text_size: Option<Option<u16>>,
 }
 
 impl SceneLines {
@@ -137,6 +147,21 @@ impl SceneLines {
                     &mut self.launched_at,
                     utc_time(&date.text, &time.text)?,
                     "a launch time",
+                )?;
+            }
+            SceneWord::DefaultTextSize => {
+                let default_text_size = if values.next_is("of") {
+                    values.exactly("of")?;
+                    values.exactly("the")?;
+                    values.exactly("app")?;
+                    None
+                } else {
+                    Some(values.number("a whole number of pixels, or \"of the app\"")?)
+                };
+                set_once(
+                    &mut self.default_text_size,
+                    default_text_size,
+                    "a default text size",
                 )?;
             }
         }
@@ -187,6 +212,9 @@ impl SceneLines {
             hosts: self.hosts.ok_or_else(|| missing("host"))?,
             app_area: self.app_area.ok_or_else(|| missing("app area"))?,
             launched_at: self.launched_at.ok_or_else(|| missing("launch time"))?,
+            default_text_size: self
+                .default_text_size
+                .unwrap_or(Some(UNNAMED_DEFAULT_TEXT_SIZE)),
             first_step_line: line,
         })
     }

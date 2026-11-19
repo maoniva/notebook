@@ -52,6 +52,7 @@ pub struct ScriptRun {
     names: LibraryNames,
     library_path: PathBuf,
     launched_at: Time,
+    default_text_size: Option<u16>,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
 }
@@ -83,7 +84,13 @@ impl ScriptRun {
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
         let storage = RecordedStorage::default();
-        let app = launched_app(&path, scene.launched_at, &storage).map_err(failure)?;
+        let app = launched_app(
+            &path,
+            scene.launched_at,
+            scene.default_text_size,
+            &storage,
+        )
+        .map_err(failure)?;
         let Some(host) =
             open_host(app, host.state(scene.app_area), host.words()).map_err(failure)?
         else {
@@ -99,6 +106,7 @@ impl ScriptRun {
             names,
             library_path: path,
             launched_at: scene.launched_at,
+            default_text_size: scene.default_text_size,
             pointer_shape: None,
             storage,
         };
@@ -226,7 +234,12 @@ impl ScriptRun {
             write_library_file(save, &self.library_path)
                 .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))?;
         }
-        let app = launched_app(&self.library_path, self.launched_at, &self.storage)?;
+        let app = launched_app(
+            &self.library_path,
+            self.launched_at,
+            self.default_text_size,
+            &self.storage,
+        )?;
         self.requests.clear();
         self.last_refresh_drew = None;
         self.last_outcome = None;
@@ -475,16 +488,21 @@ impl ScriptRun {
 fn launched_app(
     library_path: &Path,
     launched_at: Time,
+    default_text_size: Option<u16>,
     recorded: &RecordedStorage,
 ) -> Result<NotebookApp, String> {
     let storage = start_storage_thread()
         .map_err(|error| format!("the storage thread cannot start: {error}"))?;
-    Ok(NotebookApp::new(
+    let app = NotebookApp::new(
         recorded.link(storage)?,
         library_path.to_path_buf(),
         launched_at,
         RANDOM_SEED,
-    ))
+    );
+    Ok(match default_text_size {
+        Some(default_text_size) => app.with_default_text_size(default_text_size),
+        None => app,
+    })
 }
 
 fn joined(values: impl Iterator<Item = impl ToString>) -> String {
