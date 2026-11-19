@@ -18,9 +18,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
 | The numbers of a list that starts above the loaded blocks. `ListNumbering` counts from the first loaded block, so a numbered item whose list began in blocks not loaded yet is numbered too low until they load, when its layout is made again with the right number. | `notebook-library`, with a read of the kinds and indents before the loaded blocks |
-| A section break drawn as its text while the selection touches its block (spec question 6), so that it can be edited. There is no selection yet, so every section break is drawn as a divider. | `notebook-drawing`, with the selection |
+| A section break drawn as its text while the selection touches its block (spec question 6), so that it can be edited. Every section break is drawn as a divider, and a caret in one is drawn over the divider where its text would be. | `notebook-drawing`, with the selection |
 | A tick drawn in a checked checkbox. None of the bundled Inter files has a check mark and the display list has no lines, so a checked box is filled and its text drawn in a lighter ink. | `drawing` (lines), or a check mark glyph |
-| Where the caret sits, which text offset a point hits, and where a line starts and ends. Phase 1 builds them with the editor. | `text-layout` |
+| Where a line starts and ends, and where characters and words begin and end, for moving the caret with the keys. `ParagraphLayout` says where the caret sits at a text offset and which text offset a point hits. | `text-layout` |
+| A caret at the end of a line that breaks inside a word. A text position has no affinity, so the text offset between such a line's last character and the next line's first is drawn at the next line's start, and a press past the end of such a line puts the caret before its last character. A line that breaks at a space is not affected: a press past its end puts the caret before the space. | `notebook-model` (an affinity on a text position), `text-layout` |
 | A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
 | Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition. winit's XIM drops them; IBus's D-Bus `InputContext` has them all (`docs/research/linux-text-input.md`). | `host` (desktop), talking to IBus beside winit |
 | Stating the cause of a change on Wayland (`set_text_change_cause`), which text-input-v3 asks for and winit never sends | `host` (desktop), one call on winit's text input object |
@@ -72,9 +73,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The iOS app in TestFlight or the App Store, or on a phone the team's profile does not list. `tools/bundle-ios.sh --device` signs for development with an Xcode-managed profile already on the Mac, and its version stays 0.0.0. | `tools/` |
 | The macOS app on another Mac: signing with a Developer ID and notarising. `tools/bundle-mac.sh` signs ad hoc, which Gatekeeper refuses in a copy downloaded on another Mac. | `tools/` |
 | Putting a library on an iPhone or a Mac from inside the app. `tools/install-mac.sh` and `tools/install-iphone.sh` copy a library file into the app's data folder from the Mac. | `notebook-store`, with sync |
-| Keys, pointer presses and text input in the desktop host. `WindowHost` passes the wheel, the pointer's position for it, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. | `host` (desktop) |
+| Keys and text input in the desktop host, and touches and pens on Linux. `WindowHost` passes the wheel, the mouse's moves and the presses and releases of its buttons, modifiers, the window's size, scale, focus and visibility and closing, and never starts text input. The pointer entering and leaving the window is not passed either. | `host` (desktop) |
 | Host services in the desktop host. Every service request is answered `Failed(Unavailable)` once the turn ends, the clipboard included. | `host` (desktop) |
-| Pointer shapes in the desktop host. `HostRequest::PointerShape` is ignored. | `host` (desktop) |
 | The app leaving the screen on Wayland. winit reports no `Occluded` there, so the desktop host sends no `Background` or `Foreground` on Wayland. | `host` (desktop) |
 | A title in the window's own decorations on Wayland. winit's `wayland-csd-adwaita-notitle` is used because drawing the title loads fontconfig and scans the system's fonts (`docs/research/renderer-cold-open.md`). | `host` (desktop) |
 | A window size chosen by the person and kept between launches. The program opens a 1200 by 900 window. | `host` (desktop), `notebook-store` |
@@ -107,7 +107,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A title or a preview for a note. Defined when the list of notes is planned. | `notebook-model` |
 | Formatting kept when pasting from other apps | `notebook-editing` |
 | Which characters a block's text may hold beyond refusing NUL, such as whether it may contain a line break. `Block::new` refuses only NUL. | `notebook-model` |
-| Text positions, selections and fragments. Phase 1 builds them with the editor. | `notebook-model` |
+| Fragments. Phase 1 builds them with cut, copy and paste. `notebook-model` holds text positions and selections. | `notebook-model` |
+| Presses by a finger or a pen. `NotebookApp` places the caret only on a primary press of a mouse; touch is ticket #47. | `notebook-app`, `notebook-editor` |
+| Keeping the blocks of the selection loaded. The caret's block is let go of like any other block far from the viewport, and the caret is drawn again once its block is read back. | `notebook-library` |
+| The pointer shape when the notebook view moves under a still pointer. `NotebookApp` works out the shape when the pointer moves or enters, so scrolling text under a still pointer leaves the shape it had. | `notebook-app` |
 | Formats on the blocks a script writes. A block line gives a kind, an indent and text, and its text carries no spans. | `notebook-test-support`, the block lines of `docs/design/scripts.md` |
 
 ## Checks

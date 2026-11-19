@@ -1,7 +1,8 @@
 #!/bin/sh
-# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves two
-# screenshots: the first screen, and the screen after ten clicks of the wheel. It also counts the frames presented
-# at launch, while nothing happens, and after the wheel. Run it through `livetree task screenshot`.
+# Runs the program on a copy of the large generated library under a virtual X screen of its own, and saves three
+# screenshots: the first screen, the screen after ten clicks of the wheel, and the screen after a click on the text,
+# which puts the caret where it was clicked. It also counts the frames presented at launch, while nothing happens,
+# after the wheel and after the click. Run it through `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
 set -eu
@@ -11,6 +12,7 @@ output_folder=${1:-/var/tmp/notebook-rust/screenshots}
 large_library=/var/tmp/notebook-rust/generated-libraries/large.sqlite
 screen_size=1200x900
 wheel_clicks=10
+click_place="603 452"
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
@@ -78,6 +80,11 @@ sleep 1
 frames_after_wheel=$(($(frames) - frames_at_launch - frames_while_idle))
 screenshot after-wheel.png
 
+DISPLAY="$display" xdotool mousemove $click_place click 1
+sleep 0.2
+frames_after_click=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel))
+screenshot after-click.png
+
 kill "$app_pid"
 wait "$app_pid" 2>/dev/null || true
 app_pid=""
@@ -85,8 +92,9 @@ app_pid=""
 echo "Frames presented at launch: $frames_at_launch"
 echo "Frames presented in 2 s with nothing happening: $frames_while_idle"
 echo "Frames presented after $wheel_clicks clicks of the wheel: $frames_after_wheel"
+echo "Frames presented in 0.2 s after a click at $click_place: $frames_after_click"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
-echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png"
+echo "Screenshots: $output_folder/first-screen.png $output_folder/after-wheel.png $output_folder/after-click.png"
 echo "Frame log: $output_folder/frames.log"
 if [ "$frames_while_idle" -ne 0 ]; then
     echo "The program presented frames while nothing happened" >&2
@@ -94,5 +102,9 @@ if [ "$frames_while_idle" -ne 0 ]; then
 fi
 if [ "$frames_after_wheel" -eq 0 ] || cmp -s "$output_folder/first-screen.png" "$output_folder/after-wheel.png"; then
     echo "The wheel did not move the notebook" >&2
+    exit 1
+fi
+if [ "$frames_after_click" -eq 0 ] || cmp -s "$output_folder/after-wheel.png" "$output_folder/after-click.png"; then
+    echo "The click did not move the caret" >&2
     exit 1
 fi

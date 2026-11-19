@@ -43,3 +43,6 @@ click at 400 300
 expect caret at note 2 block 1 offset 0
 click at 400 400
 expect caret at note 2 block 1 offset 0
+refresh
+expect frame
+expect caret drawn at 79 533
