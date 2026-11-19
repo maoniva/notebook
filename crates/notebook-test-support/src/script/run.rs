@@ -37,6 +37,7 @@ mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
 mod toolbar_checks;
+mod touch_checks;
 mod window_checks;
 
 const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
@@ -61,6 +62,7 @@ pub struct ScriptRun {
     storage: RecordedStorage,
     haptics: ScriptHaptics,
     clipboard: ScriptClipboard,
+    text_input_requests: Vec<String>,
 }
 
 impl ScriptRun {
@@ -112,6 +114,7 @@ impl ScriptRun {
             storage,
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
+            text_input_requests: Vec::new(),
         };
         run.take_requests();
         Ok(Some(run))
@@ -163,6 +166,7 @@ impl ScriptRun {
         }
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
+        self.note_text_input_requests(&requests);
         self.requests.extend(requests);
     }
 
@@ -200,6 +204,7 @@ impl ScriptRun {
             Step::PlaceWindow(place) => self.host.place_window(place),
             Step::InputMethod(ref input) => self.host.use_input_method(input),
             Step::Toolbar(ref toolbar_step) => return Some(self.take_toolbar_step(toolbar_step)),
+            Step::Touch(ref touch_step) => return Some(self.take_touch_step(touch_step)),
             Step::Clipboard(ref clipboard) if clipboard.is_input() => {
                 return Some(self.take_clipboard_input(clipboard));
             }
@@ -336,6 +341,7 @@ impl ScriptRun {
             | Step::InputMethodCommits(_)
             | Step::InputMethod(_)
             | Step::Toolbar(_)
+            | Step::Touch(_)
             | Step::Lifecycle(_)
             | Step::RefuseSaves(_)
             | Step::StorageTakesTime(_)

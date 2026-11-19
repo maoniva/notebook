@@ -1,0 +1,80 @@
+use host_contract::{App, HitKind, HostRequest, PointerId, PointerPhase};
+
+use super::ScriptRun;
+use crate::script::touch_steps::{Finger, TouchStep, WrittenTextInputRequest};
+
+const FIRST_FINGER: PointerId = PointerId(1);
+const SECOND_FINGER: PointerId = PointerId(2);
+
+impl ScriptRun {
+    pub(super) fn take_touch_step(&mut self, step: &TouchStep) -> Result<(), String> {
+        let outcome = match *step {
+            TouchStep::Finger { finger, phase, at } => {
+                let pointer = match finger {
+                    Finger::First => FIRST_FINGER,
+                    Finger::Second => SECOND_FINGER,
+                };
+                self.host.send_finger(pointer, phase, at)?
+            }
+            TouchStep::Tap(at) => {
+                let touched = self.host.send_finger(FIRST_FINGER, PointerPhase::Down, at)?;
+                self.host.send_finger(FIRST_FINGER, PointerPhase::Up, at)?;
+                touched
+            }
+            TouchStep::ExpectHitKind(at, expected) => {
+                let kind = self.host.app().hit_kind(at);
+                if kind == expected {
+                    return Ok(());
+                }
+                return Err(format!(
+                    "expected {} at {} {}, but the app said {}",
+                    hit_kind_words(expected),
+                    at.x,
+                    at.y,
+                    hit_kind_words(kind)
+                ));
+            }
+            TouchStep::ExpectTextInputRequests(ref expected) => {
+                return self.check_text_input_requests(expected);
+            }
+        };
+        self.last_outcome = Some(outcome);
+        Ok(())
+    }
+
+    pub(super) fn note_text_input_requests(&mut self, requests: &[HostRequest]) {
+        for request in requests {
+            if let HostRequest::TextInput(text_input) = request {
+                self.text_input_requests
+                    .push(WrittenTextInputRequest(text_input).to_string());
+            }
+        }
+    }
+
+    fn check_text_input_requests(&mut self, expected: &[String]) -> Result<(), String> {
+        let made = std::mem::take(&mut self.text_input_requests);
+        if made == expected {
+            return Ok(());
+        }
+        let said = |requests: &[String]| {
+            if requests.is_empty() {
+                "none".to_owned()
+            } else {
+                requests.join(", ")
+            }
+        };
+        Err(format!(
+            "expected the text input requests {}, but the app made {}",
+            said(expected),
+            said(&made)
+        ))
+    }
+}
+
+const fn hit_kind_words(kind: HitKind) -> &'static str {
+    match kind {
+        HitKind::Text => "text",
+        HitKind::Control => "a control",
+        HitKind::Background => "background",
+    }
+}
