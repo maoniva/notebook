@@ -17,6 +17,7 @@ use super::scroll_view::HostScrollView;
 use crate::apple::Utf16Range;
 
 const NOTIFICATION_PREFIX: &str = "com.avinoam.notebook-rust.scenario.";
+const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const VERBS: [&str; 6] = ["dump", "focus", "select", "locate", "undo", "redo"];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -152,6 +153,8 @@ fn act_on_app(scroll_view: &HostScrollView, verb: &str, units: usize) {
                 start: units,
                 end: units,
             });
+            let caret = view.caret_rect_on_screen(units);
+            scroll_view.show_content_at(caret.origin.y - CARET_TOP_AFTER_SELECT);
         }
         "locate" => {
             scroll_view.show_start();

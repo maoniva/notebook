@@ -183,7 +183,9 @@ async def main(udid, steps):
                     raise SystemExit(f"no element labelled {argument!r}")
                 await client.send_events(tap(*point))
             elif verb == "candidate":
-                row = sorted((e for e in await elements(client) if 455 < e["frame"]["y"] < 480 and (e.get("AXLabel") or "") not in ("", "More suggestions", "Close more suggestions")), key=lambda e: e["frame"]["x"])
+                described = await elements(client)
+                key_top = min((e["frame"]["y"] for e in described if e.get("type") in ("Button", "Key") and e["frame"]["y"] > 400), default=480)
+                row = sorted((e for e in described if key_top - 60 < e["frame"]["y"] < key_top - 5 and (e.get("AXLabel") or "") not in ("", "More suggestions", "Close more suggestions")), key=lambda e: e["frame"]["x"])
                 if len(row) <= int(argument):
                     raise SystemExit(f"no candidate {argument}: {[e.get('AXLabel') for e in row]}")
                 chosen = row[int(argument)]
