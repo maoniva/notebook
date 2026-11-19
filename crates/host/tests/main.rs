@@ -4,6 +4,7 @@
 mod clipboard;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod data_folder;
+mod document_app;
 #[cfg(target_os = "linux")]
 mod input_method;
 mod macos_host;
@@ -12,6 +13,7 @@ mod scroll_comparison;
 mod scroller_host;
 #[cfg(target_os = "linux")]
 mod typing;
+mod utf16_document;
 #[cfg(target_os = "linux")]
 mod window_host;
 #[cfg(target_os = "linux")]
