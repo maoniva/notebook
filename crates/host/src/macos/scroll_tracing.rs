@@ -8,7 +8,9 @@ use std::time::Duration;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
-use objc2_app_kit::{NSEvent, NSEventType, NSScrollView, NSWindow, NSWindowCollectionBehavior};
+use objc2_app_kit::{
+    NSEvent, NSEventType, NSFloatingWindowLevel, NSScrollView, NSWindow, NSWindowCollectionBehavior,
+};
 use objc2_core_foundation::{
     CFRetained, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver, kCFRunLoopCommonModes,
 };
@@ -73,14 +75,15 @@ impl RefreshTarget {
 }
 
 /// Starts recording a scroll trace of `scroll_view` in `window`, and playing the scroll `options` names, from the
-/// next refresh of the display. The window joins whichever Space is active, over an app in full screen too, so that
-/// it can be seen and its frames are drawn.
+/// next refresh of the display. The window joins whichever Space is active, over an app in full screen too, and
+/// floats over other apps' windows, so that it can be seen and its frames are drawn.
 pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTraceOptions) {
     let mtm = MainThreadMarker::from(window);
     window.setCollectionBehavior(
         NSWindowCollectionBehavior::CanJoinAllSpaces
             | NSWindowCollectionBehavior::FullScreenAuxiliary,
     );
+    window.setLevel(NSFloatingWindowLevel);
     window.orderFrontRegardless();
     let target = RefreshTarget::new(mtm);
     let target_object: &AnyObject = &target;
