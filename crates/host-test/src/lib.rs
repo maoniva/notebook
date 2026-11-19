@@ -18,4 +18,4 @@ pub use image::draw_image;
 pub use ios::ios_state;
 pub use linux_desktop::linux_desktop_state;
 pub use macos_desktop::macos_desktop_state;
-pub use test_host::TestHost;
+pub use test_host::{ScrollerPlace, TestHost};

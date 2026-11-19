@@ -24,6 +24,10 @@ pub enum Step {
         offset: f64,
         motion: ScrollerMotion,
     },
+    MoveScrollerBy {
+        distance: f64,
+        motion: ScrollerMotion,
+    },
     AppArea(Size),
     Wait(Duration),
     RepeatUntilNoFrame(Vec<Self>),
@@ -39,6 +43,10 @@ pub enum Step {
     ExpectListNumbers(Vec<u32>),
     ExpectFrameLike(String),
     ExpectScrollerMoves(Vec<ScrollerMove>),
+    ExpectScrollerAt {
+        offset: f64,
+        extent: f64,
+    },
     ExpectNoDrift,
     ExpectCaret(PositionName),
     ExpectSelection {
@@ -129,6 +137,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         })
     }),
     ("move scroller to", read_scroller_move),
+    ("move scroller by", read_scroller_move_by),
     ("app area", |values| {
         Ok(Step::AppArea(app_area_size(values)?))
     }),
@@ -171,6 +180,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         ))
     }),
     ("expect scroller moves", read_scroller_moves),
+    ("expect scroller at", read_scroller_at),
     ("expect no drift", |_| Ok(Step::ExpectNoDrift)),
     ("expect caret at", |values| {
         Ok(Step::ExpectCaret(position_name(values)?))
@@ -318,6 +328,19 @@ fn read_scroller_move(values: &mut Values) -> Result<Step, String> {
     let offset = values.number("an offset in pixels")?;
     let motion = values.one_of("dragging, decelerating, animating or settled", MOTIONS)?;
     Ok(Step::MoveScroller { offset, motion })
+}
+
+fn read_scroller_move_by(values: &mut Values) -> Result<Step, String> {
+    let distance = values.number("a distance in pixels")?;
+    let motion = values.one_of("dragging, decelerating, animating or settled", MOTIONS)?;
+    Ok(Step::MoveScrollerBy { distance, motion })
+}
+
+fn read_scroller_at(values: &mut Values) -> Result<Step, String> {
+    let offset = values.number("an offset in pixels")?;
+    values.exactly("of")?;
+    let extent = values.number("an extent in pixels")?;
+    Ok(Step::ExpectScrollerAt { offset, extent })
 }
 
 fn read_wait(values: &mut Values) -> Result<Step, String> {
