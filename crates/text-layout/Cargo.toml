@@ -1,0 +1,19 @@
+[package]
+name = "text-layout"
+description = "Lays out a styled paragraph into lines, and answers where the caret sits and which text offset a point hits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "text-layout"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
