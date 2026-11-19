@@ -40,6 +40,7 @@ struct Running {
 pub struct ContentViewIvars {
     running: RefCell<Running>,
     ended: Cell<bool>,
+    lay_out_again: Cell<Option<MainThreadWake>>,
 }
 
 define_class!(
@@ -105,6 +106,7 @@ impl HostContentView {
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
             running: RefCell::new(running),
             ended: Cell::new(false),
+            lay_out_again: Cell::new(None),
         });
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
         let content_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -112,6 +114,15 @@ impl HostContentView {
         content_view.addSubview(&drawing_view);
         content_view.addSubview(&scroll_view);
         content_view.setNeedsLayout(true);
+        let weak_content_view = Weak::new(&*content_view);
+        content_view
+            .ivars()
+            .lay_out_again
+            .set(Some(MainThreadWake::new(mtm, move || {
+                if let Some(content_view) = weak_content_view.load() {
+                    content_view.setNeedsLayout(true);
+                }
+            })));
         Ok(content_view)
     }
 
@@ -244,8 +255,10 @@ impl HostContentView {
             now,
             running.timing.frame_log.as_mut(),
         );
-        if host.wants_layout() {
-            self.setNeedsLayout(true);
+        if host.wants_layout()
+            && let Some(lay_out_again) = self.ivars().lay_out_again.get()
+        {
+            lay_out_again.wake();
         }
         host.wants_close()
     }
