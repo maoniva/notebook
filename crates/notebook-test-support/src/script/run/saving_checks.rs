@@ -1,0 +1,117 @@
+use host_contract::HostRequest;
+use notebook_model::Time;
+
+use super::ScriptRun;
+use crate::script::launch_time::utc_words;
+use crate::script::recorded_storage::{SAVE_ANSWERS, SaveAnswer};
+use crate::script::steps::{SavedAnchor, Step};
+
+impl ScriptRun {
+    pub(super) fn take_saving_input(&mut self, step: &Step) -> Option<Result<(), String>> {
+        match *step {
+            Step::Lifecycle(lifecycle) => self.host.send_lifecycle(lifecycle),
+            Step::RefuseSaves(refusing) => self.storage.refuse_saves(refusing),
+            Step::StorageTakesTime(time) => self.storage.take_time_over_saves(time),
+            _ => return None,
+        }
+        Some(Ok(()))
+    }
+
+    pub(super) fn check_saving(&self, step: &Step) -> Result<(), String> {
+        match *step {
+            Step::ExpectSaveAnswers(ref expected) => self.check_save_answers(expected),
+            Step::ExpectWindowCloses(expected) => self.check_window_closes(expected),
+            Step::ExpectNoteModified { note, time } => self.check_note_modified(note, time),
+            Step::ExpectViewportAnchor(expected) => self.check_viewport_anchor(expected),
+            _ => unreachable!("only the expectations about saving are checked here"),
+        }
+    }
+
+    fn check_save_answers(&self, expected: &[SaveAnswer]) -> Result<(), String> {
+        let answered = self.storage.take_save_answers();
+        if answered == expected {
+            return Ok(());
+        }
+        let said = |answers: &[SaveAnswer]| {
+            if answers.is_empty() {
+                return "none".to_owned();
+            }
+            answers
+                .iter()
+                .map(|answer| {
+                    SAVE_ANSWERS
+                        .iter()
+                        .find(|(_, named)| named == answer)
+                        .map_or("an unnamed answer", |(words, _)| words)
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        Err(format!(
+            "expected the saves answered {}, but they were answered {}",
+            said(expected),
+            said(&answered)
+        ))
+    }
+
+    fn check_window_closes(&self, expected: bool) -> Result<(), String> {
+        let asked = self.requests.contains(&HostRequest::Close);
+        match (expected, asked) {
+            (true, false) => {
+                Err("expected the window to close, but the app has not asked to close".to_owned())
+            }
+            (false, true) => {
+                Err("expected the window to stay open, but the app asked to close".to_owned())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn check_note_modified(&self, note: usize, expected: Time) -> Result<(), String> {
+        let id = self.names.note(note)?;
+        let expected_text = utc_words(expected);
+        let modified = self
+            .host
+            .app()
+            .notes()
+            .iter()
+            .find(|summary| summary.id == id)
+            .map(|summary| summary.modified)
+            .ok_or_else(|| {
+                format!(
+                    "expected note {note} modified at {expected_text}, but the notebook is not open"
+                )
+            })?;
+        if modified == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected note {note} modified at {expected_text}, but it was modified at {}",
+            utc_words(modified)
+        ))
+    }
+
+    fn check_viewport_anchor(&self, expected: SavedAnchor) -> Result<(), String> {
+        let expected_text = format!(
+            "the viewport anchor at {}, {} pixels below the viewport top",
+            expected.block, expected.distance_below_viewport_top
+        );
+        let Some(anchor) = self.host.app().viewport_anchor() else {
+            return Err(format!("expected {expected_text}, but there is none"));
+        };
+        let block = self.names.name_of(anchor.block);
+        if block == Some(expected.block)
+            && anchor.distance_below_viewport_top == i64::from(expected.distance_below_viewport_top)
+        {
+            return Ok(());
+        }
+        let name = block.map_or_else(
+            || "a block the library does not name".to_owned(),
+            |name| name.to_string(),
+        );
+        Err(format!(
+            "expected {expected_text}, but it is at {name}, {} pixels below the viewport top",
+            anchor.distance_below_viewport_top
+        ))
+    }
+}

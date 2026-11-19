@@ -3,8 +3,8 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, Modifiers, PointerButton, PointerEvent,
-    PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
+    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
 };
 use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;
@@ -75,6 +75,9 @@ pub trait ScriptHost {
 
     /// Gives the window the keyboard's focus, or takes it away.
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome;
+
+    /// Tells the app it is leaving the screen, coming back, or being asked to close.
+    fn send_lifecycle(&mut self, lifecycle: Lifecycle);
 
     /// Starts `app` in place of the app running, as when the program is quit and launched again.
     ///
@@ -175,6 +178,10 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
         Self::set_window_focus(self, focused)
+    }
+
+    fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
+        Self::send_lifecycle(self, lifecycle);
     }
 
     fn commit_text(&mut self, text: &str) -> EventOutcome {

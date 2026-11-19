@@ -15,6 +15,7 @@ use notebook_store_sqlite::start_storage_thread;
 use crate::generated_library::{make_library_file, write_library_file};
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::library_names::LibraryNames;
+use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::steps::{POINTER_SHAPES, SavedAnchor, Step};
@@ -25,6 +26,7 @@ use crate::script::{Failure, OpenScriptHost};
 mod block_checks;
 mod loading_checks;
 mod pointer_steps;
+mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
 
@@ -48,6 +50,7 @@ pub struct ScriptRun {
     library_path: PathBuf,
     launched_at: Time,
     pointer_shape: Option<PointerShape>,
+    storage: RecordedStorage,
 }
 
 impl ScriptRun {
@@ -75,7 +78,8 @@ impl ScriptRun {
         let names = LibraryNames::of(&save);
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
-        let app = launched_app(&path, scene.launched_at).map_err(failure)?;
+        let storage = RecordedStorage::default();
+        let app = launched_app(&path, scene.launched_at, &storage).map_err(failure)?;
         let Some(host) =
             open_host(app, host.state(scene.app_area), host.words()).map_err(failure)?
         else {
@@ -92,6 +96,7 @@ impl ScriptRun {
             library_path: path,
             launched_at: scene.launched_at,
             pointer_shape: None,
+            storage,
         };
         run.take_requests();
         Ok(Some(run))
@@ -172,7 +177,7 @@ impl ScriptRun {
             Step::PressKeysFor(row) => self.press_keys_for(row),
             Step::Type(ref text) => Ok(self.type_text(text)),
             Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
-            _ => return None,
+            _ => return self.take_saving_input(step),
         };
         Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
     }
@@ -213,7 +218,8 @@ impl ScriptRun {
             write_library_file(save, &self.library_path)
                 .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))?;
         }
-        let app = launched_app(&self.library_path, self.launched_at)?;
+        let app = launched_app(&self.library_path, self.launched_at, &self.storage)?;
+        self.requests.clear();
         self.last_refresh_drew = None;
         self.last_outcome = None;
         self.pointer_shape = None;
@@ -266,6 +272,10 @@ impl ScriptRun {
             Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
             Step::ExpectNoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
             Step::ExpectNoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
+            Step::ExpectSaveAnswers(_)
+            | Step::ExpectWindowCloses(_)
+            | Step::ExpectNoteModified { .. }
+            | Step::ExpectViewportAnchor(_) => self.check_saving(step),
             Step::Refresh
             | Step::ForceFrame
             | Step::Scroll(_)
@@ -279,7 +289,10 @@ impl ScriptRun {
             | Step::LaunchAgain(_)
             | Step::PressKeysFor(_)
             | Step::Type(_)
-            | Step::InputMethodCommits(_) => unreachable!("input is taken, not checked"),
+            | Step::InputMethodCommits(_)
+            | Step::Lifecycle(_)
+            | Step::RefuseSaves(_)
+            | Step::StorageTakesTime(_) => unreachable!("input is taken, not checked"),
         }
     }
 
@@ -439,11 +452,15 @@ impl ScriptRun {
     }
 }
 
-fn launched_app(library_path: &Path, launched_at: Time) -> Result<NotebookApp, String> {
+fn launched_app(
+    library_path: &Path,
+    launched_at: Time,
+    recorded: &RecordedStorage,
+) -> Result<NotebookApp, String> {
     let storage = start_storage_thread()
         .map_err(|error| format!("the storage thread cannot start: {error}"))?;
     Ok(NotebookApp::new(
-        storage,
+        recorded.link(storage)?,
         library_path.to_path_buf(),
         launched_at,
         RANDOM_SEED,
