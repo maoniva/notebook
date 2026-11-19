@@ -68,7 +68,7 @@ impl NotebookApp {
         self.let_go_of_layouts_not_loaded();
         let loaded = self.library.loaded_blocks();
         let in_note = || loaded.iter().filter(|note_block| note_block.note == note);
-        let (Some(first), Some(last)) = (in_note().next(), in_note().last()) else {
+        let (Some(first), Some(last)) = (in_note().next(), in_note().next_back()) else {
             return EventOutcome::Ignored;
         };
         self.selection = Some(Selection {
