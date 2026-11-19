@@ -4,6 +4,7 @@ use notebook_model::{
 };
 
 use crate::across::{Across, plan_replace_across};
+use crate::adding_notes::plan_add_note;
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
@@ -59,6 +60,7 @@ pub fn plan_edit(
             let changed = rebuilt(note.block(), |parts| parts.kind = *kind);
             note.finish(replaced(&note, changed), selection, selection)
         }
+        Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
     }
 }
 
