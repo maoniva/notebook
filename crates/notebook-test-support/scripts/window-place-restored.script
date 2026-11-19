@@ -1,0 +1,32 @@
+# At launch the host asks where to open the window before it makes it, and the app answers with the place saved in
+# the library file: the size of the window's inside, where its frame's corner was on the screen and whether it was
+# maximised. A place with no position, as Wayland reports, opens at its size alone.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+window placed 900 by 700 at -40 25
+close window
+expect saves saved
+launch again
+expect window opens 900 by 700 at -40 25
+refresh
+
+app area 1920 by 1080
+window placed 900 by 700 at -40 25 maximised
+close window
+expect saves saved
+launch again
+expect window opens 900 by 700 at -40 25 maximised
+refresh
+
+window placed 640 by 480
+close window
+expect saves saved
+launch again
+expect window opens 640 by 480
+refresh

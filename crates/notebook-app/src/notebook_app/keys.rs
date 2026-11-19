@@ -52,7 +52,8 @@ impl NotebookApp {
             | Action::ToggleListKind(_)
             | Action::ToggleChecked
             | Action::Indent
-            | Action::Outdent => self.run_kind_action(action, time),
+            | Action::Outdent
+            | Action::MoveBlocks(_) => self.run_kind_action(action, time),
             Action::NewNote => self.new_note(time),
             Action::ChangeTextSize(change) => self.change_text_size(change, time),
         }

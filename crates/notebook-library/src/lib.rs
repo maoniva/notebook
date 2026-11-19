@@ -17,6 +17,7 @@ mod patches;
 mod saving;
 mod summaries;
 mod undoing;
+mod window_place;
 
 pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
 pub use patches::apply_patch;

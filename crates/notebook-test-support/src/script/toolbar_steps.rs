@@ -1,7 +1,8 @@
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{InputOffset, InputSelection};
 
-use crate::script::steps::{ReadStep, Step, app_area_size};
+use crate::script::steps::{ReadStep, Step};
+use crate::script::window_steps::app_area_size;
 use crate::script::words::Values;
 
 /// A step about the toolbar and the parts of the app area it keeps clear of.

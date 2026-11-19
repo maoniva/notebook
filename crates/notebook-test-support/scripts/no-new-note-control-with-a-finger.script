@@ -1,0 +1,26 @@
+# When the pointer is a finger, the new note control is not in the notebook view and no room is kept for it: the
+# notebook view is its note views and note separators alone, and nothing is drawn below the last note at the end,
+# even with a mouse over the place where the control would be.
+#
+# Both notes are shorter than the viewport, so the notebook view is 800 + 1 + 800 pixels tall, as in
+# `new-note-on-ios`.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect notebook height 1601
+expect no control for new note
+
+move pointer to 200 770
+wait 150 ms
+refresh
+expect no control for new note
+force frame
+expect frame like no-new-note-control-with-a-finger

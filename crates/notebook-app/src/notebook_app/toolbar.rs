@@ -154,15 +154,22 @@ impl NotebookApp {
         Some((toolbar.rect(), controls))
     }
 
-    /// The toolbar's controls the last frame drew, each by the name of its action, with where it is.
+    /// The controls the last frame drew, the toolbar's and the new note control, each by the name of its action,
+    /// with where it is.
     ///
     /// A frame holds the controls as shapes and glyphs, so this is how a script finds a control to press.
     #[must_use]
     pub fn drawn_controls(&self) -> Vec<(&'static str, Rect)> {
-        match &self.toolbar.toolbar {
+        let mut controls = match &self.toolbar.toolbar {
             Some(toolbar) if self.toolbar.drawn => toolbar.control_rects(),
             _ => Vec::new(),
-        }
+        };
+        controls.extend(self.drawn_new_note_control());
+        controls
+    }
+
+    pub(super) const fn toolbar_shown(&self) -> bool {
+        self.toolbar.offered && self.selection.is_some()
     }
 
     fn place_toolbar(
@@ -281,7 +288,7 @@ impl NotebookApp {
     }
 }
 
-const fn theme_for(state: HostState) -> Theme {
+pub(super) const fn theme_for(state: HostState) -> Theme {
     match state.preferences.appearance {
         Appearance::Light => Theme::LIGHT,
         Appearance::Dark => Theme::DARK,

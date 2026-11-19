@@ -1,0 +1,41 @@
+# A list item moves with its child blocks, whatever their kind. Going up, what moves steps over the list item before
+# it with all of that item's child blocks. A child block moved up past its parent block steps over the parent block
+# alone, and keeps its indent unless the list item rule needs a shallower one.
+
+note
+  body "Plan"
+  bullet "Fruit"
+  bullet indent 1 "Apples"
+  body indent 2 "Green ones"
+  bullet "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 5 offset 5
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a804-76d2-9e32-45407746f20c"
+press keys for move blocks up
+expect handled
+expect note 1 blocks body "Plan", bullet "Bread", bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones"
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a804-76d2-9e32-45407746f20c", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002"
+expect caret at note 1 block 2 offset 5
+
+press keys for move down
+press keys for move blocks up
+expect note 1 blocks body "Plan", bullet "Fruit", bullet indent 1 "Apples", body indent 2 "Green ones", bullet "Bread"
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a804-76d2-9e32-45407746f20c"
+expect caret at note 1 block 2 offset 5
+
+press keys for move down
+press keys for move to line end
+expect caret at note 1 block 3 offset 6
+press keys for move blocks up
+expect note 1 blocks body "Plan", bullet indent 1 "Apples", body indent 2 "Green ones", bullet "Fruit", bullet "Bread"
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a804-76d2-9e32-45407746f20c"
+press keys for move blocks up
+expect note 1 blocks bullet "Apples", body indent 2 "Green ones", body "Plan", bullet "Fruit", bullet "Bread"
+expect note 1 block ids "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a804-76d2-9e32-45407746f20c"
+expect caret at note 1 block 1 offset 6
+refresh
+expect frame

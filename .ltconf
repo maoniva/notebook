@@ -5,6 +5,7 @@ tasks:
   test: cargo nextest run --locked --workspace
   check: cargo xtask check
   platforms: cargo xtask check platforms
+  verify: tools/verify.sh
   lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
   large-library: cargo run --locked --release -p notebook-test-support --bin generate-library -- large
   format:
@@ -13,6 +14,7 @@ tasks:
   screenshot: tools/screenshot-linux.sh
   drive: tools/drive-linux.sh
   input-method: tools/input-method-linux.sh
+  window-place: tools/window-place-linux.sh
   speed: cargo xtask speed
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling
