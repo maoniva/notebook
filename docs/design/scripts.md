@@ -16,6 +16,12 @@ ticket extends this one format with the steps and expectations it needs. The run
   writes each frame a script compares over its stored image instead of comparing.
 - Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
+- The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a
+  real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
+  a driven window. `livetree task drive` runs every script on
+  Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
+  abilities are another platform's is not run there. Each script's saved frames, frame log and report go to
+  `/var/tmp/notebook-rust/driven/<name>/`.
 
 ## The shape of a script
 
@@ -73,6 +79,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
 | `scroll <n> lines up` or `down` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area |
 | `scroll <n> pixels up` or `down` | A smooth wheel moves `n` pixels, at the middle of the app area |
+| `fingers down` | Fingers touch the trackpad, at the middle of the app area: a `FingerStart` with no movement |
+| `fingers move <n> pixels up` or `down` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
+| `fingers up` | The fingers lift from the trackpad: a `FingerEnd` with no movement |
 | `move scroller to <offset> dragging` | The scroller the host owns moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scroller has one. |
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
@@ -90,8 +99,21 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
 
+## On the script driver
+
+Every step means what it means on the test host, with these differences:
+
+- `refresh` and `force frame` present the frame through the host's presenting path, and save the image presented.
+- `scroll` gives the host a wheel turned by lines or by device pixels at the middle of the app area, in the units the
+  platform reports.
+- `app area` asks the platform for a window of that size.
+- `expect frame like` compares the image the host presented, and fails at a scale other than 1.
+- After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
+  a script ends with the app at rest.
+
 ## Extending the format
 
-A ticket that needs a new step or expectation adds it here and to the runner in the same change, phrased in glossary
+A ticket that needs a new step or expectation adds it here and to the runner in the same change, with what it
+does on the script driver if it needs more of the script host than the steps before it, phrased in glossary
 terms and plain words as the ones above are. An expectation compares against literal values written in the script,
 never against values the runner works out the way the app does.

@@ -14,8 +14,9 @@ use objc2_ui_kit::{
     UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle, UIView, UIViewAutoresizing,
 };
 
-use super::presenting::present;
-use super::scroller_host::{ScrollerChange, ScrollerHost, ViewSize};
+use super::IOS_ABILITIES;
+use crate::apple::{ScrollerChange, ScrollerHost, StartingState, ViewSize, present};
+use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
@@ -149,12 +150,18 @@ impl HostScrollView {
         let host = match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {
                 host.resize(view, now);
-                host.set_appearance(appearance, now);
+                host.set_preferences(fallback_preferences(appearance), now);
                 host
             }
-            (None, Some(app)) => running
-                .host
-                .insert(ScrollerHost::new(app, view, appearance, now)),
+            (None, Some(app)) => running.host.insert(ScrollerHost::new(
+                app,
+                StartingState {
+                    view,
+                    abilities: IOS_ABILITIES,
+                    preferences: fallback_preferences(appearance),
+                },
+                now,
+            )),
             (None, None) => return,
         };
         let offset = self.contentOffset().y;
@@ -172,7 +179,7 @@ impl HostScrollView {
             let frame_drawn = Instant::now();
             let image: Image = host.render(&frame);
             let image_drawn = Instant::now();
-            let presented = present(&running.drawing_view, &image, view.scale);
+            let presented = present(&running.drawing_view.layer(), &image, view.scale);
             if let Some(frame_log) = running.timing.frame_log.as_mut() {
                 match presented {
                     Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
@@ -236,7 +243,7 @@ impl HostScrollView {
             width: bounds.size.width,
             height: bounds.size.height,
             scale: if scale > 0.0 { scale } else { 1.0 },
-            safe_area: insets(self.safeAreaInsets()),
+            covered: insets(self.safeAreaInsets()),
         }
     }
 

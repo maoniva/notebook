@@ -9,6 +9,7 @@
 //! inside another app's data folder.
 
 mod block_layouts;
+mod environment;
 mod library_file;
 mod notebook_app;
 mod settings;

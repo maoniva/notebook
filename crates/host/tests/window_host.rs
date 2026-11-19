@@ -20,7 +20,6 @@ fn asking_a_frame_at_start() -> RecordingApp {
     })
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
     let host = WindowHost::new(
@@ -49,46 +48,6 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 handles_selection_gestures: false,
                 scrolling: Scrolling::AppMomentum,
                 key_conventions: KeyConventions::ControlKey,
-            },
-            preferences: Preferences {
-                appearance: Appearance::Light,
-                double_click_interval: Duration::from_millis(500),
-                caret_blink_interval: Some(Duration::from_millis(500)),
-                reduce_motion: false,
-            },
-        })]
-    );
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn starts_the_app_with_the_macos_desktop_state_for_the_surface() {
-    let host = WindowHost::new(
-        asking_a_frame_at_start(),
-        SurfaceSize {
-            width: 2400,
-            height: 1800,
-            scale_factor: 2.0,
-        },
-        AT_START,
-    );
-
-    assert_eq!(
-        host.app().event_kinds(),
-        [HostEventKind::Started(HostState {
-            area: AppArea {
-                size: Size::new(1200.0, 900.0),
-                scale: Scale(2.0),
-                covered: Insets::ZERO,
-                keyboard: None,
-            },
-            abilities: HostAbilities {
-                primary_pointer: PointerKind::Mouse,
-                draws_caret: false,
-                draws_selection: false,
-                handles_selection_gestures: false,
-                scrolling: Scrolling::HostMomentum,
-                key_conventions: KeyConventions::CommandKey,
             },
             preferences: Preferences {
                 appearance: Appearance::Light,
@@ -325,4 +284,60 @@ fn a_host_service_is_answered_as_unavailable_once_the_turn_ends() {
             result: ServiceResult::Failed(ServiceFailure::Unavailable),
         }]
     );
+}
+
+const SMALL_SURFACE: SurfaceSize = SurfaceSize {
+    width: 400,
+    height: 300,
+    scale_factor: 1.0,
+};
+
+#[test]
+fn a_host_keeping_requests_gives_each_request_the_app_made_once_in_order() {
+    let mut host = WindowHost::keeping_requests(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::Frame],
+            HostEventKind::Scroll(_) => vec![
+                HostRequest::WakeAt(HostTime(Duration::from_millis(30))),
+                HostRequest::Frame,
+            ],
+            _ => Vec::new(),
+        }),
+        SMALL_SURFACE,
+        AT_START,
+    );
+    host.turn_wheel(
+        WheelDelta::Lines { x: 0.0, y: 1.0 },
+        ScrollPhase::Wheel,
+        AT_START,
+    );
+
+    assert_eq!(
+        host.take_kept_requests(),
+        [
+            HostRequest::Frame,
+            HostRequest::WakeAt(HostTime(Duration::from_millis(30))),
+            HostRequest::Frame,
+        ]
+    );
+    assert_eq!(host.take_kept_requests(), []);
+    assert!(host.wants_frame());
+}
+
+#[test]
+fn a_host_not_keeping_requests_gives_none() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), SMALL_SURFACE, AT_START);
+
+    assert_eq!(host.take_kept_requests(), []);
+    assert!(host.wants_frame());
+}
+
+#[test]
+fn a_resize_to_the_same_surface_sends_nothing_and_is_ignored() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), SMALL_SURFACE, AT_START);
+
+    let outcome = host.resize(SMALL_SURFACE, AT_START);
+
+    assert_eq!(outcome, host_contract::EventOutcome::Ignored);
+    assert_eq!(host.app().event_kinds().len(), 1);
 }

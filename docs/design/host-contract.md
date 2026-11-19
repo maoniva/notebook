@@ -81,12 +81,12 @@ HostState
 
 ### `AppArea`: the room the app has
 
-| Field | What it is | Linux and macOS desktop | iOS |
-|---|---|---|---|
-| `size: Size` | The size given to the app: the window's inside on the desktop, the whole screen or the app's part of it on iOS. It may be fractional when the scale is. | winit's inner size divided by the scale | the root view's bounds |
-| `scale: Scale` | The screen's density | winit's scale factor | `UIScreen` and trait collection scale |
-| `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero, unless window controls are drawn over the content | the safe area insets |
-| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | from the keyboard frame notifications |
+| Field | What it is | Linux desktop | macOS | iOS |
+|---|---|---|---|---|
+| `size: Size` | The size given to the app: the window's inside on the desktop, the whole screen or the app's part of it on iOS. It may be fractional when the scale is. | winit's inner size divided by the scale | the window's content view's bounds, which reach the top of the window | the root view's bounds |
+| `scale: Scale` | The screen's density | winit's scale factor | the window's `backingScaleFactor` | `UIScreen` and trait collection scale |
+| `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero | the title bar's band at the top, where the window's buttons sit over the content: the content view's height less the height of the window's `contentLayoutRect` | the safe area insets |
+| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from the keyboard frame notifications |
 
 - **The keyboard while it moves.** While the platform animates the keyboard in or out, the host reports
   `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
@@ -98,13 +98,14 @@ HostState
 
 | Field | What it is | Where the host gets it |
 |---|---|---|
-| `appearance: Appearance` | `Light` or `Dark` | The platform's setting. Linux through winit's theme, `Light` when winit does not know. |
-| `double_click_interval: Duration` | The longest gap between two clicks or taps that count as one double click | The platform's setting where it has one, 500 ms otherwise |
+| `appearance: Appearance` | `Light` or `Dark` | The platform's setting. Linux through winit's theme, `Light` when winit does not know. macOS from the content view's effective appearance. |
+| `double_click_interval: Duration` | The longest gap between two clicks or taps that count as one double click | The platform's setting where it has one, 500 ms otherwise. macOS from `NSEvent.doubleClickInterval`. |
 | `caret_blink_interval: Option<Duration>` | How long the caret stays on, and then off. `None` means it does not blink. | The platform's setting where it has one, 500 ms otherwise |
-| `reduce_motion: bool` | The person asked for less animation | The platform's accessibility setting, `false` where there is none |
+| `reduce_motion: bool` | The person asked for less animation | The platform's accessibility setting, `false` where there is none. macOS from `NSWorkspace.accessibilityDisplayShouldReduceMotion`. |
 
 The Linux host cannot yet read the desktop's own settings through winit, so it reports the fallbacks. That is a
-row in `docs/not-yet.md`. The platform's preferred text size is not reported yet either, and is a row too: it would
+row in `docs/not-yet.md`. macOS keeps its caret blink in user defaults that AppKit does not publish as an API, so
+the macOS host reports the fallback for it, which is a row too. The platform's preferred text size is not reported yet either, and is a row too: it would
 change the text layout environment.
 
 ### `HostAbilities`
@@ -273,7 +274,7 @@ The Linux host never sends one: winit has none, and the app maps the keys.
 ```
 ScrollEvent {
     delta:     ScrollDelta,      // Lines(Vector) or Pixels(Vector)
-    phase:     ScrollPhase,      // Wheel, FingerStart, FingerMove, FingerEnd, MomentumStart, MomentumMove, MomentumEnd
+    phase:     ScrollPhase,      // Wheel, FingerStart, FingerMove, FingerEnd
     position:  Point,
     modifiers: Modifiers,
 }
@@ -284,8 +285,9 @@ ScrollEvent {
 - `Lines` come from wheels that click; the app turns lines into pixels. `Pixels` come from trackpads and smooth
   wheels.
 - `Wheel` is a wheel with no gesture around it. `Finger…` is a trackpad gesture while the fingers are down.
-  `Momentum…` is momentum the platform made after the fingers lifted, which winit reports on macOS as
-  `ScrollSource::Momentum`.
+  Nothing moves after the fingers lift unless the app makes the momentum (below).
+- On Linux, winit reports `Finger` phases only on Wayland. On X11 every scroll arrives as `Wheel`, so a trackpad
+  there gets no momentum (`docs/not-yet.md`).
 
 ## Scrolling
 
@@ -293,9 +295,14 @@ Who supplies momentum is a host ability, `HostAbilities::scrolling`:
 
 | `Scrolling` | The host sends | The app |
 |---|---|---|
-| `AppMomentum` (Linux) | `ScrollEvent`s, with no `Momentum` phases | Moves the viewport offset by each delta and, after `FingerEnd`, makes the momentum itself with frames |
-| `HostMomentum` (macOS through winit) | `ScrollEvent`s, including the platform's `Momentum` phases | Moves the viewport offset by each delta, and makes no momentum of its own |
-| `HostScroller` (iOS) | No `ScrollEvent`s. The host owns a platform scroller, such as `UIScrollView`, that takes the gestures, and reports where it is with `ScrollerMoved`. | Reports its extent and its own moves with `SetScroller` |
+| `AppMomentum` (Linux) | `ScrollEvent`s | Moves the viewport offset by each delta and, after `FingerEnd`, makes the momentum itself with frames |
+| `HostScroller` (macOS and iOS) | No `ScrollEvent`s. The host owns a platform scroller, such as `NSScrollView` or `UIScrollView`, that takes the gestures, and reports where it is with `ScrollerMoved`. | Reports its extent and its own moves with `SetScroller` |
+
+Phase 0 had a third way, `HostMomentum`, for macOS through winit: the host sent the platform's momentum as
+`ScrollEvent`s with phases of their own, and the app followed each delta and made none itself. Ticket #66 removed
+it and its three momentum phases. Since macOS has a host of its own (ADR 0011), no host sends them, and a way
+that nothing sends cannot be tested against a real platform. A platform that delivers its momentum as events, if
+one comes, gets a way designed for it then.
 
 For a host with its own scroller:
 
@@ -321,7 +328,7 @@ HostEventKind::ScrollerMoved { offset: f64, motion: ScrollerMotion }   // Draggi
 | `Reveal` | The caret or a selection must come into view | Animated, in the platform's own way; `ScrollerMoved` with `Animating`, then `Settled` |
 | `Jump` | Opening at the saved viewport anchor, or going to a place | At once, stopping any motion |
 
-- With `AppMomentum` and `HostMomentum` the app owns the offset outright, and no scroller request is sent. The same
+- With `AppMomentum` the app owns the offset outright, and no scroller request is sent. The same
   three reasons still apply inside the app, so a test can tell every move the app made apart.
 - **One scroller per host.** A second scrolled region in a host that owns its scroller is a row in
   `docs/not-yet.md`.
@@ -530,14 +537,14 @@ tap on a note reaches the platform's selection gestures. Hosts that run no gestu
 Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbilities`, which the host reports in
 `HostState`. These are the abilities Phase 1 needs:
 
-| Ability | Values | Linux and macOS desktop | iOS | What shared code does with it |
-|---|---|---|---|---|
-| `primary_pointer: PointerKind` | `Mouse`, `Finger`, `Pen` | `Mouse` | `Finger` | Sizes controls to be hit, chooses touch behaviour such as handles over a selection, and whether a hover shows anything |
-| `draws_caret: bool` | | `false` | `true`, through `UITextInteraction` | When `true`, the display list leaves out the caret and the app runs no blink |
-| `draws_selection: bool` | | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles |
-| `handles_selection_gestures: bool` | | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
-| `scrolling: Scrolling` | `AppMomentum`, `HostMomentum`, `HostScroller` | `AppMomentum` on Linux, `HostMomentum` on macOS | `HostScroller` | As under "Scrolling" |
-| `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` on Linux, `CommandKey` on macOS | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
+| Ability | Values | Linux desktop | macOS | iOS | What shared code does with it |
+|---|---|---|---|---|---|
+| `primary_pointer: PointerKind` | `Mouse`, `Finger`, `Pen` | `Mouse` | `Mouse` | `Finger` | Sizes controls to be hit, chooses touch behaviour such as handles over a selection, and whether a hover shows anything |
+| `draws_caret: bool` | | `false` | `false` | `true`, through `UITextInteraction` | When `true`, the display list leaves out the caret and the app runs no blink |
+| `draws_selection: bool` | | `false` | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles |
+| `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
+| `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
+| `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
@@ -595,13 +602,75 @@ The skeleton takes no touches, keys or text, so these wait for the iOS text inpu
 The skeleton also left two scrolling points open:
 
 - **`KeepAnchor` during a drag.** The table says it works without stopping a drag; the run showed it only while
-  the scroll view decelerated.
+  the scroll view decelerated. On macOS `NSScrollView` carries a drag on from a `KeepAnchor`
+  (`docs/research/apple-skeleton.md`, "The native macOS host"), which says nothing yet of `UIScrollView`.
 - **An animated `Reveal`.** `setContentOffset:animated:` with `YES` moves the scroll view through layout passes
   that the host cannot tell from the person's moves, so each would reach the app as a `ScrollerMoved`, breaking
   the rule that a `SetScroller` is not reported back, and none would say `Animating`. Until an animated reveal is
   built and proven in the simulator, the iOS host applies `Reveal` as a `Jump`. The app sends no `Reveal` yet.
 
 Nothing above affects the desktop host or the test host, so ticket #12 builds them as written.
+
+## The macOS host
+
+ADR 0011 gives macOS a host of its own, written in Rust on AppKit through objc2. Ticket #66 builds it far enough to
+run the walking skeleton, to this contract with one change: `HostMomentum` is gone (under "Scrolling"). Keys, pointer
+presses, text input through `NSTextInputClient` and the clipboard follow in ticket #53. It follows the iOS host
+wherever AppKit allows, since both own a platform scroller.
+
+- **The window.** One `NSWindow`, titled, closable, miniaturisable and resizable, with a full size content view, a
+  transparent title bar and its title hidden. The content reaches the top of the window, and the window's three
+  buttons sit over it. The band they sit in is reported as `covered.top`, and its height comes from AppKit (the
+  content view's height less that of `contentLayoutRect`), not from a number in the host.
+- **The scroll view.** The window's content view holds a view the frames are drawn into, a layer the host owns, and
+  over it a transparent `NSScrollView` that takes the person's scrolling. The scroll view bounces at either end of
+  the vertical axis and never horizontally, and shows the platform's own scroll bar, which follows the person's
+  setting for when it appears. Its document view is an empty flipped view, as wide as the scroll view and as tall as
+  the extent. The scroll view's place is its clip view's bounds origin, which lies outside `0..extent` while it
+  bounces.
+- **One layout pass, as on iOS.** A move of the clip view, a resize, a change of scale or appearance, and any
+  request of the app mark the content view as needing layout, and AppKit lays it out once before it commits the
+  turn's changes to the screen. The pass keeps the iOS order: report the clip view's place with `ScrollerMoved`, draw
+  the frame if one is wanted and set it as the drawing layer's contents with the layer's implicit animation turned
+  off, then apply the app's `SetScroller` to the document view's height and the clip view's origin. The host learns
+  of a move of the clip view from AppKit's bounds-changed notification, since `NSClipView` moves its bounds
+  without calling `setBoundsOrigin:`. The frame and
+  the scroll position it was drawn for reach the screen in one commit, and no frame is drawn in a pass where the
+  app asked for none.
+- **Motion.** AppKit has no `isDecelerating`. The scroll view reads the gesture phase and the momentum phase of each
+  scroll event as it passes the event on, and hears when each live scroll ends:
+
+| What AppKit sent last | `ScrollerMotion` |
+|---|---|
+| A gesture that may begin, has begun or changed: fingers on the trackpad | `Dragging` |
+| The gesture ended, or momentum began, went on or ended: the fingers lifted, and momentum or the bounce back may still move it | `Decelerating` |
+| The live scroll ended, the gesture was cancelled, or a scroll event with no gesture, from a wheel that clicks | `Settled` |
+
+- **Applying a move.** `KeepAnchor` sets the clip view's bounds origin and has the scroll view follow it. The
+  platform's momentum on macOS is a stream of scroll events with deltas, so it carries on from the new place, as
+  `KeepAnchor` asks. `Jump` is applied the same way, and so does not stop a momentum already under way, since AppKit
+  has no call that does; the app sends `Jump` only when it opens, before anything has scrolled (`docs/not-yet.md`).
+  A `Reveal` is applied as a `Jump`, as on iOS.
+- **Closing and the lifecycle.** The window's close button and quitting the app, whether by ⌘Q, the one item of the
+  app's menu, by the Dock or by logging out, send `Lifecycle(CloseRequested)`. The window closes and the program
+  ends once the app sends `Close`; a quit the app has not agreed to is cancelled. The window
+  becoming hidden, such as when it is miniaturised or covered, sends `Background`, and visible again `Foreground`,
+  from AppKit's occlusion state. Becoming the key window and resigning it send `WindowFocus`.
+- **Launching.** The app is a regular app with a Dock icon, and it does not take the keyboard's focus from another
+  app when it is launched from a script or an agent, as the shared desktop code did not either.
+
+What the two Apple hosts share lives in `crates/host/src/apple/`. It is built on every platform, so its logic is
+tested on Linux:
+
+- `ScrollerHost`, the contract's rules for an app in a host that owns its scroller, without the scroller. Each host
+  gives it its own abilities and calls it from its own layout pass. It is what the iOS host had alone in Phase 0,
+  with closing added for macOS: iOS never asks to close.
+- Presenting a processor-drawn image as a `CGImage` set as a Core Animation layer's contents, at the screen's
+  scale, built for Apple only.
+- The data folder under `~/Library/Application Support`.
+
+Each host keeps only what talks to its own kit, and what it can say about its kit without the kit: the iOS host its
+abilities, and the macOS host its abilities, the motion of the table above, and the covered band.
 
 ## What ticket #12 builds
 
@@ -668,7 +737,7 @@ pub struct HostAbilities {
     pub draws_caret: bool,
     pub draws_selection: bool,
     pub handles_selection_gestures: bool,
-    pub scrolling: Scrolling,                   // AppMomentum, HostMomentum, HostScroller
+    pub scrolling: Scrolling,                   // AppMomentum, HostScroller
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
 }
 pub struct Preferences {
@@ -727,3 +796,6 @@ against the same promises a real host keeps:
   which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
 - **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
   input system changes while text input is stopped.
+
+A real host's window can be driven by a script too, with the script's input in place of the platform's:
+`docs/design/driving-a-host.md`.

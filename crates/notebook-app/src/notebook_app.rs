@@ -3,12 +3,11 @@ use std::path::PathBuf;
 
 use geometry::{Point, pixels_from_f64, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
-    App, Appearance, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, Lifecycle, ScrollEvent, ScrollReason, Scrolling, TextInputDocument,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
+    HostState, HostTime, Lifecycle, ScrollEvent, ScrollReason, Scrolling, TextInputDocument,
 };
 use notebook_drawing::{
-    BlockLayout, NoteContents, Theme, Typography, ViewportPicture, draw_paper, draw_viewport,
-    estimated_note_height,
+    BlockLayout, NoteContents, draw_paper, draw_viewport, estimated_note_height,
 };
 use notebook_editor::ViewportScrolling;
 use notebook_library::OpenLibrary;
@@ -18,9 +17,9 @@ use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlo
 use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::block_layouts::lay_out_loaded_blocks;
+use crate::environment::{body_line_height, picture, text_layout_environment};
 use crate::settings::{
-    LONGEST_TEXT_WIDTH, NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT,
-    SCREENS_LOADED_AROUND_VIEWPORT, SIDE_MARGIN, TEXT_SIZE,
+    NOTE_VIEW_MARGINS, SCREENS_KEPT_AROUND_VIEWPORT, SCREENS_LOADED_AROUND_VIEWPORT,
 };
 
 /// Notebook, as an app any host can run.
@@ -138,6 +137,7 @@ impl NotebookApp {
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
         let environment = text_layout_environment(state);
+        self.scrolling = scrolling_for(state);
         self.launch_environment = Some(environment);
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
@@ -151,6 +151,9 @@ impl NotebookApp {
 
     fn change_state(&mut self, state: HostState) {
         let before = self.host_state.replace(state);
+        if before.map(scrolling_for) != Some(scrolling_for(state)) {
+            self.scrolling = scrolling_for(state);
+        }
         if before.map(|before| before.area.size) != Some(state.area.size) {
             let anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.view = None;
@@ -163,14 +166,23 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn scroll(&mut self, scroll: ScrollEvent) {
+    fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
         self.bring_view_up_to_date();
         let Some(view) = self.view.as_mut() else {
             return;
         };
-        let line_height = body_line_height();
-        if self.scrolling.scroll(view, scroll.delta, line_height) {
+        if self.scrolling.scroll(view, scroll, time) {
             self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    fn follow_momentum(&mut self, time: HostTime) {
+        self.bring_view_up_to_date();
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        if let Some(request) = self.scrolling.follow_momentum(view, time) {
+            self.requests.push(request);
         }
     }
 
@@ -381,7 +393,10 @@ impl App for NotebookApp {
         match event.kind {
             HostEventKind::Started(state) => self.start(state),
             HostEventKind::StateChanged(state) => self.change_state(state),
-            HostEventKind::Scroll(scroll) => self.scroll(scroll),
+            HostEventKind::Scroll(scroll) => self.scroll(scroll, event.time),
+            HostEventKind::Wake if self.scrolling.has_momentum() => {
+                self.requests.push(HostRequest::Frame);
+            }
             HostEventKind::ScrollerMoved { offset, .. } if self.owns_scroller() => {
                 self.follow_scroller(offset);
             }
@@ -396,7 +411,8 @@ impl App for NotebookApp {
         EventOutcome::Handled
     }
 
-    fn draw_frame(&mut self, _request: FrameRequest) -> Frame {
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        self.follow_momentum(request.time);
         self.load_around_viewport();
         self.tell_scroller();
         let state = self
@@ -449,24 +465,8 @@ fn whole_pixels_as_f64(pixels: u64) -> f64 {
     f64::from(u32::try_from(pixels).unwrap_or(u32::MAX))
 }
 
-fn area_width(state: HostState) -> u16 {
-    u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)
-}
-
-fn text_layout_environment(state: HostState) -> TextLayoutEnvironment {
-    TextLayoutEnvironment {
-        text_width: area_width(state)
-            .saturating_sub(SIDE_MARGIN * 2)
-            .clamp(1, LONGEST_TEXT_WIDTH),
-        text_size: TEXT_SIZE,
-    }
-}
-
-fn body_line_height() -> u16 {
-    Typography::at_text_size(TEXT_SIZE)
-        .body
-        .paragraph
-        .line_height
+fn scrolling_for(state: HostState) -> ViewportScrolling {
+    ViewportScrolling::new(state.abilities.scrolling, body_line_height())
 }
 
 fn laid_out_reach(view: &NotebookView) -> (u64, u64) {
@@ -478,17 +478,4 @@ fn laid_out_reach(view: &NotebookView) -> (u64, u64) {
         (last.block_top + u64::from(last.height)).saturating_sub(view.viewport_bottom())
     });
     (above, below)
-}
-
-fn picture(state: HostState) -> ViewportPicture {
-    let text_width = text_layout_environment(state).text_width;
-    ViewportPicture {
-        area: state.area.size,
-        text_left: area_width(state).saturating_sub(text_width) / 2,
-        text_width,
-        theme: match state.preferences.appearance {
-            Appearance::Light => Theme::LIGHT,
-            Appearance::Dark => Theme::DARK,
-        },
-    }
 }

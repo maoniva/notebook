@@ -37,13 +37,14 @@ These are words for how the code is built. They are defined here and kept out of
 - **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout
   and interface kit crates are kit crates.
 - **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
-- **Script**: a text file of input and actions that is run against the app through the test host.
-  `docs/design/scripts.md` gives its format.
+- **Script**: a text file of input and actions that is run against the app through the test host, or against the
+  real program through the script driver. `docs/design/scripts.md` gives its format.
 
 ## Crates
 
-Libraries live in `crates/`, the programs in `apps/desktop` and `apps/ios`, the checks in `xtask/`, and developer
-tools in `tools/`. Crates that know what a note is carry the `notebook-` prefix. Crates without it are kit crates.
+Libraries live in `crates/`, the programs in `apps/desktop` and `apps/ios`, the script driver in
+`apps/script-driver`, the checks in `xtask/`, and developer tools in `tools/`. Crates that know what a note is carry
+the `notebook-` prefix. Crates without it are kit crates.
 
 | Crate | Owns | Must not contain |
 |---|---|---|
@@ -52,7 +53,7 @@ tools in `tools/`. Crates that know what a note is carry the `notebook-` prefix.
 | `drawing-cpu` | Turning a display list into pixels on the processor, for the apps and for tests (ADR 0010) | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, and where a line starts and ends. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
-| `host` | One folder per platform: `desktop/` for Linux; `ios/`; one for macOS (ADR 0011), which runs on `desktop/` until its own host is built; `apple/` for what the Apple platforms share. Runs any app that implements the contract. | Notebook types |
+| `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
 | `host-test` | The test host | A window |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments. Pure values. | Input or output, time, randomness |
@@ -74,7 +75,7 @@ The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and n
 A crate depends only on crates in a lower layer.
 
 ```
-6  notebook-desktop    notebook-ios         xtask
+6  notebook-desktop    notebook-ios         notebook-script-driver    xtask
 5  notebook-app
 4  notebook-toolbar
 3  notebook-editor     notebook-drawing     interface-kit
@@ -90,8 +91,10 @@ used only by tests and tools:
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
-and `notebook-ios` are the programs in `apps/`, and `xtask` holds the checks. The file also lists the kit crates and
-which crates may see each heavy library, and the folders where `unsafe` may appear.
+and `notebook-ios` are the programs in `apps/`, `notebook-script-driver` is the developer program that runs a script
+against the real program, on Linux so far (`docs/design/driving-a-host.md`), and `xtask` holds the checks. The
+script driver and `xtask` are tools, the only programs that may use the test-only crate. The file also lists the
+kit crates and which crates may see each heavy library, and the folders where `unsafe` may appear.
 
 ### Rules a check enforces
 
@@ -222,7 +225,7 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Text layout | parley | `text-layout` |
 | Renderer | vello_cpu, on the processor (ADR 0010) | `drawing-cpu` |
 | Presenting pixels on Linux | softbuffer | `host` |
-| Windows on Linux, and on macOS until its own host is built | winit | `host` |
+| Windows on Linux | winit | `host` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 
@@ -241,7 +244,7 @@ The aim is that time on the Mac finds host bugs only. Everything else fails on L
 | Display list tests | What a view draws, as data. Pixels through `drawing-cpu` for the few cases where pixels matter. | Linux |
 | Scripts on the test host | The whole app with no screen: keys, pointer, touch and scrolling in; display lists, requests and database rows out. Most behaviour tests live here. | Linux |
 | Checks for other platforms | The shared code compiles for Apple, Android and the web | Linux |
-| The real Linux app | Input methods, speed budgets and screenshots, under a virtual screen | Linux |
+| The real Linux app | Input methods, speed budgets, screenshots, and scripts run through the script driver, under a virtual screen | Linux |
 | The Mac | The macOS app and the iOS simulator | Mac, when it is free |
 
 The first six levels need no screen, no graphics card and no waiting, so they run on every change. The last two

@@ -6,3 +6,4 @@ platforms | notebook-store-sqlite for aarch64-apple-darwin | rusqlite's bundled 
 platforms | notebook-store-sqlite for aarch64-apple-ios | rusqlite's bundled SQLite compiles C, and cc-rs cannot compile for Apple on Linux (docs/research/apple-check-from-linux.md)
 database-queries | crates/notebook-store-sqlite/tests/library_file.rs | the tests read the library file with SQL to see what the storage thread wrote; the crate's own code has no query
 database-queries | crates/notebook-store-sqlite/tests/rebuilding.rs | the tests read the library file with SQL to see what the storage thread wrote; the crate's own code has no query
+platform-checks | apps/script-driver/src/main.rs | the driver drives the Linux host alone and reports every script as not run on macOS, until ticket #53 gives the native macOS host a driven window

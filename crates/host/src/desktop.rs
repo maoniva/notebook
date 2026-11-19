@@ -1,8 +1,6 @@
+mod driven_window;
 mod event_loop;
-#[cfg(target_os = "linux")]
 mod linux;
-#[cfg(target_os = "macos")]
-mod macos;
 mod pixels;
 mod presenting;
 mod window_host;
@@ -10,18 +8,15 @@ mod window_host;
 use std::time::Instant;
 
 use geometry::Size;
+use host_contract::HostAbilities;
 
-#[cfg(target_os = "macos")]
-pub use crate::apple::data_folder;
+pub use driven_window::{DrivenWindow, DrivenWindowOptions};
 pub use event_loop::run;
-#[cfg(target_os = "linux")]
 pub use linux::data_folder;
 pub use window_host::{SurfaceSize, WheelDelta, WindowHost};
 
-#[cfg(target_os = "linux")]
-use linux as platform;
-#[cfg(target_os = "macos")]
-use macos as platform;
+/// The host abilities the Linux host reports.
+pub const HOST_ABILITIES: HostAbilities = linux::ABILITIES;
 
 /// How [`run`] opens its window.
 #[derive(Clone, Debug, PartialEq)]

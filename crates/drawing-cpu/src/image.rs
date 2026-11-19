@@ -10,7 +10,7 @@ pub struct ImageSize {
 }
 
 /// The pixels a display list was drawn into.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Image {
     pixmap: Pixmap,
     skipped_glyph_count: usize,

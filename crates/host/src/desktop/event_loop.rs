@@ -13,7 +13,7 @@ use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use super::presenting::Presenter;
 use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
-use super::{DesktopError, WindowOptions, platform};
+use super::{DesktopError, WindowOptions, linux};
 use crate::frame_log::FrameLog;
 
 /// Opens one window and runs `app` in it until the app closes it.
@@ -28,7 +28,7 @@ use crate::frame_log::FrameLog;
 /// or presented to.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), DesktopError> {
     let app_made = Instant::now();
-    let event_loop = platform::event_loop().map_err(DesktopError::from_platform)?;
+    let event_loop = linux::event_loop().map_err(DesktopError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
     if let Some(frame_log) = &frame_log {
@@ -209,7 +209,7 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
     }
 }
 
-fn surface_size(window: &dyn Window) -> SurfaceSize {
+pub(super) fn surface_size(window: &dyn Window) -> SurfaceSize {
     let size = window.surface_size();
     SurfaceSize {
         width: size.width,
@@ -218,7 +218,7 @@ fn surface_size(window: &dyn Window) -> SurfaceSize {
     }
 }
 
-const fn appearance(theme: Option<Theme>) -> Appearance {
+pub(super) const fn appearance(theme: Option<Theme>) -> Appearance {
     match theme {
         Some(Theme::Dark) => Appearance::Dark,
         Some(Theme::Light) | None => Appearance::Light,
@@ -253,11 +253,6 @@ const fn scroll_phase(source: ScrollSource, phase: TouchPhase) -> ScrollPhase {
         (ScrollSource::Finger, TouchPhase::Started) => ScrollPhase::FingerStart,
         (ScrollSource::Finger, TouchPhase::Moved) => ScrollPhase::FingerMove,
         (ScrollSource::Finger, TouchPhase::Ended | TouchPhase::Cancelled) => ScrollPhase::FingerEnd,
-        (ScrollSource::Momentum, TouchPhase::Started) => ScrollPhase::MomentumStart,
-        (ScrollSource::Momentum, TouchPhase::Moved) => ScrollPhase::MomentumMove,
-        (ScrollSource::Momentum, TouchPhase::Ended | TouchPhase::Cancelled) => {
-            ScrollPhase::MomentumEnd
-        }
         _ => ScrollPhase::Wheel,
     }
 }

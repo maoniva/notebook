@@ -1,6 +1,7 @@
 //! Tests of `notebook-test-support` through its public interface, and every script in `scripts/`.
 
 mod generate_library;
+mod other_hosts;
 mod recipes;
 mod runner;
 mod small_library;
