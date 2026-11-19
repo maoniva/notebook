@@ -3,4 +3,5 @@
 mod block_tops;
 mod held_margins;
 mod paper_above_first_note;
+mod room_below_last_note;
 mod scrolling;

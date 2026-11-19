@@ -31,6 +31,7 @@ mod formatting;
 mod keys;
 mod kinds;
 mod new_note;
+mod new_note_control;
 mod pointer;
 mod saving;
 mod scroller;
@@ -43,6 +44,7 @@ mod view;
 mod window_place;
 
 use formatting::HeldTypingFormat;
+use new_note_control::NewNoteControl;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
 use text_input::{InputStretch, OpenComposition};
@@ -80,7 +82,9 @@ use toolbar::ShownToolbar;
 /// The new note action adds a note with one empty body block at the end of the notebook, or goes to the newest note
 /// when it is blank, and jumps the viewport so that the note's view starts at the top of the viewport. A library that
 /// holds no notebook gets one named "Notebook" once the read at launch finds none, and a notebook with no note gets
-/// its first note.
+/// its first note. Unless the pointer is a finger, the new note control sits at the end of the notebook view, below the
+/// last note, in room the notebook view keeps for it; it fades in while the mouse is over that room, and releasing a
+/// press on it runs the new note action.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
@@ -126,6 +130,7 @@ pub struct NotebookApp {
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
     toolbar: ShownToolbar,
+    new_note_control: NewNoteControl,
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
@@ -175,6 +180,7 @@ impl NotebookApp {
             text_input_started: false,
             input_stretch: None,
             toolbar: ShownToolbar::default(),
+            new_note_control: NewNoteControl::default(),
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
@@ -251,6 +257,7 @@ impl NotebookApp {
         self.scrolling = scrolling_for(state, self.text_size);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
+        self.open_new_note_control(state);
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
             environment: self.storage_environment(environment),
@@ -403,6 +410,7 @@ impl App for NotebookApp {
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);
         }
+        self.draw_new_note_control(state, request.time, &mut display_list);
         self.draw_toolbar(state, &mut display_list);
         self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
         Frame {
