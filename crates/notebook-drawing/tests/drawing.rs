@@ -147,7 +147,7 @@ fn a_numbered_item_draws_its_number_ending_the_marker_gap_before_its_text() {
 #[test]
 fn an_unchecked_checkbox_is_an_outline_and_its_text_is_in_the_ink() {
     assert_eq!(
-        drawn_block(&block(Kind::Task { done: false }, 0, "Item"), None),
+        drawn_block(&block(Kind::Checkbox { checked: false }, 0, "Item"), None),
         [
             format!("fill 25 5 15 1.5 {INK}"),
             format!("fill 25 18.5 15 1.5 {INK}"),
@@ -162,7 +162,7 @@ fn an_unchecked_checkbox_is_an_outline_and_its_text_is_in_the_ink() {
 fn a_checked_checkbox_is_filled_and_its_text_is_in_the_checked_ink() {
     let checked_ink = format!("{:?}", Theme::LIGHT.checked_ink);
     assert_eq!(
-        drawn_block(&block(Kind::Task { done: true }, 0, "Item"), None),
+        drawn_block(&block(Kind::Checkbox { checked: true }, 0, "Item"), None),
         [
             format!("fill 25 5 15 15 {INK}"),
             format!("4 glyphs at 48 0 {checked_ink}")

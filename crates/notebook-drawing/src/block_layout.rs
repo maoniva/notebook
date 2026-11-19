@@ -255,7 +255,7 @@ pub fn lay_out_block(
                 marker: marker(&format!("{number}.")),
             }
         }
-        Kind::Task { done } => Look::Checkbox { checked: done },
+        Kind::Checkbox { checked } => Look::Checkbox { checked },
     };
     BlockLayout {
         height: u32::from(kind_typography.space_above)
@@ -298,12 +298,12 @@ const fn kind_typography(typography: &Typography, kind: Kind) -> KindTypography 
     match kind {
         Kind::LargeHeading => typography.large_heading,
         Kind::SmallHeading => typography.small_heading,
-        Kind::Body | Kind::Bullet | Kind::Numbered | Kind::Task { .. } => typography.body,
+        Kind::Body | Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. } => typography.body,
     }
 }
 
 const fn is_list_item(kind: Kind) -> bool {
-    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. })
+    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. })
 }
 
 fn styled_ranges(block: &Block) -> Vec<StyledRange> {

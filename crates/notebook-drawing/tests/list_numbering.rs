@@ -35,7 +35,11 @@ fn numbered_items_in_a_row_count_up_from_one() {
 #[test]
 fn only_numbered_items_have_a_number() {
     assert_eq!(
-        numbers(&[(1, BODY, 0), (1, B, 0), (1, Kind::Task { done: false }, 0)]),
+        numbers(&[
+            (1, BODY, 0),
+            (1, B, 0),
+            (1, Kind::Checkbox { checked: false }, 0)
+        ]),
         [None, None, None]
     );
 }
@@ -98,7 +102,7 @@ fn another_list_item_at_the_same_indent_does_not_restart_the_count() {
             (1, N, 0),
             (1, B, 0),
             (1, N, 0),
-            (1, Kind::Task { done: true }, 0),
+            (1, Kind::Checkbox { checked: true }, 0),
             (1, N, 0)
         ]),
         [Some(1), None, Some(2), None, Some(3)]

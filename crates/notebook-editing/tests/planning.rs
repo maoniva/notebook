@@ -137,7 +137,7 @@ fn split_puts_the_tail_in_a_new_block_after_the_caret_s_block_and_moves_the_care
 fn split_in_a_heading_starts_a_body_block_and_a_split_checkbox_list_item_starts_unchecked() {
     let before = blocks(&[
         written((1, 1, 0x40), Kind::LargeHeading, "Title"),
-        written((1, 2, 0x80), Kind::Task { done: true }, "todo").indented(0),
+        written((1, 2, 0x80), Kind::Checkbox { checked: true }, "todo").indented(0),
         written((1, 3, 0xc0), Kind::Numbered, "item").indented(1),
     ]);
     let kind_of_new = |block: u8, text: &str, byte: usize| {
@@ -160,7 +160,7 @@ fn split_in_a_heading_starts_a_body_block_and_a_split_checkbox_list_item_starts_
     assert_eq!(kind_of_new(1, "Title", 2), (BODY, indent(0)));
     assert_eq!(
         kind_of_new(2, "todo", 4),
-        (Kind::Task { done: false }, indent(0))
+        (Kind::Checkbox { checked: false }, indent(0))
     );
     assert_eq!(kind_of_new(3, "item", 2), (Kind::Numbered, indent(1)));
 }

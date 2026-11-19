@@ -167,7 +167,7 @@ pub fn formatted_block(note: u32, number: u32, order_key: OrderKey) -> NoteBlock
         block: Block::new(BlockParts {
             id: block_id(number),
             order_key,
-            kind: Kind::Task { done: true },
+            kind: Kind::Checkbox { checked: true },
             indent: Indent::new(8).expect("an indent"),
             text: text.to_owned(),
             spans: vec![

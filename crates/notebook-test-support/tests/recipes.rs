@@ -23,8 +23,8 @@ fn kind_names(content: &Save) -> BTreeSet<&'static str> {
             Kind::SmallHeading => "small heading",
             Kind::Bullet => "bullet",
             Kind::Numbered => "numbered",
-            Kind::Task { done: false } => "task",
-            Kind::Task { done: true } => "done task",
+            Kind::Checkbox { checked: false } => "unchecked checkbox",
+            Kind::Checkbox { checked: true } => "checked checkbox",
         })
         .collect()
 }
@@ -48,12 +48,12 @@ fn formats_used(content: &Save) -> Formats {
 const EVERY_KIND: [&str; 8] = [
     "body",
     "bullet",
-    "done task",
+    "checked checkbox",
     "large heading",
     "numbered",
     "section break",
     "small heading",
-    "task",
+    "unchecked checkbox",
 ];
 
 const EVERY_FORMAT: Formats = Formats::BOLD
@@ -112,7 +112,7 @@ fn a_list_item_is_never_more_than_one_deeper_than_the_block_before_it() {
         let indent = note_block.block.indent().get();
         let is_list_item = matches!(
             note_block.block.kind(),
-            Kind::Bullet | Kind::Numbered | Kind::Task { .. }
+            Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. }
         );
         let limit = match previous {
             Some((note, previous_indent)) if note == note_block.note => previous_indent + 1,

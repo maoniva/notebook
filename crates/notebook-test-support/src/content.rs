@@ -104,9 +104,9 @@ fn kind_after(numbers: &mut SeededNumbers, previous_kind: Option<Kind>) -> Kind 
         Some(Kind::Bullet | Kind::Numbered) if numbers.chance(4, 5) => {
             return previous_kind.expect("a previous kind");
         }
-        Some(Kind::Task { .. }) if numbers.chance(4, 5) => {
-            return Kind::Task {
-                done: numbers.chance(1, 3),
+        Some(Kind::Checkbox { .. }) if numbers.chance(4, 5) => {
+            return Kind::Checkbox {
+                checked: numbers.chance(1, 3),
             };
         }
         _ => {}
@@ -117,8 +117,8 @@ fn kind_after(numbers: &mut SeededNumbers, previous_kind: Option<Kind>) -> Kind 
         50..=57 => Kind::SmallHeading,
         58..=72 => Kind::Bullet,
         73..=84 => Kind::Numbered,
-        _ => Kind::Task {
-            done: numbers.chance(1, 3),
+        _ => Kind::Checkbox {
+            checked: numbers.chance(1, 3),
         },
     }
 }
@@ -128,7 +128,7 @@ fn indent_after(numbers: &mut SeededNumbers, kind: Kind, previous_indent: Option
         return 0;
     };
     match kind {
-        Kind::Bullet | Kind::Numbered | Kind::Task { .. } => match numbers.number_from(1, 10) {
+        Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. } => match numbers.number_from(1, 10) {
             1..=4 => (previous_indent + 1).min(Indent::DEEPEST),
             5..=7 => previous_indent,
             _ => previous_indent.saturating_sub(1),

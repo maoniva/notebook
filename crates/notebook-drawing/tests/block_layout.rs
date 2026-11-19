@@ -78,7 +78,7 @@ fn a_list_items_text_sits_one_indent_step_right_with_its_marker_in_that_step() {
     let bullet = shape(&laid_out(&block(Kind::Bullet, 0, SAMPLE), None));
     let numbered = shape(&laid_out(&block(Kind::Numbered, 0, SAMPLE), Some(1)));
     let checkbox = shape(&laid_out(
-        &block(Kind::Task { done: true }, 0, SAMPLE),
+        &block(Kind::Checkbox { checked: true }, 0, SAMPLE),
         None,
     ));
 

@@ -144,5 +144,5 @@ fn ordered(one: TextOffset, other: TextOffset) -> (TextOffset, TextOffset) {
 }
 
 const fn is_list_item(kind: Kind) -> bool {
-    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Task { .. })
+    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. })
 }

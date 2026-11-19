@@ -37,12 +37,12 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
     })
 }
 
-const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, task_done, indent, text, spans) \
-     VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :task_done, :indent, :text, \
+const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans) \
+     VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :checkbox_checked, :indent, :text, \
      :spans) \
      ON CONFLICT (id) DO UPDATE SET \
      note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind, \
-     task_done = excluded.task_done, indent = excluded.indent, text = excluded.text, spans = excluded.spans";
+     checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans";
 
 fn put_notebook(database: &mut impl Database, notebook: &NotebookToPut) -> Result<(), StoreError> {
     database.run(
