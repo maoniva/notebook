@@ -3,11 +3,11 @@ use std::time::Duration;
 use geometry::{Insets, Point, Scale, Size, Vector};
 use host::desktop::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use host_contract::{
-    AppArea, Appearance, EventOutcome, HostAbilities, HostEventKind, HostRequest, HostState,
-    HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey, Modifiers, NamedKey,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape, Preferences,
-    RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceFailure, ServiceRequest,
-    ServiceResult,
+    AppArea, Appearance, EventOutcome, Haptics, HostAbilities, HostEventKind, HostRequest,
+    HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey,
+    Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
+    ServiceFailure, ServiceRequest, ServiceResult,
 };
 
 use crate::recording_app::RecordingApp;
@@ -49,6 +49,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 handles_selection_gestures: false,
                 scrolling: Scrolling::AppMomentum,
                 key_conventions: KeyConventions::ControlKey,
+                haptics: Haptics::NotPlayed,
             },
             preferences: Preferences {
                 appearance: Appearance::Light,
@@ -323,6 +324,38 @@ fn a_host_keeping_requests_gives_each_request_the_app_made_once_in_order() {
     );
     assert_eq!(host.take_kept_requests(), []);
     assert!(host.wants_frame());
+}
+
+#[test]
+fn a_host_keeping_requests_leaves_its_host_services_for_the_caller_to_answer() {
+    let mut host = WindowHost::keeping_requests(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::Service {
+                id: RequestId(7),
+                service: ServiceRequest::ReadClipboard,
+            }],
+            _ => Vec::new(),
+        }),
+        SMALL_SURFACE,
+        AT_START,
+    );
+
+    host.end_turn(HostTime(Duration::from_millis(3)));
+    let answered_by_the_turn = host.app().events.len();
+    host.answer_service(
+        RequestId(7),
+        ServiceResult::Failed(ServiceFailure::Refused),
+        HostTime(Duration::from_millis(5)),
+    );
+
+    assert_eq!(answered_by_the_turn, 1);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::ServiceReply {
+            id: RequestId(7),
+            result: ServiceResult::Failed(ServiceFailure::Refused),
+        }]
+    );
 }
 
 #[test]

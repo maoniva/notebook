@@ -38,7 +38,7 @@ host starts the app there, at host time zero:
 | `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small` |
 | `library empty` | Open a new library file that holds no notebook, as on a first launch |
 | `note`, then block lines | Open a library written in the script instead (below) |
-| `host linux desktop`, `host macos desktop`, `host ios` | The host abilities and preferences the test host reports, as that platform's host reports them. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. |
+| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. |
 | `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 
@@ -113,6 +113,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `close window` | The person asks to close the window: a `Lifecycle(CloseRequested)`. The test host closes it once the app asks to close, and `launch again` opens it again. |
 | `storage refuses saves`, `storage accepts saves` | From now on, storage answers every save as failed without writing it, or writes them again. Every other request is answered as before. |
 | `storage takes <n> ms over each save` | From now on, storage takes `n` more milliseconds of the wall clock over each save, not of the host's clock. An app that waits for a save is then seen waiting, and one that does not is seen asking for more before the save is answered. |
+| `clipboard answers` | The clipboard answers the oldest request the app made of it that is not answered yet, as a clipboard would: a write is kept and answered as written, and a read is answered with what the clipboard holds, which is nothing until something is written. The clipboard is the script's, so what it holds lasts over `launch again`, as the platform's does, and requests the app made before are forgotten. |
+| `clipboard refuses` | The clipboard refuses the oldest unanswered request the app made of it: `Failed(Refused)` |
+| `clipboard holds a fragment of <n> body blocks counting "<text>"` | The clipboard holds a fragment in the app's own format of `n` body blocks, each the text, a space and its number from 1, with their plain text beside it, as a copy in another window of the app would leave it |
 | `repeat until no frame, <step>, <step>, ...` | Takes the steps after it in turn, again and again, until a `refresh` among them draws no frame, which ends the repeat at once. The steps must hold a `refresh`, and cannot hold another repeat. A step that is not met fails the line, naming the round. It fails after 100,000 rounds. |
 
 ### Expectations
@@ -136,11 +139,15 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
 | `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
+| `expect note <n> holds <count> blocks` | The note numbered `n` holds that many blocks |
+| `expect clipboard plain text "<text>"` | The plain text the clipboard holds, written beside the app's own format; a line break is written `\n` |
+| `expect unanswered clipboard requests <n>` | How many requests the app made of the clipboard that are not answered yet |
 | `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
 | `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |
 | `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
 | `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
+| `expect haptics <haptic> at <t> ms, ...` | The haptics the app asked the host to play since the last such expectation, each `armed` or `disarmed`, with the host's time when it asked, counted from the start in the script's waits; `expect haptics none` when there were none. Under a host that plays no haptics it expects none whatever it lists, since such a host gets no request, so one script checks both. |
 | `expect saves <answer>, ...` | Storage's answers to the saves the app sent since the last such expectation, in order, each `saved` or `refused`; `expect saves none` when it sent none. Every save the app sends is answered before the step that sent it ends. |
 | `expect window closes`, `expect window stays open` | Whether the app has asked the host to close the window since it was launched |
 | `expect note <n> modified at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n`, from 1, was last modified, as the app holds it, in UTC with milliseconds |
@@ -175,6 +182,8 @@ Every step means what it means on the test host, with these differences:
 - `app goes to background` and `app comes to foreground` give the host the window hidden and shown again, and
   `close window` the platform's request to close it; the window stays open for a `launch again`. The storage steps
   and `expect saves` are the runner's own, between the app and the storage thread, and mean the same there.
+- `clipboard answers`, `clipboard refuses` and `clipboard holds` are the runner's own, as the storage steps are: a
+  driven window answers no host service itself and passes the runner's replies to the app as its service would.
 - `app area` asks the platform for a window of that size.
 - `window placed` asks the platform to move the window and to give its inside that size, or to maximise it, and
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but

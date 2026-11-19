@@ -1,9 +1,10 @@
+use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
-use notebook_model::{NoteBlock, NoteId, NotebookId, Selection, Time};
+use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Selection, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     LaunchedNotebook, NotePart, NoteRequest, NoteSummary, RequestNumber, Storage, StorageAnswer,
@@ -281,19 +282,21 @@ impl OpenLibrary {
     /// The summary of a note the patch removes is kept aside, so that a patch that puts the note back restores it to
     /// its place among the notes.
     pub fn apply(&mut self, patch: &Patch, time: Time) {
+        let removed_ids: HashSet<BlockId> = patch.remove.iter().copied().collect();
+        let put_ids: HashSet<BlockId> = patch.put.iter().map(|put| put.block.id()).collect();
         let before: Vec<NoteBlock> = self
             .loaded_blocks
             .iter()
             .filter(|note_block| {
                 let id = note_block.block.id();
-                patch.remove.contains(&id) || patch.put.iter().any(|put| put.block.id() == id)
+                removed_ids.contains(&id) || put_ids.contains(&id)
             })
             .cloned()
             .collect();
         crate::apply_patch(&mut self.loaded_blocks, patch);
         let removed: Vec<NoteBlock> = before
             .iter()
-            .filter(|old| patch.remove.contains(&old.block.id()))
+            .filter(|old| removed_ids.contains(&old.block.id()))
             .cloned()
             .collect();
         self.saving.note_edit(patch, &removed, time);

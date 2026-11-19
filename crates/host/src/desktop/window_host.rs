@@ -99,7 +99,8 @@ impl<A: App> WindowHost<A> {
         Self::starting(app, surface, now, None)
     }
 
-    /// Starts `app` as [`Self::new`] does, and keeps every request it makes for [`Self::take_kept_requests`].
+    /// Starts `app` as [`Self::new`] does, keeps every request it makes for [`Self::take_kept_requests`], and
+    /// answers none of its host service requests, leaving each to [`Self::answer_service`].
     pub fn keeping_requests(app: A, surface: SurfaceSize, now: HostTime) -> Self {
         Self::starting(app, surface, now, Some(Vec::new()))
     }
@@ -395,6 +396,17 @@ impl<A: App> WindowHost<A> {
         }
     }
 
+    /// Tells the app the answer to its host service request `id`, as a host started by [`Self::keeping_requests`]
+    /// leaves the caller to.
+    pub fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+        now: HostTime,
+    ) -> EventOutcome {
+        self.deliver(now, HostEventKind::ServiceReply { id, result })
+    }
+
     /// Tells the app the window gained or lost the keyboard's focus.
     pub fn set_focus(&mut self, focused: bool, now: HostTime) -> EventOutcome {
         self.deliver(now, HostEventKind::WindowFocus(focused))
@@ -417,7 +429,9 @@ impl<A: App> WindowHost<A> {
             match request {
                 HostRequest::Frame => self.frame_wanted = true,
                 HostRequest::WakeAt(time) => self.wake_at = Some(time),
-                HostRequest::Service { id, .. } => self.services_to_answer.push(id),
+                HostRequest::Service { id, .. } if self.kept_requests.is_none() => {
+                    self.services_to_answer.push(id);
+                }
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
                 HostRequest::TextInput(TextInputRequest::Start(content_type)) => {
@@ -428,7 +442,7 @@ impl<A: App> WindowHost<A> {
                     self.input_method.stale = true;
                 }
                 HostRequest::TextInput(TextInputRequest::EndComposing) => end_composing = true,
-                HostRequest::SetScroller { .. } => {}
+                HostRequest::Service { .. } | HostRequest::SetScroller { .. } => {}
             }
         }
         if end_composing {

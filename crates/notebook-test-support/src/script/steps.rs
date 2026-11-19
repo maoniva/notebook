@@ -10,6 +10,9 @@ use host_contract::{
 use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
+use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
+use crate::script::drawn_frames::{read_block_tops, read_list_numbers};
+use crate::script::haptic_steps::{HAPTIC_STEPS, PlayedHaptic};
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
@@ -103,8 +106,11 @@ pub enum Step {
     },
     ExpectNotebookName(String),
     Toolbar(ToolbarStep),
+    Clipboard(ClipboardStep),
+    ExpectNoteBlockCount(usize, usize),
     ExpectControl(&'static ActionRow, Option<Rect>),
     ExpectNotebookHeight(u64),
+    ExpectHaptics(Vec<PlayedHaptic>),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -321,11 +327,16 @@ const REASONS: &[(&str, ScrollReason)] = &[
 
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
-    let (read, rest) = match_phrase(STEPS, words)
-        .or_else(|| match_phrase(SAVING_STEPS, words))
-        .or_else(|| match_phrase(CONTROL_STEPS, words))
-        .or_else(|| match_phrase(TOOLBAR_STEPS, words))
-        .or_else(|| match_phrase(WINDOW_STEPS, words))?;
+    let tables = [
+        STEPS,
+        SAVING_STEPS,
+        CLIPBOARD_STEPS,
+        CONTROL_STEPS,
+        WINDOW_STEPS,
+        TOOLBAR_STEPS,
+        HAPTIC_STEPS,
+    ];
+    let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
@@ -454,26 +465,6 @@ fn read_repeat(values: &mut Values) -> Result<Step, String> {
         return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
     }
     Ok(Step::RepeatUntilNoFrame(steps))
-}
-
-fn read_block_tops(values: &mut Values) -> Result<Step, String> {
-    let mut block_tops = vec![values.number("a block top")?];
-    while !values.rest_is_empty() {
-        block_tops.push(values.number("a block top")?);
-    }
-    Ok(Step::ExpectBlockTops(block_tops))
-}
-
-fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
-    if values.next_is("none") {
-        values.exactly("none")?;
-        return Ok(Step::ExpectListNumbers(Vec::new()));
-    }
-    let mut list_numbers = vec![values.number("a list number")?];
-    while !values.rest_is_empty() {
-        list_numbers.push(values.number("a list number")?);
-    }
-    Ok(Step::ExpectListNumbers(list_numbers))
 }
 
 fn read_scroller_moves(values: &mut Values) -> Result<Step, String> {

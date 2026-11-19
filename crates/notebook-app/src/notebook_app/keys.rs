@@ -45,6 +45,9 @@ impl NotebookApp {
             }
             Action::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, time),
             Action::SelectAll => self.select_note(time),
+            Action::Cut => self.copy_selection(true, time),
+            Action::Copy => self.copy_selection(false, time),
+            Action::Paste => self.ask_to_paste(),
             Action::Undo => self.undo(time),
             Action::Redo => self.redo(time),
             Action::ToggleFormat(format) => self.toggle_format(format, time),

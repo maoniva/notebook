@@ -7,7 +7,7 @@ mod scroll_view;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use host_contract::{App, HostAbilities, KeyConventions, PointerKind, Scrolling};
+use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
 /// What the iOS host does itself: the platform draws the caret and the selection and runs the selection gestures,
 /// and the host owns a scroll view.
@@ -18,6 +18,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     handles_selection_gestures: true,
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
+    haptics: Haptics::NotPlayed,
 };
 
 /// How [`run`] starts the app.

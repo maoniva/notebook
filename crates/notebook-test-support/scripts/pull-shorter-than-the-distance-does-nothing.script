@@ -1,0 +1,36 @@
+# A pull that never reaches 140 pixels past the end arms nothing: no haptic plays, and letting go makes no note.
+# The scroller's end is at 801, as in `pull-past-end-makes-note`.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios, ios without haptics
+app area 400 by 800
+launched at 2026-11-19 09:00:00
+
+refresh
+expect scroller moves 801 of 1601 for jump
+
+wait 100 ms
+move scroller by 139 dragging
+refresh
+expect frame
+expect bounce 139
+expect haptics none
+
+wait 100 ms
+move scroller by -20 decelerating
+expect handled
+expect note count 2
+refresh
+expect frame
+expect scroller moves none
+
+move scroller to 801 settled
+refresh
+expect frame
+expect bounce 0
+expect note count 2
+expect haptics none
+expect no control for new note

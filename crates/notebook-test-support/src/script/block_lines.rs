@@ -163,6 +163,12 @@ pub fn read_expect_note(values: &mut Values) -> Result<Step, String> {
             });
         }
     }
+    if values.next_is("holds") {
+        values.exactly("holds")?;
+        let count = values.number("how many blocks")?;
+        values.exactly("blocks")?;
+        return Ok(Step::ExpectNoteBlockCount(note, count));
+    }
     if values.next_is("blocks") {
         values.exactly("blocks")?;
         let mut blocks = Vec::new();

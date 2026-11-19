@@ -3,9 +3,15 @@ use std::time::Duration;
 use drawing_cpu::Image;
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{
+<<<<<<< HEAD
     EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollEvent, ScrollerMotion,
     WindowPlace,
+=======
+    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ScrollEvent, ScrollerMotion,
+    ServiceResult, WindowPlace,
+>>>>>>> phase-1
 };
 use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;
@@ -108,6 +114,17 @@ pub trait ScriptHost {
 
     /// Every request the app made since the last call, in order.
     fn take_requests(&mut self) -> Vec<HostRequest>;
+
+    /// Answers the host service request `id` with `result`, as the platform's service would.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot pass the answer on.
+    fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+    ) -> Result<EventOutcome, String>;
 
     /// Whether any frame has been drawn yet.
     fn has_drawn_frame(&self) -> bool;
@@ -285,6 +302,14 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn take_requests(&mut self) -> Vec<HostRequest> {
         Self::take_requests(self)
+    }
+
+    fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+    ) -> Result<EventOutcome, String> {
+        Ok(Self::answer_service(self, id, result))
     }
 
     fn has_drawn_frame(&self) -> bool {

@@ -1,0 +1,38 @@
+# A paste over a selection takes the selection's place: over a word in one block, and over the whole note.
+
+note
+  body "Buy milk today."
+  body "Then call Sam."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+press keys for move word right
+press keys for move right
+press keys for extend selection word right
+expect selection from note 1 block 1 offset 4 to note 1 block 1 offset 8
+press keys for copy
+clipboard answers
+
+press keys for move to notebook end
+press keys for move left
+press keys for extend selection word left
+expect selection from note 1 block 2 offset 13 to note 1 block 2 offset 10
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Buy milk today.", body "Then call milk."
+expect caret at note 1 block 2 offset 14
+
+press keys for select all
+press keys for paste
+clipboard answers
+expect note 1 blocks body "milk"
+expect caret at note 1 block 1 offset 4
+
+press keys for undo
+expect note 1 blocks body "Buy milk today.", body "Then call milk."
+expect selection from note 1 block 1 offset 0 to note 1 block 2 offset 15
+refresh
+expect frame

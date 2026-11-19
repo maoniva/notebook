@@ -22,7 +22,7 @@ impl KnownScroller {
         }
     }
 
-    fn bounce(self, view: &NotebookView) -> i32 {
+    pub(super) fn bounce(self, view: &NotebookView) -> i32 {
         let offset = i64::from(whole_pixels_at_most(pixels_from_f64(self.offset)));
         let last_offset = i64::try_from(
             view.notebook_height()
@@ -79,13 +79,12 @@ impl NotebookApp {
             .scroller_move_reason
             .take()
             .unwrap_or(ScrollReason::KeepAnchor);
-        let (place, reason) = self.scroller.map_or_else(
-            || {
-                let offset = whole_pixels_as_f64(view.viewport_offset());
-                (KnownScroller::of_view(view, offset), ScrollReason::Jump)
-            },
-            |known| (known.moved_with(view), move_reason),
-        );
+        let at_viewport = KnownScroller::of_view(view, whole_pixels_as_f64(view.viewport_offset()));
+        let (place, reason) = match self.scroller {
+            None => (at_viewport, ScrollReason::Jump),
+            Some(_) if move_reason == ScrollReason::Jump => (at_viewport, move_reason),
+            Some(known) => (known.moved_with(view), move_reason),
+        };
         if self.scroller.replace(place) == Some(place) {
             return;
         }

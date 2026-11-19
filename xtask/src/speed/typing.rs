@@ -1,0 +1,301 @@
+use std::path::Path;
+use std::process::Command;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use super::Measurement;
+use super::budgets::{self, ShareBudget};
+use super::logs::{Log, PresentedFrame};
+use super::measuring::{self, RunningProgram, VirtualScreen};
+use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
+use super::statistics::Sorted;
+
+pub const MEASUREMENT: Measurement = Measurement {
+    name: "typing",
+    summary: "types into the 8,200-block note of the large generated library, then selects all of it",
+    take,
+    report,
+};
+
+const LOG_FILE: &str = "typing.log";
+const WORK_BUDGET_ROW: &str = "The work for one keystroke";
+const FRAME_BUDGET_ROW: &str = "A key press to its frame";
+const TYPING_STARTED: &str = "typing started";
+const TYPING_STOPPED: &str = "typing stopped";
+const SELECT_ALL_STARTED: &str = "select all started";
+const SELECT_ALL_STOPPED: &str = "select all stopped";
+const KEY_PRESSED: &str = "key pressed";
+const TYPED_WORDS: &str = "the quick brown fox jumps over the lazy dog ";
+const KEYS: usize = 200;
+const MILLISECONDS_BETWEEN_KEYS: u32 = 50;
+const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(1);
+const WAIT_AFTER_FOCUS: Duration = Duration::from_secs(1);
+const WAIT_AFTER_TYPING: Duration = Duration::from_millis(300);
+const WAIT_FOR_THE_SAVE: Duration = Duration::from_secs(2);
+const LONGEST_WAIT_FOR_SELECT_ALL: Duration = Duration::from_secs(30);
+const WAIT_AFTER_SELECT_ALL: Duration = Duration::from_millis(500);
+
+fn take(root: &Path, folder: &Path) -> Result<(), String> {
+    let screen = VirtualScreen::start()?;
+    let library = folder.join("library.sqlite");
+    measuring::copy_large_library(root, &library)?;
+    measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
+    let quiet = measuring::QuietLease::acquire()?;
+    let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;
+    program.wait_for_first_frame()?;
+    thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
+    xdotool(
+        &screen,
+        &[
+            "search",
+            "--sync",
+            "--name",
+            "^Notebook Rust$",
+            "windowfocus",
+            "--sync",
+        ],
+    )?;
+    thread::sleep(WAIT_AFTER_FOCUS);
+    type_keys(&screen, &program)?;
+    thread::sleep(WAIT_FOR_THE_SAVE);
+    select_all(&screen, &program)?;
+    program.stop();
+    quiet.release()
+}
+
+fn type_keys(screen: &VirtualScreen, program: &RunningProgram) -> Result<(), String> {
+    let text: String = TYPED_WORDS.chars().cycle().take(KEYS).collect();
+    program.write_to_log(&format!(
+        "{TYPING_STARTED}: unix_ms={:.3} keys={KEYS} milliseconds_apart={MILLISECONDS_BETWEEN_KEYS}",
+        measuring::unix_milliseconds()
+    ))?;
+    xdotool(
+        screen,
+        &[
+            "type",
+            "--delay",
+            &MILLISECONDS_BETWEEN_KEYS.to_string(),
+            &text,
+        ],
+    )?;
+    thread::sleep(WAIT_AFTER_TYPING);
+    program.write_to_log(&format!(
+        "{TYPING_STOPPED}: unix_ms={:.3}",
+        measuring::unix_milliseconds()
+    ))
+}
+
+fn select_all(screen: &VirtualScreen, program: &RunningProgram) -> Result<(), String> {
+    let frames_before = program.presented_frames();
+    program.write_to_log(&format!(
+        "{SELECT_ALL_STARTED}: unix_ms={:.3}",
+        measuring::unix_milliseconds()
+    ))?;
+    xdotool(screen, &["key", "ctrl+a"])?;
+    let started = Instant::now();
+    while program.presented_frames() == frames_before {
+        if started.elapsed() > LONGEST_WAIT_FOR_SELECT_ALL {
+            return Err(format!(
+                "Select All presented no frame in {} s",
+                LONGEST_WAIT_FOR_SELECT_ALL.as_secs()
+            ));
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    thread::sleep(WAIT_AFTER_SELECT_ALL);
+    program.write_to_log(&format!(
+        "{SELECT_ALL_STOPPED}: unix_ms={:.3}",
+        measuring::unix_milliseconds()
+    ))
+}
+
+fn xdotool(screen: &VirtualScreen, arguments: &[&str]) -> Result<(), String> {
+    measuring::run_to_end(
+        Command::new("xdotool")
+            .args(arguments)
+            .env("DISPLAY", screen.display()),
+    )
+}
+
+struct KeyPress {
+    arrived_at: f64,
+    handled: f64,
+}
+
+struct TypedKey {
+    handled: f64,
+    frames: Vec<PresentedFrame>,
+    arrived_at: f64,
+}
+
+impl TypedKey {
+    fn work(&self) -> Option<f64> {
+        self.frames.first().map(|frame| self.handled + frame.app)
+    }
+
+    fn to_its_frame(&self) -> Option<f64> {
+        self.frames
+            .first()
+            .map(|frame| frame.presented_at - self.arrived_at)
+    }
+}
+
+fn key_presses(log: &Log, from: f64, to: f64) -> Result<Vec<KeyPress>, String> {
+    Ok(log
+        .values_of_every(KEY_PRESSED, &["unix_ms", "handled_ms"])?
+        .into_iter()
+        .map(|values| KeyPress {
+            arrived_at: values[0],
+            handled: values[1],
+        })
+        .filter(|key| key.arrived_at >= from && key.arrived_at < to)
+        .collect())
+}
+
+fn typed_keys(log: &Log) -> Result<Vec<TypedKey>, String> {
+    let started = log.value(TYPING_STARTED, "unix_ms")?;
+    let stopped = log.value(TYPING_STOPPED, "unix_ms")?;
+    let presses = key_presses(log, started, stopped)?;
+    let frames = log.presented_frames()?;
+    let ends = presses
+        .iter()
+        .skip(1)
+        .map(|key| key.arrived_at)
+        .chain([stopped]);
+    Ok(presses
+        .iter()
+        .zip(ends)
+        .map(|(key, end)| TypedKey {
+            handled: key.handled,
+            frames: frames
+                .iter()
+                .filter(|frame| frame.presented_at > key.arrived_at && frame.presented_at <= end)
+                .copied()
+                .collect(),
+            arrived_at: key.arrived_at,
+        })
+        .collect())
+}
+
+type KeyPart = (&'static str, fn(&TypedKey) -> Option<f64>);
+
+fn print_key_times(keys: &[TypedKey]) {
+    println!("| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |");
+    println!("|---|---|---|---|---|");
+    let parts: [KeyPart; 6] = [
+        ("Handling the key: the edit", |key| Some(key.handled)),
+        ("The frame's app part: layout and display list", |key| {
+            key.frames.first().map(|frame| frame.app)
+        }),
+        ("The work for one keystroke", TypedKey::work),
+        ("Drawing the image", |key| {
+            key.frames.first().map(|frame| frame.image)
+        }),
+        ("Presenting", |key| {
+            key.frames.first().map(|frame| frame.presenting)
+        }),
+        ("A key press to its frame", TypedKey::to_its_frame),
+    ];
+    for (part, time_of) in parts {
+        let times = Sorted::new(keys.iter().filter_map(time_of).collect());
+        println!(
+            "| {part} | {:.2} | {:.2} | {:.2} | {:.2} |",
+            times.median(),
+            times.at_rank(0.95),
+            times.at_rank(0.99),
+            times.largest()
+        );
+    }
+}
+
+fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+    let log = Log::read(&folder.join(LOG_FILE))?;
+    let keys = typed_keys(&log)?;
+    if keys.is_empty() {
+        return Err(format!("{LOG_FILE} has no key pressed while typing"));
+    }
+    let work_budget = budgets::share_within(root, WORK_BUDGET_ROW)?;
+    let frame_budget = budgets::share_within(root, FRAME_BUDGET_ROW)?;
+    println!(
+        "Typing: {} keys, {} ms apart, into the 8,200-block note of the large generated library\n",
+        log.value(TYPING_STARTED, "keys")?,
+        log.value(TYPING_STARTED, "milliseconds_apart")?
+    );
+    print_key_times(&keys);
+    let in_one_frame = keys.iter().filter(|key| key.frames.len() == 1).count();
+    println!(
+        "\nKeys: {}, of which {in_one_frame} were presented in one frame each\n",
+        keys.len()
+    );
+    let work_at_rank = at_rank(
+        &work_budget,
+        &keys.iter().map(TypedKey::work).collect::<Vec<_>>(),
+    );
+    let within_work = measuring::report_against_budget(
+        WORK_BUDGET_ROW,
+        &format!(
+            "{} in {} within {work_at_rank:.2} ms",
+            work_budget.count, work_budget.out_of
+        ),
+        work_at_rank <= work_budget.milliseconds,
+        &share_budget(&work_budget),
+    );
+    let all_in_one_frame = in_one_frame == keys.len();
+    let frame_at_rank = at_rank(
+        &frame_budget,
+        &keys.iter().map(TypedKey::to_its_frame).collect::<Vec<_>>(),
+    );
+    let frames_of_each = if all_in_one_frame {
+        "each in one frame".to_owned()
+    } else {
+        format!("{} of them not in one frame", keys.len() - in_one_frame)
+    };
+    let within_frame = measuring::report_against_budget(
+        FRAME_BUDGET_ROW,
+        &format!(
+            "{} in {} within {frame_at_rank:.2} ms, {frames_of_each}",
+            frame_budget.count, frame_budget.out_of
+        ),
+        all_in_one_frame && frame_at_rank <= frame_budget.milliseconds,
+        &share_budget(&frame_budget),
+    );
+    report_select_all(&log)?;
+    Ok(within_work && within_frame)
+}
+
+fn at_rank(budget: &ShareBudget, times: &[Option<f64>]) -> f64 {
+    let never_presented = times.iter().filter(|time| time.is_none()).count();
+    let mut known: Vec<f64> = times.iter().flatten().copied().collect();
+    known.extend(std::iter::repeat_n(f64::INFINITY, never_presented));
+    Sorted::new(known).at_rank(budget.fraction())
+}
+
+fn share_budget(budget: &ShareBudget) -> String {
+    format!(
+        "{} in {} within {} ms",
+        budget.count, budget.out_of, budget.milliseconds
+    )
+}
+
+fn report_select_all(log: &Log) -> Result<(), String> {
+    let started = log.value(SELECT_ALL_STARTED, "unix_ms")?;
+    let stopped = log.value(SELECT_ALL_STOPPED, "unix_ms")?;
+    let key = key_presses(log, started, stopped)?
+        .pop()
+        .ok_or("Select All has no key pressed")?;
+    let frame = log
+        .presented_frames()?
+        .into_iter()
+        .find(|frame| frame.presented_at > key.arrived_at)
+        .ok_or("Select All presented no frame")?;
+    println!(
+        "\nSelect All in the 8,200-block note: {:.1} ms from the key to its frame, of which handling the key took \
+         {:.1} ms, the frame's app part {:.1} ms, drawing the image {:.1} ms and presenting {:.1} ms",
+        frame.presented_at - key.arrived_at,
+        key.handled,
+        frame.app,
+        frame.image,
+        frame.presenting
+    );
+    Ok(())
+}
