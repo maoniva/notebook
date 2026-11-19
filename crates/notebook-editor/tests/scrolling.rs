@@ -1,9 +1,9 @@
 use geometry::Vector;
 use host_contract::{HostTime, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling};
-use std::time::Duration;
 use notebook_editor::ViewportScrolling;
 use notebook_model::{Id, NoteId, Time};
 use notebook_view::{NoteEntry, NoteViewMargins, NotebookView};
+use std::time::Duration;
 
 const LINE_HEIGHT: u16 = 26;
 

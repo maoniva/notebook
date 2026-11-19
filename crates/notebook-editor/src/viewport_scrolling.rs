@@ -92,7 +92,8 @@ impl ViewportScrolling {
             | ScrollPhase::MomentumEnd => {}
         }
         let moved = self.move_viewport(view, pixels);
-        let momentum_started = scroll.phase == ScrollPhase::FingerEnd && self.lift_fingers(time);
+        let momentum_started =
+            scroll.phase == ScrollPhase::FingerEnd && self.lift_fingers(view, time);
         moved || momentum_started
     }
 
@@ -105,7 +106,11 @@ impl ViewportScrolling {
     /// Moves the viewport of `view` as far as the momentum has travelled at `time`, the time of the frame being
     /// drawn, and says what to ask the host for to draw its next whole pixel: a frame, a wake at the time it moves,
     /// or nothing once it has stopped.
-    pub fn follow_momentum(&mut self, view: &mut NotebookView, time: HostTime) -> Option<HostRequest> {
+    pub fn follow_momentum(
+        &mut self,
+        view: &mut NotebookView,
+        time: HostTime,
+    ) -> Option<HostRequest> {
         let mut momentum = self.momentum.take()?;
         let since_start = time.0.saturating_sub(momentum.start.0);
         let whole_pixels = momentum.whole_pixels_at(since_start);
@@ -149,15 +154,18 @@ impl ViewportScrolling {
         fingers.last_move = time;
     }
 
-    fn lift_fingers(&mut self, time: HostTime) -> bool {
+    fn lift_fingers(&mut self, view: &NotebookView, time: HostTime) -> bool {
         let Some(fingers) = self.fingers.take() else {
             return false;
         };
         let still = time.0.saturating_sub(fingers.last_move.0);
+        if !self.makes_momentum || still > FINGERS_STILL_BEFORE_LIFT {
+            return false;
+        }
         let Some(speed) = fingers
             .speed
-            .filter(|speed| self.makes_momentum && still <= FINGERS_STILL_BEFORE_LIFT)
             .filter(|speed| speed.abs() > MOMENTUM_STOP_SPEED)
+            .filter(|speed| !is_at_end_toward(view, *speed))
         else {
             return false;
         };
@@ -177,6 +185,14 @@ impl ViewportScrolling {
         let viewport_offset_before = view.viewport_offset();
         view.scroll_by(i64::from(whole_pixels));
         view.viewport_offset() != viewport_offset_before
+    }
+}
+
+fn is_at_end_toward(view: &NotebookView, speed: f64) -> bool {
+    if speed < 0.0 {
+        view.viewport_offset() == 0
+    } else {
+        view.viewport_bottom() >= view.notebook_height()
     }
 }
 

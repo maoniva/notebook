@@ -167,9 +167,6 @@ impl NotebookApp {
     }
 
     fn follow_momentum(&mut self, time: HostTime) {
-        if !self.scrolling.has_momentum() {
-            return;
-        }
         self.bring_view_up_to_date();
         let Some(view) = self.view.as_mut() else {
             return;

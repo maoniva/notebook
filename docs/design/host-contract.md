@@ -286,6 +286,8 @@ ScrollEvent {
 - `Wheel` is a wheel with no gesture around it. `Finger…` is a trackpad gesture while the fingers are down.
   `Momentum…` is momentum the platform made after the fingers lifted, which winit reports on macOS as
   `ScrollSource::Momentum`.
+- On Linux, winit reports `Finger` phases only on Wayland. On X11 every scroll arrives as `Wheel`, so a trackpad
+  there gets no momentum (`docs/not-yet.md`).
 
 ## Scrolling
 
