@@ -47,6 +47,29 @@ pub mod ios;
 /// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
 /// [`macos::run`] returns [`macos::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
 pub mod macos;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod platform_input;
+/// The driven window of the desktop program's host on its platform, for running a script against the real program.
+///
+/// It is [`desktop::DrivenWindow`] on Linux and [`macos::DrivenWindow`] on macOS, with the same calls, beside the
+/// host abilities that host reports (`docs/design/driving-a-host.md`).
+///
+/// A call that the platform's host cannot take, such as a key on macOS or a move of a scroller on Linux, which owns
+/// none, is dropped there with a line in the frame log and answered as ignored, as the host itself would answer it.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod driven {
+    #[cfg(target_os = "linux")]
+    pub use crate::desktop::HOST_ABILITIES;
+    #[cfg(target_os = "linux")]
+    pub use crate::desktop::{
+        DesktopError as DrivenWindowError, DrivenWindow, DrivenWindowOptions,
+    };
+    #[cfg(target_os = "macos")]
+    pub use crate::macos::{
+        DrivenWindow, DrivenWindowError, DrivenWindowOptions, MACOS_ABILITIES as HOST_ABILITIES,
+    };
+    pub use crate::platform_input::{InputMethodEvent, WheelDelta};
+}
 /// The one window of a desktop program, on its platform's own host: [`desktop`] on Linux and [`macos`] on macOS.
 ///
 /// A program that runs on both calls [`window::run`] with [`window::WindowOptions`] and finds its data folder with

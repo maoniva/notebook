@@ -118,6 +118,16 @@ fn a_step_with_a_wrong_value_says_what_it_needs() {
 }
 
 #[test]
+fn a_default_text_size_that_is_neither_a_number_nor_the_apps_says_what_it_needs() {
+    let text = format!("{SCENE}default text size large\nrefresh\n");
+
+    assert_eq!(
+        failure_of("wrong-default-text-size", &text),
+        "5: expected a whole number of pixels, or \"of the app\", but found \"large\""
+    );
+}
+
+#[test]
 fn a_script_without_a_host_is_refused_at_its_first_step() {
     let text = "library small\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\n\nrefresh\n";
 

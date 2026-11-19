@@ -6,7 +6,7 @@ use host_contract::{
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
 
-use crate::support::{LAUNCH_TIME, WINDOW, new_test_folder};
+use crate::support::{LAUNCH_TIME, TESTS_WRITTEN_AT_TEXT_SIZE, WINDOW, new_test_folder};
 
 const LIGHT_SELECTION: Colour = Colour::opaque(199, 220, 250);
 
@@ -15,7 +15,9 @@ fn open_small_library_in(state: HostState) -> TestHost<NotebookApp> {
     notebook_test_support::make_generated_library(&notebook_test_support::Recipe::SMALL, &path)
         .expect("the small library is made");
     let storage = notebook_store_sqlite::start_storage_thread().expect("the storage thread starts");
-    TestHost::new(NotebookApp::new(storage, path, LAUNCH_TIME, 0), state)
+    let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
+        .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE);
+    TestHost::new(app, state)
 }
 
 fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {

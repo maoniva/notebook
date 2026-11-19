@@ -41,6 +41,24 @@ impl Recipe {
         }
         save
     }
+
+    /// The text of the recipe's library as plain text, for a view that shows text alone: each block's text a line,
+    /// note after note as they were made, with an empty line between two notes.
+    #[must_use]
+    pub fn plain_text(&self) -> String {
+        let save = self.content();
+        let mut text = String::new();
+        let mut note = None;
+        for note_block in &save.blocks {
+            if note.is_some_and(|note| note != note_block.note) {
+                text.push('\n');
+            }
+            note = Some(note_block.note);
+            text.push_str(note_block.block.text());
+            text.push('\n');
+        }
+        text
+    }
 }
 
 fn made_up_note(numbers: &mut SeededNumbers, notebook: NotebookId, note_index: u32) -> NoteToPut {

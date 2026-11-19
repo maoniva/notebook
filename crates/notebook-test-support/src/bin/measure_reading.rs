@@ -1,5 +1,5 @@
-//! Times reading a library file on the storage thread, as the desktop program reads it in a 1200 by 900 window:
-//! `measure-reading <library-file>`.
+//! Times reading a library file on the storage thread, as the desktop program reads it in a 1200 by 900 window at
+//! its default text size of 13 px, whose body lines are 20 px: `measure-reading <library-file>`.
 //!
 //! It opens the file, takes the read at launch with one screen of blocks on either side of the viewport anchor, and
 //! then reads one screen of blocks after another towards the start of the notebook until it reaches the start. For
@@ -15,10 +15,10 @@ use notebook_model::Time;
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest};
 use notebook_store_sqlite::start_storage_thread;
 
-const BLOCKS_PER_SCREEN: u32 = 36;
+const BLOCKS_PER_SCREEN: u32 = 46;
 const LAYOUT_ENVIRONMENT: FingerprintedTextLayoutEnvironment = FingerprintedTextLayoutEnvironment {
     text_width: 640,
-    text_size: 17,
+    text_size: 13,
     layout_fingerprint: *b"measured",
 };
 
