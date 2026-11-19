@@ -17,6 +17,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `apple-check-from-linux.md` | Verdict: Apple host code passes `cargo check` and clippy for macOS and iOS on Linux, without linking |
 | `renderer-cold-open.md` | Phase 0 verdict: where the time goes from process start to the first frame on Linux for vello, vello_gpu and vello_cpu, and a cold open budget |
 | `ios-host-in-rust.md` | Phase 0 verdict: the iOS host written in Rust with objc2 passes the prototype's text input scenarios, and no Swift has to stay |
+| `undo-steps-in-uitextview.md` | What ends an undo step in `UITextView`, read from the Phase 0 iOS experiment's reference dumps, and the rule Phase 1 takes from it |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.

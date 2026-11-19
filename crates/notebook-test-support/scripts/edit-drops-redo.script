@@ -1,0 +1,26 @@
+# A new edit after Undo drops the steps that could be redone, and is an undo step of its own.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type " and jam"
+press keys for undo
+expect note 1 blocks body "Milk"
+
+type "s"
+expect note 1 blocks body "Milks"
+press keys for redo
+expect ignored
+expect note 1 blocks body "Milks"
+
+press keys for undo
+expect note 1 blocks body "Milk"
+expect caret at note 1 block 1 offset 4
+press keys for undo
+expect ignored
+refresh
+expect frame

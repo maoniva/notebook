@@ -48,7 +48,9 @@ pub fn move_selection(
         Action::MoveToNotebookEnd(_)
         | Action::SelectAll
         | Action::SplitBlock
-        | Action::Delete(_) => {
+        | Action::Delete(_)
+        | Action::Undo
+        | Action::Redo => {
             return None;
         }
     };
