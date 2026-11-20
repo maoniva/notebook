@@ -70,11 +70,7 @@ impl NotebookApp {
         let Some(view) = self.view.as_ref() else {
             return;
         };
-        let lift = if pointer.kind == PointerKind::Finger {
-            ListDragLift::ByHolding(time)
-        } else {
-            ListDragLift::ByMoving
-        };
+        let lift = ListDragLift::for_pointer(pointer.kind, time);
         self.list_drag.dragging.press(
             ListDragPress {
                 item,
