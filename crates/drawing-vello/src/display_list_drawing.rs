@@ -20,6 +20,11 @@ pub trait VelloCanvas {
     fn push_clip(&mut self, path: &kurbo::BezPath);
     /// Ends the latest clip.
     fn pop_clip(&mut self);
+    /// Draws what follows as one picture, laid over what is behind it at `opacity`, from 0 to 1, at
+    /// [`Self::pop_opacity`].
+    fn push_opacity(&mut self, opacity: f32);
+    /// Ends the latest picture of [`Self::push_opacity`].
+    fn pop_opacity(&mut self);
     /// Fills a run of glyphs of `font`, hinted, and gives how many were left blank because the font could not
     /// draw them.
     fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize;
@@ -115,6 +120,11 @@ fn draw_items(
                 canvas.push_clip(&rounded_path(*rect, *corner_radius));
                 skipped_glyph_count += draw_items(canvas, fonts, items, scaling);
                 canvas.pop_clip();
+            }
+            DisplayItem::Faded { opacity, items } => {
+                canvas.push_opacity(f32::from(*opacity) / 255.0);
+                skipped_glyph_count += draw_items(canvas, fonts, items, scaling);
+                canvas.pop_opacity();
             }
         }
     }

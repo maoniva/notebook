@@ -109,7 +109,10 @@ fn drawn_block_with(
             },
             DisplayItem::FillRoundedRect { .. }
             | DisplayItem::StrokePath { .. }
-            | DisplayItem::Clip { .. } => panic!("a block draws no rounded shape, line or clip"),
+            | DisplayItem::Clip { .. }
+            | DisplayItem::Faded { .. } => {
+                panic!("a block draws no rounded shape, line, clip or fade")
+            }
         })
         .map(|drawn| format!("{drawn:?}"))
         .collect()

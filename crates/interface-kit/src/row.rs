@@ -1,4 +1,4 @@
-use drawing::DisplayList;
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
@@ -293,10 +293,16 @@ impl Row {
         self.draw_in(&self.theme, display_list);
     }
 
-    /// Adds the row to a display list as [`Self::draw`] does, part way through a fade: every colour keeps `opacity`
-    /// 255ths of how opaque it is, from 0 for not drawn to 255 for drawn whole.
+    /// Adds the row to a display list as [`Self::draw`] does, part way through a fade: the row drawn whole is laid
+    /// over what is behind it at `opacity` 255ths, from 0 for not drawn to 255 for drawn whole.
     pub fn draw_faded(&self, opacity: u8, display_list: &mut DisplayList) {
-        self.draw_in(&self.theme.faded(opacity), display_list);
+        if opacity == u8::MAX {
+            self.draw(display_list);
+            return;
+        }
+        let mut items = DisplayList::new();
+        self.draw_in(&self.theme, &mut items);
+        display_list.push(DisplayItem::Faded { opacity, items });
     }
 
     fn follow_press(&mut self, position: Point, kind: PointerKind) -> bool {

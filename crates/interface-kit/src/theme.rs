@@ -233,32 +233,6 @@ impl Theme {
         }
     }
 
-    /// This theme part way through a fade: every colour keeps `opacity` 255ths of how opaque it is, from 0 for not
-    /// drawn to 255 for drawn whole. Its sizes stay.
-    #[must_use]
-    pub fn faded(&self, opacity: u8) -> Self {
-        let fade = |colour: Colour| {
-            let alpha = (u32::from(colour.alpha) * u32::from(opacity) + 127) / 255;
-            with_alpha(colour, u8::try_from(alpha).unwrap_or(u8::MAX))
-        };
-        Self {
-            row_edge: fade(self.row_edge),
-            row_fill: fade(self.row_fill),
-            row_shadow: fade(self.row_shadow),
-            hovered_fill: fade(self.hovered_fill),
-            on_fill: fade(self.on_fill),
-            held_fill: fade(self.held_fill),
-            divider: fade(self.divider),
-            segment_track: fade(self.segment_track),
-            segment_on_fill: fade(self.segment_on_fill),
-            focus_ring: fade(self.focus_ring),
-            ink: fade(self.ink),
-            disabled_ink: fade(self.disabled_ink),
-            label_highlight: fade(self.label_highlight),
-            ..*self
-        }
-    }
-
     pub(crate) const fn ink_for(&self, enabled: bool) -> Colour {
         if enabled { self.ink } else { self.disabled_ink }
     }

@@ -16,6 +16,7 @@ enum Drawn {
         inside: Option<usize>,
     },
     Clip(Rect, f32, Vec<Self>),
+    Faded(u8, Vec<Self>),
 }
 
 const fn ink(alpha: u8) -> Colour {
@@ -80,6 +81,9 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
                 corner_radius,
                 items,
             } => Drawn::Clip(*rect, *corner_radius, drawn_items(items.items(), controls)),
+            DisplayItem::Faded { opacity, items } => {
+                Drawn::Faded(*opacity, drawn_items(items.items(), controls))
+            }
         })
         .collect()
 }
@@ -283,19 +287,24 @@ fn segments_share_a_track_and_the_one_on_is_raised() {
 }
 
 #[test]
-fn a_faded_row_keeps_part_of_how_opaque_each_colour_is() {
+fn a_faded_row_is_the_whole_row_laid_over_what_is_behind_at_part_of_its_opacity() {
     let row = placed_row();
-    let mut display_list = DisplayList::new();
-    row.draw_faded(128, &mut display_list);
+    let mut faded = DisplayList::new();
+    row.draw_faded(128, &mut faded);
+    assert_eq!(faded.items().len(), 1);
+    let DisplayItem::Faded { opacity, items } = &faded.items()[0] else {
+        panic!(
+            "expected the row in one faded item, not {:?}",
+            faded.items()[0]
+        );
+    };
+    assert_eq!(*opacity, 128);
     assert_eq!(
-        display_list.items()[1],
+        items.items()[1],
         DisplayItem::FillRoundedRect {
             rect: Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
             corner_radius: 18.0,
-            colour: Colour {
-                alpha: 118,
-                ..ROW_FILL
-            },
+            colour: ROW_FILL,
         }
     );
 }
