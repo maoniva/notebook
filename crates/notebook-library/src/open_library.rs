@@ -156,7 +156,7 @@ impl OpenLibrary {
     /// unsaved block, so that an edit is never let go of and read back as it was stored. Since the loaded blocks
     /// are next to each other, the blocks between the two stay loaded too, and so do those between the selection and
     /// the other end. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
-    /// caret to wherever the viewport goes.
+    /// caret to wherever the viewport goes; the app reads its note back when it next acts on the caret.
     pub fn unload(
         &mut self,
         direction: Direction,
@@ -276,6 +276,14 @@ impl OpenLibrary {
     #[must_use]
     pub fn loaded_blocks(&self) -> &[NoteBlock] {
         &self.loaded_blocks
+    }
+
+    /// The loaded block `block` with its note, or `None` when it is not loaded.
+    #[must_use]
+    pub fn loaded_note_block(&self, block: BlockId) -> Option<&NoteBlock> {
+        self.loaded_blocks
+            .iter()
+            .find(|note_block| note_block.block.id() == block)
     }
 
     /// The loaded blocks as an edit is planned on them.

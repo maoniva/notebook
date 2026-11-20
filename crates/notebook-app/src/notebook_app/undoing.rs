@@ -21,7 +21,7 @@ impl NotebookApp {
         self.apply_undo_patch(patch, OpenLibrary::redo, time)
     }
 
-    fn take_in_read_note(&mut self) {
+    pub(super) fn take_in_read_note(&mut self) {
         self.far_read_top_in_note = None;
         self.wait_for_storage();
         self.let_go_of_layouts_not_loaded();

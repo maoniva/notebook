@@ -44,6 +44,7 @@ mod revealing;
 mod saving;
 mod scroller;
 mod selecting;
+mod selection_reading;
 mod text_input;
 mod text_size;
 mod toolbar;
@@ -60,6 +61,7 @@ use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use scroller::KnownScroller;
 use selecting::PointerSelecting;
+use selection_reading::SelectionHeadNote;
 use text_input::{InputStretch, OpenComposition};
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
@@ -158,6 +160,7 @@ pub struct NotebookApp {
     drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
     selection: Option<Selection>,
+    selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
     caret_goal: Option<f32>,
@@ -221,6 +224,7 @@ impl NotebookApp {
             drawn_scrolled_distance: 0,
             scroller: None,
             selection: None,
+            selection_head_note: None,
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
             caret_goal: None,
@@ -356,8 +360,8 @@ impl NotebookApp {
     }
 }
 
-impl App for NotebookApp {
-    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+impl NotebookApp {
+    fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
         match event.kind {
             HostEventKind::Started(state) => self.start(state),
@@ -390,7 +394,7 @@ impl App for NotebookApp {
         EventOutcome::Handled
     }
 
-    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+    fn draw_frame_for(&mut self, request: FrameRequest) -> Frame {
         self.follow_momentum(request.time);
         self.scroll_while_selecting(request.time);
         self.load_around_viewport(request.time);
@@ -446,6 +450,19 @@ impl App for NotebookApp {
             display_list,
             paste_control: self.drawn_paste_control(),
         })
+    }
+}
+
+impl App for NotebookApp {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        let outcome = self.dispatch_event(event);
+        self.remember_selection_head_note();
+        outcome
+    }
+
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        self.remember_selection_head_note();
+        self.draw_frame_for(request)
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {

@@ -34,6 +34,9 @@ impl NotebookApp {
     }
 
     pub(super) fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
+        if acts_on_selection(action) && !self.selection_is_loaded() && self.read_selection_back() {
+            self.report_own_change(false);
+        }
         self.bring_view_up_to_date();
         self.end_composition_for_own_change();
         if !matches!(action, Action::ToggleFormat(_)) {
@@ -144,4 +147,16 @@ impl NotebookApp {
             .collect();
         Some(use_blocks(&blocks))
     }
+}
+
+const fn acts_on_selection(action: Action) -> bool {
+    !matches!(
+        action,
+        Action::MoveToNotebookEnd(_)
+            | Action::NewNote
+            | Action::Undo
+            | Action::Redo
+            | Action::ChangeTextSize(_)
+            | Action::Cancel
+    )
 }

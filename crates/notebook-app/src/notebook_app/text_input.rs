@@ -276,6 +276,9 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
+        let Some(range) = self.input_range_after_reading_selection(range) else {
+            return;
+        };
         self.withdraw_toolbar();
         if self.composition.is_some() {
             if let Some(range) = self.range_without_composition(range) {
@@ -293,7 +296,11 @@ impl TextInputDocument for NotebookApp {
         self.replace_input_range(range, text);
     }
 
-    fn set_composing(&mut self, composition: Composition) {
+    fn set_composing(&mut self, mut composition: Composition) {
+        let Some(range) = self.input_range_after_reading_selection(composition.range) else {
+            return;
+        };
+        composition.range = range;
         self.withdraw_toolbar();
         self.compose(composition);
     }
@@ -345,7 +352,7 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn selection_in_input(&self) -> InputSelection {
+    pub(super) fn selection_in_input(&self) -> InputSelection {
         let input = self.input_text();
         let offset_of = |position| input.input_offset(position).unwrap_or_default();
         self.selection
