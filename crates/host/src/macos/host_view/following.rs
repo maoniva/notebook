@@ -21,9 +21,6 @@ pub struct Following {
 }
 
 impl HostContentView {
-    /// Follows what the app asked of the platform since the last time: starts and stops text input, tells the
-    /// input context of the app's own changes, shows the pointer shape it asked for and sets the timer that wakes it.
-    /// It runs outside any call to the app, since the input context may call back into the view.
     pub(super) fn follow_app(&self) {
         let Some((requests, pointer_shape, wake_at, now)) = self.take_what_to_follow() else {
             return;
@@ -38,13 +35,11 @@ impl HostContentView {
         self.set_wake_timer(wake_at, now);
     }
 
-    /// Wakes the app if the time it asked for has come.
     pub(super) fn wake_app(&self) {
         self.ivars().following.borrow_mut().wake_timer = None;
         let _ = self.with_host(ScrollerHost::wake_if_due);
     }
 
-    /// Shows the pointer shape the app asked for last, over the scroll view too.
     pub(super) fn show_pointer_shape(&self) {
         let shape = self
             .ivars()
@@ -59,8 +54,6 @@ impl HostContentView {
             .setDocumentCursor(Some(&cursor));
     }
 
-    /// Asks `AppKit` for the mouse's moves over the view, and for the moments it enters and leaves it, while the
-    /// window is the key window.
     pub(super) fn track_the_mouse(&self) {
         let options = NSTrackingAreaOptions::MouseMoved
             | NSTrackingAreaOptions::MouseEnteredAndExited
@@ -81,7 +74,6 @@ impl HostContentView {
         self.addTrackingArea(&area);
     }
 
-    /// Notes in the frame log a key press that arrived at `arrived` and is handled now, if there is a frame log.
     pub(super) fn note_key_pressed(&self, arrived: Instant) {
         if let Ok(running) = self.ivars().running.try_borrow()
             && let Some(frame_log) = running.timing.frame_log.as_ref()

@@ -61,8 +61,15 @@ replaces, and shares everything else with it.
   driver is the frame presented, read back from the graphics card (ADR 0010).
   Since the host owns its scroller, a move of the scroller puts the scroll view where the step says, with the motion
   it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes one and
-  given to the scroll view's `scrollWheel:`. What the macOS host does not take yet, keys and pointer presses among
-  them, is dropped with a line in the frame log and answered as ignored (`docs/not-yet.md`).
+  given to the scroll view's `scrollWheel:`. Keys, the mouse and text input go to the host's own handling, the
+  functions the content view's `keyDown:`, `mouseDown:` and `NSTextInputClient` calls run, with the app area's point
+  for the mouse. A key the text input system takes is turned into text or a command by `AppKit`'s standard key
+  bindings for a keyboard layout that composes nothing, not by the input source the person chose, and an input
+  method's steps are given as `NSTextInputClient`'s calls (`docs/not-yet.md`). The window takes the appearance and
+  the scale the script names, in place of the system's, so a script that names Light runs while the Mac is in Dark
+  mode and its frames compare with the stored images drawn at a scale of 1. It asks the app where to open before it
+  makes the window, and reports a `window placed` step's place to the app, keeping the window in its region. It
+  waits for the window server to show the window before drawing, since a window not yet shown gets no drawable.
 - **Both desktop hosts offer the same calls**, through `host::driven`, so the driver never asks which platform it
   runs on: a call one host cannot take, such as a move of a scroller on Linux, which owns none, is answered as that
   host would answer it.

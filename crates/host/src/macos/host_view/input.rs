@@ -17,8 +17,6 @@ use crate::macos::text_input_client::{
 };
 
 impl HostContentView {
-    /// A key went down: the app or the text input system takes it, as `host_input::press_key` decides, or it goes
-    /// back to `AppKit`, as for a shortcut of the menu's. The press is noted in the frame log once it is handled.
     pub(super) fn press_key(&self, event: &NSEvent) {
         let arrived = Instant::now();
         let characters = characters_of(event);
@@ -52,7 +50,6 @@ impl HostContentView {
         self.note_key_pressed(arrived);
     }
 
-    /// A key went up: the app hears of it if it had its press.
     pub(super) fn release_key(&self, event: &NSEvent) {
         let characters = characters_of(event);
         let key = platform_key(event, &characters);
@@ -63,7 +60,6 @@ impl HostContentView {
         });
     }
 
-    /// The mouse did something at the event's place.
     pub(super) fn send_mouse(
         &self,
         event: &NSEvent,
@@ -194,7 +190,6 @@ fn platform_key<'a>(event: &NSEvent, characters: &'a (String, String)) -> Platfo
     }
 }
 
-/// Keeps the composing text as ordinary text.
 pub(super) fn unmark(document: &mut Utf16Document<'_>) {
     document.unmark_text();
 }

@@ -9,6 +9,8 @@ mod document_app;
 mod input_method;
 mod macos_host;
 mod macos_keys;
+#[cfg(target_os = "macos")]
+mod macos_pasteboard;
 mod recording_app;
 mod scroll_comparison;
 mod scroller_host;

@@ -330,8 +330,6 @@ impl HostContentView {
             .flatten()
     }
 
-    /// Calls `change` with what runs in the view and the host's time, unless a call of the platform's is already
-    /// inside one, then asks for the layout pass the app needs and follows what it asked of the platform.
     fn with_running<R>(&self, change: impl FnOnce(&mut Running, HostTime) -> R) -> Option<R> {
         let (answer, wants_close) = {
             let Ok(mut running) = self.ivars().running.try_borrow_mut() else {

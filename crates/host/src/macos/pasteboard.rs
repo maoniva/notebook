@@ -5,7 +5,6 @@ use objc2_foundation::{NSData, NSString};
 
 use crate::platform_clipboard::PlatformClipboard;
 
-/// The platform's plain text, which the contract's plain text format is on Apple platforms.
 const APPLE_PLAIN_TEXT_TYPE: &str = "public.utf8-plain-text";
 
 /// A pasteboard of `AppKit`'s as the host's clipboard: the general one, which every app shares, or one of its own.

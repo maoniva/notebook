@@ -13,7 +13,6 @@ use crate::macos::key_presses::{PlatformKey, key_code_of, modifier_flags};
 use crate::macos::text_commands::standard_selector;
 use crate::platform_input::InputMethodEvent;
 
-/// The key code a driven key press without a name carries: none of the keys the host names.
 const UNNAMED_KEY_CODE: u16 = 0xFFFF;
 
 impl<A: App> DrivenWindow<A> {
@@ -155,8 +154,6 @@ impl<A: App> DrivenWindow<A> {
         Ok(())
     }
 
-    /// Follows what the app asked of text input, as the content view does after each call: notes whether text
-    /// input is started, and keeps the composing text when the app asks the composition to end.
     pub(super) fn follow_app(&mut self) {
         for request in self.host.take_text_input_requests() {
             match request {

@@ -6,8 +6,6 @@ use host_contract::{
 use super::ScrollerHost;
 use crate::platform_clipboard::{PlatformClipboard, service_result};
 
-/// What the app asked of the platform that the host answers or applies after the app's call returns: host
-/// services, the time to wake it at and the pointer's shape, with the window's place last reported.
 #[derive(Debug, Default)]
 pub(super) struct PlatformRequests {
     pub(super) services_to_answer: Vec<(RequestId, ServiceRequest)>,

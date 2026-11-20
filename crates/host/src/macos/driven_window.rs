@@ -98,7 +98,6 @@ pub struct DrivenWindow<A: App> {
     taking: Taking,
 }
 
-/// What the driven window keeps of the input it was given and of what the app asked of text input.
 #[derive(Debug)]
 struct Taking {
     appearance: Appearance,
@@ -267,8 +266,6 @@ impl<A: App> DrivenWindow<A> {
         presented
     }
 
-    /// Turns the event loop until the window server shows the window, since a window that cannot be seen gets no
-    /// drawable from the graphics card.
     fn wait_until_seen(&mut self) -> Result<(), DrivenWindowError> {
         let deadline = Instant::now() + SEEN_WAIT_LIMIT;
         loop {
@@ -364,11 +361,14 @@ impl<A: App> DrivenWindow<A> {
     }
 
     /// Starts `app` in the same window in place of the app running there, as a program launched again would, at the
-    /// host's time now. The app that ran is dropped.
+    /// host's time now, with the scroll view back at its start as a new window's is. The app that ran is dropped.
     pub fn launch_again(&mut self, mut app: A) {
         self.taking.window_place_at_open = app.window_place_at_open();
         self.taking.keys = KeysToApp::default();
         self.taking.text_input_started = false;
+        self.views
+            .scroll_view
+            .drive_to(0.0, ScrollerMotion::Settled);
         match start_host(app, &self.content_view, &self.taking, self.time) {
             Ok(host) => {
                 self.host = host;

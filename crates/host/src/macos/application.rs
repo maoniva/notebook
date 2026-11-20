@@ -187,8 +187,6 @@ fn place_in(window: &NSWindow, region: ScreenRegion, mtm: MainThreadMarker) {
     );
 }
 
-/// Moves `window` to where the app saved it, unless `NOTEBOOK_WINDOW_REGION` names a region, which keeps it there,
-/// and centres it on the main display if that place is on no screen connected now.
 fn place_at_saved_position(window: &NSWindow, position: ScreenPosition, mtm: MainThreadMarker) {
     if std::env::var_os(WINDOW_REGION_VARIABLE).is_some() {
         return;
