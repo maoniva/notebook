@@ -369,21 +369,21 @@ impl<A: App> DrivenWindow<A> {
 
     /// Starts `app` in the same window in place of the app running there, as a program launched again would, at the
     /// host's time now, with the scroll view back at its start as a new window's is. The app that ran is dropped.
-    pub fn launch_again(&mut self, mut app: A) {
+    ///
+    /// # Errors
+    ///
+    /// Returns why the new app could not start, when the graphics card cannot draw for it; the old one runs on.
+    pub fn launch_again(&mut self, mut app: A) -> Result<(), DrivenWindowError> {
         self.taking.window_place_at_open = app.window_place_at_open();
         self.taking.keys = KeysToApp::default();
         self.taking.text_input_started = false;
         self.views
             .scroll_view
             .drive_to(0.0, ScrollerMotion::Settled);
-        match start_host(app, &self.content_view, &self.taking, self.time) {
-            Ok(host) => {
-                self.host = host;
-                self.report_window_place(self.host.state().area.size);
-                self.follow_app();
-            }
-            Err(error) => self.frame_log.write_line(&error.to_string()),
-        }
+        self.host = start_host(app, &self.content_view, &self.taking, self.time)?;
+        self.report_window_place(self.host.state().area.size);
+        self.follow_app();
+        Ok(())
     }
 
     /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the window's

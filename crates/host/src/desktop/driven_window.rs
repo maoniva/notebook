@@ -279,7 +279,12 @@ impl<A: App> DrivenWindow<A> {
 
     /// Starts `app` in the same window in place of the app running there, as a program launched again would, at
     /// the host's time now. The app that ran is dropped.
-    pub fn launch_again(&mut self, mut app: A) {
+    ///
+    /// # Errors
+    ///
+    /// None on Linux, where the window's drawing carries on for the new app; it gives a result as the macOS driven
+    /// window does, whose calls it shares.
+    pub fn launch_again(&mut self, mut app: A) -> Result<(), DesktopError> {
         self.parts.window_place_at_open = app.window_place_at_open();
         let mut host =
             WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
@@ -287,6 +292,7 @@ impl<A: App> DrivenWindow<A> {
         Self::note_opened_place(&mut host, self.parts.window_place_at_open);
         self.parts.host = host;
         self.end_turn();
+        Ok(())
     }
 
     /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the platform

@@ -356,7 +356,9 @@ impl ScriptHost for DrivenHost {
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
-        self.window.launch_again(app);
+        self.window
+            .launch_again(app)
+            .map_err(|error| format!("the app could not be launched again: {error}"))?;
         self.write_report(
             "  the app that ran was dropped, and a new one on the same library file started in the same window",
         );
