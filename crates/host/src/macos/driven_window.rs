@@ -205,7 +205,8 @@ impl<A: App> DrivenWindow<A> {
 
     /// The screen refreshes: runs the host's layout pass, which tells the app where the scroll view is, presents a
     /// frame if the app asked for one and hands over the move of the scroll view the app asked for. Gives the image
-    /// presented, or `None` when the app asked for no frame.
+    /// presented, or `None` when the app asked for no frame or for one equal to the frame on screen, which the host
+    /// does not draw again.
     ///
     /// # Errors
     ///
@@ -214,6 +215,7 @@ impl<A: App> DrivenWindow<A> {
         self.note_view_size()?;
         self.follow_app();
         let wanted = self.host.wants_frame();
+        let drawn_before = self.views.frames_drawn();
         let mut presented = self.lay_out();
         let deadline = Instant::now() + SEEN_WAIT_LIMIT;
         while wanted && !presented && Instant::now() < deadline {
@@ -221,7 +223,7 @@ impl<A: App> DrivenWindow<A> {
             presented = self.lay_out();
         }
         self.follow_app();
-        if !presented {
+        if !presented || self.views.frames_drawn() == drawn_before {
             return Ok(None);
         }
         let image = self
