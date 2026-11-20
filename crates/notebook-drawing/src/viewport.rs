@@ -7,7 +7,7 @@ use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
 
 use crate::block_layout::{BlockLayout, DrawnBlock, SelectedInBlock};
-use crate::theme::Theme;
+use crate::theme::{NOTE_VIEW_MARGINS, Theme};
 
 /// Where and how a viewport is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -156,7 +156,10 @@ fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: 
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
                     Point::new(f32::from(picture.text_left), y),
-                    Size::new(f32::from(picture.text_width), 1.0),
+                    Size::new(
+                        f32::from(picture.text_width),
+                        pixels_from_whole_u32(NOTE_VIEW_MARGINS.separator_height),
+                    ),
                 ),
                 colour: picture.theme.separator,
             });

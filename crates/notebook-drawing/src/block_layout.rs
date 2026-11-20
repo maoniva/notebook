@@ -16,6 +16,7 @@ enum Look {
     Text,
     SectionBreak {
         divider_width: u16,
+        divider_thickness: u16,
     },
     Bullet {
         marker: ParagraphLayout,
@@ -62,6 +63,7 @@ pub struct BlockLayout {
     line_height: u16,
     marker_gap: u16,
     checkbox_size: u16,
+    checkbox_border: f32,
     caret_width: u16,
 }
 
@@ -184,10 +186,13 @@ impl BlockLayout {
         match &self.look {
             Look::Text => {}
             Look::SectionBreak { .. } if touched => {}
-            Look::SectionBreak { divider_width } => {
+            Look::SectionBreak {
+                divider_width,
+                divider_thickness,
+            } => {
                 fill_selection(&selection_rects, text_origin, theme.selection, display_list);
                 display_list.push(DisplayItem::FillRect {
-                    rect: self.divider(text_origin, *divider_width),
+                    rect: self.divider(text_origin, *divider_width, *divider_thickness),
                     colour: theme.separator,
                 });
                 return;
@@ -216,12 +221,15 @@ impl BlockLayout {
             .draw_over_highlights(text_origin, colours, display_list);
     }
 
-    fn divider(&self, text_origin: Point, divider_width: u16) -> Rect {
+    fn divider(&self, text_origin: Point, divider_width: u16, divider_thickness: u16) -> Rect {
         let room = self.text_width;
         let width = f32::from(divider_width.min(room));
         let left = text_origin.x + ((f32::from(room) - width) / 2.0).floor();
         let top = text_origin.y + f32::from(self.line_height / 2);
-        Rect::new(Point::new(left, top), Size::new(width, 1.0))
+        Rect::new(
+            Point::new(left, top),
+            Size::new(width, f32::from(divider_thickness)),
+        )
     }
 
     fn checkbox(&self, right_top: Point, checked: bool) -> Vec<Rect> {
@@ -234,7 +242,7 @@ impl BlockLayout {
         if checked {
             return vec![rect(left, top, size, size)];
         }
-        let border = (size / 10.0).max(1.0);
+        let border = self.checkbox_border;
         let inside = size - (border + border);
         vec![
             rect(left, top, size, border),
@@ -280,6 +288,7 @@ pub fn lay_out_block(
     let look = match block.kind() {
         Kind::Body if block.is_section_break() => Look::SectionBreak {
             divider_width: typography.section_break_width,
+            divider_thickness: typography.section_break_thickness,
         },
         Kind::Body | Kind::LargeHeading | Kind::SmallHeading => Look::Text,
         Kind::Bullet => Look::Bullet {
@@ -306,6 +315,7 @@ pub fn lay_out_block(
         line_height: kind_typography.paragraph.line_height,
         marker_gap: typography.marker_gap,
         checkbox_size: typography.checkbox_size,
+        checkbox_border: typography.checkbox_border(),
         caret_width: typography.caret_width,
     }
 }

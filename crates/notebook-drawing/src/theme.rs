@@ -137,6 +137,8 @@ pub struct Typography {
     pub checkbox_size: u16,
     /// How wide a section break's divider is, in pixels.
     pub section_break_width: u16,
+    /// How thick a section break's divider is, in pixels.
+    pub section_break_thickness: u16,
     /// How wide the caret is, in pixels.
     pub caret_width: u16,
 }
@@ -178,6 +180,7 @@ const BASE: Typography = Typography {
     marker_gap: 8,
     checkbox_size: 15,
     section_break_width: 84,
+    section_break_thickness: 1,
     caret_width: 2,
 };
 
@@ -204,8 +207,17 @@ impl Typography {
             marker_gap: scale(BASE.marker_gap),
             checkbox_size: scale(BASE.checkbox_size),
             section_break_width: scale(BASE.section_break_width),
+            section_break_thickness: scale(BASE.section_break_thickness),
             caret_width: scale(BASE.caret_width),
         }
+    }
+}
+
+impl Typography {
+    /// How thick an unchecked checkbox's border is: a tenth of the checkbox, and at least a pixel.
+    #[must_use]
+    pub fn checkbox_border(&self) -> f32 {
+        (f32::from(self.checkbox_size) / 10.0).max(1.0)
     }
 }
 
