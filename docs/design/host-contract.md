@@ -87,7 +87,7 @@ HostState
 | `size: Size` | The size given to the app: the window's inside on the desktop, the whole screen or the app's part of it on iOS. It may be fractional when the scale is. | winit's inner size divided by the scale | the window's content view's bounds, which reach the top of the window | the root view's bounds |
 | `scale: Scale` | The screen's density | winit's scale factor | the window's `backingScaleFactor` | `UIScreen` and trait collection scale |
 | `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero | the title bar's band at the top, where the window's buttons sit over the content: the content view's height less the height of the window's `contentLayoutRect` | the safe area insets |
-| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from the keyboard frame notifications |
+| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
 
 - **The keyboard while it moves.** While the platform animates the keyboard in or out, the host reports
   `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
@@ -268,10 +268,10 @@ the display list and the scale, and a target that knows its own size in device p
 target:
 
 - `drawing-vello`'s graphics card target (vello_gpu) draws onto a surface of the graphics card that the host made from its window or layer, and presents
-  it there. The macOS host makes it from a `CAMetalLayer` and draws in its scroll view's layout pass, so the frame
-  reaches the screen in the same commit as the scroll view's move.
+  it there. The macOS and iOS hosts make it from a `CAMetalLayer` and draw in their scroll view's layout pass, so the
+  frame reaches the screen in the same commit as the scroll view's move.
 - `drawing-vello`'s processor target (vello_cpu) draws onto an `Image` in memory, which the host then presents itself: on Linux it copies the pixels
-  into the softbuffer buffer, on iOS it gives them to its layer. The test host draws this way only when a test asks
+  into the softbuffer buffer. The test host draws this way only when a test asks
   for an image, single threaded.
 
 A host names its adapter in one place, where it makes the renderer and its target, and draws every frame through
@@ -711,8 +711,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
 - The values in the iOS column are what the prototype did, and what the iOS host reports; ticket #54 settled them
   (below).
-- `haptics` is `Played` in the iOS column, and the test host's iOS state reports it, but the iOS host
-  reports `NotPlayed` until it plays them (ticket #55).
+- `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55.
 
 ## What the iOS experiment could change
 
@@ -778,8 +777,9 @@ code units with the platforms' way of placing inserted and marked text, and the 
   text gestures begins, and the host lets one begin only where `hit_kind` answers `Text`. A touch that starts where
   it answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch;
   when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take from the view
-  arrives as `touchesCancelled:` and reaches the app as `Cancel`. How a lifted list item holds the scroll view
-  still is ticket #55's.
+  arrives as `touchesCancelled:` and reaches the app as `Cancel`. A lifted list item holds the scroll view still
+  with nothing more from the host: the touch the app took never begins the scroll view's pan (under "Settled by the
+  iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
   type, but does not make it first responder: the keyboard rises when the person taps the text and
   `UITextInteraction` makes the view first responder, as the old app did. The app may start text input at launch
@@ -795,12 +795,34 @@ code units with the platforms' way of placing inserted and marked text, and the 
   caret straight after the app's `selectionDidChange:`, while ⇧ was held, as the frame log shows ("selection set by
   the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept.
 
-### Still open
+### Settled by the iOS editor
 
-- **The keyboard**: whether reporting its rectangle each frame is enough to follow an interactive dismissal
-  (ticket #55).
-- **Paste.** Reading the clipboard without the system's permission prompt needs `UIPasteControl`, a control the
-  platform draws. That would bring a host ability, and perhaps a request to place the control (ticket #55).
+Ticket #55 built the rest of the iOS host to this contract and ran it in the simulator, with no change to the
+contract's types but `Preferences::body_text_size` (under "`Preferences`"):
+
+- **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose `CAMetalLayer` is
+  a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit,
+  as the macOS host does. The graphics card is made ready on a thread of its own from the start of `run`, while
+  UIKit launches, and the scene's view draws once both are ready. The simulator's Metal device runs vello_gpu as it
+  is, with no patch. A frame equal to the last one presented is not drawn again. Between `Lifecycle(Background)` and
+  `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed, and drawn once at the
+  first layout pass after the scene is back, as is one the graphics card gave no drawable for.
+- **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with
+  `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the
+  moment the person starts to drag the scroll view, a `CADisplayLink` reads that view's presentation layer at each
+  refresh, and the host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed
+  still for two refreshes (and the drag has ended). The `Reveal` the app asks for in that frame is applied in the
+  same pass, so the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the keyboard
+  interactively (`UIScrollViewKeyboardDismissModeInteractive`).
+- **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes from the
+  platform's edit menu, which `UITextInteraction` shows beside the caret or a selection, and from ⌘V on a hardware
+  keyboard, which reaches the app as a key. Each reaches the app as `TextCommand::Paste` or the paste action; the
+  app asks `ReadClipboard`, and the host reads `UIPasteboard` at the end of that layout pass. In the simulator
+  neither asked the person to allow the paste, from `simctl pbcopy` nor from another app's `UITextView`; whether a
+  phone asks is the owner's check.
+- **Haptics** are played with `UIImpactFeedbackGenerator`s made for the scroll view, and written to the frame log.
+- **Wakes.** `ScrollerHost::wake_at` is followed with an `NSTimer` on the main run loop in its common modes
+  (`apple::WakeTimer`, shared with the macOS host), set after every call into the host and every layout pass.
 
 The skeleton also left two scrolling points open:
 

@@ -14,7 +14,9 @@ pub enum KeyTaker {
 ///
 /// While text is composed, and for a key that types or deletes with no ⌘ or ⌃ held, UIKit takes the press, so that
 /// autocorrection, capitals and the input methods see it as they see the on-screen keyboard. Every other press,
-/// such as an arrow, Tab, Escape or a shortcut, goes to the app first, which maps keys to actions.
+/// such as an arrow, Tab, Escape or a shortcut, goes to the app first, which maps keys to actions. An arrow with ⇧
+/// and no other modifier goes to UIKit, which extends the selection itself and keeps one extended backwards, where it
+/// set a caret after the app extended it.
 pub fn key_event(key: &UIKey, state: KeyState, composing: bool) -> (KeyEvent, KeyTaker) {
     let flags = key.modifierFlags();
     let modifiers = modifiers(flags);
