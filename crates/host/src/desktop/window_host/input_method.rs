@@ -1,6 +1,7 @@
 use geometry::Rect;
 use host_contract::{
-    App, Composition, InputContentType, InputOffset, InputRange, InputSelection, TextInputDocument,
+    App, Composition, HostTime, InputContentType, InputOffset, InputRange, InputSelection,
+    TextInputDocument,
 };
 
 use super::WindowHost;
@@ -54,12 +55,13 @@ pub struct InputMethodPushes {
 impl<A: App> WindowHost<A> {
     /// Passes the app what an input method sent, by the host contract's rules for winit: composing text and
     /// commits go over the composing text or else the selection, and deletions around the selection are measured
-    /// from the composing text's ends while there is any. `AppKit`'s calls, which winit never sends, are not taken.
-    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) {
+    /// from the composing text's ends while there is any. A change is timed at `now`. `AppKit`'s calls, which winit
+    /// never sends, are not taken.
+    pub fn pass_input_method_event(&mut self, event: InputMethodEvent, now: HostTime) {
         if self.text_input.is_none() || !winit_sends(&event) {
             return;
         }
-        let Some(document) = self.app.text_input() else {
+        let Some(document) = self.app.text_input_at(now) else {
             return;
         };
         match event {

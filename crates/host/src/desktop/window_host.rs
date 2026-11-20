@@ -316,9 +316,9 @@ impl<A: App> WindowHost<A> {
     }
 
     /// Commits text from an input method over the composing text, or else the selection, through the app's text
-    /// input document, when the app has started text input.
-    pub fn commit_text(&mut self, text: &str) {
-        self.pass_input_method_event(InputMethodEvent::Commit(text.to_owned()));
+    /// input document at `now`, when the app has started text input.
+    pub fn commit_text(&mut self, text: &str, now: HostTime) {
+        self.pass_input_method_event(InputMethodEvent::Commit(text.to_owned()), now);
     }
 
     fn type_over_selection(&mut self, text: &str) {

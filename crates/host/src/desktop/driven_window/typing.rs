@@ -19,7 +19,7 @@ impl<A: App> DrivenWindow<A> {
 
     /// Commits `text` from an input method, as the platform reports it.
     pub fn commit_text(&mut self, text: &str) {
-        self.parts.host.commit_text(text);
+        self.parts.host.commit_text(text, self.parts.time);
         self.end_turn();
     }
 
@@ -34,7 +34,9 @@ impl<A: App> DrivenWindow<A> {
                 "winit has no input method event for {event:?}"
             )));
         }
-        self.parts.host.pass_input_method_event(event);
+        self.parts
+            .host
+            .pass_input_method_event(event, self.parts.time);
         self.end_turn();
         Ok(())
     }

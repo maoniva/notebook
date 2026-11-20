@@ -508,8 +508,7 @@ heavier on the active one, when it is not.
 therefore asks for the document with `App::text_input_at(now)`, giving its time now, and the app times a change made
 through it then, as it times a change an event at `now` made, such as a note's modified time. `App::text_input()`
 gives the same document untimed, and is what `text_input_at` falls back to in an app that ignores the time. The test
-host and the macOS host ask with the time. The Linux host types a key's text after the key event that carried the
-time, but its input method's commits, like the iOS host's typing, are still timed at the last event
+host, the Linux host and the macOS host ask with the time; the iOS host's typing is still timed at the last event
 (`docs/not-yet.md`).
 
 ### What the app tells the host
