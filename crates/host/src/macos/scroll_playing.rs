@@ -1,4 +1,4 @@
-use geometry::{pixels_from_f64, whole_pixels_toward_zero};
+use geometry::whole_pixels_nearest;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
@@ -37,7 +37,7 @@ pub fn send_scroll_event(
     delta_y: f64,
     gesture: ScrollEventPhase,
 ) {
-    let whole = whole_pixels_toward_zero(pixels_from_f64(delta_y.round()));
+    let whole = whole_pixels_nearest(delta_y);
     let Some(event) = CGEvent::new_scroll_wheel_event2(None, unit, 1, whole, 0, 0) else {
         return;
     };

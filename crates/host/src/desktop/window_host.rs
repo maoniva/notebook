@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use drawing::FrameSize;
-use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
+use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64, whole_pixels_u16};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
@@ -16,7 +16,6 @@ use super::linux;
 mod input_method;
 mod services;
 
-use super::pixels::device_pixels;
 use super::window_placing::WindowPlacing;
 use crate::fallback_preferences::fallback_preferences;
 use crate::platform_clipboard::PlatformClipboard;
@@ -171,8 +170,8 @@ impl<A: App> WindowHost<A> {
     /// as it is, clipped or with nothing beyond it, and never stretched.
     pub fn frame_size(&self) -> FrameSize {
         FrameSize {
-            width: device_pixels(self.surface.width),
-            height: device_pixels(self.surface.height),
+            width: whole_pixels_u16(self.surface.width),
+            height: whole_pixels_u16(self.surface.height),
         }
     }
 

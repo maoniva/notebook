@@ -1,4 +1,5 @@
 use drawing::Colour;
+use geometry::whole_pixels_u16;
 use notebook_view::NoteViewMargins;
 use text_layout::{ParagraphStyle, TextColours};
 
@@ -211,5 +212,5 @@ impl Typography {
 fn scaled(pixels: u16, text_size: u16) -> u16 {
     let twice = u32::from(pixels) * u32::from(text_size) * 2;
     let rounded = (twice + u32::from(BASE_TEXT_SIZE)) / (u32::from(BASE_TEXT_SIZE) * 2);
-    u16::try_from(rounded).unwrap_or(u16::MAX)
+    whole_pixels_u16(rounded)
 }

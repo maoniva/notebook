@@ -1,4 +1,4 @@
-use geometry::{Size, pixels_from_f64, whole_pixels_toward_zero};
+use geometry::{Size, pixels_from_f64, whole_pixels_nearest};
 use host_contract::{ScreenPosition, WindowPlace};
 
 /// Where `AppKit` has a window, in points.
@@ -40,8 +40,8 @@ pub fn window_place(window: AppKitWindowFrame, before_zoomed: Option<WindowPlace
             pixels_from_f64(window.inside.1),
         ),
         position: Some(ScreenPosition {
-            x: whole_points(x),
-            y: whole_points(top),
+            x: whole_pixels_nearest(x),
+            y: whole_pixels_nearest(top),
         }),
         maximised: window.zoomed,
     }
@@ -55,8 +55,4 @@ pub fn frame_top_left(position: ScreenPosition, main_display_height: f64) -> (f6
         f64::from(position.x),
         main_display_height - f64::from(position.y),
     )
-}
-
-fn whole_points(value: f64) -> i32 {
-    whole_pixels_toward_zero(pixels_from_f64(value.round()))
 }

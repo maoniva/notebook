@@ -2,6 +2,7 @@ use drawing::FrameSize;
 
 use super::{NotPresented, SURFACE_FORMAT};
 use crate::{Image, ImageSize};
+use geometry::whole_pixels_u16;
 
 const BYTES_PER_PIXEL: u32 = 4;
 const ROW_ALIGNMENT: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
@@ -110,8 +111,8 @@ impl GraphicsCardSurface {
     #[must_use]
     pub fn size(&self) -> FrameSize {
         FrameSize {
-            width: u16::try_from(self.config.width).unwrap_or(u16::MAX),
-            height: u16::try_from(self.config.height).unwrap_or(u16::MAX),
+            width: whole_pixels_u16(self.config.width),
+            height: whole_pixels_u16(self.config.height),
         }
     }
 

@@ -1,4 +1,4 @@
-use geometry::{Size, pixels_from_whole, whole_pixels_at_most};
+use geometry::{Size, pixels_from_whole, whole_pixels_nearest};
 use host_contract::{ScreenPosition, WindowPlace};
 use notebook_store::SavedWindowPlace;
 
@@ -29,7 +29,7 @@ impl NotebookApp {
 }
 
 fn nearest_whole_pixels(length: f32) -> u32 {
-    u32::try_from(whole_pixels_at_most(length + 0.5))
+    u32::try_from(whole_pixels_nearest(f64::from(length)))
         .unwrap_or(0)
         .max(1)
 }

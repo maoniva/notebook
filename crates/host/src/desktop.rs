@@ -1,7 +1,6 @@
 mod driven_window;
 mod event_loop;
 mod linux;
-mod pixels;
 mod window_drawing;
 mod window_host;
 mod window_placing;

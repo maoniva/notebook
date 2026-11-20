@@ -45,6 +45,21 @@ pub fn whole_pixels_covering(length: f32) -> u32 {
     u32::try_from(covering).unwrap_or(0)
 }
 
+/// A whole number of pixels as a `u16`, such as a frame's size in device pixels, kept at most `u16::MAX`.
+#[must_use]
+pub fn whole_pixels_u16(whole: u32) -> u16 {
+    u16::try_from(whole).unwrap_or(u16::MAX)
+}
+
+/// The whole number of pixels nearest to a length measured as an `f64`, with halves rounded away from zero.
+///
+/// It suits a platform's points or device pixels, and is kept within [`LARGEST_EXACT_WHOLE_PIXELS`] either side of
+/// zero.
+#[must_use]
+pub fn whole_pixels_nearest(length: f64) -> i32 {
+    whole_pixels_toward_zero(pixels_from_f64(length.round()))
+}
+
 /// The `f32` nearest to a length measured as an `f64`, such as a platform's logical pixels. A length too small for
 /// an `f32` to hold at full precision gives 0.
 #[must_use]
