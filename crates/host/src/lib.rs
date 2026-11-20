@@ -2,15 +2,13 @@
 //!
 //! [`desktop`] is the host for Linux: one window through winit, whose frames are drawn on the processor with
 //! `drawing-vello` and presented through softbuffer. [`macos`] is the host for macOS, on `AppKit`, and [`ios`] the
-//! host for iOS, on `UIKit`: each owns a scroll view of its platform's that takes the person's scrolling. The macOS
-//! host draws its frames on the graphics card, onto a Metal layer that presents with the scroll view's commit; the
-//! iOS host draws them on the processor. Every host draws through the seam `drawing::FrameRenderer`. [`apple`] holds
-//! what the two Apple hosts share.
+//! host for iOS, on `UIKit`: each owns a scroll view of its platform's that takes the person's scrolling, and draws
+//! its frames on the graphics card, onto a Metal layer that presents with the scroll view's commit. Every host draws
+//! through the seam `drawing::FrameRenderer`. [`apple`] holds what the two Apple hosts share.
 
 /// What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
 ///
-/// Drawing is on the graphics card onto a Metal layer ([`apple::LayerDrawing`]), or an image drawn on the processor
-/// set as a layer's contents, which the iOS host still does. The data folder is here too.
+/// Drawing is on the graphics card onto a Metal layer ([`apple::LayerDrawing`]). The data folder is here too.
 ///
 /// [`apple::ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that
 /// talk to Apple's libraries are built for macOS and iOS alone.

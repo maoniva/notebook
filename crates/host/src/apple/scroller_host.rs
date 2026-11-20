@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use drawing::FrameSize;
-use geometry::{Insets, Scale, Size, pixels_from_f64, whole_pixels_at_most};
+use geometry::{Insets, Rect, Scale, Size, pixels_from_f64, whole_pixels_at_most};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollReason,
@@ -198,7 +198,19 @@ impl<A: App> ScrollerHost<A> {
             return EventOutcome::Ignored;
         }
         self.view = view;
-        self.state.area = app_area(view);
+        self.state.area = AppArea {
+            keyboard: self.state.area.keyboard,
+            ..app_area(view)
+        };
+        self.deliver(now, HostEventKind::StateChanged(self.state))
+    }
+
+    /// Tells the app the part of its area an on-screen keyboard covers, or that none does, if that changed.
+    pub fn set_keyboard(&mut self, keyboard: Option<Rect>, now: HostTime) -> EventOutcome {
+        if keyboard == self.state.area.keyboard {
+            return EventOutcome::Ignored;
+        }
+        self.state.area.keyboard = keyboard;
         self.deliver(now, HostEventKind::StateChanged(self.state))
     }
 

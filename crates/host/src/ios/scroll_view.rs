@@ -1,27 +1,28 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing::FrameRenderer;
-use drawing_vello::{Image, ProcessorRenderer};
+use drawing_vello::GraphicsCardRenderer;
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{
     App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion, TextInputRequest,
 };
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSObject, NSObjectProtocol};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol};
+use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    UIColor, UIEdgeInsets, UIResponder, UIScrollView, UIScrollViewContentInsetAdjustmentBehavior,
-    UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle, UIView, UIViewAutoresizing,
+    UIColor, UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
+    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate, UITraitEnvironment,
+    UIUserInterfaceStyle, UIView, UIViewAutoresizing,
 };
 
 use super::IOS_ABILITIES;
+use super::frame_drawing::FrameDrawing;
+use super::keyboard_following::KeyboardFollowing;
 use super::text_input_view::TextInputView;
-use crate::apple::{
-    MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, present,
-};
+use crate::apple::{MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 
@@ -41,19 +42,13 @@ pub struct Running {
     waiting_app: Option<Box<dyn App>>,
     host: Option<ScrollerHost<Box<dyn App>>>,
     timing: Timing,
-    drawing: ProcessorDrawing,
+    drawing: FrameDrawing,
 }
-
-struct ProcessorDrawing {
-    drawing_view: Retained<UIView>,
-    renderer: ProcessorRenderer,
-}
-
-const RENDERER_WORKER_THREADS: u16 = 4;
 
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
+    keyboard: KeyboardFollowing,
 }
 
 struct AfterLayout {
@@ -80,11 +75,26 @@ define_class!(
         fn trait_collection_did_change(&self, _previous: Option<&objc2_ui_kit::UITraitCollection>) {
             self.setNeedsLayout();
         }
+
+        #[unsafe(method(keyboardWillChangeFrame:))]
+        fn keyboard_will_change_frame(&self, _notification: &NSNotification) {
+            self.start_following_keyboard();
+        }
+
+        #[unsafe(method(followKeyboard:))]
+        fn follow_keyboard(&self, _display_link: &CADisplayLink) {
+            self.report_keyboard();
+        }
     }
 
     unsafe impl NSObjectProtocol for HostScrollView {}
 
     unsafe impl UIScrollViewDelegate for HostScrollView {
+        #[unsafe(method(scrollViewWillBeginDragging:))]
+        fn will_begin_dragging(&self, _scroll_view: &UIScrollView) {
+            self.start_following_keyboard();
+        }
+
         #[unsafe(method(scrollViewDidEndDecelerating:))]
         fn did_end_decelerating(&self, _scroll_view: &UIScrollView) {
             self.setNeedsLayout();
@@ -115,14 +125,13 @@ impl HostScrollView {
             waiting_app: Some(launch.app),
             host: None,
             timing: launch.timing,
-            drawing: ProcessorDrawing {
-                drawing_view: drawing_view.clone(),
-                renderer: ProcessorRenderer::new(RENDERER_WORKER_THREADS),
-            },
+            drawing: FrameDrawing::new(drawing_view.clone()),
         };
+        let keyboard = KeyboardFollowing::install(&root);
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
             text_input_view: OnceCell::new(),
+            keyboard,
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -137,9 +146,36 @@ impl HostScrollView {
         let text_input_view = TextInputView::new(mtm, &scroll_view);
         scroll_view.addSubview(&text_input_view);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
-        root.addSubview(&drawing_view);
-        root.addSubview(&scroll_view);
+        root.insertSubview_atIndex(&drawing_view, 0);
+        root.insertSubview_atIndex(&scroll_view, 1);
+        // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
+        // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
+        unsafe {
+            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+                &scroll_view,
+                sel!(keyboardWillChangeFrame:),
+                Some(UIKeyboardWillChangeFrameNotification),
+                None,
+            );
+        }
         (root, scroll_view)
+    }
+
+    fn start_following_keyboard(&self) {
+        let target: &AnyObject = self.as_ref();
+        self.ivars().keyboard.start(target, sel!(followKeyboard:));
+    }
+
+    fn report_keyboard(&self) {
+        let keyboard = &self.ivars().keyboard;
+        if let Some(covered) = keyboard.moved(self.isTracking()) {
+            if self
+                .with_host(|host, now| host.set_keyboard(covered, now))
+                .is_none()
+            {
+                keyboard.forget_last_move();
+            }
+        }
     }
 
     /// Writes the moment the scene's window is made to the frame log, if there is one.
@@ -149,10 +185,34 @@ impl HostScrollView {
         }
     }
 
-    /// Tells the app it is leaving the screen or is back.
+    /// Draws the app's frames with `renderer` from now on, on the graphics card.
+    pub fn use_renderer(&self, renderer: GraphicsCardRenderer) {
+        let mut running = self.ivars().running.borrow_mut();
+        let running = &mut *running;
+        running
+            .drawing
+            .use_renderer(renderer, running.timing.frame_log.as_ref());
+        self.setNeedsLayout();
+    }
+
+    /// The frame log, if there is one, for `call` to write to.
+    pub fn with_frame_log(&self, call: impl FnOnce(Option<&FrameLog>)) {
+        call(self.ivars().running.borrow().timing.frame_log.as_ref());
+    }
+
+    /// Tells the app it is leaving the screen or is back, and draws only while it can be seen: a frame the app
+    /// asks for in the background is drawn once it is back.
     pub fn set_lifecycle(&self, lifecycle: Lifecycle) {
         let mut running = self.ivars().running.borrow_mut();
         let now = HostTime(running.timing.started.elapsed());
+        match lifecycle {
+            Lifecycle::Background => running.drawing.set_visible(false),
+            Lifecycle::Foreground => {
+                running.drawing.set_visible(true);
+                self.setNeedsLayout();
+            }
+            _ => {}
+        }
         if let Some(host) = running.host.as_mut() {
             host.set_lifecycle(lifecycle, now);
             if host.wants_layout() {
@@ -258,18 +318,16 @@ impl HostScrollView {
             );
         }
         host.move_scroller(offset, motion, now);
-        if host.wants_frame() {
-            running
-                .drawing
-                .draw_frame(host, running.timing.frame_log.as_mut(), now);
-        }
+        running
+            .drawing
+            .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
         let change = host.take_scroller_change();
         if let Some(change) = change {
             self.apply(change, running.timing.frame_log.as_ref());
         }
         host.end_layout_pass(now);
         let text_input = host.take_text_input_requests();
-        if host.wants_layout() {
+        if host.wants_layout() && !(running.drawing.holds_frames_back() && host.wants_frame()) {
             self.setNeedsLayout();
         }
         self.cover_content_with_text_input_view();
@@ -392,32 +450,5 @@ fn insets(edges: UIEdgeInsets) -> Insets {
         right: pixels_from_f64(edges.right),
         bottom: pixels_from_f64(edges.bottom),
         left: pixels_from_f64(edges.left),
-    }
-}
-
-impl ProcessorDrawing {
-    fn draw_frame(
-        &mut self,
-        host: &mut ScrollerHost<Box<dyn App>>,
-        frame_log: Option<&mut FrameLog>,
-        now: HostTime,
-    ) {
-        let frame_started = Instant::now();
-        let frame = host.frame(now);
-        let frame_drawn = Instant::now();
-        let mut image = Image::blank(host.frame_size().into());
-        let Ok(()) = self
-            .renderer
-            .draw_frame(&frame.display_list, frame.scale, &mut image);
-        let image_drawn = Instant::now();
-        let presented = present(&self.drawing_view.layer(), &image, f64::from(frame.scale.0));
-        if let Some(frame_log) = frame_log {
-            match presented {
-                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
-                Err(not_presented) => {
-                    frame_log.happening("frame not presented", not_presented.reason());
-                }
-            }
-        }
     }
 }
