@@ -22,6 +22,7 @@
 mod driven_host;
 mod presented_frames;
 mod scroll_traces;
+mod traced_app;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

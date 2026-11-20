@@ -18,10 +18,12 @@ mod saving_times;
 mod script;
 mod text;
 
-pub use generated_library::{GeneratedLibraryError, make_generated_library};
+pub use content::note_of_lines;
+pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
 pub use recipe::{LongNote, Recipe};
 pub use saving_times::time_saves;
 pub use script::{
     InputMethodInput, OpenScriptHost, ScriptFailure, ScriptHost, assert_script_file_passes,
     run_script, run_script_file, run_script_file_on, run_script_on, save_viewport_anchor,
+    start_storage_that_answers_at_once,
 };

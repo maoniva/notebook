@@ -1,7 +1,19 @@
 #[cfg(target_os = "ios")]
 mod application;
 #[cfg(target_os = "ios")]
+mod key_presses;
+#[cfg(target_os = "ios")]
+mod line_tokenizer;
+#[cfg(target_os = "ios")]
+mod scenario_hooks;
+#[cfg(target_os = "ios")]
 mod scroll_view;
+#[cfg(target_os = "ios")]
+mod text_input_view;
+#[cfg(target_os = "ios")]
+mod text_positions;
+#[cfg(target_os = "ios")]
+mod text_view_reference;
 
 #[cfg(not(target_os = "ios"))]
 use std::path::PathBuf;
@@ -22,13 +34,24 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
 };
 
 /// How [`run`] starts the app.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IosOptions {
     /// When given, the moment the program started. A line then goes to standard error for that moment, for the
     /// moment [`run`] is called, when the platform has launched the app and made its view, and for each frame
     /// presented, with the time since the program started, the wall clock and how long each frame took, for
     /// measuring.
     pub frame_log: Option<Instant>,
+    /// When given, the program runs a text input scenario, which drives it through Darwin notifications named
+    /// `com.avinoam.notebook-rust.scenario.<verb>` (`tools/ios-scenarios/`).
+    pub scenario: Option<Scenario>,
+}
+
+/// How the program runs a text input scenario.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Scenario {
+    /// When given, the program shows this text in the platform's own `UITextView` in place of the app, for the
+    /// scenario to compare the app with.
+    pub text_view_reference: Option<String>,
 }
 
 /// Why [`run`] returned: the program does not run on iOS.

@@ -29,6 +29,7 @@ impl NotebookApp {
             blocks_after: blocks_per_screen * 2,
         });
         self.far_read_top_in_note = Some(place.top_in_note);
+        self.kept_frame.bringing_in_far_place = true;
     }
 
     pub(super) fn far_read_has_come(&self) -> bool {
@@ -74,13 +75,12 @@ impl NotebookApp {
             }
             self.layouts.insert(note_block.block.id(), layout);
             laid_out += 1;
-            let upward = match (first > 0, last + 1 < loaded.len()) {
-                (false, false) => break,
-                (true, false) => true,
-                (false, true) => false,
-                (true, true) => above < below,
+            let Some(upward) = next_side_upward(first > 0, last + 1 < loaded.len(), above, below)
+            else {
+                break;
             };
-            if laid_out >= amount {
+            let reaches_viewport_bottom = below >= 0;
+            if laid_out >= amount && reaches_viewport_bottom {
                 break;
             }
             index = if upward {
@@ -96,6 +96,20 @@ impl NotebookApp {
             view.set_laid_out_run_at(run, block, top_in_note);
         }
         laid_out
+    }
+}
+
+const fn next_side_upward(
+    blocks_above: bool,
+    blocks_below: bool,
+    above: i64,
+    below: i64,
+) -> Option<bool> {
+    match (blocks_above, blocks_below) {
+        (false, false) => None,
+        (true, false) => Some(true),
+        (false, true) => Some(false),
+        (true, true) => Some(above < below),
     }
 }
 

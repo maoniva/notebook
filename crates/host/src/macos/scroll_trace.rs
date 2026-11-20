@@ -54,6 +54,18 @@ pub enum ScrollTraceEntry {
         /// How long the app, the drawing and the presenting took.
         took_ms: f64,
     },
+    /// What a frame the app drew showed, as the app reports it just before the frame is drawn and presented.
+    FrameContents {
+        /// When the app gave the frame.
+        at_ms: f64,
+        /// How many blocks the frame drew in the viewport.
+        blocks: u32,
+        /// How far past an end of the notebook the frame drew the notes, in points: below the end when positive,
+        /// above the start when negative.
+        bounce: i32,
+        /// Whether the frame was the last one drawn, kept while the blocks of a far place are read (ADR 0013).
+        kept: bool,
+    },
     /// What the window showed was handed to the screen, as the platform's commit at the end of a turn of the event
     /// loop.
     Committed {
@@ -80,6 +92,7 @@ impl ScrollTraceEntry {
             | Self::ScrollerMoved { at_ms, .. }
             | Self::ScrollerExtent { at_ms, .. }
             | Self::FrameDrawn { at_ms, .. }
+            | Self::FrameContents { at_ms, .. }
             | Self::Committed { at_ms, .. } => at_ms,
         }
     }
@@ -211,6 +224,15 @@ fn entry_line(entry: &ScrollTraceEntry) -> String {
         ScrollTraceEntry::FrameDrawn { at_ms, took_ms } => {
             format!("frame-drawn {at_ms:.3} took {took_ms:.3}")
         }
+        ScrollTraceEntry::FrameContents {
+            at_ms,
+            blocks,
+            bounce,
+            kept,
+        } => format!(
+            "frame-contents {at_ms:.3} blocks {blocks} bounce {bounce} {}",
+            if kept { "kept" } else { "new" }
+        ),
         ScrollTraceEntry::Committed {
             at_ms,
             scroller_offset,
@@ -227,6 +249,9 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
     let kind = *words.first()?;
     if kind == "scroll-event" {
         return scroll_event_of_words(&words);
+    }
+    if kind == "frame-contents" {
+        return frame_contents_of_words(&words);
     }
     let labels: &[&str] = match kind {
         "refresh" => &["every"],
@@ -297,6 +322,24 @@ fn scroll_event_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
             momentum: phase_of_word(momentum)?,
             delta_y: delta_y.parse().ok()?,
         }),
+        _ => None,
+    }
+}
+
+fn frame_contents_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
+    match *words {
+        [_, at_ms, "blocks", blocks, "bounce", bounce, shown] => {
+            Some(ScrollTraceEntry::FrameContents {
+                at_ms: at_ms.parse().ok()?,
+                blocks: blocks.parse().ok()?,
+                bounce: bounce.parse().ok()?,
+                kept: match shown {
+                    "kept" => true,
+                    "new" => false,
+                    _ => return None,
+                },
+            })
+        }
         _ => None,
     }
 }
