@@ -4,8 +4,8 @@ use std::time::Instant;
 
 use geometry::Size;
 use host::macos::{
-    ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare, named_scroll,
-    trace_native_scrolling, trace_scrolling,
+    RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare,
+    named_scroll, trace_native_scrolling, trace_scrolling,
 };
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
@@ -53,7 +53,7 @@ pub fn trace(scroll: &str, traced: &Traced<'_>, trace_file: &Path) -> ExitCode {
             println!("the scroll trace is in {}", trace_file.display());
             ExitCode::SUCCESS
         }
-        Err(why) if why == ScrollTraceError::NotMacos.to_string() => {
+        Err(Untraced::Trace(why @ ScrollTraceError::Run(RunError::NotMacos))) => {
             println!("{scroll}: not run: {why}");
             ExitCode::from(NOT_RUN)
         }
@@ -84,23 +84,37 @@ fn read_trace(path: &Path) -> Result<ScrollTrace, String> {
     ScrollTrace::from_text(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), String> {
+enum Untraced {
+    Trace(ScrollTraceError),
+    Setup(String),
+}
+
+impl std::fmt::Display for Untraced {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Trace(why) => why.fmt(f),
+            Self::Setup(why) => f.write_str(why),
+        }
+    }
+}
+
+fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), Untraced> {
     let recipe = Recipe::named(recipe_name)
-        .ok_or_else(|| format!("no generated library is called {recipe_name}"))?;
+        .ok_or_else(|| Untraced::Setup(format!("no generated library is called {recipe_name}")))?;
     trace_native_scrolling(
         &recipe.plain_text(),
         &window_options("Notebook Rust, native reference"),
         BODY_TEXT_SIZE,
         options,
     )
-    .map_err(|error| error.to_string())
+    .map_err(Untraced::Trace)
 }
 
-fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), String> {
+fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Untraced> {
     let program_started = Instant::now();
-    let library_file =
-        prepare_library_file(None, Some(library_file)).map_err(|error| error.to_string())?;
-    let storage = start_storage_thread().map_err(|error| error.to_string())?;
+    let library_file = prepare_library_file(None, Some(library_file))
+        .map_err(|error| Untraced::Setup(error.to_string()))?;
+    let storage = start_storage_thread().map_err(|error| Untraced::Setup(error.to_string()))?;
     let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed());
     let mut window = window_options("Notebook Rust, scroll trace");
     window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
@@ -109,7 +123,7 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Str
     } else {
         TracedNotebook::Plain(app)
     };
-    trace_scrolling(TracedApp::new(traced), window, options).map_err(|error| error.to_string())
+    trace_scrolling(TracedApp::new(traced), window, options).map_err(Untraced::Trace)
 }
 
 fn window_options(title: &str) -> WindowOptions {

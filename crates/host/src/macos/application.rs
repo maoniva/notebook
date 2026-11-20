@@ -20,7 +20,7 @@ use super::host_view::{HostContentView, Starting, Timing};
 use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracing;
 use super::window_placing::frame_top_left;
-use super::{ScreenRegion, ScrollTraceError, WINDOW_REGION_VARIABLE, WindowOptions};
+use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
 use crate::frame_log::FrameLog;
 
 struct Launch {
@@ -97,14 +97,14 @@ define_class!(
     }
 );
 
-/// Runs `app` in one window until it closes, recording a scroll trace when `trace` asks for one, and returns once
-/// the trace is written. The graphics card is made ready on a thread of its own from the start, while `AppKit`
+/// Runs `app` in one window until it closes, recording a scroll trace when `trace` asks for one, which
+/// [`scroll_tracing::finish`] then writes. The graphics card is made ready on a thread of its own from the start, while `AppKit`
 /// launches.
 pub fn run(
     app: Box<dyn App>,
     options: WindowOptions,
     trace: Option<ScrollTraceOptions>,
-) -> Result<(), ScrollTraceError> {
+) -> Result<(), RunError> {
     let started = Instant::now();
     let renderer_preparation = RendererPreparation::start();
     let mtm = MainThreadMarker::new().expect("the macOS host is run on the main thread");
@@ -131,12 +131,11 @@ pub fn run(
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     application.setMainMenu(Some(&main_menu(mtm, &quit_title)));
     application.run();
-    if let Some(why) = delegate.ivars().graphics_card_unavailable.take() {
-        return Err(ScrollTraceError::GraphicsCardUnavailable(why));
-    }
-    scroll_tracing::finish()
-        .map(|_| ())
-        .map_err(ScrollTraceError::Unwritten)
+    delegate
+        .ivars()
+        .graphics_card_unavailable
+        .take()
+        .map_or(Ok(()), |why| Err(RunError::GraphicsCardUnavailable(why)))
 }
 
 /// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen, or at the
