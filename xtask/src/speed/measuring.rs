@@ -10,8 +10,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::logs::LAUNCH_STARTED;
 
-/// Where a measurement keeps its logs when no folder is named.
-pub const LOGS_FOLDER: &str = "/var/tmp/notebook-rust/speed";
+/// Where a measurement keeps its logs when no folder is named, under the worktree's root, so that runs from two
+/// worktrees never write into one folder.
+pub const LOGS_FOLDER: &str = "target/speed";
 /// The program measured, as built by [`build_programs`].
 pub const DESKTOP_PROGRAM: &str = "target/release/notebook-desktop";
 /// The program that times reading on the storage thread.
@@ -25,6 +26,9 @@ pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 pub const SCREEN_SIZE: &str = "1920x1080";
 const SCREEN_MIDDLE: &str = "960,540,1920,1080";
 const WAYLAND_DISPLAY: &str = "notebook-speed";
+/// Where each session's runtime folder is made, one for each measuring process: a short path, since a Wayland
+/// socket's path must fit in 108 bytes, and a worktree's path can be long.
+const RUNTIME_FOLDERS: &str = "/var/tmp/notebook-rust/speed-runtime";
 const INPUT_PROGRAM: &str = "tools/remote-desktop-input.py";
 const LONGEST_WAIT_FOR_THE_SHELL: Duration = Duration::from_secs(30);
 const WAIT_FOR_THE_SHELL_TO_SETTLE: Duration = Duration::from_secs(8);
@@ -204,7 +208,8 @@ fn give_back_quiet_lease() -> Result<(), String> {
 /// of its own, which ends when this is dropped. The program runs in it as a Wayland window, on the graphics card,
 /// with caches of its own that [`Self::empty_caches`] empties.
 pub struct VirtualScreen {
-    input: RemoteInput,
+    input: Option<RemoteInput>,
+    input_program: PathBuf,
     shell: Child,
     bus: Child,
     bus_address: String,
@@ -217,23 +222,19 @@ impl VirtualScreen {
     /// settled, and closes the overview it opens with, through the input of `tools/remote-desktop-input.py`.
     pub fn start(root: &Path, folder: &Path) -> Result<Self, String> {
         let session_folder = folder.join("session");
-        let runtime_folder = session_folder.join("runtime");
+        let runtime_folder = PathBuf::from(RUNTIME_FOLDERS).join(std::process::id().to_string());
+        empty_folder(&runtime_folder)?;
         empty_folder(&session_folder)?;
         make_private_folder(&runtime_folder)?;
-        let mut bus = Command::new("dbus-daemon")
-            .args(["--session", "--nofork", "--print-address=1"])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|error| format!("cannot start dbus-daemon: {error}"))?;
-        let bus_address = first_line(&mut bus, "dbus-daemon did not say its address")?;
-        let session_environment = [
-            ("DBUS_SESSION_BUS_ADDRESS", PathBuf::from(&bus_address)),
+        let folders = [
             ("XDG_RUNTIME_DIR", runtime_folder.clone()),
             ("XDG_CONFIG_HOME", session_folder.join("config")),
             ("XDG_DATA_HOME", session_folder.join("data")),
             ("XDG_CACHE_HOME", session_folder.join("cache")),
         ];
+        let (bus, bus_address) = start_session_bus(&folders)?;
+        let mut session_environment = folders.to_vec();
+        session_environment.push(("DBUS_SESSION_BUS_ADDRESS", PathBuf::from(&bus_address)));
         run_to_end(
             Command::new("gsettings")
                 .args([
@@ -262,10 +263,11 @@ impl VirtualScreen {
             .spawn()
             .map_err(|error| format!("cannot start gnome-shell: {error}"))?;
         wait_until_settled(&runtime_folder)?;
-        let mut input = RemoteInput::start(root, &bus_address)?;
-        input.send("keys Escape sleep1")?;
+        let input_program = root.join(INPUT_PROGRAM);
+        RemoteInput::start(&input_program, &bus_address)?.send("keys Escape sleep1")?;
         Ok(Self {
-            input,
+            input: None,
+            input_program,
             shell,
             bus,
             bus_address,
@@ -273,6 +275,19 @@ impl VirtualScreen {
             runtime_folder,
         })
     }
+}
+
+fn start_session_bus(folders: &[(&str, PathBuf)]) -> Result<(Child, String), String> {
+    let mut bus = Command::new("dbus-daemon")
+        .args(["--session", "--nofork", "--print-address=1"])
+        .env_remove("DBUS_SESSION_BUS_ADDRESS")
+        .envs(folders.iter().cloned())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| format!("cannot start dbus-daemon: {error}"))?;
+    let address = first_line(&mut bus, "dbus-daemon did not say its address")?;
+    Ok((bus, address))
 }
 
 fn wait_until_settled(runtime_folder: &Path) -> Result<(), String> {
@@ -299,13 +314,24 @@ impl VirtualScreen {
 
     /// Sends the session one command of input, as `tools/remote-desktop-input.py` reads them, and waits until it
     /// is done.
+    ///
+    /// The first command starts the input's one session, which should come once the program's window is open: a
+    /// session started before it reached the window with its keys but never with its wheel.
     pub fn send_input(&mut self, command: &str) -> Result<(), String> {
-        self.input.send(command)
+        if self.input.is_none() {
+            self.input = Some(RemoteInput::start(&self.input_program, &self.bus_address)?);
+        }
+        self.input
+            .as_mut()
+            .ok_or("the input did not start")?
+            .send(command)
     }
 
-    /// Moves the pointer to the middle of the screen, over the program's window, so that the wheel turns there.
+    /// Presses Escape, which closes the overview if the shell opened it again when the window appeared and
+    /// otherwise reaches the program, which does nothing with it while scrolling, and moves the pointer to the middle
+    /// of the screen, over the program's window, so that the wheel turns there.
     pub fn point_at_the_window(&mut self) -> Result<(), String> {
-        self.send_input(&format!("keys pointer{SCREEN_MIDDLE}"))
+        self.send_input(&format!("keys Escape sleep1 pointer{SCREEN_MIDDLE}"))
     }
 
     /// Launches the program on `library` and writes its frame log to `log`, starting with the wall clock just
@@ -387,11 +413,12 @@ fn is_presented_frame(line: &str) -> bool {
 
 impl Drop for VirtualScreen {
     fn drop(&mut self) {
-        self.input.stop();
+        drop(self.input.take());
         for process in [&mut self.shell, &mut self.bus] {
             process.kill().unwrap_or_default();
             process.wait().map(|_| ()).unwrap_or_default();
         }
+        std::fs::remove_dir_all(&self.runtime_folder).unwrap_or_default();
     }
 }
 
@@ -404,9 +431,9 @@ struct RemoteInput {
 }
 
 impl RemoteInput {
-    fn start(root: &Path, bus_address: &str) -> Result<Self, String> {
+    fn start(program: &Path, bus_address: &str) -> Result<Self, String> {
         let mut process = Command::new("python3")
-            .arg(root.join(INPUT_PROGRAM))
+            .arg(program)
             .arg("--lines")
             .env("DBUS_SESSION_BUS_ADDRESS", bus_address)
             .stdin(Stdio::piped())
@@ -441,8 +468,8 @@ impl RemoteInput {
     }
 }
 
-impl RemoteInput {
-    fn stop(&mut self) {
+impl Drop for RemoteInput {
+    fn drop(&mut self) {
         self.process.kill().unwrap_or_default();
         self.process.wait().map(|_| ()).unwrap_or_default();
     }

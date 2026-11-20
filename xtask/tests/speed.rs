@@ -379,7 +379,7 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          usage: cargo xtask speed [measurement...] [--logs <folder>]\n\
          \n\
          Without --logs, it builds the programs, measures and keeps the logs under \
-         /var/tmp/notebook-rust/speed/<measurement>.\n\
+         target/speed/<measurement> in the worktree.\n\
          With --logs, it reports the logs already in <folder>/<measurement>.\n\
          \n\
          measurements:\n  \

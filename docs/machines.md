@@ -34,6 +34,10 @@ when written; check it still holds before relying on it, and fix this file when 
   `drawing with the software driver`. To use the card, run a headless GNOME Shell (`gnome-shell --wayland --headless
   --virtual-monitor WxH --wayland-display <name>`) on a session bus of its own, as `input-method` and `speed` do.
   Its traps:
+  - Start the session bus itself with the session's `XDG_*` folders in its environment (`dbus-run-session` under
+    `env`, or `dbus-daemon` given them): the services it starts, dconf among them, take their folders from the bus,
+    not from the caller, so a `gsettings set` otherwise writes the owner's own `~/.config/dconf`.
+  - A Wayland socket's path must fit in 108 bytes: keep `XDG_RUNTIME_DIR` short, not under a worktree.
   - Leave out `--no-x11` for X11: Xwayland's display is in the shell's log (`Using public X11 display :N`) and its
     `XAUTHORITY` is `$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*`.
   - IBus names its address file after `WAYLAND_DISPLAY`, so run `ibus` with it set, also for an X11 client.

@@ -87,6 +87,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         .into_iter()
         .filter(|frame| frame.started_at() >= wheel_started)
         .collect();
+    check_the_wheel_reached_the_window(clicks, &frames)?;
     let budget = budgets::slow_frame_share(root, BUDGET_ROW)?;
     println!(
         "Scrolling: {clicks} clicks of the wheel, {MILLISECONDS_BETWEEN_CLICKS} ms apart, from the end of the \
@@ -215,4 +216,17 @@ fn print_frame_times(frames: &[PresentedFrame]) {
             times.largest()
         );
     }
+}
+
+fn check_the_wheel_reached_the_window(
+    clicks: f64,
+    frames: &[PresentedFrame],
+) -> Result<(), String> {
+    if frames.len() < usize::try_from(CLICKS_PER_TURN).unwrap_or(usize::MAX) {
+        return Err(format!(
+            "{clicks} clicks of the wheel presented {} frames: the wheel did not reach the window",
+            frames.len()
+        ));
+    }
+    Ok(())
 }
