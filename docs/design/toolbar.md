@@ -141,5 +141,9 @@ room the app keeps between the caret and the keyboard is the bar's reach below a
   `TextCommand::Paste`, as the edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own
   paste. A press on the drawn Paste control, which only a control partly scrolled out of the bar takes, scrolls the
   row back to its leading end, where the platform's control shows over it.
+- A drag along the bar must reach the app, not the platform's scroll gesture. The app answers `HitKind::Toolbar` over
+  the bar and its menu. On iOS the host delivers touches to its content at once (`delaysContentTouches` off), keeps
+  the scroll view from cancelling a touch that began on the toolbar (`touchesShouldCancelInContentView:`), and
+  reports no drag of the scroller while such a touch is down.
 - `CheckClipboard` must not read the clipboard either: on iOS the host answers it from the pasteboard's types
   (`containsPasteboardTypes:` and `hasStrings`), which iOS answers without asking or showing a banner.
