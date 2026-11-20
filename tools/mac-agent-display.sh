@@ -16,6 +16,12 @@ on_agent_display() {
         shift
     fi
     if [ -z "${LIVETREE_DISPLAY_REGION:-}" ]; then
+        if [ -n "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
+            echo "livetree ran this without a display lease, as it does inside another livetree task: run it outside one" >&2
+            exit 1
+        fi
+        NOTEBOOK_AGENT_DISPLAY_ASKED=1
+        export NOTEBOOK_AGENT_DISPLAY_ASKED
         exec livetree task --requires-display agent $exclusive -- "$@"
     fi
     if [ "${LIVETREE_DISPLAY_MODE:-}" != agent ]; then
