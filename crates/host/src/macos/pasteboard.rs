@@ -1,11 +1,10 @@
-use host_contract::{ClipboardContent, ClipboardRepresentation, PLAIN_TEXT_FORMAT, ServiceFailure};
+use host_contract::{ClipboardContent, ClipboardRepresentation, ServiceFailure};
 use objc2::rc::Retained;
 use objc2_app_kit::NSPasteboard;
 use objc2_foundation::{NSData, NSString};
 
+use crate::apple::pasteboard_type;
 use crate::platform_clipboard::PlatformClipboard;
-
-const APPLE_PLAIN_TEXT_TYPE: &str = "public.utf8-plain-text";
 
 /// A pasteboard of `AppKit`'s as the host's clipboard: the general one, which every app shares, or one of its own.
 ///
@@ -63,12 +62,4 @@ impl PlatformClipboard for Pasteboard {
             .collect();
         Ok(ClipboardContent { representations })
     }
-}
-
-fn pasteboard_type(format: &str) -> Retained<NSString> {
-    NSString::from_str(if format == PLAIN_TEXT_FORMAT {
-        APPLE_PLAIN_TEXT_TYPE
-    } else {
-        format
-    })
 }

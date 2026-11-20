@@ -4,12 +4,15 @@ use host_contract::{
 };
 
 use super::ScrollerHost;
-use crate::platform_clipboard::{PlatformClipboard, service_result};
+use host_contract::ServiceResult;
+
+use crate::platform_clipboard::{PlatformClipboard, PlatformHaptics, service_result};
 
 #[derive(Debug, Default)]
 pub(super) struct PlatformRequests {
     pub(super) services_to_answer: Vec<(RequestId, ServiceRequest)>,
     clipboard: Option<Box<dyn PlatformClipboard>>,
+    haptics: Option<Box<dyn PlatformHaptics>>,
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
     window_place: Option<WindowPlace>,
@@ -17,9 +20,15 @@ pub(super) struct PlatformRequests {
 
 impl<A: App> ScrollerHost<A> {
     /// Answers the app's clipboard requests from `clipboard` from now on, in place of answering them unavailable.
-    /// Every other service stays unavailable.
+    /// Haptics are played only on the haptics given to [`Self::use_haptics`].
     pub fn use_clipboard(&mut self, clipboard: Box<dyn PlatformClipboard>) {
         self.platform.clipboard = Some(clipboard);
+    }
+
+    /// Plays the app's haptics on `haptics` from now on, and answers each `HapticPlayed`, in place of answering
+    /// them unavailable.
+    pub fn use_haptics(&mut self, haptics: Box<dyn PlatformHaptics>) {
+        self.platform.haptics = Some(haptics);
     }
 
     /// The time the app last asked to be woken at, if it is waiting for one.
@@ -51,7 +60,13 @@ impl<A: App> ScrollerHost<A> {
 
     pub(super) fn answer_services(&mut self, now: HostTime) {
         for (id, service) in std::mem::take(&mut self.platform.services_to_answer) {
-            let result = service_result(self.platform.clipboard.as_deref_mut(), service);
+            let result = match (service, self.platform.haptics.as_deref_mut()) {
+                (ServiceRequest::PlayHaptic(haptic), Some(haptics)) => {
+                    haptics.play(haptic);
+                    ServiceResult::HapticPlayed
+                }
+                (service, _) => service_result(self.platform.clipboard.as_deref_mut(), service),
+            };
             self.deliver(now, HostEventKind::ServiceReply { id, result });
         }
     }

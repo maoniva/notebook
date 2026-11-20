@@ -261,8 +261,9 @@ run only when a change could affect them.
 
 The measured budgets were set on 19 November 2026 from the walking skeleton on the Linux machine (Intel Core
 i5-10400T, 6 cores), with the program in a 1200 × 900 window on Xvfb and the large generated library, at the text size
-of 17 px the app then opened at. Since the same day the app opens at 13 px (spec question 11), which fits more text on
-a screen, and the column "At 13 px" holds one run of every measurement at it. Each budget
+of 17 px the app then opened at. Since the same day the app opens at 13 px (spec question 11) on Linux and
+the Mac, which fits more text on a screen, and since 20 November 2026 at 17 on the iPhone, the size the platform
+reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and the column "At 13 px" holds one run of every measurement at it. Each budget
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
 speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar` and `speed-saving` measure one
@@ -368,6 +369,22 @@ presenting into the `CAMetalLayer`, not to the glass. The same budgets apply, th
 | Cold open, a later launch: from spawning the process to its first frame presented, the median of 10 | none | 170.2 ms, from 149.9 to 176.8; about 85 ms of it is `AppKit` launching before the window exists. A first launch, which compiles the graphics card's shaders, took 1.27 s (ADR 0010) |
 | Select All in the 8,200-block note | none | 569.5 ms from the key to its frame, 559.2 ms of it handling the key |
 
+
+### In the iOS simulator
+
+Measured on 20 November 2026 by ticket #55 on the owner's M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro
+(402 × 874 points, a scale of 3), with the large generated library, at the text size of 17 the app opens at on iOS,
+the program built in release and drawing on the graphics card, from the frame log (`NOTEBOOK_FRAME_LOG`). The keys
+were typed through the simulator's hardware keyboard (idb), so each reached the app through UIKit's `insertText:`,
+and the time to its frame is from that call to the end of presenting into the `CAMetalLayer` in the next layout
+pass, which UIKit runs at its next screen refresh, not to the glass. A simulator is not a phone, so these are not
+budgets; the same budgets as on the Mac are set beside them.
+
+| What | Budget | In the simulator |
+|---|---|---|
+| A key press to its frame | 99 in 100 within 36 ms, each in one frame | 99 in 100 within 21.0 ms over 175 keys, the median 16.3 ms and 95 in 100 within 18.7 ms, each in one frame; the slowest 40.6 ms. The frame itself takes a median of 0.06 ms of the app's and 3.4 ms of drawing on the graphics card (95 in 100 within 4.0 ms): the rest is waiting for UIKit's next layout pass |
+| Cold open, a later launch: from the process starting to its first frame presented | none | 506.1 to 526.1 ms over nine launches, about 410 ms of it UIKit launching the app before the scene exists, 15 to 20 ms from the scene's window to the first frame |
+| Cold open, a first launch after installing: the same, while the graphics card compiles its shaders | none | 1.75, 1.98 and 1.75 s over three installs, of which the shaders 1.66 to 1.87 s (ADR 0010); the simulator's Metal device runs vello_gpu with no patch |
 
 ### Scrolling on the Mac
 

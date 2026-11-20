@@ -32,6 +32,7 @@ const FALLBACK_PREFERENCES: Preferences = Preferences {
     double_click_interval: Duration::from_millis(500),
     caret_blink_interval: Some(Duration::from_millis(500)),
     reduce_motion: false,
+    body_text_size: 13,
 };
 
 fn asking(
@@ -80,6 +81,7 @@ fn starts_the_app_with_the_ios_state_for_the_view() {
                 double_click_interval: Duration::from_millis(500),
                 caret_blink_interval: Some(Duration::from_millis(500)),
                 reduce_motion: false,
+                body_text_size: 13,
             },
         })]
     );

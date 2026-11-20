@@ -111,6 +111,9 @@ pub struct Preferences {
     pub caret_blink_interval: Option<Duration>,
     /// The person asked for less animation.
     pub reduce_motion: bool,
+    /// The size, in points, the platform sets body text at, which the app opens at when the library holds no text
+    /// size of the person's: 17 on iOS and 13 on the desktop.
+    pub body_text_size: u16,
 }
 
 /// Light or dark.

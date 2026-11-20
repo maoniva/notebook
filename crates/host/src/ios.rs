@@ -1,9 +1,15 @@
 #[cfg(target_os = "ios")]
 mod application;
 #[cfg(target_os = "ios")]
+mod frame_drawing;
+#[cfg(target_os = "ios")]
 mod key_presses;
 #[cfg(target_os = "ios")]
+mod keyboard_following;
+#[cfg(target_os = "ios")]
 mod line_tokenizer;
+#[cfg(target_os = "ios")]
+mod platform_services;
 #[cfg(target_os = "ios")]
 mod scenario_hooks;
 #[cfg(target_os = "ios")]
@@ -32,7 +38,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     handles_selection_gestures: true,
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
-    haptics: Haptics::NotPlayed,
+    haptics: Haptics::Played,
     edit_menu: EditMenu::None,
 };
 
@@ -72,8 +78,8 @@ impl std::error::Error for NotIos {}
 /// Runs `app` in the app's one scene until the platform ends the process. It returns only on a platform other
 /// than iOS, at once.
 ///
-/// The app is started once the scene's scroll view is first laid out. Its frames are drawn on the processor in
-/// the scroll view's layout pass that follows each request for one, in step with the platform's own commit.
+/// The app is started once the scene's scroll view is first laid out. Its frames are drawn on the graphics card in
+/// the scroll view's layout pass that follows each request for one, and presented with the platform's own commit.
 pub fn run<A: App + 'static>(app: A, options: IosOptions) -> NotIos {
     #[cfg(target_os = "ios")]
     {

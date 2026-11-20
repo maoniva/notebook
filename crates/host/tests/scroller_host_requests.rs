@@ -1,9 +1,12 @@
 use std::time::Duration;
 
 use geometry::{Insets, Size};
-use host::PlatformClipboard;
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use host::apple::{ScrollerHost, StartingState, ViewSize};
 use host::macos::MACOS_ABILITIES;
+use host::{PlatformClipboard, PlatformHaptics};
 use host_contract::{
     Appearance, ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, HostTime,
     PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
@@ -35,6 +38,7 @@ const FALLBACK_PREFERENCES: Preferences = Preferences {
     double_click_interval: Duration::from_millis(500),
     caret_blink_interval: Some(Duration::from_millis(500)),
     reduce_motion: false,
+    body_text_size: 13,
 };
 
 fn asking(
@@ -132,6 +136,58 @@ fn a_haptic_is_unavailable_beside_a_clipboard() {
             id: RequestId(3),
             result: ServiceResult::Failed(ServiceFailure::Unavailable),
         }]
+    );
+}
+
+#[derive(Debug, Default)]
+struct PlayedHaptics(Rc<RefCell<Vec<host_contract::Haptic>>>);
+
+impl PlatformHaptics for PlayedHaptics {
+    fn play(&mut self, haptic: host_contract::Haptic) {
+        self.0.borrow_mut().push(haptic);
+    }
+}
+
+#[test]
+fn a_haptic_is_played_by_the_platform_s_haptics_and_answered_played() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![
+            HostRequest::Service {
+                id: RequestId(4),
+                service: ServiceRequest::PlayHaptic(host_contract::Haptic::Armed),
+            },
+            HostRequest::Service {
+                id: RequestId(5),
+                service: ServiceRequest::PlayHaptic(host_contract::Haptic::Disarmed),
+            },
+        ],
+        _ => Vec::new(),
+    });
+    let played = PlayedHaptics::default();
+    let heard = Rc::clone(&played.0);
+    host.use_haptics(Box::new(played));
+
+    host.end_layout_pass(AT_100);
+
+    assert_eq!(
+        *heard.borrow(),
+        [
+            host_contract::Haptic::Armed,
+            host_contract::Haptic::Disarmed
+        ]
+    );
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::ServiceReply {
+                id: RequestId(4),
+                result: ServiceResult::HapticPlayed,
+            },
+            HostEventKind::ServiceReply {
+                id: RequestId(5),
+                result: ServiceResult::HapticPlayed,
+            },
+        ]
     );
 }
 

@@ -1,6 +1,6 @@
 use std::fmt;
 
-use host_contract::{ClipboardContent, ServiceFailure, ServiceRequest, ServiceResult};
+use host_contract::{ClipboardContent, Haptic, ServiceFailure, ServiceRequest, ServiceResult};
 
 /// A clipboard a host answers the app's clipboard requests from, as the contract's host services say.
 pub trait PlatformClipboard: fmt::Debug {
@@ -17,6 +17,12 @@ pub trait PlatformClipboard: fmt::Debug {
     ///
     /// Returns why the clipboard could not be read.
     fn read(&mut self, formats: &[String]) -> Result<ClipboardContent, ServiceFailure>;
+}
+
+/// The haptics a host plays the app's haptic requests on, as the contract's host services say.
+pub trait PlatformHaptics: fmt::Debug {
+    /// Plays `haptic` at once, as the platform plays that moment of a gesture.
+    fn play(&mut self, haptic: Haptic);
 }
 
 /// The answer to a host service request from `clipboard`: what it wrote or read, whether it holds any of the formats
