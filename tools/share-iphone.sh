@@ -28,12 +28,17 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] | --stop | --status"
 
 serve_status() {
-    "$tailscale" serve status --json
+    status_json=$("$tailscale" serve status --json) || {
+        echo "Could not read the Tailscale Serve configuration; nothing is changed" >&2
+        exit 1
+    }
+    printf '%s\n' "$status_json"
 }
 
 # Prints the Serve configuration without this command's own entry, to compare before and after a change.
 serve_entries_but_ours() {
-    serve_status | python3 -c '
+    serve_json=$(serve_status) || exit 1
+    printf '%s\n' "$serve_json" | python3 -c '
 import json, sys
 port = sys.argv[1]
 status = json.loads(sys.stdin.read() or "{}") or {}
@@ -47,7 +52,8 @@ print(json.dumps(status, indent=2, sort_keys=True))
 # Says "ours" when the Serve entry on the share port is this command's, "none" when there is none, and "other"
 # when something else holds the port.
 serve_port_holder() {
-    serve_status | python3 -c '
+    serve_json=$(serve_status) || exit 1
+    printf '%s\n' "$serve_json" | python3 -c '
 import json, sys
 port, target = sys.argv[1], sys.argv[2]
 status = json.loads(sys.stdin.read() or "{}") or {}
@@ -64,7 +70,7 @@ else:
 }
 
 check_serve_entries_kept() {
-    serve_entries_but_ours > "$share_folder/serve-after.json"
+    serve_entries_but_ours > "$share_folder/serve-after.json" || exit 1
     if ! cmp -s "$share_folder/serve-before.json" "$share_folder/serve-after.json"; then
         echo "The Tailscale Serve entries other than this command's changed; nothing more is changed:" >&2
         diff "$share_folder/serve-before.json" "$share_folder/serve-after.json" >&2 || true
@@ -86,9 +92,10 @@ stop_server() {
 
 take_down() {
     mkdir -p "$share_folder"
-    serve_entries_but_ours > "$share_folder/serve-before.json"
+    serve_entries_but_ours > "$share_folder/serve-before.json" || exit 1
     stop_server "${1:-}"
-    case "$(serve_port_holder)" in
+    port_holder=$(serve_port_holder) || exit 1
+    case "$port_holder" in
         ours) "$tailscale" serve --https="$serve_port" off >/dev/null ;;
         other) echo "Left the Serve entry on port $serve_port alone: it is not this command's" >&2 ;;
         none) ;;
@@ -142,7 +149,8 @@ fi
 [ "$(uname -s)" = Darwin ] || { echo "Run this on the Mac, from a checkout made by tools/sync-mac.sh" >&2; exit 1; }
 [ -x "$tailscale" ] || { echo "Tailscale is not at $tailscale" >&2; exit 1; }
 host=$("$tailscale" status --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["CertDomains"][0])')
-if [ "$(serve_port_holder)" = other ]; then
+port_holder=$(serve_port_holder) || exit 1
+if [ "$port_holder" = other ]; then
     echo "Something other than this command serves HTTPS port $serve_port on the tailnet; it is left alone." >&2
     exit 1
 fi
