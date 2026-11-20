@@ -215,10 +215,10 @@ impl ScriptHost for DrivenHost {
         outcome
     }
 
-    fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        let outcome = self.window.move_scroller(offset, motion);
+    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        let outcome = self.window.move_scroller(scroller_offset, motion);
         self.write_report(&format!(
-            "  input: DrivenWindow::move_scroller({offset}, {motion:?}), in points"
+            "  input: DrivenWindow::move_scroller({scroller_offset}, {motion:?}), in points"
         ));
         outcome
     }
@@ -226,7 +226,10 @@ impl ScriptHost for DrivenHost {
     fn scroller(&self) -> Option<ScrollerPlace> {
         self.window
             .scroller()
-            .map(|(offset, extent)| ScrollerPlace { offset, extent })
+            .map(|(scroller_offset, extent)| ScrollerPlace {
+                scroller_offset,
+                extent,
+            })
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {

@@ -432,7 +432,7 @@ impl HostScrollView {
         let width = self.bounds().size.width;
         let decelerating_before = self.isDecelerating();
         self.setContentSize(CGSize::new(width, change.extent));
-        let offset = CGPoint::new(0.0, change.offset);
+        let offset = CGPoint::new(0.0, change.scroller_offset);
         match change.reason {
             ScrollReason::KeepAnchor => self.setContentOffset(offset),
             ScrollReason::Reveal | ScrollReason::Jump => {
@@ -446,7 +446,7 @@ impl HostScrollView {
                 "reason={:?} extent={:.1} offset={:.1} decelerating_before={} decelerating_after={}",
                 change.reason,
                 change.extent,
-                change.offset,
+                change.scroller_offset,
                 decelerating_before,
                     self.isDecelerating()
                 ),

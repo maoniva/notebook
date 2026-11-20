@@ -422,8 +422,8 @@ one comes, gets a way designed for it then.
 For a host with its own scroller:
 
 ```
-HostRequest::SetScroller { extent: f64, offset: f64, reason: ScrollReason }
-HostEventKind::ScrollerMoved { offset: f64, motion: ScrollerMotion }   // Dragging, Decelerating, Animating, Settled
+HostRequest::SetScroller { extent: f64, scroller_offset: f64, reason: ScrollReason }
+HostEventKind::ScrollerMoved { scroller_offset: f64, motion: ScrollerMotion }   // Dragging, Decelerating, Animating, Settled
 ```
 
 - **The extent** is the full length that scrolls, which `notebook-app` works out from the notebook height and the
@@ -1010,7 +1010,7 @@ pub enum HostEventKind {
     Pointer(PointerEvent),
     Key(KeyEvent),
     Scroll(ScrollEvent),
-    ScrollerMoved { offset: f64, motion: ScrollerMotion },
+    ScrollerMoved { scroller_offset: f64, motion: ScrollerMotion },
     TextCommand(TextCommand),
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
@@ -1046,7 +1046,7 @@ pub enum HostRequest {
     WakeAt(HostTime),
     PointerShape(PointerShape),
     TextInput(TextInputRequest),
-    SetScroller { extent: f64, offset: f64, reason: ScrollReason },
+    SetScroller { extent: f64, scroller_offset: f64, reason: ScrollReason },
     Service { id: RequestId, service: ServiceRequest },
     Close,
 }

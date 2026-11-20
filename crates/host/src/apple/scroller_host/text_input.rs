@@ -98,7 +98,9 @@ impl<A: App> ScrollerHost<A> {
     /// down the scroll view's content.
     pub fn app_scroller_offset(&self) -> f64 {
         self.scroller_change
-            .map_or(self.scroller.offset, |change| change.offset)
+            .map_or(self.scroller.scroller_offset, |change| {
+                change.scroller_offset
+            })
     }
 
     pub(super) fn keep_text_input_request(&mut self, request: TextInputRequest) {

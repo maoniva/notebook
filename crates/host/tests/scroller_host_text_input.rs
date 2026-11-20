@@ -155,7 +155,7 @@ fn the_app_s_scroller_offset_is_the_move_it_asked_for_before_the_move_is_handed_
         DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
             HostEventKind::Key(_) => vec![HostRequest::SetScroller {
                 extent: 4000.0,
-                offset: 300.0,
+                scroller_offset: 300.0,
                 reason: ScrollReason::Reveal,
             }],
             _ => Vec::new(),

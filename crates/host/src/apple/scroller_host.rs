@@ -39,7 +39,7 @@ pub struct ScrollerChange {
     /// The full length that scrolls, in points.
     pub extent: f64,
     /// How far the scroll view is moved from its start, in points.
-    pub offset: f64,
+    pub scroller_offset: f64,
     /// How to apply the move: at once without stopping its motion (`KeepAnchor`), or at once stopping it
     /// (`Jump`). A `Reveal` is handed over as a `Jump`, since an animated move would reach the app as moves of the
     /// scroll view.
@@ -60,7 +60,7 @@ pub struct StartingState {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ScrollerPlace {
-    offset: f64,
+    scroller_offset: f64,
     motion: Option<ScrollerMotion>,
 }
 
@@ -122,7 +122,7 @@ impl<A: App> ScrollerHost<A> {
             view,
             frame_wanted: false,
             scroller: ScrollerPlace {
-                offset: 0.0,
+                scroller_offset: 0.0,
                 motion: None,
             },
             scroller_change: None,
@@ -248,25 +248,34 @@ impl<A: App> ScrollerHost<A> {
         self.close_wanted
     }
 
-    /// Tells the app where the scroll view is and how it moves, `offset` points from its start, unless that is
+    /// Tells the app where the scroll view is and how it moves, `scroller_offset` points from its start, unless that is
     /// where the host last reported it or the app last moved it to, in the same motion.
     pub fn move_scroller(
         &mut self,
-        offset: f64,
+        scroller_offset: f64,
         motion: ScrollerMotion,
         now: HostTime,
     ) -> EventOutcome {
         let place = ScrollerPlace {
-            offset,
+            scroller_offset,
             motion: Some(motion),
         };
-        let same_offset = place.offset.total_cmp(&self.scroller.offset).is_eq();
+        let same_offset = place
+            .scroller_offset
+            .total_cmp(&self.scroller.scroller_offset)
+            .is_eq();
         if same_offset && (self.scroller.motion.is_none() || place.motion == self.scroller.motion) {
             self.scroller.motion = place.motion;
             return EventOutcome::Ignored;
         }
         self.scroller = place;
-        self.deliver(now, HostEventKind::ScrollerMoved { offset, motion })
+        self.deliver(
+            now,
+            HostEventKind::ScrollerMoved {
+                scroller_offset,
+                motion,
+            },
+        )
     }
 
     /// The move of the scroll view the app asked for since the last call, if any, which the caller applies. Of
@@ -274,7 +283,7 @@ impl<A: App> ScrollerHost<A> {
     /// handed over as a `Jump`.
     pub fn take_scroller_change(&mut self) -> Option<ScrollerChange> {
         let change = self.scroller_change.take()?;
-        self.scroller.offset = change.offset;
+        self.scroller.scroller_offset = change.scroller_offset;
         Some(change)
     }
 
@@ -335,7 +344,7 @@ impl<A: App> ScrollerHost<A> {
                 }
                 HostRequest::SetScroller {
                     extent,
-                    offset,
+                    scroller_offset,
                     reason,
                 } => {
                     let jumped_before = self
@@ -343,7 +352,7 @@ impl<A: App> ScrollerHost<A> {
                         .is_some_and(|change| change.reason == ScrollReason::Jump);
                     self.scroller_change = Some(ScrollerChange {
                         extent,
-                        offset,
+                        scroller_offset,
                         reason: if jumped_before || reason == ScrollReason::Reveal {
                             ScrollReason::Jump
                         } else {

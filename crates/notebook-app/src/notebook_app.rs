@@ -377,18 +377,16 @@ impl NotebookApp {
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
             }
-            HostEventKind::ScrollerMoved { offset, motion } if self.owns_scroller() => {
-                self.withdraw_toolbar_for_scroller(motion);
-                self.follow_scroller(offset);
-                return self.follow_new_note_pull(motion, event.time);
-            }
+            HostEventKind::ScrollerMoved {
+                scroller_offset,
+                motion,
+            } => return self.take_scroller_move(scroller_offset, motion, event.time),
             HostEventKind::Lifecycle(Lifecycle::Foreground) => self.come_to_foreground(),
             HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);
             }
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
-            _ => return EventOutcome::Ignored,
         }
         EventOutcome::Handled
     }

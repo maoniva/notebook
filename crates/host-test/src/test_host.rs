@@ -54,7 +54,7 @@ pub struct TestHost<A: App> {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ScrollerPlace {
     /// How far the scroller is moved from its start.
-    pub offset: f64,
+    pub scroller_offset: f64,
     /// The full length that scrolls.
     pub extent: f64,
 }
@@ -214,20 +214,23 @@ impl<A: App> TestHost<A> {
         (self.state.abilities.scrolling == Scrolling::HostScroller).then_some(self.scroller)
     }
 
-    /// Moves the scroller the host owns to `offset`, as the person or the platform's momentum does, and sends the
+    /// Moves the scroller the host owns to `scroller_offset`, as the person or the platform's momentum does, and sends the
     /// move.
     ///
     /// # Panics
     ///
     /// Panics unless the host owns its scroller.
-    pub fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
+    pub fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
         assert_eq!(
             self.state.abilities.scrolling,
             Scrolling::HostScroller,
             "only a host that owns its scroller moves it"
         );
-        self.scroller.offset = offset;
-        self.deliver(HostEventKind::ScrollerMoved { offset, motion })
+        self.scroller.scroller_offset = scroller_offset;
+        self.deliver(HostEventKind::ScrollerMoved {
+            scroller_offset,
+            motion,
+        })
     }
 
     /// Sends a named editing command from the input system.
@@ -388,9 +391,13 @@ impl<A: App> TestHost<A> {
                 );
                 self.window = WindowState::Closed;
             }
-            HostRequest::SetScroller { extent, offset, .. } => {
+            HostRequest::SetScroller {
+                extent,
+                scroller_offset,
+                ..
+            } => {
                 self.scroller = ScrollerPlace {
-                    offset: *offset,
+                    scroller_offset: *scroller_offset,
                     extent: *extent,
                 };
             }

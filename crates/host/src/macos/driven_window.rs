@@ -343,22 +343,22 @@ impl<A: App> DrivenWindow<A> {
         self.time = until;
     }
 
-    /// Puts the scroll view `offset` points from its start, moving as `motion` says, as the platform's scrolling
+    /// Puts the scroll view `scroller_offset` points from its start, moving as `motion` says, as the platform's scrolling
     /// would, and tells the app where it went as the host's layout pass does. Gives what the app answered.
     ///
     /// Outside a live scroll the clip view holds its bounds inside the document, so an offset past an end puts the
     /// scroll view at that end (`docs/not-yet.md`).
-    pub fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        self.views.scroll_view.drive_to(offset, motion);
+    pub fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        self.views.scroll_view.drive_to(scroller_offset, motion);
         let placed = self.views.scroll_view.contentView().bounds().origin.y;
         self.host.move_scroller(placed, motion, self.time)
     }
 
     /// Where the scroll view is, as its offset and the length that scrolls, in points.
     pub fn scroller(&self) -> Option<(f64, f64)> {
-        let offset = self.views.scroll_view.contentView().bounds().origin.y;
+        let scroller_offset = self.views.scroll_view.contentView().bounds().origin.y;
         let extent = self.views.document_view.frame().size.height;
-        Some((offset, extent))
+        Some((scroller_offset, extent))
     }
 
     /// Gives the window the keyboard's focus or takes it away, as the window's delegate reports it, and gives what

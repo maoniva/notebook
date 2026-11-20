@@ -111,7 +111,7 @@ pub struct SavedAnchor {
 /// A move of the host's scroller that the app asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrollerMove {
-    pub offset: f64,
+    pub scroller_offset: f64,
     pub extent: f64,
     pub reason: ScrollReason,
 }
@@ -122,7 +122,11 @@ impl fmt::Display for ScrollerMove {
             .iter()
             .find(|(_, reason)| *reason == self.reason)
             .map_or("an unknown reason", |(words, _)| words);
-        write!(f, "{} of {} for {reason}", self.offset, self.extent)
+        write!(
+            f,
+            "{} of {} for {reason}",
+            self.scroller_offset, self.extent
+        )
     }
 }
 
@@ -461,7 +465,7 @@ fn read_scroller_moves(values: &mut Values) -> Result<Step, String> {
         let reason = move_values.one_of("jump, reveal or keep anchor", REASONS)?;
         move_values.end()?;
         moves.push(ScrollerMove {
-            offset,
+            scroller_offset: offset,
             extent,
             reason,
         });

@@ -52,7 +52,7 @@ fn asking(
 const fn set_scroller(extent: f64, offset: f64, reason: ScrollReason) -> HostRequest {
     HostRequest::SetScroller {
         extent,
-        offset,
+        scroller_offset: offset,
         reason,
     }
 }
@@ -141,15 +141,15 @@ fn a_move_of_the_scroller_is_sent_once_with_its_motion() {
         host.app().event_kinds()[1..],
         [
             HostEventKind::ScrollerMoved {
-                offset: 120.0,
+                scroller_offset: 120.0,
                 motion: ScrollerMotion::Dragging
             },
             HostEventKind::ScrollerMoved {
-                offset: 300.0,
+                scroller_offset: 300.0,
                 motion: ScrollerMotion::Decelerating
             },
             HostEventKind::ScrollerMoved {
-                offset: 300.0,
+                scroller_offset: 300.0,
                 motion: ScrollerMotion::Settled
             },
         ]
@@ -168,7 +168,10 @@ fn the_scroller_at_its_start_before_any_move_is_not_reported() {
 #[test]
 fn a_move_the_app_asked_for_is_handed_over_and_not_reported_back() {
     let mut host = asking(|kind| match kind {
-        HostEventKind::ScrollerMoved { offset, .. } if *offset < 1000.0 => {
+        HostEventKind::ScrollerMoved {
+            scroller_offset: offset,
+            ..
+        } if *offset < 1000.0 => {
             vec![set_scroller(9000.0, 4000.0, ScrollReason::KeepAnchor)]
         }
         _ => Vec::new(),
@@ -182,7 +185,7 @@ fn a_move_the_app_asked_for_is_handed_over_and_not_reported_back() {
         change,
         Some(ScrollerChange {
             extent: 9000.0,
-            offset: 4000.0,
+            scroller_offset: 4000.0,
             reason: ScrollReason::KeepAnchor,
         })
     );
@@ -205,7 +208,7 @@ fn a_jump_stays_a_jump_when_a_later_move_keeps_the_anchor() {
         host.take_scroller_change(),
         Some(ScrollerChange {
             extent: 8800.0,
-            offset: 7900.0,
+            scroller_offset: 7900.0,
             reason: ScrollReason::Jump,
         })
     );
@@ -223,7 +226,7 @@ fn a_reveal_is_handed_over_as_a_jump() {
         host.take_scroller_change(),
         Some(ScrollerChange {
             extent: 9000.0,
-            offset: 6000.0,
+            scroller_offset: 6000.0,
             reason: ScrollReason::Jump,
         })
     );
@@ -378,7 +381,7 @@ fn a_driven_host_keeps_every_request_for_its_driver_and_acts_on_it() {
         host.take_scroller_change(),
         Some(ScrollerChange {
             extent: 2000.0,
-            offset: 120.0,
+            scroller_offset: 120.0,
             reason: ScrollReason::Jump,
         })
     );

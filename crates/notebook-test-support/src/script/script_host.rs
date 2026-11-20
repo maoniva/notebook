@@ -58,7 +58,7 @@ pub trait ScriptHost {
     fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome;
 
     /// Sends a move of the scroller a host owns.
-    fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome;
+    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome;
 
     /// Where the scroller a host owns is, or `None` for a host that owns none or cannot tell.
     fn scroller(&self) -> Option<ScrollerPlace> {
@@ -261,8 +261,8 @@ impl ScriptHost for TestHost<NotebookApp> {
         Self::send_scroll(self, scroll)
     }
 
-    fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        Self::move_scroller(self, offset, motion)
+    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        Self::move_scroller(self, scroller_offset, motion)
     }
 
     fn scroller(&self) -> Option<ScrollerPlace> {

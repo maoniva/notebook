@@ -75,8 +75,8 @@ impl ScriptHost for WatchedHost {
         self.host.send_scroll(scroll)
     }
 
-    fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        self.host.move_scroller(offset, motion)
+    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        self.host.move_scroller(scroller_offset, motion)
     }
 
     fn resize_app_area(&mut self, _size: Size) -> Result<EventOutcome, String> {
