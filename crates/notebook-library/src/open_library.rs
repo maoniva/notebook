@@ -70,6 +70,15 @@ pub enum AwaitedAnswer {
     Around(PlaceRequest),
 }
 
+impl AwaitedAnswer {
+    pub const fn brings_blocks(&self) -> bool {
+        match self {
+            Self::Opened | Self::WindowPlace | Self::TextSize | Self::Saved => false,
+            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(_) => true,
+        }
+    }
+}
+
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
 #[derive(Debug)]
 pub struct OpenLibrary {

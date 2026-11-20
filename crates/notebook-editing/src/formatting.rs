@@ -49,8 +49,8 @@ pub fn plan_set_format(
         .map(|group| NoteBlocks::around(run, group[0].block.id()))
         .collect::<Result<_, _>>()?;
     let mut planned = PlannedEdit {
-        patch: empty_patch(selection),
-        inverse: empty_patch(selection),
+        patch: Patch::unchanged(selection),
+        inverse: Patch::unchanged(selection),
     };
     for note in &notes {
         let mut edited = note.blocks.to_vec();
@@ -82,14 +82,4 @@ pub fn plan_set_format(
         planned.inverse.put.extend(part.inverse.put);
     }
     Ok(planned)
-}
-
-const fn empty_patch(selection: Selection) -> Patch {
-    Patch {
-        put_notes: Vec::new(),
-        put: Vec::new(),
-        remove: Vec::new(),
-        remove_notes: Vec::new(),
-        selection,
-    }
 }

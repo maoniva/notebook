@@ -32,8 +32,7 @@ impl NotebookApp {
     }
 
     pub(super) fn wall_time(&self, time: HostTime) -> Time {
-        let since_launch = i64::try_from(time.0.as_millis()).unwrap_or(i64::MAX);
-        Time::from_unix_millis(self.launch_time.unix_millis().saturating_add(since_launch))
+        self.launch_time.after(time.0)
     }
 
     pub(super) fn ask_for_the_save_wake(&mut self) {

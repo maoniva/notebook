@@ -244,6 +244,20 @@ pub struct Patch {
     pub selection: Selection,
 }
 
+impl Patch {
+    /// A patch that changes no block and leaves the selection at `selection`.
+    #[must_use]
+    pub const fn unchanged(selection: Selection) -> Self {
+        Self {
+            put_notes: Vec::new(),
+            put: Vec::new(),
+            remove: Vec::new(),
+            remove_notes: Vec::new(),
+            selection,
+        }
+    }
+}
+
 /// A note a patch brings back or adds, and where it goes among the notes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PutNote {

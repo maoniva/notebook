@@ -13,13 +13,7 @@ impl OpenLibrary {
             return false;
         };
         let (_, awaited) = self.awaited.remove(place);
-        let brings_blocks = !matches!(
-            awaited,
-            AwaitedAnswer::Saved
-                | AwaitedAnswer::Opened
-                | AwaitedAnswer::WindowPlace
-                | AwaitedAnswer::TextSize
-        );
+        let brings_blocks = awaited.brings_blocks();
         match (awaited, reply.answer) {
             (AwaitedAnswer::Saved, answer) => self.saving.take_in_answer(&answer),
             (awaited, Ok(answer)) => self.take_in(awaited, answer),

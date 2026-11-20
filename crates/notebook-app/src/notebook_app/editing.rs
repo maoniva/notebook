@@ -143,10 +143,7 @@ impl NotebookApp {
     }
 
     pub(super) fn new_block_id(&mut self) -> BlockId {
-        let since_launch = i64::try_from(self.last_event_time.0.as_millis()).unwrap_or(i64::MAX);
-        let time =
-            Time::from_unix_millis(self.launch_time.unix_millis().saturating_add(since_launch));
-        self.new_ids.block_id(time)
+        self.new_ids.block_id(self.wall_time(self.last_event_time))
     }
 
     pub(super) fn apply_with_layout(

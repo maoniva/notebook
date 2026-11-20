@@ -18,6 +18,13 @@ impl Time {
     pub const fn unix_millis(self) -> i64 {
         self.0
     }
+
+    /// The time `duration` after this one, to the millisecond, kept within `i64` milliseconds.
+    #[must_use]
+    pub fn after(self, duration: std::time::Duration) -> Self {
+        let millis = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
+        Self(self.0.saturating_add(millis))
+    }
 }
 
 /// An id made on the device: 16 bytes laid out as a UUID of version 7.

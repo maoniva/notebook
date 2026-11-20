@@ -197,8 +197,8 @@ pub fn plan_in_each_note(
         return Err(Refusal::OffTheText);
     }
     let mut planned = PlannedEdit {
-        patch: unchanged(selection),
-        inverse: unchanged(selection),
+        patch: Patch::unchanged(selection),
+        inverse: Patch::unchanged(selection),
     };
     let mut place_in_run = *changed.start();
     while changed.contains(&place_in_run) {
@@ -217,14 +217,4 @@ pub fn plan_in_each_note(
         return Err(Refusal::ChangesNothing);
     }
     Ok(planned)
-}
-
-const fn unchanged(selection: Selection) -> Patch {
-    Patch {
-        put_notes: Vec::new(),
-        put: Vec::new(),
-        remove: Vec::new(),
-        remove_notes: Vec::new(),
-        selection,
-    }
 }
