@@ -169,6 +169,69 @@ the window to close: a layout pass that asked for another only marked the view, 
 layout pass. The host now asks for the next pass from outside it, and the paper was gone 25 ms after the drag's
 last input.
 
+## The bounce, the scroll bar and the Mac budget (ticket #75)
+
+Every number below was taken on 19 November 2026 on the agent display (the M1's built-in display, 60 Hz, scale 2),
+leased alone, with `tools/compare-scrolling-mac.sh` on the large generated library at the default text size, with
+vello_gpu presenting inside the scroll view's commit (ticket #78). Each scroll now starts at the other end and settles
+at its own end twice, so that `NSTextView` has laid out the text where it scrolls: before, its length grew by 64
+points at the first event of the drag past the end, so the drag started inside the text and not at its end.
+
+### The bounce
+
+| Scroll | App | `NSTextView` | A plain document view in the same scroll view |
+|---|---|---|---|
+| Past the start | 15 points | 21 points | 15 points |
+| Past the end | 32 points | 43 points | 32 points |
+
+- **The bounce is `NSScrollView`'s, and the app draws it once.** With an empty document view of the same length in
+  place of `NSTextView`, under the same events, the scroll view went past each end exactly as it does over the app,
+  after every one of the 26 inputs. The app draws the notes within 0.5 points of where the scroll view's place past
+  the end puts them, in every frame: the half point is the scroll view's own half points, drawn at whole points.
+- **`NSTextView` changes the bounce.** Over it, the first 6 points of a drag past the start, and 30 rather than 18
+  points past the end, go by before the rubber band starts to resist; after that both move about a point an event.
+  Skipping every `KeepAnchor` move the app sends changed nothing, so it is not the app's moves. What in `NSTextView`
+  does it was not found.
+
+### A drag of the scroll bar
+
+The knob dragged from 98 % of the track to 50 % over 60 refreshes: each move lands about 11,000 points from the last,
+far from the loaded blocks.
+
+| Build | Frames that drew no blocks | Frames late after input, app | `NSTextView` |
+|---|---|---|---|
+| Ticket #78 | 33 of 65 frames drew the viewport as paper alone | 6 of 60 | 23 of 44 |
+| Ticket #75 | 0 of 145; 35 were the last frame kept (ADR 0013) | 36 of 42, over three more runs 31 to 39 | 21 of 44, over three more runs 23 to 26 |
+
+- **Why paper.** Storage answers a read around a place about a millisecond after the frame that sent it, and its wake
+  fired, but the layout pass it asked for waited for AppKit's next display cycle, which is also when the next move of
+  the knob arrives, so every reply was for a place already left. The macOS host now lays out at once on a wake, and
+  the app keeps its last frame, rather than paper, until a far place's blocks cover the viewport, laying out the far
+  place to the viewport's bottom in one frame.
+- **The late frames are counted honestly now.** Ticket #78's 6 late frames counted a frame of paper at the new place
+  as showing it; a kept frame does not count, so the frame that shows a move is the one with its blocks.
+- **Why late.** A move of the knob reaches the scroll view up to 11 ms after the refresh it was posted at, and the
+  app's frame for it takes about 8 to 10 ms from there: the read and its wake, 1 to 3 ms; laying out the far place, 2
+  to 3 ms; and drawing it on the graphics card, 4 to 6 ms, as every glyph is new. `NSTextView` lays out on the main
+  thread with no read. A frame that waited for the read, bounded, would save the round trip, but ADR 0012 keeps
+  storage out of every scrolled frame; reading and laying out fewer blocks around a place would shorten both. Both
+  are the owner's to choose (`docs/not-yet.md`).
+- The knob stays as close to the pointer as `NSTextView`'s, within 1.6 % of the track in both; the app changes only
+  the length that scrolls while the knob is dragged, 18 to 20 times by under a thousandth of it.
+
+### The Mac budget
+
+The budget is the reference's own number: no scroll may have more than one frame late after input beyond
+`NSTextView`'s in the same run (`docs/architecture.md`). Measured once at the end:
+
+| Scroll | App | `NSTextView` | Within |
+|---|---|---|---|
+| A trackpad drag | 1 of 60 | 1 of 60 | yes |
+| A wheel | 1 of 20 | 1 of 20 | yes |
+| Past the start | 10 of 15 | 11 of 16 | yes |
+| Past the end | 11 of 15 | 11 of 16 | yes |
+| A drag of the scroll bar | 36 of 42 | 21 of 44 | no |
+
 ## Versions
 
 | Part | Version |

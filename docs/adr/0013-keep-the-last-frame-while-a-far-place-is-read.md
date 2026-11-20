@@ -13,8 +13,9 @@ The rest of ADR 0012 stands: no frame waits for storage while the notebook scrol
 - **Why.** A drag of the knob lands far from the loaded blocks at every refresh. Before this, 33 of 65 frames of a
   traced drag across the large library drew the whole viewport as paper, so the text flickered with blank paper;
   `NSTextView` under the same drag shows text in every frame. Storage answers a read around a place in about a
-  millisecond, so a frame with the new place's text follows the kept one within the same refresh on the Mac
-  (`docs/design/host-contract.md`, "Wakes from another thread"), and the person sees text all the way.
+  millisecond, so a frame with the new place's text follows the kept one at once on the Mac
+  (`docs/design/host-contract.md`, "Wakes from another thread"), and the person sees text all the way: none of
+  145 frames of the same drag drew paper alone afterwards.
 - **Why not paper.** Paper alone says that something is loading, but for a millisecond it is only a flash of
   blank paper between two pictures of text.
 - **Why not wait for the read.** A wait would show the new place's text in the frame that moved there, but it

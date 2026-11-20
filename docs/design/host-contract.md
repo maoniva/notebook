@@ -805,8 +805,8 @@ wherever AppKit allows, since both own a platform scroller.
 - **A drag of the scroll bar.** Each move of the knob can land far from the loaded blocks. The app reads around the
   new place without waiting and keeps its last frame until the blocks come (`docs/design/storage.md`, "Reading
   ahead of a scroll"). Storage answers in about a millisecond and wakes the app; the layout pass the wake runs at
-  once draws the blocks before the next refresh, so the screen shows text all the way and never a frame of paper
-  alone. The knob is AppKit's and follows the pointer; the app changes only the extent while the knob is dragged, as
+  once draws the blocks, so the screen shows text all the way and never a frame of paper alone. The frame with the
+  new place's blocks is still often a refresh late (`docs/not-yet.md`). The knob is AppKit's and follows the pointer; the app changes only the extent while the knob is dragged, as
   note heights become exact, which moves the knob by less than a thousandth of the track.
 - **The bounce** is `NSScrollView`'s own: the clip view's origin goes past either end and the app draws the notes
   that far past it, once, with `ViewportPicture::bounce`. With a plain document view of the same length in the
