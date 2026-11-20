@@ -21,9 +21,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Vietnamese letters (U+1EA0 to U+1EF1) and their combining marks, which none of the bundled Inter files covers | `text-layout`, as a fallback font or a further Inter file |
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
-| The numbers of a list that starts above the loaded blocks. `ListNumbering` counts from the first loaded block, so a numbered item whose list began in blocks not loaded yet is numbered too low until they load, when its layout is made again with the right number. | `notebook-library`, with a read of the kinds and indents before the loaded blocks |
 | A tick drawn in a checked checkbox. None of the bundled Inter files has a check mark, so a checked box is filled and its text drawn in a lighter ink. The display list's stroked paths (`DisplayItem::StrokePath`) could draw one, as the toolbar's checkbox list picture does. | `notebook-drawing` |
-| A caret at the end of a line that breaks inside a word. A text position has no affinity, so the text offset between such a line's last character and the next line's first is drawn at the next line's start, and a press past the end of such a line puts the caret before its last character. A line that breaks at a space is not affected: a press past its end puts the caret before the space. | `notebook-model` (an affinity on a text position), `text-layout` |
 | A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
 | Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition. winit's XIM drops them; IBus's D-Bus `InputContext` has them all (`docs/research/linux-text-input.md`). | `host` (desktop), talking to IBus beside winit |
 | Stating the cause of a change on Wayland (`set_text_change_cause`), which text-input-v3 asks for and winit never sends | `host` (desktop), one call on winit's text input object |
@@ -125,7 +123,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| Keeping the list item rule past the loaded blocks. An edit that lowers the indent of a note's last loaded list item, when more of the note may follow unloaded, is refused, since the list items after it might need lowering too. Deleting is then ignored at that block. Indent and outdent of a list item whose child blocks reach the end of the loaded blocks are refused the same way. | `notebook-editing`, with a read of the blocks after it |
 | Blocks that hold other blocks, such as a table (ADR 0002) | `notebook-model`, with a new decision |
 | Marks on text beyond the five formats, such as a link or a date | `notebook-model` |
 | A title or a preview for a note. Defined when the list of notes is planned. | `notebook-model` |

@@ -55,7 +55,7 @@ Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, i
    through the text input view, and s7's `shift-left` agrees with `UITextView` (20 November 2026).
 4. **Typing over a selected paragraph (s8: `typed-over-held` and `final`).** After a triple tap selects a paragraph,
    the on-screen keyboard types a lowercase letter over it where `UITextView` types a capital: the keyboard's
-   automatic capital at the start of a sentence is not offered there.
+   automatic capital at the start of a sentence is not offered there. It is issue #86.
 
 Everything else agreed: typing with autocorrection, double space to a full stop, capitals after a full stop, smart
 quotes, the suggestion bar and its revert offer, undo and redo, Return and joins, composing in Japanese and Chinese
