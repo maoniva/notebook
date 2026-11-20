@@ -1,7 +1,7 @@
 use notebook_editing::{Edit, LoadedRun, NotePlace, PutNote, Refusal, plan_edit};
-use notebook_model::{Block, BlockParts, Kind, NoteBlock, OrderKey};
+use notebook_model::{Block, BlockParts, Kind, NoteBlock};
 
-use crate::support::{BODY, blocks, caret, id, indent, note, whole_run, written};
+use crate::support::{BODY, blocks, caret, id, indent, key, note, whole_run, written};
 
 fn added(new_note: u8, new_block: u8) -> Edit {
     Edit::AddNote {
@@ -30,7 +30,7 @@ fn adding_a_note_puts_a_note_at_the_end_with_one_empty_body_block_and_the_caret_
     );
     let empty_body = Block::new(BlockParts {
         id: id(3),
-        order_key: OrderKey::between(None, None),
+        order_key: key(0x80),
         kind: Kind::Body,
         indent: indent(0),
         text: String::new(),
