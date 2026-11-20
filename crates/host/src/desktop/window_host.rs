@@ -1,8 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use drawing::FrameRenderer;
-use drawing_vello::{Image, ImageSize, ProcessorRenderer};
+use drawing::FrameSize;
 use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
@@ -28,8 +27,6 @@ pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
     SurroundingText, surrounding_text, winit_sends,
 };
-
-const RENDERER_WORKER_THREADS: u16 = 4;
 
 /// The size of a window's drawing surface, in device pixels, and how many device pixels make one pixel.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,13 +54,12 @@ pub struct KeyPress {
 ///
 /// The window's event loop tells it what the platform did, in the platform's units, and asks it whether to draw,
 /// when to wake and whether to close. It passes each change to the app as a host event, takes the app's requests
-/// after every call to the app, and draws the app's frames into images of the surface's device pixels.
+/// after every call to the app, and asks the app for its frames, which the window draws at the surface's size.
 #[derive(Debug)]
 pub struct WindowHost<A: App> {
     app: A,
     state: HostState,
     surface: SurfaceSize,
-    renderer: ProcessorRenderer,
     frame_wanted: bool,
     wake_at: Option<HostTime>,
     services_to_answer: Vec<(RequestId, ServiceRequest)>,
@@ -108,7 +104,6 @@ impl<A: App> WindowHost<A> {
             app,
             state,
             surface,
-            renderer: ProcessorRenderer::new(RENDERER_WORKER_THREADS),
             frame_wanted: false,
             wake_at: None,
             services_to_answer: Vec::new(),
@@ -163,13 +158,7 @@ impl<A: App> WindowHost<A> {
         self.frame_wanted
     }
 
-    /// Draws the app's frame for the screen refresh at `now`, into an image as large as the surface.
-    pub fn draw_frame(&mut self, now: HostTime) -> Image {
-        let frame = self.frame(now);
-        self.render(&frame)
-    }
-
-    /// Asks the app for its frame for the screen refresh at `now`, the first half of [`Self::draw_frame`].
+    /// Asks the app for its frame for the screen refresh at `now`, which the window draws at [`Self::frame_size`].
     pub fn frame(&mut self, now: HostTime) -> Frame {
         self.frame_wanted = false;
         let frame = self.app.draw_frame(FrameRequest { time: now });
@@ -178,18 +167,13 @@ impl<A: App> WindowHost<A> {
         frame
     }
 
-    /// Draws a frame into an image as large as the surface, the second half of [`Self::draw_frame`].
-    ///
-    /// A frame drawn for an earlier size is drawn as it is, clipped or with nothing beyond it, and never stretched.
-    pub fn render(&mut self, frame: &Frame) -> Image {
-        let mut image = Image::blank(ImageSize {
+    /// The size a frame is drawn at: the surface's, in device pixels. A frame drawn for an earlier size is drawn
+    /// as it is, clipped or with nothing beyond it, and never stretched.
+    pub fn frame_size(&self) -> FrameSize {
+        FrameSize {
             width: device_pixels(self.surface.width),
             height: device_pixels(self.surface.height),
-        });
-        let Ok(()) = self
-            .renderer
-            .draw_frame(&frame.display_list, frame.scale, &mut image);
-        image
+        }
     }
 
     /// Whether the app asked to close the window after the person asked to close it.

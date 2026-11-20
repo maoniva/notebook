@@ -10,16 +10,14 @@ pub struct PresentedFrame {
     pub presented_at: f64,
     /// The app's part: handling the frame, with any wait for storage, layout and the display list.
     pub app: f64,
-    /// Drawing the display list into an image.
-    pub image: f64,
-    /// Copying the image into the window and presenting it.
-    pub presenting: f64,
+    /// Drawing the display list on the graphics card and presenting it to the window.
+    pub drawing: f64,
 }
 
 impl PresentedFrame {
     /// The whole time the frame took.
     pub fn whole_frame(&self) -> f64 {
-        self.app + self.image + self.presenting
+        self.app + self.drawing
     }
 
     /// The wall clock when the frame started.
@@ -79,8 +77,7 @@ impl Log {
                 Ok(PresentedFrame {
                     presented_at: self.value_in(values, "unix_ms")?,
                     app: self.value_in(values, "app_ms")?,
-                    image: self.value_in(values, "image_ms")?,
-                    presenting: self.value_in(values, "present_ms")?,
+                    drawing: self.value_in(values, "draw_ms")?,
                 })
             })
             .collect()

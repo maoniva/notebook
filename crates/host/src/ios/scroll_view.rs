@@ -49,8 +49,6 @@ struct ProcessorDrawing {
     renderer: ProcessorRenderer,
 }
 
-const RENDERER_WORKER_THREADS: u16 = 4;
-
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
@@ -117,7 +115,7 @@ impl HostScrollView {
             timing: launch.timing,
             drawing: ProcessorDrawing {
                 drawing_view: drawing_view.clone(),
-                renderer: ProcessorRenderer::new(RENDERER_WORKER_THREADS),
+                renderer: ProcessorRenderer::new(),
             },
         };
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
@@ -409,11 +407,10 @@ impl ProcessorDrawing {
         let Ok(()) = self
             .renderer
             .draw_frame(&frame.display_list, frame.scale, &mut image);
-        let image_drawn = Instant::now();
         let presented = present(&self.drawing_view.layer(), &image, f64::from(frame.scale.0));
         if let Some(frame_log) = frame_log {
             match presented {
-                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
+                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", not_presented.reason());
                 }

@@ -1,5 +1,4 @@
 use std::path::Path;
-use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -36,48 +35,29 @@ const LONGEST_WAIT_FOR_SELECT_ALL: Duration = Duration::from_secs(30);
 const WAIT_AFTER_SELECT_ALL: Duration = Duration::from_millis(500);
 
 fn take(root: &Path, folder: &Path) -> Result<(), String> {
-    let screen = VirtualScreen::start()?;
     let library = folder.join("library.sqlite");
     measuring::copy_large_library(root, &library)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
+    let mut screen = VirtualScreen::start(root, folder)?;
     let quiet = measuring::QuietLease::acquire()?;
     let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;
     program.wait_for_first_frame()?;
     thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
-    xdotool(
-        &screen,
-        &[
-            "search",
-            "--sync",
-            "--name",
-            "^Notebook Rust$",
-            "windowfocus",
-            "--sync",
-        ],
-    )?;
     thread::sleep(WAIT_AFTER_FOCUS);
-    type_keys(&screen, &program)?;
+    type_keys(&mut screen, &program)?;
     thread::sleep(WAIT_FOR_THE_SAVE);
-    select_all(&screen, &program)?;
+    select_all(&mut screen, &program)?;
     program.stop();
     quiet.release()
 }
 
-fn type_keys(screen: &VirtualScreen, program: &RunningProgram) -> Result<(), String> {
+fn type_keys(screen: &mut VirtualScreen, program: &RunningProgram) -> Result<(), String> {
     let text: String = TYPED_WORDS.chars().cycle().take(KEYS).collect();
     program.write_to_log(&format!(
         "{TYPING_STARTED}: unix_ms={:.3} keys={KEYS} milliseconds_apart={MILLISECONDS_BETWEEN_KEYS}",
         measuring::unix_milliseconds()
     ))?;
-    xdotool(
-        screen,
-        &[
-            "type",
-            "--delay",
-            &MILLISECONDS_BETWEEN_KEYS.to_string(),
-            &text,
-        ],
-    )?;
+    screen.send_input(&format!("type {MILLISECONDS_BETWEEN_KEYS} {text}"))?;
     thread::sleep(WAIT_AFTER_TYPING);
     program.write_to_log(&format!(
         "{TYPING_STOPPED}: unix_ms={:.3}",
@@ -85,13 +65,13 @@ fn type_keys(screen: &VirtualScreen, program: &RunningProgram) -> Result<(), Str
     ))
 }
 
-fn select_all(screen: &VirtualScreen, program: &RunningProgram) -> Result<(), String> {
+fn select_all(screen: &mut VirtualScreen, program: &RunningProgram) -> Result<(), String> {
     let frames_before = program.presented_frames();
     program.write_to_log(&format!(
         "{SELECT_ALL_STARTED}: unix_ms={:.3}",
         measuring::unix_milliseconds()
     ))?;
-    xdotool(screen, &["key", "ctrl+a"])?;
+    screen.send_input("keys ctrl+a")?;
     let started = Instant::now();
     while program.presented_frames() == frames_before {
         if started.elapsed() > LONGEST_WAIT_FOR_SELECT_ALL {
@@ -107,14 +87,6 @@ fn select_all(screen: &VirtualScreen, program: &RunningProgram) -> Result<(), St
         "{SELECT_ALL_STOPPED}: unix_ms={:.3}",
         measuring::unix_milliseconds()
     ))
-}
-
-fn xdotool(screen: &VirtualScreen, arguments: &[&str]) -> Result<(), String> {
-    measuring::run_to_end(
-        Command::new("xdotool")
-            .args(arguments)
-            .env("DISPLAY", screen.display()),
-    )
 }
 
 struct KeyPress {
@@ -182,17 +154,14 @@ type KeyPart = (&'static str, fn(&TypedKey) -> Option<f64>);
 fn print_key_times(keys: &[TypedKey]) {
     println!("| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |");
     println!("|---|---|---|---|---|");
-    let parts: [KeyPart; 6] = [
+    let parts: [KeyPart; 5] = [
         ("Handling the key: the edit", |key| Some(key.handled)),
         ("The frame's app part: layout and display list", |key| {
             key.frames.first().map(|frame| frame.app)
         }),
         ("The work for one keystroke", TypedKey::work),
-        ("Drawing the image", |key| {
-            key.frames.first().map(|frame| frame.image)
-        }),
-        ("Presenting", |key| {
-            key.frames.first().map(|frame| frame.presenting)
+        ("Drawing on the graphics card and presenting", |key| {
+            key.frames.first().map(|frame| frame.drawing)
         }),
         ("A key press to its frame", TypedKey::to_its_frame),
     ];
@@ -290,12 +259,11 @@ fn report_select_all(log: &Log) -> Result<(), String> {
         .ok_or("Select All presented no frame")?;
     println!(
         "\nSelect All in the 8,200-block note: {:.1} ms from the key to its frame, of which handling the key took \
-         {:.1} ms, the frame's app part {:.1} ms, drawing the image {:.1} ms and presenting {:.1} ms",
+         {:.1} ms, the frame's app part {:.1} ms, and drawing it on the graphics card and presenting it {:.1} ms",
         frame.presented_at - key.arrived_at,
         key.handled,
         frame.app,
-        frame.image,
-        frame.presenting
+        frame.drawing
     );
     Ok(())
 }

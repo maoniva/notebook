@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use winit::error::EventLoopError;
 use winit::event_loop::EventLoop;
 
-use crate::data_folder::{DataFolderEnvironment, linux_data_folder};
+use crate::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
 use host_contract::{Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
 pub const ABILITIES: HostAbilities = HostAbilities {
@@ -21,6 +21,12 @@ pub const ABILITIES: HostAbilities = HostAbilities {
 #[must_use]
 pub fn data_folder(identifier: &str) -> Option<PathBuf> {
     linux_data_folder(identifier, &DataFolderEnvironment::of_process())
+}
+
+/// The cache folder of the app named `identifier`, as [`linux_cache_folder`] finds it in this process's environment.
+#[must_use]
+pub fn cache_folder(identifier: &str) -> Option<PathBuf> {
+    linux_cache_folder(identifier, &DataFolderEnvironment::of_process())
 }
 
 /// The event loop.

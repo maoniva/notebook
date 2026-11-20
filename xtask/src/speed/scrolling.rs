@@ -1,5 +1,4 @@
 use std::path::Path;
-use std::process::Command;
 use std::thread;
 use std::time::Duration;
 
@@ -31,12 +30,11 @@ const MOST_TURNS: u32 = 1000;
 const WAIT_FOR_A_LATE_FRAME: Duration = Duration::from_millis(250);
 const BUSY_APP_MILLISECONDS: f64 = 1.0;
 const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(1);
-const WHEEL_TOWARDS_THE_START: &str = "4";
 
 fn take(root: &Path, folder: &Path) -> Result<(), String> {
-    let screen = VirtualScreen::start()?;
     let library = folder.join("library.sqlite");
     measuring::copy_large_library(root, &library)?;
+    let mut screen = VirtualScreen::start(root, folder)?;
     let quiet = measuring::QuietLease::acquire()?;
     let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;
     program.wait_for_first_frame()?;
@@ -45,7 +43,8 @@ fn take(root: &Path, folder: &Path) -> Result<(), String> {
         "{WHEEL_STARTED}: unix_ms={:.3}",
         measuring::unix_milliseconds()
     ))?;
-    let (clicks, reached_start) = turn_wheel_to_the_start(&screen, &program)?;
+    screen.point_at_the_window()?;
+    let (clicks, reached_start) = turn_wheel_to_the_start(&mut screen, &program)?;
     program.write_to_log(&format!(
         "{WHEEL_STOPPED}: unix_ms={:.3} clicks={clicks} reached_start={}",
         measuring::unix_milliseconds(),
@@ -56,26 +55,14 @@ fn take(root: &Path, folder: &Path) -> Result<(), String> {
 }
 
 fn turn_wheel_to_the_start(
-    screen: &VirtualScreen,
+    screen: &mut VirtualScreen,
     program: &RunningProgram,
 ) -> Result<(u32, bool), String> {
-    measuring::run_to_end(
-        Command::new("xdotool")
-            .args(["mousemove", "600", "450"])
-            .env("DISPLAY", screen.display()),
-    )?;
     for turn in 0..MOST_TURNS {
         let frames_before = program.presented_frames();
-        measuring::run_to_end(
-            Command::new("xdotool")
-                .args(["click", "--repeat", &CLICKS_PER_TURN.to_string()])
-                .args([
-                    "--delay",
-                    &MILLISECONDS_BETWEEN_CLICKS.to_string(),
-                    WHEEL_TOWARDS_THE_START,
-                ])
-                .env("DISPLAY", screen.display()),
-        )?;
+        screen.send_input(&format!(
+            "wheel up {CLICKS_PER_TURN} {MILLISECONDS_BETWEEN_CLICKS}"
+        ))?;
         if program.presented_frames() == frames_before {
             thread::sleep(WAIT_FOR_A_LATE_FRAME);
         }
@@ -100,6 +87,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         .into_iter()
         .filter(|frame| frame.started_at() >= wheel_started)
         .collect();
+    check_the_wheel_reached_the_window(clicks, &frames)?;
     let budget = budgets::slow_frame_share(root, BUDGET_ROW)?;
     println!(
         "Scrolling: {clicks} clicks of the wheel, {MILLISECONDS_BETWEEN_CLICKS} ms apart, from the end of the \
@@ -212,11 +200,12 @@ type FramePart = (&'static str, fn(&PresentedFrame) -> f64);
 fn print_frame_times(frames: &[PresentedFrame]) {
     println!("| Milliseconds | Median | 99 in 100 within | Slowest |");
     println!("|---|---|---|---|");
-    let parts: [FramePart; 4] = [
+    let parts: [FramePart; 3] = [
         ("Frame", PresentedFrame::whole_frame),
         ("The app, with any wait for storage", |frame| frame.app),
-        ("Drawing the image", |frame| frame.image),
-        ("Presenting", |frame| frame.presenting),
+        ("Drawing on the graphics card and presenting", |frame| {
+            frame.drawing
+        }),
     ];
     for (part, time_of) in parts {
         let times = Sorted::new(frames.iter().map(time_of).collect());
@@ -227,4 +216,17 @@ fn print_frame_times(frames: &[PresentedFrame]) {
             times.largest()
         );
     }
+}
+
+fn check_the_wheel_reached_the_window(
+    clicks: f64,
+    frames: &[PresentedFrame],
+) -> Result<(), String> {
+    if frames.len() < usize::try_from(CLICKS_PER_TURN).unwrap_or(usize::MAX) {
+        return Err(format!(
+            "{clicks} clicks of the wheel presented {} frames: the wheel did not reach the window",
+            frames.len()
+        ));
+    }
+    Ok(())
 }

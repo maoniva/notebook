@@ -157,11 +157,10 @@ pub fn draw_frame<A: App>(
     }
     let frame_drawn = Instant::now();
     let presented = views.drawing.draw(&frame, host.frame_size());
-    let image_drawn = Instant::now();
     scroll_tracing::note_frame_drawn(frame_started.elapsed());
     if let Some(frame_log) = frame_log {
         match &presented {
-            Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
+            Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
             Err(not_presented) => {
                 frame_log.happening("frame not presented", &not_presented.reason());
             }
