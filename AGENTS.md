@@ -49,6 +49,7 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 | `tools/setup-linux.sh`, `tools/setup-mac.sh` | Install what the machine lacks |
 | `tools/sync-mac.sh <folder>` | Check the current branch out on the Mac |
 | `tools/bundle-*.sh`, `tools/install-*.sh`, `tools/in-login-session.sh` | Bundle and install the app on the Mac and the iPhone (`docs/installing.md`) |
+| `tools/share-iphone.sh` | Share an iPhone build of the current branch by a link that only the tailnet reaches, for a phone not connected to the Mac (`docs/installing.md`) |
 
 - The toolchain is pinned in `rust-toolchain.toml`. The lint settings are in `[workspace.lints]` in `Cargo.toml`,
   and the limits on function length, parameters and branching are in `clippy.toml`.

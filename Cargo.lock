@@ -1462,7 +1462,6 @@ dependencies = [
  "notebook-library",
  "notebook-model",
  "notebook-store",
- "notebook-store-sqlite",
  "notebook-test-support",
  "notebook-toolbar",
  "notebook-view",

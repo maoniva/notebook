@@ -72,6 +72,18 @@ struct RecordedLink {
     recording: RecordedStorage,
 }
 
+/// Starts a storage thread for a test of the app outside a script.
+///
+/// Every reply is ready by the time the app next looks, as a script's storage is, so that what a frame shows does
+/// not depend on how fast the storage thread ran.
+///
+/// # Errors
+///
+/// The error of the system when the storage thread cannot be started.
+pub fn start_storage_that_answers_at_once() -> std::io::Result<Storage> {
+    Ok(RecordedStorage::default().link(notebook_store_sqlite::start_storage_thread()?))
+}
+
 impl RecordedStorage {
     /// The end the app talks to, passing every request on to `real`.
     pub fn link(&self, real: Storage) -> Storage {
