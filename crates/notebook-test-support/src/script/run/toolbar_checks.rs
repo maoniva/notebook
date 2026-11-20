@@ -26,6 +26,17 @@ impl ScriptRun {
             ToolbarStep::ExpectControls(ref expected) => {
                 return self.check_toolbar_controls(expected);
             }
+            ToolbarStep::PressPlatformPasteControl => self.host.press_platform_paste_control()?,
+            ToolbarStep::ExpectPasteControl(expected) => {
+                let named = self.host.last_paste_control()?;
+                return if named == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the paste control at {expected:?}, but the last frame named {named:?}"
+                    ))
+                };
+            }
             ToolbarStep::ExpectEditMenusShown(expected) => {
                 return match self.host.edit_menus_shown() {
                     Some(shown) if shown == expected => Ok(()),

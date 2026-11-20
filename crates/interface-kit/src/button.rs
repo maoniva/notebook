@@ -17,6 +17,7 @@ pub struct Button {
 pub enum Face {
     Text(ParagraphLayout),
     Picture(Picture),
+    Room(ParagraphLayout),
 }
 
 /// How wide a button is, and how it is drawn among its neighbours.
@@ -45,6 +46,22 @@ impl Button {
             lay_out_label(fonts, word, TextStyle::PLAIN, theme.sizes.words),
             ButtonShape::Worded,
         )
+    }
+
+    /// An enabled button, not on, as wide as [`Self::worded`] makes it for `word`, which draws its fill but no word:
+    /// room for a control the platform draws over it.
+    pub fn worded_room(fonts: &mut Fonts, word: &str, theme: &Theme) -> Self {
+        Self {
+            face: Face::Room(lay_out_label(
+                fonts,
+                word,
+                TextStyle::PLAIN,
+                theme.sizes.words,
+            )),
+            shape: ButtonShape::Worded,
+            on: false,
+            enabled: true,
+        }
     }
 
     /// An enabled segment of a segmented control, not on, whose label is `text` in the theme's type for segments.
@@ -86,7 +103,7 @@ impl Button {
         match (&self.shape, &self.face) {
             (ButtonShape::Square, _) => f32::from(sizes.control_size),
             (ButtonShape::Segment, _) => f32::from(sizes.segment_width),
-            (ButtonShape::Worded, Face::Text(label)) => {
+            (ButtonShape::Worded, Face::Text(label) | Face::Room(label)) => {
                 label.width().ceil() + f32::from(sizes.word_side_padding * 2)
             }
             (ButtonShape::Worded, Face::Picture(_)) => {

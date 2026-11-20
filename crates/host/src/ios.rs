@@ -40,6 +40,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::Played,
     edit_menu: EditMenu::None,
+    paste_control: host_contract::PasteControl::Platform,
 };
 
 /// How [`run`] starts the app.

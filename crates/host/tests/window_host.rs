@@ -53,6 +53,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 key_conventions: KeyConventions::ControlKey,
                 haptics: Haptics::NotPlayed,
                 edit_menu: host_contract::EditMenu::None,
+                paste_control: host_contract::PasteControl::Drawn,
             },
             preferences: Preferences {
                 appearance: Appearance::Light,

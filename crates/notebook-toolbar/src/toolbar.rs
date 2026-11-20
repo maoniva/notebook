@@ -1,6 +1,6 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{EditMenu, PointerEvent, PointerKind};
+use host_contract::{EditMenu, HostAbilities, PasteControl, PointerEvent, PointerKind};
 use interface_kit::{Button, ControlLook, Row, RowItem, Theme};
 use notebook_editor::{Action, action_named};
 use notebook_model::{Formats, Kind};
@@ -55,6 +55,7 @@ enum Press {
     Run(Action),
     List,
     More,
+    PlatformPaste,
 }
 
 /// The bar of controls that floats over a notebook view: one row, which scrolls sideways inside the bar when it is
@@ -88,15 +89,19 @@ pub struct ToolbarResponse {
 }
 
 impl Toolbar {
-    /// The toolbar for an interface sized for `pointer`, its labels laid out with `fonts`, at the app area's top
-    /// left corner until it is placed, scrolled to its leading end. It holds the controls of [`FINGER_CONTROLS`] or
-    /// [`MOUSE_CONTROLS`], leaving out the more control when `edit_menu` is `None`, since its menu would be empty.
+    /// The toolbar for a host with `abilities`, sized for its primary pointer, its labels laid out with `fonts`, at
+    /// the app area's top left corner until it is placed, scrolled to its leading end. It holds the controls of
+    /// [`FINGER_CONTROLS`] or [`MOUSE_CONTROLS`], leaving out the more control when the host has no edit menu, since
+    /// its menu would be empty, and leaving the Paste control's word to the platform when its paste control is the
+    /// platform's.
     ///
     /// # Panics
     ///
     /// Panics if a control names no action from the action table.
     #[must_use]
-    pub fn new(fonts: &mut Fonts, theme: Theme, pointer: PointerKind, edit_menu: EditMenu) -> Self {
+    pub fn new(fonts: &mut Fonts, theme: Theme, abilities: HostAbilities) -> Self {
+        let pointer = abilities.primary_pointer;
+        let edit_menu = abilities.edit_menu;
         let theme = theme.sized_for(pointer);
         let all = match pointer {
             PointerKind::Finger => FINGER_CONTROLS,
@@ -107,7 +112,10 @@ impl Toolbar {
             .filter(|control| control.group != ControlGroup::More || edit_menu != EditMenu::None)
             .copied()
             .collect();
-        let presses = controls.iter().map(press_of).collect();
+        let presses = controls
+            .iter()
+            .map(|control| press_of(control, abilities.paste_control))
+            .collect();
         let menu = match edit_menu {
             EditMenu::OnRequest(name) => {
                 Some(Row::new(vec![Button::worded(fonts, name, &theme)], theme))
@@ -220,11 +228,28 @@ impl Toolbar {
             .filter_map(|(index, &control)| {
                 let name = match self.presses[control] {
                     Press::List => NextList::after(self.state.kind).described(),
-                    Press::Run(_) | Press::More => self.controls[control].name,
+                    Press::Run(_) | Press::More | Press::PlatformPaste => {
+                        self.controls[control].name
+                    }
                 };
                 Some((name, self.row.control_look(index)?))
             })
             .collect()
+    }
+
+    /// Where the platform's paste control goes over the Paste control, when the platform draws it and the control
+    /// lies wholly inside the bar; `None` otherwise.
+    #[must_use]
+    pub fn platform_paste_rect(&self) -> Option<Rect> {
+        let index = self
+            .in_row
+            .iter()
+            .position(|&control| self.presses[control] == Press::PlatformPaste)?;
+        let rect = self.row.control_rect(index)?;
+        let bar = self.row.rect();
+        let inside = rect.origin.x >= bar.origin.x
+            && rect.origin.x + rect.size.width <= bar.origin.x + bar.size.width;
+        inside.then_some(rect)
     }
 
     /// Shows the state of the selection on the controls and in which of them the row holds, keeping how far the row
@@ -270,6 +295,10 @@ impl Toolbar {
         match pressed {
             Some(Press::Run(action)) => response.action = Some(action),
             Some(Press::List) => response.action = Some(NextList::after(self.state.kind).action()),
+            Some(Press::PlatformPaste) => {
+                self.row.scroll_to_leading_end();
+                response.redraw = true;
+            }
             Some(Press::More) => {
                 self.menu_open = !self.menu_open;
                 self.place_menu();
@@ -325,6 +354,9 @@ impl Toolbar {
         let theme = &self.theme;
         match (self.presses[index], self.controls[index].face) {
             (Press::List, _) => Button::pictured(NextList::after(self.state.kind).picture()),
+            (Press::PlatformPaste, ControlFace::Word(word)) => {
+                Button::worded_room(fonts, word, theme)
+            }
             (_, ControlFace::Letters(text, style)) => Button::labelled(fonts, text, style, theme),
             (_, ControlFace::Word(word)) => Button::worded(fonts, word, theme),
             (_, ControlFace::Picture(picture)) => Button::pictured(picture),
@@ -366,10 +398,11 @@ impl Toolbar {
     }
 }
 
-fn press_of(control: &ToolbarControl) -> Press {
+fn press_of(control: &ToolbarControl, paste_control: PasteControl) -> Press {
     match control.name {
         "list" => Press::List,
         "more" => Press::More,
+        "paste" if paste_control == PasteControl::Platform => Press::PlatformPaste,
         name => Press::Run(
             action_named(name)
                 .unwrap_or_else(|| {
@@ -402,7 +435,7 @@ fn look_for(press: Press, state: ToolbarState) -> (bool, bool) {
         }
         Press::Run(Action::Undo) => (false, state.can_undo),
         Press::Run(Action::Redo) => (false, state.can_redo),
-        Press::Run(_) | Press::List | Press::More => (false, true),
+        Press::Run(_) | Press::List | Press::More | Press::PlatformPaste => (false, true),
     }
 }
 

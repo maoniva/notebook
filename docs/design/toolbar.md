@@ -131,4 +131,15 @@ room the app keeps between the caret and the keyboard is the bar's reach below a
   `ServiceResult::ClipboardChecked(bool)`. The app asks it when a finger's toolbar is offered and when the app comes
   back to the foreground with the toolbar offered, and counts its own cut and copy as filling the clipboard. A host
   that cannot tell answers `Failed(Unavailable)`, and Paste then stays out of the row.
-- Paste from the toolbar is `ReadClipboard`, as from a key: on iOS the platform may ask the person to allow it.
+- **Paste must be the platform's own paste where the platform asks before an app reads the clipboard.** On iOS an
+  app that reads the pasteboard for a paste of its own makes iOS ask "Notebook Rust would like to paste from ...";
+  a paste the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a
+  `UIPasteControl`) asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and
+  `Drawn` elsewhere. With `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word,
+  and each frame names that place in `Frame::paste_control` while the control lies wholly inside the bar (`None`
+  otherwise). The host lays the platform's paste control over it, and a press on that control reaches the app as
+  `TextCommand::Paste`, as the edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own
+  paste. A press on the drawn Paste control, which only a control partly scrolled out of the bar takes, scrolls the
+  row back to its leading end, where the platform's control shows over it.
+- `CheckClipboard` must not read the clipboard either: on iOS the host answers it from the pasteboard's types
+  (`containsPasteboardTypes:` and `hasStrings`), which iOS answers without asking or showing a banner.

@@ -177,6 +177,25 @@ pub trait ScriptHost {
         Err("this host's platform moves no selection through the text input document".to_owned())
     }
 
+    /// Where the last frame named the platform's paste control, or an error for a host that cannot tell.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot tell.
+    fn last_paste_control(&self) -> Result<Option<Rect>, String> {
+        Err("this host cannot tell where the app lays the platform's paste control".to_owned())
+    }
+
+    /// Presses the platform's own paste control the last frame named, which comes to the app as the platform's paste
+    /// command.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a host whose platform has no such control.
+    fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
+        Err("this host lays no paste control of the platform's".to_owned())
+    }
+
     /// How many times the app asked to show the platform's edit menu, or `None` for a host that cannot tell.
     fn edit_menus_shown(&self) -> Option<usize> {
         None
@@ -344,6 +363,27 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn edit_menus_shown(&self) -> Option<usize> {
         Some(Self::edit_menus_shown(self))
+    }
+
+    fn last_paste_control(&self) -> Result<Option<Rect>, String> {
+        Ok(self.last_frame().and_then(|frame| frame.paste_control))
+    }
+
+    fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
+        if Self::state(self).abilities.paste_control != host_contract::PasteControl::Platform {
+            return Err("this host lays no paste control of the platform's".to_owned());
+        }
+        if self
+            .last_frame()
+            .and_then(|frame| frame.paste_control)
+            .is_none()
+        {
+            return Err(
+                "expected the last frame to name the platform's paste control, but it names none"
+                    .to_owned(),
+            );
+        }
+        Ok(self.send_text_command(host_contract::TextCommand::Paste))
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {

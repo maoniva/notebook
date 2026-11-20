@@ -1,6 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EditMenu, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    EditMenu, Haptics, HostAbilities, KeyConventions, Modifiers, PasteControl, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase, Scrolling,
 };
 use interface_kit::Theme;
 use notebook_editor::{Action, action_named};
@@ -15,7 +16,18 @@ const ROOM: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0));
 
 fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolbar, Fonts) {
     let mut fonts = Fonts::bundled();
-    let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, pointer, edit_menu);
+    let abilities = HostAbilities {
+        primary_pointer: pointer,
+        draws_caret: false,
+        draws_selection: false,
+        handles_selection_gestures: false,
+        scrolling: Scrolling::AppMomentum,
+        key_conventions: KeyConventions::ControlKey,
+        haptics: Haptics::NotPlayed,
+        edit_menu,
+        paste_control: PasteControl::Drawn,
+    };
+    let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);
     toolbar.arrange_within(width);
     toolbar.place_at(Point::new(10.0, 20.0), ROOM);
     (toolbar, fonts)

@@ -56,8 +56,7 @@ impl NotebookApp {
         self.toolbar.toolbar = Some(Toolbar::new(
             &mut self.fonts,
             theme_for(state),
-            state.abilities.primary_pointer,
-            state.abilities.edit_menu,
+            state.abilities,
         ));
     }
 
@@ -229,6 +228,11 @@ impl NotebookApp {
         };
         controls.extend(self.drawn_new_note_control());
         controls
+    }
+
+    pub(super) fn drawn_paste_control(&self) -> Option<Rect> {
+        let toolbar = self.toolbar.toolbar.as_ref()?;
+        toolbar.platform_paste_rect().filter(|_| self.toolbar.drawn)
     }
 
     pub(super) fn toolbar_reach_below_caret(&mut self, state: HostState) -> u32 {

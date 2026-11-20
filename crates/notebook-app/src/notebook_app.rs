@@ -444,6 +444,7 @@ impl App for NotebookApp {
             size: state.area.size,
             scale: state.area.scale,
             display_list,
+            paste_control: self.drawn_paste_control(),
         })
     }
 

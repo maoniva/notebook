@@ -30,6 +30,7 @@ pub const fn ios_state(size: Size) -> HostState {
             key_conventions: KeyConventions::CommandKey,
             haptics: Haptics::Played,
             edit_menu: EditMenu::OnRequest("Open iOS Menu"),
+            paste_control: host_contract::PasteControl::Platform,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

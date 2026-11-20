@@ -116,4 +116,8 @@ pub struct Frame {
     pub scale: Scale,
     /// What to draw, starting with the background over the whole app area.
     pub display_list: DisplayList,
+    /// Where a host whose [`HostAbilities::paste_control`](crate::HostAbilities) is
+    /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, in the app
+    /// area, or `None` when there is none to lay. Other hosts ignore it.
+    pub paste_control: Option<geometry::Rect>,
 }

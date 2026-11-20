@@ -151,6 +151,7 @@ fn draw_face(theme: &Theme, button: &Button, rect: Rect, display_list: &mut Disp
                 display_list,
             );
         }
+        Face::Room(_) => {}
         Face::Picture(picture) => {
             let size = f32::from(theme.sizes.picture_size);
             let picture_rect = Rect::new(

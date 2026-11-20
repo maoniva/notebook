@@ -26,6 +26,7 @@ pub const fn linux_desktop_state(size: Size) -> HostState {
             key_conventions: KeyConventions::ControlKey,
             haptics: Haptics::NotPlayed,
             edit_menu: EditMenu::None,
+            paste_control: host_contract::PasteControl::Drawn,
         },
         preferences: Preferences {
             appearance: Appearance::Light,
