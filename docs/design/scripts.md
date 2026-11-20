@@ -225,15 +225,17 @@ Every step means what it means on the test host, with these differences:
 - `app area` cannot be taller or wider than the display the driven window opens on: the agent display on the Mac is
   1440 × 900 points, and `AppKit` keeps a window inside it, so a script that asks for more fails there
   (`docs/not-yet.md`).
-- Which renderer drew a frame: on Linux, the processor (vello_cpu), the same renderer the stored images and the test
-  host draw with. On the Mac, the graphics card (vello_gpu): the driven window reads each frame back from the
-  graphics card after presenting it. **The rule for stored images:** a frame drawn on the graphics card may differ
-  from the stored image by at most 2 in any channel of any pixel, and one drawn on the processor not at all; the
-  driver takes the number from the host (`host::driven::FRAME_CHANNEL_TOLERANCE`). On 19 November 2026 every stored
-  image a script compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded
-  rectangle in `toolbar-shown-over-a-selection`, 8 pixels at 2. `crates/drawing-vello/tests/graphics_card_pixels.rs`
-  holds its own drawing, which has no rounded corners, to 1. A stored image is drawn on the processor and never
-  stored from the Mac.
+- Which renderer drew a frame: the graphics card target (vello_gpu) on both desktop hosts, on the Mac's graphics card
+  and, under Xvfb on Linux, on the software driver; the driven window reads each frame back after presenting it. The
+  stored images and the test host are drawn by the processor target (vello_cpu). **The rule for stored images:** a
+  frame drawn on the graphics card may differ from the stored image by at most 2 in any channel of any pixel, and one
+  drawn on the processor not at all; the driver takes the number from the host (`host::driven::FRAME_CHANNEL_TOLERANCE`,
+  which is `drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`). On 19 November 2026 every stored image a script
+  compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded rectangle in
+  `toolbar-shown-over-a-selection`, 8 pixels at 2. On Linux the same day, every script passed on the software driver
+  under it, and the end-to-end check's frames differed by 2 at about a dozen pixels on glyph edges, by 1 elsewhere.
+  `livetree task graphics-card-pixels` holds its own drawing, which has no toolbar, to 1, on the Intel card and on the
+  software driver. A stored image is drawn on the processor and never stored from the graphics card.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest.
 

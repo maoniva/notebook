@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use drawing::{FrameRenderer, FrameSize};
+use drawing_vello::{Image, ProcessorRenderer};
 use geometry::{Insets, Point, Scale, Size, Vector};
 use host::desktop::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use host_contract::{
@@ -62,7 +64,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
     );
 }
 
-fn pixel(image: &drawing_vello::Image, x: usize, y: usize) -> [u8; 4] {
+fn pixel(image: &Image, x: usize, y: usize) -> [u8; 4] {
     let start = (y * usize::from(image.width()) + x) * 4;
     image.premultiplied_rgba()[start..start + 4]
         .try_into()
@@ -81,9 +83,17 @@ fn a_frame_is_drawn_into_the_surface_s_device_pixels() {
         AT_START,
     );
 
-    let image = host.draw_frame(AT_START);
+    let frame = host.frame(AT_START);
+    let mut image = Image::blank(host.frame_size().into());
+    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, frame.scale, &mut image);
 
-    assert_eq!((image.width(), image.height()), (40, 30));
+    assert_eq!(
+        host.frame_size(),
+        FrameSize {
+            width: 40,
+            height: 30
+        }
+    );
     assert_eq!(pixel(&image, 19, 19), [200, 40, 40, 255]);
     assert_eq!(pixel(&image, 20, 19), [255, 255, 255, 255]);
     assert_eq!(pixel(&image, 19, 20), [255, 255, 255, 255]);
@@ -118,7 +128,7 @@ fn a_frame_is_wanted_only_after_the_app_asks_for_one() {
     );
     assert!(host.wants_frame());
 
-    host.draw_frame(AT_START);
+    host.frame(AT_START);
     assert!(!host.wants_frame());
 
     host.set_focus(true, HostTime(Duration::from_millis(5)));
@@ -198,7 +208,7 @@ fn a_new_surface_size_sends_the_new_state_and_the_same_size_sends_nothing() {
         panic!("the app was not told of the new size");
     };
     assert_eq!(state.area.size, Size::new(500.0, 300.0));
-    assert_eq!(host.draw_frame(AT_START).width(), 1000);
+    assert_eq!(host.frame_size().width, 1000);
 }
 
 #[test]

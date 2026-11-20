@@ -30,7 +30,6 @@ mod text_commands;
 mod text_input_client;
 mod window_placing;
 
-#[cfg(not(target_os = "macos"))]
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -81,6 +80,9 @@ pub struct WindowOptions {
     /// presented, with the time since the program started, the wall clock and how long each frame took, and for
     /// each move of the scroll view, for measuring.
     pub frame_log: Option<Instant>,
+    /// The app's own cache folder. The macOS host keeps nothing there: wgpu keeps no compiled pipelines on Metal,
+    /// and Metal keeps the shaders it compiled in a cache of its own for each app (`docs/not-yet.md`).
+    pub cache_folder: Option<PathBuf>,
 }
 
 /// Why [`run`] returned at once: the program does not run on macOS.
@@ -270,5 +272,23 @@ pub use crate::apple::data_folder;
 #[cfg(not(target_os = "macos"))]
 #[must_use]
 pub const fn data_folder(_identifier: &str) -> Option<PathBuf> {
+    None
+}
+
+/// The cache folder of the app named `identifier` on macOS, as [`crate::data_folder::apple_cache_folder`] finds it
+/// in this process's environment.
+#[cfg(target_os = "macos")]
+#[must_use]
+pub fn cache_folder(identifier: &str) -> Option<PathBuf> {
+    crate::data_folder::apple_cache_folder(
+        identifier,
+        &crate::data_folder::DataFolderEnvironment::of_process(),
+    )
+}
+
+/// The cache folder of an app on macOS, which is `None` on every other platform.
+#[cfg(not(target_os = "macos"))]
+#[must_use]
+pub const fn cache_folder(_identifier: &str) -> Option<PathBuf> {
     None
 }

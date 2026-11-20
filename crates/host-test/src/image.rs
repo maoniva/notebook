@@ -13,7 +13,7 @@ pub fn draw_image(frame: &Frame) -> Image {
         width: pixels_covering(frame.size.width),
         height: pixels_covering(frame.size.height),
     });
-    let Ok(()) = ProcessorRenderer::new(0).draw_frame(&frame.display_list, Scale(1.0), &mut image);
+    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, Scale(1.0), &mut image);
     image
 }
 

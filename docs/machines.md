@@ -29,6 +29,25 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
   worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
   run only your scripts with `livetree task drive -- <script-name> ...`.
+- The program draws on the graphics card through Vulkan. Under Xvfb the Intel card cannot present (no DRI3, Mesa says
+  "No DRI3 support detected"), so the program draws with the software driver, lavapipe, and its frame log says
+  `drawing with the software driver`. To use the card, run a headless GNOME Shell (`gnome-shell --wayland --headless
+  --virtual-monitor WxH --wayland-display <name>`) on a session bus of its own, as `input-method` and `speed` do.
+  Its traps:
+  - Start the session bus itself with the session's `XDG_*` folders in its environment (`dbus-run-session` under
+    `env`, or `dbus-daemon` given them): the services it starts, dconf among them, take their folders from the bus,
+    not from the caller, so a `gsettings set` otherwise writes the owner's own `~/.config/dconf`.
+  - A Wayland socket's path must fit in 108 bytes: keep `XDG_RUNTIME_DIR` short, not under a worktree.
+  - Leave out `--no-x11` for X11: Xwayland's display is in the shell's log (`Using public X11 display :N`) and its
+    `XAUTHORITY` is `$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*`.
+  - IBus names its address file after `WAYLAND_DISPLAY`, so run `ibus` with it set, also for an X11 client.
+  - `xdotool` reaches no window there, which has no keyboard focus from it. Send input through Mutter's
+    RemoteDesktop interface (`tools/remote-desktop-input.py`), from one process for the whole session: a new
+    session's keyboard loses an X11 client's composing, and a new pointer reaches a window only after it moved in it.
+  - The shell opens in its overview: press Escape first. The pointer starts in the top left corner, the hot corner,
+    so its first move opens the overview again: turn hot corners off with `gsettings set
+    org.gnome.desktop.interface enable-hot-corners false` on the session bus before starting the shell.
+  - A window too large for the virtual monitor is maximised: give the monitor room for the window and the top bar.
 - Generated libraries are kept in a folder per library file version,
   `/var/tmp/notebook-rust/generated-libraries/version-<n>/`, so a branch that raises the version makes its own.
 

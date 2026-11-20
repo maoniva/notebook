@@ -22,7 +22,7 @@ fn a_stroked_path_inks_along_its_line_with_round_ends_and_leaves_the_rest_clear(
         width: 4.0,
         colour: BLUE,
     });
-    let image = ProcessorRenderer::new(0).draw(&display_list, 60, 40);
+    let image = ProcessorRenderer::new().draw(&display_list, 60, 40);
     assert_eq!(pixel(&image, 25, 19), [0, 0, 200, 255]);
     assert_eq!(pixel(&image, 25, 20), [0, 0, 200, 255]);
     assert_eq!(pixel(&image, 9, 19), [0, 0, 200, 255]);
@@ -48,7 +48,7 @@ fn a_clip_draws_its_items_only_inside_its_rounded_rectangle() {
         rect: Rect::new(Point::new(0.0, 0.0), Size::new(4.0, 4.0)),
         colour: BLUE,
     });
-    let image = ProcessorRenderer::new(0).draw(&display_list, 60, 40);
+    let image = ProcessorRenderer::new().draw(&display_list, 60, 40);
     assert_eq!(pixel(&image, 30, 20), [0, 0, 200, 255]);
     assert_eq!(pixel(&image, 5, 20), [0, 0, 0, 0]);
     assert_eq!(pixel(&image, 10, 10), [0, 0, 0, 0]);

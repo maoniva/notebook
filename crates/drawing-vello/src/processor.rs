@@ -2,16 +2,17 @@ use drawing::{DisplayList, FrameRenderer, GlyphRun};
 use geometry::Scale;
 use vello_cpu::kurbo::{self, Affine};
 use vello_cpu::peniko;
-use vello_cpu::{RenderContext, RenderSettings, Resources};
+use vello_cpu::{RenderContext, Resources};
 
 use crate::display_list_drawing::{PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs};
 use crate::{Image, ImageSize};
 
-/// Draws display lists into images on the processor, keeping what it prepared for each font between drawings.
+/// Draws display lists into images on the processor, on the calling thread, keeping what it prepared for each font
+/// between drawings.
 ///
 /// Behind [`FrameRenderer`], it draws onto the image's own pixels, at the image's size.
+#[derive(Default)]
 pub struct ProcessorRenderer {
-    worker_threads: u16,
     resources: Resources,
     fonts: PreparedFonts,
 }
@@ -19,22 +20,16 @@ pub struct ProcessorRenderer {
 impl std::fmt::Debug for ProcessorRenderer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ProcessorRenderer")
-            .field("worker_threads", &self.worker_threads)
             .field("font_count", &self.fonts.len())
             .finish_non_exhaustive()
     }
 }
 
 impl ProcessorRenderer {
-    /// A renderer that draws on `worker_threads` threads besides the calling one, or on the calling thread alone
-    /// when it is 0.
+    /// A renderer that has prepared no font yet.
     #[must_use]
-    pub fn new(worker_threads: u16) -> Self {
-        Self {
-            worker_threads,
-            resources: Resources::new(),
-            fonts: PreparedFonts::default(),
-        }
+    pub fn new() -> Self {
+        Self::default()
     }
 
     /// Draws a display list into a new image `width` by `height` pixels, which starts clear, at one image pixel per
@@ -46,12 +41,8 @@ impl ProcessorRenderer {
     }
 
     fn draw_onto(&mut self, display_list: &DisplayList, scale: Scale, image: &mut Image) {
-        let settings = RenderSettings {
-            num_threads: self.worker_threads,
-            ..RenderSettings::default()
-        };
         let mut canvas = ProcessorCanvas {
-            context: RenderContext::new_with(image.width(), image.height(), settings),
+            context: RenderContext::new(image.width(), image.height()),
             resources: &mut self.resources,
         };
         let skipped_glyph_count =

@@ -1,5 +1,8 @@
-use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize};
-use drawing_vello::{Image, ImageSize, ProcessorRenderer, RendererPreparation};
+use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep};
+use drawing_vello::{
+    GRAPHICS_CARD_CHANNEL_DIFFERENCE, Image, ImageSize, PreparationSettings, ProcessorRenderer,
+    RendererPreparation,
+};
 use geometry::{Point, Rect, Scale, Size};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
@@ -9,7 +12,6 @@ const SIZE: FrameSize = FrameSize {
     width: 800,
     height: 256,
 };
-const SCALE: Scale = Scale(2.0);
 const NOTICEABLE_DIFFERENCE: u8 = 32;
 
 struct Difference {
@@ -49,7 +51,44 @@ fn page_with_a_paragraph() -> DisplayList {
         },
         &mut display_list,
     );
+    display_list.push(toolbar_picture_in_a_clip());
     display_list
+}
+
+fn toolbar_picture_in_a_clip() -> DisplayItem {
+    let ink = Colour::opaque(55, 52, 44);
+    let mut clipped = DisplayList::new();
+    clipped.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(150.0, 66.0), Size::new(120.0, 40.0)),
+        colour: Colour {
+            red: 55,
+            green: 52,
+            blue: 44,
+            alpha: 33,
+        },
+    });
+    clipped.push(DisplayItem::StrokePath {
+        path: Path::new(vec![
+            PathStep::MoveTo(Point::new(162.0, 80.5)),
+            PathStep::LineTo(Point::new(176.5, 80.5)),
+            PathStep::CubicTo(
+                Point::new(186.0, 80.5),
+                Point::new(186.0, 95.5),
+                Point::new(176.5, 95.5),
+            ),
+            PathStep::LineTo(Point::new(169.0, 95.5)),
+            PathStep::MoveTo(Point::new(168.0, 74.5)),
+            PathStep::LineTo(Point::new(162.0, 80.5)),
+            PathStep::LineTo(Point::new(168.0, 86.5)),
+        ]),
+        width: 1.1,
+        colour: ink,
+    });
+    DisplayItem::Clip {
+        rect: Rect::new(Point::new(155.0, 70.0), Size::new(100.0, 32.0)),
+        corner_radius: 16.0,
+        items: clipped,
+    }
 }
 
 fn difference(processor: &Image, graphics_card: &Image) -> Difference {
@@ -76,24 +115,47 @@ fn difference(processor: &Image, graphics_card: &Image) -> Difference {
     }
 }
 
+fn check_within_the_recorded_difference(settings: &PreparationSettings) {
+    let display_list = page_with_a_paragraph();
+    let mut graphics_card = RendererPreparation::start_with(settings.clone())
+        .finish()
+        .unwrap();
+    assert_eq!(
+        graphics_card.adapter().is_software_driver,
+        settings.software_driver
+    );
+    for scale in [Scale(1.0), Scale(2.0)] {
+        let mut processor_image = Image::blank(ImageSize::from(SIZE));
+        let Ok(()) =
+            ProcessorRenderer::new().draw_frame(&display_list, scale, &mut processor_image);
+        let mut surface = graphics_card.off_screen_surface(SIZE);
+        graphics_card
+            .draw_frame(&display_list, scale, &mut surface)
+            .unwrap();
+        let graphics_card_image = surface.read_last_frame().unwrap();
+
+        let difference = difference(&processor_image, &graphics_card_image);
+
+        assert!(
+            difference.largest <= GRAPHICS_CARD_CHANNEL_DIFFERENCE,
+            "at scale {}, a channel differs by {}",
+            scale.0,
+            difference.largest
+        );
+        assert_eq!(difference.noticeable_pixels, 0);
+    }
+}
+
 #[test]
 fn the_graphics_card_draws_what_the_processor_draws_within_the_recorded_difference() {
-    let display_list = page_with_a_paragraph();
-    let mut processor_image = Image::blank(ImageSize::from(SIZE));
-    let Ok(()) = ProcessorRenderer::new(0).draw_frame(&display_list, SCALE, &mut processor_image);
-    let mut graphics_card = RendererPreparation::start().finish().unwrap();
-    let mut surface = graphics_card.off_screen_surface(SIZE);
-    graphics_card
-        .draw_frame(&display_list, SCALE, &mut surface)
-        .unwrap();
-    let graphics_card_image = surface.read_last_frame().unwrap();
+    check_within_the_recorded_difference(&PreparationSettings::default());
+}
 
-    let difference = difference(&processor_image, &graphics_card_image);
-
-    assert!(
-        difference.largest <= 1,
-        "a channel differs by {}",
-        difference.largest
-    );
-    assert_eq!(difference.noticeable_pixels, 0);
+#[cfg(feature = "vulkan")]
+#[test]
+fn the_software_driver_draws_what_the_processor_draws_within_the_recorded_difference() {
+    check_within_the_recorded_difference(&PreparationSettings {
+        software_driver: true,
+        pipeline_cache_folder: None,
+    });
 }
