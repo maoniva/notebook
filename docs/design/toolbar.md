@@ -15,8 +15,9 @@ When the row is wider than the bar, the row **scrolls sideways inside the bar**,
 and it starts at its leading end each time the toolbar is placed afresh.
 
 The bar is see-through glass as near as our renderer draws it: the paper's colour at 92% over what is behind it, a
-hairline of the ink at 12% around it, and a soft shadow of three stacked rounded fills below it. A blur of what is
-behind it is not drawn (`docs/not-yet.md`, "A blur behind the toolbar").
+hairline of the ink at 12% drawn over its edge, and a shadow of one rounded fill behind it, a pixel wider on each
+side and a pixel lower. Few layers overlap at its curved ends, so the graphics card draws them within the stored
+images' tolerance. A blur of what is behind it is not drawn (`docs/not-yet.md`, "A blur behind the toolbar").
 
 ## What it holds
 

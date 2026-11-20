@@ -31,7 +31,7 @@ const SHADOW: Colour = Colour {
     red: 0,
     green: 0,
     blue: 0,
-    alpha: 8,
+    alpha: 20,
 };
 const ROW_FILL: Colour = Colour {
     red: 255,
@@ -105,38 +105,32 @@ fn placed_row() -> Row {
 }
 
 #[test]
-fn a_row_draws_its_shadow_edge_and_glass_then_its_controls_clipped_to_the_bar() {
+fn a_row_draws_its_shadow_glass_and_edge_then_its_controls_clipped_to_the_bar() {
     let mut row = placed_row();
     row.set_on(0, true);
     row.handle_pointer(&mouse(PointerPhase::Move, 140.0, 60.0));
     assert_eq!(
-        drawn(&row),
+        drawn(&row)[..2],
         [
             Drawn::Rounded(
-                Rect::new(Point::new(98.0, 53.0), Size::new(96.0, 40.0)),
-                20.0,
-                SHADOW
-            ),
-            Drawn::Rounded(
-                Rect::new(Point::new(99.0, 52.0), Size::new(94.0, 38.0)),
+                Rect::new(Point::new(99.0, 51.0), Size::new(94.0, 38.0)),
                 19.0,
-                SHADOW
-            ),
-            Drawn::Rounded(
-                Rect::new(Point::new(100.0, 51.0), Size::new(92.0, 36.0)),
-                18.0,
                 SHADOW
             ),
             Drawn::Rounded(
                 Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
                 18.0,
-                ROW_EDGE
-            ),
-            Drawn::Rounded(
-                Rect::new(Point::new(101.0, 51.0), Size::new(90.0, 34.0)),
-                17.0,
                 ROW_FILL
             ),
+        ]
+    );
+    let Drawn::Stroke(edge, 1.0, ROW_EDGE) = &drawn(&row)[2] else {
+        panic!("expected the hairline edge third");
+    };
+    assert_eq!(edge[0], PathStep::MoveTo(Point::new(118.0, 50.5)));
+    assert_eq!(
+        drawn(&row)[3..],
+        [
             Drawn::Clip(
                 Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
                 18.0,
@@ -296,10 +290,10 @@ fn a_faded_row_keeps_part_of_how_opaque_each_colour_is() {
     let mut display_list = DisplayList::new();
     row.draw_faded(128, &mut display_list);
     assert_eq!(
-        display_list.items()[4],
+        display_list.items()[1],
         DisplayItem::FillRoundedRect {
-            rect: Rect::new(Point::new(101.0, 51.0), Size::new(90.0, 34.0)),
-            corner_radius: 17.0,
+            rect: Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
+            corner_radius: 18.0,
             colour: Colour {
                 alpha: 118,
                 ..ROW_FILL

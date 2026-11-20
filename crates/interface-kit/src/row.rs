@@ -286,7 +286,7 @@ impl Row {
         response
     }
 
-    /// Adds the row to a display list: its shadow, edge and see-through fill, then, clipped to the bar, its
+    /// Adds the row to a display list: its shadow, see-through fill and hairline edge, then, clipped to the bar, its
     /// dividers, the tracks of its segments, and each control's fill for how it looks, a ring if it is focused, and
     /// its label or picture in the middle.
     pub fn draw(&self, display_list: &mut DisplayList) {

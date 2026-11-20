@@ -5,25 +5,23 @@ use super::{PointerLook, Row, RowItem};
 use crate::button::Face;
 use crate::{Button, ButtonShape, Theme};
 
-const SHADOW_LAYERS: u8 = 3;
+const HAIRLINE_WIDTH: f32 = 1.0;
 
 impl Row {
     pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
         let rect = self.rect();
         let radius = rect.size.height / 2.0;
-        for layer in (1..=SHADOW_LAYERS).rev() {
-            let layer = f32::from(layer);
-            let shadow = Rect::new(
-                Point::new(rect.origin.x - layer + 1.0, rect.origin.y + layer),
-                Size::new(
-                    2.0f32.mul_add(layer - 1.0, rect.size.width),
-                    2.0f32.mul_add(layer - 1.0, rect.size.height),
-                ),
-            );
-            rounded(display_list, shadow, radius + layer - 1.0, theme.row_shadow);
-        }
-        rounded(display_list, rect, radius, theme.row_edge);
-        rounded(display_list, inset(rect, 1.0), radius - 1.0, theme.row_fill);
+        let shadow = Rect::new(
+            Point::new(rect.origin.x - 1.0, rect.origin.y + 1.0),
+            Size::new(rect.size.width + 2.0, rect.size.height + 2.0),
+        );
+        rounded(display_list, shadow, radius + 1.0, theme.row_shadow);
+        rounded(display_list, rect, radius, theme.row_fill);
+        display_list.push(DisplayItem::StrokePath {
+            path: capsule_path(inset(rect, HAIRLINE_WIDTH / 2.0)),
+            width: HAIRLINE_WIDTH,
+            colour: theme.row_edge,
+        });
         let mut inside = DisplayList::new();
         self.draw_segment_tracks(theme, &mut inside);
         for (index, item) in self.items.iter().enumerate() {

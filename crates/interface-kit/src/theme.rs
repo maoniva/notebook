@@ -11,11 +11,11 @@ pub struct Theme {
     pub fade_in_millis: u16,
     /// How long a control takes to fade out, in milliseconds.
     pub fade_out_millis: u16,
-    /// A row's hairline edge.
+    /// A row's hairline edge, drawn over its fill.
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
     pub row_fill: Colour,
-    /// The shadow below a row, drawn three times, each a little wider and lower.
+    /// The shadow behind a row, a pixel wider on each side and a pixel lower.
     pub row_shadow: Colour,
     /// The fill of a control the mouse is over.
     pub hovered_fill: Colour,
@@ -181,7 +181,7 @@ impl Theme {
             red: 0,
             green: 0,
             blue: 0,
-            alpha: 8,
+            alpha: 20,
         },
         hovered_fill: with_alpha(LIGHT_INK, 18),
         on_fill: with_alpha(LIGHT_INK, 33),
@@ -208,7 +208,7 @@ impl Theme {
             red: 0,
             green: 0,
             blue: 0,
-            alpha: 20,
+            alpha: 48,
         },
         hovered_fill: with_alpha(DARK_INK, 18),
         on_fill: with_alpha(DARK_INK, 33),
