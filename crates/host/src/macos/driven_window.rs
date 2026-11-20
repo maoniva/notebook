@@ -205,8 +205,8 @@ impl<A: App> DrivenWindow<A> {
 
     /// The screen refreshes: runs the host's layout pass, which tells the app where the scroll view is, presents a
     /// frame if the app asked for one and hands over the move of the scroll view the app asked for. Gives the image
-    /// presented, or `None` when the app asked for no frame or for one equal to the frame on screen, which the host
-    /// does not draw again.
+    /// presented, or `None` when the app asked for no frame. A frame equal to the one on screen is not drawn again,
+    /// and gives the image on screen.
     ///
     /// # Errors
     ///
@@ -215,7 +215,6 @@ impl<A: App> DrivenWindow<A> {
         self.note_view_size()?;
         self.follow_app();
         let wanted = self.host.wants_frame();
-        let drawn_before = self.views.frames_drawn();
         let mut presented = self.lay_out();
         let deadline = Instant::now() + SEEN_WAIT_LIMIT;
         while wanted && !presented && Instant::now() < deadline {
@@ -223,7 +222,7 @@ impl<A: App> DrivenWindow<A> {
             presented = self.lay_out();
         }
         self.follow_app();
-        if !presented || self.views.frames_drawn() == drawn_before {
+        if !presented {
             return Ok(None);
         }
         let image = self
@@ -284,6 +283,12 @@ impl<A: App> DrivenWindow<A> {
                 return Err(failure("the window server never showed the window"));
             }
         }
+    }
+
+    /// How many frames were drawn and presented since the window opened, leaving out those equal to the frame
+    /// already on screen, which the host does not draw again.
+    pub const fn frames_drawn(&self) -> u64 {
+        self.views.frames_drawn()
     }
 
     /// The image of the last frame presented, if any.

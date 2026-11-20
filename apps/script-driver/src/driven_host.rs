@@ -409,11 +409,12 @@ impl ScriptHost for DrivenHost {
         self.window.write_to_frame_log(&rest);
         self.write_report(&rest);
         let until = Instant::now() + REST_AFTER_THE_LAST_STEP;
+        let drawn_before = self.window.frames_drawn();
         while Instant::now() < until {
             self.window
                 .turn_event_loop(SCREEN_REFRESH)
                 .map_err(|error| error.to_string())?;
-            if self.refresh()? {
+            if self.refresh()? && self.window.frames_drawn() > drawn_before {
                 return Err(format!(
                     "the host presented frame {} while nothing happened",
                     self.frames.presented()

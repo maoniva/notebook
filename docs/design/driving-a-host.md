@@ -100,7 +100,8 @@ windowing libraries and `notebook-desktop` never reaches the runner.
   another (`docs/not-yet.md`). On the Mac the image comes from the graphics card, not from the processor target the
   stored images were drawn with; `docs/design/scripts.md` says how far the two may differ.
 - **Frames only when something changed.** After the last step, the driver turns the event loop for half a second
-  with nothing happening, refreshing as the screen would, and fails if a frame is presented then. A script ends with
+  with nothing happening, refreshing as the screen would, and fails if a frame is presented then; a frame equal to
+  the one on screen, which the macOS host does not draw again, is not presented. A script ends with
   the app at rest.
 - **The report.** The driver writes where its frames and input came from: each frame with the step that presented
   it, and each input with the host entry point it was given to.

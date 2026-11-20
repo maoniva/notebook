@@ -76,6 +76,7 @@ struct DrivenParts<A: App> {
     time: HostTime,
     frame_log: FrameLog,
     last_image: Option<Image>,
+    frames_drawn: u64,
     window_place_at_open: Option<WindowPlace>,
     appearance: Appearance,
 }
@@ -136,6 +137,7 @@ impl<A: App> DrivenWindow<A> {
                 time,
                 frame_log,
                 last_image: None,
+                frames_drawn: 0,
                 window_place_at_open,
                 appearance: options.appearance,
             },
@@ -189,6 +191,11 @@ impl<A: App> DrivenWindow<A> {
     /// The image of the last frame presented, if any.
     pub const fn last_image(&self) -> Option<&Image> {
         self.parts.last_image.as_ref()
+    }
+
+    /// How many frames were drawn and presented since the window opened.
+    pub const fn frames_drawn(&self) -> u64 {
+        self.parts.frames_drawn
     }
 
     /// Turns the event loop for about `duration`, dropping what the platform delivers.
@@ -370,6 +377,7 @@ impl<A: App> DrivenParts<A> {
             .frame_presented(frame_started, frame_drawn, image_drawn);
         log_frame_sizes(&self.frame_log, &frame, &image, &*self.window);
         self.last_image = Some(image);
+        self.frames_drawn += 1;
         Ok(())
     }
 }
