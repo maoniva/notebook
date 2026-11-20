@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use geometry::{Point, Vector, pixels_from_whole, whole_pixels_toward_zero};
+use geometry::{Point, Vector, pixels_from_whole, pixels_from_whole_i64, whole_pixels_toward_zero};
 use host_contract::HostTime;
 use notebook_editing::{Edit, LiftedListItem, LoadedRun, lift_list_item};
 use notebook_model::BlockId;
@@ -10,7 +10,7 @@ use crate::drag_scrolling::DragScrolling;
 use crate::list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
 use crate::list_drag_place::{DragPointer, ListDragPlace, list_drag_place};
 use crate::list_drag_slides::{
-    Slide, block_tops, distance_into_edge, extents, notebook_y, remaining, whole,
+    Slide, block_tops, distance_into_edge, extents, notebook_y, remaining,
 };
 
 /// How far outside a list item's list marker a press still takes the marker, in pixels, on every side.
@@ -434,9 +434,12 @@ fn all_offsets(lifted: &Lifted, time: HostTime) -> impl Iterator<Item = MovedBlo
         .zip(&lifted.slides)
         .map(move |(block, slide)| MovedBlock {
             block,
-            offset: Vector::new(0.0, whole(slide.at(time))),
+            offset: Vector::new(0.0, pixels_from_whole_i64(slide.at(time))),
         });
-    let lifted_offset = Vector::new(sideways_offset(lifted), whole(lifted.place.lift));
+    let lifted_offset = Vector::new(
+        sideways_offset(lifted),
+        pixels_from_whole_i64(lifted.place.lift),
+    );
     others.chain(lifted.item.lifted().iter().map(move |block| MovedBlock {
         block: *block,
         offset: lifted_offset,
@@ -482,7 +485,7 @@ fn settling_starts(settling: &Settling, view: &NotebookView) -> Vec<MovedBlock> 
                 } else {
                     0.0
                 },
-                whole(drawn_top - tops.get(block)?),
+                pixels_from_whole_i64(drawn_top - tops.get(block)?),
             );
             (offset != Vector::new(0.0, 0.0)).then_some(MovedBlock {
                 block: *block,

@@ -1,5 +1,5 @@
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size, pixels_from_whole, whole_pixels_covering};
+use geometry::{Point, Rect, Size, pixels_from_whole_i64, whole_pixels_covering};
 use host_contract::{
     Appearance, EventOutcome, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT, PointerEvent,
     PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
@@ -361,10 +361,9 @@ impl NotebookApp {
         let bounce = self
             .host_state
             .map_or(0, |state| self.bounced_picture(state).bounce);
-        let below_top = i64::try_from(placed.block_top).ok()?
-            - i64::try_from(view.viewport_offset()).ok()?
-            - i64::from(bounce);
-        Some(pixels_from_whole(i32::try_from(below_top).ok()?))
+        Some(pixels_from_whole_i64(
+            view.distance_below_viewport_top(placed.block_top) - i64::from(bounce),
+        ))
     }
 
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {

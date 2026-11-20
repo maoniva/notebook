@@ -3,8 +3,9 @@ use std::collections::HashSet;
 use geometry::whole_pixels_difference;
 use notebook_model::{BlockId, NoteId};
 
-use crate::notebook_view::{Anchoring, LaidOutBlock, LaidOutRun, NotebookView};
+use crate::notebook_view::{LaidOutBlock, LaidOutRun, NotebookView};
 use crate::placing::RunPlace;
+use crate::view_places::Anchoring;
 
 /// A place in the notebook view as the note heights estimate it: the block that the estimate puts there, named by its
 /// order in its note, and where the estimate puts that block's top.

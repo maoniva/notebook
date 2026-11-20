@@ -33,3 +33,10 @@ pub struct ViewportAnchor {
     /// How far the block's top sits below the top of the viewport, in whole pixels.
     pub distance_below_viewport_top: i64,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Anchoring {
+    KeepWhatIsOnScreen,
+    KeepViewportOffset,
+    Explicit,
+}

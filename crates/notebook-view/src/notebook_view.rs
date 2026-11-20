@@ -5,6 +5,7 @@ use notebook_model::{BlockId, NoteId};
 
 use crate::far_places::PlaceLeftBehind;
 use crate::placing::{HeldMargins, Placed, Placing, RunPlace};
+use crate::view_places::Anchoring;
 pub use crate::view_places::{PlacedBlock, ViewportAnchor};
 
 /// The margins of a note view and the note separator between two note views, in whole pixels.
@@ -406,7 +407,8 @@ impl NotebookView {
         let blocks_still = |shown: &Self, compared: &Self| {
             shown.blocks_in_viewport().iter().all(|placed| {
                 compared.placed.block(placed.block).is_some_and(|there| {
-                    shown.screen_y(placed.block_top) == compared.screen_y(there.block_top)
+                    shown.distance_below_viewport_top(placed.block_top)
+                        == compared.distance_below_viewport_top(there.block_top)
                 })
             })
         };
@@ -421,12 +423,15 @@ impl NotebookView {
                     top + separator_height > view.viewport_offset && top < view.viewport_bottom()
                 };
                 !(shown(self, *here) || shown(other, *there))
-                    || self.screen_y(*here) == other.screen_y(*there)
+                    || self.distance_below_viewport_top(*here)
+                        == other.distance_below_viewport_top(*there)
             });
         blocks_still(self, other) && blocks_still(other, self) && separators_still
     }
 
-    fn screen_y(&self, notebook_y: u64) -> i64 {
+    /// How far the notebook y `notebook_y` is below the viewport top, in whole pixels: negative above it.
+    #[must_use]
+    pub fn distance_below_viewport_top(&self, notebook_y: u64) -> i64 {
         whole_pixels_difference(notebook_y, self.viewport_offset)
     }
 
@@ -489,11 +494,4 @@ impl NotebookView {
             ),
         })
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Anchoring {
-    KeepWhatIsOnScreen,
-    KeepViewportOffset,
-    Explicit,
 }

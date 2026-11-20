@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use geometry::{Point, pixels_from_whole, whole_pixels_at_most, whole_pixels_toward_zero};
+use geometry::{
+    Point, pixels_from_whole, pixels_from_whole_u32, whole_pixels_at_most, whole_pixels_toward_zero,
+};
 use host_contract::HostTime;
 use notebook_editing::LiftedListItem;
 use notebook_model::BlockId;
@@ -43,12 +45,8 @@ pub fn remaining(start: f32, progress: Duration, taking: Duration) -> f32 {
     pixels_from_whole(i32::try_from(now).unwrap_or(0))
 }
 
-pub fn whole(pixels: i64) -> f32 {
-    pixels_from_whole(i32::try_from(pixels).unwrap_or(0))
-}
-
 pub fn distance_into_edge(y: f32, viewport_height: u32) -> f32 {
-    let height = pixels_from_whole(i32::try_from(viewport_height).unwrap_or(i32::MAX));
+    let height = pixels_from_whole_u32(viewport_height);
     let edge = LIST_DRAG_SCROLL_EDGE.min(height / 4.0);
     if y < edge {
         y - edge

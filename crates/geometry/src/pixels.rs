@@ -19,6 +19,16 @@ pub fn pixels_from_whole_u32(whole: u32) -> f32 {
     pixels_from_whole(i32::try_from(whole).unwrap_or(i32::MAX))
 }
 
+/// The length of `whole` pixels, which may lie far either side of zero.
+///
+/// It suits a distance on screen worked out from distances in a notebook view. It is exact within
+/// [`LARGEST_EXACT_WHOLE_PIXELS`] either side of zero, and kept within `i32` beyond.
+#[must_use]
+pub fn pixels_from_whole_i64(whole: i64) -> f32 {
+    let kept = whole.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+    pixels_from_whole(i32::try_from(kept).unwrap_or_default())
+}
+
 /// The largest whole number of pixels no longer than `length`, kept within [`LARGEST_EXACT_WHOLE_PIXELS`] either
 /// side of zero. A length that is not a number gives 0.
 #[must_use]

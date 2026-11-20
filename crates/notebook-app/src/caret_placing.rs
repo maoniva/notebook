@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use geometry::{Point, pixels_from_whole, whole_pixels_at_most};
+use geometry::{Point, pixels_from_whole_i64, whole_pixels_at_most};
 use notebook_drawing::BlockLayout;
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
@@ -56,9 +56,9 @@ impl PlacingCaret<'_> {
     }
 
     pub fn point_in_block(&self, placed: &PlacedBlock, point: Point) -> Point {
-        let block_top = i64::try_from(placed.block_top).unwrap_or(i64::MAX);
-        let block_top_in_viewport = block_top - self.viewport_top() - i64::from(self.bounce);
-        let block_top_y = pixels_from_whole(i32::try_from(block_top_in_viewport).unwrap_or(0));
+        let block_top_y = pixels_from_whole_i64(
+            self.view.distance_below_viewport_top(placed.block_top) - i64::from(self.bounce),
+        );
         Point::new(point.x - f32::from(self.text_left), point.y - block_top_y)
     }
 

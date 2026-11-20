@@ -1,5 +1,5 @@
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size, pixels_from_whole};
+use geometry::{Point, Rect, Size, pixels_from_whole, pixels_from_whole_i64};
 use host_contract::{
     EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
 };
@@ -163,16 +163,14 @@ impl NotebookApp {
         let state = self.host_state?;
         let room = view.room_below_last_note();
         let room_top = view.notebook_height().checked_sub(u64::from(room))?;
-        let screen_top = i64::try_from(room_top).ok()?
-            - i64::try_from(view.viewport_offset()).ok()?
-            - i64::from(self.drawn_bounce);
+        let screen_top = view.distance_below_viewport_top(room_top) - i64::from(self.drawn_bounce);
         let height = i32::try_from(room).ok()?;
         let viewport_height = i64::from(view.viewport_height());
         if room == 0 || screen_top >= viewport_height || screen_top + i64::from(height) <= 0 {
             return None;
         }
         Some(Rect::new(
-            Point::new(0.0, pixels_from_whole(i32::try_from(screen_top).ok()?)),
+            Point::new(0.0, pixels_from_whole_i64(screen_top)),
             Size::new(state.area.size.width, pixels_from_whole(height)),
         ))
     }

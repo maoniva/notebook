@@ -3,9 +3,9 @@
 mod pixels;
 
 pub use pixels::{
-    LARGEST_EXACT_WHOLE_PIXELS, pixels_from_f64, pixels_from_whole, pixels_from_whole_u32,
-    whole_pixels_at_most, whole_pixels_covering, whole_pixels_difference, whole_pixels_nearest,
-    whole_pixels_toward_zero, whole_pixels_u16,
+    LARGEST_EXACT_WHOLE_PIXELS, pixels_from_f64, pixels_from_whole, pixels_from_whole_i64,
+    pixels_from_whole_u32, whole_pixels_at_most, whole_pixels_covering, whole_pixels_difference,
+    whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
 };
 
 /// A place, measured right and down from an origin.
