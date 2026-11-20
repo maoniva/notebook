@@ -267,11 +267,7 @@ impl ListDragging {
             .checked_sub(1)
             .and_then(|before| placed.get(before))
             .or_else(|| placed.get(last + 1))?;
-        Some(ViewportAnchor {
-            block: steady.block,
-            distance_below_viewport_top: i64::try_from(steady.block_top).ok()?
-                - i64::try_from(view.viewport_offset()).ok()?,
-        })
+        view.viewport_anchor_on(steady.block)
     }
 
     /// Ends the press at `time`, with the blocks where `view` places them: a press that never lifted is a click on its list marker, and a lifted item drops

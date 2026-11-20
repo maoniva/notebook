@@ -87,18 +87,7 @@ impl NotebookApp {
             )?;
             Some(selection.head.block)
         });
-        let caret_block_place = caret_block.and_then(|block| {
-            let placed = view
-                .laid_out_blocks()
-                .iter()
-                .find(|placed| placed.block == block)?;
-            let block_top = i64::try_from(placed.block_top).ok()?;
-            let viewport_offset = i64::try_from(view.viewport_offset()).ok()?;
-            Some(ViewportAnchor {
-                block,
-                distance_below_viewport_top: block_top - viewport_offset,
-            })
-        });
+        let caret_block_place = caret_block.and_then(|block| view.viewport_anchor_on(block));
         caret_block_place.or_else(|| view.viewport_anchor())
     }
 }

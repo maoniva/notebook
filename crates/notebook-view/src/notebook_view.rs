@@ -355,6 +355,26 @@ impl NotebookView {
         &self.placed.blocks
     }
 
+    /// The laid out block `block`, with its block top, or `None` when it is not laid out.
+    #[must_use]
+    pub fn placed(&self, block: BlockId) -> Option<&PlacedBlock> {
+        self.placed
+            .blocks
+            .iter()
+            .find(|placed| placed.block == block)
+    }
+
+    /// The viewport anchor on the laid out block `block`, as far below the viewport top as the block is now, or
+    /// `None` when it is not laid out.
+    #[must_use]
+    pub fn viewport_anchor_on(&self, block: BlockId) -> Option<ViewportAnchor> {
+        let placed = self.placed(block)?;
+        Some(ViewportAnchor {
+            block,
+            distance_below_viewport_top: signed_difference(placed.block_top, self.viewport_offset),
+        })
+    }
+
     /// The laid out blocks that the viewport shows some of, in notebook order.
     #[must_use]
     pub fn blocks_in_viewport(&self) -> Vec<PlacedBlock> {
