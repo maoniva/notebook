@@ -125,7 +125,7 @@ impl HostContentView {
                 if let Some(context) = self.inputContext() {
                     context.discardMarkedText();
                 }
-                let _ = self.with_host(|host, _| host.with_text_input(unmark));
+                let _ = self.with_host(|host, now| host.with_text_input_at(now, unmark));
             }
         }
     }

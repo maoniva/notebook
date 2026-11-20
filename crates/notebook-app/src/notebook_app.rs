@@ -469,6 +469,11 @@ impl App for NotebookApp {
             .then_some(self as &mut dyn TextInputDocument)
     }
 
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        self.last_event_time = self.last_event_time.max(now);
+        self.text_input()
+    }
+
     fn hit_kind(&self, point: Point) -> HitKind {
         self.kind_of_hit(point)
     }

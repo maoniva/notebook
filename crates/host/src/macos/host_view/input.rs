@@ -79,8 +79,8 @@ impl HostContentView {
     pub(super) fn insert_text(&self, string: &AnyObject, replacement_range: NSRange) {
         let text = text_of(string);
         let replacement = utf16_range(replacement_range);
-        let _ = self.with_host(|host, _| {
-            host.with_text_input(|document| document.insert_text(&text, replacement))
+        let _ = self.with_host(|host, now| {
+            host.with_text_input_at(now, |document| document.insert_text(&text, replacement))
         });
     }
 
@@ -99,8 +99,8 @@ impl HostContentView {
         let clauses = clauses_of(string);
         let selected = utf16_range(selected_range).unwrap_or_default();
         let replacement = utf16_range(replacement_range);
-        let _ = self.with_host(|host, _| {
-            host.with_text_input(|document| {
+        let _ = self.with_host(|host, now| {
+            host.with_text_input_at(now, |document| {
                 document.set_marked_text_in_clauses(
                     MarkedText {
                         text: &text,
@@ -114,7 +114,7 @@ impl HostContentView {
     }
 
     pub(super) fn unmark_text(&self) {
-        let _ = self.with_host(|host, _| host.with_text_input(unmark));
+        let _ = self.with_host(|host, now| host.with_text_input_at(now, unmark));
     }
 
     pub(super) fn selected_range(&self) -> NSRange {
@@ -167,7 +167,7 @@ impl HostContentView {
     }
 
     fn read_document<R>(&self, read: impl FnOnce(&Utf16Document<'_>) -> R) -> Option<R> {
-        self.with_host(|host, _| host.with_text_input(|document| read(document)))
+        self.with_host(|host, now| host.with_text_input_at(now, |document| read(document)))
             .flatten()
     }
 }

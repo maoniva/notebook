@@ -34,7 +34,7 @@ pub fn press_key<A: App>(
     typing: Typing,
 ) -> KeyRoute {
     let composing = host
-        .with_text_input(|document| document.marked_range().is_some())
+        .with_text_input_at(typing.now, |document| document.marked_range().is_some())
         .unwrap_or(false);
     let (event, taker) = key_event(key, KeyState::Pressed, typing.repeat, composing);
     match taker {

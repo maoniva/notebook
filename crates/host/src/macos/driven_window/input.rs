@@ -98,7 +98,7 @@ impl<A: App> DrivenWindow<A> {
     pub fn commit_text(&mut self, text: &str) {
         let _ = self
             .host
-            .with_text_input(|document| document.insert_text(text, None));
+            .with_text_input_at(self.time, |document| document.insert_text(text, None));
         self.follow_app();
     }
 
@@ -133,10 +133,10 @@ impl<A: App> DrivenWindow<A> {
             }
             InputMethodEvent::Commit(text) => self.commit_text(&text),
             InputMethodEvent::CompositionKept => {
-                let _ = self.host.with_text_input(unmark);
+                let _ = self.host.with_text_input_at(self.time, unmark);
             }
             InputMethodEvent::TextReplacing { range, text } => {
-                let _ = self.host.with_text_input(|document| {
+                let _ = self.host.with_text_input_at(self.time, |document| {
                     let replacement = units_in(&whole_text(document), range);
                     document.insert_text(&text, Some(replacement));
                 });
@@ -159,7 +159,7 @@ impl<A: App> DrivenWindow<A> {
                 TextInputRequest::Start(_) => self.taking.text_input_started = true,
                 TextInputRequest::Stop => self.taking.text_input_started = false,
                 TextInputRequest::EndComposing => {
-                    let _ = self.host.with_text_input(unmark);
+                    let _ = self.host.with_text_input_at(self.time, unmark);
                 }
                 TextInputRequest::Changed(_) => {}
             }
@@ -194,7 +194,8 @@ impl<A: App> DrivenWindow<A> {
 
     fn mark_text(&mut self, text: &str, selection: (usize, usize), clauses: &[Utf16Clause]) {
         let selected_in_text = units_in(text, selection);
-        let _ = self.host.with_text_input(|document| {
+        let time = self.time;
+        let _ = self.host.with_text_input_at(time, |document| {
             document.set_marked_text_in_clauses(
                 MarkedText {
                     text,

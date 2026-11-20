@@ -3,8 +3,8 @@ use std::io::Write;
 
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, TextInputDocument,
-    ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
+    TextInputDocument, ThreadWaker, WindowPlace,
 };
 
 use crate::{DrawnPlaces, Drift, NotebookApp};
@@ -74,6 +74,10 @@ impl App for DriftLog {
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
         self.app.text_input()
+    }
+
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        self.app.text_input_at(now)
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
