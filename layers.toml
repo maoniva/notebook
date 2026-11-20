@@ -43,7 +43,7 @@ kit = [
 
 [[heavy]]
 kind = "graphics and windowing"
-libraries = ["wgpu", "wgpu-*", "naga", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
+libraries = ["wgpu", "wgpu-*", "naga", "winit", "tiny-skia", "ash", "metal"]
 crates = ["host", "drawing-vello"]
 
 [[heavy]]

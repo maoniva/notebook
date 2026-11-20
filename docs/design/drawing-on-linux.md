@@ -22,9 +22,9 @@ display list into pixels", holds the seam.
   it once the window is open, and asks the adapter whether it can present to the window.
 - **Colours and presenting.** The surface draws `Bgra8Unorm`, which the Vulkan drivers of this machine offer on X11
   and Wayland; the host checks the surface's formats and refuses a surface without it. It asks for an opaque surface
-  where the surface offers one. Frames are presented with `Mailbox` where the surface offers it, which never tears and never waits
-  for the screen's refresh, and with `Fifo` otherwise, which every Vulkan surface offers. There is no transaction to
-  present inside on Linux: a frame is presented as soon as it is drawn, in the redraw winit delivers, after
+  where the surface offers one. Frames are presented with `Mailbox` where the surface offers it, which never tears
+  and never waits for the screen's refresh, and with `Fifo` otherwise, which every Vulkan surface offers. There is
+  no transaction to present inside on Linux: a frame is presented as soon as it is drawn, in the redraw winit delivers, after
   `pre_present_notify`, so that on Wayland the compositor's frame callbacks pace the redraws. With `Fifo` the first
   speed run measured every frame waiting up to a refresh inside the drawing on Wayland, about 17 ms, for pacing that
   winit already does; so `Mailbox` is preferred.
@@ -80,7 +80,9 @@ on the software driver, and none names a renderer of its own.
 - **Input under GNOME Shell.** A headless GNOME Shell gives no keyboard focus to a window that `xdotool` presses keys
   at, and Wayland has no `xdotool`. The tasks under it press keys and turn the wheel through Mutter's RemoteDesktop
   D-Bus interface, which takes the compositor's own input path to the focused window, X11 or Wayland
-  (`tools/remote-desktop-input.py`). The shell is told to turn its hot corners off first: the pointer starts in the top left corner, and its first move would open the overview.
+  (`tools/remote-desktop-input.py`), from one RemoteDesktop session started once the window is open. The shell's
+  hot corners are turned off first, in the session's own settings: the pointer starts in the top left corner, and
+  its first move would open the overview.
 - **Speed under GNOME Shell.** The virtual monitor is larger than the 1200 × 900 window, so the window is never
   maximised; each measurement runs one GNOME Shell of its own, on a session bus of its own, and waits for it to
   settle before the first launch. The window system differs from the Xvfb the budgets were set on, so every budget is
