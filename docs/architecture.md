@@ -332,8 +332,26 @@ other than the scroll.
   while scrolling, takes 0.02 ms a frame on average and 0.1 ms at most, so it costs nothing worth cutting. The cold
   open on a first launch: three runs measured 57.2 to 57.6 ms, so the one run at 74.5 ms carried a few slow launches
   and the budget holds.
-- What the measurements leave out is in `docs/not-yet.md`: Wayland, the Mac, a real reboot and screens beyond
-  1200 × 900.
+- What the measurements leave out is in `docs/not-yet.md`: Wayland, the Mac's scrolling and reading, a real reboot
+  and screens beyond 1200 × 900.
+
+### On the Mac
+
+Measured on 19 November 2026 by `tools/speed-mac.sh` (ticket #53) on the owner's M1 Mac, in a 1200 × 900 window on
+the built-in Retina display marked for agents (60 Hz, a scale of 2, leased alone), with the same large generated
+library, the program built in release and drawing on the graphics card. No key can be posted to the program from an
+agent's session, so typing goes through the host's driven window: each key enters where `keyDown:` hands it on and
+is followed at once by a layout pass that draws and presents its frame, and the time to the frame is to the end of
+presenting into the `CAMetalLayer`, not to the glass. The same budgets apply; the cold open has none on the Mac.
+
+| What | Budget | On the Mac |
+|---|---|---|
+| The work for one keystroke | 95 in 100 within 3 ms | 95 in 100 within 0.45 ms; the slowest 2.48 ms |
+| A key press to its frame | 99 in 100 within 16.7 ms, each in one frame | 99 in 100 within 5.99 ms, every key in one frame; the slowest 27.06 ms, of which drawing on the graphics card 24.4 ms |
+| Saving 3 unsaved blocks | 95 in 100 within 3 ms | 95 in 100 within 1.09 ms; the slowest 2.62 ms, the first save |
+| Cold open, a later launch: from spawning the process to its first frame presented, the median of 10 | none | 170.2 ms, from 149.9 to 176.8; about 85 ms of it is `AppKit` launching before the window exists. A first launch, which compiles the graphics card's shaders, took 1.27 s (ADR 0010) |
+| Select All in the 8,200-block note | none | 569.5 ms from the key to its frame, 559.2 ms of it handling the key |
+
 
 ## Build speed
 
