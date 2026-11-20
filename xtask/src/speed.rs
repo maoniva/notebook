@@ -7,6 +7,7 @@ mod saving;
 mod scrolling;
 mod statistics;
 mod typing;
+mod virtual_screen;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
