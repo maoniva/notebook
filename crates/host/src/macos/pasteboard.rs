@@ -1,6 +1,4 @@
-use host_contract::{
-    ClipboardContent, ClipboardRepresentation, PLAIN_TEXT_FORMAT, ServiceFailure,
-};
+use host_contract::{ClipboardContent, ClipboardRepresentation, PLAIN_TEXT_FORMAT, ServiceFailure};
 use objc2::rc::Retained;
 use objc2_app_kit::NSPasteboard;
 use objc2_foundation::{NSData, NSString};
@@ -43,7 +41,10 @@ impl PlatformClipboard for Pasteboard {
         for representation in &content.representations {
             let data = NSData::with_bytes(&representation.bytes);
             let pasteboard_type = pasteboard_type(&representation.format);
-            if !self.pasteboard.setData_forType(Some(&data), &pasteboard_type) {
+            if !self
+                .pasteboard
+                .setData_forType(Some(&data), &pasteboard_type)
+            {
                 return Err(ServiceFailure::Refused);
             }
         }

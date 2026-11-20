@@ -13,8 +13,7 @@ use objc2_app_kit::{
     NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
-    NSIntersectsRect, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
-    NSString,
+    NSIntersectsRect, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
 };
 
 use super::host_view::{HostContentView, Starting, Timing};
@@ -263,10 +262,7 @@ impl AppDelegate {
         let mut app = launch.app;
         let place = app.window_place_at_open();
         let size = place.map_or(launch.size, |place| {
-            NSSize::new(
-                f64::from(place.size.width),
-                f64::from(place.size.height),
-            )
+            NSSize::new(f64::from(place.size.width), f64::from(place.size.height))
         });
         let window = make_window(mtm, &launch.title, size);
         if let Some(position) = place.and_then(|place| place.position) {

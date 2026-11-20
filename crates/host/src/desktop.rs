@@ -13,10 +13,10 @@ use std::time::Instant;
 use geometry::Size;
 use host_contract::HostAbilities;
 
+pub use crate::platform_clipboard::PlatformClipboard;
 pub use driven_window::{DrivenWindow, DrivenWindowOptions};
 pub use event_loop::run;
 pub use linux::data_folder;
-pub use crate::platform_clipboard::PlatformClipboard;
 pub use window_host::{
     InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
     SurfaceSize, SurroundingText, WheelDelta, WindowHost, surrounding_text,

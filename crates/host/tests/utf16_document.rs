@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
-use host::apple::{Utf16Document, Utf16Range, Utf16Rect};
-use host_contract::{TextDirection, TextUnit};
+use host::apple::{MarkedText, Utf16Clause, Utf16Document, Utf16Range, Utf16Rect};
+use host_contract::{ComposingClause, InputOffset, InputRange, TextDirection, TextUnit};
 
 use crate::document_app::DocumentApp;
 
@@ -126,5 +126,49 @@ fn a_point_and_a_boundary_are_answered_in_units() {
     assert_eq!(
         document.unit_boundary(6, TextUnit::Character, TextDirection::Forward),
         None
+    );
+}
+
+#[test]
+fn marked_text_in_clauses_gives_each_clause_in_bytes_of_the_composing_text() {
+    let mut app = DocumentApp::holding("ab", (1, 1));
+    Utf16Document::new(&mut app).set_marked_text_in_clauses(
+        MarkedText {
+            text: "日本語",
+            selected_in_text: units(3, 3),
+            clauses: &[
+                Utf16Clause {
+                    range: units(0, 2),
+                    active: true,
+                },
+                Utf16Clause {
+                    range: units(2, 3),
+                    active: false,
+                },
+            ],
+        },
+        None,
+    );
+
+    assert_eq!(app.text, "a日本語b");
+    assert_eq!(app.composing_bytes(), Some((1, 10)));
+    assert_eq!(
+        app.clauses,
+        [
+            ComposingClause {
+                range: InputRange {
+                    start: InputOffset(0),
+                    end: InputOffset(6),
+                },
+                active: true,
+            },
+            ComposingClause {
+                range: InputRange {
+                    start: InputOffset(6),
+                    end: InputOffset(9),
+                },
+                active: false,
+            },
+        ]
     );
 }

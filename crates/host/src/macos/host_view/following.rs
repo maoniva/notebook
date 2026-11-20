@@ -7,8 +7,8 @@ use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions};
 use objc2_foundation::{NSRect, NSRunLoop, NSRunLoopCommonModes, NSTimer};
 
 use super::HostContentView;
-use crate::apple::ScrollerHost;
 use super::input::unmark;
+use crate::apple::ScrollerHost;
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed.
@@ -141,7 +141,10 @@ impl HostContentView {
         let Some(wake_at) = wake_at else {
             return;
         };
-        let interval = wake_at.0.saturating_sub(now.0).max(Duration::from_millis(1));
+        let interval = wake_at
+            .0
+            .saturating_sub(now.0)
+            .max(Duration::from_millis(1));
         // SAFETY: the timer is made with an interval, the view as its target, which the timer holds until it fires
         // or is invalidated, a selector the view answers with a timer argument, no user info and no repeating.
         let timer = unsafe {

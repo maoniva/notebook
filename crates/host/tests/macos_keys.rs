@@ -1,16 +1,17 @@
-use host::macos::{
-    KeyTaker, PlatformKey, key_event, standard_selector, text_command_for_selector,
-};
+use host::macos::{KeyTaker, PlatformKey, key_event, standard_selector, text_command_for_selector};
 use host_contract::{
-    Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, TextCommand, TextDirection,
-    TextUnit,
+    Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, TextCommand, TextDirection, TextUnit,
 };
 
 const SHIFT: usize = 1 << 17;
 const OPTION: usize = 1 << 19;
 const COMMAND: usize = 1 << 20;
 
-const fn key(key_code: u16, characters: &'static str, modifier_flags: usize) -> PlatformKey<'static> {
+const fn key(
+    key_code: u16,
+    characters: &'static str,
+    modifier_flags: usize,
+) -> PlatformKey<'static> {
     PlatformKey {
         key_code,
         characters,
@@ -75,8 +76,9 @@ fn an_arrow_goes_to_the_app_first_and_types_nothing() {
 
 #[test]
 fn return_and_backspace_go_to_the_text_input_system_first() {
-    let takers = [(0x24, "\r"), (0x33, "\u{7F}"), (0x75, "\u{F728}")]
-        .map(|(code, characters)| key_event(key(code, characters, 0), KeyState::Pressed, false, false));
+    let takers = [(0x24, "\r"), (0x33, "\u{7F}"), (0x75, "\u{F728}")].map(|(code, characters)| {
+        key_event(key(code, characters, 0), KeyState::Pressed, false, false)
+    });
 
     assert_eq!(
         takers.map(|(event, taker)| (event.key, event.text, taker)),

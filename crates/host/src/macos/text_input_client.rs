@@ -2,12 +2,15 @@ use geometry::{Point, Rect};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, ClassType, msg_send};
-use objc2_app_kit::NSView;
+use objc2_app_kit::{
+    NSMarkedClauseSegmentAttributeName, NSUnderlineStyle, NSUnderlineStyleAttributeName, NSView,
+};
 use objc2_foundation::{
-    NSAttributedString, NSNotFound, NSPoint, NSRange, NSRect, NSSize, NSString,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSNotFound, NSNumber, NSPoint, NSRange,
+    NSRect, NSSize, NSString,
 };
 
-use crate::apple::{Utf16Document, Utf16Range};
+use crate::apple::{Utf16Clause, Utf16Document, Utf16Range};
 
 /// `range` as `AppKit` counts it, or `{NSNotFound, 0}` for none.
 pub fn ns_range(range: Option<Utf16Range>) -> NSRange {
@@ -26,17 +29,67 @@ pub fn utf16_range(range: NSRange) -> Option<Utf16Range> {
 
 /// The text `AppKit` gives to `insertText:` or `setMarkedText:`, which is a string or an attributed string.
 pub fn text_of(string: &AnyObject) -> String {
+    attributed_string(string).map_or_else(
+        || {
+            let string: *const AnyObject = string;
+            // SAFETY: `AppKit` gives these calls an `NSString` when it gives no `NSAttributedString`.
+            let string = unsafe { &*string.cast::<NSString>() };
+            string.to_string()
+        },
+        |attributed| attributed.string().to_string(),
+    )
+}
+
+fn attributed_string(string: &AnyObject) -> Option<&NSAttributedString> {
     // SAFETY: `isKindOfClass:` takes a class and answers whether the object is of it, on any object.
     let attributed: bool = unsafe { msg_send![string, isKindOfClass: NSAttributedString::class()] };
     let string: *const AnyObject = string;
-    if attributed {
-        // SAFETY: the object is an `NSAttributedString`, as asked just before.
-        let attributed = unsafe { &*string.cast::<NSAttributedString>() };
-        attributed.string().to_string()
-    } else {
-        // SAFETY: `AppKit` gives these calls an `NSString` when it gives no `NSAttributedString`.
-        let string = unsafe { &*string.cast::<NSString>() };
-        string.to_string()
+    // SAFETY: the object is an `NSAttributedString`, as asked just before.
+    attributed.then(|| unsafe { &*string.cast::<NSAttributedString>() })
+}
+
+/// The clauses `AppKit`'s marked string marks with its underlines, in code units of the marked text, the heavier
+/// underline on the clause being converted. A plain string, or one with no underlines, has none.
+pub fn clauses_of(string: &AnyObject) -> Vec<Utf16Clause> {
+    let Some(attributed) = attributed_string(string) else {
+        return Vec::new();
+    };
+    let length = attributed.length();
+    let mut clauses = Vec::new();
+    let mut index = 0;
+    while index < length {
+        let mut effective = NSRange::new(index, 0);
+        // SAFETY: the index is inside the string, and the range pointer points at a range the call writes.
+        let style = unsafe {
+            attributed.attribute_atIndex_effectiveRange(
+                NSUnderlineStyleAttributeName,
+                index,
+                &raw mut effective,
+            )
+        };
+        let end = effective
+            .location
+            .saturating_add(effective.length)
+            .max(index + 1);
+        if let Some(style) = style.and_then(|style| style.downcast::<NSNumber>().ok()) {
+            clauses.push(Utf16Clause {
+                range: Utf16Range { start: index, end },
+                active: style.integerValue() > NSUnderlineStyle::Single.0,
+            });
+        }
+        index = end;
+    }
+    clauses
+}
+
+/// The attributes the view takes in marked text: the underlines that mark its clauses.
+pub fn marked_text_attributes() -> Retained<NSArray<NSAttributedStringKey>> {
+    // SAFETY: the two names are constant strings that AppKit defines and never frees.
+    unsafe {
+        NSArray::from_slice(&[
+            NSUnderlineStyleAttributeName,
+            NSMarkedClauseSegmentAttributeName,
+        ])
     }
 }
 
@@ -46,7 +99,8 @@ pub fn attributed_text(
     document: &Utf16Document<'_>,
     range: NSRange,
 ) -> (Retained<NSAttributedString>, NSRange) {
-    let range = utf16_range(range).map_or_else(Utf16Range::default, |range| document.clamped(range));
+    let range =
+        utf16_range(range).map_or_else(Utf16Range::default, |range| document.clamped(range));
     let text = NSString::from_str(&document.text(range));
     (
         NSAttributedString::initWithString(NSAttributedString::alloc(), &text),
@@ -57,8 +111,10 @@ pub fn attributed_text(
 /// The rectangle of the first line `range` touches, in the app area, with the part of the range on it, or the
 /// caret's rectangle at its start when it covers nothing.
 pub fn first_rect(document: &Utf16Document<'_>, range: NSRange) -> (Rect, NSRange) {
-    let range = utf16_range(range)
-        .map_or_else(|| document.selected_range(), |range| document.clamped(range));
+    let range = utf16_range(range).map_or_else(
+        || document.selected_range(),
+        |range| document.clamped(range),
+    );
     if !range.is_empty()
         && let Some(line) = document.line_rects(range).first()
     {

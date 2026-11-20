@@ -8,12 +8,12 @@ use objc2_app_kit::NSEvent;
 use objc2_foundation::{NSArray, NSAttributedString, NSPoint, NSRange, NSRect};
 
 use super::HostContentView;
-use crate::apple::{Utf16Document, Utf16Range};
+use crate::apple::{MarkedText, Utf16Document, Utf16Range};
 use crate::macos::host_input::{self, KeyRoute, Typing};
 use crate::macos::key_presses::{PlatformKey, modifiers_of_flags};
 use crate::macos::text_input_client::{
-    app_point_from_screen, app_point_from_window, attributed_text, first_rect, ns_range,
-    screen_rect, text_of, utf16_range,
+    app_point_from_screen, app_point_from_window, attributed_text, clauses_of, first_rect,
+    ns_range, screen_rect, text_of, utf16_range,
 };
 
 impl HostContentView {
@@ -96,11 +96,19 @@ impl HostContentView {
         replacement_range: NSRange,
     ) {
         let text = text_of(string);
+        let clauses = clauses_of(string);
         let selected = utf16_range(selected_range).unwrap_or_default();
         let replacement = utf16_range(replacement_range);
         let _ = self.with_host(|host, _| {
             host.with_text_input(|document| {
-                document.set_marked_text(&text, selected, replacement);
+                document.set_marked_text_in_clauses(
+                    MarkedText {
+                        text: &text,
+                        selected_in_text: selected,
+                        clauses: &clauses,
+                    },
+                    replacement,
+                );
             })
         });
     }
@@ -114,9 +122,7 @@ impl HostContentView {
     }
 
     pub(super) fn marked_range(&self) -> NSRange {
-        let range = self
-            .read_document(marked_range)
-            .flatten();
+        let range = self.read_document(marked_range).flatten();
         ns_range(range)
     }
 
@@ -138,8 +144,13 @@ impl HostContentView {
         Some(text)
     }
 
-    pub(super) fn first_rect_for_range(&self, range: NSRange, actual_range: *mut NSRange) -> NSRect {
-        let Some((rect, actual)) = self.read_document(|document| first_rect(document, range)) else {
+    pub(super) fn first_rect_for_range(
+        &self,
+        range: NSRange,
+        actual_range: *mut NSRange,
+    ) -> NSRect {
+        let Some((rect, actual)) = self.read_document(|document| first_rect(document, range))
+        else {
             return NSRect::ZERO;
         };
         if !actual_range.is_null() {
@@ -155,10 +166,7 @@ impl HostContentView {
             .unwrap_or(0)
     }
 
-    fn read_document<R>(
-        &self,
-        read: impl FnOnce(&Utf16Document<'_>) -> R,
-    ) -> Option<R> {
+    fn read_document<R>(&self, read: impl FnOnce(&Utf16Document<'_>) -> R) -> Option<R> {
         self.with_host(|host, _| host.with_text_input(|document| read(document)))
             .flatten()
     }
@@ -166,7 +174,10 @@ impl HostContentView {
 
 fn characters_of(event: &NSEvent) -> (String, String) {
     (
-        event.characters().map(|text| text.to_string()).unwrap_or_default(),
+        event
+            .characters()
+            .map(|text| text.to_string())
+            .unwrap_or_default(),
         event
             .charactersIgnoringModifiers()
             .map(|text| text.to_string())

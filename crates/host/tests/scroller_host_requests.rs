@@ -138,10 +138,7 @@ fn a_haptic_is_unavailable_beside_a_clipboard() {
 #[test]
 fn the_app_is_woken_once_when_the_last_time_it_asked_for_has_come() {
     let mut host = asking(|kind| match kind {
-        HostEventKind::Started(_) => vec![
-            HostRequest::WakeAt(AT_900),
-            HostRequest::WakeAt(AT_500),
-        ],
+        HostEventKind::Started(_) => vec![HostRequest::WakeAt(AT_900), HostRequest::WakeAt(AT_500)],
         _ => Vec::new(),
     });
 

@@ -19,7 +19,10 @@ const COMMANDS: [(&str, TextCommand); 40] = [
     ("insertNewline:", TextCommand::InsertLineBreak),
     ("insertLineBreak:", TextCommand::InsertLineBreak),
     ("insertParagraphSeparator:", TextCommand::InsertLineBreak),
-    ("insertNewlineIgnoringFieldEditor:", TextCommand::InsertLineBreak),
+    (
+        "insertNewlineIgnoringFieldEditor:",
+        TextCommand::InsertLineBreak,
+    ),
     ("deleteBackward:", deleting(Backward, Character)),
     (
         "deleteBackwardByDecomposingPreviousCharacter:",
@@ -38,17 +41,44 @@ const COMMANDS: [(&str, TextCommand); 40] = [
     ("moveWordBackward:", moving(Backward, Word, false)),
     ("moveWordRight:", moving(Forward, Word, false)),
     ("moveWordForward:", moving(Forward, Word, false)),
-    ("moveLeftAndModifySelection:", moving(Backward, Character, true)),
-    ("moveBackwardAndModifySelection:", moving(Backward, Character, true)),
-    ("moveRightAndModifySelection:", moving(Forward, Character, true)),
-    ("moveForwardAndModifySelection:", moving(Forward, Character, true)),
+    (
+        "moveLeftAndModifySelection:",
+        moving(Backward, Character, true),
+    ),
+    (
+        "moveBackwardAndModifySelection:",
+        moving(Backward, Character, true),
+    ),
+    (
+        "moveRightAndModifySelection:",
+        moving(Forward, Character, true),
+    ),
+    (
+        "moveForwardAndModifySelection:",
+        moving(Forward, Character, true),
+    ),
     ("moveUpAndModifySelection:", moving(Backward, Line, true)),
     ("moveDownAndModifySelection:", moving(Forward, Line, true)),
-    ("moveWordLeftAndModifySelection:", moving(Backward, Word, true)),
-    ("moveWordBackwardAndModifySelection:", moving(Backward, Word, true)),
-    ("moveWordRightAndModifySelection:", moving(Forward, Word, true)),
-    ("moveWordForwardAndModifySelection:", moving(Forward, Word, true)),
-    ("moveToBeginningOfDocument:", moving(Backward, Document, false)),
+    (
+        "moveWordLeftAndModifySelection:",
+        moving(Backward, Word, true),
+    ),
+    (
+        "moveWordBackwardAndModifySelection:",
+        moving(Backward, Word, true),
+    ),
+    (
+        "moveWordRightAndModifySelection:",
+        moving(Forward, Word, true),
+    ),
+    (
+        "moveWordForwardAndModifySelection:",
+        moving(Forward, Word, true),
+    ),
+    (
+        "moveToBeginningOfDocument:",
+        moving(Backward, Document, false),
+    ),
     ("moveToEndOfDocument:", moving(Forward, Document, false)),
     (
         "moveToBeginningOfDocumentAndModifySelection:",

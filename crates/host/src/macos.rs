@@ -8,9 +8,9 @@ mod host_input;
 mod host_view;
 #[cfg(target_os = "macos")]
 mod host_views;
+mod key_presses;
 #[cfg(target_os = "macos")]
 mod native_reference;
-mod key_presses;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 mod screen_region;
@@ -38,11 +38,11 @@ use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Sc
 
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
-#[cfg(target_os = "macos")]
-pub use pasteboard::Pasteboard;
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
+#[cfg(target_os = "macos")]
+pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroll_comparison::{ScrollComparison, ScrollTraceSummary, compare, summarize};
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};

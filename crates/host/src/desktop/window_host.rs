@@ -18,9 +18,9 @@ mod input_method;
 mod services;
 
 use super::pixels::device_pixels;
-use crate::platform_clipboard::PlatformClipboard;
 use super::window_placing::WindowPlacing;
 use crate::fallback_preferences::fallback_preferences;
+use crate::platform_clipboard::PlatformClipboard;
 pub use crate::platform_input::WheelDelta;
 use crate::thread_wakes::ThreadWakes;
 use input_method::InputMethodPushes;

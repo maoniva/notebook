@@ -51,9 +51,9 @@ pub mod ios;
 /// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
 /// [`macos::run`] returns [`macos::RunError::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
 pub mod macos;
+mod platform_clipboard;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod platform_input;
-mod platform_clipboard;
 
 pub use platform_clipboard::PlatformClipboard;
 mod thread_wakes;

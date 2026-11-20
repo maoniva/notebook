@@ -8,8 +8,7 @@ use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{NSEvent, NSResponder, NSTextInputClient, NSView};
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect,
-    NSTimer,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect, NSTimer,
 };
 
 use super::MACOS_ABILITIES;
@@ -18,6 +17,7 @@ use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
 use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
+use super::text_input_client::marked_text_attributes;
 use crate::apple::{MainThreadWake, ScrollerHost, StartingState};
 use crate::frame_log::FrameLog;
 
@@ -207,7 +207,7 @@ define_class!(
 
         #[unsafe(method_id(validAttributesForMarkedText))]
         fn valid_attributes_for_appkit(&self) -> Retained<NSArray<NSAttributedStringKey>> {
-            NSArray::new()
+            marked_text_attributes()
         }
 
         #[unsafe(method(firstRectForCharacterRange:actualRange:))]
