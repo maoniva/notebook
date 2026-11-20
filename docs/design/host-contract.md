@@ -944,8 +944,9 @@ tested on Linux:
 - `ScrollerHost`, the contract's rules for an app in a host that owns its scroller, without the scroller. Each host
   gives it its own abilities and calls it from its own layout pass. It is what the iOS host had alone in Phase 0,
   with closing added for macOS: iOS never asks to close.
-- Presenting a processor-drawn image as a `CGImage` set as a Core Animation layer's contents, at the screen's
-  scale, built for Apple only.
+- `LayerDrawing`, the app's frames drawn on the graphics card onto a `CAMetalLayer` that presents with Core
+  Animation's transaction, so a frame drawn in a scroll view's layout pass reaches the screen with the scroll view's
+  move, built for Apple only.
 - The data folder under `~/Library/Application Support`.
 
 Each host keeps only what talks to its own kit, and what it can say about its kit without the kit: the iOS host its

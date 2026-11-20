@@ -1,4 +1,5 @@
-//! What input means: the table of actions, typing, selection gestures, caret movement and list drag.
+//! What input means: the table of actions, typing, selection gestures, caret movement and blink, scrolling, list drag
+//! and the new note pull.
 //!
 //! [`ACTIONS`] is the table of actions: every action's name and the keys that name it under each key convention,
 //! which [`action_for_key`] looks up, and which the platform's text commands name through

@@ -1,6 +1,6 @@
 [package]
 name = "text-layout"
-description = "Lays out a paragraph's text into lines, and fingerprints the fonts and rules a layout depends on."
+description = "Lays out a paragraph's text into lines, says where the caret sits, which text offset a point hits, which word lies under it and where lines, characters and words begin and end, and fingerprints the fonts and rules a layout depends on."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

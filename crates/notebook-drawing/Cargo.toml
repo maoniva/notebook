@@ -1,6 +1,6 @@
 [package]
 name = "notebook-drawing"
-description = "Turns blocks into display lists."
+description = "Turns blocks into display lists, with the notebook view's theme and typography, estimated note heights and list numbering."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

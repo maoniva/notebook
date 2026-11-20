@@ -1,6 +1,6 @@
 //! Turns a display list into vello's drawing calls, in one place, and draws them onto one of two targets, each
 //! behind the seam [`drawing::FrameRenderer`]: an [`Image`] in memory on the processor, with
-//! [`ProcessorRenderer`], for tests and the hosts not yet on the graphics card; and a [`GraphicsCardSurface`] of the
+//! [`ProcessorRenderer`], for tests; and a [`GraphicsCardSurface`] of the
 //! graphics card, with [`GraphicsCardRenderer`], for the apps. The graphics card target is built only with the
 //! feature `metal` or `vulkan`, which names the graphics library it draws through.
 
