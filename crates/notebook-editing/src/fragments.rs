@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, FragmentError, NoteBlock,
@@ -6,6 +6,7 @@ use notebook_model::{
 };
 
 use crate::across::{Across, plan_replace_across};
+use crate::applying::apply_patch;
 use crate::edit::{FragmentPut, LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
 use crate::plan::caret_in;
@@ -116,10 +117,9 @@ pub fn plan_put_fragment(
     let (deleted, caret) = deletion.as_ref().map_or_else(
         || (run.blocks.to_vec(), putting.start),
         |deletion| {
-            (
-                blocks_after_deletion(run.blocks, &deletion.patch),
-                deletion.patch.selection.head,
-            )
+            let mut deleted = run.blocks.to_vec();
+            apply_patch(&mut deleted, &deletion.patch);
+            (deleted, deletion.patch.selection.head)
         },
     );
     let deleted_run = LoadedRun {
@@ -136,23 +136,6 @@ pub fn plan_put_fragment(
         planned.inverse.put_notes = deletion.inverse.put_notes;
     }
     Ok(planned)
-}
-
-fn blocks_after_deletion(blocks: &[NoteBlock], deletion: &Patch) -> Vec<NoteBlock> {
-    let removed: HashSet<BlockId> = deletion.remove.iter().copied().collect();
-    let put: HashMap<BlockId, &NoteBlock> = deletion
-        .put
-        .iter()
-        .map(|note_block| (note_block.block.id(), note_block))
-        .collect();
-    blocks
-        .iter()
-        .filter(|note_block| !removed.contains(&note_block.block.id()))
-        .map(|note_block| {
-            put.get(&note_block.block.id())
-                .map_or_else(|| note_block.clone(), |put| (*put).clone())
-        })
-        .collect()
 }
 
 fn put_at_caret(

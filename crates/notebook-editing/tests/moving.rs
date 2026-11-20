@@ -1,5 +1,5 @@
+use notebook_editing::apply_patch;
 use notebook_editing::{LoadedRun, StepJoining, UndoSteps, plan_edit};
-use notebook_library::apply_patch;
 use notebook_model::NoteBlock;
 use proptest::prelude::*;
 

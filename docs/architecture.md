@@ -60,7 +60,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
 | `notebook-store-sqlite` | SQLite, on the storage thread | Queries of its own |
-| `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch is applied (ADR 0003). | Layout, drawing, platform types |
+| `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier. | Layout, drawing, platform types |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
 | `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement and list drag. It is also the document that the platform's text input queries (ADR 0007). | Storage, drawing, platform calls |

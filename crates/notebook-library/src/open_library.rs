@@ -315,7 +315,7 @@ impl OpenLibrary {
             })
             .cloned()
             .collect();
-        crate::apply_patch(&mut self.loaded_blocks, patch);
+        notebook_editing::apply_patch(&mut self.loaded_blocks, patch);
         let removed: Vec<NoteBlock> = before
             .iter()
             .filter(|old| removed_ids.contains(&old.block.id()))

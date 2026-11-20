@@ -11,10 +11,6 @@ autotests = false
 test = false
 doctest = false
 
-[[test]]
-name = "notebook-library"
-path = "tests/main.rs"
-
 [lints]
 workspace = true
 
@@ -22,6 +18,3 @@ workspace = true
 notebook-editing = { path = "../notebook-editing" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
-
-[dev-dependencies]
-proptest = { version = "1.12.0", default-features = false, features = ["std"] }

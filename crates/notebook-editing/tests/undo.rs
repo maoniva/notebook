@@ -1,5 +1,5 @@
+use notebook_editing::apply_patch;
 use notebook_editing::{LoadedRun, StepJoining, UndoSteps, plan_edit};
-use notebook_library::apply_patch;
 use proptest::prelude::*;
 
 use crate::patches::{edit_on, generated_block, generated_edit, notebook_blocks};

@@ -1,7 +1,7 @@
+use notebook_editing::apply_patch;
 use notebook_editing::{
     Edit, FragmentPut, IndentStep, Landing, LoadedRun, MoveDirection, lift_fragment, plan_edit,
 };
-use notebook_library::apply_patch;
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, Id, Indent, Kind, NoteBlock,
     NoteId, OrderKey, Selection, Span, TextOffset, TextPosition, Time,
