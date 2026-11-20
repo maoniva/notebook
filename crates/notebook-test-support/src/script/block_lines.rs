@@ -1,7 +1,7 @@
 use notebook_model::{Formats, Indent, Kind, Span};
 
 use crate::script::launch_time::utc_time;
-use crate::script::steps::Step;
+use crate::script::steps::{Expectation, SavingExpectation, Step};
 use crate::script::words::{Values, Word, match_phrase};
 
 /// The words for each kind, which start a block line.
@@ -157,9 +157,15 @@ pub fn read_expect_note(values: &mut Values) -> Result<Step, String> {
             let time = values.word("a time as hh:mm:ss.mmm")?;
             let time = utc_time(&date.text, &time.text)?;
             return Ok(if word == "created" {
-                Step::ExpectNoteCreated { note, time }
+                Step::Expect(Expectation::Saving(SavingExpectation::NoteCreated {
+                    note,
+                    time,
+                }))
             } else {
-                Step::ExpectNoteModified { note, time }
+                Step::Expect(Expectation::Saving(SavingExpectation::NoteModified {
+                    note,
+                    time,
+                }))
             });
         }
     }
@@ -167,7 +173,7 @@ pub fn read_expect_note(values: &mut Values) -> Result<Step, String> {
         values.exactly("holds")?;
         let count = values.number("how many blocks")?;
         values.exactly("blocks")?;
-        return Ok(Step::ExpectNoteBlockCount(note, count));
+        return Ok(Step::Expect(Expectation::NoteBlockCount(note, count)));
     }
     if values.next_is("blocks") {
         values.exactly("blocks")?;
@@ -181,7 +187,7 @@ pub fn read_expect_note(values: &mut Values) -> Result<Step, String> {
             })?;
             blocks.push(block);
         }
-        return Ok(Step::ExpectNoteBlocks { note, blocks });
+        return Ok(Step::Expect(Expectation::NoteBlocks { note, blocks }));
     }
     values.exactly("block")?;
     values.exactly("ids")?;
@@ -191,5 +197,5 @@ pub fn read_expect_note(values: &mut Values) -> Result<Step, String> {
         ids.push(quoted(&mut id_values)?);
         id_values.end()?;
     }
-    Ok(Step::ExpectNoteBlockIds { note, ids })
+    Ok(Step::Expect(Expectation::NoteBlockIds { note, ids }))
 }

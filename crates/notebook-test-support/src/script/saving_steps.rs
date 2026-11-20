@@ -4,56 +4,70 @@ use host_contract::Lifecycle;
 
 use crate::script::block_lines::quoted;
 use crate::script::recorded_storage::{BLOCK_READS, SAVE_ANSWERS, SentBlockRead};
-use crate::script::steps::{ReadStep, SavedAnchor, Step, block_name};
+use crate::script::steps::{
+    Expectation, InputStep, ReadStep, SavedAnchor, SavingExpectation, Step, block_name,
+};
 use crate::script::words::Values;
 
 /// The steps about the lifecycle, storage and the person's own state that storage keeps, read beside the others.
 pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
     ("expect text size", |values| {
-        Ok(Step::ExpectTextSize(
+        Ok(Step::Expect(Expectation::TextSize(
             values.number("a whole number of pixels")?,
-        ))
+        )))
     }),
     ("app goes to background", |_| {
-        Ok(Step::Lifecycle(Lifecycle::Background))
+        Ok(Step::Input(InputStep::Lifecycle(Lifecycle::Background)))
     }),
     ("app comes to foreground", |_| {
-        Ok(Step::Lifecycle(Lifecycle::Foreground))
+        Ok(Step::Input(InputStep::Lifecycle(Lifecycle::Foreground)))
     }),
     ("close window", |_| {
-        Ok(Step::Lifecycle(Lifecycle::CloseRequested))
+        Ok(Step::Input(InputStep::Lifecycle(Lifecycle::CloseRequested)))
     }),
     ("storage refuses saves", |_| {
-        Ok(Step::Storage(StorageStep::RefuseSaves(true)))
+        Ok(Step::Input(InputStep::Storage(StorageStep::RefuseSaves(
+            true,
+        ))))
     }),
     ("storage accepts saves", |_| {
-        Ok(Step::Storage(StorageStep::RefuseSaves(false)))
+        Ok(Step::Input(InputStep::Storage(StorageStep::RefuseSaves(
+            false,
+        ))))
     }),
     ("storage holds replies back", |_| {
-        Ok(Step::Storage(StorageStep::Replies(
+        Ok(Step::Input(InputStep::Storage(StorageStep::Replies(
             StorageReplies::HeldBack,
-        )))
+        ))))
     }),
     ("storage lets replies through", |_| {
-        Ok(Step::Storage(StorageStep::Replies(
+        Ok(Step::Input(InputStep::Storage(StorageStep::Replies(
             StorageReplies::LetThrough,
-        )))
+        ))))
     }),
     ("storage answers at once", |_| {
-        Ok(Step::Storage(StorageStep::Replies(StorageReplies::AtOnce)))
+        Ok(Step::Input(InputStep::Storage(StorageStep::Replies(
+            StorageReplies::AtOnce,
+        ))))
     }),
     ("storage takes", read_storage_takes),
     ("expect saves", read_expect_saves),
     ("expect block reads", read_expect_block_reads),
     ("expect window closes", |_| {
-        Ok(Step::ExpectWindowCloses(true))
+        Ok(Step::Expect(Expectation::Saving(
+            SavingExpectation::WindowCloses(true),
+        )))
     }),
     ("expect window stays open", |_| {
-        Ok(Step::ExpectWindowCloses(false))
+        Ok(Step::Expect(Expectation::Saving(
+            SavingExpectation::WindowCloses(false),
+        )))
     }),
     ("expect viewport anchor at", read_expect_viewport_anchor),
     ("expect notebook named", |values| {
-        Ok(Step::ExpectNotebookName(quoted(values)?))
+        Ok(Step::Expect(Expectation::Saving(
+            SavingExpectation::NotebookName(quoted(values)?),
+        )))
     }),
 ];
 
@@ -62,15 +76,17 @@ fn read_storage_takes(values: &mut Values) -> Result<Step, String> {
     for word in ["ms", "over", "each", "save"] {
         values.exactly(word)?;
     }
-    Ok(Step::Storage(StorageStep::TakesTime(
+    Ok(Step::Input(InputStep::Storage(StorageStep::TakesTime(
         Duration::from_millis(millis),
-    )))
+    ))))
 }
 
 fn read_expect_saves(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
         values.exactly("none")?;
-        return Ok(Step::ExpectSaveAnswers(Vec::new()));
+        return Ok(Step::Expect(Expectation::Saving(
+            SavingExpectation::SaveAnswers(Vec::new()),
+        )));
     }
     let mut answers = Vec::new();
     for answer_words in values.rest().split(|word| !word.quoted && word.text == ",") {
@@ -78,13 +94,17 @@ fn read_expect_saves(values: &mut Values) -> Result<Step, String> {
         answers.push(answer_values.one_of("saved or refused", SAVE_ANSWERS)?);
         answer_values.end()?;
     }
-    Ok(Step::ExpectSaveAnswers(answers))
+    Ok(Step::Expect(Expectation::Saving(
+        SavingExpectation::SaveAnswers(answers),
+    )))
 }
 
 fn read_expect_block_reads(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
         values.exactly("none")?;
-        return Ok(Step::ExpectBlockReads(Vec::new()));
+        return Ok(Step::Expect(Expectation::Saving(
+            SavingExpectation::BlockReads(Vec::new()),
+        )));
     }
     let mut reads = Vec::new();
     for read_words in values.rest().split(|word| !word.quoted && word.text == ",") {
@@ -116,7 +136,9 @@ fn read_expect_block_reads(values: &mut Values) -> Result<Step, String> {
         ));
         read_values.end()?;
     }
-    Ok(Step::ExpectBlockReads(reads))
+    Ok(Step::Expect(Expectation::Saving(
+        SavingExpectation::BlockReads(reads),
+    )))
 }
 
 /// A viewport anchor written as `note <n> block <n>, <d> pixels below the viewport top`.
@@ -134,7 +156,9 @@ pub fn saved_anchor(values: &mut Values) -> Result<SavedAnchor, String> {
 }
 
 fn read_expect_viewport_anchor(values: &mut Values) -> Result<Step, String> {
-    Ok(Step::ExpectViewportAnchor(saved_anchor(values)?))
+    Ok(Step::Expect(Expectation::Saving(
+        SavingExpectation::ViewportAnchor(saved_anchor(values)?),
+    )))
 }
 
 /// A change to how storage answers.

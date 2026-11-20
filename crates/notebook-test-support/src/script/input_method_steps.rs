@@ -1,7 +1,7 @@
 use host_contract::{ComposingClause, InputOffset, InputRange};
 
 use crate::script::block_lines::quoted;
-use crate::script::steps::Step;
+use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::words::Values;
 
 /// What an input method does to the text input document in a step, beside committing text.
@@ -64,11 +64,13 @@ pub fn read_composes(values: &mut Values) -> Result<Step, String> {
             clauses.push(ComposingClause { range, active });
         }
     }
-    Ok(Step::InputMethod(InputMethodInput::Composes {
-        text,
-        selection_in_text,
-        clauses,
-    }))
+    Ok(Step::Input(InputStep::InputMethod(
+        InputMethodInput::Composes {
+            text,
+            selection_in_text,
+            clauses,
+        },
+    )))
 }
 
 pub fn read_deletes(values: &mut Values) -> Result<Step, String> {
@@ -80,26 +82,27 @@ pub fn read_deletes(values: &mut Values) -> Result<Step, String> {
     for word in ["bytes", "after"] {
         values.exactly(word)?;
     }
-    Ok(Step::InputMethod(
+    Ok(Step::Input(InputStep::InputMethod(
         InputMethodInput::DeletesAroundSelection {
             before_bytes,
             after_bytes,
         },
-    ))
+    )))
 }
 
 pub fn read_replaces(values: &mut Values) -> Result<Step, String> {
     let range = input_range(values)?;
     values.exactly("with")?;
     let text = quoted(values)?;
-    Ok(Step::InputMethod(InputMethodInput::Replaces {
-        range,
-        text,
-    }))
+    Ok(Step::Input(InputStep::InputMethod(
+        InputMethodInput::Replaces { range, text },
+    )))
 }
 
 pub fn read_expect_composing_range(values: &mut Values) -> Result<Step, String> {
-    Ok(Step::ExpectComposingRange(Some(input_range(values)?)))
+    Ok(Step::Expect(Expectation::ComposingRange(Some(
+        input_range(values)?,
+    ))))
 }
 
 fn input_range(values: &mut Values) -> Result<InputRange, String> {

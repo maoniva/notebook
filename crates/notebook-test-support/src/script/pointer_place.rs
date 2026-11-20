@@ -2,7 +2,7 @@ use geometry::{Point, Rect, Size};
 use notebook_app::OWN_CONTROL_NAMES;
 use notebook_editor::action_named;
 
-use crate::script::steps::{ReadStep, Step};
+use crate::script::steps::{Expectation, InputStep, ReadStep, Step};
 use crate::script::words::Values;
 
 /// What a mouse's primary button does in a step, at a point of the app area.
@@ -25,25 +25,28 @@ pub enum PointerPlace {
 
 pub const CONTROL_STEPS: &[(&str, ReadStep)] = &[
     ("press control for", |values| {
-        Ok(Step::Pointer(
+        Ok(Step::Input(InputStep::Pointer(
             PointerStep::Press,
             PointerPlace::OnControlFor(control_name(values)?),
-        ))
+        )))
     }),
     ("click control for", |values| {
-        Ok(Step::Pointer(
+        Ok(Step::Input(InputStep::Pointer(
             PointerStep::Click,
             PointerPlace::OnControlFor(control_name(values)?),
-        ))
+        )))
     }),
     ("expect control for", read_expect_control),
     ("expect no control for", |values| {
-        Ok(Step::ExpectControl(control_name(values)?, None))
+        Ok(Step::Expect(Expectation::Control(
+            control_name(values)?,
+            None,
+        )))
     }),
     ("expect notebook height", |values| {
-        Ok(Step::ExpectNotebookHeight(
+        Ok(Step::Expect(Expectation::NotebookHeight(
             values.number("a whole number of pixels")?,
-        ))
+        )))
     }),
 ];
 
@@ -60,10 +63,10 @@ fn read_expect_control(values: &mut Values) -> Result<Step, String> {
     let width = values.number("a width in pixels")?;
     values.exactly("by")?;
     let height = values.number("a height in pixels")?;
-    Ok(Step::ExpectControl(
+    Ok(Step::Expect(Expectation::Control(
         row,
         Some(Rect::new(Point::new(x, y), Size::new(width, height))),
-    ))
+    )))
 }
 
 /// The name of a control: an action's name, or the name of one of the toolbar's own controls.

@@ -1,15 +1,6 @@
-use crate::script::steps::Step;
-
 use super::{ScriptRun, joined};
 
 impl ScriptRun {
-    pub(super) fn check_drawn_blocks(&self, step: &Step) -> Result<(), String> {
-        match step {
-            Step::ExpectBlockTops(expected) => self.check_block_tops(expected),
-            _ => self.check_blocks_drawn(),
-        }
-    }
-
     pub(super) fn check_paper_drawn(&self, expected: u32) -> Result<(), String> {
         if !self.host.has_drawn_frame() {
             return Err(format!(
@@ -25,7 +16,7 @@ impl ScriptRun {
         ))
     }
 
-    fn check_blocks_drawn(&self) -> Result<(), String> {
+    pub(super) fn check_blocks_drawn(&self) -> Result<(), String> {
         if !self.host.has_drawn_frame() {
             return Err("expected blocks drawn, but no frame has been drawn".to_owned());
         }
@@ -35,7 +26,7 @@ impl ScriptRun {
         Ok(())
     }
 
-    fn check_block_tops(&self, expected: &[u64]) -> Result<(), String> {
+    pub(super) fn check_block_tops(&self, expected: &[u64]) -> Result<(), String> {
         let expected_text = joined(expected.iter());
         if !self.host.has_drawn_frame() {
             return Err(format!(

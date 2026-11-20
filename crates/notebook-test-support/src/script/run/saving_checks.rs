@@ -6,7 +6,7 @@ use super::ScriptRun;
 use crate::script::launch_time::utc_words;
 use crate::script::recorded_storage::{BLOCK_READS, SAVE_ANSWERS, SaveAnswer, SentBlockRead};
 use crate::script::saving_steps::{StorageReplies, StorageStep};
-use crate::script::steps::{SavedAnchor, Step};
+use crate::script::steps::{SavedAnchor, SavingExpectation};
 
 type NoteTime = (&'static str, fn(&NoteSummary) -> Time);
 
@@ -15,14 +15,11 @@ const CREATED: NoteTime = ("created", |summary| summary.created);
 const MODIFIED: NoteTime = ("modified", |summary| summary.modified);
 
 impl ScriptRun {
-    pub(super) fn take_saving_input(&mut self, step: &Step) -> Option<Result<(), String>> {
-        match *step {
-            Step::Lifecycle(lifecycle) => self.host.send_lifecycle(lifecycle),
-            Step::Storage(StorageStep::RefuseSaves(refusing)) => {
-                self.storage.refuse_saves(refusing);
-            }
-            Step::Storage(StorageStep::TakesTime(time)) => self.storage.take_time_over_saves(time),
-            Step::Storage(StorageStep::Replies(replies)) => {
+    pub(super) fn take_storage_step(&mut self, step: StorageStep) {
+        match step {
+            StorageStep::RefuseSaves(refusing) => self.storage.refuse_saves(refusing),
+            StorageStep::TakesTime(time) => self.storage.take_time_over_saves(time),
+            StorageStep::Replies(replies) => {
                 self.storage
                     .hold_replies_back(replies == StorageReplies::HeldBack);
                 if replies != StorageReplies::HeldBack {
@@ -30,21 +27,22 @@ impl ScriptRun {
                     self.host.pass_thread_wakes();
                 }
             }
-            _ => return None,
         }
-        Some(Ok(()))
     }
 
-    pub(super) fn check_saving(&self, step: &Step) -> Result<(), String> {
+    pub(super) fn check_saving(&self, step: &SavingExpectation) -> Result<(), String> {
         match *step {
-            Step::ExpectSaveAnswers(ref expected) => self.check_save_answers(expected),
-            Step::ExpectBlockReads(ref expected) => self.check_block_reads(expected),
-            Step::ExpectWindowCloses(expected) => self.check_window_closes(expected),
-            Step::ExpectNoteModified { note, time } => self.check_note_time(note, time, MODIFIED),
-            Step::ExpectNoteCreated { note, time } => self.check_note_time(note, time, CREATED),
-            Step::ExpectNotebookName(ref expected) => self.check_notebook_name(expected),
-            Step::ExpectViewportAnchor(expected) => self.check_viewport_anchor(expected),
-            _ => unreachable!("only the expectations about saving are checked here"),
+            SavingExpectation::SaveAnswers(ref expected) => self.check_save_answers(expected),
+            SavingExpectation::BlockReads(ref expected) => self.check_block_reads(expected),
+            SavingExpectation::WindowCloses(expected) => self.check_window_closes(expected),
+            SavingExpectation::NoteModified { note, time } => {
+                self.check_note_time(note, time, MODIFIED)
+            }
+            SavingExpectation::NoteCreated { note, time } => {
+                self.check_note_time(note, time, CREATED)
+            }
+            SavingExpectation::NotebookName(ref expected) => self.check_notebook_name(expected),
+            SavingExpectation::ViewportAnchor(expected) => self.check_viewport_anchor(expected),
         }
     }
 

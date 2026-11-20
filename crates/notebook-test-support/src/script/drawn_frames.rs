@@ -1,6 +1,6 @@
 use notebook_app::{DrawnPlaces, NotebookApp};
 
-use crate::script::steps::{ReadStep, Step};
+use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
 /// The last two frames a script saw drawn, as much of them as `expect no drift` compares.
@@ -40,37 +40,39 @@ impl DrawnFrames {
 fn read_block_tops(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
         values.exactly("none")?;
-        return Ok(Step::ExpectBlockTops(Vec::new()));
+        return Ok(Step::Expect(Expectation::BlockTops(Vec::new())));
     }
     let mut block_tops = vec![values.number("a block top")?];
     while !values.rest_is_empty() {
         block_tops.push(values.number("a block top")?);
     }
-    Ok(Step::ExpectBlockTops(block_tops))
+    Ok(Step::Expect(Expectation::BlockTops(block_tops)))
 }
 
 fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
         values.exactly("none")?;
-        return Ok(Step::ExpectListNumbers(Vec::new()));
+        return Ok(Step::Expect(Expectation::ListNumbers(Vec::new())));
     }
     let mut list_numbers = vec![values.number("a list number")?];
     while !values.rest_is_empty() {
         list_numbers.push(values.number("a list number")?);
     }
-    Ok(Step::ExpectListNumbers(list_numbers))
+    Ok(Step::Expect(Expectation::ListNumbers(list_numbers)))
 }
 
 fn read_paper_in_place_of_blocks(values: &mut Values) -> Result<Step, String> {
     let pixels = values.number("a whole number of pixels")?;
     values.exactly("pixels")?;
-    Ok(Step::ExpectPaperInPlaceOfBlocks(pixels))
+    Ok(Step::Expect(Expectation::PaperInPlaceOfBlocks(pixels)))
 }
 
 /// The steps about what the last frame drew of the blocks, read beside the others.
 pub const DRAWN_STEPS: &[(&str, ReadStep)] = &[
     ("expect block tops", read_block_tops),
-    ("expect blocks drawn", |_| Ok(Step::ExpectBlocksDrawn)),
+    ("expect blocks drawn", |_| {
+        Ok(Step::Expect(Expectation::BlocksDrawn))
+    }),
     ("expect list numbers", read_list_numbers),
     (
         "expect paper in place of blocks",

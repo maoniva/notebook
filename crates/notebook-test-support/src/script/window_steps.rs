@@ -1,20 +1,24 @@
 use geometry::Size;
 use host_contract::{ScreenPosition, WindowPlace};
 
-use crate::script::steps::{ReadStep, Step};
+use crate::script::steps::{Expectation, InputStep, ReadStep, Step, WindowExpectation};
 use crate::script::words::Values;
 
 /// The steps about the window's place, read beside the others.
 pub const WINDOW_STEPS: &[(&str, ReadStep)] = &[
     ("window placed", |values| {
-        Ok(Step::PlaceWindow(window_place(values)?))
+        Ok(Step::Input(InputStep::PlaceWindow(window_place(values)?)))
     }),
     ("expect window opens", read_expect_window_opens),
     ("expect saved window place", |values| {
-        Ok(Step::ExpectSavedWindowPlace(Some(window_place(values)?)))
+        Ok(Step::Expect(Expectation::Window(
+            WindowExpectation::SavedWindowPlace(Some(window_place(values)?)),
+        )))
     }),
     ("expect no saved window place", |_| {
-        Ok(Step::ExpectSavedWindowPlace(None))
+        Ok(Step::Expect(Expectation::Window(
+            WindowExpectation::SavedWindowPlace(None),
+        )))
     }),
 ];
 
@@ -31,9 +35,13 @@ fn read_expect_window_opens(values: &mut Values) -> Result<Step, String> {
         for word in ["where", "the", "host", "chooses"] {
             values.exactly(word)?;
         }
-        return Ok(Step::ExpectWindowOpens(None));
+        return Ok(Step::Expect(Expectation::Window(
+            WindowExpectation::WindowOpens(None),
+        )));
     }
-    Ok(Step::ExpectWindowOpens(Some(window_place(values)?)))
+    Ok(Step::Expect(Expectation::Window(
+        WindowExpectation::WindowOpens(Some(window_place(values)?)),
+    )))
 }
 
 fn window_place(values: &mut Values) -> Result<WindowPlace, String> {
