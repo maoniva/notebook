@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -20,8 +20,14 @@ pub const READING_PROGRAM: &str = "target/release/measure-reading";
 pub const SAVING_PROGRAM: &str = "target/release/measure-saving";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
-/// The size of the virtual screen, which is the size of the program's window.
-pub const SCREEN_SIZE: &str = "1200x900";
+/// The size of the virtual monitor, larger than the program's window of 1200 by 900, so that the window keeps its
+/// size.
+pub const SCREEN_SIZE: &str = "1920x1080";
+const SCREEN_MIDDLE: &str = "960,540,1920,1080";
+const WAYLAND_DISPLAY: &str = "notebook-speed";
+const INPUT_PROGRAM: &str = "tools/remote-desktop-input.py";
+const LONGEST_WAIT_FOR_THE_SHELL: Duration = Duration::from_secs(30);
+const WAIT_FOR_THE_SHELL_TO_SETTLE: Duration = Duration::from_secs(8);
 
 const GENERATE_PROGRAM: &str = "target/release/generate-library";
 const WAIT_BEFORE_LAUNCH: Duration = Duration::from_millis(1500);
@@ -194,47 +200,112 @@ fn give_back_quiet_lease() -> Result<(), String> {
     )
 }
 
-/// An X server of the measurement's own with no screen behind it, which ends when this is dropped.
+/// A GNOME Shell of the measurement's own, headless on a virtual monitor drawn by the graphics card, on a session bus
+/// of its own, which ends when this is dropped. The program runs in it as a Wayland window, on the graphics card,
+/// with caches of its own that [`Self::empty_caches`] empties.
 pub struct VirtualScreen {
-    server: Child,
-    display: String,
+    input: RemoteInput,
+    shell: Child,
+    bus: Child,
+    bus_address: String,
+    runtime_folder: PathBuf,
+    cache_folder: PathBuf,
 }
 
 impl VirtualScreen {
-    /// Starts the X server on a free display number.
-    pub fn start() -> Result<Self, String> {
-        let mut server = Command::new("Xvfb")
-            .args([
-                "-displayfd",
-                "1",
-                "-screen",
-                "0",
-                &format!("{SCREEN_SIZE}x24"),
-                "-nolisten",
-                "tcp",
-            ])
+    /// Starts the session bus and GNOME Shell, with their folders under `folder`, waits until the shell has
+    /// settled, and closes the overview it opens with, through the input of `tools/remote-desktop-input.py`.
+    pub fn start(root: &Path, folder: &Path) -> Result<Self, String> {
+        let session_folder = folder.join("session");
+        let runtime_folder = session_folder.join("runtime");
+        empty_folder(&session_folder)?;
+        make_private_folder(&runtime_folder)?;
+        let mut bus = Command::new("dbus-daemon")
+            .args(["--session", "--nofork", "--print-address=1"])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|error| format!("cannot start Xvfb: {error}"))?;
-        let mut number = String::new();
-        let read = server
-            .stdout
-            .take()
-            .map(|stdout: ChildStdout| BufReader::new(stdout).read_line(&mut number));
-        if !matches!(read, Some(Ok(length)) if length > 0) {
-            server.kill().unwrap_or_default();
-            return Err("Xvfb did not say which display it took".to_owned());
-        }
+            .map_err(|error| format!("cannot start dbus-daemon: {error}"))?;
+        let bus_address = first_line(&mut bus, "dbus-daemon did not say its address")?;
+        let session_environment = [
+            ("DBUS_SESSION_BUS_ADDRESS", PathBuf::from(&bus_address)),
+            ("XDG_RUNTIME_DIR", runtime_folder.clone()),
+            ("XDG_CONFIG_HOME", session_folder.join("config")),
+            ("XDG_DATA_HOME", session_folder.join("data")),
+            ("XDG_CACHE_HOME", session_folder.join("cache")),
+        ];
+        run_to_end(
+            Command::new("gsettings")
+                .args([
+                    "set",
+                    "org.gnome.desktop.interface",
+                    "enable-hot-corners",
+                    "false",
+                ])
+                .envs(session_environment.clone()),
+        )?;
+        let log = File::create(session_folder.join("gnome-shell.log"))
+            .map_err(|error| format!("cannot make the GNOME Shell log: {error}"))?;
+        let shell = Command::new("gnome-shell")
+            .args(["--wayland", "--headless", "--no-x11"])
+            .args([
+                "--virtual-monitor",
+                SCREEN_SIZE,
+                "--wayland-display",
+                WAYLAND_DISPLAY,
+            ])
+            .env_remove("DISPLAY")
+            .env_remove("WAYLAND_DISPLAY")
+            .envs(session_environment)
+            .stdout(Stdio::null())
+            .stderr(log)
+            .spawn()
+            .map_err(|error| format!("cannot start gnome-shell: {error}"))?;
+        wait_until_settled(&runtime_folder)?;
+        let mut input = RemoteInput::start(root, &bus_address)?;
+        input.send("keys Escape sleep1")?;
         Ok(Self {
-            server,
-            display: format!(":{}", number.trim()),
+            input,
+            shell,
+            bus,
+            bus_address,
+            cache_folder: folder.join("program-cache"),
+            runtime_folder,
         })
     }
+}
 
-    /// The display, as `DISPLAY` names it.
-    pub fn display(&self) -> &str {
-        &self.display
+fn wait_until_settled(runtime_folder: &Path) -> Result<(), String> {
+    let socket = runtime_folder.join(WAYLAND_DISPLAY);
+    let deadline = std::time::Instant::now() + LONGEST_WAIT_FOR_THE_SHELL;
+    while !socket.exists() {
+        if std::time::Instant::now() > deadline {
+            return Err(format!(
+                "GNOME Shell made no Wayland display in {} s",
+                LONGEST_WAIT_FOR_THE_SHELL.as_secs()
+            ));
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    thread::sleep(WAIT_FOR_THE_SHELL_TO_SETTLE);
+    Ok(())
+}
+
+impl VirtualScreen {
+    /// Empties the program's caches, its kept pipelines and the driver's shaders, as an install leaves them.
+    pub fn empty_caches(&self) -> Result<(), String> {
+        empty_folder(&self.cache_folder)
+    }
+
+    /// Sends the session one command of input, as `tools/remote-desktop-input.py` reads them, and waits until it
+    /// is done.
+    pub fn send_input(&mut self, command: &str) -> Result<(), String> {
+        self.input.send(command)
+    }
+
+    /// Moves the pointer to the middle of the screen, over the program's window, so that the wheel turns there.
+    pub fn point_at_the_window(&mut self) -> Result<(), String> {
+        self.send_input(&format!("keys pointer{SCREEN_MIDDLE}"))
     }
 
     /// Launches the program on `library` and writes its frame log to `log`, starting with the wall clock just
@@ -251,8 +322,15 @@ impl VirtualScreen {
         let mut command = Command::new(root.join(DESKTOP_PROGRAM));
         command
             .arg(library)
-            .env_remove("WAYLAND_DISPLAY")
-            .env("DISPLAY", &self.display)
+            .env_remove("DISPLAY")
+            .env("WAYLAND_DISPLAY", WAYLAND_DISPLAY)
+            .env("XDG_RUNTIME_DIR", &self.runtime_folder)
+            .env("DBUS_SESSION_BUS_ADDRESS", &self.bus_address)
+            .env("XDG_CACHE_HOME", &self.cache_folder)
+            .env(
+                "MESA_SHADER_CACHE_DIR",
+                self.cache_folder.join("mesa_shader_cache"),
+            )
             .env("NOTEBOOK_FRAME_LOG", "1")
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
@@ -309,9 +387,86 @@ fn is_presented_frame(line: &str) -> bool {
 
 impl Drop for VirtualScreen {
     fn drop(&mut self) {
-        self.server.kill().unwrap_or_default();
-        self.server.wait().map(|_| ()).unwrap_or_default();
+        self.input.stop();
+        for process in [&mut self.shell, &mut self.bus] {
+            process.kill().unwrap_or_default();
+            process.wait().map(|_| ()).unwrap_or_default();
+        }
     }
+}
+
+/// Input to the GNOME Shell of a [`VirtualScreen`], one `RemoteDesktop` session for the whole of it, since a new
+/// session's devices reach a window only once they have moved in it.
+struct RemoteInput {
+    process: Child,
+    stdin: ChildStdin,
+    replies: BufReader<ChildStdout>,
+}
+
+impl RemoteInput {
+    fn start(root: &Path, bus_address: &str) -> Result<Self, String> {
+        let mut process = Command::new("python3")
+            .arg(root.join(INPUT_PROGRAM))
+            .arg("--lines")
+            .env("DBUS_SESSION_BUS_ADDRESS", bus_address)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|error| format!("cannot start {INPUT_PROGRAM}: {error}"))?;
+        let stdin = process
+            .stdin
+            .take()
+            .ok_or("the input has no standard input")?;
+        let stdout = process
+            .stdout
+            .take()
+            .ok_or("the input has no standard output")?;
+        Ok(Self {
+            process,
+            stdin,
+            replies: BufReader::new(stdout),
+        })
+    }
+
+    /// Sends one command, as `tools/remote-desktop-input.py` reads them, and waits until it is done.
+    pub fn send(&mut self, command: &str) -> Result<(), String> {
+        writeln!(self.stdin, "{command}")
+            .and_then(|()| self.stdin.flush())
+            .map_err(|error| format!("cannot send {command:?} to the input: {error}"))?;
+        let mut reply = String::new();
+        match self.replies.read_line(&mut reply) {
+            Ok(length) if length > 0 && reply.trim_end() == "done" => Ok(()),
+            _ => Err(format!("the input did not do {command:?}")),
+        }
+    }
+}
+
+impl RemoteInput {
+    fn stop(&mut self) {
+        self.process.kill().unwrap_or_default();
+        self.process.wait().map(|_| ()).unwrap_or_default();
+    }
+}
+
+fn first_line(process: &mut Child, failure: &str) -> Result<String, String> {
+    let mut line = String::new();
+    let read = process
+        .stdout
+        .take()
+        .map(|stdout: ChildStdout| BufReader::new(stdout).read_line(&mut line));
+    if matches!(read, Some(Ok(length)) if length > 0) {
+        Ok(line.trim().to_owned())
+    } else {
+        process.kill().unwrap_or_default();
+        Err(failure.to_owned())
+    }
+}
+
+fn make_private_folder(folder: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::create_dir_all(folder)
+        .and_then(|()| std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700)))
+        .map_err(|error| format!("cannot make {}: {error}", folder.display()))
 }
 
 /// The program, running on a virtual screen, with its frame log being copied into a file.
