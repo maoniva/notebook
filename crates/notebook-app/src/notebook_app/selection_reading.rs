@@ -25,9 +25,6 @@ impl NotebookApp {
         }
     }
 
-    /// Reads back the note of the selection when its blocks were let go of, and moves the viewport to show the
-    /// selection head. Says whether the selection is loaded. It does not tell the platform, since the platform may
-    /// be asking through the text input document.
     pub(super) fn read_selection_back(&mut self) -> bool {
         if self.selection_is_loaded() {
             return true;
@@ -51,8 +48,6 @@ impl NotebookApp {
         true
     }
 
-    /// The range the platform names as the selection, once the selection is read back, when the platform names the
-    /// selection the app gave it while the selection was not in the input text. `None` when it cannot be read back.
     pub(super) fn input_range_after_reading_selection(
         &mut self,
         range: InputRange,
