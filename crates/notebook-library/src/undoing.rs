@@ -20,6 +20,13 @@ impl OpenLibrary {
         self.undo_steps.record(planned, joining);
     }
 
+    /// Joins the latest undo step to the one before it, as [`UndoSteps::join_latest_two`] does.
+    ///
+    /// [`UndoSteps::join_latest_two`]: notebook_editing::UndoSteps::join_latest_two
+    pub fn join_latest_undo_steps(&mut self) {
+        self.undo_steps.join_latest_two();
+    }
+
     /// Ends the open undo step, so the next edit starts a new one.
     pub const fn end_undo_step(&mut self) {
         self.undo_steps.end_step();

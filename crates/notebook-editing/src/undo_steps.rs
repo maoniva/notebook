@@ -142,6 +142,23 @@ impl UndoSteps {
         self.open_typing = typing_in;
     }
 
+    /// Joins the latest undo step to the one before it, as one step that ends, for an action that makes two edits,
+    /// such as a composition over a selection across blocks, which deletes the selection and then puts its text in.
+    /// Two steps of which one adds or removes notes stay two, as typing does not join such a step either.
+    pub fn join_latest_two(&mut self) {
+        self.end_step();
+        let mut latest = self.done.iter().rev().take(2);
+        let (Some(later), Some(earlier)) = (latest.next(), latest.next()) else {
+            return;
+        };
+        if later.adds_or_removes_notes() || earlier.adds_or_removes_notes() {
+            return;
+        }
+        if let (Some(later), Some(earlier)) = (self.done.pop_back(), self.done.pop_back()) {
+            self.done.push_back(earlier.joined(&later));
+        }
+    }
+
     /// Ends the open undo step, so the next edit starts a new one.
     pub const fn end_step(&mut self) {
         self.open_typing = None;

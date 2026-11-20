@@ -1,0 +1,48 @@
+# Composing over a selection that runs across blocks deletes the selected text and composes where it was, and the
+# deletion and the composition are one undo step: one Undo puts back both blocks as they were, with the selection,
+# and leaves the typing before it, which is a step of its own. Across notes it puts back both notes.
+
+note
+  body "Eggs"
+  body "Milk"
+note
+  body "Tea"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+refresh
+type "s"
+expect note 1 blocks body "sEggs", body "Milk"
+expect input text "sEggs\nMilk"
+
+# From after "sEg" in the first block to after "Mi" in the second.
+platform selects 3 to 8
+expect selection from note 1 block 1 offset 3 to note 1 block 2 offset 2
+input method composes "o"
+input method composes "oa"
+input method commits "oat"
+expect note 1 blocks body "sEgoatlk"
+
+press keys for undo
+expect note 1 blocks body "sEggs", body "Milk"
+expect selection from note 1 block 1 offset 3 to note 1 block 2 offset 2
+press keys for undo
+expect note 1 blocks body "Eggs", body "Milk"
+
+# Across notes, the deletion leaves the end of each note, and the one Undo puts both notes back.
+platform selects 7 to 7
+press keys for extend selection down
+expect selection from note 1 block 2 offset 2 to note 2 block 1 offset 2
+input method composes "n"
+input method commits "nt"
+expect note 1 blocks body "Eggs", body "Mint"
+expect note 2 blocks body "a"
+press keys for undo
+expect note 1 blocks body "Eggs", body "Milk"
+expect note 2 blocks body "Tea"
+expect selection from note 1 block 2 offset 2 to note 2 block 1 offset 2
+refresh
+expect frame

@@ -282,9 +282,13 @@ impl TextInputDocument for NotebookApp {
         self.withdraw_toolbar();
         if self.composition.is_some() {
             if let Some(range) = self.range_without_composition(range) {
-                self.let_go_of_composition();
+                let finishes_deletion = self
+                    .let_go_of_composition()
+                    .is_some_and(|composition| composition.finishes_deletion());
                 self.library.end_undo_step();
-                self.replace_input_range(range, text);
+                if self.replace_input_range(range, text) && finishes_deletion {
+                    self.library.join_latest_undo_steps();
+                }
                 self.library.end_undo_step();
                 return;
             }
@@ -316,9 +320,9 @@ impl TextInputDocument for NotebookApp {
 }
 
 impl NotebookApp {
-    fn replace_input_range(&mut self, range: InputRange, text: &str) {
+    fn replace_input_range(&mut self, range: InputRange, text: &str) -> bool {
         let Some((start, end)) = self.input_range_positions(range) else {
-            return;
+            return false;
         };
         self.load_blocks_beside(start);
         self.load_blocks_beside(end);
@@ -337,19 +341,20 @@ impl NotebookApp {
         let joined = self.is_one_line_break(start, end);
         if joined && !self.apply_edit(&Edit::JoinBlock { block: end.block }) {
             self.selection = before;
-            return;
+            return false;
         }
         let mut pieces = typed_pieces(text);
         if pieces.is_empty() {
             pieces.push(TypedPiece::Text(String::new()));
         }
-        self.type_pieces(&pieces);
+        let typed = self.type_pieces(&pieces);
         self.keep_input_stretch_after_typing();
         self.caret_blink.restart(self.last_event_time);
         if let Some(selection) = self.selection {
             self.reveal(selection.head);
         }
         self.requests.push(HostRequest::Frame);
+        joined || typed
     }
 
     pub(super) fn selection_in_input(&self) -> InputSelection {

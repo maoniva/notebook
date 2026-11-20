@@ -11,7 +11,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| Composing text that holds a line break, or that replaces text across blocks. `NotebookApp` leaves line breaks out of composing text, and deletes a range across blocks as an edit of its own before it composes at the caret, so undo takes that deletion back separately. | `notebook-app` |
+| Composing text that holds a line break. `NotebookApp` leaves line breaks out of composing text. | `notebook-app` |
 | Keeping a composition while an input method replaces text in another block. Text replaced before or after the composing text in its own block keeps the composition; anywhere else the composition ends first. | `notebook-app` |
 | Hiding the caret while composing. winit's `Preedit` with no selection asks for it hidden; the desktop host puts the caret at the end of the composing text instead. | `host` (desktop), `notebook-app` |
 | Sentences in the text input document. `unit_boundary` takes `TextUnit::Sentence` as a block, since text layout finds no sentence boundaries. | `text-layout`, `notebook-app` |
