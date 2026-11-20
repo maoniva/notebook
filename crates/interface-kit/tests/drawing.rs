@@ -130,28 +130,26 @@ fn a_row_draws_its_shadow_glass_and_edge_then_its_controls_clipped_to_the_bar() 
     assert_eq!(edge[0], PathStep::MoveTo(Point::new(118.0, 50.5)));
     assert_eq!(
         drawn(&row)[3..],
-        [
-            Drawn::Clip(
-                Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
-                18.0,
-                vec![
-                    Drawn::Rounded(control(105.0), 13.0, ON),
-                    Drawn::Glyphs {
-                        colour: INK,
-                        inside: Some(0)
-                    },
-                    Drawn::Rounded(control(133.0), 13.0, HOVERED),
-                    Drawn::Glyphs {
-                        colour: INK,
-                        inside: Some(1)
-                    },
-                    Drawn::Glyphs {
-                        colour: INK,
-                        inside: Some(2)
-                    },
-                ]
-            ),
-        ]
+        [Drawn::Clip(
+            Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
+            18.0,
+            vec![
+                Drawn::Rounded(control(105.0), 13.0, ON),
+                Drawn::Glyphs {
+                    colour: INK,
+                    inside: Some(0)
+                },
+                Drawn::Rounded(control(133.0), 13.0, HOVERED),
+                Drawn::Glyphs {
+                    colour: INK,
+                    inside: Some(1)
+                },
+                Drawn::Glyphs {
+                    colour: INK,
+                    inside: Some(2)
+                },
+            ]
+        ),]
     );
 }
 
