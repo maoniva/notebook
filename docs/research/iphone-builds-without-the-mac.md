@@ -13,6 +13,8 @@ the real `notebook-ios`, bundled SQLite included. It took 40 s, and 5 s after a 
 used for any of it. What is left is signing with the owner's key and serving an install link over Tailscale. The
 key has to be exported from the Mac's keychain, which needs the owner at the Mac once. Once that is done, an agent
 on Linux can take a change to the phone in about a minute.
+Until then, a binary built on Linux can reach the phone through ticket #80's `tools/share-iphone.sh --binary`,
+which signs it on the Mac in seconds, with no build there.
 
 **Tried:** the build and the link on Linux. **Not tried:** signing, installing on the phone, and anything about
 Xcode Cloud. Those wait until the owner exports the key or runs a workflow.
@@ -79,9 +81,11 @@ None of these steps has been tried. Each waits for the key, which waits for the 
    writes (`application-identifier`, `com.apple.developer.team-identifier`, `get-task-allow`). The check is
    `codesign --verify --strict` on the Mac, on a copy of the bundle.
 4. **Installing.** An `.ipa`, a manifest and an install page, served from Linux with Tailscale Serve. The phone is
-   on the tailnet as `iphone-13-mini`. Ticket #80 builds the same kind of link on the Mac, and its page, manifest
-   and `.ipa` are static files that Linux can serve just as well. Linux already serves something of another
-   program's on port 10443; a link for this would take a port of its own.
+   on the tailnet as `iphone-13-mini`. Ticket #80's `tools/share-iphone.sh` serves the same three files from the
+   Mac through `tools/share-iphone-server.py`, so Linux can serve them the same way, on a Serve port of its own.
+   Linux already serves another program's page on port 10443, which stays as it is. Each build needs a build
+   number higher than the installed one, as `tools/bundle-ios.sh --build-number` gives, or iOS will not take it as
+   an update.
 
 ### What one build costs
 
@@ -178,9 +182,13 @@ Read, not tried on a phone:
   signing per change. But it is an architecture change, needing a design note and a decision record under ADR 0006,
   and a ticket or two of work. Interpreted code is much slower, by an amount not measured here. Any native change
   still needs a Mac build of the shell. With the Linux route working, it has little left to offer.
-- **Linux compiles, the Mac links and signs.** This needs the Mac on with the owner logged in, but only for
-  seconds. `rust-lld` cannot merge the objects into one for the Mac to link (trial 5), so the 156 link inputs
-  (260 MB) go over, and only the changed crates differ from one build to the next.
+- **Linux builds, the Mac only signs and serves: possible today, with no key export.** Linux now links the whole
+  program, and ticket #80's `tools/share-iphone.sh --binary <notebook-ios binary>` signs a binary built elsewhere
+  in the owner's session and serves it from the Mac, with no build there. An agent builds on Linux in about 5 s,
+  copies the 8 MB binary to the Mac and runs that command. The Mac has to be on with the owner logged in, for
+  seconds and not for a build. Not tried: a Linux binary has not been through `share-iphone.sh` yet. Without the
+  SDK on Linux, the Mac would have to link as well, and since `rust-lld` cannot merge the objects into one (trial
+  5), all 156 link inputs (260 MB) would go over. Only the changed crates differ from one build to the next.
 - **GitHub Actions on macOS.** The repository is private, and GitHub Free includes "$12 USD" a month at "$0.062" a
   macOS minute ([GitHub billing][gha]), which is about 190 minutes. It needs the key as a repository secret.
 - **The Mac builds, as now (ticket #80).** Several minutes a round at best. The Mac's build queue took 12 minutes
