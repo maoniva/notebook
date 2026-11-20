@@ -63,7 +63,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier. | Layout, drawing, platform types |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
-| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement and list drag. It is also the document that the platform's text input queries (ADR 0007). | Storage, drawing, platform calls |
+| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, scrolling and list drag. It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
 | `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
 | `notebook-app` | Puts the parts together and implements the app side of the host contract. The only crate that sees all of them. | Platform calls |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |

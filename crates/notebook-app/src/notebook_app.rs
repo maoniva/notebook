@@ -11,7 +11,7 @@ use notebook_drawing::{
     BlockLayout, ViewportContents, draw_caret, draw_composing_underlines, draw_paper,
     draw_viewport_with_moved_blocks,
 };
-use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
+use notebook_editor::{CaretBlink, ClickCounting, PointerSelecting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
@@ -60,7 +60,6 @@ use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use scroller::KnownScroller;
-use selecting::PointerSelecting;
 use selection_reading::SelectionHeadNote;
 use text_input::{InputStretch, OpenComposition};
 pub use toolbar::DrawnToolbarControl;

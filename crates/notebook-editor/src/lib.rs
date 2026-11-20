@@ -35,6 +35,7 @@ mod list_drag_slides;
 mod list_dragging;
 mod list_marker_reach;
 mod new_note_pull;
+mod pointer_selecting;
 mod text_commands;
 mod typing;
 mod unit_boundaries;
@@ -60,6 +61,7 @@ pub use list_dragging::{
 };
 pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use new_note_pull::{NewNotePull, PullChange};
+pub use pointer_selecting::PointerSelecting;
 pub use text_commands::action_for_text_command;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 pub use unit_boundaries::UnitBoundaries;
