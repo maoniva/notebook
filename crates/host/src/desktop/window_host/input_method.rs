@@ -40,7 +40,7 @@ pub struct SurroundingText {
     /// The excerpt.
     pub text: String,
     /// The selection head, in bytes from the excerpt's start.
-    pub cursor: usize,
+    pub head: usize,
     /// The selection anchor, in bytes from the excerpt's start.
     pub anchor: usize,
 }
@@ -242,7 +242,7 @@ pub fn surrounding_text(document: &dyn TextInputDocument) -> SurroundingText {
     }
     SurroundingText {
         text: text[start..end].to_owned(),
-        cursor: head - start,
+        head: head - start,
         anchor: anchor.clamp(start, end) - start,
     }
 }

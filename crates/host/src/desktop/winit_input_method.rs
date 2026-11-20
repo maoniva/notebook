@@ -74,7 +74,7 @@ fn told_line(request: &InputMethodRequest) -> String {
     format!(
         "input method {said}: surrounding text {:?}, cursor {}, anchor {}, caret area {} {}, {} by {}",
         surrounding.text,
-        surrounding.cursor,
+        surrounding.head,
         surrounding.anchor,
         caret.origin.x,
         caret.origin.y,
@@ -94,7 +94,7 @@ fn request_data(state: &InputMethodState) -> ImeRequestData {
     let surrounding = &state.surrounding_text;
     if let Ok(text) = ImeSurroundingText::new(
         surrounding.text.clone(),
-        surrounding.cursor,
+        surrounding.head,
         surrounding.anchor,
     ) {
         data = data.with_surrounding_text(text);

@@ -340,8 +340,8 @@ impl NotebookApp {
             self.scrolling = scrolling(state);
         }
         if before.map(|before| before.area.size) != Some(state.area.size) {
-            let anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
-            self.lay_out_anew(anchor);
+            let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
+            self.lay_out_anew(viewport_anchor);
         }
         self.follow_keyboard(before, state);
         self.requests.push(HostRequest::Frame);

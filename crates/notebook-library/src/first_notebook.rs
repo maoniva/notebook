@@ -28,7 +28,7 @@ impl OpenLibrary {
             id,
             name,
             notes: Vec::new(),
-            anchor: None,
+            viewport_anchor: None,
         });
         self.loaded_blocks.clear();
         self.reaches_start = true;

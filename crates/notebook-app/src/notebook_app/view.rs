@@ -35,7 +35,7 @@ impl NotebookApp {
         view.set_room_below_last_note(self.room_below_last_note());
         view.set_laid_out_run(run);
         match notebook
-            .anchor
+            .viewport_anchor
             .and_then(|anchor| Some((anchor.block, anchor.distance_below_viewport_top?)))
         {
             Some((block, distance)) => view.set_viewport_anchor(ViewportAnchor {

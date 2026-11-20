@@ -77,7 +77,7 @@ impl OpenLibrary {
             self.found_no_notebook = true;
             return;
         };
-        let anchor_place = launched.anchor.and_then(|anchor| {
+        let anchor_place = launched.viewport_anchor.and_then(|anchor| {
             launched
                 .blocks
                 .iter()
@@ -92,7 +92,7 @@ impl OpenLibrary {
             id: launched.id,
             name: launched.name,
             notes: launched.notes,
-            anchor: launched.anchor,
+            viewport_anchor: launched.viewport_anchor,
         });
     }
 

@@ -42,7 +42,7 @@ pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
     let notebook = library.notebook().ok_or("the library holds no notebook")?;
     let notebook_id = notebook.id;
     let anchor = notebook
-        .anchor
+        .viewport_anchor
         .ok_or("the library holds no saved viewport anchor")?;
     let first = library
         .loaded_blocks()

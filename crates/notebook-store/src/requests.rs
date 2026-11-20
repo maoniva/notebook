@@ -139,7 +139,7 @@ pub struct LaunchedNotebook {
     /// Its notes, in notebook order.
     pub notes: Vec<NoteSummary>,
     /// Where it opens. `None` when it holds no block.
-    pub anchor: Option<LaunchAnchor>,
+    pub viewport_anchor: Option<LaunchAnchor>,
     /// The blocks around the anchor, in notebook order.
     pub blocks: Vec<NoteBlock>,
 }

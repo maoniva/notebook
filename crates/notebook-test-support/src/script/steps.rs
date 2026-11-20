@@ -92,12 +92,12 @@ impl fmt::Display for BlockName {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PositionName {
     pub block: BlockName,
-    pub offset: usize,
+    pub text_offset: usize,
 }
 
 impl fmt::Display for PositionName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} offset {}", self.block, self.offset)
+        write!(f, "{} offset {}", self.block, self.text_offset)
     }
 }
 
@@ -340,7 +340,10 @@ fn position_name(values: &mut Values) -> Result<PositionName, String> {
     let block = block_name(values)?;
     values.exactly("offset")?;
     let offset = values.number("a text offset in bytes")?;
-    Ok(PositionName { block, offset })
+    Ok(PositionName {
+        block,
+        text_offset: offset,
+    })
 }
 
 fn read_expect_selection(values: &mut Values) -> Result<Step, String> {

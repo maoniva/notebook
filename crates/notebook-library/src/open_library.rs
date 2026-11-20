@@ -51,7 +51,7 @@ pub struct OpenNotebook {
     /// Its notes, in notebook order.
     pub notes: Vec<NoteSummary>,
     /// Where it opens. `None` when it holds no block.
-    pub anchor: Option<LaunchAnchor>,
+    pub viewport_anchor: Option<LaunchAnchor>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

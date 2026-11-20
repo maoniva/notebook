@@ -90,24 +90,28 @@ impl NotebookApp {
     }
 
     fn viewport_anchor_to_save(&self, view: &NotebookView) -> Option<ViewportAnchorToSave> {
-        let anchor = view.viewport_anchor()?;
+        let viewport_anchor = view.viewport_anchor()?;
         let notebook = self.library.notebook()?.id;
-        let distance = anchor
+        let distance = viewport_anchor
             .distance_below_viewport_top
             .clamp(i64::from(i32::MIN), i64::from(i32::MAX));
         Some(ViewportAnchorToSave {
             notebook,
-            block: anchor.block,
+            block: viewport_anchor.block,
             distance_below_viewport_top: i32::try_from(distance).unwrap_or_default(),
-            height_above_in_note: self.height_above_in_note(view, anchor),
+            height_above_in_note: self.height_above_in_note(view, viewport_anchor),
         })
     }
 
-    fn height_above_in_note(&self, view: &NotebookView, anchor: ViewportAnchor) -> Option<u32> {
+    fn height_above_in_note(
+        &self,
+        view: &NotebookView,
+        viewport_anchor: ViewportAnchor,
+    ) -> Option<u32> {
         let loaded = self.library.loaded_blocks();
         let place = loaded
             .iter()
-            .position(|note_block| note_block.block.id() == anchor.block)?;
+            .position(|note_block| note_block.block.id() == viewport_anchor.block)?;
         let note = loaded[place].note;
         let first_in_note = loaded[..place]
             .iter()
@@ -118,7 +122,7 @@ impl NotebookApp {
         }
         let top_of = |block| view.placed(block).map(|placed| placed.block_top);
         let note_top = top_of(loaded[first_in_note].block.id())?;
-        let anchor_top = top_of(anchor.block)?;
-        u32::try_from(anchor_top.checked_sub(note_top)?).ok()
+        let viewport_anchor_top = top_of(viewport_anchor.block)?;
+        u32::try_from(viewport_anchor_top.checked_sub(note_top)?).ok()
     }
 }

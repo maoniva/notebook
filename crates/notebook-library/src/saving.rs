@@ -136,7 +136,7 @@ impl Saving {
             .iter()
             .filter_map(|summary| Some((summary.id, summary.height?)))
             .collect();
-        self.saved_anchor = notebook.anchor.and_then(|anchor| {
+        self.saved_anchor = notebook.viewport_anchor.and_then(|anchor| {
             Some(ViewportAnchorToSave {
                 notebook: notebook.id,
                 block: anchor.block,

@@ -54,7 +54,7 @@ impl ScriptRun {
 
     fn is_at(&self, position: TextPosition, named: PositionName) -> Result<bool, String> {
         let block = self.names.block(named.block)?;
-        Ok(position.block == block && position.text_offset.get() == named.offset)
+        Ok(position.block == block && position.text_offset.get() == named.text_offset)
     }
 
     fn said(&self, selection: Selection) -> String {

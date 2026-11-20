@@ -208,7 +208,7 @@ fn state(text: &str, cursor: usize, caret_x: f32) -> InputMethodState {
         content_type: NOTE_TEXT,
         surrounding_text: SurroundingText {
             text: text.to_owned(),
-            cursor,
+            head: cursor,
             anchor: cursor,
         },
         caret_area: Rect::new(Point::new(caret_x, 200.0), Size::new(2.0, 20.0)),
@@ -369,5 +369,5 @@ fn the_surrounding_text_is_cut_on_character_boundaries_around_the_caret() {
 
     assert_eq!(surrounding.text.len(), 3_998);
     assert!(surrounding.text.len() <= MOST_SURROUNDING_TEXT_BYTES);
-    assert_eq!((surrounding.cursor, surrounding.anchor), (1_998, 1_998));
+    assert_eq!((surrounding.head, surrounding.anchor), (1_998, 1_998));
 }

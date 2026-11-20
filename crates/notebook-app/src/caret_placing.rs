@@ -41,9 +41,9 @@ impl PlacingCaret<'_> {
     }
 
     pub fn caret_at_launch(&self) -> Option<TextPosition> {
-        let anchor = self.library.notebook()?.anchor?;
-        if anchor.distance_below_viewport_top.is_none() {
-            return self.end_of(anchor.block);
+        let viewport_anchor = self.library.notebook()?.viewport_anchor?;
+        if viewport_anchor.distance_below_viewport_top.is_none() {
+            return self.end_of(viewport_anchor.block);
         }
         let viewport = self.view.viewport_offset()..self.view.viewport_bottom();
         let first_in_viewport = self
@@ -51,7 +51,7 @@ impl PlacingCaret<'_> {
             .laid_out_blocks()
             .iter()
             .find(|placed| viewport.contains(&placed.block_top))
-            .map_or(anchor.block, |placed| placed.block);
+            .map_or(viewport_anchor.block, |placed| placed.block);
         Some(start_of(first_in_viewport))
     }
 
