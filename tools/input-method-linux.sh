@@ -1,11 +1,14 @@
 #!/bin/sh
-# Composes text with a real input method, IBus with its Chinese pinyin engine, in the real program on the small
-# generated library: under a virtual X screen, where IBus answers through XIM, and under a headless GNOME session on
-# Wayland, where it answers through text-input-v3. Each runs on a session bus, IBus and settings of its own under
-# the output folder, so the desktop's own session is never touched. The keys "n i h a o" and space compose and
-# commit 你好 at the caret. The program's frame log records what the host tells the input method after each change,
-# and the check passes when the surrounding text it was told, which is the text of the blocks around the caret,
-# holds 你好. Run it through `livetree task input-method`, with `x11` or `wayland` after `--` to run one.
+# Opens the real program on the small generated library on the graphics card, under a headless GNOME session on
+# this machine's graphics card, scrolls it with the wheel, and composes text with a real input method, IBus with its
+# Chinese pinyin engine: as an X11 window through Xwayland, where IBus answers through XIM, and as a Wayland window,
+# where it answers through text-input-v3. Each runs on a session bus, IBus and settings of its own under the output
+# folder, so the desktop's own session is never touched. Keys and the wheel go through Mutter's RemoteDesktop
+# interface, the compositor's own input path. The keys "n i h a o" and space compose and commit 你好 at the caret.
+# The check passes when the frame log says the frames were drawn on the graphics card, not the software driver; a
+# frame was presented after the wheel turned, with the caret moved by the scroll in what the host told the input
+# method; and the surrounding text the input method was told, the text of the blocks around the caret, holds 你好.
+# Run it through `livetree task input-method`, with `x11` or `wayland` after `--` to run one.
 #
 # Usage: tools/input-method-linux.sh [x11|wayland ...]
 set -eu
@@ -31,47 +34,48 @@ if [ "${1:-}" = "--inside" ]; then
             [ "$waited" -lt 60 ] || { echo "on $session: $2" >&2; exit 1; }
         done
     }
+    unset DISPLAY
+    export WAYLAND_DISPLAY=notebook-input-method XDG_SESSION_TYPE=wayland
+    no_x11=--no-x11
+    [ "$session" = x11 ] && no_x11=
+    gsettings set org.gnome.desktop.interface enable-hot-corners false
+    gnome-shell --wayland --headless $no_x11 --virtual-monitor 1280x960 \
+        --wayland-display "$WAYLAND_DISPLAY" >"$output_folder/gnome-shell.log" 2>&1 &
+    started_pids="$started_pids $!"
+    wait_until "[ -S '$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY' ] && ibus address | grep -q '^unix:'" \
+        "GNOME and IBus did not start"
+    sleep 3
+    wait_until "ibus engine libpinyin; ibus engine | grep -qx libpinyin" "IBus did not take the pinyin engine"
     case "$session" in
         x11)
+            wait_until "grep -q 'Using public X11 display' '$output_folder/gnome-shell.log'" "Xwayland did not start"
+            DISPLAY=$(sed -n 's/.*Using public X11 display \(:[0-9]*\),.*/\1/p' "$output_folder/gnome-shell.log")
+            XAUTHORITY=$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* | head -n 1)
+            IBUS_ADDRESS=$(ibus address)
             unset WAYLAND_DISPLAY
-            display_number_file="$output_folder/display-number"
-            Xvfb -displayfd 3 -screen 0 1280x960x24 -nolisten tcp 3>"$display_number_file" \
-                2>"$output_folder/xvfb.log" &
-            started_pids="$started_pids $!"
-            wait_until "[ -s '$display_number_file' ]" "Xvfb did not start"
-            export DISPLAY=":$(cat "$display_number_file")" XMODIFIERS=@im=ibus XDG_SESSION_TYPE=x11
-            ibus-daemon --xim --panel disable --replace >"$output_folder/ibus-daemon.log" 2>&1 &
-            started_pids="$started_pids $!"
-            wait_until "ibus address" "IBus did not start"
-            sleep 1
-            ;;
-        wayland)
-            unset DISPLAY
-            export WAYLAND_DISPLAY=notebook-input-method XDG_SESSION_TYPE=wayland
-            gnome-shell --wayland --headless --no-x11 --virtual-monitor 1280x960 \
-                --wayland-display "$WAYLAND_DISPLAY" >"$output_folder/gnome-shell.log" 2>&1 &
-            started_pids="$started_pids $!"
-            wait_until "[ -S '$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY' ] && ibus address" "GNOME and IBus did not start"
-            sleep 3
+            export DISPLAY XAUTHORITY IBUS_ADDRESS XMODIFIERS=@im=ibus XDG_SESSION_TYPE=x11
             ;;
     esac
-    wait_until "ibus engine libpinyin; ibus engine | grep -qx libpinyin" "IBus did not take the pinyin engine"
     NOTEBOOK_FRAME_LOG=1 "$program" "$output_folder/library.sqlite" 2>"$output_folder/frames.log" &
     started_pids="$started_pids $!"
     wait_until "grep -q 'frame 1 presented' '$output_folder/frames.log'" "the program presented no frame"
     sleep 1
-    case "$session" in
-        x11)
-            xdotool search --sync --name "^Notebook Rust$" windowfocus --sync
-            sleep 0.5
-            for key in n i h a o; do xdotool key "$key"; sleep 0.3; done
-            sleep 0.5
-            xdotool key space
-            ;;
-        wayland)
-            python3 "$repository_root/tools/press-keys-wayland.py" Escape sleep1 n i h a o sleep0.5 space
-            ;;
-    esac
+    mkfifo "$output_folder/input"
+    python3 "$repository_root/tools/remote-desktop-input.py" --lines <"$output_folder/input" \
+        >"$output_folder/input-done" &
+    started_pids="$started_pids $!"
+    exec 4>"$output_folder/input"
+    sent=0
+    send() {
+        echo "$1" >&4
+        sent=$((sent + 1))
+        wait_until "[ \$(grep -c done '$output_folder/input-done') -ge $sent ]" "the input did not do $1"
+    }
+    send "keys Escape sleep1 pointer640,480,1280,960"
+    wc -l <"$output_folder/frames.log" >"$output_folder/lines-before-wheel"
+    send "keys wheel-up1 sleep1"
+    wc -l <"$output_folder/frames.log" >"$output_folder/lines-after-wheel"
+    send "keys n i h a o sleep0.5 space"
     sleep 1
     exit 0
 fi
@@ -94,8 +98,28 @@ for session in "$@"; do
     env XDG_CONFIG_HOME="$output_folder/config" XDG_RUNTIME_DIR="$output_folder/runtime" \
         XDG_DATA_HOME="$output_folder/data" XDG_CACHE_HOME="$output_folder/cache" \
         dbus-run-session -- "$0" --inside "$session" || status=$?
-    told=$(grep "^input method" "$output_folder/frames.log" | tail -n 1 || true)
-    if [ "$status" -eq 0 ] && grep "^input method" "$output_folder/frames.log" |
+    frames=$output_folder/frames.log
+    told=$(grep "^input method" "$frames" | tail -n 1 || true)
+    drawn_on=$(grep "^graphics card ready" "$frames" | tail -n 1 || true)
+    if [ "$status" -eq 0 ] && echo "$drawn_on" | grep -q "software_driver=false"; then
+        echo "On $session: drawn on the graphics card: $drawn_on"
+    else
+        echo "On $session: not drawn on the graphics card: ${drawn_on:-no graphics card was made ready}" >&2
+        failed=1
+    fi
+    before=$(cat "$output_folder/lines-before-wheel" 2>/dev/null || echo 0)
+    after=$(cat "$output_folder/lines-after-wheel" 2>/dev/null || echo 0)
+    caret_before=$(head -n "$before" "$frames" | grep "caret area" | tail -n 1 | sed 's/.*caret area //')
+    while_scrolling=$(sed -n "$((before + 1)),${after}p" "$frames")
+    caret_after=$(echo "$while_scrolling" | grep "caret area" | tail -n 1 | sed 's/.*caret area //')
+    if echo "$while_scrolling" | grep -q " presented:" && [ -n "$caret_after" ] &&
+        [ "$caret_after" != "$caret_before" ]; then
+        echo "On $session: the wheel scrolled; the caret area went from $caret_before to $caret_after"
+    else
+        echo "On $session: the wheel scrolled nothing; the caret area stayed at $caret_before" >&2
+        failed=1
+    fi
+    if [ "$status" -eq 0 ] && grep "^input method" "$frames" |
         grep -q "surrounding text \"[^\"]*$committed_text"; then
         echo "On $session: $committed_text was committed. The last the input method was told: $told"
     else
