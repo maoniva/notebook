@@ -41,7 +41,7 @@ pub const ALL: &[Measurement] = &[
 pub fn usage() -> String {
     let mut usage = "usage: cargo xtask speed [measurement...] [--logs <folder>]\n\n\
                      Without --logs, it builds the programs, measures and keeps the logs under \
-                     target/speed/<measurement> in the worktree.\n\
+                     /var/tmp/notebook-rust/speed/<worktree>/<measurement>.\n\
                      With --logs, it reports the logs already in <folder>/<measurement>.\n\nmeasurements:\n"
         .to_owned();
     for measurement in ALL {
@@ -100,7 +100,7 @@ fn measure_and_report(
 ) -> Result<bool, String> {
     let measuring = logs_folder.is_none();
     let logs_folder = logs_folder.map_or_else(
-        || root.join(measuring::LOGS_FOLDER),
+        || measuring::logs_folder(root),
         |folder| root.join(folder),
     );
     if measuring {
