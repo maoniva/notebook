@@ -33,7 +33,7 @@ knob-dragged 2.000 to 0.2500
 scroller-moved 3.000 to 70.00
 scroller-extent 3.000 extent 1000.00 visible 900.00
 frame-drawn 4.000 took 2.500
-frame-contents 4.200 blocks 6 bounce -12 kept
+frame-contents 4.200 items 6 bounce -12 kept
 committed 5.000 at 70.00 knob 0.7000 took 0.500
 ";
 
@@ -162,10 +162,10 @@ fn a_frame_the_app_kept_does_not_show_the_input_it_followed() {
         "\
 knob-dragged 1.000 to 0.5000
 scroller-moved 1.500 to 500.00
-frame-contents 2.400 blocks 6 bounce 0 kept
+frame-contents 2.400 items 6 bounce 0 kept
 frame-drawn 2.500 took 1.000
 committed 3.000 at 500.00 knob 0.5000 took 0.500
-frame-contents 19.900 blocks 7 bounce 0 new
+frame-contents 19.900 items 7 bounce 0 new
 frame-drawn 20.000 took 1.000
 committed 20.500 at 500.00 knob 0.5000 took 0.500
 ",
@@ -185,7 +185,7 @@ committed 20.500 at 500.00 knob 0.5000 took 0.500
 }
 
 #[test]
-fn a_frame_the_app_drew_with_no_blocks_and_notes_drawn_away_from_the_bounce_are_named() {
+fn a_frame_the_app_drew_with_no_content_and_content_drawn_away_from_the_bounce_are_named() {
     let native = trace(&[
         REFRESHES,
         DRAG_TOWARDS_THE_END,
@@ -201,11 +201,11 @@ committed 19.667 at 104.00 knob 1.0000 took 0.500
         DRAG_TOWARDS_THE_END,
         "\
 scroller-moved 1.500 to 100.00
-frame-contents 2.400 blocks 0 bounce 0 new
+frame-contents 2.400 items 0 bounce 0 new
 frame-drawn 2.500 took 1.000
 committed 3.000 at 100.00 knob 1.0000 took 0.500
 scroller-moved 18.167 to 104.00
-frame-contents 18.900 blocks 5 bounce 1 new
+frame-contents 18.900 items 5 bounce 1 new
 frame-drawn 19.000 took 1.000
 committed 19.667 at 104.00 knob 1.0000 took 0.500
 ",
@@ -216,8 +216,8 @@ committed 19.667 at 104.00 knob 1.0000 took 0.500
     assert_eq!(
         comparison.differences,
         vec![
-            "1 of 2 frames the app drew showed no blocks".to_owned(),
-            "the app drew the notes up to 3.0 points from where the scroll view's bounce put them"
+            "1 of 2 frames the app drew showed none of its content".to_owned(),
+            "the app drew its content up to 3.0 points from where the scroll view's bounce put them"
                 .to_owned(),
         ]
     );

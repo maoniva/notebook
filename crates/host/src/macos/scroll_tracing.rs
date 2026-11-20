@@ -198,7 +198,7 @@ pub fn note_frame_contents(contents: super::FrameContents) {
         let at_ms = tracing.ms_now();
         tracing.trace.entries.push(ScrollTraceEntry::FrameContents {
             at_ms,
-            blocks: contents.blocks,
+            drawn_items: contents.drawn_items,
             bounce: contents.bounce,
             kept: contents.kept,
         });

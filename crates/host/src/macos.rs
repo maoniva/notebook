@@ -200,12 +200,12 @@ pub fn trace_scrolling<A: App + 'static>(
 /// What a frame the app drew showed, which a program that knows its app reports for a scroll trace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameContents {
-    /// How many blocks the frame drew in the viewport.
-    pub blocks: u32,
-    /// How far past an end of the notebook the frame drew the notes, in points: below the end when positive, above
+    /// How many items of its content the frame drew in the viewport.
+    pub drawn_items: u32,
+    /// How far past an end of its content the frame drew its content, in points: below the end when positive, above
     /// the start when negative.
     pub bounce: i32,
-    /// Whether the frame was the last one drawn, kept while the blocks of a far place are read.
+    /// Whether the frame was the last one drawn, kept while the app reads far content.
     pub kept: bool,
 }
 

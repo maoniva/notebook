@@ -48,12 +48,12 @@ pub struct ScrollTraceSummary {
     pub slowest_frame_ms: Option<f64>,
     /// The frames whose contents the app reported, kept or new.
     pub frames_reported: usize,
-    /// Of those, the frames that drew no blocks.
-    pub frames_without_blocks: usize,
-    /// Of those, the frames that were the last frame kept while the blocks of a far place were read, which show no
+    /// Of those, the frames that drew none of their content.
+    pub frames_without_items: usize,
+    /// Of those, the frames that were the last frame kept while the app read far content, which show no
     /// input.
     pub kept_frames: usize,
-    /// How far, at most, a new frame drew the notes from where the scroll view's place past an end put them, in
+    /// How far, at most, a new frame drew its content from where the scroll view's place past an end put them, in
     /// points, when the app reported its frames.
     pub bounce_drawn_apart: Option<f64>,
 }
@@ -101,7 +101,7 @@ pub fn summarize(trace: &ScrollTrace) -> ScrollTraceSummary {
             })
             .max_by(f64::total_cmp),
         frames_reported: reported.frames_reported,
-        frames_without_blocks: reported.frames_without_blocks,
+        frames_without_items: reported.frames_without_items,
         kept_frames: reported.kept_frames,
         bounce_drawn_apart: reported.bounce_drawn_apart,
     }
@@ -177,17 +177,17 @@ fn differ_in_offsets(
 }
 
 fn differ_in_reported_frames(app: &ScrollTraceSummary, differences: &mut Vec<String>) {
-    if app.frames_without_blocks > 0 {
+    if app.frames_without_items > 0 {
         differences.push(format!(
-            "{} of {} frames the app drew showed no blocks",
-            app.frames_without_blocks, app.frames_reported
+            "{} of {} frames the app drew showed none of its content",
+            app.frames_without_items, app.frames_reported
         ));
     }
     if let Some(apart) = app.bounce_drawn_apart
         && apart > SAME_BOUNCE_DRAWN_WITHIN
     {
         differences.push(format!(
-            "the app drew the notes up to {apart:.1} points from where the scroll view's bounce put them"
+            "the app drew its content up to {apart:.1} points from where the scroll view's bounce put them"
         ));
     }
 }
@@ -354,8 +354,8 @@ impl fmt::Display for ScrollTraceSummary {
         if self.frames_reported > 0 {
             write!(
                 f,
-                "; of {} frames drawn, {} showed no blocks and {} were kept while a far place was read",
-                self.frames_reported, self.frames_without_blocks, self.kept_frames
+                "; of {} frames drawn, {} showed none of their content and {} were kept while far content was read",
+                self.frames_reported, self.frames_without_items, self.kept_frames
             )?;
         }
         if let Some(apart) = self.bounce_drawn_apart {
