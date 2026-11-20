@@ -2,22 +2,33 @@
 # Makes the iOS app bundle "Notebook Rust" (com.avinoam.notebook-rust) from a notebook-ios binary, with the icon
 # from assets/icon. Without --device the bundle is for the simulator and signed ad hoc. With --device it is for an
 # iPhone and signed for development with an Xcode-managed provisioning profile whose application identifier covers
-# com.avinoam.notebook-rust, and the certificate in the keychain that the profile names.
+# com.avinoam.notebook-rust, and the certificate in the keychain that the profile names. The build number,
+# CFBundleVersion, is 0 unless --build-number gives another whole number; iOS takes a bundle with a higher one as an
+# update of an installed one.
 #
-# Usage: tools/bundle-ios.sh [--device] <notebook-ios binary> <app bundle to make, ending in .app>
+# Usage: tools/bundle-ios.sh [--device] [--build-number <n>] <notebook-ios binary> <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.avinoam.notebook-rust
 profiles_folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 
+usage="usage: $0 [--device] [--build-number <n>] <notebook-ios binary> <app bundle to make, ending in .app>"
 platform=simulator
+build_number=0
 if [ "${1:-}" = "--device" ]; then
     platform=device
     shift
 fi
+if [ "${1:-}" = "--build-number" ] && [ $# -ge 2 ]; then
+    build_number=$2
+    shift 2
+fi
+case "$build_number" in
+    '' | *[!0-9]*) echo "$usage" >&2; echo "The build number must be a whole number" >&2; exit 2 ;;
+esac
 if [ $# -ne 2 ]; then
-    echo "usage: $0 [--device] <notebook-ios binary> <app bundle to make, ending in .app>" >&2
+    echo "$usage" >&2
     exit 2
 fi
 binary=$1
@@ -57,7 +68,7 @@ cat > "$bundle/Info.plist" <<PLIST
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>0.0.0</string>
+    <string>$build_number</string>
     <key>CFBundleShortVersionString</key>
     <string>0.0.0</string>
     <key>CFBundleSupportedPlatforms</key>
