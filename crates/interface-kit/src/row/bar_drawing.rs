@@ -5,21 +5,24 @@ use super::{PointerLook, Row, RowItem};
 use crate::button::Face;
 use crate::{Button, ButtonShape, Theme};
 
-const HAIRLINE_WIDTH: f32 = 1.0;
-
 impl Row {
     pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
         let rect = self.rect();
         let radius = rect.size.height / 2.0;
+        let spread = f32::from(theme.sizes.row_shadow_spread);
         let shadow = Rect::new(
-            Point::new(rect.origin.x - 1.0, rect.origin.y + 1.0),
-            Size::new(rect.size.width + 2.0, rect.size.height + 2.0),
+            Point::new(rect.origin.x - spread, rect.origin.y + spread),
+            Size::new(
+                spread.mul_add(2.0, rect.size.width),
+                spread.mul_add(2.0, rect.size.height),
+            ),
         );
-        rounded(display_list, shadow, radius + 1.0, theme.row_shadow);
+        rounded(display_list, shadow, radius + spread, theme.row_shadow);
         rounded(display_list, rect, radius, theme.row_fill);
+        let edge_width = f32::from(theme.sizes.row_edge_width);
         display_list.push(DisplayItem::StrokePath {
-            path: capsule_path(inset(rect, HAIRLINE_WIDTH / 2.0)),
-            width: HAIRLINE_WIDTH,
+            path: capsule_path(inset(rect, edge_width / 2.0)),
+            width: edge_width,
             colour: theme.row_edge,
         });
         let mut inside = DisplayList::new();
@@ -50,7 +53,7 @@ impl Row {
                     self.content_left() + start + f32::from(sizes.divider_side_room),
                     middle - height / 2.0,
                 ),
-                Size::new(1.0, height),
+                Size::new(f32::from(sizes.divider_width), height),
             ),
             colour: theme.divider,
         });
@@ -108,8 +111,9 @@ impl Row {
             return;
         };
         let fill_rect = if button.shape == ButtonShape::Segment {
-            self.segment_rect(theme, index)
-                .map_or(rect, |segment| inset(segment, 2.0))
+            self.segment_rect(theme, index).map_or(rect, |segment| {
+                inset(segment, f32::from(theme.sizes.segment_on_inset))
+            })
         } else {
             rect
         };

@@ -15,7 +15,7 @@ pub struct Theme {
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
     pub row_fill: Colour,
-    /// The shadow behind a row, a pixel wider on each side and a pixel lower.
+    /// The shadow behind a row, [`ControlSizes::row_shadow_spread`] wider on each side and lower.
     pub row_shadow: Colour,
     /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
     /// label is drawn over one fill.
@@ -67,6 +67,14 @@ pub struct ControlSizes {
     pub segment_lead: u16,
     /// How thick the ring around a focused control is.
     pub focus_ring_width: u16,
+    /// How thick a row's hairline edge is.
+    pub row_edge_width: u16,
+    /// How much wider on each side and lower than its row a row's shadow is.
+    pub row_shadow_spread: u16,
+    /// How wide the line between two groups of controls is.
+    pub divider_width: u16,
+    /// How far inside its segment's place the raised fill of the segment that is on is drawn.
+    pub segment_on_inset: u16,
     /// How far a pointer moves along a row from where it pressed before the press becomes a drag of the row.
     pub drag_distance: u16,
     /// The type of a control's letters.
@@ -92,6 +100,10 @@ impl ControlSizes {
         segment_track_height: 24,
         segment_lead: 3,
         focus_ring_width: 2,
+        row_edge_width: 1,
+        row_shadow_spread: 1,
+        divider_width: 1,
+        segment_on_inset: 2,
         drag_distance: 10,
         label: ParagraphStyle {
             font_size: 14,
@@ -127,6 +139,10 @@ impl ControlSizes {
         segment_track_height: 32,
         segment_lead: 3,
         focus_ring_width: 2,
+        row_edge_width: 1,
+        row_shadow_spread: 1,
+        divider_width: 1,
+        segment_on_inset: 2,
         drag_distance: 10,
         label: ParagraphStyle {
             font_size: 17,

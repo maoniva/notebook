@@ -394,7 +394,10 @@ impl Row {
         let mut after_segment = false;
         for item in &self.items {
             let (width, segment) = match item {
-                RowItem::Divider => (f32::from(1 + sizes.divider_side_room * 2), false),
+                RowItem::Divider => (
+                    f32::from(sizes.divider_width + sizes.divider_side_room * 2),
+                    false,
+                ),
                 RowItem::Control(button) => (
                     button.width(&self.theme),
                     button.shape == ButtonShape::Segment,
