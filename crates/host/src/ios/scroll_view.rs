@@ -13,8 +13,8 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    UIColor, UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIResponder,
-    UIScrollView, UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
+    UIColor, UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
+    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
     UIScrollViewKeyboardDismissMode, UITraitEnvironment, UIUserInterfaceStyle, UIView,
     UIViewAutoresizing,
 };

@@ -34,7 +34,10 @@ impl TextInputView {
             if on_control && self.send_touch(&touch, PointerPhase::Down) == EventOutcome::Handled {
                 self.ivars().app_touches.borrow_mut().push(touch_id(&touch));
                 if kind == Some(HitKind::Toolbar) {
-                    self.ivars().toolbar_touches.borrow_mut().push(touch_id(&touch));
+                    self.ivars()
+                        .toolbar_touches
+                        .borrow_mut()
+                        .push(touch_id(&touch));
                 }
             } else {
                 passed_on.push(touch);
