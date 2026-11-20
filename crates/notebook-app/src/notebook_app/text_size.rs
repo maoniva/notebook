@@ -1,11 +1,10 @@
 use host_contract::{EventOutcome, HostRequest, HostState, HostTime};
-use notebook_drawing::caret_rect_in_viewport;
+use notebook_drawing::{DEFAULT_TEXT_SIZE, TEXT_SIZES, caret_rect_in_viewport};
 use notebook_editor::TextSizeChange;
 use notebook_view::ViewportAnchor;
 
 use super::{NotebookApp, scrolling_for};
 use crate::environment::picture;
-use crate::settings::{DEFAULT_TEXT_SIZE, TEXT_SIZES};
 
 impl NotebookApp {
     /// The text size blocks are laid out in, in whole pixels.

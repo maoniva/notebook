@@ -8,8 +8,8 @@ use host_contract::{
     WindowPlace,
 };
 use notebook_drawing::{
-    BlockLayout, ViewportContents, draw_caret, draw_composing_underlines, draw_paper,
-    draw_viewport_with_moved_blocks,
+    BlockLayout, DEFAULT_TEXT_SIZE, ViewportContents, draw_caret, draw_composing_underlines,
+    draw_paper, draw_viewport_with_moved_blocks,
 };
 use notebook_editor::{CaretBlink, ClickCounting, PointerSelecting, ViewportScrolling};
 use notebook_library::OpenLibrary;
@@ -22,7 +22,7 @@ use crate::environment::{body_line_height, text_layout_environment};
 use crate::new_ids::NewIds;
 use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
-use crate::settings::{BLOCKS_LAID_OUT_IN_A_FRAME, DEFAULT_TEXT_SIZE};
+use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
 
 mod around_viewport;
