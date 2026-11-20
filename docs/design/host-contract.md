@@ -504,6 +504,13 @@ Queries take `&self`; changes take `&mut self`. `unit` is a `TextUnit`: `Charact
 The app draws the composing text: one underline under it when `clauses` is empty, and an underline for each clause,
 heavier on the active one, when it is not.
 
+**When a change happens.** An event carries the host's time, and the platform's text input calls carry none. A host
+therefore asks for the document with `App::text_input_at(now)`, giving its time now, and the app times a change made
+through it then, as it times a change an event at `now` made, such as a note's modified time. `App::text_input()`
+gives the same document untimed, and is what `text_input_at` falls back to in an app that ignores the time. Every host
+asks with the time: the test host, the Linux host for its input method's commits, and the iOS and macOS hosts
+through `ScrollerHost::with_text_input_at`.
+
 ### What the app tells the host
 
 ```
@@ -558,7 +565,7 @@ missing. The last column is the gap, and how it is resolved.
 | Contract call | iOS | macOS | Android | Linux (winit) | Web | Gap |
 |---|---|---|---|---|---|---|
 | `text_len` | `endOfDocument` | Not asked | `getExtractedText` (length) | Not asked | push: `updateText` | None |
-| `text_in_range` | `textInRange:` | `attributedSubstringForProposedRange:actualRange:`, `attributedString` (the host adds no attributes) | `getTextBeforeCursor`, `getTextAfterCursor`, `getSelectedText`, `getSurroundingText`, `getExtractedText` | Wayland: push of an excerpt of at most 4,000 bytes, `ImeRequestData::surrounding_text`. X11: winit drops it. | push: `updateText` with the changed range | X11 drops it: a row in `docs/not-yet.md` (IBus over D-Bus) |
+| `text_in_range` | `textInRange:` | `attributedSubstringForProposedRange:actualRange:` (the host adds no attributes; `attributedString`, which is optional, is not answered) | `getTextBeforeCursor`, `getTextAfterCursor`, `getSelectedText`, `getSurroundingText`, `getExtractedText` | Wayland: push of an excerpt of at most 4,000 bytes, `ImeRequestData::surrounding_text`. X11: winit drops it. | push: `updateText` with the changed range | X11 drops it: a row in `docs/not-yet.md` (IBus over D-Bus) |
 | `selection` | `selectedTextRange` | `selectedRange` | `getExtractedText` selection, push: `updateSelection` | Wayland: push, cursor and anchor in the surrounding text. X11: dropped. | push: `updateSelection` | X11: the same row |
 | `composing_range` | `markedTextRange` | `markedRange`, `hasMarkedText` | push: the candidates range of `updateSelection` | Not asked: winit's composing text sits at the caret | Not asked: `EditContext` tracks its composition | None |
 | `line_rects` | `firstRectForRange:`, `selectionRectsForRange:` | `firstRectForCharacterRange:actualRange:` (the first rect, and its range as the actual range) | Not asked | Not asked: winit carries one rectangle, the caret's | push: `updateSelectionBounds` (the lines' union) | None |
@@ -568,17 +575,17 @@ missing. The last column is the gap, and how it is resolved.
 | `unit_boundary` | `tokenizer` (`positionFromPosition:toBoundary:inDirection:`, `rangeEnclosingPosition:withGranularity:inDirection:`, `isPosition:atBoundary:inDirection:`, `isPosition:withinTextUnit:inDirection:`), `positionFromPosition:inDirection:offset:` | Not asked: AppKit sends moves as commands | `getCursorCapsMode` (the host reads the text before the caret, as `TextUtils.getCapsMode` does), `deleteSurroundingTextInCodePoints` (by `Character`) | Not asked | Not asked | None |
 | `writing_direction` | `baseWritingDirectionForPosition:inDirection:`; `setBaseWritingDirection:forRange:` is ignored | Not asked | Not asked | Not asked | Not asked | Right-to-left text is already a row |
 | `replace_range` | `replaceRange:withText:`, `insertText:` (at the composing range or the selection), `insertDictationResult:` (joined into one text) | `insertText:replacementRange:` (`NSNotFound` means the composing range or the selection) | `commitText` (then `set_selection` for its `newCursorPosition`), `deleteSurroundingText`, `deleteSurroundingTextInCodePoints` (as empty replacements) | `Ime::Commit` at the composing range or the selection; `Ime::DeleteSurrounding` (Wayland only), deletion first; a key's text when no input method took it | `textupdate` (`updateRangeStart`, `updateRangeEnd`, `text`, then `set_selection` from `selectionStart`, `selectionEnd`) | X11 never deletes around the caret: the IBus row |
-| `set_composing` | `setMarkedText:selectedRange:`, `setAttributedMarkedText:selectedRange:` (clauses from its underlines) | `setMarkedText:selectedRange:replacementRange:` (clauses from the marked string's underlines) | `setComposingText` (its caret at the start or end of the text), `setComposingRegion` (the existing text, read with `text_in_range`, becomes composing) | `Ime::Preedit(text, Some((begin, end)))`; `None` puts the selection at the end. No clauses. | `textupdate` while composing; `textformatupdate` gives the clauses, and the host calls `set_composing` again with the same text | Linux sends no clauses: the app draws one underline. X11 reports the caret inside composing text in the wrong place: covered by the row for input methods beyond plain composing. |
+| `set_composing` | `setMarkedText:selectedRange:`, `setAttributedMarkedText:selectedRange:` (clauses from its underlines) | `setMarkedText:selectedRange:replacementRange:` (a clause for each run of the marked string's `NSUnderlineStyle`, the active one underlined more heavily than single) | `setComposingText` (its caret at the start or end of the text), `setComposingRegion` (the existing text, read with `text_in_range`, becomes composing) | `Ime::Preedit(text, Some((begin, end)))`; `None` puts the selection at the end. No clauses. | `textupdate` while composing; `textformatupdate` gives the clauses, and the host calls `set_composing` again with the same text | Linux sends no clauses: the app draws one underline. X11 reports the caret inside composing text in the wrong place: covered by the row for input methods beyond plain composing. |
 | `end_composing` | `unmarkText` | `unmarkText` | `finishComposingText` | Not asked: a composition ends with a `Commit` | `compositionend` | None |
 | `set_selection` | `setSelectedTextRange:` | Not asked | `setSelection` | Not asked: text-input-v3 cannot move the selection | after `textupdate`, as above | None |
 | `Start` | Lets the view become first responder, which it does when the person taps the text (under "Settled by the iOS text input"), with `UITextInputTraits`: `keyboardType`, `autocorrectionType`, `spellCheckingType`, `autocapitalizationType`, `returnKeyType` | `makeFirstResponder:`; no content type | `showSoftInput`, `onCreateInputConnection` with `EditorInfo.inputType` and `imeOptions` | `ImeRequest::Enable` with `ImeHint` and `ImePurpose`; X11 drops the content type | attach the `EditContext` and focus, with `inputmode` and `enterkeyhint` | X11 drops the content type: the IBus row |
-| `Stop` | `resignFirstResponder` | The host stops passing keys to the input context | `hideSoftInputFromWindow` | `ImeRequest::Disable` | detach the `EditContext` | None |
+| `Stop` | `resignFirstResponder` | The host stops passing keys to the input context, and `discardMarkedText` | `hideSoftInputFromWindow` | `ImeRequest::Disable` | detach the `EditContext` | None |
 | `Changed { text, selection }` | `inputDelegate` `textWillChange:` and `textDidChange:`, `selectionWillChange:` and `selectionDidChange:`, each pair sent together after the change | `NSTextInputContext.invalidateCharacterCoordinates` | `InputMethodManager.updateSelection`; `restartInput` when the text changed | `ImeRequest::Update` with surrounding text and caret rectangle. winit cannot state the cause, which text-input-v3 asks for (`set_text_change_cause`). | `updateText`, `updateSelection` | Wayland's missing cause: a row. iOS's pairs: under "Settled by the iOS text input". |
 | `Changed { geometry }` | Not asked: UIKit asks for rectangles when it needs them; the host has `UITextSelectionDisplayInteraction` draw the caret and selection again | `invalidateCharacterCoordinates` | `updateCursorAnchorInfo`, when the input method asked with `requestCursorUpdates` | `ImeRequest::Update` with the caret rectangle | `updateControlBounds`, `updateSelectionBounds` | None |
-| `EndComposing` | `unmarkText` on the document, then `textDidChange:` | `NSTextInputContext.discardMarkedText` | `InputMethodManager.restartInput` | `ImeRequest::Disable` then `Enable`, which throws winit's composition away, so the host calls `end_composing` itself | detach and attach the `EditContext` | X11 through IBus would send `Reset`: the IBus row |
-| `TextCommand` event | `deleteBackward`, `insertText:("\n")` (taken as `replace_range`), standard edit actions (`copy:`, `cut:`, `paste:`, `selectAll:`, `toggleBoldface:`) | `doCommandBySelector:` | `sendKeyEvent`, `performEditorAction`, `performContextMenuAction` | Not sent: keys arrive as `KeyEvent`s and the app maps them with `key_conventions` | `beforeinput` input types, `cut`, `copy`, `paste` | None |
+| `EndComposing` | `unmarkText` on the document, then `textDidChange:` | `NSTextInputContext.discardMarkedText`, then the host calls `end_composing` itself | `InputMethodManager.restartInput` | `ImeRequest::Disable` then `Enable`, which throws winit's composition away, so the host calls `end_composing` itself | detach and attach the `EditContext` | X11 through IBus would send `Reset`: the IBus row |
+| `TextCommand` event | `deleteBackward`, `insertText:("\n")` (taken as `replace_range`), standard edit actions (`copy:`, `cut:`, `paste:`, `selectAll:`, `toggleBoldface:`) | `doCommandBySelector:`; a selector the contract has no command for, such as `insertTab:` or `moveToBeginningOfLine:`, is dropped | `sendKeyEvent`, `performEditorAction`, `performContextMenuAction` | Not sent: keys arrive as `KeyEvent`s and the app maps them with `key_conventions` | `beforeinput` input types, `cut`, `copy`, `paste` | None |
 | No call: batches | `inputDelegate` brackets | Not applicable | `beginBatchEdit`, `endBatchEdit` | text-input-v3 `done`, which winit delivers as consecutive events | Not applicable | Resolved by the rule that a host never draws inside a batch |
-| Not in the contract | `insertTextPlaceholderWithSize:`, `removeTextPlaceholder:` (dictation placeholders), `textStylingAtPosition:inDirection:` (optional; the default is used) | `validAttributesForMarkedText` (the host answers underline only), `fractionOfDistanceThroughGlyphForPoint:`, `baselineDeltaForCharacterAtIndex:`, `windowLevel` (optional; defaults) | `commitContent` (images and stickers), `commitCorrection`, `performPrivateCommand`, `reportFullscreenMode` (ignored) | None | `EditContext` exists in Chromium-based browsers only | Dictation placeholders, content from the keyboard, and the web's other browsers: rows. The rest are optional calls whose defaults are right for a plain text editor. |
+| Not in the contract | `insertTextPlaceholderWithSize:`, `removeTextPlaceholder:` (dictation placeholders), `textStylingAtPosition:inDirection:` (optional; the default is used) | `validAttributesForMarkedText` (the host answers the underline and the marked clause segment), `fractionOfDistanceThroughGlyphForPoint:`, `baselineDeltaForCharacterAtIndex:`, `windowLevel` (optional; defaults) | `commitContent` (images and stickers), `commitCorrection`, `performPrivateCommand`, `reportFullscreenMode` (ignored) | None | `EditContext` exists in Chromium-based browsers only | Dictation placeholders, content from the keyboard, and the web's other browsers: rows. The rest are optional calls whose defaults are right for a plain text editor. |
 
 What the Linux verdict asked of the contract is met: the document lives on the app's side and is asked or read,
 winit's push-only shape stays inside the Linux host, and what winit delivers becomes replacements of ranges, the same
@@ -803,9 +810,9 @@ Nothing above affects the desktop host or the test host, so ticket #12 builds th
 ## The macOS host
 
 ADR 0011 gives macOS a host of its own, written in Rust on AppKit through objc2. Ticket #66 builds it far enough to
-run the walking skeleton, to this contract with one change: `HostMomentum` is gone (under "Scrolling"). Keys, pointer
-presses, text input through `NSTextInputClient` and the clipboard follow in ticket #53. It follows the iOS host
-wherever AppKit allows, since both own a platform scroller.
+run the walking skeleton, to this contract with one change: `HostMomentum` is gone (under "Scrolling"). Ticket #53 adds
+keys, pointer presses, text input through `NSTextInputClient`, the clipboard, wakes and the window's place. It
+follows the iOS host wherever AppKit allows, since both own a platform scroller.
 
 - **The window.** One `NSWindow`, titled, closable, miniaturisable and resizable, with a full size content view, a
   transparent title bar and its title hidden. The content reaches the top of the window, and the window's three
@@ -858,6 +865,30 @@ wherever AppKit allows, since both own a platform scroller.
   from AppKit's occlusion state. Becoming the key window and resigning it send `WindowFocus`.
 - **Launching.** The app is a regular app with a Dock icon, and it does not take the keyboard's focus from another
   app when it is launched from a script or an agent, as the shared desktop code did not either.
+- **Keys.** The content view is the first responder once the app starts text input. It sees each key press first,
+  in `keyDown:`. While text is composed, and for a key that types or deletes with no ⌘ or ⌃ held, it hands the
+  press to the text input system with `interpretKeyEvents:`, so that the input methods, dead keys and
+  press-and-hold see it as they would in `NSTextView`, and the text arrives through `insertText:replacementRange:`
+  and the edits through `doCommandBySelector:`. Every other press, such as an arrow, Tab, Escape or a ⌘ shortcut,
+  goes to the app as a `KeyEvent` first, and to the text input system when the app ignores it, or back to `AppKit`
+  while text input is stopped, so the menu's ⌘Q still quits; its release follows it to the app. This is the iOS
+  host's rule (under "Settled by the iOS text input"), and the two share the text input part of `ScrollerHost` and
+  `Utf16Document`. A key held with ⌘ or ⌃ has no `text`.
+- **The mouse.** The content view takes `mouseDown:`, `mouseDragged:`, `mouseUp:`, the right button's and, through
+  a tracking area over its visible rectangle while the window is the key window, `mouseMoved:`, `mouseEntered:` and
+  `mouseExited:`, each at its place in the content view, which is the app area. The scroll view's document view
+  passes presses on up the responder chain, so a press over the notes reaches the content view. A pointer shape is
+  set as the cursor at once, as the cursor of the clip view, and again at `cursorUpdate:`.
+- **Wakes.** `ScrollerHost` keeps the last `WakeAt`, and the content view sets one `NSTimer` for it on the main run
+  loop in its common modes, so a wake comes during a live scroll too.
+- **The clipboard** is the general `NSPasteboard`, answered when the layout pass ends: plain text is
+  `public.utf8-plain-text`, and every other format the pasteboard type of the same name.
+- **The window's place.** The host asks the app where to open the window before it makes it, and gives the window's
+  inside the size answered, puts the frame's top left corner where answered unless `NOTEBOOK_WINDOW_REGION` names a
+  region, which wins, and zooms it when it was maximised. A place on no screen connected now is centred on the main
+  display. The position is in points, with the origin at the main display's top left corner and y running downwards,
+  as `NOTEBOOK_WINDOW_REGION` counts. `maximised` is `AppKit`'s zoomed. `WindowPlaced` is sent after `Started`,
+  whenever the window moves, resizes or zooms, and before `Background` and `CloseRequested`.
 
 What the two Apple hosts share lives in `crates/host/src/apple/`. It is built on every platform, so its logic is
 tested on Linux:

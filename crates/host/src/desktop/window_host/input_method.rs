@@ -1,6 +1,7 @@
 use geometry::Rect;
 use host_contract::{
-    App, Composition, InputContentType, InputOffset, InputRange, InputSelection, TextInputDocument,
+    App, Composition, HostTime, InputContentType, InputOffset, InputRange, InputSelection,
+    TextInputDocument,
 };
 
 use super::WindowHost;
@@ -54,16 +55,16 @@ pub struct InputMethodPushes {
 impl<A: App> WindowHost<A> {
     /// Passes the app what an input method sent, by the host contract's rules for winit: composing text and
     /// commits go over the composing text or else the selection, and deletions around the selection are measured
-    /// from the composing text's ends while there is any.
-    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) {
-        if self.text_input.is_none() {
+    /// from the composing text's ends while there is any. A change is timed at `now`. `AppKit`'s calls, which winit
+    /// never sends, are not taken.
+    pub fn pass_input_method_event(&mut self, event: InputMethodEvent, now: HostTime) {
+        if self.text_input.is_none() || !winit_sends(&event) {
             return;
         }
-        let Some(document) = self.app.text_input() else {
+        let Some(document) = self.app.text_input_at(now) else {
             return;
         };
         match event {
-            InputMethodEvent::Enabled => {}
             InputMethodEvent::Preedit { text, selection } => {
                 let range = composing_range_or_selection(document);
                 let end = text.len();
@@ -93,6 +94,10 @@ impl<A: App> WindowHost<A> {
                     ..Composition::default()
                 });
             }
+            InputMethodEvent::Enabled
+            | InputMethodEvent::ComposedInClauses { .. }
+            | InputMethodEvent::CompositionKept
+            | InputMethodEvent::TextReplacing { .. } => {}
         }
         self.input_method.stale = true;
         self.take_app_requests();
@@ -240,4 +245,15 @@ pub fn surrounding_text(document: &dyn TextInputDocument) -> SurroundingText {
         cursor: head - start,
         anchor: anchor.clamp(start, end) - start,
     }
+}
+
+/// Whether winit sends an event of this kind, which `AppKit`'s calls are not.
+#[must_use]
+pub const fn winit_sends(event: &InputMethodEvent) -> bool {
+    !matches!(
+        event,
+        InputMethodEvent::ComposedInClauses { .. }
+            | InputMethodEvent::CompositionKept
+            | InputMethodEvent::TextReplacing { .. }
+    )
 }

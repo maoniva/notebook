@@ -1,0 +1,46 @@
+use std::fmt;
+
+use host_contract::{ClipboardContent, ServiceFailure, ServiceRequest, ServiceResult};
+
+/// A clipboard a host answers the app's clipboard requests from, as the contract's host services say.
+pub trait PlatformClipboard: fmt::Debug {
+    /// Puts every representation of `content` on the clipboard.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the clipboard took nothing.
+    fn write(&mut self, content: &ClipboardContent) -> Result<(), ServiceFailure>;
+
+    /// The representations the clipboard holds of `formats`, in that order, and no others.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the clipboard could not be read.
+    fn read(&mut self, formats: &[String]) -> Result<ClipboardContent, ServiceFailure>;
+}
+
+/// The answer to a host service request from `clipboard`: what it wrote or read, whether it holds any of the formats
+/// a check asks about, which it reads to tell, or why not. Every service but the
+/// clipboard, and the clipboard when there is none, is unavailable.
+pub fn service_result(
+    clipboard: Option<&mut (dyn PlatformClipboard + '_)>,
+    service: ServiceRequest,
+) -> ServiceResult {
+    let unavailable = ServiceResult::Failed(ServiceFailure::Unavailable);
+    let Some(clipboard) = clipboard else {
+        return unavailable;
+    };
+    let answer = match service {
+        ServiceRequest::PlayHaptic(_) => return unavailable,
+        ServiceRequest::WriteClipboard(content) => clipboard
+            .write(&content)
+            .map(|()| ServiceResult::ClipboardWritten),
+        ServiceRequest::ReadClipboard { formats } => {
+            clipboard.read(&formats).map(ServiceResult::ClipboardRead)
+        }
+        ServiceRequest::CheckClipboard { formats } => clipboard.read(&formats).map(|content| {
+            ServiceResult::ClipboardChecked(!content.representations.is_empty())
+        }),
+    };
+    answer.unwrap_or_else(ServiceResult::Failed)
+}

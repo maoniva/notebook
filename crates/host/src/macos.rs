@@ -3,11 +3,16 @@ mod application;
 #[cfg(target_os = "macos")]
 mod driven_window;
 #[cfg(target_os = "macos")]
+mod host_input;
+#[cfg(target_os = "macos")]
 mod host_view;
 #[cfg(target_os = "macos")]
 mod host_views;
+mod key_presses;
 #[cfg(target_os = "macos")]
 mod native_reference;
+#[cfg(target_os = "macos")]
+mod pasteboard;
 mod screen_region;
 mod scroll_comparison;
 mod scroll_frame_timing;
@@ -20,6 +25,10 @@ mod scroll_tracing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
+mod text_commands;
+#[cfg(target_os = "macos")]
+mod text_input_client;
+mod window_placing;
 
 #[cfg(not(target_os = "macos"))]
 use std::path::PathBuf;
@@ -30,6 +39,11 @@ use host_contract::{EditMenu, App, Haptics, HostAbilities, KeyConventions, Point
 
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
+pub use key_presses::{
+    KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
+};
+#[cfg(target_os = "macos")]
+pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroll_comparison::{
     LATE_FRAMES_BEYOND_THE_NATIVE_VIEW, ScrollComparison, ScrollTraceSummary, compare, summarize,
@@ -37,6 +51,8 @@ pub use scroll_comparison::{
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
 pub use scroll_trace::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
+pub use text_commands::{standard_selector, text_command_for_selector};
+pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
 
 /// What the macOS host does itself: it owns a scroll view. The app draws the caret and the selection and runs the
 /// selection gestures.

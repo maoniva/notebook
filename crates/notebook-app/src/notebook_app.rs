@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use geometry::{Point, Rect, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, PointerShape, ScrollEvent, ScrollReason, TextInputDocument,
-    ThreadWaker, WindowPlace,
+    HostState, HostTime, Lifecycle, PointerShape, ScrollReason, TextInputDocument, ThreadWaker,
+    WindowPlace,
 };
 use notebook_drawing::{
     BlockLayout, ViewportContents, draw_caret, draw_composing_underlines, draw_paper,
@@ -18,7 +18,6 @@ use notebook_store::{LaunchRequest, ReplyWake, Storage};
 use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
-use crate::block_layouts::LayingOut;
 use crate::environment::{body_line_height, text_layout_environment};
 use crate::new_ids::NewIds;
 use crate::scroll_speed::ScrollSpeed;
@@ -342,30 +341,6 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
-        self.withdraw_toolbar();
-        self.follow_storage(LayingOut::OnlyBlocksLaidOut);
-        let Some(view) = self.view.as_mut() else {
-            return;
-        };
-        if self.scrolling.scroll(view, scroll, time) {
-            self.requests.push(HostRequest::Frame);
-        }
-    }
-
-    fn follow_momentum(&mut self, time: HostTime) {
-        self.follow_storage(LayingOut::OnlyBlocksLaidOut);
-        let Some(view) = self.view.as_mut() else {
-            return;
-        };
-        self.wakes.momentum = None;
-        match self.scrolling.follow_momentum(view, time) {
-            Some(HostRequest::WakeAt(wake_at)) => self.wakes.momentum = Some(wake_at),
-            Some(request) => self.requests.push(request),
-            None => {}
-        }
-    }
-
     fn viewport_height(&self) -> u32 {
         self.host_state
             .map_or(0, |state| whole_pixels_covering(state.area.size.height))
@@ -472,6 +447,11 @@ impl App for NotebookApp {
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
         self.text_input_started
             .then_some(self as &mut dyn TextInputDocument)
+    }
+
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        self.last_event_time = self.last_event_time.max(now);
+        self.text_input()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {

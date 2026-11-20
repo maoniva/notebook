@@ -14,6 +14,9 @@
 //! text. The scroll `by-hand` plays nothing and ends when the person closes the window. With `NOTEBOOK_FRAME_LOG` set,
 //! a trace of the app also writes the desktop program's frame log to standard error.
 //! `notebook-script-driver compare <app-trace> <native-trace>` prints where two traces of one scroll differ.
+//! `notebook-script-driver type <library-file> <log-file>` types 200 keys and then Select All into the program on the
+//! library file through the host's driven window, on the wall clock, and writes the frame log that
+//! `cargo xtask speed typing --logs` reports, for measuring typing where no keys can be posted to the program.
 //!
 //! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
 //! when the arguments are wrong, and 3 when it does not run: a script that runs under host abilities this host does
@@ -22,6 +25,7 @@
 mod driven_host;
 mod presented_frames;
 mod scroll_traces;
+mod timed_typing;
 mod traced_app;
 
 use std::ffi::OsString;
@@ -34,10 +38,11 @@ use notebook_test_support::run_script_file_on;
 
 use crate::driven_host::{HOST_ABILITIES, open_driven_host};
 use crate::scroll_traces::{Traced, print_comparison, trace};
+use crate::timed_typing::type_into;
 
 const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app <library-file> \
                      <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \
-                     <native-trace>";
+                     <native-trace>, or type <library-file> <log-file>";
 const NOT_RUN: u8 = 3;
 
 fn main() -> ExitCode {
@@ -55,8 +60,11 @@ fn main() -> ExitCode {
         ["compare", app_trace, native_trace] => {
             print_comparison(Path::new(app_trace), Path::new(native_trace))
         }
+        ["type", library_file, log_file] => type_into(Path::new(library_file), Path::new(log_file)),
         _ => match arguments.as_slice() {
-            [script, output_folder] if !matches!(words.first(), Some(&"trace" | &"compare")) => {
+            [script, output_folder]
+                if !matches!(words.first(), Some(&"trace" | &"compare" | &"type")) =>
+            {
                 drive(Path::new(script), &PathBuf::from(output_folder))
             }
             _ => {

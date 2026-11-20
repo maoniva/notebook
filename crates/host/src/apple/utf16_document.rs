@@ -4,6 +4,10 @@ use host_contract::{
     TextUnit, input_offset_from_utf16, utf16_from_input_offset,
 };
 
+mod marked_clauses;
+
+pub use marked_clauses::{MarkedText, Utf16Clause};
+
 /// A stretch of the input text in UTF-16 code units, with `start <= end`: what UIKit's positions and AppKit's
 /// `NSRange` count.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

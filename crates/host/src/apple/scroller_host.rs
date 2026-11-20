@@ -5,13 +5,15 @@ use geometry::{Insets, Scale, Size, pixels_from_f64, whole_pixels_at_most};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollReason,
-    ScrollerMotion, ServiceFailure, ServiceResult,
+    ScrollerMotion, ServiceResult,
 };
 
 use crate::thread_wakes::ThreadWakes;
 
+mod platform_requests;
 mod text_input;
 
+use platform_requests::PlatformRequests;
 use text_input::TextInputFollowing;
 
 /// The size of the view the app draws into, in points, how many device pixels make one point, and how far in from
@@ -74,7 +76,7 @@ pub struct ScrollerHost<A: App> {
     frame_wanted: bool,
     scroller: ScrollerPlace,
     scroller_change: Option<ScrollerChange>,
-    services_to_answer: Vec<RequestId>,
+    platform: PlatformRequests,
     driven: Option<Vec<HostRequest>>,
     close_requested: bool,
     close_wanted: bool,
@@ -122,7 +124,7 @@ impl<A: App> ScrollerHost<A> {
                 motion: None,
             },
             scroller_change: None,
-            services_to_answer: Vec::new(),
+            platform: PlatformRequests::default(),
             driven,
             close_requested: false,
             close_wanted: false,
@@ -173,7 +175,7 @@ impl<A: App> ScrollerHost<A> {
     pub const fn wants_layout(&self) -> bool {
         self.frame_wanted
             || self.scroller_change.is_some()
-            || !self.services_to_answer.is_empty()
+            || !self.platform.services_to_answer.is_empty()
             || self.wants_text_input_followed()
     }
 
@@ -281,17 +283,15 @@ impl<A: App> ScrollerHost<A> {
         }
     }
 
-    /// Ends a layout pass: answers each host service the app asked for since the last pass. None is offered yet,
-    /// so each is unavailable. A host made with [`Self::driven`] answers none, and leaves them to its driver.
+    /// Ends a layout pass: answers each host service the app asked for since the last pass, each reply an event of
+    /// its own, from the clipboard given to [`Self::use_clipboard`], or unavailable when there is none. A host made
+    /// with [`Self::driven`] answers none, and leaves them to its driver.
     pub fn end_layout_pass(&mut self, now: HostTime) {
         if self.driven.is_some() {
-            self.services_to_answer.clear();
+            self.platform.services_to_answer.clear();
             return;
         }
-        for id in std::mem::take(&mut self.services_to_answer) {
-            let result = ServiceResult::Failed(ServiceFailure::Unavailable);
-            self.deliver(now, HostEventKind::ServiceReply { id, result });
-        }
+        self.answer_services(now);
     }
 
     fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
@@ -310,7 +310,9 @@ impl<A: App> ScrollerHost<A> {
         for request in requests {
             match request {
                 HostRequest::Frame => self.frame_wanted = true,
-                HostRequest::Service { id, .. } => self.services_to_answer.push(id),
+                HostRequest::Service { id, service } => {
+                    self.platform.services_to_answer.push((id, service));
+                }
                 HostRequest::SetScroller {
                     extent,
                     offset,
@@ -331,7 +333,9 @@ impl<A: App> ScrollerHost<A> {
                 }
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::TextInput(request) => self.keep_text_input_request(request),
-                HostRequest::WakeAt(_) | HostRequest::PointerShape(_) => {}
+                HostRequest::WakeAt(time) => self.platform.wake_at = Some(time),
+                HostRequest::PointerShape(shape) => self.platform.pointer_shape = Some(shape),
+                HostRequest::ShowEditMenu => {}
             }
         }
     }
