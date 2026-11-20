@@ -19,14 +19,14 @@ pub struct PlatformPasteControl {
 
 impl PlatformPasteControl {
     /// A paste control on `root`, over everything on it, hidden until a frame names its place, that pastes into
-    /// `target`. It shows the word Paste in the label colour on no background, in a capsule, as the toolbar's words
+    /// `target`. It shows the word Paste in the label colour on the system background, in a capsule, as the toolbar's words
     /// are drawn.
     pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
         let configuration = UIPasteControlConfiguration::new(mtm);
         configuration.setDisplayMode(UIPasteControlDisplayMode::LabelOnly);
         configuration.setCornerStyle(UIButtonConfigurationCornerStyle::Capsule);
         configuration.setBaseForegroundColor(Some(&UIColor::labelColor()));
-        configuration.setBaseBackgroundColor(Some(&UIColor::clearColor()));
+        configuration.setBaseBackgroundColor(Some(&UIColor::systemBackgroundColor()));
         let control =
             UIPasteControl::initWithConfiguration(UIPasteControl::alloc(mtm), &configuration);
         control.setTarget(Some(ProtocolObject::from_ref(target)));
