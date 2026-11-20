@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use host_contract::{EventOutcome, HostRequest, HostTime, ScrollReason};
 use notebook_editor::NotebookEnd;
-use notebook_model::{BlockId, Selection, TextOffset, TextPosition};
-use notebook_store::{NoteBlock, NotePart};
+use notebook_model::{BlockId, Selection, TextPosition};
+use notebook_store::NotePart;
 
 use super::{NotebookApp, scrolling_for};
 
@@ -30,8 +30,10 @@ impl NotebookApp {
         self.let_go_of_layouts_not_loaded();
         let loaded = self.library.loaded_blocks();
         let caret = match end {
-            NotebookEnd::Start => loaded.first().map(start_of),
-            NotebookEnd::End => loaded.last().map(end_of),
+            NotebookEnd::Start => loaded
+                .first()
+                .map(|first| TextPosition::start_of(first.block.id())),
+            NotebookEnd::End => loaded.last().map(|last| TextPosition::end_of(&last.block)),
         };
         let (Some(view), Some(caret)) = (self.view.as_mut(), caret) else {
             return EventOutcome::Ignored;
@@ -73,8 +75,8 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         self.selection = Some(Selection {
-            anchor: start_of(first),
-            head: end_of(last),
+            anchor: TextPosition::start_of(first.block.id()),
+            head: TextPosition::end_of(&last.block),
         });
         self.caret_goal = None;
         self.caret_blink.restart(time);
@@ -91,19 +93,5 @@ impl NotebookApp {
             .map(|note_block| note_block.block.id())
             .collect();
         self.layouts.retain(|block, _| loaded.contains(block));
-    }
-}
-
-const fn start_of(note_block: &NoteBlock) -> TextPosition {
-    TextPosition {
-        block: note_block.block.id(),
-        text_offset: TextOffset::START,
-    }
-}
-
-fn end_of(note_block: &NoteBlock) -> TextPosition {
-    TextPosition {
-        block: note_block.block.id(),
-        text_offset: TextOffset::end_of(note_block.block.text()),
     }
 }

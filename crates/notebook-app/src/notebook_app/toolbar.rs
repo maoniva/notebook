@@ -311,7 +311,7 @@ impl NotebookApp {
         let (Some(first), Some(last)) = (in_note().next(), in_note().next_back()) else {
             return false;
         };
-        start == crate::caret_placing::start_of(first.block.id())
+        start == TextPosition::start_of(first.block.id())
             && Some(end) == placing.end_of(last.block.id())
     }
 

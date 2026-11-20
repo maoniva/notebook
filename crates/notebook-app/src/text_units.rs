@@ -4,7 +4,7 @@ use geometry::Point;
 use notebook_editor::SelectingBy;
 use notebook_model::{TextOffset, TextPosition};
 
-use crate::caret_placing::{PlacingCaret, start_of};
+use crate::caret_placing::PlacingCaret;
 
 impl PlacingCaret<'_> {
     /// The stretch of text a press or a drag at `point` selects, by character, word or block: the text position
@@ -14,7 +14,9 @@ impl PlacingCaret<'_> {
         match by {
             SelectingBy::Character => Some(position..position),
             SelectingBy::Word => Some(self.word_at(point).unwrap_or(position..position)),
-            SelectingBy::Block => Some(start_of(position.block)..self.end_of(position.block)?),
+            SelectingBy::Block => {
+                Some(TextPosition::start_of(position.block)..self.end_of(position.block)?)
+            }
         }
     }
 

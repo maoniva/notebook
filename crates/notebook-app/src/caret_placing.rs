@@ -52,7 +52,7 @@ impl PlacingCaret<'_> {
             .iter()
             .find(|placed| viewport.contains(&placed.block_top))
             .map_or(viewport_anchor.block, |placed| placed.block);
-        Some(start_of(first_in_viewport))
+        Some(TextPosition::start_of(first_in_viewport))
     }
 
     pub fn point_in_block(&self, placed: &PlacedBlock, point: Point) -> Point {
@@ -91,7 +91,7 @@ impl PlacingCaret<'_> {
         if notebook_y < first_top {
             return self
                 .starts_note(first, note)
-                .then(|| start_of(loaded[first].block.id()));
+                .then(|| TextPosition::start_of(loaded[first].block.id()));
         }
         let last_placed = self.placed(loaded[last].block.id())?;
         let last_bottom = last_placed.bottom();
@@ -117,11 +117,7 @@ impl PlacingCaret<'_> {
     }
 
     pub fn end_of(&self, block: BlockId) -> Option<TextPosition> {
-        let note_block = self.loaded(block)?;
-        Some(TextPosition {
-            block,
-            text_offset: TextOffset::end_of(note_block.block.text()),
-        })
+        Some(TextPosition::end_of(&self.loaded(block)?.block))
     }
 
     pub fn loaded(&self, block: BlockId) -> Option<&NoteBlock> {
@@ -130,12 +126,5 @@ impl PlacingCaret<'_> {
 
     fn placed(&self, block: BlockId) -> Option<&PlacedBlock> {
         self.view.placed(block)
-    }
-}
-
-pub const fn start_of(block: BlockId) -> TextPosition {
-    TextPosition {
-        block,
-        text_offset: TextOffset::START,
     }
 }

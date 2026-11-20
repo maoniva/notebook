@@ -98,10 +98,7 @@ impl NotebookApp {
             .loaded_blocks()
             .iter()
             .find(|note_block| note_block.note == note)?;
-        Some(TextPosition {
-            block: first.block.id(),
-            text_offset: TextOffset::START,
-        })
+        Some(TextPosition::start_of(first.block.id()))
     }
 
     fn add_note(&mut self) -> Option<(NoteId, TextPosition)> {
