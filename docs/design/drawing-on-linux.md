@@ -78,7 +78,7 @@ on the software driver, and none names a renderer of its own.
 - **Input under GNOME Shell.** A headless GNOME Shell gives no keyboard focus to a window that `xdotool` presses keys
   at, and Wayland has no `xdotool`. The tasks under it press keys and turn the wheel through Mutter's RemoteDesktop
   D-Bus interface, which takes the compositor's own input path to the focused window, X11 or Wayland
-  (`tools/press-keys-wayland.py`).
+  (`tools/remote-desktop-input.py`). The shell is told to turn its hot corners off first: the pointer starts in the top left corner, and its first move would open the overview.
 - **Speed under GNOME Shell.** The virtual monitor is larger than the 1200 × 900 window, so the window is never
   maximised; each measurement runs one GNOME Shell of its own, on a session bus of its own, and waits for it to
   settle before the first launch. The window system differs from the Xvfb the budgets were set on, so every budget is

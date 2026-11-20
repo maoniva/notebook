@@ -213,12 +213,13 @@ Every step means what it means on the test host, with these differences:
 - `platform selects`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1.
-- Which renderer drew a frame: on Linux, the processor (vello_cpu), the same renderer the stored images and the test
-  host draw with. On the Mac, the graphics card (vello_gpu): the driven window reads each frame back from the
-  graphics card after presenting it. The two renderers' pixels may differ by at most 1 in any channel of any pixel,
-  which `crates/drawing-vello/tests/graphics_card_pixels.rs` checks on the Mac, so a comparison of a frame drawn on
-  the graphics card with a stored image allows that much. None is made yet: the Mac fails `expect frame like` at its
-  scale of 2 before comparing pixels, and the Linux host still draws on the processor (ticket #79).
+- Which renderer drew a frame: the graphics card target (vello_gpu), on the Mac's graphics card and, under Xvfb on
+  Linux, on the software driver; the driven window reads each frame back after presenting it. The stored images and
+  the test host are drawn by the processor target (vello_cpu). The two may differ by at most 2 in any channel of any
+  pixel (`drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`): `livetree task graphics-card-pixels` finds at most 1 on its
+  page, on the graphics card and on the software driver, and the real program's frames under `livetree task
+  end-to-end` reach 2 at a dozen pixels on glyph edges, so `expect frame like` on the driver allows that much and on the test
+  host allows nothing. The Mac fails `expect frame like` at its scale of 2 before comparing pixels.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest.
 

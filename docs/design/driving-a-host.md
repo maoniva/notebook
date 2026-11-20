@@ -49,7 +49,8 @@ replaces, and shares everything else with it.
 
 - **The Linux host (`host::desktop`).** winit can turn its event loop from outside (`pump_app_events`). The driven window opens the window from inside one turn, asks for
   a redraw with `request_redraw` and turns the loop until `RedrawRequested` arrives. Its input goes to
-  `WindowHost`, which the event loop also feeds.
+  `WindowHost`, which the event loop also feeds. It draws on the graphics card, or on the software driver under
+  Xvfb, keeps each frame readable, and hands the driver the frame presented, read back.
 - **The native macOS host (ADR 0011).** `host::macos::DrivenWindow` makes the host's own views, the drawing layer
   under a transparent `NSScrollView`, in a window that ignores the mouse and is shown without becoming the key
   window, so none of the person's input reaches it. It opens on the display leased for agents, in the region
@@ -90,8 +91,9 @@ windowing libraries and `notebook-desktop` never reaches the runner.
   the last 10 besides, kept in memory and saved when the script ends, passed or failed. The report names every frame
   and says which were saved. `expect frame like` compares the last one with the stored image. Stored images are
   drawn at one image pixel per pixel, so the driver compares only at a scale of 1 and fails the expectation at
-  another (`docs/not-yet.md`). On the Mac the image comes from the graphics card, not from the processor target the
-  stored images were drawn with; `docs/design/scripts.md` says how far the two may differ.
+  another (`docs/not-yet.md`). The image comes from the graphics card target, on the Mac's graphics card or on Linux's
+  software driver, not from the processor target the stored images were drawn with; `docs/design/scripts.md` says
+  how far the two may differ.
 - **Frames only when something changed.** After the last step, the driver turns the event loop for half a second
   with nothing happening, refreshing as the screen would, and fails if a frame is presented then. A script ends with
   the app at rest.
