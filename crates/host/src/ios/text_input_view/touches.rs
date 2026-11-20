@@ -15,7 +15,8 @@ impl TextInputView {
         let view: &UIView = self.as_ref();
         let place = self.app_point_of(recognizer.locationInView(Some(view)));
         let on_text = place.and_then(|point| self.hit_kind_at(point)) == Some(HitKind::Text);
-        // SAFETY: the superclass's method, with the recognizer UIKit passed.
+        // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
+        // here, and is called with the arguments UIKit passed.
         on_text && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
 
@@ -45,7 +46,8 @@ impl TextInputView {
         }
         if !passed_on.is_empty() {
             let rest = NSSet::from_retained_slice(&passed_on);
-            // SAFETY: the superclass's method, with the touches the app did not take and the event UIKit passed.
+            // SAFETY: `touchesBegan:withEvent:` takes a set of touches and an optional event and returns nothing, on
+            // the superclass as here, and is called with the touches the app did not take and the event UIKit passed.
             let () = unsafe { msg_send![super(self), touchesBegan: &*rest, withEvent: event] };
         }
     }
@@ -54,7 +56,8 @@ impl TextInputView {
         let rest = self.send_app_touches(touches, PointerPhase::Move, false);
         if !rest.is_empty() {
             let rest = NSSet::from_retained_slice(&rest);
-            // SAFETY: the superclass's method, with the touches the app did not take and the event UIKit passed.
+            // SAFETY: `touchesMoved:withEvent:` takes a set of touches and an optional event and returns nothing, on
+            // the superclass as here, and is called with the touches the app did not take and the event UIKit passed.
             let () = unsafe { msg_send![super(self), touchesMoved: &*rest, withEvent: event] };
         }
     }
@@ -76,10 +79,13 @@ impl TextInputView {
         }
         let rest = NSSet::from_retained_slice(&rest);
         if cancelled {
-            // SAFETY: the superclass's method, with the touches the app did not take and the event UIKit passed.
+            // SAFETY: `touchesCancelled:withEvent:` takes a set of touches and an optional event and returns nothing,
+            // on the superclass as here, and is called with the touches the app did not take and the event UIKit
+            // passed.
             let () = unsafe { msg_send![super(self), touchesCancelled: &*rest, withEvent: event] };
         } else {
-            // SAFETY: the superclass's method, with the touches the app did not take and the event UIKit passed.
+            // SAFETY: `touchesEnded:withEvent:` takes a set of touches and an optional event and returns nothing, on
+            // the superclass as here, and is called with the touches the app did not take and the event UIKit passed.
             let () = unsafe { msg_send![super(self), touchesEnded: &*rest, withEvent: event] };
         }
     }
@@ -113,7 +119,8 @@ impl TextInputView {
         }
         if !passed_on.is_empty() {
             let rest = NSSet::from_retained_slice(&passed_on);
-            // SAFETY: the superclass's method, with the presses the app did not take and the event UIKit passed.
+            // SAFETY: `pressesBegan:withEvent:` takes a set of presses and an optional event and returns nothing, on
+            // the superclass as here, and is called with the presses the app did not take and the event UIKit passed.
             let () = unsafe { msg_send![super(self), pressesBegan: &*rest, withEvent: event] };
         }
     }
@@ -146,10 +153,13 @@ impl TextInputView {
         }
         let rest = NSSet::from_retained_slice(&passed_on);
         if cancelled {
-            // SAFETY: the superclass's method, with the presses the app did not take and the event UIKit passed.
+            // SAFETY: `pressesCancelled:withEvent:` takes a set of presses and an optional event and returns nothing,
+            // on the superclass as here, and is called with the presses the app did not take and the event UIKit
+            // passed.
             let () = unsafe { msg_send![super(self), pressesCancelled: &*rest, withEvent: event] };
         } else {
-            // SAFETY: the superclass's method, with the presses the app did not take and the event UIKit passed.
+            // SAFETY: `pressesEnded:withEvent:` takes a set of presses and an optional event and returns nothing, on
+            // the superclass as here, and is called with the presses the app did not take and the event UIKit passed.
             let () = unsafe { msg_send![super(self), pressesEnded: &*rest, withEvent: event] };
         }
     }

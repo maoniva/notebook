@@ -111,7 +111,9 @@ impl LineTokenizer {
             lines.enclosing(units, is_forward(direction))
         })
         .map_or_else(
-            // SAFETY: the superclass's method, with the arguments UIKit passed.
+            // SAFETY: `rangeEnclosingPosition:withGranularity:inDirection:` takes a text position, a granularity and a
+            // direction and returns an optional text range, on the superclass as here, and is called with the arguments
+            // UIKit passed.
             || unsafe { msg_send![super(self), rangeEnclosingPosition: position, withGranularity: granularity, inDirection: direction] },
             |range| range.map(|range| TextRange::of(mtm, range)),
         )
@@ -131,7 +133,8 @@ impl LineTokenizer {
             }
         })
         .unwrap_or_else(
-            // SAFETY: the superclass's method, with the arguments UIKit passed.
+            // SAFETY: `isPosition:atBoundary:inDirection:` takes a text position, a granularity and a direction and
+            // returns a `BOOL`, on the superclass as here, and is called with the arguments UIKit passed.
             || unsafe { msg_send![super(self), isPosition: position, atBoundary: granularity, inDirection: direction] },
         )
     }
@@ -146,7 +149,8 @@ impl LineTokenizer {
             lines.is_within(units, is_forward(direction))
         })
         .unwrap_or_else(
-            // SAFETY: the superclass's method, with the arguments UIKit passed.
+            // SAFETY: `isPosition:withinTextUnit:inDirection:` takes a text position, a granularity and a direction and
+            // returns a `BOOL`, on the superclass as here, and is called with the arguments UIKit passed.
             || unsafe { msg_send![super(self), isPosition: position, withinTextUnit: granularity, inDirection: direction] },
         )
     }
@@ -166,7 +170,9 @@ impl LineTokenizer {
             }
         })
         .map_or_else(
-            // SAFETY: the superclass's method, with the arguments UIKit passed.
+            // SAFETY: `positionFromPosition:toBoundary:inDirection:` takes a text position, a granularity and a
+            // direction and returns an optional text position, on the superclass as here, and is called with the
+            // arguments UIKit passed.
             || unsafe { msg_send![super(self), positionFromPosition: position, toBoundary: granularity, inDirection: direction] },
             |units| units.map(|units| TextPosition::at(mtm, units)),
         )

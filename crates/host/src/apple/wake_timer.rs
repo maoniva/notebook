@@ -47,7 +47,8 @@ impl WakeTimer {
                 false,
             )
         };
-        // SAFETY: the main run loop takes a timer in its common modes, so it fires during a live scroll too.
+        // SAFETY: `NSRunLoopCommonModes` is a constant Foundation defines before any code runs and never frees, and
+        // the timer is a valid, retained `NSTimer` that the run loop retains in turn.
         unsafe { NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes) };
         self.timer = Some((wake_at, timer));
     }
