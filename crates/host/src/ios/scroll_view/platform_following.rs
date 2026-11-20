@@ -9,8 +9,6 @@ use crate::fallback_preferences::fallback_preferences;
 use crate::ios::keyboard_following::KeyboardMove;
 use crate::ios::text_input_view::TextInputView;
 
-const IOS_BODY_TEXT_SIZE: u16 = 17;
-
 impl HostScrollView {
     pub(super) fn toolbar_holds_finger(&self) -> bool {
         self.text_input_view()
@@ -62,7 +60,7 @@ impl HostScrollView {
 
 pub const fn ios_preferences(appearance: Appearance) -> Preferences {
     Preferences {
-        body_text_size: IOS_BODY_TEXT_SIZE,
+        body_text_size: crate::ios::IOS_BODY_TEXT_SIZE,
         ..fallback_preferences(appearance)
     }
 }

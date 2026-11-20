@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList, FontData, Glyph, GlyphRun};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, pixels_from_whole_u32};
 use parley::PositionedLayoutItem;
 
 use crate::caret::{CaretStop, caret_stops_of_line};
@@ -118,8 +118,8 @@ impl ParagraphLayout {
             self.decorations.push(Decoration {
                 kind: DecorationKind::Highlight,
                 rect: Rect::new(
-                    Point::new(left, whole_f32(line_top)),
-                    Size::new(width, whole_f32(line_height)),
+                    Point::new(left, pixels_from_whole_u32(line_top)),
+                    Size::new(width, pixels_from_whole_u32(line_height)),
                 ),
             });
         }
@@ -221,10 +221,6 @@ impl ParagraphLayout {
                 )
             })
     }
-}
-
-fn whole_f32(pixels: u32) -> f32 {
-    f32::from(u16::try_from(pixels).unwrap_or(u16::MAX))
 }
 
 fn glyph_run_of(

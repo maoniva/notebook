@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, Vector, pixels_from_whole};
+use geometry::{Point, Rect, Size, Vector, pixels_from_whole, pixels_from_whole_u32};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
 
 use crate::block_layout::{BlockLayout, DrawnBlock, SelectedInBlock};
-use crate::theme::Theme;
+use crate::theme::{NOTE_VIEW_MARGINS, Theme};
 
 /// Where and how a viewport is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,9 +129,9 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             continue;
         };
         let left_top = Point::new(text_left + offset.x, y + offset.y);
-        let height = layouts.get(block).map_or(0.0, |layout| {
-            pixels_from_whole(i32::try_from(layout.height()).unwrap_or(i32::MAX))
-        });
+        let height = layouts
+            .get(block)
+            .map_or(0.0, |layout| pixels_from_whole_u32(layout.height()));
         if left_top.y + height > 0.0 && left_top.y < picture.area.height {
             draw(*block, left_top, &mut display_list);
         }
@@ -156,7 +156,10 @@ fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: 
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
                     Point::new(f32::from(picture.text_left), y),
-                    Size::new(f32::from(picture.text_width), 1.0),
+                    Size::new(
+                        f32::from(picture.text_width),
+                        pixels_from_whole_u32(NOTE_VIEW_MARGINS.separator_height),
+                    ),
                 ),
                 colour: picture.theme.separator,
             });
@@ -177,7 +180,9 @@ pub fn caret_rect_in_viewport<S: BuildHasher>(
         .blocks_in_viewport()
         .into_iter()
         .find(|placed| placed.block == caret.block)?;
-    let rect = layouts.get(&caret.block)?.caret_rect(caret.offset.get());
+    let rect = layouts
+        .get(&caret.block)?
+        .caret_rect(caret.text_offset.get());
     let block_y = screen_y(view, picture, placed.block_top)?;
     let in_area = Rect::new(
         Point::new(
@@ -216,7 +221,7 @@ impl SelectedBlocks {
             Some((index, position))
         };
         let (anchor, head) = (place(selection.anchor)?, place(selection.head)?);
-        let key = |(index, position): (usize, TextPosition)| (index, position.offset.get());
+        let key = |(index, position): (usize, TextPosition)| (index, position.text_offset.get());
         let (start, end) = if key(head) < key(anchor) {
             (head, anchor)
         } else {
@@ -238,12 +243,12 @@ impl SelectedBlocks {
             return None;
         }
         let from = if index == self.start.0 {
-            self.start.1.offset.get()
+            self.start.1.text_offset.get()
         } else {
             0
         };
         let to = if index == self.end.0 {
-            self.end.1.offset.get()
+            self.end.1.text_offset.get()
         } else {
             usize::MAX
         };

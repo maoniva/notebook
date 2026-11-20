@@ -3,7 +3,7 @@ use std::ops::Range;
 use notebook_model::{BlockId, Indent, NoteBlock, Selection};
 
 use crate::edit::{IndentStep, LoadedRun, PlannedEdit, Refusal};
-use crate::note_blocks::{NoteBlocks, is_list_item, plan_in_each_note, rebuilt};
+use crate::note_blocks::{NoteBlocks, plan_in_each_note, rebuilt};
 
 pub fn plan_indents(
     run: LoadedRun<'_>,
@@ -29,7 +29,7 @@ fn indented_note(
             continue;
         }
         let block = &blocks[index].block;
-        if !is_list_item(block.kind()) {
+        if !block.kind().is_list_item() {
             if let Some(indent) = step.applied_to(block.indent()) {
                 set_indent(&mut edited[index], indent);
             }

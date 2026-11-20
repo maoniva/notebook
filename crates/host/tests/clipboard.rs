@@ -2,7 +2,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use host::desktop::{PlatformClipboard, SurfaceSize, WindowHost};
+use host::PlatformClipboard;
+use host::desktop::{SurfaceSize, WindowHost};
 use host_contract::{
     ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, HostTime, RequestId,
     ServiceFailure, ServiceRequest, ServiceResult,

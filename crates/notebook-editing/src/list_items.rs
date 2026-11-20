@@ -1,7 +1,7 @@
 use notebook_model::{BlockId, Indent, NoteBlock, OrderKey, Selection};
 
 use crate::edit::{Edit, Landing, LoadedRun, PlannedEdit, Refusal};
-use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
+use crate::note_blocks::{NoteBlocks, rebuilt};
 
 /// A list item lifted to be moved with its child blocks, and the list it moves in, as a list drag finds them in the
 /// loaded blocks.
@@ -14,7 +14,7 @@ pub struct LiftedListItem {
     others: Vec<(BlockId, Indent)>,
     origin: usize,
     indent: Indent,
-    depth: u8,
+    deepest_child_below: u8,
     indent_before_list: Option<Indent>,
 }
 
@@ -25,18 +25,18 @@ pub fn lift_list_item(run: LoadedRun<'_>, item: BlockId) -> Option<LiftedListIte
     let note = NoteBlocks::around(run, item).ok()?;
     let blocks = note.blocks;
     let head = note.index;
-    if !is_list_item(blocks[head].block.kind()) {
+    if !blocks[head].block.kind().is_list_item() {
         return None;
     }
     let mut start = 0;
     let end = loop {
-        while !is_list_item(blocks.get(start)?.block.kind()) {
+        while !blocks.get(start)?.block.kind().is_list_item() {
             start += 1;
         }
         let mut end = start;
         while blocks
             .get(end)
-            .is_some_and(|note_block| is_list_item(note_block.block.kind()))
+            .is_some_and(|note_block| note_block.block.kind().is_list_item())
         {
             end = note.child_blocks_end(end).ok()?;
         }
@@ -68,7 +68,7 @@ pub fn lift_list_item(run: LoadedRun<'_>, item: BlockId) -> Option<LiftedListIte
             .collect(),
         origin: head - start,
         indent,
-        depth: deepest.get() - indent.get(),
+        deepest_child_below: deepest.get() - indent.get(),
         indent_before_list: start
             .checked_sub(1)
             .map(|before| blocks[before].block.indent()),
@@ -109,7 +109,7 @@ impl LiftedListItem {
                 self.others.get(before).map(|(_, indent)| *indent)
             });
         let by_rule = before.map_or(0, |indent| indent.get() + 1);
-        indent_at_most(by_rule.min(Indent::DEEPEST - self.depth))
+        indent_at_most(by_rule.min(Indent::DEEPEST - self.deepest_child_below))
     }
 
     /// The edit that drops the item in `gap` at `indent`, lowered to [`Self::deepest_indent_at`] that gap, or
@@ -218,7 +218,7 @@ fn indent_landed(moved: &[NoteBlock], block_before: Option<&NoteBlock>, wanted: 
         .map(|note_block| note_block.block.indent().get())
         .max()
         .unwrap_or_else(|| item.indent().get());
-    let by_rule = if is_list_item(item.kind()) {
+    let by_rule = if item.kind().is_list_item() {
         block_before.map_or(0, |before| before.block.indent().get() + 1)
     } else {
         Indent::DEEPEST

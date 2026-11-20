@@ -1,5 +1,5 @@
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size, pixels_from_whole, whole_pixels_covering};
+use geometry::{Point, Rect, Size, pixels_from_whole_i64, whole_pixels_covering};
 use host_contract::{
     Appearance, EventOutcome, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT, PointerEvent,
     PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
@@ -7,27 +7,16 @@ use host_contract::{
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
 use notebook_editor::{Action, formats_throughout};
-use notebook_model::{BlockId, Kind, Selection, TextPosition};
+use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
-    placement_input, toolbar_reach_below_caret,
+    placement_input, toolbar_reach_below_caret, width_for_toolbar,
 };
 
 use super::NotebookApp;
 
-const fn room_beside_toolbar_on_both_sides(pointer: PointerKind) -> f32 {
-    match pointer {
-        PointerKind::Finger => 32.0,
-        PointerKind::Mouse | PointerKind::Pen => 24.0,
-    }
-}
-
-fn width_for_toolbar(state: HostState) -> f32 {
-    let area = state.area;
-    area.size.width
-        - area.covered.left
-        - area.covered.right
-        - room_beside_toolbar_on_both_sides(state.abilities.primary_pointer)
+fn toolbar_width(state: HostState) -> f32 {
+    width_for_toolbar(&input_room(state), state.abilities.primary_pointer)
 }
 
 #[derive(Debug, Default)]
@@ -127,17 +116,7 @@ impl NotebookApp {
     }
 
     pub(super) fn withdraw_toolbar_for_key(&mut self, action: Action) {
-        let moves_caret = matches!(
-            action,
-            Action::Move(_)
-                | Action::Extend(_)
-                | Action::MoveToNotebookEnd(_)
-                | Action::SelectAll
-                | Action::SplitBlock
-                | Action::Delete(_)
-                | Action::NewNote
-        );
-        if moves_caret {
+        if action.moves_caret() {
             self.withdraw_toolbar();
         }
     }
@@ -239,8 +218,11 @@ impl NotebookApp {
         let Some(toolbar) = self.toolbar.toolbar.as_mut() else {
             return 0;
         };
-        toolbar.arrange_within(width_for_toolbar(state));
-        whole_pixels_covering(toolbar_reach_below_caret(toolbar.size()))
+        toolbar.arrange_within(toolbar_width(state));
+        whole_pixels_covering(toolbar_reach_below_caret(
+            toolbar.size(),
+            state.abilities.primary_pointer,
+        ))
     }
 
     pub(super) const fn toolbar_shown(&self) -> bool {
@@ -257,7 +239,7 @@ impl NotebookApp {
         let placement = &mut shown.placement;
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
-        toolbar.arrange_within(width_for_toolbar(state));
+        toolbar.arrange_within(toolbar_width(state));
         let placing = self.placing_caret()?;
         let rect = self.selection_rect(selection)?;
         let line_above_top = self.line_above_top(selection);
@@ -284,17 +266,13 @@ impl NotebookApp {
 
     fn toolbar_state(&self, selection: Selection) -> ToolbarState {
         let touched = self.blocks_touched_by(selection);
-        let unchecked = |kind| match kind {
-            Kind::Checkbox { .. } => Kind::Checkbox { checked: false },
-            other => other,
-        };
         let first_kind = touched
             .first()
-            .map(|note_block| unchecked(note_block.block.kind()));
+            .map(|note_block| note_block.block.kind().unchecked());
         let kind = first_kind.filter(|kind| {
             touched
                 .iter()
-                .all(|note_block| unchecked(note_block.block.kind()) == *kind)
+                .all(|note_block| note_block.block.kind().unchecked() == *kind)
         });
         ToolbarState {
             formats: formats_throughout(self.library.loaded_blocks(), selection),
@@ -322,9 +300,9 @@ impl NotebookApp {
             (selection.anchor, selection.head)
         };
         let loaded = self.library.loaded_blocks();
-        let Some(note) = loaded
-            .iter()
-            .find(|note_block| note_block.block.id() == start.block)
+        let Some(note) = self
+            .library
+            .loaded_note_block(start.block)
             .map(|note_block| note_block.note)
         else {
             return false;
@@ -333,7 +311,7 @@ impl NotebookApp {
         let (Some(first), Some(last)) = (in_note().next(), in_note().next_back()) else {
             return false;
         };
-        start == crate::caret_placing::start_of(first.block.id())
+        start == TextPosition::start_of(first.block.id())
             && Some(end) == placing.end_of(last.block.id())
     }
 
@@ -357,17 +335,13 @@ impl NotebookApp {
 
     fn block_top_on_screen(&self, block: BlockId) -> Option<f32> {
         let view = self.view.as_ref()?;
-        let placed = view
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == block)?;
+        let placed = view.placed(block)?;
         let bounce = self
             .host_state
             .map_or(0, |state| self.bounced_picture(state).bounce);
-        let below_top = i64::try_from(placed.block_top).ok()?
-            - i64::try_from(view.viewport_offset()).ok()?
-            - i64::from(bounce);
-        Some(pixels_from_whole(i32::try_from(below_top).ok()?))
+        Some(pixels_from_whole_i64(
+            view.distance_below_viewport_top(placed.block_top) - i64::from(bounce),
+        ))
     }
 
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
@@ -375,7 +349,7 @@ impl NotebookApp {
         let rect = self
             .layouts
             .get(&position.block)?
-            .caret_rect(position.offset.get());
+            .caret_rect(position.text_offset.get());
         let text_left = f32::from(crate::environment::picture(self.host_state?).text_left);
         Some(Rect::new(
             Point::new(rect.origin.x + text_left, rect.origin.y + block_top),

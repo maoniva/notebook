@@ -1,8 +1,5 @@
 use std::path::PathBuf;
 
-use winit::error::EventLoopError;
-use winit::event_loop::EventLoop;
-
 use crate::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
 use host_contract::{EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
@@ -29,9 +26,4 @@ pub fn data_folder(identifier: &str) -> Option<PathBuf> {
 #[must_use]
 pub fn cache_folder(identifier: &str) -> Option<PathBuf> {
     linux_cache_folder(identifier, &DataFolderEnvironment::of_process())
-}
-
-/// The event loop.
-pub fn event_loop() -> Result<EventLoop, EventLoopError> {
-    EventLoop::new()
 }

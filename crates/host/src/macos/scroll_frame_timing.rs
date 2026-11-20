@@ -118,7 +118,7 @@ impl FrameTiming {
 #[derive(Default)]
 pub struct ReportedFrames {
     pub frames_reported: usize,
-    pub frames_without_blocks: usize,
+    pub frames_without_items: usize,
     pub kept_frames: usize,
     pub bounce_drawn_apart: Option<f64>,
 }
@@ -140,13 +140,13 @@ impl ReportedFrames {
                     ..
                 } => scroller_offset = moved_to,
                 ScrollTraceEntry::FrameContents {
-                    blocks,
+                    drawn_items,
                     bounce,
                     kept,
                     ..
                 } => {
                     summary.frames_reported += 1;
-                    summary.frames_without_blocks += usize::from(blocks == 0);
+                    summary.frames_without_items += usize::from(drawn_items == 0);
                     summary.kept_frames += usize::from(kept);
                     if !kept {
                         let past_an_end = if scroller_offset < 0.0 {

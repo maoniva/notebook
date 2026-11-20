@@ -10,12 +10,11 @@ use host::driven::{
 };
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
-    PointerButton, PointerPhase, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion,
-    ServiceResult, WindowPlace,
+    PointerButton, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion, ServiceResult, WindowPlace,
 };
 use host_test::ScrollerPlace;
 use notebook_app::NotebookApp;
-use notebook_test_support::{InputMethodInput, ScriptHost};
+use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost};
 
 use crate::presented_frames::PresentedFrames;
 
@@ -216,10 +215,10 @@ impl ScriptHost for DrivenHost {
         outcome
     }
 
-    fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        let outcome = self.window.move_scroller(offset, motion);
+    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        let outcome = self.window.move_scroller(scroller_offset, motion);
         self.write_report(&format!(
-            "  input: DrivenWindow::move_scroller({offset}, {motion:?}), in points"
+            "  input: DrivenWindow::move_scroller({scroller_offset}, {motion:?}), in points"
         ));
         outcome
     }
@@ -227,7 +226,10 @@ impl ScriptHost for DrivenHost {
     fn scroller(&self) -> Option<ScrollerPlace> {
         self.window
             .scroller()
-            .map(|(offset, extent)| ScrollerPlace { offset, extent })
+            .map(|(scroller_offset, extent)| ScrollerPlace {
+                scroller_offset,
+                extent,
+            })
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
@@ -253,7 +255,7 @@ impl ScriptHost for DrivenHost {
 
     fn send_mouse(
         &mut self,
-        phase: PointerPhase,
+        phase: MousePhase,
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome {
@@ -262,15 +264,15 @@ impl ScriptHost for DrivenHost {
         self.window.set_modifiers(modifiers);
         let moved = self.window.move_pointer(x, y);
         let (outcome, call) = match phase {
-            PointerPhase::Down => (
+            MousePhase::Press => (
                 self.window.press_button(PointerButton::Primary),
                 " and DrivenWindow::press_button(Primary)",
             ),
-            PointerPhase::Up => (
+            MousePhase::Release => (
                 self.window.release_button(PointerButton::Primary),
                 " and DrivenWindow::release_button(Primary)",
             ),
-            _ => (moved, ""),
+            MousePhase::Move => (moved, ""),
         };
         self.write_report(&format!(
             "  input: DrivenWindow::set_modifiers({modifiers:?}), DrivenWindow::move_pointer({x}, {y}){call}, in device \
@@ -354,7 +356,9 @@ impl ScriptHost for DrivenHost {
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
-        self.window.launch_again(app);
+        self.window
+            .launch_again(app)
+            .map_err(|error| format!("the app could not be launched again: {error}"))?;
         self.write_report(
             "  the app that ran was dropped, and a new one on the same library file started in the same window",
         );

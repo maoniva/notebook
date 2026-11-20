@@ -50,7 +50,8 @@ if [ "$copy_work_tree" = yes ]; then
         rsync -a --from0 --files-from=- ./ "$mac_host:$mac_checkout/"
     echo "Copied the work tree of $branch, with what is not committed, to $mac_host:$mac_checkout"
 else
-    bundle_file=$(mktemp "${TMPDIR:-/tmp}/sync-mac.XXXXXX")
+    mkdir -p "$shared_folder"
+    bundle_file=$(mktemp "$shared_folder/sync-mac.XXXXXX")
     trap 'rm -f "$bundle_file"' EXIT
     git bundle create --quiet "$bundle_file" "$branch"
     scp -q "$bundle_file" "$mac_host:$mac_checkout.bundle"

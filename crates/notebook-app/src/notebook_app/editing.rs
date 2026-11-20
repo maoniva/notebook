@@ -54,7 +54,7 @@ impl NotebookApp {
 
     pub(super) fn report_own_change(&mut self, text: bool) {
         if let Some(view) = self.view.as_mut() {
-            view.give_up_still_margins();
+            view.give_up_margins_that_move_nothing();
         }
         self.follow_selection_with_input_text();
         if self.text_input_started {
@@ -66,6 +66,19 @@ impl NotebookApp {
                         geometry: false,
                     },
                 )));
+        }
+    }
+
+    pub(super) fn select_from_to(&mut self, start: TextPosition, end: TextPosition) {
+        let backward = Selection {
+            anchor: end,
+            head: start,
+        };
+        if self.selection != Some(backward) {
+            self.selection = Some(Selection {
+                anchor: start,
+                head: end,
+            });
         }
     }
 
@@ -81,19 +94,17 @@ impl NotebookApp {
             return false;
         };
         let patch = planned.patch.clone();
-        self.apply_patch(&patch, |library, time| {
+        self.apply_with_layout(&patch, |library, time| {
             library.apply_edit(planned, joining, time);
         });
         true
     }
 
     fn replace_selection(&mut self, selection: Selection, text: &str) -> bool {
-        let loaded = self.library.loaded_blocks();
         let place = |position: TextPosition| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == position.block)
-                .map(|place| (place, position.offset))
+            self.library
+                .place_of(position.block)
+                .map(|place| (place, position.text_offset))
         };
         let (start, end) = if place(selection.anchor) <= place(selection.head) {
             (selection.anchor, selection.head)
@@ -106,12 +117,12 @@ impl NotebookApp {
         let Some(block) = self.loaded_block(start.block) else {
             return false;
         };
-        let formats = self.typing_format(selection, block, start.offset);
+        let formats = self.typing_format(selection, block, start.text_offset);
         let edit = if start.block == end.block {
             Edit::ReplaceText {
                 block: start.block,
-                start: start.offset,
-                end: end.offset,
+                start: start.text_offset,
+                end: end.text_offset,
                 text: text.to_owned(),
                 formats,
             }
@@ -143,13 +154,10 @@ impl NotebookApp {
     }
 
     pub(super) fn new_block_id(&mut self) -> BlockId {
-        let since_launch = i64::try_from(self.last_event_time.0.as_millis()).unwrap_or(i64::MAX);
-        let time =
-            Time::from_unix_millis(self.launch_time.unix_millis().saturating_add(since_launch));
-        self.new_ids.block_id(time)
+        self.new_ids.block_id(self.wall_time(self.last_event_time))
     }
 
-    pub(super) fn apply_patch(
+    pub(super) fn apply_with_layout(
         &mut self,
         patch: &Patch,
         apply: impl FnOnce(&mut OpenLibrary, Time),
@@ -212,9 +220,7 @@ impl NotebookApp {
 
     pub(super) fn loaded_block(&self, block: BlockId) -> Option<&notebook_model::Block> {
         self.library
-            .loaded_blocks()
-            .iter()
-            .find(|note_block| note_block.block.id() == block)
+            .loaded_note_block(block)
             .map(|note_block| &note_block.block)
     }
 }

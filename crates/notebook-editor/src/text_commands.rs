@@ -32,7 +32,10 @@ pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
             (TextUnit::Character, TextDirection::Forward) => Some(Delete(Right)),
             (TextUnit::Word, TextDirection::Backward) => Some(Delete(WordLeft)),
             (TextUnit::Word, TextDirection::Forward) => Some(Delete(WordRight)),
-            _ => None,
+            (
+                TextUnit::Sentence | TextUnit::Line | TextUnit::Paragraph | TextUnit::Document,
+                TextDirection::Backward | TextDirection::Forward,
+            ) => None,
         },
         TextCommand::Move {
             direction,

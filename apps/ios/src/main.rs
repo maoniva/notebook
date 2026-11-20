@@ -8,61 +8,36 @@
 //! the platform's own `UITextView` in place of the notebook, for the scenario to compare with. On any platform other
 //! than iOS it stops at once with an error.
 
-use std::collections::hash_map::RandomState;
 use std::error::Error;
-use std::hash::BuildHasher;
 use std::process::ExitCode;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
-use host::ios::{IosOptions, Scenario, data_folder, run};
-use notebook_app::{APP_IDENTIFIER, NotebookApp, named_library_file, prepare_library_file};
-use notebook_model::Time;
+use host::ios::{IosOptions, NotIos, Scenario, data_folder, run};
+use notebook_app::{APP_IDENTIFIER, ProgramApp, text_input_scenario};
 use notebook_store_sqlite::start_storage_thread;
 
 fn main() -> ExitCode {
-    let error = open_notebook().unwrap_or_else(|error| error);
-    eprintln!("notebook-ios: {error}");
+    match open_notebook() {
+        Ok(not_ios) => eprintln!("notebook-ios: {not_ios}"),
+        Err(error) => eprintln!("notebook-ios: {error}"),
+    }
     ExitCode::FAILURE
 }
 
-fn open_notebook() -> Result<Box<dyn Error>, Box<dyn Error>> {
+fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let program_started = Instant::now();
-    let launch_time = wall_clock();
-    let named = named_library_file(std::env::args_os())?;
-    let library_file =
-        prepare_library_file(data_folder(APP_IDENTIFIER).as_deref(), named.as_deref())?;
-    let app = NotebookApp::new(
+    let opened = ProgramApp::open(
         start_storage_thread()?,
-        library_file,
-        launch_time,
-        random_seed(),
-    );
+        std::env::args_os(),
+        data_folder(APP_IDENTIFIER).as_deref(),
+        program_started,
+    )?;
     let options = IosOptions {
-        frame_log: std::env::var_os("NOTEBOOK_FRAME_LOG").map(|_| program_started),
-        scenario: scenario()?,
+        frame_log: opened.frame_log,
+        scenario: text_input_scenario()?.map(|scenario| Scenario {
+            notification_prefix: scenario.notification_prefix,
+            text_view_reference: scenario.text_view_reference,
+        }),
     };
-    Ok(Box::new(run(app, options)))
-}
-
-fn scenario() -> Result<Option<Scenario>, Box<dyn Error>> {
-    if std::env::var_os("NOTEBOOK_SCENARIO").is_none() {
-        return Ok(None);
-    }
-    let text_view_reference = std::env::var_os("NOTEBOOK_TEXT_VIEW_REFERENCE")
-        .map(std::fs::read_to_string)
-        .transpose()?;
-    Ok(Some(Scenario {
-        text_view_reference,
-    }))
-}
-
-fn random_seed() -> u64 {
-    RandomState::new().hash_one(std::process::id())
-}
-
-fn wall_clock() -> Time {
-    let since_epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
+    Ok(run(opened.app, options))
 }

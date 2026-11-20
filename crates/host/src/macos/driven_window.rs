@@ -343,22 +343,22 @@ impl<A: App> DrivenWindow<A> {
         self.time = until;
     }
 
-    /// Puts the scroll view `offset` points from its start, moving as `motion` says, as the platform's scrolling
+    /// Puts the scroll view `scroller_offset` points from its start, moving as `motion` says, as the platform's scrolling
     /// would, and tells the app where it went as the host's layout pass does. Gives what the app answered.
     ///
     /// Outside a live scroll the clip view holds its bounds inside the document, so an offset past an end puts the
     /// scroll view at that end (`docs/not-yet.md`).
-    pub fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        self.views.scroll_view.drive_to(offset, motion);
+    pub fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        self.views.scroll_view.drive_to(scroller_offset, motion);
         let placed = self.views.scroll_view.contentView().bounds().origin.y;
         self.host.move_scroller(placed, motion, self.time)
     }
 
     /// Where the scroll view is, as its offset and the length that scrolls, in points.
     pub fn scroller(&self) -> Option<(f64, f64)> {
-        let offset = self.views.scroll_view.contentView().bounds().origin.y;
+        let scroller_offset = self.views.scroll_view.contentView().bounds().origin.y;
         let extent = self.views.document_view.frame().size.height;
-        Some((offset, extent))
+        Some((scroller_offset, extent))
     }
 
     /// Gives the window the keyboard's focus or takes it away, as the window's delegate reports it, and gives what
@@ -369,21 +369,21 @@ impl<A: App> DrivenWindow<A> {
 
     /// Starts `app` in the same window in place of the app running there, as a program launched again would, at the
     /// host's time now, with the scroll view back at its start as a new window's is. The app that ran is dropped.
-    pub fn launch_again(&mut self, mut app: A) {
+    ///
+    /// # Errors
+    ///
+    /// Returns why the new app could not start, when the graphics card cannot draw for it; the old one runs on.
+    pub fn launch_again(&mut self, mut app: A) -> Result<(), DrivenWindowError> {
         self.taking.window_place_at_open = app.window_place_at_open();
         self.taking.keys = KeysToApp::default();
         self.taking.text_input_started = false;
         self.views
             .scroll_view
             .drive_to(0.0, ScrollerMotion::Settled);
-        match start_host(app, &self.content_view, &self.taking, self.time) {
-            Ok(host) => {
-                self.host = host;
-                self.report_window_place(self.host.state().area.size);
-                self.follow_app();
-            }
-            Err(error) => self.frame_log.write_line(&error.to_string()),
-        }
+        self.host = start_host(app, &self.content_view, &self.taking, self.time)?;
+        self.report_window_place(self.host.state().area.size);
+        self.follow_app();
+        Ok(())
     }
 
     /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the window's

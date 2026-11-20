@@ -1,6 +1,6 @@
 use geometry::Point;
 
-use crate::script::steps::{ReadStep, Step};
+use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
 /// An expectation about where a list drag draws blocks.
@@ -16,12 +16,14 @@ pub const LIST_DRAG_STEPS: &[(&str, ReadStep)] = &[
     ("expect lifted item drawn at", |values| {
         let x = values.number("an x in pixels")?;
         let y = values.number("a y in pixels")?;
-        Ok(Step::ListDrag(ListDragExpectation::LiftedItemDrawnAt(
-            Some(Point::new(x, y)),
+        Ok(Step::Expect(Expectation::ListDrag(
+            ListDragExpectation::LiftedItemDrawnAt(Some(Point::new(x, y))),
         )))
     }),
     ("expect no lifted item", |_| {
-        Ok(Step::ListDrag(ListDragExpectation::LiftedItemDrawnAt(None)))
+        Ok(Step::Expect(Expectation::ListDrag(
+            ListDragExpectation::LiftedItemDrawnAt(None),
+        )))
     }),
 ];
 
@@ -30,5 +32,7 @@ fn read_blocks_drawn_at(values: &mut Values) -> Result<Step, String> {
     while !values.rest_is_empty() {
         tops.push(values.number("a y in pixels")?);
     }
-    Ok(Step::ListDrag(ListDragExpectation::BlocksDrawnAt(tops)))
+    Ok(Step::Expect(Expectation::ListDrag(
+        ListDragExpectation::BlocksDrawnAt(tops),
+    )))
 }

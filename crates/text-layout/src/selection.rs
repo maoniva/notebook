@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, pixels_from_whole_u32};
 
 use crate::paragraph::ParagraphLayout;
 
@@ -47,8 +47,8 @@ impl ParagraphLayout {
                 self.x_on_line(index, end)
             };
             rects.push(Rect::new(
-                Point::new(left, whole_f32(line.top)),
-                Size::new(right - left, whole_f32(line.height)),
+                Point::new(left, pixels_from_whole_u32(line.top)),
+                Size::new(right - left, pixels_from_whole_u32(line.height)),
             ));
         }
         rects
@@ -63,8 +63,4 @@ impl ParagraphLayout {
             .or_else(|| stops.first())
             .map_or(0.0, |stop| stop.x)
     }
-}
-
-fn whole_f32(pixels: u32) -> f32 {
-    f32::from(u16::try_from(pixels).unwrap_or(u16::MAX))
 }

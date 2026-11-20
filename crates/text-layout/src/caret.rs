@@ -1,4 +1,4 @@
-use geometry::Point;
+use geometry::{Point, pixels_from_whole_u32};
 
 use crate::paragraph::{Highlighted, ParagraphLayout};
 
@@ -113,10 +113,6 @@ pub fn line_index_at(paragraph: &ParagraphLayout, y: f32) -> usize {
     paragraph
         .lines()
         .iter()
-        .rposition(|line| line_top_as_f32(line.top) <= y)
+        .rposition(|line| pixels_from_whole_u32(line.top) <= y)
         .unwrap_or(0)
-}
-
-fn line_top_as_f32(top: u32) -> f32 {
-    f32::from(u16::try_from(top).unwrap_or(u16::MAX))
 }

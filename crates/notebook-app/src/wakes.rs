@@ -15,27 +15,15 @@ impl Wakes {
     }
 
     pub fn caret_blink_is_due(&mut self, now: HostTime) -> bool {
-        let due = self.caret_blink.is_some_and(|time| time <= now);
-        if due {
-            self.caret_blink = None;
-        }
-        due
+        take_due(&mut self.caret_blink, now)
     }
 
     pub fn save_is_due(&mut self, now: HostTime) -> bool {
-        let due = self.save.is_some_and(|time| time <= now);
-        if due {
-            self.save = None;
-        }
-        due
+        take_due(&mut self.save, now)
     }
 
     pub fn list_drag_hold_is_due(&mut self, now: HostTime) -> bool {
-        let due = self.list_drag_hold.is_some_and(|time| time <= now);
-        if due {
-            self.list_drag_hold = None;
-        }
-        due
+        take_due(&mut self.list_drag_hold, now)
     }
 
     pub fn ask_for_the_earliest(&mut self, requests: &mut Vec<HostRequest>) {
@@ -53,4 +41,12 @@ impl Wakes {
             requests.extend(earliest.map(HostRequest::WakeAt));
         }
     }
+}
+
+fn take_due(wake: &mut Option<HostTime>, now: HostTime) -> bool {
+    let due = wake.is_some_and(|time| time <= now);
+    if due {
+        *wake = None;
+    }
+    due
 }

@@ -27,15 +27,23 @@ pub struct OpenComposition {
     shown_block: Block,
     selection_before: Option<Selection>,
     formats: Formats,
+    finishes_deletion: bool,
 }
 
 struct NewComposingText {
     text: String,
     selection_in_text: InputRange,
     clauses: Vec<ComposingClause>,
+    finishes_deletion: bool,
 }
 
 impl OpenComposition {
+    /// Whether the composition began by deleting a selection across blocks, so that putting it in finishes that
+    /// deletion's undo step.
+    pub const fn finishes_deletion(&self) -> bool {
+        self.finishes_deletion
+    }
+
     const fn block(&self) -> BlockId {
         self.shown_block.id()
     }
@@ -81,13 +89,16 @@ impl NotebookApp {
 
     pub(super) fn compose(&mut self, composition: Composition) {
         let had_composition = self.composition.is_some();
-        let range = if let Some(range) = self.range_without_composition(composition.range) {
-            self.let_go_of_composition();
-            range
-        } else {
-            self.end_composition();
-            composition.range
-        };
+        let (range, carries_deletion) =
+            if let Some(range) = self.range_without_composition(composition.range) {
+                let carries_deletion = self
+                    .let_go_of_composition()
+                    .is_some_and(|open| open.finishes_deletion);
+                (range, carries_deletion)
+            } else {
+                self.end_composition();
+                (composition.range, false)
+            };
         let text: String = composition
             .text
             .chars()
@@ -104,7 +115,7 @@ impl NotebookApp {
             }
             return;
         }
-        let Some(start) = self.start_of_composing(range) else {
+        let Some((start, deleted)) = self.start_of_composing(range) else {
             return;
         };
         self.open_composition(
@@ -113,18 +124,23 @@ impl NotebookApp {
                 text,
                 selection_in_text: composition.selection_in_text,
                 clauses: composition.clauses,
+                finishes_deletion: carries_deletion || deleted,
             },
         );
     }
 
-    fn start_of_composing(&mut self, range: InputRange) -> Option<(TextPosition, TextPosition)> {
+    fn start_of_composing(
+        &mut self,
+        range: InputRange,
+    ) -> Option<((TextPosition, TextPosition), bool)> {
         let (start, end) = self.input_range_positions(range)?;
         if start.block == end.block {
-            return Some((start, end));
+            return Some(((start, end), false));
         }
-        self.replace_input_range(range, "");
+        self.library.end_undo_step();
+        let deleted = self.replace_input_range(range, "");
         let caret = self.selection?.caret_position()?;
-        Some((caret, caret))
+        Some(((caret, caret), deleted))
     }
 
     fn open_composition(
@@ -136,61 +152,70 @@ impl NotebookApp {
             text,
             selection_in_text,
             clauses,
+            finishes_deletion,
         } = composing;
         let selection_before = self.selection;
-        let Some(block) = self.loaded_block(start.block).cloned() else {
-            return;
-        };
-        let selection = Selection {
-            anchor: start,
-            head: end,
-        };
-        let formats =
-            self.typing_format(selection_before.unwrap_or(selection), &block, start.offset);
-        let edit = Edit::ReplaceText {
-            block: start.block,
-            start: start.offset,
-            end: end.offset,
-            text: text.clone(),
-            formats,
-        };
-        let Ok(planned) = plan_edit(&edit, self.library.loaded_run(), selection) else {
-            return;
-        };
-        let Some(shown_block) = planned
-            .patch
-            .put
-            .into_iter()
-            .map(|note_block| note_block.block)
-            .find(|put| put.id() == start.block)
-        else {
+        let Some((shown_block, formats)) = self.block_shown_composing((start, end), &text) else {
             return;
         };
         let at_text = |offset: InputOffset| {
-            let byte = start.offset.get() + offset.0.min(text.len());
+            let byte = start.text_offset.get() + offset.0.min(text.len());
             TextOffset::new(shown_block.text(), byte)
                 .ok()
                 .map(|offset| TextPosition {
                     block: start.block,
-                    offset,
+                    text_offset: offset,
                 })
         };
         let anchor = at_text(selection_in_text.start).unwrap_or(start);
         let head = at_text(selection_in_text.end).unwrap_or(anchor);
         self.show_block_as(&shown_block);
         self.composition = Some(OpenComposition {
-            replaced: start.offset.get()..end.offset.get(),
+            replaced: start.text_offset.get()..end.text_offset.get(),
             text,
             clauses,
             shown_block,
             selection_before,
             formats,
+            finishes_deletion,
         });
         self.selection = Some(Selection { anchor, head });
         self.caret_goal = None;
         self.caret_blink.restart(self.last_event_time);
         self.reveal(head);
         self.requests.push(HostRequest::Frame);
+    }
+
+    fn block_shown_composing(
+        &self,
+        (start, end): (TextPosition, TextPosition),
+        text: &str,
+    ) -> Option<(Block, Formats)> {
+        let block = self.loaded_block(start.block)?;
+        let selection = Selection {
+            anchor: start,
+            head: end,
+        };
+        let formats = self.typing_format(
+            self.selection.unwrap_or(selection),
+            block,
+            start.text_offset,
+        );
+        let edit = Edit::ReplaceText {
+            block: start.block,
+            start: start.text_offset,
+            end: end.text_offset,
+            text: text.to_owned(),
+            formats,
+        };
+        let planned = plan_edit(&edit, self.library.loaded_run(), selection).ok()?;
+        let shown_block = planned
+            .patch
+            .put
+            .into_iter()
+            .map(|note_block| note_block.block)
+            .find(|put| put.id() == start.block)?;
+        Some((shown_block, formats))
     }
 
     pub(super) fn end_composition(&mut self) {
@@ -210,18 +235,9 @@ impl NotebookApp {
         };
         let at = |offset| TextPosition {
             block: block_id,
-            offset,
+            text_offset: offset,
         };
-        let backward = Selection {
-            anchor: at(end),
-            head: at(start),
-        };
-        if self.selection != Some(backward) {
-            self.selection = Some(Selection {
-                anchor: at(start),
-                head: at(end),
-            });
-        }
+        self.select_from_to(at(start), at(end));
         let edit = Edit::ReplaceText {
             block: block_id,
             start,
@@ -229,7 +245,11 @@ impl NotebookApp {
             text: composition.text,
             formats: composition.formats,
         };
+        let finishes_deletion = composition.finishes_deletion;
         if self.apply_edit_joining(&edit, StepJoining::Alone) {
+            if finishes_deletion {
+                self.library.join_latest_undo_steps();
+            }
             self.selection = selection;
             if let Some(before) = composition.selection_before {
                 self.keep_typing_format_at(before);
@@ -313,6 +333,7 @@ impl NotebookApp {
                     text: composition.text,
                     selection_in_text,
                     clauses: composition.clauses,
+                    finishes_deletion: false,
                 },
             );
         }
@@ -388,9 +409,7 @@ impl NotebookApp {
             .map_or(0, |before| i64::from(before.height()));
         let note = self
             .library
-            .loaded_blocks()
-            .iter()
-            .find(|note_block| note_block.block.id() == id)
+            .loaded_note_block(id)
             .map(|note_block| note_block.note);
         let summary = note.and_then(|note| {
             self.library

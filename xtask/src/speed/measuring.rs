@@ -6,9 +6,16 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub use super::virtual_screen::{RunningProgram, VirtualScreen};
 
-/// Where a measurement keeps its logs when no folder is named, under the worktree's root, so that runs from two
-/// worktrees never write into one folder.
-pub const LOGS_FOLDER: &str = "target/speed";
+/// The folder under which a measurement keeps its logs when no folder is named, in a folder named after the
+/// worktree, so that runs from two worktrees never write into one folder.
+pub const LOGS_FOLDERS: &str = "/var/tmp/notebook-rust/speed";
+
+/// Where a measurement in the worktree at `root` keeps its logs when no folder is named.
+#[must_use]
+pub fn logs_folder(root: &std::path::Path) -> std::path::PathBuf {
+    let worktree = root.file_name().unwrap_or(root.as_os_str());
+    std::path::Path::new(LOGS_FOLDERS).join(worktree)
+}
 /// The program measured, as built by [`build_programs`].
 pub const DESKTOP_PROGRAM: &str = "target/release/notebook-desktop";
 /// The program that times reading on the storage thread.

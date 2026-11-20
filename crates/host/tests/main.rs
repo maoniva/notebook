@@ -1,5 +1,6 @@
 //! Tests of `host` through its public interface, driving small apps.
 
+mod apple_key_rule;
 #[cfg(target_os = "linux")]
 mod clipboard;
 #[cfg(any(target_os = "linux", target_os = "macos"))]

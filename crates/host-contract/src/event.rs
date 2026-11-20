@@ -43,7 +43,7 @@ pub enum HostEventKind {
     /// The person or the platform's momentum moved the scroller the host owns.
     ScrollerMoved {
         /// How far the scroller is moved from its start. It may lie outside the extent while the platform bounces.
-        offset: f64,
+        scroller_offset: f64,
         /// What is moving the scroller.
         motion: ScrollerMotion,
     },

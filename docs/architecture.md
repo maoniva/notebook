@@ -50,7 +50,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another. A host draws every frame through it and names its renderer in one place. | A renderer |
-| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for tests and the iOS host until it moves, and a surface of the graphics card (vello_gpu through wgpu), for the apps, on a graphics card or on the software driver (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal` or `vulkan`, which the host turns on for Apple targets and for Linux. | Anything else |
+| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for tests, and a surface of the graphics card (vello_gpu through wgpu), for the apps, on a graphics card or on the software driver (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal` or `vulkan`, which the host turns on for Apple targets and for Linux. | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
@@ -60,10 +60,10 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
 | `notebook-store-sqlite` | SQLite, on the storage thread | Queries of its own |
-| `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch is applied (ADR 0003). | Layout, drawing, platform types |
+| `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier. | Layout, drawing, platform types |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
-| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement and list drag. It is also the document that the platform's text input queries (ADR 0007). | Storage, drawing, platform calls |
+| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, scrolling and list drag. It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
 | `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
 | `notebook-app` | Puts the parts together and implements the app side of the host contract. The only crate that sees all of them. | Platform calls |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
@@ -227,7 +227,7 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 |---|---|---|
 | Text layout | parley | `text-layout` |
 | Renderer in the apps | vello_gpu on the graphics card, through wgpu: Metal on macOS, presented inside the scroll view's commit; Vulkan on Linux, on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0010, `docs/design/drawing-on-linux.md`) | `drawing-vello` |
-| Renderer in tests, and in the iOS host until ticket #55 | vello_cpu, on the processor, from the same drawing calls (ADR 0010) | `drawing-vello` |
+| Renderer in tests | vello_cpu, on the processor, from the same drawing calls (ADR 0010) | `drawing-vello` |
 | Windows on Linux | winit | `host` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host` |
@@ -304,8 +304,8 @@ other than the scroll.
   the disk.
 - The provisional budget for scrolling was at most 1 frame in 100 over 16.7 ms. The runs vary about fivefold, from
   0.04 to 0.23 in 100, because each slow frame was then a frame that waited for storage, so the
-  measured budget of 0.5 in 100 leaves about twice the slowest run, which holds a run on noise and still fails one
-  that doubles the slow frames.
+  measured budget was 0.5 in 100, about twice the slowest run, until ticket #79 set it to 12 in 100 for the graphics
+  card (the last bullet).
 - The provisional budget for reading one screen was 3 ms for every read. The measured budget lets 5 reads in 100
   go over it: a read is a fraction of a millisecond of work, but on a first launch, after the launch read has written to the
   file, the slowest of the 1,106 reads in a run reaches 4.9 ms, and one slow read in a thousand would otherwise fail the check
@@ -314,10 +314,11 @@ other than the scroll.
   slowest run. Nearly all of it is handling the key, which edits the block and lays it out again; the frame's app
   part only places and draws, about 0.1 ms.
 - The provisional budget for a key press to its frame was the next screen refresh. Xvfb has no refresh to wait for,
-  so the budget stands for one at 60 Hz with 16.7 ms, and asks that each key is presented in one frame: the frame
-  drawn after a key holds the edit and the caret together, so a key in one frame never shows its glyph without its
-  caret. It lets 1 key in 100 over the 16.7 ms, because drawing and presenting the image are most of the time and a
-  frame that Xvfb is slow to take would otherwise fail the check on noise; the slowest of 1,000 keys took 15.0 ms.
+  so the budget stood for one at 60 Hz with 16.7 ms until ticket #79 set it to 36 ms for the graphics card (the
+  last bullet), and it asks that each key is presented in one frame: the frame drawn after a key holds the edit and
+  the caret together, so a key in one frame never shows its glyph without its caret. It lets 1 key in 100 over the
+  budget, because drawing and presenting are most of the time and a frame the platform is slow to take would
+  otherwise fail the check on noise; on the processor the slowest of 1,000 keys took 15.0 ms.
 - The provisional budget for saving was 5 ms. The measured budget is tighter for 95 saves in 100 and lets 5 in 100
   go over it, as reading does: a save is about a millisecond, but the first of a run, which finds the library file
   cold, reached 4.8 ms, and one slow save would otherwise fail the check on noise. It is measured by
@@ -335,8 +336,8 @@ other than the scroll.
   app part had a median of 7.3 ms. Since the app reads ahead of the scroll without waiting and lays out at most 16
   blocks in a frame (`docs/design/storage.md`, "Reading ahead of a scroll"), no frame of three runs went over
   16.7 ms, none drew paper in place of blocks, and the app's part of a frame took 7.4 ms at the longest. The budget
-  for paper is 0 frames, since none of about 47,000 frames drew any; the budget for the app's part is 10 ms, a third
-  above the slowest. Handing the input method its surrounding text and caret, which happens in about 9 frames in 10
+  for paper is 0 frames, since none of about 47,000 frames drew any; the budget for the app's part was 10 ms, a third
+  above the slowest, until ticket #79 set it to 24 ms for the graphics card (the last bullet). Handing the input method its surrounding text and caret, which happens in about 9 frames in 10
   while scrolling, takes 0.02 ms a frame on average and 0.1 ms at most, so it costs nothing worth cutting. The cold
   open on a first launch: three runs measured 57.2 to 57.6 ms, so the one run at 74.5 ms carried a few slow launches
   and the budget holds.

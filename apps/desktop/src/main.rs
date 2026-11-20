@@ -6,19 +6,13 @@
 //! opening, for each key pressed and for each frame it presents, with the times, and for each frame how far a block
 //! drifted, for measuring.
 
-use std::collections::hash_map::RandomState;
 use std::error::Error;
-use std::hash::BuildHasher;
 use std::process::ExitCode;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 use geometry::Size;
 use host::window::{WindowOptions, cache_folder, data_folder, run};
-use host_contract::App;
-use notebook_app::{
-    APP_IDENTIFIER, DriftLog, NotebookApp, named_library_file, prepare_library_file,
-};
-use notebook_model::Time;
+use notebook_app::{APP_IDENTIFIER, ProgramApp};
 use notebook_store_sqlite::start_storage_thread;
 
 const WINDOW_TITLE: &str = "Notebook Rust";
@@ -36,38 +30,17 @@ fn main() -> ExitCode {
 
 fn open_notebook() -> Result<(), Box<dyn Error>> {
     let program_started = Instant::now();
-    let launch_time = wall_clock();
-    let named = named_library_file(std::env::args_os())?;
-    let library_file =
-        prepare_library_file(data_folder(APP_IDENTIFIER).as_deref(), named.as_deref())?;
-    let app = NotebookApp::new(
+    let opened = ProgramApp::open(
         start_storage_thread()?,
-        library_file,
-        launch_time,
-        random_seed(),
-    );
-    let frame_log = std::env::var_os("NOTEBOOK_FRAME_LOG").map(|_| program_started);
-    let app: Box<dyn App> = if frame_log.is_some() {
-        Box::new(DriftLog::new(app, Box::new(std::io::stderr())))
-    } else {
-        Box::new(app)
-    };
+        std::env::args_os(),
+        data_folder(APP_IDENTIFIER).as_deref(),
+        program_started,
+    )?;
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,
-        frame_log,
+        frame_log: opened.frame_log,
         cache_folder: cache_folder(APP_IDENTIFIER),
     };
-    Ok(run(app, options)?)
-}
-
-fn random_seed() -> u64 {
-    RandomState::new().hash_one(std::process::id())
-}
-
-fn wall_clock() -> Time {
-    let since_epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
+    Ok(run(opened.logging_drift(), options)?)
 }

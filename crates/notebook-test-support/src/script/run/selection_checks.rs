@@ -54,7 +54,7 @@ impl ScriptRun {
 
     fn is_at(&self, position: TextPosition, named: PositionName) -> Result<bool, String> {
         let block = self.names.block(named.block)?;
-        Ok(position.block == block && position.offset.get() == named.offset)
+        Ok(position.block == block && position.text_offset.get() == named.text_offset)
     }
 
     fn said(&self, selection: Selection) -> String {
@@ -63,7 +63,7 @@ impl ScriptRun {
                 || "a block the library does not name".to_owned(),
                 |name| name.to_string(),
             );
-            format!("{block} offset {}", position.offset.get())
+            format!("{block} offset {}", position.text_offset.get())
         };
         if selection.is_caret() {
             format!("it is a caret at {}", named(selection.head))

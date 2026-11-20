@@ -89,8 +89,9 @@ pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTrace
             .map(|view| view.displayLinkWithTarget_selector(target_object, sel!(refresh:)))
     };
     if let Some(display_link) = &display_link {
-        // SAFETY: the main run loop and the common modes are what a display link of the main thread is added to,
-        // so that it fires while the scroll bar is tracked too.
+        // SAFETY: `NSRunLoopCommonModes` is a constant Foundation defines before any code runs and never frees, the
+        // display link is a valid, retained `CADisplayLink`, and the main run loop is the one of this, the main,
+        // thread.
         unsafe {
             display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes);
         }
@@ -198,7 +199,7 @@ pub fn note_frame_contents(contents: super::FrameContents) {
         let at_ms = tracing.ms_now();
         tracing.trace.entries.push(ScrollTraceEntry::FrameContents {
             at_ms,
-            blocks: contents.blocks,
+            drawn_items: contents.drawn_items,
             bounce: contents.bounce,
             kept: contents.kept,
         });

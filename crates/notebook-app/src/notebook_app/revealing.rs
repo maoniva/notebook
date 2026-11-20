@@ -1,4 +1,4 @@
-use geometry::{whole_pixels_at_most, whole_pixels_covering};
+use geometry::{whole_pixels_at_most, whole_pixels_at_most_from_zero, whole_pixels_covering};
 use host_contract::{HostState, ScrollReason};
 use notebook_model::TextPosition;
 
@@ -66,22 +66,15 @@ impl NotebookApp {
     }
 
     fn caret_extent(&self, position: TextPosition) -> Option<(u64, u64)> {
-        let placed = self
-            .view
-            .as_ref()?
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == position.block)
-            .copied()?;
+        let placed = self.view.as_ref()?.placed(position.block).copied()?;
         let caret = self
             .layouts
             .get(&position.block)?
-            .caret_rect(position.offset.get());
-        let caret_top = placed.block_top + whole_pixels(caret.origin.y);
-        Some((caret_top, caret_top + whole_pixels(caret.size.height)))
+            .caret_rect(position.text_offset.get());
+        let caret_top = placed.block_top + whole_pixels_at_most_from_zero(caret.origin.y);
+        Some((
+            caret_top,
+            caret_top + whole_pixels_at_most_from_zero(caret.size.height),
+        ))
     }
-}
-
-fn whole_pixels(pixels: f32) -> u64 {
-    u64::try_from(whole_pixels_at_most(pixels)).unwrap_or(0)
 }

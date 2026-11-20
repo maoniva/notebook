@@ -8,13 +8,13 @@ use crate::script::steps::ScrollerMove;
 impl ScriptRun {
     pub(super) fn move_scroller(
         &mut self,
-        offset: f64,
+        scroller_offset: f64,
         motion: ScrollerMotion,
     ) -> Result<EventOutcome, String> {
         if self.host.state().abilities.scrolling != Scrolling::HostScroller {
             return Err("only a host that owns its scroller has one to move".to_owned());
         }
-        Ok(self.host.move_scroller(offset, motion))
+        Ok(self.host.move_scroller(scroller_offset, motion))
     }
 
     pub(super) fn move_scroller_by(
@@ -26,20 +26,29 @@ impl ScriptRun {
             .host
             .scroller()
             .ok_or("only a host that owns its scroller and tells where it is has one to move by a distance")?;
-        self.move_scroller(place.offset + distance, motion)
+        self.move_scroller(place.scroller_offset + distance, motion)
     }
 
-    pub(super) fn check_scroller_at(&self, offset: f64, extent: f64) -> Result<(), String> {
-        let expected = format!("the scroller at {offset} of {extent}");
+    pub(super) fn check_scroller_at(
+        &self,
+        scroller_offset: f64,
+        extent: f64,
+    ) -> Result<(), String> {
+        let expected = format!("the scroller at {scroller_offset} of {extent}");
         let place = self.host.scroller().ok_or_else(|| {
             format!("expected {expected}, but the host owns no scroller it can tell of")
         })?;
-        if place == (ScrollerPlace { offset, extent }) {
+        if place
+            == (ScrollerPlace {
+                scroller_offset,
+                extent,
+            })
+        {
             return Ok(());
         }
         Err(format!(
             "expected {expected}, but it is at {} of {}",
-            place.offset, place.extent
+            place.scroller_offset, place.extent
         ))
     }
 
@@ -58,11 +67,11 @@ impl ScriptRun {
         self.requests.retain(|request| match *request {
             HostRequest::SetScroller {
                 extent,
-                offset,
+                scroller_offset,
                 reason,
             } => {
                 asked.push(ScrollerMove {
-                    offset,
+                    scroller_offset,
                     extent,
                     reason,
                 });

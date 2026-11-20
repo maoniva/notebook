@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use geometry::{Point, Vector, pixels_from_whole, whole_pixels_toward_zero};
+use geometry::{Point, Vector, pixels_from_whole, pixels_from_whole_i64, whole_pixels_toward_zero};
 use host_contract::HostTime;
 use notebook_editing::{Edit, LiftedListItem, LoadedRun, lift_list_item};
 use notebook_model::BlockId;
@@ -10,7 +10,7 @@ use crate::drag_scrolling::DragScrolling;
 use crate::list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
 use crate::list_drag_place::{DragPointer, ListDragPlace, list_drag_place};
 use crate::list_drag_slides::{
-    Slide, block_tops, distance_into_edge, extents, notebook_y, remaining, whole,
+    Slide, block_tops, distance_into_edge, extents, notebook_y, remaining,
 };
 
 /// How far outside a list item's list marker a press still takes the marker, in pixels, on every side.
@@ -35,7 +35,7 @@ pub struct MovedBlock {
     /// The block.
     pub block: BlockId,
     /// How far right and down of its place it is drawn, in whole pixels.
-    pub offset: Vector,
+    pub moved_by: Vector,
 }
 
 /// What a frame draws of a list drag.
@@ -112,7 +112,7 @@ struct Lifted {
     indent_step: u16,
     place: ListDragPlace,
     slides: Vec<Slide>,
-    taking: Duration,
+    slide_time: Duration,
     scrolling: DragScrolling,
 }
 
@@ -121,7 +121,7 @@ struct Settling {
     drawn: Vec<(BlockId, i64, f32)>,
     keeps_sideways: bool,
     since: HostTime,
-    taking: Duration,
+    slide_time: Duration,
     starts: Option<Vec<MovedBlock>>,
 }
 
@@ -267,11 +267,7 @@ impl ListDragging {
             .checked_sub(1)
             .and_then(|before| placed.get(before))
             .or_else(|| placed.get(last + 1))?;
-        Some(ViewportAnchor {
-            block: steady.block,
-            distance_below_viewport_top: i64::try_from(steady.block_top).ok()?
-                - i64::try_from(view.viewport_offset()).ok()?,
-        })
+        view.viewport_anchor_on(steady.block)
     }
 
     /// Ends the press at `time`, with the blocks where `view` places them: a press that never lifted is a click on its list marker, and a lifted item drops
@@ -338,7 +334,7 @@ impl ListDragging {
                 }
                 let starts = settling.starts.as_deref().unwrap_or_default();
                 let progress = time.0.saturating_sub(settling.since.0);
-                if progress >= settling.taking || starts.is_empty() {
+                if progress >= settling.slide_time || starts.is_empty() {
                     self.state = State::Idle;
                     return ListDragFrame::default();
                 }
@@ -347,9 +343,9 @@ impl ListDragging {
                         .iter()
                         .map(|start| MovedBlock {
                             block: start.block,
-                            offset: Vector::new(
-                                remaining(start.offset.x, progress, settling.taking),
-                                remaining(start.offset.y, progress, settling.taking),
+                            moved_by: Vector::new(
+                                remaining(start.moved_by.x, progress, settling.slide_time),
+                                remaining(start.moved_by.y, progress, settling.slide_time),
                             ),
                         })
                         .collect(),
@@ -383,7 +379,7 @@ impl ListDragging {
                     from: slide.at(time),
                     to: *shift,
                     since: time,
-                    taking: lifted.taking,
+                    duration: lifted.slide_time,
                 };
             }
         }
@@ -394,7 +390,7 @@ fn lifted(
     item: BlockId,
     (press_x, press_y): (f32, i64),
     scene: &ListDragScene<'_>,
-    taking: Duration,
+    slide_time: Duration,
 ) -> Option<Lifted> {
     let item = lift_list_item(scene.run, item)?;
     let (lifted_extents, _) = extents(&item, scene.view)?;
@@ -415,11 +411,11 @@ fn lifted(
                 from: 0,
                 to: 0,
                 since: HostTime::default(),
-                taking,
+                duration: slide_time,
             };
             others
         ],
-        taking,
+        slide_time,
         scrolling: DragScrolling::default(),
         item,
     })
@@ -427,7 +423,7 @@ fn lifted(
 
 fn lifted_moves(lifted: &Lifted, time: HostTime) -> Vec<MovedBlock> {
     all_offsets(lifted, time)
-        .filter(|moved| moved.offset != Vector::new(0.0, 0.0))
+        .filter(|moved| moved.moved_by != Vector::new(0.0, 0.0))
         .collect()
 }
 
@@ -438,16 +434,19 @@ fn all_offsets(lifted: &Lifted, time: HostTime) -> impl Iterator<Item = MovedBlo
         .zip(&lifted.slides)
         .map(move |(block, slide)| MovedBlock {
             block,
-            offset: Vector::new(0.0, whole(slide.at(time))),
+            moved_by: Vector::new(0.0, pixels_from_whole_i64(slide.at(time))),
         });
-    let lifted_offset = Vector::new(sideways_offset(lifted), whole(lifted.place.lift));
+    let lifted_by = Vector::new(
+        sideways_move(lifted),
+        pixels_from_whole_i64(lifted.place.lift),
+    );
     others.chain(lifted.item.lifted().iter().map(move |block| MovedBlock {
         block: *block,
-        offset: lifted_offset,
+        moved_by: lifted_by,
     }))
 }
 
-fn sideways_offset(lifted: &Lifted) -> f32 {
+fn sideways_move(lifted: &Lifted) -> f32 {
     let steps = i32::from(lifted.place.indent.get()) - i32::from(lifted.item.indent().get());
     pixels_from_whole(steps * i32::from(lifted.indent_step))
 }
@@ -461,15 +460,16 @@ fn settling(
     let tops = block_tops(view);
     let drawn = all_offsets(lifted, time)
         .filter_map(|moved| {
-            let top = tops.get(&moved.block)? + i64::from(whole_pixels_toward_zero(moved.offset.y));
-            Some((moved.block, top, moved.offset.x))
+            let top =
+                tops.get(&moved.block)? + i64::from(whole_pixels_toward_zero(moved.moved_by.y));
+            Some((moved.block, top, moved.moved_by.x))
         })
         .collect();
     Settling {
         drawn,
         keeps_sideways,
         since: time,
-        taking: lifted.taking,
+        slide_time: lifted.slide_time,
         starts: None,
     }
 }
@@ -486,11 +486,11 @@ fn settling_starts(settling: &Settling, view: &NotebookView) -> Vec<MovedBlock> 
                 } else {
                     0.0
                 },
-                whole(drawn_top - tops.get(block)?),
+                pixels_from_whole_i64(drawn_top - tops.get(block)?),
             );
             (offset != Vector::new(0.0, 0.0)).then_some(MovedBlock {
                 block: *block,
-                offset,
+                moved_by: offset,
             })
         })
         .collect()

@@ -132,12 +132,7 @@ impl std::error::Error for RunError {}
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
     #[cfg(target_os = "macos")]
     {
-        match application::run(Box::new(app), options, None) {
-            Err(ScrollTraceError::GraphicsCardUnavailable(why)) => {
-                Err(RunError::GraphicsCardUnavailable(why))
-            }
-            _ => Ok(()),
-        }
+        application::run(Box::new(app), options, None)
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -149,22 +144,17 @@ pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunEr
 /// Why a scroll trace was not recorded.
 #[derive(Debug)]
 pub enum ScrollTraceError {
-    /// The program does not run on macOS.
-    NotMacos,
+    /// The app did not run, as [`run`] says.
+    Run(RunError),
     /// The trace's file could not be written.
     Unwritten(std::io::Error),
-    /// No graphics card could draw the app's frames, for the reason the graphics library gave.
-    GraphicsCardUnavailable(String),
 }
 
 impl std::fmt::Display for ScrollTraceError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotMacos => NotMacos.fmt(f),
+            Self::Run(why) => why.fmt(f),
             Self::Unwritten(error) => write!(f, "the scroll trace cannot be written: {error}"),
-            Self::GraphicsCardUnavailable(why) => {
-                RunError::GraphicsCardUnavailable(why.clone()).fmt(f)
-            }
         }
     }
 }
@@ -179,8 +169,8 @@ impl std::error::Error for ScrollTraceError {}
 ///
 /// # Errors
 ///
-/// Returns [`ScrollTraceError::NotMacos`] on every platform but macOS, and [`ScrollTraceError::Unwritten`] when the
-/// trace cannot be written.
+/// Returns [`ScrollTraceError::Run`] when the app did not run, as on every platform but macOS, and
+/// [`ScrollTraceError::Unwritten`] when the trace cannot be written.
 pub fn trace_scrolling<A: App + 'static>(
     app: A,
     options: WindowOptions,
@@ -188,24 +178,27 @@ pub fn trace_scrolling<A: App + 'static>(
 ) -> Result<(), ScrollTraceError> {
     #[cfg(target_os = "macos")]
     {
-        application::run(Box::new(app), options, Some(trace))
+        application::run(Box::new(app), options, Some(trace)).map_err(ScrollTraceError::Run)?;
+        scroll_tracing::finish()
+            .map(|_| ())
+            .map_err(ScrollTraceError::Unwritten)
     }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (app, options, trace);
-        Err(ScrollTraceError::NotMacos)
+        Err(ScrollTraceError::Run(RunError::NotMacos))
     }
 }
 
 /// What a frame the app drew showed, which a program that knows its app reports for a scroll trace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameContents {
-    /// How many blocks the frame drew in the viewport.
-    pub blocks: u32,
-    /// How far past an end of the notebook the frame drew the notes, in points: below the end when positive, above
+    /// How many items of its content the frame drew in the viewport.
+    pub drawn_items: u32,
+    /// How far past an end of its content the frame drew its content, in points: below the end when positive, above
     /// the start when negative.
     pub bounce: i32,
-    /// Whether the frame was the last one drawn, kept while the blocks of a far place are read.
+    /// Whether the frame was the last one drawn, kept while the app reads far content.
     pub kept: bool,
 }
 
@@ -250,7 +243,7 @@ pub fn trace_native_scrolling(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (text, options, text_size, trace);
-        Err(ScrollTraceError::NotMacos)
+        Err(ScrollTraceError::Run(RunError::NotMacos))
     }
 }
 

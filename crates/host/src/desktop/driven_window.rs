@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use drawing_vello::Image;
-use geometry::{Scale, Size, pixels_from_f64, whole_pixels_covering};
+use geometry::{Scale, Size, device_pixels_covering, pixels_from_f64};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
     PointerButton, ScrollPhase, WindowPlace,
@@ -15,11 +15,11 @@ use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
+use super::DesktopError;
 use super::event_loop::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
 use super::winit_input_method::tell_input_method;
-use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
 
 mod placing;
@@ -101,7 +101,7 @@ impl<A: App> DrivenWindow<A> {
     pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, DesktopError> {
         let program_started = Instant::now();
         let preparation = WindowDrawingPreparation::start(None);
-        let mut event_loop = linux::event_loop().map_err(DesktopError::from_platform)?;
+        let mut event_loop = EventLoop::new().map_err(DesktopError::from_platform)?;
         let window_place_at_open = app.window_place_at_open();
         let attributes = window_attributes(
             WindowAttributes::default().with_title(options.title),
@@ -279,7 +279,12 @@ impl<A: App> DrivenWindow<A> {
 
     /// Starts `app` in the same window in place of the app running there, as a program launched again would, at
     /// the host's time now. The app that ran is dropped.
-    pub fn launch_again(&mut self, mut app: A) {
+    ///
+    /// # Errors
+    ///
+    /// None on Linux, where the window's drawing carries on for the new app; it gives a result as the macOS driven
+    /// window does, whose calls it shares.
+    pub fn launch_again(&mut self, mut app: A) -> Result<(), DesktopError> {
         self.parts.window_place_at_open = app.window_place_at_open();
         let mut host =
             WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
@@ -287,6 +292,7 @@ impl<A: App> DrivenWindow<A> {
         Self::note_opened_place(&mut host, self.parts.window_place_at_open);
         self.parts.host = host;
         self.end_turn();
+        Ok(())
     }
 
     /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the platform
@@ -322,8 +328,8 @@ impl<A: App> DrivenWindow<A> {
             LogicalSize::new(f64::from(size.width), f64::from(size.height)).into(),
         );
         let surface = SurfaceSize {
-            width: whole_pixels_covering(size.width * device_scale),
-            height: whole_pixels_covering(size.height * device_scale),
+            width: device_pixels_covering(size.width, device_scale),
+            height: device_pixels_covering(size.height, device_scale),
             scale_factor,
         };
         let outcome = self.parts.host.resize(surface, self.parts.time);

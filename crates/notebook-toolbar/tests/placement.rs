@@ -24,7 +24,7 @@ fn first() -> BlockId {
 fn at(block: BlockId, offset: usize) -> TextPosition {
     TextPosition {
         block,
-        offset: TextOffset::new(&"x".repeat(40), offset).expect("an offset in the text"),
+        text_offset: TextOffset::new(&"x".repeat(40), offset).expect("an offset in the text"),
     }
 }
 
@@ -44,7 +44,7 @@ fn between(anchor: (BlockId, usize), head: (BlockId, usize)) -> Selection {
 
 fn comes_before(one: TextPosition, other: TextPosition) -> bool {
     let place = |block: BlockId| usize::from(block != previous());
-    (place(one.block), one.offset.get()) < (place(other.block), other.offset.get())
+    (place(one.block), one.text_offset.get()) < (place(other.block), other.text_offset.get())
 }
 
 fn word() -> Selection {
@@ -499,8 +499,8 @@ fn a_kept_place_whose_block_is_not_laid_out_places_afresh_at_the_grown_selection
 fn a_toolbar_under_a_caret_reaches_a_gap_of_8_and_its_height_below_it() {
     assert_eq!(
         [
-            toolbar_reach_below_caret(Size::new(358.0, 50.0)),
-            toolbar_reach_below_caret(Size::new(352.0, 36.0)),
+            toolbar_reach_below_caret(Size::new(358.0, 50.0), PointerKind::Finger),
+            toolbar_reach_below_caret(Size::new(352.0, 36.0), PointerKind::Mouse),
         ],
         [58.0, 44.0]
     );

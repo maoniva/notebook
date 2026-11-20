@@ -16,7 +16,7 @@ pub enum HostRequest {
         /// The full length that scrolls.
         extent: f64,
         /// How far the scroller is moved from its start.
-        offset: f64,
+        scroller_offset: f64,
         /// Why the app moves it, which says how the host applies the move.
         reason: ScrollReason,
     },

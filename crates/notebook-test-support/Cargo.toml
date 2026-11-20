@@ -52,6 +52,7 @@ notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
+notebook-toolbar = { path = "../notebook-toolbar" }
 png = "=0.18.1"
 
 [lints]

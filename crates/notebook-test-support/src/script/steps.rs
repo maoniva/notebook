@@ -1,7 +1,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use geometry::{Point, Rect, Size, Vector};
+use geometry::{Point, Size, Vector};
 use host_contract::{
     EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, ScrollReason, ScrollerMotion,
     WindowPlace,
@@ -9,26 +9,43 @@ use host_contract::{
 
 use notebook_editor::ActionRow;
 
-use crate::script::block_lines::{BlockLine, quoted, read_expect_note};
+use crate::script::block_lines::{quoted, read_expect_note};
 use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
 use crate::script::drawn_frames::DRAWN_STEPS;
-use crate::script::haptic_steps::{HAPTIC_STEPS, PlayedHaptic};
+use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_composing_range, read_replaces,
 };
-use crate::script::list_drag_steps::{LIST_DRAG_STEPS, ListDragExpectation};
+use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
-use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
-use notebook_model::Time;
 
-/// One line of a script after its scene: input to the app, or an expectation of what it did.
+pub use crate::script::expectations::{Expectation, SavingExpectation, WindowExpectation};
+
+/// One line of a script after its scene.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
+    /// Input to the app.
+    Input(InputStep),
+    /// An expectation of what the app did.
+    Expect(Expectation),
+    /// A step about the toolbar: input or an expectation.
+    Toolbar(ToolbarStep),
+    /// A step of fingers on the app area: input or an expectation.
+    Touch(TouchStep),
+    /// A step about the clipboard: input or an expectation.
+    Clipboard(ClipboardStep),
+    /// Steps taken again and again until a refresh among them draws no frame.
+    RepeatUntilNoFrame(Vec<Self>),
+}
+
+/// A step of input to the app.
+#[derive(Clone, Debug, PartialEq)]
+pub enum InputStep {
     Refresh,
     ForceFrame,
     Scroll(ScrollDelta),
@@ -46,7 +63,6 @@ pub enum Step {
     },
     AppArea(Size),
     Wait(Duration),
-    RepeatUntilNoFrame(Vec<Self>),
     Pointer(PointerStep, PointerPlace),
     WindowFocus(bool),
     LaunchAgain(Option<SavedAnchor>),
@@ -54,69 +70,9 @@ pub enum Step {
     Type(String),
     InputMethodCommits(String),
     InputMethod(InputMethodInput),
-    ExpectFrame,
-    ExpectNoFrame,
-    ExpectOutcome(EventOutcome),
-    ExpectViewportOffset(u64),
-    ExpectTextSize(u16),
-    ExpectBlockTops(Vec<u64>),
-    ExpectListNumbers(Vec<u32>),
-    ExpectFrameLike(String),
-    ExpectScrollerMoves(Vec<ScrollerMove>),
-    ExpectScrollerAt {
-        offset: f64,
-        extent: f64,
-    },
-    ExpectBounce(i32),
-    ExpectNoDrift,
-    ExpectCaret(PositionName),
-    ExpectBlocksLoaded(BlockName, BlockName),
-    ExpectOnlyBlocksLoaded(BlockName, BlockName),
-    ExpectSelection {
-        anchor: PositionName,
-        head: PositionName,
-    },
-    ExpectCaretDrawn(Option<Point>),
-    ExpectPointerShape(PointerShape),
-    ExpectNoteBlocks {
-        note: usize,
-        blocks: Vec<BlockLine>,
-    },
-    ExpectNoteBlockIds {
-        note: usize,
-        ids: Vec<String>,
-    },
-    ExpectComposingRange(Option<host_contract::InputRange>),
-    ExpectInputText(String),
-    ExpectNoteCount(usize),
     Lifecycle(Lifecycle),
     Storage(StorageStep),
-    ExpectPaperInPlaceOfBlocks(u32),
-    ExpectSaveAnswers(Vec<SaveAnswer>),
-    ExpectBlockReads(Vec<SentBlockRead>),
-    ExpectWindowCloses(bool),
-    ExpectNoteModified {
-        note: usize,
-        time: Time,
-    },
-    ExpectViewportAnchor(SavedAnchor),
     PlaceWindow(WindowPlace),
-    ExpectWindowOpens(Option<WindowPlace>),
-    ExpectSavedWindowPlace(Option<WindowPlace>),
-    ExpectNoteCreated {
-        note: usize,
-        time: Time,
-    },
-    ExpectNotebookName(String),
-    ListDrag(ListDragExpectation),
-    Toolbar(ToolbarStep),
-    Touch(TouchStep),
-    Clipboard(ClipboardStep),
-    ExpectNoteBlockCount(usize, usize),
-    ExpectControl(&'static str, Option<Rect>),
-    ExpectNotebookHeight(u64),
-    ExpectBlocksDrawn,
-    ExpectHaptics(Vec<PlayedHaptic>),
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -136,12 +92,12 @@ impl fmt::Display for BlockName {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PositionName {
     pub block: BlockName,
-    pub offset: usize,
+    pub text_offset: usize,
 }
 
 impl fmt::Display for PositionName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} offset {}", self.block, self.offset)
+        write!(f, "{} offset {}", self.block, self.text_offset)
     }
 }
 
@@ -155,7 +111,7 @@ pub struct SavedAnchor {
 /// A move of the host's scroller that the app asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrollerMove {
-    pub offset: f64,
+    pub scroller_offset: f64,
     pub extent: f64,
     pub reason: ScrollReason,
 }
@@ -166,133 +122,151 @@ impl fmt::Display for ScrollerMove {
             .iter()
             .find(|(_, reason)| *reason == self.reason)
             .map_or("an unknown reason", |(words, _)| words);
-        write!(f, "{} of {} for {reason}", self.offset, self.extent)
+        write!(
+            f,
+            "{} of {} for {reason}",
+            self.scroller_offset, self.extent
+        )
     }
 }
 
 pub type ReadStep = fn(&mut Values) -> Result<Step, String>;
 
 const STEPS: &[(&str, ReadStep)] = &[
-    ("refresh", |_| Ok(Step::Refresh)),
-    ("force frame", |_| Ok(Step::ForceFrame)),
+    ("refresh", |_| Ok(Step::Input(InputStep::Refresh))),
+    ("force frame", |_| Ok(Step::Input(InputStep::ForceFrame))),
     ("scroll", read_scroll),
     ("fingers down", |_| {
-        Ok(Step::Fingers {
+        Ok(Step::Input(InputStep::Fingers {
             phase: ScrollPhase::FingerStart,
             pixels: 0.0,
-        })
+        }))
     }),
     ("fingers move", read_fingers_move),
     ("fingers up", |_| {
-        Ok(Step::Fingers {
+        Ok(Step::Input(InputStep::Fingers {
             phase: ScrollPhase::FingerEnd,
             pixels: 0.0,
-        })
+        }))
     }),
     ("move scroller to", read_scroller_move),
     ("move scroller by", read_scroller_move_by),
     ("app area", |values| {
-        Ok(Step::AppArea(app_area_size(values)?))
+        Ok(Step::Input(InputStep::AppArea(app_area_size(values)?)))
     }),
     ("wait", read_wait),
     ("repeat until no frame", read_repeat),
     ("move pointer to", |values| {
-        Ok(Step::Pointer(
+        Ok(Step::Input(InputStep::Pointer(
             PointerStep::Move,
             PointerPlace::At(point(values)?),
-        ))
+        )))
     }),
     ("press at", |values| {
-        Ok(Step::Pointer(
+        Ok(Step::Input(InputStep::Pointer(
             PointerStep::Press,
             PointerPlace::At(point(values)?),
-        ))
+        )))
     }),
     ("release at", |values| {
-        Ok(Step::Pointer(
+        Ok(Step::Input(InputStep::Pointer(
             PointerStep::Release,
             PointerPlace::At(point(values)?),
-        ))
+        )))
     }),
     ("click at", |values| {
-        Ok(Step::Pointer(
+        Ok(Step::Input(InputStep::Pointer(
             PointerStep::Click,
             PointerPlace::At(point(values)?),
-        ))
+        )))
     }),
     ("shift click at", |values| {
-        Ok(Step::Pointer(
+        Ok(Step::Input(InputStep::Pointer(
             PointerStep::ShiftClick,
             PointerPlace::At(point(values)?),
-        ))
+        )))
     }),
-    ("window gains focus", |_| Ok(Step::WindowFocus(true))),
-    ("window loses focus", |_| Ok(Step::WindowFocus(false))),
+    ("window gains focus", |_| {
+        Ok(Step::Input(InputStep::WindowFocus(true)))
+    }),
+    ("window loses focus", |_| {
+        Ok(Step::Input(InputStep::WindowFocus(false)))
+    }),
     ("launch again", read_launch_again),
     ("press keys for", read_press_keys_for),
-    ("type", |values| Ok(Step::Type(quoted(values)?))),
+    ("type", |values| {
+        Ok(Step::Input(InputStep::Type(quoted(values)?)))
+    }),
     ("input method commits", |values| {
-        Ok(Step::InputMethodCommits(quoted(values)?))
+        Ok(Step::Input(InputStep::InputMethodCommits(quoted(values)?)))
     }),
     ("input method composes", read_composes),
     ("input method ends composing", |_| {
-        Ok(Step::InputMethod(InputMethodInput::EndsComposing))
+        Ok(Step::Input(InputStep::InputMethod(
+            InputMethodInput::EndsComposing,
+        )))
     }),
     ("input method deletes", read_deletes),
     ("input method replaces", read_replaces),
     ("expect composing range", read_expect_composing_range),
     ("expect no composing range", |_| {
-        Ok(Step::ExpectComposingRange(None))
+        Ok(Step::Expect(Expectation::ComposingRange(None)))
     }),
     ("expect input text", |values| {
-        Ok(Step::ExpectInputText(quoted(values)?))
+        Ok(Step::Expect(Expectation::InputText(quoted(values)?)))
     }),
     ("expect note", read_expect_note),
     ("expect note count", |values| {
-        Ok(Step::ExpectNoteCount(values.number("how many notes")?))
+        Ok(Step::Expect(Expectation::NoteCount(
+            values.number("how many notes")?,
+        )))
     }),
-    ("expect frame", |_| Ok(Step::ExpectFrame)),
-    ("expect no frame", |_| Ok(Step::ExpectNoFrame)),
+    ("expect frame", |_| Ok(Step::Expect(Expectation::Frame))),
+    ("expect no frame", |_| {
+        Ok(Step::Expect(Expectation::NoFrame))
+    }),
     ("expect handled", |_| {
-        Ok(Step::ExpectOutcome(EventOutcome::Handled))
+        Ok(Step::Expect(Expectation::Outcome(EventOutcome::Handled)))
     }),
     ("expect ignored", |_| {
-        Ok(Step::ExpectOutcome(EventOutcome::Ignored))
+        Ok(Step::Expect(Expectation::Outcome(EventOutcome::Ignored)))
     }),
     ("expect viewport offset", |values| {
-        Ok(Step::ExpectViewportOffset(
+        Ok(Step::Expect(Expectation::ViewportOffset(
             values.number("a whole number of pixels")?,
-        ))
+        )))
     }),
     ("expect frame like", |values| {
-        Ok(Step::ExpectFrameLike(
+        Ok(Step::Expect(Expectation::FrameLike(
             values.word("the name of a stored image")?.text.clone(),
-        ))
+        )))
     }),
     ("expect scroller moves", read_scroller_moves),
     ("expect scroller at", read_scroller_at),
     ("expect bounce", |values| {
-        Ok(Step::ExpectBounce(
+        Ok(Step::Expect(Expectation::Bounce(
             values.number("a whole number of pixels")?,
-        ))
+        )))
     }),
-    ("expect no drift", |_| Ok(Step::ExpectNoDrift)),
+    ("expect no drift", |_| {
+        Ok(Step::Expect(Expectation::NoDrift))
+    }),
     ("expect caret at", |values| {
-        Ok(Step::ExpectCaret(position_name(values)?))
+        Ok(Step::Expect(Expectation::Caret(position_name(values)?)))
     }),
     ("expect selection from", read_expect_selection),
     ("expect blocks loaded from", read_expect_blocks_loaded),
     ("expect caret drawn at", |values| {
-        Ok(Step::ExpectCaretDrawn(Some(point(values)?)))
+        Ok(Step::Expect(Expectation::CaretDrawn(Some(point(values)?))))
     }),
     ("expect no caret drawn", |_| {
-        Ok(Step::ExpectCaretDrawn(None))
+        Ok(Step::Expect(Expectation::CaretDrawn(None)))
     }),
     ("expect pointer shape", |values| {
-        Ok(Step::ExpectPointerShape(values.one_of(
+        Ok(Step::Expect(Expectation::PointerShape(values.one_of(
             "arrow, text, hand, grab or grabbing",
             POINTER_SHAPES,
-        )?))
+        )?)))
     }),
 ];
 
@@ -366,14 +340,17 @@ fn position_name(values: &mut Values) -> Result<PositionName, String> {
     let block = block_name(values)?;
     values.exactly("offset")?;
     let offset = values.number("a text offset in bytes")?;
-    Ok(PositionName { block, offset })
+    Ok(PositionName {
+        block,
+        text_offset: offset,
+    })
 }
 
 fn read_expect_selection(values: &mut Values) -> Result<Step, String> {
     let anchor = position_name(values)?;
     values.exactly("to")?;
     let head = position_name(values)?;
-    Ok(Step::ExpectSelection { anchor, head })
+    Ok(Step::Expect(Expectation::Selection { anchor, head }))
 }
 
 fn read_expect_blocks_loaded(values: &mut Values) -> Result<Step, String> {
@@ -381,68 +358,70 @@ fn read_expect_blocks_loaded(values: &mut Values) -> Result<Step, String> {
     values.exactly("to")?;
     let last = block_name(values)?;
     if !values.next_is("and") {
-        return Ok(Step::ExpectBlocksLoaded(first, last));
+        return Ok(Step::Expect(Expectation::BlocksLoaded(first, last)));
     }
     for word in ["and", "no", "others"] {
         values.exactly(word)?;
     }
-    Ok(Step::ExpectOnlyBlocksLoaded(first, last))
+    Ok(Step::Expect(Expectation::OnlyBlocksLoaded(first, last)))
 }
 
 fn read_press_keys_for(values: &mut Values) -> Result<Step, String> {
-    action_row(values).map(Step::PressKeysFor)
+    action_row(values).map(|row| Step::Input(InputStep::PressKeysFor(row)))
 }
 
 fn read_launch_again(values: &mut Values) -> Result<Step, String> {
     if values.rest_is_empty() {
-        return Ok(Step::LaunchAgain(None));
+        return Ok(Step::Input(InputStep::LaunchAgain(None)));
     }
     for word in ["with", "the", "viewport", "anchor", "saved", "at"] {
         values.exactly(word)?;
     }
-    Ok(Step::LaunchAgain(Some(saved_anchor(values)?)))
+    Ok(Step::Input(InputStep::LaunchAgain(Some(saved_anchor(
+        values,
+    )?))))
 }
 
 fn read_scroll(values: &mut Values) -> Result<Step, String> {
     let distance: f32 = values.number("a number")?;
     let delta = values.one_of("lines or pixels", SCROLL_UNITS)?;
     let direction = values.one_of("up or down", DIRECTIONS)?;
-    Ok(Step::Scroll(delta(distance * direction)))
+    Ok(Step::Input(InputStep::Scroll(delta(distance * direction))))
 }
 
 fn read_fingers_move(values: &mut Values) -> Result<Step, String> {
     let distance: f32 = values.number("a number")?;
     values.exactly("pixels")?;
     let direction = values.one_of("up or down", DIRECTIONS)?;
-    Ok(Step::Fingers {
+    Ok(Step::Input(InputStep::Fingers {
         phase: ScrollPhase::FingerMove,
         pixels: distance * direction,
-    })
+    }))
 }
 
 fn read_scroller_move(values: &mut Values) -> Result<Step, String> {
     let offset = values.number("an offset in pixels")?;
     let motion = values.one_of("dragging, decelerating, animating or settled", MOTIONS)?;
-    Ok(Step::MoveScroller { offset, motion })
+    Ok(Step::Input(InputStep::MoveScroller { offset, motion }))
 }
 
 fn read_scroller_move_by(values: &mut Values) -> Result<Step, String> {
     let distance = values.number("a distance in pixels")?;
     let motion = values.one_of("dragging, decelerating, animating or settled", MOTIONS)?;
-    Ok(Step::MoveScrollerBy { distance, motion })
+    Ok(Step::Input(InputStep::MoveScrollerBy { distance, motion }))
 }
 
 fn read_scroller_at(values: &mut Values) -> Result<Step, String> {
     let offset = values.number("an offset in pixels")?;
     values.exactly("of")?;
     let extent = values.number("an extent in pixels")?;
-    Ok(Step::ExpectScrollerAt { offset, extent })
+    Ok(Step::Expect(Expectation::ScrollerAt { offset, extent }))
 }
 
 fn read_wait(values: &mut Values) -> Result<Step, String> {
     let millis = values.number("a whole number of milliseconds")?;
     values.exactly("ms")?;
-    Ok(Step::Wait(Duration::from_millis(millis)))
+    Ok(Step::Input(InputStep::Wait(Duration::from_millis(millis))))
 }
 
 fn read_repeat(values: &mut Values) -> Result<Step, String> {
@@ -468,7 +447,7 @@ fn read_repeat(values: &mut Values) -> Result<Step, String> {
         }
         steps.push(step);
     }
-    if !steps.contains(&Step::Refresh) {
+    if !steps.contains(&Step::Input(InputStep::Refresh)) {
         return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
     }
     Ok(Step::RepeatUntilNoFrame(steps))
@@ -477,7 +456,7 @@ fn read_repeat(values: &mut Values) -> Result<Step, String> {
 fn read_scroller_moves(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
         values.exactly("none")?;
-        return Ok(Step::ExpectScrollerMoves(Vec::new()));
+        return Ok(Step::Expect(Expectation::ScrollerMoves(Vec::new())));
     }
     let mut moves = Vec::new();
     for move_words in values.rest().split(|word| !word.quoted && word.text == ",") {
@@ -489,10 +468,10 @@ fn read_scroller_moves(values: &mut Values) -> Result<Step, String> {
         let reason = move_values.one_of("jump, reveal or keep anchor", REASONS)?;
         move_values.end()?;
         moves.push(ScrollerMove {
-            offset,
+            scroller_offset: offset,
             extent,
             reason,
         });
     }
-    Ok(Step::ExpectScrollerMoves(moves))
+    Ok(Step::Expect(Expectation::ScrollerMoves(moves)))
 }

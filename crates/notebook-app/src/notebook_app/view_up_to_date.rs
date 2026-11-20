@@ -148,8 +148,7 @@ impl NotebookApp {
             0
         };
         let below = if blocks_below {
-            view.viewport_bottom()
-                .saturating_sub(last.block_top + u64::from(last.height))
+            view.viewport_bottom().saturating_sub(last.bottom())
         } else {
             0
         };

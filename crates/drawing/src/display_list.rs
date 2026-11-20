@@ -66,6 +66,14 @@ pub enum DisplayItem {
         /// What is drawn inside it, from back to front.
         items: DisplayList,
     },
+    /// Items drawn together as one picture, which is then laid over what is behind it at part of its opacity, as a
+    /// control part way through a fade is: where the items overlap, they cover one another as they do unfaded.
+    Faded {
+        /// How much of the picture shows: from 0 for none of it to 255 for all of it.
+        opacity: u8,
+        /// What is drawn, from back to front.
+        items: DisplayList,
+    },
 }
 
 /// A line made of straight and curved pieces, each starting where the one before ends.

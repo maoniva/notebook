@@ -6,14 +6,13 @@ use host_contract::{
 };
 use notebook_drawing::caret_rect_in_viewport;
 use notebook_editing::Edit;
-use notebook_editor::{InputText, TypedPiece, typed_pieces};
+use notebook_editor::{InputText, TypedPiece, UnitBoundaries, typed_pieces};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
 use crate::environment::picture;
 
 mod composing;
-mod unit_boundaries;
 
 pub use composing::OpenComposition;
 
@@ -78,11 +77,7 @@ impl NotebookApp {
 
     fn stretch_over_screen_and_selection(&self) -> Option<InputStretch> {
         let loaded = self.library.loaded_blocks();
-        let place = |block: BlockId| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == block)
-        };
+        let place = |block: BlockId| self.library.place_of(block);
         let selection = self.selection?;
         let places: Vec<usize> = self
             .drawn_blocks
@@ -99,11 +94,7 @@ impl NotebookApp {
 
     fn input_text(&self) -> InputText {
         let loaded = self.library.loaded_blocks();
-        let place = |block: BlockId| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == block)
-        };
+        let place = |block: BlockId| self.library.place_of(block);
         let range = self
             .input_stretch
             .and_then(|stretch| Some(place(stretch.first)?..=place(stretch.last)?));
@@ -121,12 +112,7 @@ impl NotebookApp {
         let Some(head) = self.selection.map(|selection| selection.head.block) else {
             return;
         };
-        let loaded = self.library.loaded_blocks();
-        let place = |block: BlockId| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == block)
-        };
+        let place = |block: BlockId| self.library.place_of(block);
         let Some(stretch) = self.input_stretch.as_mut() else {
             return;
         };
@@ -266,7 +252,11 @@ impl TextInputDocument for NotebookApp {
     ) -> Option<InputOffset> {
         let input = self.input_text();
         self.with_caret_blocks(|blocks| {
-            unit_boundaries::unit_boundary(&input, blocks, offset, (unit, direction))
+            UnitBoundaries {
+                input: &input,
+                blocks,
+            }
+            .boundary(offset, unit, direction)
         })
         .flatten()
     }
@@ -276,12 +266,19 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
+        let Some(range) = self.input_range_after_reading_selection(range) else {
+            return;
+        };
         self.withdraw_toolbar();
         if self.composition.is_some() {
             if let Some(range) = self.range_without_composition(range) {
-                self.let_go_of_composition();
+                let finishes_deletion = self
+                    .let_go_of_composition()
+                    .is_some_and(|composition| composition.finishes_deletion());
                 self.library.end_undo_step();
-                self.replace_input_range(range, text);
+                if self.replace_input_range(range, text) && finishes_deletion {
+                    self.library.join_latest_undo_steps();
+                }
                 self.library.end_undo_step();
                 return;
             }
@@ -293,7 +290,11 @@ impl TextInputDocument for NotebookApp {
         self.replace_input_range(range, text);
     }
 
-    fn set_composing(&mut self, composition: Composition) {
+    fn set_composing(&mut self, mut composition: Composition) {
+        let Some(range) = self.input_range_after_reading_selection(composition.range) else {
+            return;
+        };
+        composition.range = range;
         self.withdraw_toolbar();
         self.compose(composition);
     }
@@ -309,43 +310,34 @@ impl TextInputDocument for NotebookApp {
 }
 
 impl NotebookApp {
-    fn replace_input_range(&mut self, range: InputRange, text: &str) {
+    fn replace_input_range(&mut self, range: InputRange, text: &str) -> bool {
         let Some((start, end)) = self.input_range_positions(range) else {
-            return;
+            return false;
         };
         self.load_blocks_beside(start);
         self.load_blocks_beside(end);
         let before = self.selection;
-        let replaced = Selection {
-            anchor: start,
-            head: end,
-        };
-        let backward = Selection {
-            anchor: end,
-            head: start,
-        };
-        if before != Some(backward) {
-            self.selection = Some(replaced);
-        }
+        self.select_from_to(start, end);
         let joined = self.is_one_line_break(start, end);
         if joined && !self.apply_edit(&Edit::JoinBlock { block: end.block }) {
             self.selection = before;
-            return;
+            return false;
         }
         let mut pieces = typed_pieces(text);
         if pieces.is_empty() {
             pieces.push(TypedPiece::Text(String::new()));
         }
-        self.type_pieces(&pieces);
+        let typed = self.type_pieces(&pieces);
         self.keep_input_stretch_after_typing();
         self.caret_blink.restart(self.last_event_time);
         if let Some(selection) = self.selection {
             self.reveal(selection.head);
         }
         self.requests.push(HostRequest::Frame);
+        joined || typed
     }
 
-    fn selection_in_input(&self) -> InputSelection {
+    pub(super) fn selection_in_input(&self) -> InputSelection {
         let input = self.input_text();
         let offset_of = |position| input.input_offset(position).unwrap_or_default();
         self.selection
@@ -382,6 +374,6 @@ impl NotebookApp {
             .block_range(start.block)
             .zip(input.input_offset(start))
             .is_some_and(|(range, offset)| range.end == offset);
-        next_after_start == Some(end.block) && start_is_block_end && end.offset.get() == 0
+        next_after_start == Some(end.block) && start_is_block_end && end.text_offset.get() == 0
     }
 }

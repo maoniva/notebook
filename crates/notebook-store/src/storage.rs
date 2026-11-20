@@ -205,9 +205,7 @@ impl StorageServer {
         self.serve_with(|request| answer(&mut library, &mut open_database, request));
     }
 
-    /// Answers each request with what `answer` gives, in the order they came, until [`StorageRequest::Close`] comes
-    /// or the caller's end is dropped, and wakes the caller after each reply when it asked to be woken.
-    pub fn serve_with(
+    fn serve_with(
         self,
         mut answer: impl FnMut(StorageRequest) -> Result<StorageAnswer, StoreError>,
     ) {

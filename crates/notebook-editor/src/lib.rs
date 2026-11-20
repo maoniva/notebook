@@ -1,4 +1,5 @@
-//! What input means: the table of actions, typing, selection gestures, caret movement and list drag.
+//! What input means: the table of actions, typing, selection gestures, caret movement and blink, scrolling, list drag
+//! and the new note pull.
 //!
 //! [`ACTIONS`] is the table of actions: every action's name and the keys that name it under each key convention,
 //! which [`action_for_key`] looks up, and which the platform's text commands name through
@@ -35,8 +36,10 @@ mod list_drag_slides;
 mod list_dragging;
 mod list_marker_reach;
 mod new_note_pull;
+mod pointer_selecting;
 mod text_commands;
 mod typing;
+mod unit_boundaries;
 mod viewport_scrolling;
 
 pub use actions::{
@@ -59,8 +62,10 @@ pub use list_dragging::{
 };
 pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use new_note_pull::{NewNotePull, PullChange};
+pub use pointer_selecting::PointerSelecting;
 pub use text_commands::action_for_text_command;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
+pub use unit_boundaries::UnitBoundaries;
 
 pub use viewport_scrolling::{
     FINGERS_STILL_BEFORE_LIFT, MOMENTUM_KEPT_PER_MILLISECOND, MOMENTUM_REFRESH_INTERVAL,

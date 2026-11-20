@@ -1,11 +1,10 @@
 use host_contract::{EventOutcome, HostRequest, HostState, HostTime};
-use notebook_drawing::caret_rect_in_viewport;
+use notebook_drawing::{DEFAULT_TEXT_SIZE, TEXT_SIZES, caret_rect_in_viewport};
 use notebook_editor::TextSizeChange;
 use notebook_view::ViewportAnchor;
 
 use super::{NotebookApp, scrolling_for};
 use crate::environment::picture;
-use crate::settings::{DEFAULT_TEXT_SIZE, TEXT_SIZES};
 
 impl NotebookApp {
     /// The text size blocks are laid out in, in whole pixels.
@@ -87,18 +86,7 @@ impl NotebookApp {
             )?;
             Some(selection.head.block)
         });
-        let caret_block_place = caret_block.and_then(|block| {
-            let placed = view
-                .laid_out_blocks()
-                .iter()
-                .find(|placed| placed.block == block)?;
-            let block_top = i64::try_from(placed.block_top).ok()?;
-            let viewport_offset = i64::try_from(view.viewport_offset()).ok()?;
-            Some(ViewportAnchor {
-                block,
-                distance_below_viewport_top: block_top - viewport_offset,
-            })
-        });
+        let caret_block_place = caret_block.and_then(|block| view.viewport_anchor_on(block));
         caret_block_place.or_else(|| view.viewport_anchor())
     }
 }

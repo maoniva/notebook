@@ -15,12 +15,6 @@ pub struct Fade {
 }
 
 impl Fade {
-    /// Whether it is shown or fading in, as opposed to hidden or fading out.
-    #[must_use]
-    pub const fn is_shown(&self) -> bool {
-        self.shown
-    }
-
     /// Starts fading in at `time` when `shown`, and out when not, and says whether that changed anything.
     pub fn show(&mut self, shown: bool, time: HostTime, theme: &Theme) -> bool {
         if self.shown == shown {

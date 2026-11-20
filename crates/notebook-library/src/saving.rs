@@ -136,7 +136,7 @@ impl Saving {
             .iter()
             .filter_map(|summary| Some((summary.id, summary.height?)))
             .collect();
-        self.saved_anchor = notebook.anchor.and_then(|anchor| {
+        self.saved_anchor = notebook.viewport_anchor.and_then(|anchor| {
             Some(ViewportAnchorToSave {
                 notebook: notebook.id,
                 block: anchor.block,
@@ -202,7 +202,7 @@ impl Saving {
         let edit = self.last_edit.filter(|_| !self.unsaved.is_empty());
         let text_size_change = self.unsaved_text_size.map(|(_, time)| time);
         let last_change = edit.max(text_size_change)?;
-        Some(later(last_change, SAVE_DELAY)).max(self.retry_at)
+        Some(last_change.after(SAVE_DELAY)).max(self.retry_at)
     }
 
     pub fn holds(&self, block: BlockId) -> bool {
@@ -331,7 +331,7 @@ impl Saving {
                 self.unsaved_text_size
                     .get_or_insert((text_size, sent.sent_at));
             }
-            self.retry_at = Some(later(sent.sent_at, SAVE_RETRY_DELAY));
+            self.retry_at = Some(sent.sent_at.after(SAVE_RETRY_DELAY));
             return;
         }
         self.retry_at = None;
@@ -362,9 +362,4 @@ fn note_to_put(notebook: &OpenNotebook, note: NoteId) -> Option<NoteToPut> {
         created: summary.created,
         modified: summary.modified,
     })
-}
-
-fn later(time: Time, delay: Duration) -> Time {
-    let millis = i64::try_from(delay.as_millis()).unwrap_or(i64::MAX);
-    Time::from_unix_millis(time.unix_millis().saturating_add(millis))
 }

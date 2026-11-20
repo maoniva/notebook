@@ -141,17 +141,13 @@ fn note_ready(frame_log: Option<&FrameLog>, renderer: &GraphicsCardRenderer) {
         return;
     };
     let adapter = renderer.adapter();
-    let times = renderer.preparation_times();
-    frame_log.happening(
-        "graphics card ready",
+    frame_log.graphics_card_ready(
+        renderer.preparation_times(),
         &format!(
-            "adapter=\"{}\" driver=\"{}\" software_driver={} device_ms={:.3} shaders_ms={:.3} \
-             kept_pipelines={}",
+            "adapter=\"{}\" driver=\"{}\" software_driver={} kept_pipelines={}",
             adapter.name,
             adapter.driver,
             adapter.is_software_driver,
-            times.device.as_secs_f64() * 1000.0,
-            times.shaders.as_secs_f64() * 1000.0,
             renderer.kept_pipelines().name()
         ),
     );

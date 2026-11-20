@@ -1,5 +1,6 @@
-# Cut writes the selection to the clipboard and deletes it at once, as an undo step of its own; pasting it at the
-# end of another block brings back the blocks it cut with their kinds and indents, and undo takes back each step.
+# Cut writes the selection to the clipboard and deletes it once the clipboard holds it, as an undo step of its own;
+# pasting it at the end of another block brings back the blocks it cut with their kinds and indents, and undo takes
+# back each step.
 
 note
   large heading "Groceries"
@@ -22,9 +23,9 @@ press keys for extend selection word right
 expect selection from note 1 block 1 offset 3 to note 1 block 3 offset 5
 press keys for cut
 expect handled
+clipboard answers
 expect note 1 blocks large heading "Gro ones", body "Bread"
 expect caret at note 1 block 1 offset 3
-clipboard answers
 expect clipboard plain text "ceries\n- Eggs\n\t- Brown"
 
 press keys for move down

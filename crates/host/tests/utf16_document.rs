@@ -1,5 +1,5 @@
 use geometry::{Point, Rect, Size};
-use host::apple::{MarkedText, Utf16Clause, Utf16Document, Utf16Range, Utf16Rect};
+use host::apple::{MarkedText, ParagraphLines, Utf16Clause, Utf16Document, Utf16Range, Utf16Rect};
 use host_contract::{ComposingClause, InputOffset, InputRange, TextDirection, TextUnit};
 
 use crate::document_app::DocumentApp;
@@ -179,4 +179,52 @@ fn setting_the_range_the_selection_already_covers_keeps_its_direction() {
     Utf16Document::new(&mut app).set_selected_range(units(3, 4));
 
     assert_eq!(app.selection_bytes(), (7, 5));
+}
+
+#[test]
+fn paragraph_lines_walk_the_document_s_unit_boundaries_and_stop_at_line_breaks() {
+    let mut app = DocumentApp::holding("ab\ncd", (0, 0));
+    let document = Utf16Document::new(&mut app);
+    let paragraphs = ParagraphLines {
+        document: &document,
+        unit: TextUnit::Paragraph,
+    };
+    let lines = ParagraphLines {
+        document: &document,
+        unit: TextUnit::Line,
+    };
+
+    assert_eq!(
+        [
+            paragraphs.enclosing(1, true),
+            paragraphs.enclosing(2, false),
+            paragraphs.enclosing(2, true),
+            paragraphs.enclosing(4, true),
+            lines.enclosing(1, true),
+        ],
+        [
+            Some(units(1, 2)),
+            Some(units(1, 2)),
+            None,
+            Some(units(4, 5)),
+            Some(units(1, 2)),
+        ]
+    );
+    assert_eq!(
+        [
+            paragraphs.end_after(0),
+            paragraphs.start_before(5),
+            lines.end_after(2),
+            lines.start_before(3),
+        ],
+        [Some(1), Some(4), Some(4), Some(1)]
+    );
+    assert_eq!(
+        [
+            paragraphs.is_start(3),
+            paragraphs.is_end(2),
+            lines.is_end(1)
+        ],
+        [true, true, true]
+    );
 }

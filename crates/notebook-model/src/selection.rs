@@ -1,4 +1,4 @@
-use crate::{BlockId, TextOffset};
+use crate::{Block, BlockId, TextOffset};
 
 /// A place in a notebook's text: a block and a text offset in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -6,7 +6,27 @@ pub struct TextPosition {
     /// The block.
     pub block: BlockId,
     /// The place in the block's text.
-    pub offset: TextOffset,
+    pub text_offset: TextOffset,
+}
+
+impl TextPosition {
+    /// The start of the text of the block `block`.
+    #[must_use]
+    pub const fn start_of(block: BlockId) -> Self {
+        Self {
+            block,
+            text_offset: TextOffset::START,
+        }
+    }
+
+    /// The end of the text of `block`.
+    #[must_use]
+    pub fn end_of(block: &Block) -> Self {
+        Self {
+            block: block.id(),
+            text_offset: TextOffset::end_of(block.text()),
+        }
+    }
 }
 
 /// A stretch of a notebook's text between two text positions: the selection anchor, where it began, and the

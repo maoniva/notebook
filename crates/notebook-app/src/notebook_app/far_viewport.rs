@@ -48,10 +48,7 @@ impl NotebookApp {
         let viewport_height = i64::from(self.viewport_height());
         let loaded = self.library.loaded_blocks();
         let numbers = list_numbers(loaded);
-        let Some(place) = loaded
-            .iter()
-            .position(|note_block| note_block.block.id() == block)
-        else {
+        let Some(place) = self.library.place_of(block) else {
             return 0;
         };
         let amount = amount.unwrap_or(loaded.len()).max(1);
@@ -119,7 +116,7 @@ fn is_far(view: &NotebookView) -> bool {
     let (Some(first), Some(last)) = (placed.first(), placed.last()) else {
         return false;
     };
-    let laid_out_bottom = last.block_top + u64::from(last.height);
+    let laid_out_bottom = last.bottom();
     laid_out_bottom + reach < view.viewport_offset()
         || first.block_top > view.viewport_bottom() + reach
 }

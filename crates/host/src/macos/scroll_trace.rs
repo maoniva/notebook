@@ -58,12 +58,12 @@ pub enum ScrollTraceEntry {
     FrameContents {
         /// When the app gave the frame.
         at_ms: f64,
-        /// How many blocks the frame drew in the viewport.
-        blocks: u32,
-        /// How far past an end of the notebook the frame drew the notes, in points: below the end when positive,
+        /// How many items of its content the frame drew in the viewport.
+        drawn_items: u32,
+        /// How far past an end of its content the frame drew its content, in points: below the end when positive,
         /// above the start when negative.
         bounce: i32,
-        /// Whether the frame was the last one drawn, kept while the blocks of a far place are read (ADR 0013).
+        /// Whether the frame was the last one drawn, kept while the app reads far content.
         kept: bool,
     },
     /// What the window showed was handed to the screen, as the platform's commit at the end of a turn of the event
@@ -226,11 +226,11 @@ fn entry_line(entry: &ScrollTraceEntry) -> String {
         }
         ScrollTraceEntry::FrameContents {
             at_ms,
-            blocks,
+            drawn_items,
             bounce,
             kept,
         } => format!(
-            "frame-contents {at_ms:.3} blocks {blocks} bounce {bounce} {}",
+            "frame-contents {at_ms:.3} items {drawn_items} bounce {bounce} {}",
             if kept { "kept" } else { "new" }
         ),
         ScrollTraceEntry::Committed {
@@ -328,10 +328,10 @@ fn scroll_event_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
 
 fn frame_contents_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
     match *words {
-        [_, at_ms, "blocks", blocks, "bounce", bounce, shown] => {
+        [_, at_ms, "items", drawn_items, "bounce", bounce, shown] => {
             Some(ScrollTraceEntry::FrameContents {
                 at_ms: at_ms.parse().ok()?,
-                blocks: blocks.parse().ok()?,
+                drawn_items: drawn_items.parse().ok()?,
                 bounce: bounce.parse().ok()?,
                 kept: match shown {
                     "kept" => true,

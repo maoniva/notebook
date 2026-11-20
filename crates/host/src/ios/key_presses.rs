@@ -1,14 +1,7 @@
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
-use objc2_ui_kit::{UIKey, UIKeyModifierFlags, UIKeyboardHIDUsage};
 
-/// Who takes a hardware key press first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeyTaker {
-    /// UIKit, whose text input system turns it into text or an edit through the text input view.
-    Platform,
-    /// The app, and UIKit after it when the app ignores it.
-    App,
-}
+use crate::apple::{KeyFacts, KeyTaker};
+use objc2_ui_kit::{UIKey, UIKeyModifierFlags, UIKeyboardHIDUsage};
 
 /// The key event a hardware key press makes, and who takes it first.
 ///
@@ -35,32 +28,15 @@ pub fn key_event(key: &UIKey, state: KeyState, composing: bool) -> (KeyEvent, Ke
         modifiers,
         text: typed.then_some(characters),
     };
-    let shortcut =
-        modifiers.contains(ModifierKey::Command) || modifiers.contains(ModifierKey::Control);
-    let edits_text = matches!(
+    let facts = KeyFacts {
         named,
-        None | Some(NamedKey::Enter | NamedKey::Backspace | NamedKey::Delete)
-    );
-    let extends_by_arrow = modifiers.contains(ModifierKey::Shift)
-        && !shortcut
-        && !modifiers.contains(ModifierKey::Alt)
-        && matches!(
-            named,
-            Some(
-                NamedKey::ArrowLeft
-                    | NamedKey::ArrowRight
-                    | NamedKey::ArrowUp
-                    | NamedKey::ArrowDown
-            )
-        );
-    let pastes = modifiers == Modifiers::NONE.with(ModifierKey::Command)
-        && key.keyCode() == UIKeyboardHIDUsage::KeyboardV;
-    let taker = if composing || (!shortcut && edits_text) || extends_by_arrow || pastes {
-        KeyTaker::Platform
-    } else {
-        KeyTaker::App
+        modifiers,
+        composing,
     };
-    (event, taker)
+    (
+        event,
+        facts.taker_on_ios(key.keyCode() == UIKeyboardHIDUsage::KeyboardV),
+    )
 }
 
 fn modifiers(flags: UIKeyModifierFlags) -> Modifiers {

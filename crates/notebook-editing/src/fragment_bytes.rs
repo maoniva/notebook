@@ -21,6 +21,18 @@ const KIND_BYTES: [(Kind, u8); 7] = [
     (Kind::Checkbox { checked: true }, 6),
 ];
 
+const fn kind_byte(kind: Kind) -> u8 {
+    match kind {
+        Kind::Body => 0,
+        Kind::LargeHeading => 1,
+        Kind::SmallHeading => 2,
+        Kind::Bullet => 3,
+        Kind::Numbered => 4,
+        Kind::Checkbox { checked: false } => 5,
+        Kind::Checkbox { checked: true } => 6,
+    }
+}
+
 /// Writes `fragment` in the app's own clipboard format, [`FRAGMENT_FORMAT`].
 ///
 /// The bytes are the format's version, 1, then the number of blocks, then each block in order: its kind (body 0,
@@ -33,11 +45,7 @@ pub fn fragment_bytes(fragment: &Fragment) -> Vec<u8> {
     let mut bytes = vec![VERSION];
     push_number(&mut bytes, fragment.blocks().len());
     for block in fragment.blocks() {
-        let kind = KIND_BYTES
-            .iter()
-            .find(|(kind, _)| *kind == block.kind())
-            .map_or(0, |(_, byte)| *byte);
-        bytes.push(kind);
+        bytes.push(kind_byte(block.kind()));
         bytes.push(block.indent().get());
         push_number(&mut bytes, block.text().len());
         bytes.extend_from_slice(block.text().as_bytes());

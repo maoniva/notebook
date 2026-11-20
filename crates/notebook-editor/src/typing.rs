@@ -77,12 +77,12 @@ pub fn deletion(
         if selection.anchor.block != here.block {
             return None;
         }
-        let (start, end) = ordered(selection.anchor.offset, selection.head.offset);
+        let (start, end) = ordered(selection.anchor.text_offset, selection.head.text_offset);
         return Some(deleted_text(here, start.get(), end.get()));
     }
-    let offset = selection.head.offset.get();
+    let offset = selection.head.text_offset.get();
     let end = here.text.len();
-    let paragraph = here.paragraph;
+    let paragraph = here.layout;
     let towards_start = match movement {
         CaretMovement::Left => paragraph.character_before(offset),
         CaretMovement::WordLeft => {
@@ -107,7 +107,7 @@ pub fn deletion(
     match (towards_start, towards_end) {
         (Some(start), _) => Some(deleted_text(here, start, offset)),
         (_, Some(to)) => Some(deleted_text(here, offset, to)),
-        _ if backwards && offset == 0 => Some(if is_list_item(head_kind) {
+        _ if backwards && offset == 0 => Some(if head_kind.is_list_item() {
             Edit::SetKind {
                 first: here.block,
                 last: here.block,
@@ -142,8 +142,4 @@ fn ordered(one: TextOffset, other: TextOffset) -> (TextOffset, TextOffset) {
     } else {
         (other, one)
     }
-}
-
-const fn is_list_item(kind: Kind) -> bool {
-    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. })
 }

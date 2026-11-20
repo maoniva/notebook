@@ -153,7 +153,7 @@ impl NotebookApp {
         let placed = view.laid_out_blocks();
         let far_above = placed
             .iter()
-            .take_while(|block| block.block_top + u64::from(block.height) <= keep_from)
+            .take_while(|block| block.bottom() <= keep_from)
             .count();
         let far_below = placed
             .iter()
@@ -201,11 +201,8 @@ fn laid_out_reach(view: &NotebookView) -> (i64, i64) {
     let above = placed.first().map_or(0, |first| {
         difference(view.viewport_offset(), first.block_top)
     });
-    let below = placed.last().map_or(0, |last| {
-        difference(
-            last.block_top + u64::from(last.height),
-            view.viewport_bottom(),
-        )
-    });
+    let below = placed
+        .last()
+        .map_or(0, |last| difference(last.bottom(), view.viewport_bottom()));
     (above, below)
 }

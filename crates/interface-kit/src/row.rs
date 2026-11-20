@@ -1,4 +1,4 @@
-use drawing::DisplayList;
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
@@ -179,7 +179,7 @@ impl Row {
     /// Whether `point` is over the row, on a control or between them.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
-        holds(self.rect(), point)
+        self.rect().contains(point)
     }
 
     /// The control `point` is over, inside the row, or `None` when it is over none.
@@ -190,7 +190,7 @@ impl Row {
         }
         (0..self.control_count()).find(|&index| {
             self.control_rect(index)
-                .is_some_and(|rect| holds(rect, point))
+                .is_some_and(|rect| rect.contains(point))
         })
     }
 
@@ -293,10 +293,16 @@ impl Row {
         self.draw_in(&self.theme, display_list);
     }
 
-    /// Adds the row to a display list as [`Self::draw`] does, part way through a fade: every colour keeps `opacity`
-    /// 255ths of how opaque it is, from 0 for not drawn to 255 for drawn whole.
+    /// Adds the row to a display list as [`Self::draw`] does, part way through a fade: the row drawn whole is laid
+    /// over what is behind it at `opacity` 255ths, from 0 for not drawn to 255 for drawn whole.
     pub fn draw_faded(&self, opacity: u8, display_list: &mut DisplayList) {
-        self.draw_in(&self.theme.faded(opacity), display_list);
+        if opacity == u8::MAX {
+            self.draw(display_list);
+            return;
+        }
+        let mut items = DisplayList::new();
+        self.draw_in(&self.theme, &mut items);
+        display_list.push(DisplayItem::Faded { opacity, items });
     }
 
     fn follow_press(&mut self, position: Point, kind: PointerKind) -> bool {
@@ -388,7 +394,10 @@ impl Row {
         let mut after_segment = false;
         for item in &self.items {
             let (width, segment) = match item {
-                RowItem::Divider => (f32::from(1 + sizes.divider_side_room * 2), false),
+                RowItem::Divider => (
+                    f32::from(sizes.divider_width + sizes.divider_side_room * 2),
+                    false,
+                ),
                 RowItem::Control(button) => (
                     button.width(&self.theme),
                     button.shape == ButtonShape::Segment,
@@ -439,9 +448,4 @@ impl Row {
             RowItem::Divider => None,
         }
     }
-}
-
-fn holds(rect: Rect, point: Point) -> bool {
-    (rect.origin.x..rect.origin.x + rect.size.width).contains(&point.x)
-        && (rect.origin.y..rect.origin.y + rect.size.height).contains(&point.y)
 }

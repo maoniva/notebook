@@ -40,17 +40,17 @@ fn a_shared_crate_that_uses_what_the_web_lacks_fails_for_the_web_alone() {
 fn an_adapter_is_checked_for_apple_and_not_for_the_web_or_android() {
     let outcome = small_workspace("platforms_adapter")
         .file(
-            "crates/drawing-cpu/src/lib.rs",
+            "crates/drawing-vello/src/lib.rs",
             "//! Pixels.\n\npub use std::os::linux::fs::MetadataExt;\n",
         )
         .check(&["platforms"]);
 
     assert_eq!(
         outcome.output,
-        "platforms | drawing-cpu for aarch64-apple-darwin | rule 7: drawing-cpu does not compile for macOS \
-         (aarch64-apple-darwin): error[E0433]: cannot find `linux` in `os` at crates/drawing-cpu/src/lib.rs:3:18\n\
-         platforms | drawing-cpu for aarch64-apple-ios | rule 7: drawing-cpu does not compile for iOS \
-         (aarch64-apple-ios): error[E0433]: cannot find `linux` in `os` at crates/drawing-cpu/src/lib.rs:3:18\n\
+        "platforms | drawing-vello for aarch64-apple-darwin | rule 7: drawing-vello does not compile for macOS \
+         (aarch64-apple-darwin): error[E0433]: cannot find `linux` in `os` at crates/drawing-vello/src/lib.rs:3:18\n\
+         platforms | drawing-vello for aarch64-apple-ios | rule 7: drawing-vello does not compile for iOS \
+         (aarch64-apple-ios): error[E0433]: cannot find `linux` in `os` at crates/drawing-vello/src/lib.rs:3:18\n\
          platforms: 2 failures\n"
             .to_owned()
             + NOT_CHECKED
@@ -82,9 +82,9 @@ fn a_build_script_that_fails_is_named() {
 
     assert_eq!(
         outcome.output,
-        "platforms | drawing-cpu for aarch64-apple-darwin | rule 7: drawing-cpu does not compile for macOS \
+        "platforms | drawing-vello for aarch64-apple-darwin | rule 7: drawing-vello does not compile for macOS \
          (aarch64-apple-darwin), because the build script of wgpu v0.0.0 fails\n\
-         platforms | drawing-cpu for aarch64-apple-ios | rule 7: drawing-cpu does not compile for iOS \
+         platforms | drawing-vello for aarch64-apple-ios | rule 7: drawing-vello does not compile for iOS \
          (aarch64-apple-ios), because the build script of wgpu v0.0.0 fails\n\
          platforms: 2 failures\n"
             .to_owned()

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use host_contract::{Haptic, Haptics, HostRequest, HostState, ServiceRequest};
 
-use crate::script::steps::{ReadStep, Step};
+use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
 /// A haptic the app asked the host to play, with the host's time when it asked.
@@ -31,7 +31,7 @@ const HAPTICS: &[(&str, Haptic)] = &[("armed", Haptic::Armed), ("disarmed", Hapt
 fn read_expect_haptics(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
         values.exactly("none")?;
-        return Ok(Step::ExpectHaptics(Vec::new()));
+        return Ok(Step::Expect(Expectation::Haptics(Vec::new())));
     }
     let mut haptics = Vec::new();
     for haptic_words in values.rest().split(|word| !word.quoted && word.text == ",") {
@@ -46,7 +46,7 @@ fn read_expect_haptics(values: &mut Values) -> Result<Step, String> {
             at: Duration::from_millis(millis),
         });
     }
-    Ok(Step::ExpectHaptics(haptics))
+    Ok(Step::Expect(Expectation::Haptics(haptics)))
 }
 
 /// The haptics the app asked for that no expectation has checked yet, and the host's time, which moves only when

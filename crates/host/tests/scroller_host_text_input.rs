@@ -140,8 +140,8 @@ fn a_change_made_by_a_command_the_platform_typed_is_not_handed_back() {
 fn the_platform_reads_and_changes_the_document_in_utf16_code_units() {
     let mut host = hosting(DocumentApp::holding("a😀b", (0, 0)));
 
-    let length = host.with_text_input(|document| document.len());
-    host.with_text_input(|document| {
+    let length = host.with_text_input_at(AT_START, |document| document.len());
+    host.with_text_input_at(AT_START, |document| {
         document.insert_text("é", Some(Utf16Range { start: 1, end: 3 }));
     });
 
@@ -155,7 +155,7 @@ fn the_app_s_scroller_offset_is_the_move_it_asked_for_before_the_move_is_handed_
         DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
             HostEventKind::Key(_) => vec![HostRequest::SetScroller {
                 extent: 4000.0,
-                offset: 300.0,
+                scroller_offset: 300.0,
                 reason: ScrollReason::Reveal,
             }],
             _ => Vec::new(),

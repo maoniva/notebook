@@ -137,7 +137,7 @@ fn with_no_saved_anchor_a_notebook_opens_at_the_last_block_of_its_newest_note() 
     save(&mut asker, notebook_save(40, 5));
     let notebook = launch(&mut asker, 3, 4);
     assert_eq!(
-        notebook.anchor,
+        notebook.viewport_anchor,
         Some(LaunchAnchor {
             note: note_id(39),
             block: block_id(199),
@@ -165,7 +165,7 @@ fn launch_reads_one_screen_of_blocks_around_the_saved_anchor_across_notes() {
     save(&mut asker, written);
     let notebook = launch(&mut asker, 3, 6);
     assert_eq!(
-        notebook.anchor,
+        notebook.viewport_anchor,
         Some(LaunchAnchor {
             note: note_id(20),
             block: block_id(101),
@@ -371,7 +371,9 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
     let notebook = launch(&mut asker, 0, 1);
     assert_eq!(note_heights(&notebook), [Some(44), Some(66)]);
     assert_eq!(
-        notebook.anchor.map(|anchor| anchor.height_above_in_note),
+        notebook
+            .viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(Some(22))
     );
 
@@ -382,7 +384,9 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
     let elsewhere = launch_in(&mut asker, other_environment, CREATED);
     assert_eq!(note_heights(&elsewhere), [None, None]);
     assert_eq!(
-        elsewhere.anchor.map(|anchor| anchor.height_above_in_note),
+        elsewhere
+            .viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(None)
     );
 
@@ -393,7 +397,7 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
     save(&mut asker, changed);
     let notebook = launch(&mut asker, 0, 1);
     assert_eq!(note_heights(&notebook), [Some(44), None]);
-    let anchor = notebook.anchor.expect("an anchor");
+    let anchor = notebook.viewport_anchor.expect("an anchor");
     assert_eq!(
         (
             anchor.distance_below_viewport_top,
@@ -410,7 +414,9 @@ fn a_save_adds_its_environment_when_the_library_file_lacks_it() {
     let notebook = launch(&mut asker, 0, 1);
     assert_eq!(note_heights(&notebook), [Some(44), Some(66)]);
     assert_eq!(
-        notebook.anchor.map(|anchor| anchor.height_above_in_note),
+        notebook
+            .viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(Some(22))
     );
 }
@@ -464,7 +470,8 @@ fn only_the_four_environments_used_last_are_kept_with_their_heights() {
     let kept = launch_in(&mut asker, ENVIRONMENT, CREATED + 4);
     assert_eq!(note_heights(&kept), [Some(44), Some(66)]);
     assert_eq!(
-        kept.anchor.map(|anchor| anchor.height_above_in_note),
+        kept.viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(Some(22))
     );
 
@@ -478,7 +485,9 @@ fn only_the_four_environments_used_last_are_kept_with_their_heights() {
     let dropped = launch_in(&mut asker, ENVIRONMENT, CREATED + 20);
     assert_eq!(note_heights(&dropped), [None, None]);
     assert_eq!(
-        dropped.anchor.map(|anchor| anchor.height_above_in_note),
+        dropped
+            .viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(None)
     );
 }

@@ -10,11 +10,12 @@ when written; check it still holds before relying on it, and fix this file when 
   and the quiet lease for speed measurements. Several agents build at once, so expect to wait.
 - `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
   `livetree` from your worktree and `cd` inside the command:
-  `livetree task -- sh -c 'cd /var/tmp/notebook-rust/ticket-<n> && ./run.sh'`.
+  `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
   ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
-  in a folder of your ticket's: `/var/tmp/notebook-rust/ticket-<n>/`.
+  in a folder named after the behaviour or crate the work is about, never after a ticket (`CODING_STANDARDS.md`,
+  "Names"): `/var/tmp/notebook-rust/<behaviour>/`.
 
 ## The Linux machine
 
@@ -60,7 +61,7 @@ answering or is too busy, finish the Linux part and say exactly what is left for
 ### A checkout there
 
 `tools/sync-mac.sh <folder>` checks the current branch out on the Mac in a folder under `/var/tmp/notebook-rust/`,
-for example `/var/tmp/notebook-rust/ticket-<n>`. Run again, it moves that checkout to the branch's new commit and
+for example `/var/tmp/notebook-rust/<behaviour>`. Run again, it moves that checkout to the branch's new commit and
 leaves its `target` folder. `tools/sync-mac.sh --work-tree <folder>` copies the files as they are, with what is not
 committed, into a checkout made the first way, for a quick try.
 
@@ -90,7 +91,7 @@ none of which is on an `ssh` command's `PATH`.
 - A window opens only on the display the owner marked for agents (`livetree display` lists it as `agent`: the
   built-in display, 60 Hz at a scale of 2), never on the owner's own. Lease it with
   `livetree task --requires-display agent [--exclusive] -- <command>`, add `--exclusive` for a timing run, and set
-  `NOTEBOOK_WINDOW_REGION` from the lease's `LIVETREE_DISPLAY_REGION`: the macOS host opens its windows in that
+  `HOST_WINDOW_REGION` from the lease's `LIVETREE_DISPLAY_REGION`: the macOS host opens its windows in that
   region. `tools/mac-agent-display.sh` does both, and checks each window with `livetree display check --pid`; the
   tools below use it. LiveTree cannot move an `ssh` session's windows itself, which lacks Accessibility. Open a
   window only when an acceptance criterion needs it, close it afterwards, and never run the desktop program's tests

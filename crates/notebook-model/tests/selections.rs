@@ -10,7 +10,7 @@ fn block(random: u8) -> BlockId {
 fn position(block: BlockId, text: &str, byte: usize) -> TextPosition {
     TextPosition {
         block,
-        offset: TextOffset::new(text, byte).expect("a character boundary"),
+        text_offset: TextOffset::new(text, byte).expect("a character boundary"),
     }
 }
 

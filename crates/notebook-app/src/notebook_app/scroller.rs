@@ -1,5 +1,8 @@
-use geometry::{pixels_from_f64, whole_pixels_at_most};
-use host_contract::{HostRequest, HostState, HostTime, ScrollEvent, ScrollReason, Scrolling};
+use geometry::{pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
+use host_contract::{
+    EventOutcome, HostRequest, HostState, HostTime, ScrollEvent, ScrollReason, ScrollerMotion,
+    Scrolling,
+};
 use notebook_drawing::ViewportPicture;
 use notebook_view::NotebookView;
 
@@ -10,30 +13,31 @@ use crate::environment::picture;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct KnownScroller {
     extent: u64,
-    offset: f64,
+    scroller_offset: f64,
     viewport_offset: u64,
 }
 
 impl KnownScroller {
-    const fn of_view(view: &NotebookView, offset: f64) -> Self {
+    const fn of_view(view: &NotebookView, scroller_offset: f64) -> Self {
         Self {
             extent: view.notebook_height(),
-            offset,
+            scroller_offset,
             viewport_offset: view.viewport_offset(),
         }
     }
 
     pub(super) fn bounce(self, view: &NotebookView) -> i32 {
-        let offset = i64::from(whole_pixels_at_most(pixels_from_f64(self.offset)));
+        let scroller_offset =
+            i64::from(whole_pixels_at_most(pixels_from_f64(self.scroller_offset)));
         let last_offset = i64::try_from(
             view.notebook_height()
                 .saturating_sub(u64::from(view.viewport_height())),
         )
         .unwrap_or(i64::MAX);
-        let past_an_end = if offset < 0 {
-            offset
+        let past_an_end = if scroller_offset < 0 {
+            scroller_offset
         } else {
-            offset.saturating_sub(last_offset).max(0)
+            scroller_offset.saturating_sub(last_offset).max(0)
         };
         i32::try_from(past_an_end).unwrap_or(0)
     }
@@ -41,7 +45,7 @@ impl KnownScroller {
     fn moved_with(self, view: &NotebookView) -> Self {
         let viewport_offset_change =
             whole_pixels_as_f64(view.viewport_offset()) - whole_pixels_as_f64(self.viewport_offset);
-        Self::of_view(view, self.offset + viewport_offset_change)
+        Self::of_view(view, self.scroller_offset + viewport_offset_change)
     }
 }
 
@@ -91,12 +95,26 @@ impl NotebookApp {
         }
         self.requests.push(HostRequest::SetScroller {
             extent: whole_pixels_as_f64(place.extent),
-            offset: place.offset,
+            scroller_offset: place.scroller_offset,
             reason,
         });
     }
 
-    pub(super) fn follow_scroller(&mut self, offset: f64) {
+    pub(super) fn take_scroller_move(
+        &mut self,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+        time: HostTime,
+    ) -> EventOutcome {
+        if !self.owns_scroller() {
+            return EventOutcome::Ignored;
+        }
+        self.withdraw_toolbar_for_scroller(motion);
+        self.follow_scroller(scroller_offset);
+        self.follow_new_note_pull(motion, time)
+    }
+
+    fn follow_scroller(&mut self, scroller_offset: f64) {
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let Some(view) = self.view.as_mut() else {
             return;
@@ -105,12 +123,12 @@ impl NotebookApp {
         let bounce_before = self.scroller.map(|scroller| scroller.bounce(view));
         let paper_before = view.paper_above_first_note();
         let offset_in_whole_pixels =
-            u64::try_from(whole_pixels_at_most(pixels_from_f64(offset))).unwrap_or(0);
+            u64::try_from(whole_pixels_at_most(pixels_from_f64(scroller_offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
         let paper_put_right = paper_before.saturating_sub(view.paper_above_first_note());
         let scroller = KnownScroller {
             viewport_offset: view.viewport_offset() + paper_put_right,
-            ..KnownScroller::of_view(view, offset)
+            ..KnownScroller::of_view(view, scroller_offset)
         };
         self.scroller = Some(scroller);
         if view.scrolled_distance() != scrolled_before
@@ -119,10 +137,6 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
     }
-}
-
-fn whole_pixels_as_f64(pixels: u64) -> f64 {
-    f64::from(u32::try_from(pixels).unwrap_or(u32::MAX))
 }
 
 impl NotebookApp {

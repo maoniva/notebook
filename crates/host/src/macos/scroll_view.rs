@@ -175,7 +175,7 @@ pub fn apply(
     let clip_view = scroll_view.contentView();
     let width = clip_view.bounds().size.width;
     document_view.setFrameSize(NSSize::new(width, change.extent));
-    clip_view.setBoundsOrigin(NSPoint::new(0.0, change.offset));
+    clip_view.setBoundsOrigin(NSPoint::new(0.0, change.scroller_offset));
     scroll_view.reflectScrolledClipView(&clip_view);
     if let Some(frame_log) = frame_log {
         let reason = match change.reason {
@@ -187,7 +187,7 @@ pub fn apply(
             &format!(
                 "reason={reason} extent={:.1} offset={:.1} offset_after={:.1} motion={:?}",
                 change.extent,
-                change.offset,
+                change.scroller_offset,
                 clip_view.bounds().origin.y,
                 scroll_view.motion()
             ),

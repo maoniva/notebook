@@ -4,7 +4,7 @@ use objc2_core_foundation::CGRect;
 use objc2_foundation::NSString;
 use objc2_ui_kit::{UIColor, UIFont, UITextView, UIView, UIViewAutoresizing};
 
-const TEXT_SIZE: f64 = 17.0;
+use super::IOS_BODY_TEXT_SIZE;
 
 /// The root view of a scene that shows `text` in the platform's own `UITextView` in place of the app, with the caret
 /// at its start, for a scenario to compare the app with.
@@ -20,7 +20,9 @@ pub fn reference_root(
     text_view.setAutoresizingMask(
         UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
     );
-    text_view.setFont(Some(&UIFont::systemFontOfSize(TEXT_SIZE)));
+    text_view.setFont(Some(&UIFont::systemFontOfSize(f64::from(
+        IOS_BODY_TEXT_SIZE,
+    ))));
     text_view.setText(Some(&NSString::from_str(text)));
     root.addSubview(&text_view);
     (root, text_view)

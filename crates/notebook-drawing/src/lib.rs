@@ -1,4 +1,5 @@
-//! Turns blocks into display lists.
+//! Turns blocks into display lists, with the notebook view's theme and typography, estimated note heights and list
+//! numbering.
 //!
 //! [`lay_out_block`] lays a block out in a text layout environment, and [`draw_viewport`] draws what a
 //! [`NotebookView`](notebook_view::NotebookView)'s viewport shows: the blocks at their block tops and the note
@@ -20,8 +21,9 @@ pub use composing::{
 pub use estimate::{NoteContents, estimated_note_height};
 pub use list_numbering::ListNumbering;
 pub use theme::{
-    COMPOSING_UNDERLINES, ComposingUnderlineSizes, KindTypography, NEW_NOTE_CONTROL_ROOM,
-    NEW_NOTE_PULL, NOTE_VIEW_MARGINS, NewNotePull, Theme, Typography,
+    COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, KindTypography,
+    LONGEST_TEXT_WIDTH, NEW_NOTE_CONTROL_ROOM, NEW_NOTE_PULL, NOTE_VIEW_MARGINS, NewNotePull,
+    SIDE_MARGIN, TEXT_SIZES, Theme, Typography,
 };
 pub use viewport::{
     ViewportContents, ViewportPicture, ViewportSelection, caret_rect_in_viewport, draw_caret,

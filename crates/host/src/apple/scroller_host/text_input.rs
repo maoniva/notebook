@@ -24,24 +24,9 @@ impl<A: App> ScrollerHost<A> {
         std::mem::take(&mut self.text_input.requests)
     }
 
-    /// Lets the platform read and change the app's text input document, counted in UTF-16 code units. It returns
-    /// `None` when nothing that takes text has the focus.
-    pub fn with_text_input<R>(
-        &mut self,
-        call: impl FnOnce(&mut Utf16Document<'_>) -> R,
-    ) -> Option<R> {
-        let answer = self
-            .app
-            .text_input()
-            .map(|document| call(&mut Utf16Document::new(document)));
-        self.text_input.from_platform = true;
-        self.take_app_requests();
-        self.text_input.from_platform = false;
-        answer
-    }
-
-    /// Lets the platform read and change the app's text input document as [`Self::with_text_input`] does, at `now`:
-    /// a change it makes is timed then, since the platform's call carries no time of its own.
+    /// Lets the platform read and change the app's text input document, counted in UTF-16 code units, at `now`: a
+    /// change it makes is timed then, since the platform's call carries no time of its own. It returns `None` when
+    /// nothing that takes text has the focus.
     pub fn with_text_input_at<R>(
         &mut self,
         now: HostTime,
@@ -98,7 +83,9 @@ impl<A: App> ScrollerHost<A> {
     /// down the scroll view's content.
     pub fn app_scroller_offset(&self) -> f64 {
         self.scroller_change
-            .map_or(self.scroller.offset, |change| change.offset)
+            .map_or(self.scroller.scroller_offset, |change| {
+                change.scroller_offset
+            })
     }
 
     pub(super) fn keep_text_input_request(&mut self, request: TextInputRequest) {

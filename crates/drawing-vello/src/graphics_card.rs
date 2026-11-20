@@ -203,6 +203,14 @@ impl VelloCanvas for GraphicsCardCanvas<'_> {
         self.scene.pop_layer();
     }
 
+    fn push_opacity(&mut self, opacity: f32) {
+        self.scene.push_opacity_layer(opacity);
+    }
+
+    fn pop_opacity(&mut self) {
+        self.scene.pop_layer();
+    }
+
     fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize {
         self.scene
             .glyph_run(self.resources, font)

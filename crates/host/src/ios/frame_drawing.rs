@@ -40,15 +40,7 @@ impl FrameDrawing {
     /// shows its background, the paper's colour, and nothing else.
     pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
-            let times = renderer.preparation_times();
-            frame_log.happening(
-                "graphics card ready",
-                &format!(
-                    "device_ms={:.3} shaders_ms={:.3}",
-                    times.device.as_secs_f64() * 1000.0,
-                    times.shaders.as_secs_f64() * 1000.0
-                ),
-            );
+            frame_log.graphics_card_ready(renderer.preparation_times(), "");
         }
         match LayerDrawing::new(renderer) {
             Ok(layer_drawing) => {
@@ -146,6 +138,6 @@ fn fit_layer(layer_drawing: &LayerDrawing, bounds: CGRect) {
 pub fn note_unavailable(reason: &str, frame_log: Option<&FrameLog>) {
     match frame_log {
         Some(frame_log) => frame_log.happening("graphics card unavailable", reason),
-        None => eprintln!("notebook-ios: {reason}"),
+        None => eprintln!("graphics card unavailable: {reason}"),
     }
 }

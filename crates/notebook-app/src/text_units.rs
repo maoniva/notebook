@@ -4,7 +4,7 @@ use geometry::Point;
 use notebook_editor::SelectingBy;
 use notebook_model::{TextOffset, TextPosition};
 
-use crate::caret_placing::{PlacingCaret, start_of};
+use crate::caret_placing::PlacingCaret;
 
 impl PlacingCaret<'_> {
     /// The stretch of text a press or a drag at `point` selects, by character, word or block: the text position
@@ -14,19 +14,16 @@ impl PlacingCaret<'_> {
         match by {
             SelectingBy::Character => Some(position..position),
             SelectingBy::Word => Some(self.word_at(point).unwrap_or(position..position)),
-            SelectingBy::Block => Some(start_of(position.block)..self.end_of(position.block)?),
+            SelectingBy::Block => {
+                Some(TextPosition::start_of(position.block)..self.end_of(position.block)?)
+            }
         }
     }
 
     /// Whether `one` comes before `other` in the notebook, by the order of the loaded blocks.
     pub fn comes_before(&self, one: TextPosition, other: TextPosition) -> bool {
-        let place = |position: TextPosition| {
-            self.library
-                .loaded_blocks()
-                .iter()
-                .position(|note_block| note_block.block.id() == position.block)
-        };
-        (place(one), one.offset.get()) < (place(other), other.offset.get())
+        let place = |position: TextPosition| self.library.place_of(position.block);
+        (place(one), one.text_offset.get()) < (place(other), other.text_offset.get())
     }
 
     fn word_at(&self, point: Point) -> Option<Range<TextPosition>> {
@@ -39,7 +36,7 @@ impl PlacingCaret<'_> {
         let at = |offset| {
             Some(TextPosition {
                 block: placed.block,
-                offset: TextOffset::new(text, offset).ok()?,
+                text_offset: TextOffset::new(text, offset).ok()?,
             })
         };
         Some(at(word.start)?..at(word.end)?)

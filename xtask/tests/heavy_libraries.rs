@@ -17,7 +17,7 @@ fn a_heavy_library_outside_its_adapters_fails() {
     assert_eq!(
         outcome.output,
         "heavy-libraries | notebook-view -> wgpu | rule 3: notebook-view depends on wgpu; the \
-         graphics libraries appear only in drawing-cpu\n\
+         graphics libraries appear only in drawing-vello\n\
          heavy-libraries: 1 failure\n"
             .to_owned()
             + ALLOW_HINT
@@ -36,7 +36,7 @@ fn a_heavy_library_reached_through_another_library_fails() {
     assert_eq!(
         outcome.output,
         "heavy-libraries | geometry -> vello_cpu | rule 3: geometry reaches vello_cpu through \
-         geometry -> shapes -> vello_cpu; the graphics libraries appear only in drawing-cpu\n\
+         geometry -> shapes -> vello_cpu; the graphics libraries appear only in drawing-vello\n\
          heavy-libraries: 1 failure\n"
             .to_owned()
             + ALLOW_HINT

@@ -317,7 +317,8 @@ impl TextInputView {
         } else if action == sel!(delete:) {
             false
         } else {
-            // SAFETY: the superclass's method, with the selector and sender UIKit passed.
+            // SAFETY: `canPerformAction:withSender:` takes a selector and an optional sender and returns a `BOOL`, on
+            // the superclass as here, and is called with the arguments UIKit passed.
             unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
         }
     }

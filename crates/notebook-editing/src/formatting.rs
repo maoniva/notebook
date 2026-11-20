@@ -1,4 +1,4 @@
-use notebook_model::{Formats, Selection, TextPosition};
+use notebook_model::{Formats, NoteBlock, Selection, TextPosition};
 
 use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
@@ -28,14 +28,11 @@ pub fn plan_set_format(
     selection: Selection,
 ) -> Result<PlannedEdit, Refusal> {
     let place = |position: TextPosition| {
-        let place = run
-            .blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == position.block)
-            .ok_or(Refusal::BlockNotLoaded)?;
+        let place =
+            NoteBlock::place_in(run.blocks, position.block).ok_or(Refusal::BlockNotLoaded)?;
         let text = run.blocks[place].block.text();
-        if text.is_char_boundary(position.offset.get()) {
-            Ok((place, position.offset.get()))
+        if text.is_char_boundary(position.text_offset.get()) {
+            Ok((place, position.text_offset.get()))
         } else {
             Err(Refusal::OffTheText)
         }
@@ -49,8 +46,8 @@ pub fn plan_set_format(
         .map(|group| NoteBlocks::around(run, group[0].block.id()))
         .collect::<Result<_, _>>()?;
     let mut planned = PlannedEdit {
-        patch: empty_patch(selection),
-        inverse: empty_patch(selection),
+        patch: Patch::unchanged(selection),
+        inverse: Patch::unchanged(selection),
     };
     for note in &notes {
         let mut edited = note.blocks.to_vec();
@@ -82,14 +79,4 @@ pub fn plan_set_format(
         planned.inverse.put.extend(part.inverse.put);
     }
     Ok(planned)
-}
-
-const fn empty_patch(selection: Selection) -> Patch {
-    Patch {
-        put_notes: Vec::new(),
-        put: Vec::new(),
-        remove: Vec::new(),
-        remove_notes: Vec::new(),
-        selection,
-    }
 }

@@ -11,10 +11,7 @@ use notebook_model::{Formats, NoteBlock, Selection, TextPosition};
 #[must_use]
 pub fn format_toggled(blocks: &[NoteBlock], selection: Selection, format: Formats) -> Option<Edit> {
     let place = |position: TextPosition| {
-        blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == position.block)
-            .map(|place| (place, position.offset.get()))
+        NoteBlock::place_in(blocks, position.block).map(|place| (place, position.text_offset.get()))
     };
     let (one, other) = (place(selection.anchor)?, place(selection.head)?);
     let (start, end) = (one.min(other), one.max(other));

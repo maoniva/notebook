@@ -18,7 +18,7 @@ use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
-use crate::script::steps::{POINTER_SHAPES, SavedAnchor, Step};
+use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, SavedAnchor, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
@@ -127,14 +127,21 @@ impl ScriptRun {
     /// Takes one step, the words `text` on `line`, saying what differed if it is not met.
     pub fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
         self.host.step_starting(line, text);
-        if let Step::RepeatUntilNoFrame(steps) = step {
-            return self.repeat_until_no_frame(steps);
-        }
         self.take_one(step)
     }
 
     fn take_one(&mut self, step: &Step) -> Result<(), String> {
-        let taken = self.take_input(step).unwrap_or_else(|| self.check(step));
+        let taken = match step {
+            Step::Input(input) => self.take_input(input),
+            Step::Expect(expectation) => self.check(expectation),
+            Step::Toolbar(toolbar_step) => self.take_toolbar_step(toolbar_step),
+            Step::Touch(touch_step) => self.take_touch_step(touch_step),
+            Step::Clipboard(clipboard) if clipboard.is_input() => {
+                self.take_clipboard_input(clipboard)
+            }
+            Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
+            Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
+        };
         self.take_requests();
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
@@ -147,7 +154,8 @@ impl ScriptRun {
             for step in steps {
                 self.take_one(step)
                     .map_err(|message| format!("in round {round}, {message}"))?;
-                if *step == Step::Refresh && self.last_refresh_drew == Some(false) {
+                if *step == Step::Input(InputStep::Refresh) && self.last_refresh_drew == Some(false)
+                {
                     return Ok(());
                 }
             }
@@ -174,47 +182,51 @@ impl ScriptRun {
         self.requests.extend(requests);
     }
 
-    fn take_input(&mut self, step: &Step) -> Option<Result<(), String>> {
+    fn take_input(&mut self, step: &InputStep) -> Result<(), String> {
         let outcome = match *step {
-            Step::Refresh => {
-                return Some(self.host.refresh().map(|drew| {
+            InputStep::Refresh => {
+                return self.host.refresh().map(|drew| {
                     self.last_refresh_drew = Some(drew);
                     if drew {
                         self.note_frame_drawn();
                     }
-                }));
+                });
             }
-            Step::ForceFrame => {
-                return Some(self.host.force_frame().map(|()| self.note_frame_drawn()));
+            InputStep::ForceFrame => {
+                return self.host.force_frame().map(|()| self.note_frame_drawn());
             }
-            Step::Wait(duration) => {
+            InputStep::Wait(duration) => {
                 self.host.advance_time(duration);
                 self.haptics.wait(duration);
-                return Some(Ok(()));
+                return Ok(());
             }
-            Step::Scroll(delta) => self.scroll(delta, ScrollPhase::Wheel),
-            Step::Fingers { phase, pixels } => {
+            InputStep::Scroll(delta) => self.scroll(delta, ScrollPhase::Wheel),
+            InputStep::Fingers { phase, pixels } => {
                 self.scroll(ScrollDelta::Pixels(Vector::new(0.0, pixels)), phase)
             }
-            Step::MoveScroller { offset, motion } => self.move_scroller(offset, motion),
-            Step::MoveScrollerBy { distance, motion } => self.move_scroller_by(distance, motion),
-            Step::AppArea(size) => self.host.resize_app_area(size),
-            Step::Pointer(pointer_step, place) => self.use_mouse(pointer_step, place),
-            Step::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
-            Step::LaunchAgain(anchor) => return Some(self.launch_again(anchor)),
-            Step::PressKeysFor(row) => self.press_keys_for(row),
-            Step::Type(ref text) => Ok(self.type_text(text)),
-            Step::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
-            Step::PlaceWindow(place) => self.host.place_window(place),
-            Step::InputMethod(ref input) => self.host.use_input_method(input),
-            Step::Toolbar(ref toolbar_step) => return Some(self.take_toolbar_step(toolbar_step)),
-            Step::Touch(ref touch_step) => return Some(self.take_touch_step(touch_step)),
-            Step::Clipboard(ref clipboard) if clipboard.is_input() => {
-                return Some(self.take_clipboard_input(clipboard));
+            InputStep::MoveScroller { offset, motion } => self.move_scroller(offset, motion),
+            InputStep::MoveScrollerBy { distance, motion } => {
+                self.move_scroller_by(distance, motion)
             }
-            _ => return self.take_saving_input(step),
+            InputStep::AppArea(size) => self.host.resize_app_area(size),
+            InputStep::Pointer(pointer_step, place) => self.use_mouse(pointer_step, place),
+            InputStep::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
+            InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
+            InputStep::PressKeysFor(row) => self.press_keys_for(row),
+            InputStep::Type(ref text) => Ok(self.type_text(text)),
+            InputStep::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
+            InputStep::PlaceWindow(place) => self.host.place_window(place),
+            InputStep::InputMethod(ref input) => self.host.use_input_method(input),
+            InputStep::Lifecycle(lifecycle) => {
+                self.host.send_lifecycle(lifecycle);
+                return Ok(());
+            }
+            InputStep::Storage(storage_step) => {
+                self.take_storage_step(storage_step);
+                return Ok(());
+            }
         };
-        Some(outcome.map(|outcome| self.last_outcome = Some(outcome)))
+        outcome.map(|outcome| self.last_outcome = Some(outcome))
     }
 
     fn press_keys_for(&mut self, row: &ActionRow) -> Result<EventOutcome, String> {
@@ -289,47 +301,40 @@ impl ScriptRun {
         self.host.finish()
     }
 
-    fn check(&mut self, step: &Step) -> Result<(), String> {
+    fn check(&mut self, step: &Expectation) -> Result<(), String> {
         match step {
-            Step::ExpectFrame => self.check_refresh(true),
-            Step::ExpectNoFrame => self.check_refresh(false),
-            Step::ExpectOutcome(expected) => self.check_outcome(*expected),
-            Step::ExpectViewportOffset(expected) => self.check_viewport_offset(*expected),
-            Step::ExpectBlockTops(_) | Step::ExpectBlocksDrawn => self.check_drawn_blocks(step),
-            Step::ExpectPaperInPlaceOfBlocks(pixels) => self.check_paper_drawn(*pixels),
-            Step::ListDrag(expectation) => self.check_list_drag(expectation),
-            Step::ExpectTextSize(expected) => self.check_text_size(*expected),
-            Step::ExpectListNumbers(expected) => self.check_list_numbers(expected),
-            Step::ExpectFrameLike(name) => self.check_frame_like(name),
-            Step::ExpectScrollerMoves(expected) => self.check_scroller_moves(expected),
-            Step::ExpectScrollerAt { offset, extent } => self.check_scroller_at(*offset, *extent),
-            Step::ExpectBounce(expected) => self.check_bounce(*expected),
-            Step::ExpectNoDrift => self.drawn_frames.check_no_drift(),
-            Step::ExpectCaret(position) => self.check_caret(*position),
-            Step::ExpectBlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
-            Step::ExpectSelection { anchor, head } => self.check_selection(*anchor, *head),
-            Step::ExpectCaretDrawn(expected) => self.check_caret_drawn(*expected),
-            Step::ExpectOnlyBlocksLoaded(from, to) => self.check_only_blocks_loaded(*from, *to),
-            Step::ExpectPointerShape(expected) => self.check_pointer_shape(*expected),
-            Step::ExpectNoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
-            Step::ExpectNoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
-            Step::ExpectComposingRange(expected) => self.check_composing_range(*expected),
-            Step::ExpectInputText(expected) => self.check_input_text(expected),
-            Step::ExpectNoteCount(count) => self.check_note_count(*count),
-            Step::ExpectControl(name, rect) => self.check_control(name, *rect),
-            Step::ExpectNotebookHeight(expected) => self.check_notebook_height(*expected),
-            Step::ExpectHaptics(expected) => self.haptics.check(expected, self.host.state()),
-            Step::ExpectSaveAnswers(_)
-            | Step::ExpectBlockReads(_)
-            | Step::ExpectWindowCloses(_)
-            | Step::ExpectNoteModified { .. }
-            | Step::ExpectNoteCreated { .. }
-            | Step::ExpectNotebookName(_)
-            | Step::ExpectViewportAnchor(_) => self.check_saving(step),
-            Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
-            Step::ExpectNoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
-            Step::ExpectWindowOpens(_) | Step::ExpectSavedWindowPlace(_) => self.check_window(step),
-            _ => unreachable!("input is taken, not checked"),
+            Expectation::Frame => self.check_refresh(true),
+            Expectation::NoFrame => self.check_refresh(false),
+            Expectation::Outcome(expected) => self.check_outcome(*expected),
+            Expectation::ViewportOffset(expected) => self.check_viewport_offset(*expected),
+            Expectation::BlockTops(expected) => self.check_block_tops(expected),
+            Expectation::BlocksDrawn => self.check_blocks_drawn(),
+            Expectation::PaperInPlaceOfBlocks(pixels) => self.check_paper_drawn(*pixels),
+            Expectation::ListDrag(expectation) => self.check_list_drag(expectation),
+            Expectation::TextSize(expected) => self.check_text_size(*expected),
+            Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
+            Expectation::FrameLike(name) => self.check_frame_like(name),
+            Expectation::ScrollerMoves(expected) => self.check_scroller_moves(expected),
+            Expectation::ScrollerAt { offset, extent } => self.check_scroller_at(*offset, *extent),
+            Expectation::Bounce(expected) => self.check_bounce(*expected),
+            Expectation::NoDrift => self.drawn_frames.check_no_drift(),
+            Expectation::Caret(position) => self.check_caret(*position),
+            Expectation::BlocksLoaded(first, last) => self.check_blocks_loaded(*first, *last),
+            Expectation::Selection { anchor, head } => self.check_selection(*anchor, *head),
+            Expectation::CaretDrawn(expected) => self.check_caret_drawn(*expected),
+            Expectation::OnlyBlocksLoaded(from, to) => self.check_only_blocks_loaded(*from, *to),
+            Expectation::PointerShape(expected) => self.check_pointer_shape(*expected),
+            Expectation::NoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
+            Expectation::NoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
+            Expectation::ComposingRange(expected) => self.check_composing_range(*expected),
+            Expectation::InputText(expected) => self.check_input_text(expected),
+            Expectation::NoteCount(count) => self.check_note_count(*count),
+            Expectation::Control(name, rect) => self.check_control(name, *rect),
+            Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
+            Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
+            Expectation::Saving(saving) => self.check_saving(saving),
+            Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
+            Expectation::Window(window) => self.check_window(window),
         }
     }
 

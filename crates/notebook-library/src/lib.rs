@@ -1,10 +1,11 @@
-//! The open library in memory: the loaded blocks, the reads that load more, and the one place a patch is applied.
+//! The open library in memory: the loaded blocks, the reads that load more, and the one place a patch is applied to
+//! them.
 //!
 //! [`OpenLibrary`] holds one run of loaded blocks, next to each other in notebook order, and asks the storage
 //! thread for more at either end, or for blocks of a note or around a place far away to load in their place. It sends requests
 //! without waiting, and waits for their replies only when its caller asks it to. [`OpenLibrary::apply`] applies a
-//! planned patch to the loaded blocks and to the notes' summaries, through [`apply_patch`], the one place a patch is
-//! applied (ADR 0003), and marks the blocks and notes it changes unsaved. [`OpenLibrary::save`] saves them, with the
+//! planned patch to the loaded blocks, through [`notebook_editing::apply_patch`], and to the notes' summaries, the one
+//! place a patch changes the open library (ADR 0003), and marks the blocks and notes it changes unsaved. [`OpenLibrary::save`] saves them, with the
 //! exact note heights and the viewport anchor, and [`OpenLibrary::save_due`] says when they are next due.
 //!
 //! [`OpenLibrary::apply_edit`] also records each edit as an undo step, and [`OpenLibrary::undo`] and
@@ -22,5 +23,4 @@ mod undoing;
 mod window_place;
 
 pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
-pub use patches::apply_patch;
 pub use saving::{SAVE_DELAY, SAVE_RETRY_DELAY, ViewToSave};

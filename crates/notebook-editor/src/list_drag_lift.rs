@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use geometry::Point;
-use host_contract::HostTime;
+use host_contract::{HostTime, PointerKind};
 use notebook_model::BlockId;
 
 /// How long a finger holds a list marker before its list item lifts.
@@ -18,6 +18,18 @@ pub enum ListDragLift {
     ByMoving,
     /// The pointer holds still for [`LIST_DRAG_HOLD`] from the press at this time, as a finger does.
     ByHolding(HostTime),
+}
+
+impl ListDragLift {
+    /// How a press at `time` by a pointer of `kind` lifts: by holding for a finger, which also scrolls by moving,
+    /// and by moving for a mouse or a pen.
+    #[must_use]
+    pub const fn for_pointer(kind: PointerKind, time: HostTime) -> Self {
+        match kind {
+            PointerKind::Finger => Self::ByHolding(time),
+            PointerKind::Mouse | PointerKind::Pen => Self::ByMoving,
+        }
+    }
 }
 
 /// A press on a list marker that arms a list drag.

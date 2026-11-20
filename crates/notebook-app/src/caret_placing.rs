@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use geometry::{Point, pixels_from_whole, whole_pixels_at_most};
+use geometry::{Point, pixels_from_whole_i64, whole_pixels_at_most};
 use notebook_drawing::BlockLayout;
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
@@ -34,15 +34,16 @@ impl PlacingCaret<'_> {
     }
 
     pub fn block_at(&self, notebook_y: u64) -> Option<&PlacedBlock> {
-        self.view.laid_out_blocks().iter().find(|placed| {
-            (placed.block_top..placed.block_top + u64::from(placed.height)).contains(&notebook_y)
-        })
+        self.view
+            .laid_out_blocks()
+            .iter()
+            .find(|placed| placed.holds(notebook_y))
     }
 
     pub fn caret_at_launch(&self) -> Option<TextPosition> {
-        let anchor = self.library.notebook()?.anchor?;
-        if anchor.distance_below_viewport_top.is_none() {
-            return self.end_of(anchor.block);
+        let viewport_anchor = self.library.notebook()?.viewport_anchor?;
+        if viewport_anchor.distance_below_viewport_top.is_none() {
+            return self.end_of(viewport_anchor.block);
         }
         let viewport = self.view.viewport_offset()..self.view.viewport_bottom();
         let first_in_viewport = self
@@ -50,14 +51,14 @@ impl PlacingCaret<'_> {
             .laid_out_blocks()
             .iter()
             .find(|placed| viewport.contains(&placed.block_top))
-            .map_or(anchor.block, |placed| placed.block);
-        Some(start_of(first_in_viewport))
+            .map_or(viewport_anchor.block, |placed| placed.block);
+        Some(TextPosition::start_of(first_in_viewport))
     }
 
     pub fn point_in_block(&self, placed: &PlacedBlock, point: Point) -> Point {
-        let block_top = i64::try_from(placed.block_top).unwrap_or(i64::MAX);
-        let block_top_in_viewport = block_top - self.viewport_top() - i64::from(self.bounce);
-        let block_top_y = pixels_from_whole(i32::try_from(block_top_in_viewport).unwrap_or(0));
+        let block_top_y = pixels_from_whole_i64(
+            self.view.distance_below_viewport_top(placed.block_top) - i64::from(self.bounce),
+        );
         Point::new(point.x - f32::from(self.text_left), point.y - block_top_y)
     }
 
@@ -69,7 +70,7 @@ impl PlacingCaret<'_> {
         let offset = TextOffset::new(text, layout.text_offset_at(in_block)).ok()?;
         Some(TextPosition {
             block: placed.block,
-            offset,
+            text_offset: offset,
         })
     }
 
@@ -90,10 +91,10 @@ impl PlacingCaret<'_> {
         if notebook_y < first_top {
             return self
                 .starts_note(first, note)
-                .then(|| start_of(loaded[first].block.id()));
+                .then(|| TextPosition::start_of(loaded[first].block.id()));
         }
         let last_placed = self.placed(loaded[last].block.id())?;
-        let last_bottom = last_placed.block_top + u64::from(last_placed.height);
+        let last_bottom = last_placed.bottom();
         if notebook_y >= last_bottom && self.ends_note(last, note) {
             return self.end_of(loaded[last].block.id());
         }
@@ -116,31 +117,14 @@ impl PlacingCaret<'_> {
     }
 
     pub fn end_of(&self, block: BlockId) -> Option<TextPosition> {
-        let note_block = self.loaded(block)?;
-        Some(TextPosition {
-            block,
-            offset: TextOffset::end_of(note_block.block.text()),
-        })
+        Some(TextPosition::end_of(&self.loaded(block)?.block))
     }
 
     pub fn loaded(&self, block: BlockId) -> Option<&NoteBlock> {
-        self.library
-            .loaded_blocks()
-            .iter()
-            .find(|note_block| note_block.block.id() == block)
+        self.library.loaded_note_block(block)
     }
 
     fn placed(&self, block: BlockId) -> Option<&PlacedBlock> {
-        self.view
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == block)
-    }
-}
-
-pub const fn start_of(block: BlockId) -> TextPosition {
-    TextPosition {
-        block,
-        offset: TextOffset::START,
+        self.view.placed(block)
     }
 }

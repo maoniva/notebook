@@ -1,9 +1,7 @@
 use geometry::whole_pixels_at_most;
 use host_contract::{Appearance, HostState};
-use notebook_drawing::{Theme, Typography, ViewportPicture};
+use notebook_drawing::{LONGEST_TEXT_WIDTH, SIDE_MARGIN, Theme, Typography, ViewportPicture};
 use text_layout::TextLayoutEnvironment;
-
-use crate::settings::{LONGEST_TEXT_WIDTH, SIDE_MARGIN};
 
 pub fn area_width(state: HostState) -> u16 {
     u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)

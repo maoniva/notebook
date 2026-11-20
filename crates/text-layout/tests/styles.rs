@@ -58,7 +58,8 @@ fn filled_rects(items: &[DisplayItem]) -> Vec<(Rect, Colour)> {
             DisplayItem::GlyphRun(_)
             | DisplayItem::FillRoundedRect { .. }
             | DisplayItem::StrokePath { .. }
-            | DisplayItem::Clip { .. } => None,
+            | DisplayItem::Clip { .. }
+            | DisplayItem::Faded { .. } => None,
         })
         .collect()
 }
@@ -100,7 +101,8 @@ fn italic_text_comes_from_the_italic_files() {
         DisplayItem::FillRect { .. }
         | DisplayItem::FillRoundedRect { .. }
         | DisplayItem::StrokePath { .. }
-        | DisplayItem::Clip { .. } => {
+        | DisplayItem::Clip { .. }
+        | DisplayItem::Faded { .. } => {
             panic!("text draws glyphs")
         }
     };
@@ -165,7 +167,8 @@ fn a_styled_range_starts_and_ends_a_run_of_glyphs_inside_a_line() {
             DisplayItem::FillRect { .. }
             | DisplayItem::FillRoundedRect { .. }
             | DisplayItem::StrokePath { .. }
-            | DisplayItem::Clip { .. } => None,
+            | DisplayItem::Clip { .. }
+            | DisplayItem::Faded { .. } => None,
         })
         .collect();
     assert_eq!(runs, [(6, vec![]), (4, vec![0, 8848]), (6, vec![])]);

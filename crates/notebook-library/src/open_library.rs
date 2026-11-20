@@ -51,7 +51,7 @@ pub struct OpenNotebook {
     /// Its notes, in notebook order.
     pub notes: Vec<NoteSummary>,
     /// Where it opens. `None` when it holds no block.
-    pub anchor: Option<LaunchAnchor>,
+    pub viewport_anchor: Option<LaunchAnchor>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +68,15 @@ pub enum AwaitedAnswer {
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
     Around(PlaceRequest),
+}
+
+impl AwaitedAnswer {
+    pub const fn brings_blocks(&self) -> bool {
+        match self {
+            Self::Opened | Self::WindowPlace | Self::TextSize | Self::Saved => false,
+            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(_) => true,
+        }
+    }
 }
 
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
@@ -156,7 +165,7 @@ impl OpenLibrary {
     /// unsaved block, so that an edit is never let go of and read back as it was stored. Since the loaded blocks
     /// are next to each other, the blocks between the two stay loaded too, and so do those between the selection and
     /// the other end. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
-    /// caret to wherever the viewport goes.
+    /// caret to wherever the viewport goes; the app reads its note back when it next acts on the caret.
     pub fn unload(
         &mut self,
         direction: Direction,
@@ -278,6 +287,20 @@ impl OpenLibrary {
         &self.loaded_blocks
     }
 
+    /// Where the loaded block `block` is among the loaded blocks, or `None` when it is not loaded.
+    #[must_use]
+    pub fn place_of(&self, block: BlockId) -> Option<usize> {
+        NoteBlock::place_in(&self.loaded_blocks, block)
+    }
+
+    /// The loaded block `block` with its note, or `None` when it is not loaded.
+    #[must_use]
+    pub fn loaded_note_block(&self, block: BlockId) -> Option<&NoteBlock> {
+        self.loaded_blocks
+            .iter()
+            .find(|note_block| note_block.block.id() == block)
+    }
+
     /// The loaded blocks as an edit is planned on them.
     #[must_use]
     pub fn loaded_run(&self) -> LoadedRun<'_> {
@@ -307,7 +330,7 @@ impl OpenLibrary {
             })
             .cloned()
             .collect();
-        crate::apply_patch(&mut self.loaded_blocks, patch);
+        notebook_editing::apply_patch(&mut self.loaded_blocks, patch);
         let removed: Vec<NoteBlock> = before
             .iter()
             .filter(|old| removed_ids.contains(&old.block.id()))
@@ -396,6 +419,6 @@ impl OpenLibrary {
     }
 }
 
-pub fn whole(count: u32) -> usize {
+pub fn count_as_usize(count: u32) -> usize {
     usize::try_from(count).unwrap_or(usize::MAX)
 }

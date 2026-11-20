@@ -1,7 +1,7 @@
 """Cold opens of notebook-desktop: from just before the process is spawned to the frame log's first frame presented.
 
 Usage: cold-open.py <binary> <library> <launches> <variant-label> [--first]
-Run it inside a lease of the display marked for agents, with NOTEBOOK_WINDOW_REGION set from it
+Run it inside a lease of the display marked for agents, with HOST_WINDOW_REGION set from it
 (tools/mac-agent-display.sh): a launch counts only when its window was on that display.
 With --first, the bundled app's own Metal shader cache is deleted before each launch, as after an install.
 """

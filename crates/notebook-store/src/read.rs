@@ -41,7 +41,7 @@ pub fn read_at_launch(
             id: NotebookId::new(id(notebook, 1)?),
             name: text(notebook, 2)?.to_owned(),
             notes,
-            anchor: anchor.map(|(anchor, _)| anchor),
+            viewport_anchor: anchor.map(|(anchor, _)| anchor),
             blocks,
         }))
     })

@@ -1,10 +1,11 @@
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
+use notebook_app::wall_clock;
 use notebook_editing::Patch;
 use notebook_library::{OpenLibrary, ViewToSave};
-use notebook_model::{Block, NoteBlock, Selection, TextOffset, TextPosition, Time};
+use notebook_model::{Block, NoteBlock, Selection, TextOffset, TextPosition};
 use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchRequest, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
@@ -41,7 +42,7 @@ pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
     let notebook = library.notebook().ok_or("the library holds no notebook")?;
     let notebook_id = notebook.id;
     let anchor = notebook
-        .anchor
+        .viewport_anchor
         .ok_or("the library holds no saved viewport anchor")?;
     let first = library
         .loaded_blocks()
@@ -55,7 +56,7 @@ pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
             put_notes: Vec::new(),
             selection: Selection::caret(TextPosition {
                 block: anchor.block,
-                offset: TextOffset::START,
+                text_offset: TextOffset::START,
             }),
             put: edited,
             remove: Vec::new(),
@@ -102,11 +103,4 @@ fn edited_blocks(library: &OpenLibrary, first: usize, save: u32) -> Result<Vec<N
             })
         })
         .collect()
-}
-
-fn wall_clock() -> Time {
-    let since_epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
 }

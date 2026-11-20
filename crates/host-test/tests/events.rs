@@ -115,7 +115,7 @@ fn a_host_that_owns_its_scroller_reports_its_moves() {
     assert_eq!(
         host.app().event_kinds()[1..],
         [HostEventKind::ScrollerMoved {
-            offset: -12.5,
+            scroller_offset: -12.5,
             motion: ScrollerMotion::Dragging,
         }]
     );

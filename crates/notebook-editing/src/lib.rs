@@ -7,7 +7,8 @@
 //!
 //! Every patch leaves each note keeping the rule that a list item is at most one deeper than the block before it,
 //! and at 0 when it is the first block of its note: an edit that would break it lowers the indent of the list items
-//! that would, as part of its own patch. Applying a patch is `notebook-library`'s.
+//! that would, as part of its own patch. [`apply_patch`] applies a patch to blocks: `notebook-library` applies it to
+//! the loaded blocks with it, and planning a paste over a selection applies its deletion to a copy of them.
 //!
 //! [`lift_list_item`] finds a list item with its child blocks and the list it can be dropped in, as a list drag
 //! lifts it, and gives the [`Edit::MoveListItem`] that drops it.
@@ -22,6 +23,7 @@
 
 mod across;
 mod adding_notes;
+mod applying;
 mod edit;
 mod formatting;
 mod fragment_bytes;
@@ -36,6 +38,7 @@ mod plan;
 mod spans;
 mod undo_steps;
 
+pub use applying::apply_patch;
 pub use edit::{
     Edit, FragmentPut, IndentStep, Landing, LoadedRun, MoveDirection, NotePlace, Patch,
     PlannedEdit, PutNote, Refusal,

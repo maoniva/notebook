@@ -11,15 +11,6 @@ use crate::controls::{
     ToolbarControl,
 };
 
-const MENU_GAP: f32 = 8.0;
-
-pub const fn unchecked(kind: Kind) -> Kind {
-    match kind {
-        Kind::Checkbox { .. } => Kind::Checkbox { checked: false },
-        other => other,
-    }
-}
-
 /// What the toolbar's controls show and which of them are in its row.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ToolbarState {
@@ -388,11 +379,12 @@ impl Toolbar {
         let size = menu.size();
         let right = (more.origin.x + more.size.width).min(bar.origin.x + bar.size.width);
         let left = (right - size.width).max(self.room.origin.x).floor();
-        let below = bar.origin.y + bar.size.height + MENU_GAP;
+        let gap = f32::from(self.theme.sizes.bar_gap);
+        let below = bar.origin.y + bar.size.height + gap;
         let top = if below + size.height <= self.room.origin.y + self.room.size.height {
             below
         } else {
-            bar.origin.y - MENU_GAP - size.height
+            bar.origin.y - gap - size.height
         };
         menu.place_at(Point::new(left, top.floor()));
     }
@@ -430,9 +422,10 @@ const fn shows_in_row(group: ControlGroup, state: ToolbarState) -> bool {
 fn look_for(press: Press, state: ToolbarState) -> (bool, bool) {
     match press {
         Press::Run(Action::ToggleFormat(format)) => (state.formats.contains(format), true),
-        Press::Run(Action::SetKind(kind)) => {
-            (state.kind.map(unchecked) == Some(unchecked(kind)), true)
-        }
+        Press::Run(Action::SetKind(kind)) => (
+            state.kind.map(Kind::unchecked) == Some(kind.unchecked()),
+            true,
+        ),
         Press::Run(Action::Undo) => (false, state.can_undo),
         Press::Run(Action::Redo) => (false, state.can_redo),
         Press::Run(_) | Press::List | Press::More | Press::PlatformPaste => (false, true),

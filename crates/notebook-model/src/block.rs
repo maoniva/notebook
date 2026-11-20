@@ -23,6 +23,24 @@ pub enum Kind {
     },
 }
 
+impl Kind {
+    /// Whether a block of this kind is a list item: a bullet, a numbered item or a checkbox.
+    #[must_use]
+    pub const fn is_list_item(self) -> bool {
+        matches!(self, Self::Bullet | Self::Numbered | Self::Checkbox { .. })
+    }
+
+    /// The kind with a checkbox's check mark left out, so that a checked and an unchecked checkbox compare as one
+    /// kind.
+    #[must_use]
+    pub const fn unchecked(self) -> Self {
+        match self {
+            Self::Checkbox { .. } => Self::Checkbox { checked: false },
+            other => other,
+        }
+    }
+}
+
 const SECTION_BREAK_TEXTS: [&str; 4] = ["***", "...", "•••", "…"];
 
 /// A block, and the note it is in.
@@ -32,6 +50,16 @@ pub struct NoteBlock {
     pub note: NoteId,
     /// The block.
     pub block: Block,
+}
+
+impl NoteBlock {
+    /// Where the block `block` is among `blocks`, or `None` when it is not among them.
+    #[must_use]
+    pub fn place_in(blocks: &[Self], block: BlockId) -> Option<usize> {
+        blocks
+            .iter()
+            .position(|note_block| note_block.block.id() == block)
+    }
 }
 
 /// The values a [`Block`] is built from, before they are checked.

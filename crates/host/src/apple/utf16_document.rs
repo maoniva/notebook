@@ -5,8 +5,10 @@ use host_contract::{
 };
 
 mod marked_clauses;
+mod paragraph_lines;
 
 pub use marked_clauses::{MarkedText, Utf16Clause};
+pub use paragraph_lines::ParagraphLines;
 
 /// A stretch of the input text in UTF-16 code units, with `start <= end`: what UIKit's positions and AppKit's
 /// `NSRange` count.

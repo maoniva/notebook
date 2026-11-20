@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, FragmentError, NoteBlock,
@@ -6,6 +6,7 @@ use notebook_model::{
 };
 
 use crate::across::{Across, plan_replace_across};
+use crate::applying::apply_patch;
 use crate::edit::{FragmentPut, LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
 use crate::plan::caret_in;
@@ -32,9 +33,13 @@ pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragmen
         .enumerate()
         .map(|(number, note_block)| {
             let block = &note_block.block;
-            let from = if number == 0 { start.1.offset.get() } else { 0 };
+            let from = if number == 0 {
+                start.1.text_offset.get()
+            } else {
+                0
+            };
             let to = if number == last {
-                end.1.offset.get()
+                end.1.text_offset.get()
             } else {
                 block.text().len()
             };
@@ -65,14 +70,12 @@ fn in_notebook_order(
     selection: Selection,
 ) -> Result<(Place, Place), Refusal> {
     let place = |position: TextPosition| {
-        blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == position.block)
+        NoteBlock::place_in(blocks, position.block)
             .map(|place| (place, position))
             .ok_or(Refusal::BlockNotLoaded)
     };
     let (anchor, head) = (place(selection.anchor)?, place(selection.head)?);
-    let order = |(place, position): Place| (place, position.offset);
+    let order = |(place, position): Place| (place, position.text_offset);
     Ok(if order(anchor) <= order(head) {
         (anchor, head)
     } else {
@@ -116,10 +119,9 @@ pub fn plan_put_fragment(
     let (deleted, caret) = deletion.as_ref().map_or_else(
         || (run.blocks.to_vec(), putting.start),
         |deletion| {
-            (
-                blocks_after_deletion(run.blocks, &deletion.patch),
-                deletion.patch.selection.head,
-            )
+            let mut deleted = run.blocks.to_vec();
+            apply_patch(&mut deleted, &deletion.patch);
+            (deleted, deletion.patch.selection.head)
         },
     );
     let deleted_run = LoadedRun {
@@ -138,23 +140,6 @@ pub fn plan_put_fragment(
     Ok(planned)
 }
 
-fn blocks_after_deletion(blocks: &[NoteBlock], deletion: &Patch) -> Vec<NoteBlock> {
-    let removed: HashSet<BlockId> = deletion.remove.iter().copied().collect();
-    let put: HashMap<BlockId, &NoteBlock> = deletion
-        .put
-        .iter()
-        .map(|note_block| (note_block.block.id(), note_block))
-        .collect();
-    blocks
-        .iter()
-        .filter(|note_block| !removed.contains(&note_block.block.id()))
-        .map(|note_block| {
-            put.get(&note_block.block.id())
-                .map_or_else(|| note_block.clone(), |put| (*put).clone())
-        })
-        .collect()
-}
-
 fn put_at_caret(
     run: LoadedRun<'_>,
     caret: TextPosition,
@@ -162,7 +147,7 @@ fn put_at_caret(
 ) -> Result<(Vec<NoteBlock>, Selection), Refusal> {
     let note = NoteBlocks::around(run, caret.block)?;
     let block = note.block();
-    let at = caret.offset.get();
+    let at = caret.text_offset.get();
     if !block.text().is_char_boundary(at) {
         return Err(Refusal::OffTheText);
     }
@@ -182,10 +167,7 @@ fn put_at_caret(
         made.caret
     };
     let edited = note.keeping_list_item_rule(edited)?;
-    let note_start = run
-        .blocks
-        .iter()
-        .position(|note_block| note_block.block.id() == note.blocks[0].block.id())
+    let note_start = NoteBlock::place_in(run.blocks, note.blocks[0].block.id())
         .expect("a note's blocks are in the run");
     let mut after = run.blocks.to_vec();
     after.splice(note_start..note_start + note.blocks.len(), edited);

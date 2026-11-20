@@ -1,7 +1,7 @@
 use notebook_model::NoteBlock;
 use notebook_store::{BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply};
 
-use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, whole};
+use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
 
 impl OpenLibrary {
     pub(crate) fn take_in_reply(&mut self, reply: StorageReply) -> bool {
@@ -13,13 +13,7 @@ impl OpenLibrary {
             return false;
         };
         let (_, awaited) = self.awaited.remove(place);
-        let brings_blocks = !matches!(
-            awaited,
-            AwaitedAnswer::Saved
-                | AwaitedAnswer::Opened
-                | AwaitedAnswer::WindowPlace
-                | AwaitedAnswer::TextSize
-        );
+        let brings_blocks = awaited.brings_blocks();
         match (awaited, reply.answer) {
             (AwaitedAnswer::Saved, answer) => self.saving.take_in_answer(&answer),
             (awaited, Ok(answer)) => self.take_in(awaited, answer),
@@ -77,28 +71,25 @@ impl OpenLibrary {
             self.found_no_notebook = true;
             return;
         };
-        let anchor_place = launched.anchor.and_then(|anchor| {
-            launched
-                .blocks
-                .iter()
-                .position(|note_block| note_block.block.id() == anchor.block)
-        });
+        let anchor_place = launched
+            .viewport_anchor
+            .and_then(|anchor| NoteBlock::place_in(&launched.blocks, anchor.block));
         let read_before = anchor_place.unwrap_or(0);
         let read_after = launched.blocks.len() - read_before;
-        self.reaches_start = read_before < whole(blocks_before);
-        self.reaches_end = read_after < whole(blocks_after);
+        self.reaches_start = read_before < count_as_usize(blocks_before);
+        self.reaches_end = read_after < count_as_usize(blocks_after);
         self.loaded_blocks = launched.blocks;
         self.notebook = Some(OpenNotebook {
             id: launched.id,
             name: launched.name,
             notes: launched.notes,
-            anchor: launched.anchor,
+            viewport_anchor: launched.viewport_anchor,
         });
     }
 
     fn take_in_blocks(&mut self, request: BlocksRequest, mut blocks: Vec<NoteBlock>) {
         self.saving.put_over_stored(&mut blocks);
-        let reaches = blocks.len() < whole(request.count);
+        let reaches = blocks.len() < count_as_usize(request.count);
         let from = Some(request.from);
         match request.direction {
             Direction::Forward => {

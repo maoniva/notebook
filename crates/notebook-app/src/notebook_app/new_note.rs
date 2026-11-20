@@ -98,10 +98,7 @@ impl NotebookApp {
             .loaded_blocks()
             .iter()
             .find(|note_block| note_block.note == note)?;
-        Some(TextPosition {
-            block: first.block.id(),
-            offset: TextOffset::START,
-        })
+        Some(TextPosition::start_of(first.block.id()))
     }
 
     fn add_note(&mut self) -> Option<(NoteId, TextPosition)> {
@@ -110,7 +107,7 @@ impl NotebookApp {
         let block = self.new_ids.block_id(created);
         let caret = TextPosition {
             block,
-            offset: TextOffset::START,
+            text_offset: TextOffset::START,
         };
         let before = self.selection.unwrap_or_else(|| Selection::caret(caret));
         let planned = plan_edit(
@@ -120,7 +117,7 @@ impl NotebookApp {
         )
         .ok()?;
         self.library.end_undo_step();
-        self.apply_patch(&planned.patch, |library, time| {
+        self.apply_with_layout(&planned.patch, |library, time| {
             library.apply(&planned.patch, time);
         });
         Some((note, caret))

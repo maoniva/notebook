@@ -59,10 +59,9 @@ impl NotebookApp {
         }
         let over_a_block = self.placing_caret().is_some_and(|placing| {
             let notebook_y = placing.notebook_y(point);
-            self.drawn_blocks.iter().any(|placed| {
-                (placed.block_top..placed.block_top + u64::from(placed.height))
-                    .contains(&notebook_y)
-            })
+            self.drawn_blocks
+                .iter()
+                .any(|placed| placed.holds(notebook_y))
         });
         if over_a_block {
             HitKind::Text
@@ -86,6 +85,10 @@ impl NotebookApp {
             HitKind::Text => PointerShape::Text,
             HitKind::Control | HitKind::Toolbar | HitKind::Background => PointerShape::Arrow,
         };
+        self.ask_for_pointer_shape(shape);
+    }
+
+    pub(super) fn ask_for_pointer_shape(&mut self, shape: PointerShape) {
         if self.pointer_shape.replace(shape) != Some(shape) {
             self.requests.push(HostRequest::PointerShape(shape));
         }

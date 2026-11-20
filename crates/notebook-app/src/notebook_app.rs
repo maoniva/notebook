@@ -8,10 +8,10 @@ use host_contract::{
     WindowPlace,
 };
 use notebook_drawing::{
-    BlockLayout, ViewportContents, draw_caret, draw_composing_underlines, draw_paper,
-    draw_viewport_with_moved_blocks,
+    BlockLayout, DEFAULT_TEXT_SIZE, ViewportContents, draw_caret, draw_composing_underlines,
+    draw_paper, draw_viewport_with_moved_blocks,
 };
-use notebook_editor::{CaretBlink, ClickCounting, ViewportScrolling};
+use notebook_editor::{CaretBlink, ClickCounting, PointerSelecting, ViewportScrolling};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Selection, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
@@ -22,7 +22,7 @@ use crate::environment::{body_line_height, text_layout_environment};
 use crate::new_ids::NewIds;
 use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
-use crate::settings::{BLOCKS_LAID_OUT_IN_A_FRAME, DEFAULT_TEXT_SIZE};
+use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
 
 mod around_viewport;
@@ -44,6 +44,7 @@ mod revealing;
 mod saving;
 mod scroller;
 mod selecting;
+mod selection_reading;
 mod text_input;
 mod text_size;
 mod toolbar;
@@ -59,7 +60,7 @@ use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use scroller::KnownScroller;
-use selecting::PointerSelecting;
+use selection_reading::SelectionHeadNote;
 use text_input::{InputStretch, OpenComposition};
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
@@ -158,6 +159,7 @@ pub struct NotebookApp {
     drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
     selection: Option<Selection>,
+    selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
     caret_goal: Option<f32>,
@@ -221,6 +223,7 @@ impl NotebookApp {
             drawn_scrolled_distance: 0,
             scroller: None,
             selection: None,
+            selection_head_note: None,
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
             caret_goal: None,
@@ -286,13 +289,7 @@ impl NotebookApp {
         &self.drawn_blocks
     }
 
-    /// How far scrolling had moved the viewport through the notebook when the last frame was drawn, towards the end
-    /// when positive, counted from when the notebook view opened.
-    ///
-    /// Keeping the viewport anchor moves the viewport offset without counting here, so this is how a script sees that
-    /// what moved on screen from one frame to the next moved only by scrolling.
-    #[must_use]
-    pub const fn drawn_scrolled_distance(&self) -> i64 {
+    pub(crate) const fn drawn_scrolled_distance(&self) -> i64 {
         self.drawn_scrolled_distance
     }
 
@@ -337,8 +334,8 @@ impl NotebookApp {
             self.scrolling = scrolling(state);
         }
         if before.map(|before| before.area.size) != Some(state.area.size) {
-            let anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
-            self.lay_out_anew(anchor);
+            let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
+            self.lay_out_anew(viewport_anchor);
         }
         self.follow_keyboard(before, state);
         self.requests.push(HostRequest::Frame);
@@ -356,8 +353,8 @@ impl NotebookApp {
     }
 }
 
-impl App for NotebookApp {
-    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+impl NotebookApp {
+    fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
         match event.kind {
             HostEventKind::Started(state) => self.start(state),
@@ -374,23 +371,21 @@ impl App for NotebookApp {
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
             }
-            HostEventKind::ScrollerMoved { offset, motion } if self.owns_scroller() => {
-                self.withdraw_toolbar_for_scroller(motion);
-                self.follow_scroller(offset);
-                return self.follow_new_note_pull(motion, event.time);
-            }
+            HostEventKind::ScrollerMoved {
+                scroller_offset,
+                motion,
+            } => return self.take_scroller_move(scroller_offset, motion, event.time),
             HostEventKind::Lifecycle(Lifecycle::Foreground) => self.come_to_foreground(),
             HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);
             }
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
-            _ => return EventOutcome::Ignored,
         }
         EventOutcome::Handled
     }
 
-    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+    fn draw_frame_for(&mut self, request: FrameRequest) -> Frame {
         self.follow_momentum(request.time);
         self.scroll_while_selecting(request.time);
         self.load_around_viewport(request.time);
@@ -406,7 +401,7 @@ impl App for NotebookApp {
         let picture = self.bounced_picture(state);
         self.drawn_bounce = picture.bounce;
         let list_drag = self.list_drag_frame(request.time);
-        let moved = list_dragging::moved_offsets(&list_drag);
+        let moved = list_dragging::block_moves(&list_drag);
         let contents = ViewportContents {
             selection: self.drawn_selection(),
             moved: &moved,
@@ -446,6 +441,19 @@ impl App for NotebookApp {
             display_list,
             paste_control: self.drawn_paste_control(),
         })
+    }
+}
+
+impl App for NotebookApp {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        let outcome = self.dispatch_event(event);
+        self.remember_selection_head_note();
+        outcome
+    }
+
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        self.remember_selection_head_note();
+        self.draw_frame_for(request)
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {

@@ -1,9 +1,12 @@
-use notebook_model::{BlockId, NoteId};
-
 use std::collections::HashMap;
+
+use geometry::whole_pixels_difference;
+use notebook_model::{BlockId, NoteId};
 
 use crate::far_places::PlaceLeftBehind;
 use crate::placing::{HeldMargins, Placed, Placing, RunPlace};
+use crate::view_places::Anchoring;
+pub use crate::view_places::{PlacedBlock, ViewportAnchor};
 
 /// The margins of a note view and the note separator between two note views, in whole pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -53,26 +56,6 @@ pub struct LaidOutRun {
     pub reaches_start: bool,
     /// Whether the last block is the last of the notebook.
     pub reaches_end: bool,
-}
-
-/// A block, and how far its top sits below the top of the viewport. Negative when the block starts above it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ViewportAnchor {
-    /// The block.
-    pub block: BlockId,
-    /// How far the block's top sits below the top of the viewport, in whole pixels.
-    pub distance_below_viewport_top: i64,
-}
-
-/// A laid out block and where it sits in the notebook view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct PlacedBlock {
-    /// The block.
-    pub block: BlockId,
-    /// How far its top is from the top of the notebook view, in whole pixels.
-    pub block_top: u64,
-    /// Its height as laid out.
-    pub height: u32,
 }
 
 /// A notebook view: its note views, the laid out blocks in them, and the viewport over them.
@@ -152,7 +135,7 @@ impl NotebookView {
     /// that holds no block yet is not held, since it has no margins on screen to keep.
     ///
     /// Every move of the viewport gives up the held margins it can, and so does
-    /// [`Self::give_up_still_margins`].
+    /// [`Self::give_up_margins_that_move_nothing`].
     pub fn hold_note_view_margins(&mut self, note: NoteId) {
         let holds_no_block = self
             .notes
@@ -168,13 +151,13 @@ impl NotebookView {
 
     /// Gives up every held margin whose giving up moves nothing on screen, as when the person goes on to write
     /// somewhere else.
-    pub fn give_up_still_margins(&mut self) {
+    pub fn give_up_margins_that_move_nothing(&mut self) {
         let mut index = 0;
         while index < self.held_margins.len() {
             let mut given_up = self.clone();
             given_up.held_margins.remove(index);
             given_up.place_again(Anchoring::KeepWhatIsOnScreen);
-            if given_up.shows_what(self) {
+            if given_up.shows_the_same_as(self) {
                 *self = given_up;
             } else {
                 index += 1;
@@ -251,8 +234,8 @@ impl NotebookView {
     /// allow. Any blank paper above the first note goes.
     pub fn set_viewport_anchor(&mut self, anchor: ViewportAnchor) {
         self.anchor = Some(anchor);
-        self.place_again(Anchoring::Explicit);
-        self.give_up_still_margins();
+        self.place_again(Anchoring::MoveToAnchor);
+        self.give_up_margins_that_move_nothing();
     }
 
     /// Moves the viewport offset by `pixels`, towards the end when positive, and stops at either end.
@@ -271,7 +254,7 @@ impl NotebookView {
         let before = self.viewport_position();
         self.scrolled_distance -= before;
         self.set_viewport_position(0);
-        self.give_up_still_margins();
+        self.give_up_margins_that_move_nothing();
     }
 
     /// Moves the viewport to the end of the notebook view.
@@ -355,6 +338,29 @@ impl NotebookView {
         &self.placed.blocks
     }
 
+    /// The laid out block `block`, with its block top, or `None` when it is not laid out.
+    #[must_use]
+    pub fn placed(&self, block: BlockId) -> Option<&PlacedBlock> {
+        self.placed
+            .blocks
+            .iter()
+            .find(|placed| placed.block == block)
+    }
+
+    /// The viewport anchor on the laid out block `block`, as far below the viewport top as the block is now, or
+    /// `None` when it is not laid out.
+    #[must_use]
+    pub fn viewport_anchor_on(&self, block: BlockId) -> Option<ViewportAnchor> {
+        let placed = self.placed(block)?;
+        Some(ViewportAnchor {
+            block,
+            distance_below_viewport_top: whole_pixels_difference(
+                placed.block_top,
+                self.viewport_offset,
+            ),
+        })
+    }
+
     /// The laid out blocks that the viewport shows some of, in notebook order.
     #[must_use]
     pub fn blocks_in_viewport(&self) -> Vec<PlacedBlock> {
@@ -363,8 +369,7 @@ impl NotebookView {
             .blocks
             .iter()
             .filter(|placed| {
-                placed.block_top + u64::from(placed.height) > self.viewport_offset
-                    && placed.block_top < viewport_bottom
+                placed.bottom() > self.viewport_offset && placed.block_top < viewport_bottom
             })
             .copied()
             .collect()
@@ -383,7 +388,7 @@ impl NotebookView {
     }
 
     fn viewport_position(&self) -> i64 {
-        signed_difference(self.viewport_offset, self.paper_above_first_note)
+        whole_pixels_difference(self.viewport_offset, self.paper_above_first_note)
     }
 
     fn placing(&self) -> Placing<'_> {
@@ -398,11 +403,12 @@ impl NotebookView {
         }
     }
 
-    fn shows_what(&self, other: &Self) -> bool {
+    fn shows_the_same_as(&self, other: &Self) -> bool {
         let blocks_still = |shown: &Self, compared: &Self| {
             shown.blocks_in_viewport().iter().all(|placed| {
                 compared.placed.block(placed.block).is_some_and(|there| {
-                    shown.screen_y(placed.block_top) == compared.screen_y(there.block_top)
+                    shown.distance_below_viewport_top(placed.block_top)
+                        == compared.distance_below_viewport_top(there.block_top)
                 })
             })
         };
@@ -417,13 +423,16 @@ impl NotebookView {
                     top + separator_height > view.viewport_offset && top < view.viewport_bottom()
                 };
                 !(shown(self, *here) || shown(other, *there))
-                    || self.screen_y(*here) == other.screen_y(*there)
+                    || self.distance_below_viewport_top(*here)
+                        == other.distance_below_viewport_top(*there)
             });
         blocks_still(self, other) && blocks_still(other, self) && separators_still
     }
 
-    fn screen_y(&self, notebook_y: u64) -> i64 {
-        signed_difference(notebook_y, self.viewport_offset)
+    /// How far the notebook y `notebook_y` is below the viewport top, in whole pixels: negative above it.
+    #[must_use]
+    pub fn distance_below_viewport_top(&self, notebook_y: u64) -> i64 {
+        whole_pixels_difference(notebook_y, self.viewport_offset)
     }
 
     pub(crate) fn place_again(&mut self, anchoring: Anchoring) {
@@ -437,15 +446,15 @@ impl NotebookView {
             let distance = anchor.distance_below_viewport_top;
             let on_screen = distance < i64::from(self.viewport_height)
                 && distance + i64::from(placed.height) > 0;
-            let anchored = signed_difference(placed.block_top, 0) - distance;
+            let anchored = whole_pixels_difference(placed.block_top, 0) - distance;
             match anchoring {
                 Anchoring::KeepWhatIsOnScreen if on_screen => Some(anchored),
                 Anchoring::KeepWhatIsOnScreen | Anchoring::KeepViewportOffset => None,
-                Anchoring::Explicit => Some(anchored.max(0)),
+                Anchoring::MoveToAnchor => Some(anchored.max(0)),
             }
         });
         let lowest = anchored.unwrap_or(position);
-        let largest = signed_difference(
+        let largest = whole_pixels_difference(
             self.placed_without_paper
                 .notebook_height
                 .saturating_sub(u64::from(self.viewport_height)),
@@ -457,10 +466,10 @@ impl NotebookView {
     fn move_viewport_to(&mut self, viewport_offset: u64) {
         let before = self.viewport_position();
         let offset = viewport_offset.min(self.largest_viewport_offset());
-        let position = signed_difference(offset, self.paper_above_first_note);
+        let position = whole_pixels_difference(offset, self.paper_above_first_note);
         self.scrolled_distance += position - before;
         self.set_viewport_position(position);
-        self.give_up_still_margins();
+        self.give_up_margins_that_move_nothing();
     }
 
     fn set_viewport_position(&mut self, position: i64) {
@@ -475,26 +484,14 @@ impl NotebookView {
         let blocks = &self.placed.blocks;
         let at_top = blocks
             .iter()
-            .find(|placed| placed.block_top + u64::from(placed.height) > self.viewport_offset)
+            .find(|placed| placed.bottom() > self.viewport_offset)
             .or_else(|| blocks.last())?;
         Some(ViewportAnchor {
             block: at_top.block,
-            distance_below_viewport_top: signed_difference(at_top.block_top, self.viewport_offset),
+            distance_below_viewport_top: whole_pixels_difference(
+                at_top.block_top,
+                self.viewport_offset,
+            ),
         })
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Anchoring {
-    KeepWhatIsOnScreen,
-    KeepViewportOffset,
-    Explicit,
-}
-
-pub fn signed_difference(minuend: u64, subtrahend: u64) -> i64 {
-    if minuend >= subtrahend {
-        i64::try_from(minuend - subtrahend).unwrap_or(i64::MAX)
-    } else {
-        i64::try_from(subtrahend - minuend).map_or(i64::MIN, |difference| -difference)
     }
 }

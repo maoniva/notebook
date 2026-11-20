@@ -20,7 +20,7 @@ use super::host_view::{HostContentView, Starting, Timing};
 use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracing;
 use super::window_placing::frame_top_left;
-use super::{ScreenRegion, ScrollTraceError, WINDOW_REGION_VARIABLE, WindowOptions};
+use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
 use crate::frame_log::FrameLog;
 
 struct Launch {
@@ -97,14 +97,14 @@ define_class!(
     }
 );
 
-/// Runs `app` in one window until it closes, recording a scroll trace when `trace` asks for one, and returns once
-/// the trace is written. The graphics card is made ready on a thread of its own from the start, while `AppKit`
+/// Runs `app` in one window until it closes, recording a scroll trace when `trace` asks for one, which
+/// [`scroll_tracing::finish`] then writes. The graphics card is made ready on a thread of its own from the start, while `AppKit`
 /// launches.
 pub fn run(
     app: Box<dyn App>,
     options: WindowOptions,
     trace: Option<ScrollTraceOptions>,
-) -> Result<(), ScrollTraceError> {
+) -> Result<(), RunError> {
     let started = Instant::now();
     let renderer_preparation = RendererPreparation::start();
     let mtm = MainThreadMarker::new().expect("the macOS host is run on the main thread");
@@ -113,6 +113,7 @@ pub fn run(
         frame_log.program_started();
         frame_log.app_made(started);
     }
+    let quit_title = format!("Quit {}", options.title);
     let launch = Launch {
         app,
         timing: Timing { started, frame_log },
@@ -128,18 +129,17 @@ pub fn run(
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
     let delegate = AppDelegate::new(mtm, launch);
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-    application.setMainMenu(Some(&main_menu(mtm)));
+    application.setMainMenu(Some(&main_menu(mtm, &quit_title)));
     application.run();
-    if let Some(why) = delegate.ivars().graphics_card_unavailable.take() {
-        return Err(ScrollTraceError::GraphicsCardUnavailable(why));
-    }
-    scroll_tracing::finish()
-        .map(|_| ())
-        .map_err(ScrollTraceError::Unwritten)
+    delegate
+        .ivars()
+        .graphics_card_unavailable
+        .take()
+        .map_or(Ok(()), |why| Err(RunError::GraphicsCardUnavailable(why)))
 }
 
 /// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen, or at the
-/// top left corner of the region `NOTEBOOK_WINDOW_REGION` names and fitted into it, when it names one.
+/// top left corner of the region `HOST_WINDOW_REGION` names and fitted into it, when it names one.
 pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained<NSWindow> {
     let style = NSWindowStyleMask::Titled
         | NSWindowStyleMask::Closable
@@ -269,14 +269,7 @@ impl AppDelegate {
         let frame = NSRect::new(NSPoint::ZERO, size);
         let prepared = launch.renderer_preparation.finish();
         if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
-            frame_log.happening(
-                "graphics card ready",
-                &format!(
-                    "device_ms={:.3} shaders_ms={:.3}",
-                    renderer.preparation_times().device.as_secs_f64() * 1000.0,
-                    renderer.preparation_times().shaders.as_secs_f64() * 1000.0
-                ),
-            );
+            frame_log.graphics_card_ready(renderer.preparation_times(), "");
         }
         let content_view = match prepared.and_then(|renderer| {
             let starting = Starting {
@@ -360,7 +353,7 @@ impl AppDelegate {
     }
 }
 
-fn main_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
+fn main_menu(mtm: MainThreadMarker, quit_title: &str) -> Retained<NSMenu> {
     let menu_bar = NSMenu::new(mtm);
     let app_item = NSMenuItem::new(mtm);
     let app_menu = NSMenu::new(mtm);
@@ -370,7 +363,7 @@ fn main_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
     let quit_item = unsafe {
         NSMenuItem::initWithTitle_action_keyEquivalent(
             NSMenuItem::alloc(mtm),
-            &NSString::from_str("Quit Notebook Rust"),
+            &NSString::from_str(quit_title),
             Some(sel!(terminate:)),
             &NSString::from_str("q"),
         )

@@ -70,11 +70,7 @@ impl NotebookApp {
         let Some(view) = self.view.as_ref() else {
             return;
         };
-        let lift = if pointer.kind == PointerKind::Finger {
-            ListDragLift::ByHolding(time)
-        } else {
-            ListDragLift::ByMoving
-        };
+        let lift = ListDragLift::for_pointer(pointer.kind, time);
         self.list_drag.dragging.press(
             ListDragPress {
                 item,
@@ -259,18 +255,12 @@ impl NotebookApp {
             self.stop_selecting();
         }
     }
-
-    fn ask_for_pointer_shape(&mut self, shape: PointerShape) {
-        if self.pointer_shape.replace(shape) != Some(shape) {
-            self.requests.push(HostRequest::PointerShape(shape));
-        }
-    }
 }
 
-pub(super) fn moved_offsets(frame: &ListDragFrame) -> Vec<(BlockId, Vector)> {
+pub(super) fn block_moves(frame: &ListDragFrame) -> Vec<(BlockId, Vector)> {
     frame
         .moved
         .iter()
-        .map(|moved| (moved.block, moved.offset))
+        .map(|moved| (moved.block, moved.moved_by))
         .collect()
 }

@@ -50,7 +50,7 @@ impl App for TracedApp {
         let frame = self.app_mut().draw_frame(request);
         let app = self.notebook_app();
         note_frame_contents(FrameContents {
-            blocks: u32::try_from(app.drawn_blocks().len()).unwrap_or(u32::MAX),
+            drawn_items: u32::try_from(app.drawn_blocks().len()).unwrap_or(u32::MAX),
             bounce: app.drawn_bounce(),
             kept: app.drawn_frame_kept(),
         });

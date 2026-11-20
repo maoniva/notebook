@@ -1,4 +1,5 @@
 use drawing::Colour;
+use geometry::whole_pixels_u16;
 use notebook_view::NoteViewMargins;
 use text_layout::{ParagraphStyle, TextColours};
 
@@ -77,6 +78,18 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     room_above_short_note_percent: 40,
 };
 
+/// The text sizes a person can choose among, in whole pixels, smallest first.
+pub const TEXT_SIZES: [u16; 11] = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
+
+/// The text size the app opens at when the person never chose one, in whole pixels.
+pub const DEFAULT_TEXT_SIZE: u16 = 13;
+
+/// The widest a block's text is laid out, in pixels, however wide the window.
+pub const LONGEST_TEXT_WIDTH: u16 = 640;
+
+/// The least room between the text and each side of the app area, in pixels.
+pub const SIDE_MARGIN: u16 = 24;
+
 /// The room the notebook view keeps at its end, below the last note, for the new note control, in whole pixels.
 ///
 /// It is kept unless the pointer is a finger. It is no taller than the bottom margin, so it lies in the last note
@@ -136,6 +149,8 @@ pub struct Typography {
     pub checkbox_size: u16,
     /// How wide a section break's divider is, in pixels.
     pub section_break_width: u16,
+    /// How thick a section break's divider is, in pixels.
+    pub section_break_thickness: u16,
     /// How wide the caret is, in pixels.
     pub caret_width: u16,
 }
@@ -177,6 +192,7 @@ const BASE: Typography = Typography {
     marker_gap: 8,
     checkbox_size: 15,
     section_break_width: 84,
+    section_break_thickness: 1,
     caret_width: 2,
 };
 
@@ -203,13 +219,22 @@ impl Typography {
             marker_gap: scale(BASE.marker_gap),
             checkbox_size: scale(BASE.checkbox_size),
             section_break_width: scale(BASE.section_break_width),
+            section_break_thickness: scale(BASE.section_break_thickness),
             caret_width: scale(BASE.caret_width),
         }
+    }
+}
+
+impl Typography {
+    /// How thick an unchecked checkbox's border is: a tenth of the checkbox, and at least a pixel.
+    #[must_use]
+    pub fn checkbox_border(&self) -> f32 {
+        (f32::from(self.checkbox_size) / 10.0).max(1.0)
     }
 }
 
 fn scaled(pixels: u16, text_size: u16) -> u16 {
     let twice = u32::from(pixels) * u32::from(text_size) * 2;
     let rounded = (twice + u32::from(BASE_TEXT_SIZE)) / (u32::from(BASE_TEXT_SIZE) * 2);
-    u16::try_from(rounded).unwrap_or(u16::MAX)
+    whole_pixels_u16(rounded)
 }

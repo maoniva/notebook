@@ -34,6 +34,9 @@ impl NotebookApp {
     }
 
     pub(super) fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
+        if acts_on_selection(action) && !self.selection_is_loaded() && self.read_selection_back() {
+            self.report_own_change(false);
+        }
         self.bring_view_up_to_date();
         self.end_composition_for_own_change();
         if !matches!(action, Action::ToggleFormat(_)) {
@@ -45,8 +48,8 @@ impl NotebookApp {
             }
             Action::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, time),
             Action::SelectAll => self.select_note(time),
-            Action::Cut => self.copy_selection(true, time),
-            Action::Copy => self.copy_selection(false, time),
+            Action::Cut => self.copy_selection(true),
+            Action::Copy => self.copy_selection(false),
             Action::Paste => self.ask_to_paste(),
             Action::Undo => self.undo(time),
             Action::Redo => self.redo(time),
@@ -137,11 +140,23 @@ impl NotebookApp {
                 Some(CaretBlock {
                     block,
                     text: note_block.block.text(),
-                    paragraph: layout.paragraph(),
+                    layout: layout.paragraph(),
                     paragraph_left: text_left + f32::from(layout.text_left()),
                 })
             })
             .collect();
         Some(use_blocks(&blocks))
     }
+}
+
+const fn acts_on_selection(action: Action) -> bool {
+    !matches!(
+        action,
+        Action::MoveToNotebookEnd(_)
+            | Action::NewNote
+            | Action::Undo
+            | Action::Redo
+            | Action::ChangeTextSize(_)
+            | Action::Cancel
+    )
 }
