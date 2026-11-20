@@ -6,14 +6,13 @@ use host_contract::{
 };
 use notebook_drawing::caret_rect_in_viewport;
 use notebook_editing::Edit;
-use notebook_editor::{InputText, TypedPiece, typed_pieces};
+use notebook_editor::{InputText, TypedPiece, UnitBoundaries, typed_pieces};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
 use crate::environment::picture;
 
 mod composing;
-mod unit_boundaries;
 
 pub use composing::OpenComposition;
 
@@ -266,7 +265,11 @@ impl TextInputDocument for NotebookApp {
     ) -> Option<InputOffset> {
         let input = self.input_text();
         self.with_caret_blocks(|blocks| {
-            unit_boundaries::unit_boundary(&input, blocks, offset, (unit, direction))
+            UnitBoundaries {
+                input: &input,
+                blocks,
+            }
+            .boundary(offset, unit, direction)
         })
         .flatten()
     }

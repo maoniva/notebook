@@ -37,6 +37,7 @@ mod list_marker_reach;
 mod new_note_pull;
 mod text_commands;
 mod typing;
+mod unit_boundaries;
 mod viewport_scrolling;
 
 pub use actions::{
@@ -61,6 +62,7 @@ pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use new_note_pull::{NewNotePull, PullChange};
 pub use text_commands::action_for_text_command;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
+pub use unit_boundaries::UnitBoundaries;
 
 pub use viewport_scrolling::{
     FINGERS_STILL_BEFORE_LIFT, MOMENTUM_KEPT_PER_MILLISECOND, MOMENTUM_REFRESH_INTERVAL,

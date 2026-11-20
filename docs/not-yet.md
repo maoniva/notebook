@@ -14,7 +14,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Composing text that holds a line break. `NotebookApp` leaves line breaks out of composing text. | `notebook-app` |
 | Keeping a composition while an input method replaces text in another block. Text replaced before or after the composing text in its own block keeps the composition; anywhere else the composition ends first. | `notebook-app` |
 | Hiding the caret while composing. winit's `Preedit` with no selection asks for it hidden; the desktop host puts the caret at the end of the composing text instead. | `host` (desktop), `notebook-app` |
-| Sentences in the text input document. `unit_boundary` takes `TextUnit::Sentence` as a block, since text layout finds no sentence boundaries. | `text-layout`, `notebook-app` |
+| Sentences in the text input document. `UnitBoundaries::boundary` takes `TextUnit::Sentence` as a block, since text layout finds no sentence boundaries. | `text-layout`, `notebook-editor` |
 | Right-to-left text: layout, caret movement and hit testing where the direction changes | `text-layout` |
 | Chinese, Japanese, Indic and Thai layout and line breaks, and their fonts | `text-layout` |
 | Font fallback beyond one fallback font per platform | `text-layout` |
