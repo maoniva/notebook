@@ -75,12 +75,6 @@ impl Button {
         self.shape
     }
 
-    /// Shows `picture` in place of what the button showed.
-    pub fn show_picture(&mut self, picture: Picture) -> bool {
-        let face = Face::Picture(picture);
-        std::mem::replace(&mut self.face, face.clone()) != face
-    }
-
     fn of_text(
         fonts: &mut Fonts,
         text: &str,

@@ -47,6 +47,19 @@ pub struct HostAbilities {
     pub key_conventions: KeyConventions,
     /// Whether the host plays haptics, so the app asks it for one as a gesture arms and disarms.
     pub haptics: Haptics,
+    /// Whether the host shows the platform's edit menu when the app asks, and under what name the app offers it.
+    pub edit_menu: EditMenu,
+}
+
+/// Whether a host shows the platform's edit menu, the menu of editing commands beside a selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EditMenu {
+    /// The host has no edit menu of the platform's to show.
+    None,
+    /// The host shows the platform's edit menu only when the app sends
+    /// [`HostRequest::ShowEditMenu`](crate::HostRequest::ShowEditMenu), never by itself, and the app offers it under
+    /// this name, such as "Open iOS Menu".
+    OnRequest(&'static str),
 }
 
 /// Whether a host plays haptics.

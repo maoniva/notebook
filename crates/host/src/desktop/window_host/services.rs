@@ -30,6 +30,9 @@ impl<A: App> WindowHost<A> {
             ServiceRequest::ReadClipboard { formats } => {
                 clipboard.read(&formats).map(ServiceResult::ClipboardRead)
             }
+            ServiceRequest::CheckClipboard { formats } => clipboard.read(&formats).map(|content| {
+                ServiceResult::ClipboardChecked(!content.representations.is_empty())
+            }),
         };
         answer.unwrap_or_else(ServiceResult::Failed)
     }

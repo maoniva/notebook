@@ -96,7 +96,9 @@ impl ScriptClipboard {
             if let HostRequest::Service {
                 id,
                 service:
-                    service @ (ServiceRequest::WriteClipboard(_) | ServiceRequest::ReadClipboard { .. }),
+                    service @ (ServiceRequest::WriteClipboard(_)
+                    | ServiceRequest::ReadClipboard { .. }
+                    | ServiceRequest::CheckClipboard { .. }),
             } = request
             {
                 self.unanswered.push_back((*id, service.clone()));
@@ -110,7 +112,8 @@ impl ScriptClipboard {
     }
 
     /// The reply to the oldest unanswered request, as a clipboard gives it: a write is kept and answered as written,
-    /// and a read is answered with the representations the clipboard holds of the formats it asks for, in its order.
+    /// a read is answered with the representations the clipboard holds of the formats it asks for, in its order, and
+    /// a check with whether it holds any of them.
     ///
     /// # Errors
     ///
@@ -124,6 +127,9 @@ impl ScriptClipboard {
             }
             ServiceRequest::ReadClipboard { formats } => {
                 ServiceResult::ClipboardRead(self.read(&formats))
+            }
+            ServiceRequest::CheckClipboard { formats } => {
+                ServiceResult::ClipboardChecked(!self.read(&formats).representations.is_empty())
             }
             ServiceRequest::PlayHaptic(_) => unreachable!("the clipboard keeps no haptic request"),
         };

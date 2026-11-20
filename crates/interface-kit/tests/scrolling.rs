@@ -79,7 +79,7 @@ fn a_press_after_a_drag_reaches_the_control_now_under_it_and_does_not_scroll_the
 
 #[test]
 fn a_control_scrolled_out_of_the_row_is_not_hit() {
-    let mut row = narrow_row();
+    let row = narrow_row();
     assert_eq!(row.control_at(Point::new(230.0, 60.0)), None);
     assert_eq!(row.control_at(Point::new(190.0, 60.0)), Some(3));
 }

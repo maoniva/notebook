@@ -20,6 +20,10 @@ pub enum HostRequest {
         /// Why the app moves it, which says how the host applies the move.
         reason: ScrollReason,
     },
+    /// Show the platform's edit menu at the selection, without cut, copy, paste and select all, which the toolbar
+    /// holds. Sent only to a host whose [`HostAbilities::edit_menu`](crate::HostAbilities) is
+    /// [`EditMenu::OnRequest`](crate::EditMenu::OnRequest).
+    ShowEditMenu,
     /// A host service, which the host answers later with exactly one
     /// [`HostEventKind::ServiceReply`](crate::HostEventKind::ServiceReply).
     Service {
@@ -137,6 +141,12 @@ pub enum ServiceRequest {
     /// Play a haptic now. Asked only of a host whose [`HostAbilities::haptics`](crate::HostAbilities) is
     /// [`Haptics::Played`](crate::Haptics::Played). Answered with [`ServiceResult::HapticPlayed`].
     PlayHaptic(Haptic),
+    /// Say whether the clipboard holds any of these formats, without reading it, so the platform does not ask the
+    /// person to allow a paste. Answered with [`ServiceResult::ClipboardChecked`].
+    CheckClipboard {
+        /// The formats the app can paste.
+        formats: Vec<String>,
+    },
 }
 
 /// A haptic, named for what the person's gesture did, so each host plays the feel its platform gives that moment.
@@ -157,6 +167,8 @@ pub enum ServiceResult {
     ClipboardRead(ClipboardContent),
     /// The host asked the platform to play the haptic.
     HapticPlayed,
+    /// Whether the clipboard holds any of the formats asked about.
+    ClipboardChecked(bool),
     /// The service did nothing.
     Failed(ServiceFailure),
 }

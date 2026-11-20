@@ -62,6 +62,7 @@ struct Case {
     block_tops: Vec<(BlockId, f32)>,
     room: ToolbarRoom,
     toolbar: Size,
+    line_above_top: Option<f32>,
 }
 
 impl Case {
@@ -77,6 +78,7 @@ impl Case {
                 keyboard: None,
             },
             toolbar: Size::new(300.0, 36.0),
+            line_above_top: None,
         }
     }
 
@@ -87,7 +89,8 @@ impl Case {
             rect: rect(100.0, 200.0, 120.0, 22.0),
             block_tops: vec![(first(), 196.0)],
             room: phone_room(Some(300.0)),
-            toolbar: Size::new(366.0, 44.0),
+            toolbar: Size::new(358.0, 50.0),
+            line_above_top: None,
         }
     }
 
@@ -95,7 +98,6 @@ impl Case {
         Self {
             selection: span(first(), 5, 5),
             rect: rect(150.0, 200.0, 2.0, 22.0),
-            toolbar: Size::new(200.0, 44.0),
             ..Self::touch()
         }
     }
@@ -116,6 +118,7 @@ impl Case {
             SelectionOnScreen {
                 selection: self.selection,
                 rect: self.rect,
+                line_above_top: self.line_above_top,
                 block_top: &block_top,
                 comes_before: &comes_before,
             },
@@ -305,48 +308,57 @@ fn a_selection_that_does_not_overlap_the_last_centres_the_toolbar_on_it_again() 
 }
 
 #[test]
-fn a_finger_floats_the_toolbar_below_the_selection_handles_clamped_to_the_edges() {
-    assert_eq!(Case::touch().placed(), Some((12.0, 254.0)));
+fn a_finger_spans_the_room_16_in_from_its_sides_8_above_the_selection() {
+    assert_eq!(Case::touch().placed(), Some((16.0, 142.0)));
 }
 
 #[test]
-fn a_finger_leaves_room_for_the_system_menu_below_when_it_has_no_room_above_the_selection() {
+fn a_finger_floats_the_toolbar_8_above_the_line_over_the_selection_when_it_is_on_screen() {
+    let over_a_line = Case {
+        line_above_top: Some(174.0),
+        ..Case::touch()
+    };
+    assert_eq!(over_a_line.placed(), Some((16.0, 116.0)));
+    let line_under_the_covered_top = Case {
+        line_above_top: Some(40.0),
+        ..Case::touch()
+    };
+    assert_eq!(line_under_the_covered_top.placed(), Some((16.0, 142.0)));
+}
+
+#[test]
+fn a_finger_floats_the_toolbar_8_below_the_selection_when_the_room_above_is_too_short() {
     assert_eq!(
         Case::touch().at(rect(100.0, 80.0, 120.0, 22.0)).placed(),
-        Some((12.0, 200.0))
-    );
-    assert_eq!(
-        Case::touch().at(rect(100.0, 114.0, 120.0, 22.0)).placed(),
-        Some((12.0, 234.0))
+        Some((16.0, 110.0))
     );
 }
 
 #[test]
-fn a_finger_floats_the_toolbar_above_the_system_menu_when_the_keyboard_covers_the_room_below() {
-    assert_eq!(
-        Case::touch().at(rect(100.0, 480.0, 120.0, 22.0)).placed(),
-        Some((12.0, 362.0))
-    );
+fn a_finger_floats_the_toolbar_above_the_selection_when_the_line_over_it_leaves_too_little_room_and_so_does_the_keyboard()
+ {
+    let case = Case {
+        line_above_top: Some(60.0),
+        room: phone_room(Some(684.0)),
+        ..Case::touch().at(rect(100.0, 120.0, 120.0, 22.0))
+    };
+    assert_eq!(case.placed(), Some((16.0, 62.0)));
 }
 
 #[test]
 fn with_no_keyboard_a_finger_keeps_the_toolbar_clear_of_the_covered_bottom() {
     let case = Case {
         room: phone_room(None),
-        ..Case::touch().at(rect(100.0, 790.0, 120.0, 22.0))
+        ..Case::touch().at(rect(100.0, 780.0, 120.0, 22.0))
     };
-    assert_eq!(case.placed(), Some((12.0, 672.0)));
+    assert_eq!(case.placed(), Some((16.0, 722.0)));
 }
 
 #[test]
 fn a_finger_sits_the_toolbar_on_the_keyboard_when_neither_side_has_room() {
     assert_eq!(
-        Case::touch().at(rect(100.0, 150.0, 120.0, 340.0)).placed(),
-        Some((12.0, 500.0))
-    );
-    assert_eq!(
-        Case::touch().at(rect(100.0, 60.0, 120.0, 500.0)).placed(),
-        Some((12.0, 500.0))
+        Case::touch().at(rect(100.0, 60.0, 120.0, 460.0)).placed(),
+        Some((16.0, 494.0))
     );
 }
 
@@ -370,22 +382,7 @@ fn a_finger_hides_the_toolbar_while_the_selection_is_under_the_covered_top_or_th
 }
 
 #[test]
-fn a_finger_floats_a_carets_toolbar_below_its_line_and_handle_with_no_room_for_a_menu() {
-    assert_eq!(Case::caret_on_touch().placed(), Some((51.0, 254.0)));
-}
-
-#[test]
-fn a_finger_floats_a_carets_toolbar_above_its_line_when_the_keyboard_covers_the_room_below() {
-    assert_eq!(
-        Case::caret_on_touch()
-            .at(rect(150.0, 480.0, 2.0, 22.0))
-            .placed(),
-        Some((51.0, 428.0))
-    );
-}
-
-#[test]
-fn a_kind_change_at_a_caret_keeps_the_toolbar_and_a_caret_moved_along_takes_it_along() {
+fn a_kind_change_at_a_caret_keeps_the_toolbar_and_a_caret_moved_along_places_it_afresh() {
     let mut placement = ToolbarPlacement::default();
     let tapped = Case::caret_on_touch().place(&mut placement);
     let titled = Case::caret_on_touch()
@@ -399,9 +396,9 @@ fn a_kind_change_at_a_caret_keeps_the_toolbar_and_a_caret_moved_along_takes_it_a
     assert_eq!(
         [tapped, titled, moved],
         [
-            Some((51.0, 254.0)),
-            Some((51.0, 254.0)),
-            Some((151.0, 279.0))
+            Some((16.0, 142.0)),
+            Some((16.0, 142.0)),
+            Some((16.0, 155.0))
         ]
     );
 }
@@ -419,7 +416,7 @@ fn a_carets_toolbar_stays_above_its_line_while_the_keyboard_falls() {
             .place(&mut placement)
         })
         .collect();
-    assert_eq!(places, [Some((51.0, 428.0)); 3]);
+    assert_eq!(places, [Some((16.0, 422.0)); 3]);
 }
 
 #[test]
@@ -499,13 +496,12 @@ fn a_kept_place_whose_block_is_not_laid_out_places_afresh_at_the_grown_selection
 }
 
 #[test]
-fn a_toolbar_under_a_caret_reaches_past_the_handle_with_a_finger_and_8_pixels_below_with_a_mouse() {
-    let toolbar = Size::new(316.0, 76.0);
+fn a_toolbar_under_a_caret_reaches_a_gap_of_8_and_its_height_below_it() {
     assert_eq!(
         [
-            toolbar_reach_below_caret(PointerKind::Finger, toolbar),
-            toolbar_reach_below_caret(PointerKind::Mouse, toolbar),
+            toolbar_reach_below_caret(Size::new(358.0, 50.0)),
+            toolbar_reach_below_caret(Size::new(352.0, 36.0)),
         ],
-        [108.0, 84.0]
+        [58.0, 44.0]
     );
 }

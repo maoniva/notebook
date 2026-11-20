@@ -238,11 +238,14 @@ impl Row {
             .is_some_and(|button| std::mem::replace(&mut button.enabled, enabled) != enabled)
     }
 
-    /// Gives the control at `index` another button, such as one with another picture, and says whether that changed
-    /// how it looks.
-    pub fn set_button(&mut self, index: usize, button: Button) -> bool {
-        self.button_mut(index)
-            .is_some_and(|kept| std::mem::replace(kept, button.clone()) != button)
+    /// Gives the control at `index` another button, such as one with another picture, keeping whether it is on and
+    /// enabled, and says whether that changed how it looks.
+    pub fn set_button(&mut self, index: usize, mut button: Button) -> bool {
+        self.button_mut(index).is_some_and(|kept| {
+            button.on = kept.on;
+            button.enabled = kept.enabled;
+            std::mem::replace(kept, button.clone()) != button
+        })
     }
 
     /// Gives the keyboard's focus to the control at `index`, or takes it from the row with `None`.

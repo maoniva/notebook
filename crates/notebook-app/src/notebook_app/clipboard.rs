@@ -37,6 +37,7 @@ impl NotebookApp {
             id,
             service: ServiceRequest::WriteClipboard(content),
         });
+        self.count_own_copy_for_toolbar();
         if delete && self.delete_selection_alone() {
             self.show_selection_moved(time, true);
         }
@@ -80,7 +81,7 @@ impl NotebookApp {
         result: ServiceResult,
         time: HostTime,
     ) -> EventOutcome {
-        if self.clipboard.paste != Some(id) {
+        if self.take_clipboard_check(id, &result) || self.clipboard.paste != Some(id) {
             return EventOutcome::Handled;
         }
         self.clipboard.paste = None;

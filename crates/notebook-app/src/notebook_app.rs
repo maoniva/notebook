@@ -401,9 +401,7 @@ impl App for NotebookApp {
                 self.follow_scroller(offset);
                 return self.follow_new_note_pull(motion, event.time);
             }
-            HostEventKind::Lifecycle(Lifecycle::Foreground) => {
-                self.requests.push(HostRequest::Frame);
-            }
+            HostEventKind::Lifecycle(Lifecycle::Foreground) => self.come_to_foreground(),
             HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);

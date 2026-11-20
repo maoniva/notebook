@@ -5,10 +5,8 @@ use host_contract::PointerKind;
 use notebook_model::{BlockId, Selection, TextPosition};
 
 const GAP: f32 = 8.0;
-const EDGE: f32 = 12.0;
-const HANDLE_ROOM: f32 = 24.0;
-const SYSTEM_MENU_ROOM: f32 = 66.0;
-const SYSTEM_MENU_ABOVE: f32 = 68.0;
+const MOUSE_EDGE: f32 = 12.0;
+const FINGER_EDGE: f32 = 16.0;
 
 /// The part of the app area the toolbar may use: its size, the parts the platform covers and the on-screen
 /// keyboard.
@@ -22,6 +20,22 @@ pub struct ToolbarRoom {
     pub keyboard: Option<Rect>,
 }
 
+impl ToolbarRoom {
+    /// The part of the app area outside the covered parts and above the keyboard.
+    #[must_use]
+    pub fn uncovered(&self) -> Rect {
+        let floor = (self.area.height - self.covered.bottom)
+            .min(self.keyboard.map_or(f32::INFINITY, |keyboard| keyboard.origin.y));
+        Rect::new(
+            Point::new(self.covered.left, self.covered.top),
+            Size::new(
+                self.area.width - self.covered.left - self.covered.right,
+                (floor - self.covered.top).max(0.0),
+            ),
+        )
+    }
+}
+
 /// The selection the toolbar floats beside, with what the placement needs to know of the notebook view.
 #[derive(Clone, Copy)]
 pub struct SelectionOnScreen<'a> {
@@ -29,6 +43,8 @@ pub struct SelectionOnScreen<'a> {
     pub selection: Selection,
     /// The rectangle around the selection's text, in the app area.
     pub rect: Rect,
+    /// The top of the line over the selection's first line, in the app area, when that line is laid out.
+    pub line_above_top: Option<f32>,
     /// Where a laid out block's top is, in the app area, or `None` for a block that is not laid out.
     pub block_top: &'a dyn Fn(BlockId) -> Option<f32>,
     /// Whether the first text position comes before the second in notebook order.
@@ -109,14 +125,17 @@ impl ToolbarPlacement {
     /// Places the toolbar for `input`, and gives its top left corner, at whole pixels, or `None` when it does not fit inside the
     /// room, outside the covered parts and off the keyboard.
     ///
-    /// With a mouse it floats 8 pixels above the selection when that fits, and below it otherwise. With a finger
-    /// it floats below the selection handles, leaving room for the platform's edit menu beside a selection that
-    /// holds characters, and above the selection when the room below is covered.
+    /// With a mouse it floats 8 pixels above the selection when that fits, and below it otherwise, centred on it and
+    /// kept 12 from the room's sides. With a finger it spans the room 16 in from its sides, and floats 8 above the
+    /// line over the selection, or above the selection, when that fits below the covered top; otherwise 8 below the
+    /// selection when the room below holds it or the room above is too short; otherwise 8 above the selection.
     pub fn place(&mut self, input: &PlacementInput<'_>) -> Option<Point> {
         let room = Room::of(input);
         let rect = input.selection.rect;
         if input.pointer == PointerKind::Finger
-            && (rect.origin.y + rect.size.height < room.top || rect.origin.y > room.floor)
+            && (rect.origin.y + rect.size.height < room.top
+                || rect.origin.y > room.floor
+                || room.floor - room.top < input.toolbar.height)
         {
             self.kept = None;
             return None;
@@ -136,7 +155,7 @@ impl ToolbarPlacement {
             })
             .filter(|spot| room.fits(*spot))
             .unwrap_or_else(|| match input.pointer {
-                PointerKind::Finger => room.for_finger(side),
+                PointerKind::Finger => room.for_finger(),
                 PointerKind::Mouse | PointerKind::Pen => room.for_mouse(side),
             });
         let reference = kept.map_or_else(
@@ -206,22 +225,16 @@ pub fn selection_keeps_toolbar_place(
         || (!was.is_caret() && comes_before(was_start, now_end) && comes_before(now_start, was_end))
 }
 
-/// How far below a caret's line a toolbar of size `toolbar` reaches when it floats under the caret, in pixels.
-///
-/// It reaches past the caret's handle and a gap with a finger, and past a gap with a mouse or a pen.
+/// How far below a caret's line a toolbar of size `toolbar` reaches when it floats under the caret, in pixels: a
+/// gap and its height.
 #[must_use]
-pub fn toolbar_reach_below_caret(pointer: PointerKind, toolbar: Size) -> f32 {
-    let handle = match pointer {
-        PointerKind::Finger => HANDLE_ROOM,
-        PointerKind::Mouse | PointerKind::Pen => 0.0,
-    };
-    handle + GAP + toolbar.height
+pub fn toolbar_reach_below_caret(toolbar: Size) -> f32 {
+    GAP + toolbar.height
 }
 
 struct Room {
-    pointer: PointerKind,
     rect: Rect,
-    holds_characters: bool,
+    line_above_top: Option<f32>,
     toolbar: Size,
     top: f32,
     floor: f32,
@@ -235,15 +248,18 @@ impl Room {
         let keyboard_top = room
             .keyboard
             .map_or(f32::INFINITY, |keyboard| keyboard.origin.y);
+        let edge = match input.pointer {
+            PointerKind::Finger => FINGER_EDGE,
+            PointerKind::Mouse | PointerKind::Pen => MOUSE_EDGE,
+        };
         Self {
-            pointer: input.pointer,
             rect: input.selection.rect,
-            holds_characters: !input.selection.selection.is_caret(),
+            line_above_top: input.selection.line_above_top,
             toolbar: input.toolbar,
             top: room.covered.top,
             floor: (room.area.height - room.covered.bottom).min(keyboard_top),
-            left: room.covered.left + EDGE,
-            right: room.area.width - room.covered.right - EDGE,
+            left: room.covered.left + edge,
+            right: room.area.width - room.covered.right - edge,
         }
     }
 
@@ -283,40 +299,41 @@ impl Room {
             })
     }
 
-    fn for_finger(&self, side: Option<Side>) -> Spot {
-        let menu_below = self.holds_characters && self.rect.origin.y - SYSTEM_MENU_ABOVE < self.top;
-        let menu_room = |shown| if shown { SYSTEM_MENU_ROOM } else { 0.0 };
-        let below = Spot {
-            top: self.rect_bottom() + HANDLE_ROOM + GAP + menu_room(menu_below),
-            side: Side::Below,
-        };
-        let above = Spot {
-            top: self.rect.origin.y - GAP - self.toolbar.height - menu_room(self.holds_characters),
-            side: Side::Above,
-        };
-        let fitting: Vec<Spot> = [below, above]
-            .into_iter()
-            .filter(|spot| self.fits(*spot))
-            .collect();
-        fitting
-            .iter()
-            .find(|spot| Some(spot.side) == side)
-            .or_else(|| fitting.first())
-            .copied()
-            .unwrap_or_else(|| Spot {
-                top: below
-                    .top
-                    .min(self.floor - self.toolbar.height)
-                    .max(self.top),
+    fn for_finger(&self) -> Spot {
+        let reach = self.toolbar.height + GAP;
+        let selection_top = self.rect.origin.y;
+        let kept_clear = self
+            .line_above_top
+            .filter(|&line_top| line_top > self.top)
+            .map_or(selection_top, |line_top| line_top.min(selection_top));
+        let spot = if kept_clear - self.top >= reach {
+            Spot {
+                top: kept_clear - reach,
+                side: Side::Above,
+            }
+        } else if self.floor - self.rect_bottom() >= reach || selection_top - self.top < reach {
+            Spot {
+                top: self.rect_bottom() + GAP,
                 side: Side::Below,
-            })
+            }
+        } else {
+            Spot {
+                top: selection_top - reach,
+                side: Side::Above,
+            }
+        };
+        Spot {
+            top: spot
+                .top
+                .min(self.floor - self.toolbar.height)
+                .max(self.top),
+            ..spot
+        }
     }
 
     fn clear_of_text(&self, spot: Spot) -> Spot {
-        let handles = self.pointer == PointerKind::Finger && self.holds_characters;
-        let under = self.rect_bottom() + if handles { HANDLE_ROOM } else { 0.0 };
         let top = match spot.side {
-            Side::Below => spot.top.max(under),
+            Side::Below => spot.top.max(self.rect_bottom()),
             Side::Above => spot.top.min(self.rect.origin.y - self.toolbar.height),
         };
         Spot { top, ..spot }

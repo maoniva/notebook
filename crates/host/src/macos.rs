@@ -26,7 +26,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
+use host_contract::{EditMenu, App, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
@@ -48,6 +48,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::NotPlayed,
+    edit_menu: EditMenu::None,
 };
 
 /// How [`run`] opens its window.

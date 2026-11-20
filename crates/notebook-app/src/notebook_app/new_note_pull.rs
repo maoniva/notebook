@@ -11,7 +11,6 @@ use notebook_editor::{NewNotePull, PullChange};
 use super::NotebookApp;
 use super::new_note_control::new_note_action;
 use super::toolbar::theme_for;
-use crate::environment::picture;
 
 #[derive(Debug, Default)]
 pub struct PulledNewNoteControl {
@@ -82,7 +81,7 @@ impl NotebookApp {
                 / NEW_NOTE_PULL.arming_distance.max(1);
             u8::try_from(faint).unwrap_or(NEW_NOTE_PULL.opacity_before_armed)
         };
-        row.draw_faded(picture(state).theme.paper, opacity, display_list);
+        row.draw_faded(opacity, display_list);
         control.drawn = row.control_rect(0);
     }
 

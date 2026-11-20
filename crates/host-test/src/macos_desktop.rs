@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use geometry::{Insets, Scale, Size};
-use host_contract::{
+use host_contract::{EditMenu, 
     AppArea, Appearance, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
     Preferences, Scrolling,
 };
@@ -27,6 +27,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             scrolling: Scrolling::HostScroller,
             key_conventions: KeyConventions::CommandKey,
             haptics: Haptics::NotPlayed,
+            edit_menu: EditMenu::None,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

@@ -1,8 +1,10 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size, pixels_from_whole, whole_pixels_covering};
 use host_contract::{
-    Appearance, EventOutcome, HostRequest, HostState, HostTime, PointerEvent, ScrollerMotion,
+    Appearance, EventOutcome, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT, PointerEvent,
+    PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
 };
+use notebook_editing::FRAGMENT_FORMAT;
 use interface_kit::Theme;
 use notebook_editor::{Action, formats_throughout};
 use notebook_model::{BlockId, Kind, Selection, TextPosition};
@@ -13,11 +15,19 @@ use notebook_toolbar::{
 
 use super::NotebookApp;
 
-const ROOM_BESIDE_TOOLBAR_ON_BOTH_SIDES: f32 = 24.0;
+const fn room_beside_toolbar_on_both_sides(pointer: PointerKind) -> f32 {
+    match pointer {
+        PointerKind::Finger => 32.0,
+        PointerKind::Mouse | PointerKind::Pen => 24.0,
+    }
+}
 
 fn width_for_toolbar(state: HostState) -> f32 {
     let area = state.area;
-    area.size.width - area.covered.left - area.covered.right - ROOM_BESIDE_TOOLBAR_ON_BOTH_SIDES
+    area.size.width
+        - area.covered.left
+        - area.covered.right
+        - room_beside_toolbar_on_both_sides(state.abilities.primary_pointer)
 }
 
 #[derive(Debug, Default)]
@@ -26,6 +36,8 @@ pub struct ShownToolbar {
     placement: ToolbarPlacement,
     offered: bool,
     drawn: bool,
+    clipboard_check: Option<RequestId>,
+    clipboard_holds_paste: bool,
 }
 
 /// A toolbar control as the last frame drew it: the name of its action and the state it showed.
@@ -45,12 +57,54 @@ impl NotebookApp {
             &mut self.fonts,
             theme_for(state),
             state.abilities.primary_pointer,
+            state.abilities.edit_menu,
         ));
     }
 
     pub(super) fn offer_toolbar(&mut self) {
         self.toolbar.offered = true;
+        self.check_clipboard_for_toolbar();
         self.requests.push(HostRequest::Frame);
+    }
+
+    pub(super) fn come_to_foreground(&mut self) {
+        if self.toolbar.offered {
+            self.check_clipboard_for_toolbar();
+        }
+        self.requests.push(HostRequest::Frame);
+    }
+
+    pub(super) const fn count_own_copy_for_toolbar(&mut self) {
+        self.toolbar.clipboard_holds_paste = true;
+    }
+
+    fn check_clipboard_for_toolbar(&mut self) {
+        let finger = self
+            .host_state
+            .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger);
+        if !finger || self.toolbar.clipboard_check.is_some() {
+            return;
+        }
+        let id = self.service_ids.next_id();
+        self.toolbar.clipboard_check = Some(id);
+        self.requests.push(HostRequest::Service {
+            id,
+            service: ServiceRequest::CheckClipboard {
+                formats: vec![FRAGMENT_FORMAT.to_owned(), PLAIN_TEXT_FORMAT.to_owned()],
+            },
+        });
+    }
+
+    pub(super) fn take_clipboard_check(&mut self, id: RequestId, result: &ServiceResult) -> bool {
+        if self.toolbar.clipboard_check != Some(id) {
+            return false;
+        }
+        self.toolbar.clipboard_check = None;
+        self.toolbar.clipboard_holds_paste = *result == ServiceResult::ClipboardChecked(true);
+        if self.toolbar.offered {
+            self.requests.push(HostRequest::Frame);
+        }
+        true
     }
 
     pub(super) fn offer_toolbar_for_platform_selection(&mut self) {
@@ -65,6 +119,9 @@ impl NotebookApp {
         }
         self.toolbar.offered = false;
         self.toolbar.placement.forget();
+        if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
+            toolbar.hide();
+        }
         if self.toolbar.drawn {
             self.requests.push(HostRequest::Frame);
         }
@@ -107,6 +164,11 @@ impl NotebookApp {
         if response.redraw {
             self.requests.push(HostRequest::Frame);
         }
+        if response.edit_menu_asked {
+            self.withdraw_toolbar();
+            self.requests.push(HostRequest::ShowEditMenu);
+            return Some(EventOutcome::Handled);
+        }
         if let Some(action) = response.action {
             return Some(self.run_action(action, time));
         }
@@ -127,7 +189,7 @@ impl NotebookApp {
         shown.drawn = false;
         if let (true, Some(toolbar)) = (shown.offered, shown.toolbar.as_mut()) {
             shown.drawn = self
-                .place_toolbar(state, toolbar, &mut shown.placement)
+                .place_toolbar(state, toolbar, &mut shown.placement, shown.clipboard_holds_paste)
                 .is_some();
             if shown.drawn {
                 toolbar.draw(display_list);
@@ -136,8 +198,8 @@ impl NotebookApp {
         self.toolbar = shown;
     }
 
-    /// The toolbar the last frame drew, with where it was and each of its controls, row by row and from left to
-    /// right, or `None` when it drew none.
+    /// The toolbar the last frame drew, with where it was and each control of its row, from the leading end, or
+    /// `None` when it drew none.
     ///
     /// A frame holds the toolbar as shapes and glyphs, so this is how a script sees where it floated and what its
     /// controls showed.
@@ -179,10 +241,7 @@ impl NotebookApp {
             return 0;
         };
         toolbar.arrange_within(width_for_toolbar(state));
-        whole_pixels_covering(toolbar_reach_below_caret(
-            state.abilities.primary_pointer,
-            toolbar.size(),
-        ))
+        whole_pixels_covering(toolbar_reach_below_caret(toolbar.size()))
     }
 
     pub(super) const fn toolbar_shown(&self) -> bool {
@@ -190,17 +249,23 @@ impl NotebookApp {
     }
 
     fn place_toolbar(
-        &self,
+        &mut self,
         state: HostState,
         toolbar: &mut Toolbar,
         placement: &mut ToolbarPlacement,
+        clipboard_holds_paste: bool,
     ) -> Option<()> {
         let selection = self.selection?;
+        let toolbar_state = ToolbarState {
+            clipboard_holds_paste,
+            ..self.toolbar_state(selection)
+        };
+        toolbar.set_theme(theme_for(state));
+        toolbar.show_state(&mut self.fonts, toolbar_state);
+        toolbar.arrange_within(width_for_toolbar(state));
         let placing = self.placing_caret()?;
         let rect = self.selection_rect(selection)?;
-        let area = state.area;
-        toolbar.set_theme(theme_for(state));
-        toolbar.arrange_within(width_for_toolbar(state));
+        let line_above_top = self.line_above_top(selection);
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before =
             |one: TextPosition, other: TextPosition| placing.comes_before(one, other);
@@ -209,19 +274,16 @@ impl NotebookApp {
             SelectionOnScreen {
                 selection,
                 rect,
+                line_above_top,
                 block_top: &block_top,
                 comes_before: &comes_before,
             },
-            ToolbarRoom {
-                area: area.size,
-                covered: area.covered,
-                keyboard: area.keyboard,
-            },
+            input_room(state),
             toolbar.size(),
         );
         let top_left = placement.place(&input)?;
-        toolbar.place_at(top_left);
-        toolbar.show_state(self.toolbar_state(selection));
+        let room = input_room(state).uncovered();
+        toolbar.place_at(top_left, room);
         Some(())
     }
 
@@ -244,7 +306,53 @@ impl NotebookApp {
             kind,
             can_undo: self.library.has_step_to_undo(),
             can_redo: self.library.has_step_to_redo(),
+            holds_characters: !selection.is_caret(),
+            whole_note_selected: self.whole_note_selected(selection),
+            clipboard_holds_paste: false,
         }
+    }
+
+    fn whole_note_selected(&self, selection: Selection) -> bool {
+        let Some(placing) = self.placing_caret() else {
+            return false;
+        };
+        let (start, end) = if placing.comes_before(selection.head, selection.anchor) {
+            (selection.head, selection.anchor)
+        } else {
+            (selection.anchor, selection.head)
+        };
+        let loaded = self.library.loaded_blocks();
+        let Some(note) = loaded
+            .iter()
+            .find(|note_block| note_block.block.id() == start.block)
+            .map(|note_block| note_block.note)
+        else {
+            return false;
+        };
+        let in_note = || loaded.iter().filter(|note_block| note_block.note == note);
+        let (Some(first), Some(last)) = (in_note().next(), in_note().next_back()) else {
+            return false;
+        };
+        start == crate::caret_placing::start_of(first.block.id())
+            && Some(end) == placing.end_of(last.block.id())
+    }
+
+    fn line_above_top(&self, selection: Selection) -> Option<f32> {
+        let placing = self.placing_caret()?;
+        let start = if placing.comes_before(selection.head, selection.anchor) {
+            selection.head
+        } else {
+            selection.anchor
+        };
+        let caret = self.caret_rect_on_screen(start)?;
+        let above = placing.text_position_at(Point::new(
+            caret.origin.x,
+            caret.origin.y - caret.size.height / 2.0,
+        ))?;
+        let line = self.caret_rect_on_screen(above)?;
+        let adjacent = line.origin.y < caret.origin.y - 1.0
+            && line.origin.y + line.size.height >= caret.origin.y - caret.size.height;
+        adjacent.then_some(line.origin.y)
     }
 
     fn block_top_on_screen(&self, block: BlockId) -> Option<f32> {
@@ -304,5 +412,13 @@ pub(super) const fn theme_for(state: HostState) -> Theme {
     match state.preferences.appearance {
         Appearance::Light => Theme::LIGHT,
         Appearance::Dark => Theme::DARK,
+    }
+}
+
+const fn input_room(state: HostState) -> ToolbarRoom {
+    ToolbarRoom {
+        area: state.area.size,
+        covered: state.area.covered,
+        keyboard: state.area.keyboard,
     }
 }
