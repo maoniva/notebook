@@ -14,8 +14,9 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectP
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
     UIColor, UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
-    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate, UITraitEnvironment,
-    UIUserInterfaceStyle, UIView, UIViewAutoresizing,
+    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UITraitEnvironment, UIUserInterfaceStyle, UIView,
+    UIViewAutoresizing,
 };
 
 use super::IOS_ABILITIES;
