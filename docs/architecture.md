@@ -262,8 +262,9 @@ run only when a change could affect them.
 
 The measured budgets were set on 19 November 2026 from the walking skeleton on the Linux machine (Intel Core
 i5-10400T, 6 cores), with the program in a 1200 × 900 window on Xvfb and the large generated library, at the text size
-of 17 px the app then opened at. Since the same day the app opens at 13 px (spec question 11), which fits more text on
-a screen, and the column "At 13 px" holds one run of every measurement at it. Each budget
+of 17 px the app then opened at. Since the same day the app opens at 13 px (spec question 11) on Linux and
+the Mac, which fits more text on a screen, and since 20 November 2026 at 17 on the iPhone, the size the platform
+reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and the column "At 13 px" holds one run of every measurement at it. Each budget
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
 speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing` and `speed-saving` measure one each. They run

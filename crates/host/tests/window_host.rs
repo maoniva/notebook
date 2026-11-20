@@ -56,6 +56,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 double_click_interval: Duration::from_millis(500),
                 caret_blink_interval: Some(Duration::from_millis(500)),
                 reduce_motion: false,
+                body_text_size: 13,
             },
         })]
     );

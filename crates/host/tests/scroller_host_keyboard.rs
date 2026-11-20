@@ -33,6 +33,7 @@ fn hosting() -> ScrollerHost<RecordingApp> {
                 double_click_interval: Duration::from_millis(500),
                 caret_blink_interval: Some(Duration::from_millis(500)),
                 reduce_motion: false,
+                body_text_size: 17,
             },
         },
         AT_START,

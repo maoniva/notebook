@@ -25,6 +25,7 @@ use super::text_input_view::TextInputView;
 use crate::apple::{MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
+use host_contract::Preferences;
 
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
@@ -347,7 +348,7 @@ impl HostScrollView {
         match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {
                 host.resize(view, now);
-                host.set_preferences(fallback_preferences(appearance), now);
+                host.set_preferences(ios_preferences(appearance), now);
             }
             (None, Some(app)) => {
                 let host = self.start_host(
@@ -355,7 +356,7 @@ impl HostScrollView {
                     StartingState {
                         view,
                         abilities: IOS_ABILITIES,
-                        preferences: fallback_preferences(appearance),
+                        preferences: ios_preferences(appearance),
                     },
                     now,
                 );
@@ -452,3 +453,14 @@ fn insets(edges: UIEdgeInsets) -> Insets {
         left: pixels_from_f64(edges.left),
     }
 }
+
+/// The preferences the iOS host reports: the platform's appearance, the fallbacks for the rest, and body text at 17
+/// points, the size of UIKit's body text at the default Dynamic Type setting.
+fn ios_preferences(appearance: Appearance) -> Preferences {
+    Preferences {
+        body_text_size: IOS_BODY_TEXT_SIZE,
+        ..fallback_preferences(appearance)
+    }
+}
+
+const IOS_BODY_TEXT_SIZE: u16 = 17;

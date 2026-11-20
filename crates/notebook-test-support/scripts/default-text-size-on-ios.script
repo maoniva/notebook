@@ -1,0 +1,29 @@
+# On iOS a library with no saved text size opens at the platform's body text size, 17 px, which the host reports in
+# its preferences (the owner's decision of 20 November 2026: 17 on the iPhone, as the old app had it, and 13 on the
+# Mac and Linux), and the key for the default text size goes back to 17 after a change.
+
+note
+  large heading "Groceries"
+  body "Milk"
+  body "Bread"
+host ios
+app area 402 by 800
+launched at 2026-11-20 09:00:00
+default text size of the app
+
+refresh
+expect text size 17
+
+press keys for smaller text size
+expect text size 16
+press keys for default text size
+expect handled
+expect text size 17
+
+# A saved text size wins over the platform's at the next launch.
+press keys for smaller text size
+wait 800 ms
+expect saves saved
+launch again
+refresh
+expect text size 16
