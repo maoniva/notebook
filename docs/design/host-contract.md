@@ -795,7 +795,9 @@ code units with the platforms' way of placing inserted and marked text, and the 
   to UIKit, which extends the selection through `positionFromPosition:inDirection:offset:` and
   `setSelectedTextRange:`, as in `UITextView`. When the app extended a selection backwards itself, UIKit set it to a
   caret straight after the app's `selectionDidChange:`, while ⇧ was held, as the frame log shows ("selection set by
-  the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept.
+  the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept. ⌘V
+  is the other: it goes to UIKit, which sends `paste:`, so that reading the pasteboard asks the person nothing
+  (under "Settled by the iOS editor").
 
 ### Settled by the iOS editor
 
@@ -818,12 +820,14 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   interactively (`UIScrollViewKeyboardDismissModeInteractive`), and reporting the rectangle at each refresh is
   enough to follow that too: a drag of the keyboard down in the simulator brought 51 reports, one a refresh, down
   to `None`.
-- **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes from the
-  platform's edit menu, which `UITextInteraction` shows beside the caret or a selection, and from ⌘V on a hardware
-  keyboard, which reaches the app as a key. Each reaches the app as `TextCommand::Paste` or the paste action; the
-  app asks `ReadClipboard`, and the host reads `UIPasteboard` at the end of that layout pass. In the simulator
-  neither asked the person to allow the paste, from `simctl pbcopy` nor from another app's `UITextView`; whether a
-  phone asks is the owner's check.
+- **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes only through
+  UIKit's `paste:`, from the platform's edit menu, which `UITextInteraction` shows beside the caret or a selection,
+  and from ⌘V on a hardware keyboard, which the host hands to UIKit rather than to the app (below). `paste:` reaches
+  the app as `TextCommand::Paste`; the app asks `ReadClipboard`, and the host reads `UIPasteboard` when that layout
+  pass ends. iOS lets the app read then what another app copied without asking the person: in the simulator neither
+  way asked, with the pasteboard written by `simctl pbcopy` or by another app's `UITextView`. When the app took ⌘V
+  as a key and read the pasteboard for its own paste action, iOS asked "would like to paste from …" first, so that
+  path is closed. Whether a phone asks is the owner's check.
 - **Haptics** are played with `UIImpactFeedbackGenerator`s made for the scroll view, and written to the frame log.
 - **Wakes.** `ScrollerHost::wake_at` is followed with an `NSTimer` on the main run loop in its common modes
   (`apple::WakeTimer`, shared with the macOS host), set after every call into the host and every layout pass.
