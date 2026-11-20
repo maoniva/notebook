@@ -37,6 +37,7 @@ pub struct TextInputIvars {
     tokenizer: OnceCell<Retained<LineTokenizer>>,
     content_type: Cell<Option<InputContentType>>,
     app_touches: RefCell<Vec<usize>>,
+    toolbar_touches: RefCell<Vec<usize>>,
     app_keys: RefCell<Vec<isize>>,
     edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
 }
@@ -438,6 +439,7 @@ impl TextInputView {
             tokenizer: OnceCell::new(),
             content_type: Cell::new(None),
             app_touches: RefCell::new(Vec::new()),
+            toolbar_touches: RefCell::new(Vec::new()),
             app_keys: RefCell::new(Vec::new()),
             edit_menu: OnceCell::new(),
         });

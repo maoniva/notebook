@@ -13,7 +13,7 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    UIColor, UIEdgeInsets, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder,
+    UIColor, UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIResponder,
     UIScrollView, UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
     UIScrollViewKeyboardDismissMode, UITraitEnvironment, UIUserInterfaceStyle, UIView,
     UIViewAutoresizing,
@@ -76,9 +76,9 @@ define_class!(
     pub struct HostScrollView;
 
     impl HostScrollView {
-        #[unsafe(method(gestureRecognizerShouldBegin:))]
-        fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            self.lets_gesture_begin(recognizer)
+        #[unsafe(method(touchesShouldCancelInContentView:))]
+        fn touches_should_cancel_in_content_view(&self, view: &UIView) -> bool {
+            self.lets_pan_take_touches(view)
         }
 
         #[unsafe(method(layoutSubviews))]
@@ -162,6 +162,7 @@ impl HostScrollView {
         scroll_view.setAutoresizingMask(filling);
         scroll_view.setBackgroundColor(Some(&UIColor::clearColor()));
         scroll_view.setAlwaysBounceVertical(true);
+        scroll_view.setDelaysContentTouches(false);
         scroll_view.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::Interactive);
         scroll_view
             .setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);

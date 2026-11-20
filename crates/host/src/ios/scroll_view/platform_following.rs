@@ -1,7 +1,7 @@
 use host_contract::{Appearance, HostTime, Preferences};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, msg_send, sel};
-use objc2_ui_kit::UIGestureRecognizer;
+use objc2_ui_kit::UIView;
 
 use super::HostScrollView;
 use crate::apple::ScrollerHost;
@@ -11,18 +11,15 @@ use crate::ios::keyboard_following::KeyboardMove;
 const IOS_BODY_TEXT_SIZE: u16 = 17;
 
 impl HostScrollView {
-    pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-        let pan = self.panGestureRecognizer();
-        let pan: &UIGestureRecognizer = pan.as_ref();
-        if std::ptr::eq(recognizer, pan)
-            && self
-                .text_input_view()
-                .is_some_and(|view| view.is_over_toolbar(recognizer))
-        {
+    pub(super) fn lets_pan_take_touches(&self, view: &UIView) -> bool {
+        let holds_toolbar = self
+            .text_input_view()
+            .is_some_and(|text_input| text_input.holds_toolbar_touch());
+        if holds_toolbar {
             return false;
         }
-        // SAFETY: the superclass's method, with the recognizer UIKit passed.
-        unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+        // SAFETY: the superclass's method, with the content view UIKit passed.
+        unsafe { msg_send![super(self), touchesShouldCancelInContentView: view] }
     }
 
     pub(super) fn start_following_keyboard(&self) {
