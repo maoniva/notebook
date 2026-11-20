@@ -34,10 +34,7 @@ pub fn plan_replace_across(
         return plan_replace_text(run, &replacing, selection);
     }
     let place = |position: TextPosition| {
-        run.blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == position.block)
-            .ok_or(Refusal::BlockNotLoaded)
+        NoteBlock::place_in(run.blocks, position.block).ok_or(Refusal::BlockNotLoaded)
     };
     let (start_place, end_place) = (place(start)?, place(end)?);
     let on_text = |position: TextPosition, place: usize| {

@@ -70,9 +70,7 @@ fn in_notebook_order(
     selection: Selection,
 ) -> Result<(Place, Place), Refusal> {
     let place = |position: TextPosition| {
-        blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == position.block)
+        NoteBlock::place_in(blocks, position.block)
             .map(|place| (place, position))
             .ok_or(Refusal::BlockNotLoaded)
     };
@@ -169,10 +167,7 @@ fn put_at_caret(
         made.caret
     };
     let edited = note.keeping_list_item_rule(edited)?;
-    let note_start = run
-        .blocks
-        .iter()
-        .position(|note_block| note_block.block.id() == note.blocks[0].block.id())
+    let note_start = NoteBlock::place_in(run.blocks, note.blocks[0].block.id())
         .expect("a note's blocks are in the run");
     let mut after = run.blocks.to_vec();
     after.splice(note_start..note_start + note.blocks.len(), edited);

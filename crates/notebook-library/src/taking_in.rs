@@ -71,12 +71,9 @@ impl OpenLibrary {
             self.found_no_notebook = true;
             return;
         };
-        let anchor_place = launched.viewport_anchor.and_then(|anchor| {
-            launched
-                .blocks
-                .iter()
-                .position(|note_block| note_block.block.id() == anchor.block)
-        });
+        let anchor_place = launched
+            .viewport_anchor
+            .and_then(|anchor| NoteBlock::place_in(&launched.blocks, anchor.block));
         let read_before = anchor_place.unwrap_or(0);
         let read_after = launched.blocks.len() - read_before;
         self.reaches_start = read_before < whole(blocks_before);

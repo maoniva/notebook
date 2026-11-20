@@ -1,4 +1,4 @@
-use notebook_model::{Formats, Selection, TextPosition};
+use notebook_model::{Formats, NoteBlock, Selection, TextPosition};
 
 use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
@@ -28,11 +28,8 @@ pub fn plan_set_format(
     selection: Selection,
 ) -> Result<PlannedEdit, Refusal> {
     let place = |position: TextPosition| {
-        let place = run
-            .blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == position.block)
-            .ok_or(Refusal::BlockNotLoaded)?;
+        let place =
+            NoteBlock::place_in(run.blocks, position.block).ok_or(Refusal::BlockNotLoaded)?;
         let text = run.blocks[place].block.text();
         if text.is_char_boundary(position.text_offset.get()) {
             Ok((place, position.text_offset.get()))

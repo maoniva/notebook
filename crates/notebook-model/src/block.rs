@@ -42,6 +42,16 @@ pub struct NoteBlock {
     pub block: Block,
 }
 
+impl NoteBlock {
+    /// Where the block `block` is among `blocks`, or `None` when it is not among them.
+    #[must_use]
+    pub fn place_in(blocks: &[Self], block: BlockId) -> Option<usize> {
+        blocks
+            .iter()
+            .position(|note_block| note_block.block.id() == block)
+    }
+}
+
 /// The values a [`Block`] is built from, before they are checked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockParts {

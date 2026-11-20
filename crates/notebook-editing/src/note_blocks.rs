@@ -13,11 +13,7 @@ pub struct NoteBlocks<'a> {
 
 impl<'a> NoteBlocks<'a> {
     pub fn around(run: LoadedRun<'a>, block: BlockId) -> Result<Self, Refusal> {
-        let place = run
-            .blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == block)
-            .ok_or(Refusal::BlockNotLoaded)?;
+        let place = NoteBlock::place_in(run.blocks, block).ok_or(Refusal::BlockNotLoaded)?;
         let note = run.blocks[place].note;
         let first = run.blocks[..place]
             .iter()
@@ -186,12 +182,8 @@ pub fn plan_in_each_note(
     selection: Selection,
     edit_note: impl Fn(&NoteBlocks<'_>, Range<usize>) -> Result<Vec<NoteBlock>, Refusal>,
 ) -> Result<PlannedEdit, Refusal> {
-    let place = |block: BlockId| {
-        run.blocks
-            .iter()
-            .position(|note_block| note_block.block.id() == block)
-            .ok_or(Refusal::BlockNotLoaded)
-    };
+    let place =
+        |block: BlockId| NoteBlock::place_in(run.blocks, block).ok_or(Refusal::BlockNotLoaded);
     let changed = place(first)?..=place(last)?;
     if changed.is_empty() {
         return Err(Refusal::OffTheText);
