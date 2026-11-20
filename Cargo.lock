@@ -1473,9 +1473,7 @@ version = "0.0.0"
 dependencies = [
  "geometry",
  "host",
- "host-contract",
  "notebook-app",
- "notebook-model",
  "notebook-store-sqlite",
 ]
 
@@ -1516,7 +1514,6 @@ version = "0.0.0"
 dependencies = [
  "host",
  "notebook-app",
- "notebook-model",
  "notebook-store-sqlite",
 ]
 
@@ -1527,7 +1524,6 @@ dependencies = [
  "notebook-editing",
  "notebook-model",
  "notebook-store",
- "proptest",
 ]
 
 [[package]]

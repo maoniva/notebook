@@ -17,6 +17,7 @@ pub(super) struct PlatformRequests {
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,
     pub(super) paste_control: Option<geometry::Rect>,
+    pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
 }
 
@@ -54,6 +55,12 @@ impl<A: App> ScrollerHost<A> {
     /// Whether the app asked to show the platform's edit menu since the last call, which the caller shows.
     pub const fn take_edit_menu_wanted(&mut self) -> bool {
         std::mem::replace(&mut self.platform.edit_menu_wanted, false)
+    }
+
+    /// The formats the app last asked to read from or check the clipboard for, since the last call: those it pastes,
+    /// which the platform's paste control accepts.
+    pub const fn take_pasted_formats(&mut self) -> Option<Vec<String>> {
+        self.platform.pasted_formats.take()
     }
 
     /// Where the last frame asked for the platform's paste control, in the app area, or `None`.

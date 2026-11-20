@@ -53,14 +53,16 @@ pub struct IosOptions {
     /// presented, with the time since the program started, the wall clock and how long each frame took, for
     /// measuring.
     pub frame_log: Option<Instant>,
-    /// When given, the program runs a text input scenario, which drives it through Darwin notifications named
-    /// `com.avinoam.notebook-rust.scenario.<verb>` (`tools/ios-scenarios/`).
+    /// When given, the program runs a text input scenario, which drives it through Darwin notifications named the
+    /// scenario's notification prefix and a verb (`tools/ios-scenarios/`).
     pub scenario: Option<Scenario>,
 }
 
 /// How the program runs a text input scenario.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scenario {
+    /// What the name of each of the scenario's Darwin notifications starts with, before its verb.
+    pub notification_prefix: String,
     /// When given, the program shows this text in the platform's own `UITextView` in place of the app, for the
     /// scenario to compare the app with.
     pub text_view_reference: Option<String>,

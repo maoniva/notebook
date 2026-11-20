@@ -2,7 +2,7 @@
 # marked for agents and never on the owner's own. After `. tools/mac-agent-display.sh`:
 #
 # - `on_agent_display [--exclusive] "$0" "$@"` runs the calling tool again inside a `livetree task` that leases that
-#   display, unless it already runs inside one, and exports NOTEBOOK_WINDOW_REGION, which the macOS host opens its
+#   display, unless it already runs inside one, and exports HOST_WINDOW_REGION, which the macOS host opens its
 #   windows in, from the lease's LIVETREE_DISPLAY_REGION.
 # - `run_on_agent_display <command> [argument ...]` runs a command that opens one window and checks, with
 #   `livetree display check`, that its window is on the leased display; it stops the command and fails when it is
@@ -28,8 +28,8 @@ on_agent_display() {
         echo "the leased display is not the one marked for agents: LIVETREE_DISPLAY_MODE=${LIVETREE_DISPLAY_MODE:-}" >&2
         exit 1
     fi
-    NOTEBOOK_WINDOW_REGION=$LIVETREE_DISPLAY_REGION
-    export NOTEBOOK_WINDOW_REGION
+    HOST_WINDOW_REGION=$LIVETREE_DISPLAY_REGION
+    export HOST_WINDOW_REGION
 }
 
 run_on_agent_display() {

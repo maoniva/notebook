@@ -5,7 +5,7 @@ use geometry::{Insets, Rect, Scale, Size, pixels_from_f64, whole_pixels_at_most}
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollReason,
-    ScrollerMotion, ServiceResult,
+    ScrollerMotion, ServiceRequest, ServiceResult,
 };
 
 use crate::thread_wakes::ThreadWakes;
@@ -324,6 +324,11 @@ impl<A: App> ScrollerHost<A> {
             match request {
                 HostRequest::Frame => self.frame_wanted = true,
                 HostRequest::Service { id, service } => {
+                    if let ServiceRequest::ReadClipboard { formats }
+                    | ServiceRequest::CheckClipboard { formats } = &service
+                    {
+                        self.platform.pasted_formats = Some(formats.clone());
+                    }
                     self.platform.services_to_answer.push((id, service));
                 }
                 HostRequest::SetScroller {

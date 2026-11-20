@@ -35,6 +35,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let options = IosOptions {
         frame_log: opened.frame_log,
         scenario: text_input_scenario()?.map(|scenario| Scenario {
+            notification_prefix: scenario.notification_prefix,
             text_view_reference: scenario.text_view_reference,
         }),
     };

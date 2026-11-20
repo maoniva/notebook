@@ -713,7 +713,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
-| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `TextCommand::Paste` (`docs/design/toolbar.md`) |
+| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `TextCommand::Paste` (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
@@ -932,10 +932,10 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
 - **The clipboard** is the general `NSPasteboard`, answered when the layout pass ends: plain text is
   `public.utf8-plain-text`, and every other format the pasteboard type of the same name.
 - **The window's place.** The host asks the app where to open the window before it makes it, and gives the window's
-  inside the size answered, puts the frame's top left corner where answered unless `NOTEBOOK_WINDOW_REGION` names a
+  inside the size answered, puts the frame's top left corner where answered unless `HOST_WINDOW_REGION` names a
   region, which wins, and zooms it when it was maximised. A place on no screen connected now is centred on the main
   display. The position is in points, with the origin at the main display's top left corner and y running downwards,
-  as `NOTEBOOK_WINDOW_REGION` counts. `maximised` is `AppKit`'s zoomed. `WindowPlaced` is sent after `Started`,
+  as `HOST_WINDOW_REGION` counts. `maximised` is `AppKit`'s zoomed. `WindowPlaced` is sent after `Started`,
   whenever the window moves, resizes or zooms, and before `Background` and `CloseRequested`.
 
 What the two Apple hosts share lives in `crates/host/src/apple/`. It is built on every platform, so its logic is

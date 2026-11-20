@@ -2,7 +2,7 @@
 ///
 /// It holds `x,y,width,height` ([`ScreenRegion::parse`]). A tool that leases a display sets it; with it unset, a
 /// window opens where `AppKit` puts it.
-pub const WINDOW_REGION_VARIABLE: &str = "NOTEBOOK_WINDOW_REGION";
+pub const WINDOW_REGION_VARIABLE: &str = "HOST_WINDOW_REGION";
 
 /// A rectangle of the screens, in points, with the origin at the main display's top left corner and y running
 /// downwards, as a tool that leases a display names it.

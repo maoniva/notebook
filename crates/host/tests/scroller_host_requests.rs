@@ -250,3 +250,29 @@ fn the_window_s_place_is_sent_only_when_it_changed() {
         ]
     );
 }
+
+#[test]
+fn the_formats_the_app_checks_the_clipboard_for_are_handed_over_once_for_the_platform_s_paste_control()
+ {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::Service {
+            id: RequestId(1),
+            service: ServiceRequest::CheckClipboard {
+                formats: vec![
+                    "org.example.own-format".to_owned(),
+                    "text/plain;charset=utf-8".to_owned(),
+                ],
+            },
+        }],
+        _ => Vec::new(),
+    });
+
+    assert_eq!(
+        host.take_pasted_formats(),
+        Some(vec![
+            "org.example.own-format".to_owned(),
+            "text/plain;charset=utf-8".to_owned(),
+        ])
+    );
+    assert_eq!(host.take_pasted_formats(), None);
+}

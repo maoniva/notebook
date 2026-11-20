@@ -20,7 +20,7 @@ pub struct AppKitWindowFrame {
 /// The window's place as the contract says it, from where `AppKit` has it.
 ///
 /// The position is the frame's top left corner in points, with the origin at the main display's top left corner
-/// and y running downwards, as `NOTEBOOK_WINDOW_REGION` counts. While the window is zoomed, the size and position are
+/// and y running downwards, as `HOST_WINDOW_REGION` counts. While the window is zoomed, the size and position are
 /// those of `before_zoomed`, the place it had before, which it takes again when it is no longer zoomed.
 #[must_use]
 pub fn window_place(window: AppKitWindowFrame, before_zoomed: Option<WindowPlace>) -> WindowPlace {

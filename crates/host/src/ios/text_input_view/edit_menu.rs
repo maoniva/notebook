@@ -12,8 +12,6 @@ use objc2_ui_kit::{
 use super::TextInputView;
 use crate::apple::pasteboard_type;
 
-const FRAGMENT_FORMAT: &str = "com.avinoam.notebook-rust.fragment";
-
 impl TextInputView {
     pub(super) fn take_edit_menu_and_paste(&self) {
         let delegate = ProtocolObject::from_ref(self);
@@ -23,9 +21,15 @@ impl TextInputView {
         );
         self.addInteraction(ProtocolObject::from_ref(&*interaction));
         let _ = self.ivars().edit_menu.set(interaction);
-        let types: Vec<Retained<NSString>> = [PLAIN_TEXT_FORMAT, FRAGMENT_FORMAT]
-            .into_iter()
-            .map(pasteboard_type)
+        self.accept_pasted_formats(&[PLAIN_TEXT_FORMAT.to_owned()]);
+    }
+
+    /// Has the platform's paste control and paste command take what the clipboard holds in `formats`, the formats
+    /// the app pastes, and plain text as other apps write it.
+    pub fn accept_pasted_formats(&self, formats: &[String]) {
+        let types: Vec<Retained<NSString>> = formats
+            .iter()
+            .map(|format| pasteboard_type(format))
             .chain([NSString::from_str("public.plain-text")])
             .collect();
         let configuration = UIPasteConfiguration::initWithAcceptableTypeIdentifiers(

@@ -8,7 +8,10 @@ use host_contract::App;
 use notebook_model::Time;
 use notebook_store::Storage;
 
-use crate::{DriftLog, LibraryFileRefused, NotebookApp, named_library_file, prepare_library_file};
+use crate::{
+    APP_IDENTIFIER, DriftLog, LibraryFileRefused, NotebookApp, named_library_file,
+    prepare_library_file,
+};
 
 /// The environment variable that asks a program for its frame log: a line on standard error for each step of opening
 /// and for each frame presented, with the times, for measuring.
@@ -68,6 +71,9 @@ impl ProgramApp {
 /// A text input scenario the iOS program's environment asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextInputScenario {
+    /// What the name of each Darwin notification that drives the scenario starts with, before its verb: the app's
+    /// identifier and `.scenario.`.
+    pub notification_prefix: String,
     /// The text to show in the platform's own text view in place of the notebook, when one is named.
     pub text_view_reference: Option<String>,
 }
@@ -86,6 +92,7 @@ pub fn text_input_scenario() -> std::io::Result<Option<TextInputScenario>> {
         .map(std::fs::read_to_string)
         .transpose()?;
     Ok(Some(TextInputScenario {
+        notification_prefix: format!("{APP_IDENTIFIER}.scenario."),
         text_view_reference,
     }))
 }

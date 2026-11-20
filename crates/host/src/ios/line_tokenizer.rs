@@ -185,11 +185,11 @@ struct Lines<'d, 'a> {
 }
 
 impl Lines<'_, '_> {
-    fn is_block_end(&self, units: usize) -> bool {
+    fn is_paragraph_end(&self, units: usize) -> bool {
         units >= self.document.len() || self.document.text(range(units, units + 1)) == "\n"
     }
 
-    fn is_block_start(&self, units: usize) -> bool {
+    fn is_paragraph_start(&self, units: usize) -> bool {
         units == 0 || self.document.text(range(units - 1, units)) == "\n"
     }
 
@@ -207,11 +207,11 @@ impl Lines<'_, '_> {
         if units >= self.document.len() {
             return None;
         }
-        if !self.is_block_end(units) {
+        if !self.is_paragraph_end(units) {
             return self.forward(units);
         }
         let next_start = units + 1;
-        if self.is_block_end(next_start) {
+        if self.is_paragraph_end(next_start) {
             Some(next_start)
         } else {
             self.forward(next_start)
@@ -222,11 +222,11 @@ impl Lines<'_, '_> {
         if units == 0 {
             return None;
         }
-        if !self.is_block_start(units) {
+        if !self.is_paragraph_start(units) {
             return self.backward(units);
         }
         let previous_end = units - 1;
-        if self.is_block_start(previous_end) {
+        if self.is_paragraph_start(previous_end) {
             Some(previous_end)
         } else {
             self.backward(previous_end)
@@ -234,7 +234,7 @@ impl Lines<'_, '_> {
     }
 
     fn is_end(&self, units: usize) -> bool {
-        self.is_block_end(units)
+        self.is_paragraph_end(units)
             || self
                 .start_before(units)
                 .and_then(|start| self.end_after(start))
@@ -242,13 +242,13 @@ impl Lines<'_, '_> {
     }
 
     fn is_start(&self, units: usize) -> bool {
-        self.is_block_start(units)
+        self.is_paragraph_start(units)
             || self.end_after(units).and_then(|end| self.start_before(end)) == Some(units)
     }
 
     fn is_within(&self, units: usize, forward: bool) -> bool {
         if forward {
-            !self.is_block_end(units)
+            !self.is_paragraph_end(units)
         } else {
             !self.is_start(units)
         }

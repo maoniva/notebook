@@ -16,7 +16,6 @@ use super::Scenario;
 use super::scroll_view::HostScrollView;
 use crate::apple::Utf16Range;
 
-const NOTIFICATION_PREFIX: &str = "com.avinoam.notebook-rust.scenario.";
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const VERBS: [&str; 6] = ["dump", "focus", "select", "locate", "undo", "redo"];
 
@@ -50,16 +49,19 @@ pub fn kept_scenario() -> Option<Scenario> {
     SCENARIO.with(|kept| kept.borrow().clone())
 }
 
-/// Listens for the scenario's Darwin notifications, each named `com.avinoam.notebook-rust.scenario.<verb>`, and acts
-/// on `target` for each. A verb's argument is read from `Documents/scenario-argument.txt` in the app's container,
+/// Listens for the scenario's Darwin notifications, each named the scenario's notification prefix and a verb, and
+/// acts on `target` for each. A verb's argument is read from `Documents/scenario-argument.txt` in the app's container,
 /// and what a verb reports goes to `Documents/state.json` or `Documents/point.txt` there.
 pub fn listen(target: HookTarget) {
     TARGET.with(|kept| kept.replace(Some(target)));
-    let Some(center) = CFNotificationCenter::darwin_notify_center() else {
+    let (Some(center), Some(scenario)) = (
+        CFNotificationCenter::darwin_notify_center(),
+        kept_scenario(),
+    ) else {
         return;
     };
     for verb in VERBS {
-        let name = CFString::from_str(&format!("{NOTIFICATION_PREFIX}{verb}"));
+        let name = CFString::from_str(&format!("{}{verb}", scenario.notification_prefix));
         // SAFETY: the observer is null, which the Darwin center takes as no observer; the callback has the type the
         // center calls and lives for the process; the object is null, as the Darwin center requires.
         unsafe {
@@ -89,7 +91,10 @@ unsafe extern "C-unwind" fn notified(
         return;
     }
     let name = name.to_string();
-    if let Some(verb) = name.strip_prefix(NOTIFICATION_PREFIX) {
+    let Some(scenario) = kept_scenario() else {
+        return;
+    };
+    if let Some(verb) = name.strip_prefix(&scenario.notification_prefix) {
         act(verb, &argument());
     }
 }

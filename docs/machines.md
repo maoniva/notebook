@@ -90,7 +90,7 @@ none of which is on an `ssh` command's `PATH`.
 - A window opens only on the display the owner marked for agents (`livetree display` lists it as `agent`: the
   built-in display, 60 Hz at a scale of 2), never on the owner's own. Lease it with
   `livetree task --requires-display agent [--exclusive] -- <command>`, add `--exclusive` for a timing run, and set
-  `NOTEBOOK_WINDOW_REGION` from the lease's `LIVETREE_DISPLAY_REGION`: the macOS host opens its windows in that
+  `HOST_WINDOW_REGION` from the lease's `LIVETREE_DISPLAY_REGION`: the macOS host opens its windows in that
   region. `tools/mac-agent-display.sh` does both, and checks each window with `livetree display check --pid`; the
   tools below use it. LiveTree cannot move an `ssh` session's windows itself, which lacks Accessibility. Open a
   window only when an acceptance criterion needs it, close it afterwards, and never run the desktop program's tests

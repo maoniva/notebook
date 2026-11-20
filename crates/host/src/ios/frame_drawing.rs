@@ -146,6 +146,6 @@ fn fit_layer(layer_drawing: &LayerDrawing, bounds: CGRect) {
 pub fn note_unavailable(reason: &str, frame_log: Option<&FrameLog>) {
     match frame_log {
         Some(frame_log) => frame_log.happening("graphics card unavailable", reason),
-        None => eprintln!("notebook-ios: {reason}"),
+        None => eprintln!("graphics card unavailable: {reason}"),
     }
 }

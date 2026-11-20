@@ -113,6 +113,7 @@ pub fn run(
         frame_log.program_started();
         frame_log.app_made(started);
     }
+    let quit_title = format!("Quit {}", options.title);
     let launch = Launch {
         app,
         timing: Timing { started, frame_log },
@@ -128,7 +129,7 @@ pub fn run(
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
     let delegate = AppDelegate::new(mtm, launch);
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-    application.setMainMenu(Some(&main_menu(mtm)));
+    application.setMainMenu(Some(&main_menu(mtm, &quit_title)));
     application.run();
     if let Some(why) = delegate.ivars().graphics_card_unavailable.take() {
         return Err(ScrollTraceError::GraphicsCardUnavailable(why));
@@ -139,7 +140,7 @@ pub fn run(
 }
 
 /// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen, or at the
-/// top left corner of the region `NOTEBOOK_WINDOW_REGION` names and fitted into it, when it names one.
+/// top left corner of the region `HOST_WINDOW_REGION` names and fitted into it, when it names one.
 pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained<NSWindow> {
     let style = NSWindowStyleMask::Titled
         | NSWindowStyleMask::Closable
@@ -360,7 +361,7 @@ impl AppDelegate {
     }
 }
 
-fn main_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
+fn main_menu(mtm: MainThreadMarker, quit_title: &str) -> Retained<NSMenu> {
     let menu_bar = NSMenu::new(mtm);
     let app_item = NSMenuItem::new(mtm);
     let app_menu = NSMenu::new(mtm);
@@ -370,7 +371,7 @@ fn main_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
     let quit_item = unsafe {
         NSMenuItem::initWithTitle_action_keyEquivalent(
             NSMenuItem::alloc(mtm),
-            &NSString::from_str("Quit Notebook Rust"),
+            &NSString::from_str(quit_title),
             Some(sel!(terminate:)),
             &NSString::from_str("q"),
         )
