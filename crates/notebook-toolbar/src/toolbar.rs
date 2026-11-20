@@ -131,6 +131,10 @@ pub const MOUSE_CONTROLS: &[ToolbarControl] = &[
 /// The name of the more menu's item that opens the platform's edit menu.
 pub const OPEN_EDIT_MENU: &str = "open edit menu";
 
+/// The names of the toolbar's controls that name no action from the action table: the list control, the more
+/// control and the more menu's item.
+pub const OWN_CONTROL_NAMES: &[&str] = &["list", "more", OPEN_EDIT_MENU];
+
 const MENU_GAP: f32 = 8.0;
 
 const fn unchecked(kind: Kind) -> Kind {

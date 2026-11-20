@@ -2,8 +2,8 @@
 # as it was and the release does nothing; a press between controls does nothing either. Neither press moves the
 # selection. The mouse over a control draws it hovered.
 #
-# The toolbar's place is as in `toolbar-bold`: bold's middle is at 188, 213, italic's at 216, 213, and 172, 213 is
-# inside the toolbar's edge but left of bold.
+# The toolbar's place is as in `toolbar-bold`: bold's middle is at 299, 213, italic's at 327, 213, and 215, 213 is
+# on the divider between the list control and outdent.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -17,7 +17,7 @@ click at 350 252
 refresh
 expect frame like toolbar-shown-over-a-selection
 
-move pointer to 216 213
+move pointer to 327 213
 refresh
 expect frame like toolbar-italic-hovered
 
@@ -25,17 +25,17 @@ press control for bold
 expect handled
 refresh
 expect frame like toolbar-bold-held
-move pointer to 188 400
+move pointer to 299 400
 refresh
 expect frame like toolbar-shown-over-a-selection
-release at 188 400
+release at 299 400
 expect handled
 refresh
 expect no frame
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 
-click at 172 213
+click at 215 213
 expect handled
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34

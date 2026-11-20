@@ -177,6 +177,11 @@ pub trait ScriptHost {
         Err("this host's platform moves no selection through the text input document".to_owned())
     }
 
+    /// How many times the app asked to show the platform's edit menu, or `None` for a host that cannot tell.
+    fn edit_menus_shown(&self) -> Option<usize> {
+        None
+    }
+
     /// Delivers the wakes from another thread made since the last call to the app, as the host's main thread does
     /// when its platform wakes it.
     fn pass_thread_wakes(&mut self);
@@ -335,6 +340,10 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
         self.set_selection(selection);
         Ok(EventOutcome::Handled)
+    }
+
+    fn edit_menus_shown(&self) -> Option<usize> {
+        Some(Self::edit_menus_shown(self))
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {

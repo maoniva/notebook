@@ -113,7 +113,7 @@ pub enum Step {
     Touch(TouchStep),
     Clipboard(ClipboardStep),
     ExpectNoteBlockCount(usize, usize),
-    ExpectControl(&'static ActionRow, Option<Rect>),
+    ExpectControl(&'static str, Option<Rect>),
     ExpectNotebookHeight(u64),
     ExpectBlocksDrawn,
     ExpectHaptics(Vec<PlayedHaptic>),

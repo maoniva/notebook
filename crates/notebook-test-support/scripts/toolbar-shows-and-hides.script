@@ -3,7 +3,7 @@
 # back, though it keeps a shown toolbar shown.
 #
 # At a caret it floats above the caret's line, 8 pixels clear, centred on the caret: the block's top is 239, so the
-# 36 tall toolbar's top is 239 - 8 - 36 = 195, and its 13 controls make it 13 * 26 + 12 * 2 + 2 * 5 = 372 wide.
+# 36 tall toolbar's top is 239 - 8 - 36 = 195, and it is 354 wide, as `toolbar-every-control` works out.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -17,7 +17,7 @@ expect no toolbar
 # A click shows it at the caret, and typing hides it.
 click at 330 252
 refresh
-expect toolbar at 145 195 372 by 36
+expect toolbar at 154 195 354 by 36
 type "!"
 refresh
 expect no toolbar
@@ -26,7 +26,7 @@ expect note 1 blocks body "Lunch with Sam on March 14 at! noon."
 # A key that moves the caret hides it, and so does one that extends the selection.
 click at 330 252
 refresh
-expect toolbar at 137 195 372 by 36
+expect toolbar at 146 195 354 by 36
 press keys for move right
 refresh
 expect no toolbar
@@ -34,7 +34,7 @@ click at 350 252
 click at 350 252
 refresh
 expect selection from note 1 block 1 offset 31 to note 1 block 1 offset 35
-expect toolbar at 175 195 372 by 36
+expect toolbar at 184 195 354 by 36
 press keys for extend selection word left
 refresh
 expect no toolbar
@@ -47,10 +47,10 @@ wait 1000 ms
 click at 350 252
 click at 350 252
 refresh
-expect toolbar at 175 195 372 by 36
+expect toolbar at 184 195 354 by 36
 press keys for italic
 refresh
-expect toolbar at 175 195 372 by 36
+expect toolbar at 184 195 354 by 36
 expect note 1 blocks body "Lunch with Sam on March 14 at! noon." italic 31 to 35
 
 # A scroll by the person hides it, even one that cannot move the viewport.
@@ -63,7 +63,7 @@ expect selection from note 1 block 1 offset 31 to note 1 block 1 offset 35
 wait 1000 ms
 click at 350 252
 refresh
-expect toolbar at 165 195 372 by 36
+expect toolbar at 174 195 354 by 36
 press keys for split block
 refresh
 expect no toolbar

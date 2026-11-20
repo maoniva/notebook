@@ -26,6 +26,15 @@ impl ScriptRun {
             ToolbarStep::ExpectControls(ref expected) => {
                 return self.check_toolbar_controls(expected);
             }
+            ToolbarStep::ExpectEditMenusShown(expected) => {
+                return match self.host.edit_menus_shown() {
+                    Some(shown) if shown == expected => Ok(()),
+                    Some(shown) => Err(format!(
+                        "expected the app to have asked for the platform's edit menu {expected} times, but it asked {shown} times"
+                    )),
+                    None => Err("this host cannot tell when the app asks for the platform's edit menu".to_owned()),
+                };
+            }
         };
         self.last_outcome = Some(outcome);
         Ok(())

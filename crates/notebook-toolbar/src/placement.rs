@@ -133,9 +133,7 @@ impl ToolbarPlacement {
         let room = Room::of(input);
         let rect = input.selection.rect;
         if input.pointer == PointerKind::Finger
-            && (rect.origin.y + rect.size.height < room.top
-                || rect.origin.y > room.floor
-                || room.floor - room.top < input.toolbar.height)
+            && (rect.origin.y + rect.size.height < room.top || rect.origin.y > room.floor)
         {
             self.kept = None;
             return None;

@@ -13,6 +13,7 @@ pub enum ToolbarStep {
     PlatformSelects(InputSelection),
     ExpectToolbar(Option<Rect>),
     ExpectControls(Vec<ExpectedControl>),
+    ExpectEditMenusShown(usize),
 }
 
 /// A toolbar control as a script expects it: the name of its action, and whether it is on and enabled.
@@ -61,6 +62,10 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::ExpectToolbar(None)))
     }),
     ("expect toolbar controls", read_expect_controls),
+    ("expect edit menus shown", |values| {
+        let count = values.number("a count")?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectEditMenusShown(count)))
+    }),
 ];
 
 fn read_expect_controls(values: &mut Values) -> Result<Step, String> {

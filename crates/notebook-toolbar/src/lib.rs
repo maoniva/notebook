@@ -16,6 +16,6 @@ pub use placement::{
     selection_keeps_toolbar_place, toolbar_reach_below_caret,
 };
 pub use toolbar::{
-    ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, Toolbar,
+    ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, OWN_CONTROL_NAMES, Toolbar,
     ToolbarControl, ToolbarResponse, ToolbarState,
 };

@@ -316,7 +316,7 @@ impl ScriptRun {
             Step::ExpectComposingRange(expected) => self.check_composing_range(*expected),
             Step::ExpectInputText(expected) => self.check_input_text(expected),
             Step::ExpectNoteCount(count) => self.check_note_count(*count),
-            Step::ExpectControl(row, rect) => self.check_control(row, *rect),
+            Step::ExpectControl(name, rect) => self.check_control(name, *rect),
             Step::ExpectNotebookHeight(expected) => self.check_notebook_height(*expected),
             Step::ExpectHaptics(expected) => self.haptics.check(expected, self.host.state()),
             Step::ExpectSaveAnswers(_)
