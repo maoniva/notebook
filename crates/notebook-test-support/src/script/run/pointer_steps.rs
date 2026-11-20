@@ -1,8 +1,9 @@
 use geometry::Point;
-use host_contract::{EventOutcome, ModifierKey, Modifiers, PointerPhase};
+use host_contract::{EventOutcome, ModifierKey, Modifiers};
 
 use super::ScriptRun;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
+use crate::script::script_host::MousePhase;
 
 impl ScriptRun {
     pub(super) fn use_mouse(
@@ -14,17 +15,17 @@ impl ScriptRun {
         let none = Modifiers::NONE;
         let shift = Modifiers::NONE.with(ModifierKey::Shift);
         Ok(match pointer_step {
-            PointerStep::Move => self.host.send_mouse(PointerPhase::Move, point, none),
-            PointerStep::Press => self.host.send_mouse(PointerPhase::Down, point, none),
-            PointerStep::Release => self.host.send_mouse(PointerPhase::Up, point, none),
+            PointerStep::Move => self.host.send_mouse(MousePhase::Move, point, none),
+            PointerStep::Press => self.host.send_mouse(MousePhase::Press, point, none),
+            PointerStep::Release => self.host.send_mouse(MousePhase::Release, point, none),
             PointerStep::Click | PointerStep::ShiftClick => {
                 let held = if pointer_step == PointerStep::ShiftClick {
                     shift
                 } else {
                     none
                 };
-                let pressed = self.host.send_mouse(PointerPhase::Down, point, held);
-                self.host.send_mouse(PointerPhase::Up, point, held);
+                let pressed = self.host.send_mouse(MousePhase::Press, point, held);
+                self.host.send_mouse(MousePhase::Release, point, held);
                 pressed
             }
         })

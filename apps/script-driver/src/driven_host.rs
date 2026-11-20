@@ -10,12 +10,11 @@ use host::driven::{
 };
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
-    PointerButton, PointerPhase, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion,
-    ServiceResult, WindowPlace,
+    PointerButton, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion, ServiceResult, WindowPlace,
 };
 use host_test::ScrollerPlace;
 use notebook_app::NotebookApp;
-use notebook_test_support::{InputMethodInput, ScriptHost};
+use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost};
 
 use crate::presented_frames::PresentedFrames;
 
@@ -253,7 +252,7 @@ impl ScriptHost for DrivenHost {
 
     fn send_mouse(
         &mut self,
-        phase: PointerPhase,
+        phase: MousePhase,
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome {
@@ -262,15 +261,15 @@ impl ScriptHost for DrivenHost {
         self.window.set_modifiers(modifiers);
         let moved = self.window.move_pointer(x, y);
         let (outcome, call) = match phase {
-            PointerPhase::Down => (
+            MousePhase::Press => (
                 self.window.press_button(PointerButton::Primary),
                 " and DrivenWindow::press_button(Primary)",
             ),
-            PointerPhase::Up => (
+            MousePhase::Release => (
                 self.window.release_button(PointerButton::Primary),
                 " and DrivenWindow::release_button(Primary)",
             ),
-            _ => (moved, ""),
+            MousePhase::Move => (moved, ""),
         };
         self.write_report(&format!(
             "  input: DrivenWindow::set_modifiers({modifiers:?}), DrivenWindow::move_pointer({x}, {y}){call}, in device \

@@ -6,13 +6,13 @@ use std::time::Duration;
 use drawing_vello::{Image, ImageSize};
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerPhase, RequestId,
-    ScrollEvent, ScrollerMotion, ServiceResult, WindowPlace,
+    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId, ScrollEvent,
+    ScrollerMotion, ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
-use notebook_test_support::{InputMethodInput, ScriptHost, run_script_on};
+use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost, run_script_on};
 
 const SCRIPT: &str = "library small
 host linux desktop
@@ -93,7 +93,7 @@ impl ScriptHost for WatchedHost {
 
     fn send_mouse(
         &mut self,
-        _phase: PointerPhase,
+        _phase: MousePhase,
         _position: Point,
         _modifiers: Modifiers,
     ) -> EventOutcome {

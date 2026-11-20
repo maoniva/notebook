@@ -41,7 +41,7 @@ use crate::script::words::split_into_words;
 
 pub use crate::script::input_method_steps::InputMethodInput;
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
-pub use crate::script::script_host::ScriptHost;
+pub use crate::script::script_host::{MousePhase, ScriptHost};
 
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
 ///

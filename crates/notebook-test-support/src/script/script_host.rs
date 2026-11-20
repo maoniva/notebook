@@ -12,6 +12,17 @@ use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
 
+/// What a script's mouse does: moves, or presses or releases its primary button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MousePhase {
+    /// The mouse moves.
+    Move,
+    /// The primary button goes down.
+    Press,
+    /// The primary button goes up.
+    Release,
+}
+
 /// A host a script runs against: the test host, or a real host's window driven by a program.
 ///
 /// The runner takes every step of a script through these calls, so a step means the same on each host
@@ -75,7 +86,7 @@ pub trait ScriptHost {
     /// `modifiers` held down.
     fn send_mouse(
         &mut self,
-        phase: PointerPhase,
+        phase: MousePhase,
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome;
@@ -277,12 +288,15 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn send_mouse(
         &mut self,
-        phase: PointerPhase,
+        phase: MousePhase,
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome {
-        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary);
+        let (phase, button) = match phase {
+            MousePhase::Move => (PointerPhase::Move, None),
+            MousePhase::Press => (PointerPhase::Down, Some(PointerButton::Primary)),
+            MousePhase::Release => (PointerPhase::Up, Some(PointerButton::Primary)),
+        };
         self.send_pointer(PointerEvent {
             pointer: PointerId(0),
             kind: PointerKind::Mouse,
