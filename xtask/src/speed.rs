@@ -99,10 +99,8 @@ fn measure_and_report(
     logs_folder: Option<&Path>,
 ) -> Result<bool, String> {
     let measuring = logs_folder.is_none();
-    let logs_folder = logs_folder.map_or_else(
-        || measuring::logs_folder(root),
-        |folder| root.join(folder),
-    );
+    let logs_folder =
+        logs_folder.map_or_else(|| measuring::logs_folder(root), |folder| root.join(folder));
     if measuring {
         measuring::build_programs(root)?;
     }
