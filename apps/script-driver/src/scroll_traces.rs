@@ -120,6 +120,7 @@ fn window_options(title: &str) -> WindowOptions {
         title: title.to_owned(),
         surface_size: WINDOW_SIZE,
         frame_log: None,
+        cache_folder: None,
     }
 }
 

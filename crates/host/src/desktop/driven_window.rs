@@ -18,7 +18,7 @@ use winit::window::{Window, WindowAttributes, WindowId};
 use super::event_loop::{
     appearance, cursor_icon, log_frame_sizes, surface_size, window_attributes,
 };
-use super::presenting::Presenter;
+use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{InputMethodEvent, KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use super::winit_input_method::tell_input_method;
 use super::{DesktopError, linux};
@@ -58,8 +58,9 @@ impl std::fmt::Debug for DrivenWindowOptions {
 /// The window is opened, drawn to and presented to as [`super::run`] does, and its input goes to the same
 /// [`WindowHost`] the platform's events reach. The platform's own input, resizes, focus, occlusion, appearance and
 /// redraws are dropped, each with a line in the frame log, so that only the caller changes what the app sees.
-/// Nothing is posted to the system and nothing is read back from the screen: each image comes from the frame the
-/// host presented.
+/// Nothing is posted to the system and nothing is read back from the screen: each image is the frame the host
+/// presented, read back from the graphics card, or from the software driver where the graphics card cannot present
+/// to the window.
 pub struct DrivenWindow<A: App> {
     event_loop: EventLoop,
     parts: DrivenParts<A>,
@@ -67,7 +68,7 @@ pub struct DrivenWindow<A: App> {
 
 struct DrivenParts<A: App> {
     window: Arc<dyn Window>,
-    presenter: Presenter,
+    drawing: WindowDrawing,
     host: WindowHost<A>,
     time: HostTime,
     frame_log: FrameLog,
@@ -93,6 +94,7 @@ impl<A: App> DrivenWindow<A> {
     /// made.
     pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, DesktopError> {
         let program_started = Instant::now();
+        let preparation = WindowDrawingPreparation::start(None);
         let mut event_loop = linux::event_loop().map_err(DesktopError::from_platform)?;
         let window_place_at_open = app.window_place_at_open();
         let attributes = window_attributes(
@@ -105,7 +107,7 @@ impl<A: App> DrivenWindow<A> {
             opened: None,
         };
         let deadline = Instant::now() + PLATFORM_WAIT_LIMIT;
-        let (window, presenter) = loop {
+        let window = loop {
             if let Some(opened) = opening.opened.take() {
                 break opened?;
             }
@@ -120,13 +122,16 @@ impl<A: App> DrivenWindow<A> {
         frame_log.window_opened();
         let time = HostTime(Duration::ZERO);
         let mut host = WindowHost::keeping_requests(app, surface_size(&*window), time);
+        let mut drawing =
+            WindowDrawing::new(preparation, &window, host.frame_size(), Some(&frame_log))?;
+        drawing.keep_frames_readable();
         host.set_appearance(appearance(window.theme()), time);
         Self::note_opened_place(&mut host, window_place_at_open);
         Ok(Self {
             event_loop,
             parts: DrivenParts {
                 window,
-                presenter,
+                drawing,
                 host,
                 time,
                 frame_log,
@@ -388,13 +393,12 @@ impl<A: App> DrivenParts<A> {
         let frame_started = Instant::now();
         let frame = self.host.frame(self.time);
         let frame_drawn = Instant::now();
-        let image = self.host.render(&frame);
-        let image_drawn = Instant::now();
-        self.presenter.present(&*self.window, &image)?;
-        self.frame_log
-            .frame_presented(frame_started, frame_drawn, image_drawn);
-        log_frame_sizes(&self.frame_log, &frame, &image, &*self.window);
-        self.last_image = Some(image);
+        self.drawing
+            .draw(&frame, self.host.frame_size())
+            .map_err(|not_presented| DesktopError::from_platform(not_presented.reason()))?;
+        self.frame_log.frame_presented(frame_started, frame_drawn);
+        log_frame_sizes(&self.frame_log, &frame, self.drawing.size(), &*self.window);
+        self.last_image = self.drawing.last_frame();
         Ok(())
     }
 }
@@ -411,11 +415,9 @@ fn pump(
     }
 }
 
-type OpenedWindow = (Arc<dyn Window>, Presenter);
-
 struct Opening {
     attributes: Option<WindowAttributes>,
-    opened: Option<Result<OpenedWindow, DesktopError>>,
+    opened: Option<Result<Arc<dyn Window>, DesktopError>>,
 }
 
 impl ApplicationHandler for Opening {
@@ -425,11 +427,8 @@ impl ApplicationHandler for Opening {
         };
         let opened = event_loop
             .create_window(attributes)
-            .map_err(DesktopError::from_platform)
-            .and_then(|window| {
-                let window: Arc<dyn Window> = Arc::from(window);
-                Presenter::new(event_loop, Arc::clone(&window)).map(|presenter| (window, presenter))
-            });
+            .map(Arc::from)
+            .map_err(DesktopError::from_platform);
         self.opened = Some(opened);
     }
 

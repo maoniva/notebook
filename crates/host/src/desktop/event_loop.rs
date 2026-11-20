@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use drawing_vello::Image;
+use drawing::FrameSize;
 use geometry::{Size, whole_pixels_covering};
 use host_contract::{
     App, Appearance, Frame, HostTime, Key, ModifierKey, Modifiers, NamedKey, PointerButton,
@@ -20,7 +20,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::{ModifiersState, NamedKey as WinitNamedKey};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
-use super::presenting::Presenter;
+use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
@@ -28,11 +28,14 @@ use super::x11_clipboard::X11Clipboard;
 use super::{DesktopError, WindowOptions, linux};
 use crate::frame_log::FrameLog;
 
+const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
+
 /// Opens one window and runs `app` in it until the app closes it.
 ///
-/// The app is started once the window and its drawing surface exist. Its frames are drawn on the processor and
-/// presented at the screen refresh that follows each request for one, and at no other time unless the platform
-/// needs the window's content again. Clipboard requests are answered from the X11 clipboard when the X server
+/// The graphics card is made ready on a thread of its own while the window opens, and the app is started once the
+/// window and its drawing surface exist. Its frames are drawn on the graphics card, or with the software driver
+/// where the graphics card cannot present to the window, and presented at the screen refresh that follows each
+/// request for one, and at no other time unless the platform needs the window's content again. Clipboard requests are answered from the X11 clipboard when the X server
 /// named by `DISPLAY` can be reached, and as unavailable when it cannot.
 ///
 /// # Errors
@@ -41,6 +44,12 @@ use crate::frame_log::FrameLog;
 /// or presented to.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), DesktopError> {
     let app_made = Instant::now();
+    let preparation = WindowDrawingPreparation::start(
+        options
+            .cache_folder
+            .as_ref()
+            .map(|folder| folder.join(PIPELINES_FOLDER)),
+    );
     let event_loop = linux::event_loop().map_err(DesktopError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
@@ -54,6 +63,7 @@ pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), Deskt
         started,
         options,
         waiting_app: Some(app),
+        preparation: Some(preparation),
         open_window: None,
         error: Rc::clone(&error),
         frame_log,
@@ -68,6 +78,7 @@ struct DesktopLoop<A: App> {
     started: Instant,
     options: WindowOptions,
     waiting_app: Option<A>,
+    preparation: Option<WindowDrawingPreparation>,
     open_window: Option<OpenWindow<A>>,
     error: Rc<RefCell<Option<DesktopError>>>,
     frame_log: Option<FrameLog>,
@@ -75,7 +86,7 @@ struct DesktopLoop<A: App> {
 
 struct OpenWindow<A: App> {
     window: Arc<dyn Window>,
-    presenter: Presenter,
+    drawing: WindowDrawing,
     host: WindowHost<A>,
 }
 
@@ -85,7 +96,8 @@ impl<A: App> DesktopLoop<A> {
     }
 
     fn open(&mut self, event_loop: &dyn ActiveEventLoop) -> Result<(), DesktopError> {
-        let Some(mut app) = self.waiting_app.take() else {
+        let (Some(mut app), Some(preparation)) = (self.waiting_app.take(), self.preparation.take())
+        else {
             return Ok(());
         };
         let place_at_open = app.window_place_at_open();
@@ -99,11 +111,16 @@ impl<A: App> DesktopLoop<A> {
                 .create_window(attributes)
                 .map_err(DesktopError::from_platform)?,
         );
-        let presenter = Presenter::new(event_loop, Arc::clone(&window))?;
         if let Some(frame_log) = &self.frame_log {
             frame_log.window_opened();
         }
         let mut host = WindowHost::new(app, surface_size(&*window), self.now());
+        let drawing = WindowDrawing::new(
+            preparation,
+            &window,
+            host.frame_size(),
+            self.frame_log.as_ref(),
+        )?;
         let proxy = event_loop.create_proxy();
         host.signal_thread_wakes_with(move || proxy.wake_up());
         if let Some(clipboard) = X11Clipboard::connect() {
@@ -116,19 +133,19 @@ impl<A: App> DesktopLoop<A> {
         host.report_window(window_report(&*window), self.now());
         self.open_window = Some(OpenWindow {
             window,
-            presenter,
+            drawing,
             host,
         });
         Ok(())
     }
 
-    fn pass_window_event(&mut self, event: &WindowEvent) -> Result<(), DesktopError> {
+    fn pass_window_event(&mut self, event: &WindowEvent) {
         let now = self.now();
         let Some(open) = self.open_window.as_mut() else {
-            return Ok(());
+            return;
         };
         if pass_window_change(open, event, now) {
-            return Ok(());
+            return;
         }
         let host = &mut open.host;
         match *event {
@@ -172,10 +189,9 @@ impl<A: App> DesktopLoop<A> {
                 }
             }
             WindowEvent::Ime(ref ime) => host.pass_input_method_event(input_method_event(ime)),
-            WindowEvent::RedrawRequested => present_frame(open, self.frame_log.as_mut(), now)?,
+            WindowEvent::RedrawRequested => present_frame(open, self.frame_log.as_mut(), now),
             _ => {}
         }
-        Ok(())
     }
 
     fn after_events(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -242,10 +258,7 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
         event: WindowEvent,
     ) {
         let arrived = Instant::now();
-        if let Err(error) = self.pass_window_event(&event) {
-            self.stop(event_loop, error);
-            return;
-        }
+        self.pass_window_event(&event);
         self.after_events(event_loop);
         if let (Some(frame_log), true) = (&self.frame_log, is_key_press(&event)) {
             frame_log.key_pressed(arrived, Instant::now());
@@ -318,7 +331,7 @@ pub(super) fn window_report(window: &dyn Window) -> WindowReport {
 pub(super) fn log_frame_sizes(
     frame_log: &FrameLog,
     frame: &Frame,
-    image: &Image,
+    presented: FrameSize,
     window: &dyn Window,
 ) {
     let device_scale = frame.scale.0;
@@ -326,11 +339,10 @@ pub(super) fn log_frame_sizes(
         whole_pixels_covering(frame.size.width * device_scale),
         whole_pixels_covering(frame.size.height * device_scale),
     );
-    let presented = (u32::from(image.width()), u32::from(image.height()));
     let window_size = window.surface_size();
     frame_log.frame_sizes(
         drawn_for,
-        presented,
+        (u32::from(presented.width), u32::from(presented.height)),
         (window_size.width, window_size.height),
     );
 }
@@ -367,18 +379,25 @@ fn present_frame<A: App>(
     open: &mut OpenWindow<A>,
     frame_log: Option<&mut FrameLog>,
     now: HostTime,
-) -> Result<(), DesktopError> {
+) {
     let frame_started = Instant::now();
     let frame = open.host.frame(now);
     let frame_drawn = Instant::now();
-    let image = open.host.render(&frame);
-    let image_drawn = Instant::now();
-    open.presenter.present(&*open.window, &image)?;
-    if let Some(frame_log) = frame_log {
-        frame_log.frame_presented(frame_started, frame_drawn, image_drawn);
-        log_frame_sizes(frame_log, &frame, &image, &*open.window);
+    let presented = open.drawing.draw(&frame, open.host.frame_size());
+    if presented.is_err() {
+        open.window.request_redraw();
     }
-    Ok(())
+    if let Some(frame_log) = frame_log {
+        match presented {
+            Ok(()) => {
+                frame_log.frame_presented(frame_started, frame_drawn);
+                log_frame_sizes(frame_log, &frame, open.drawing.size(), &*open.window);
+            }
+            Err(not_presented) => {
+                frame_log.happening("frame not presented", &not_presented.reason());
+            }
+        }
+    }
 }
 
 const fn is_key_press(event: &WindowEvent) -> bool {

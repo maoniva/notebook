@@ -51,21 +51,15 @@ impl FrameLog {
         self.write_moment("window opened", Instant::now());
     }
 
-    pub fn frame_presented(
-        &mut self,
-        frame_started: Instant,
-        frame_drawn: Instant,
-        image_drawn: Instant,
-    ) {
+    pub fn frame_presented(&mut self, frame_started: Instant, frame_drawn: Instant) {
         self.presented_frames += 1;
         let presented = Instant::now();
         self.write_line(&format!(
-            "frame {} presented: {} app_ms={:.3} image_ms={:.3} present_ms={:.3}",
+            "frame {} presented: {} app_ms={:.3} draw_ms={:.3}",
             self.presented_frames,
             self.times_of(presented),
             milliseconds_between(frame_started, frame_drawn),
-            milliseconds_between(frame_drawn, image_drawn),
-            milliseconds_between(image_drawn, presented)
+            milliseconds_between(frame_drawn, presented)
         ));
     }
 
@@ -90,7 +84,6 @@ impl FrameLog {
         ));
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub fn happening(&self, happening: &str, details: &str) {
         self.write_line(&format!(
             "{happening}: {} {details}",

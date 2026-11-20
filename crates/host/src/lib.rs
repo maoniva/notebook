@@ -1,10 +1,10 @@
 //! Runs any app that implements the host contract, with one folder per platform.
 //!
-//! [`desktop`] is the host for Linux: one window through winit, whose frames are drawn on the processor with
-//! `drawing-vello` and presented through softbuffer. [`macos`] is the host for macOS, on `AppKit`, and [`ios`] the
-//! host for iOS, on `UIKit`: each owns a scroll view of its platform's that takes the person's scrolling. The macOS
-//! host draws its frames on the graphics card, onto a Metal layer that presents with the scroll view's commit; the
-//! iOS host draws them on the processor. Every host draws through the seam `drawing::FrameRenderer`. [`apple`] holds
+//! [`desktop`] is the host for Linux: one window through winit, whose frames are drawn on the graphics card with
+//! `drawing-vello`, through Vulkan, onto a surface of the window. [`macos`] is the host for macOS, on `AppKit`, and
+//! [`ios`] the host for iOS, on `UIKit`: each owns a scroll view of its platform's that takes the person's
+//! scrolling. The macOS host draws its frames on the graphics card, onto a Metal layer that presents with the scroll
+//! view's commit; the iOS host draws them on the processor. Every host draws through the seam `drawing::FrameRenderer`. [`apple`] holds
 //! what the two Apple hosts share.
 
 /// What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
@@ -77,12 +77,12 @@ pub mod driven {
 }
 /// The one window of a desktop program, on its platform's own host: [`desktop`] on Linux and [`macos`] on macOS.
 ///
-/// A program that runs on both calls [`window::run`] with [`window::WindowOptions`] and finds its data folder with
-/// [`window::data_folder`], and never asks which platform it runs on.
+/// A program that runs on both calls [`window::run`] with [`window::WindowOptions`] and finds its data and cache
+/// folders with [`window::data_folder`] and [`window::cache_folder`], and never asks which platform it runs on.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod window {
     #[cfg(target_os = "linux")]
-    pub use crate::desktop::{WindowOptions, data_folder, run};
+    pub use crate::desktop::{WindowOptions, cache_folder, data_folder, run};
     #[cfg(target_os = "macos")]
-    pub use crate::macos::{WindowOptions, data_folder, run};
+    pub use crate::macos::{WindowOptions, cache_folder, data_folder, run};
 }

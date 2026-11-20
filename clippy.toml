@@ -2,18 +2,25 @@ too-many-lines-threshold = 60
 too-many-arguments-threshold = 4
 cognitive-complexity-threshold = 15
 
-# Versions that winit 0.31.0-beta.4 and softbuffer 0.4.8, the newest of each, pull in twice between them and their
-# Android and Redox dependencies. Only `host` sees them (docs/architecture.md, rule 3), and none can be lined up from
-# here. `windows-link` comes twice through clipboard-rs 0.3.5's Windows dependencies, which no build of ours
-# compiles.
+# Versions that winit 0.31.0-beta.4 and wgpu 30.0.2, the newest of each, pull in twice between them and their
+# Android and Redox dependencies; `hashbrown` comes twice because wgpu's Vulkan memory allocator, gpu-allocator 0.28,
+# asks for an older one than parley's fontique. Only `host` and `drawing-vello` see them (docs/architecture.md,
+# rule 3), and none can be lined up from here. `windows` and its parts, and `windows-link`, come twice through
+# clipboard-rs 0.3.5's and wgpu-hal 30.0.2's Windows dependencies, which no build of ours compiles.
 allowed-duplicate-crates = [
+    "hashbrown",
     "jni-sys",
     "libloading",
     "redox_syscall",
     "syn",
     "thiserror",
     "thiserror-impl",
+    "windows",
+    "windows-core",
+    "windows-implement",
     "windows-link",
+    "windows-result",
+    "windows-strings",
     "x11rb",
     "x11rb-protocol",
 ]

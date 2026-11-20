@@ -108,7 +108,7 @@ fn a_frame_is_drawn_into_the_view_s_device_pixels() {
 
     let frame = host.frame(LATER);
     let mut image = Image::blank(host.frame_size().into());
-    let Ok(()) = ProcessorRenderer::new(0).draw_frame(&frame.display_list, frame.scale, &mut image);
+    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, frame.scale, &mut image);
 
     assert!(!host.wants_frame());
     assert_eq!(

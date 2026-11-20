@@ -3,12 +3,13 @@ mod event_loop;
 mod linux;
 mod pixels;
 mod platform_clipboard;
-mod presenting;
+mod window_drawing;
 mod window_host;
 mod window_placing;
 mod winit_input_method;
 mod x11_clipboard;
 
+use std::path::PathBuf;
 use std::time::Instant;
 
 use geometry::Size;
@@ -16,7 +17,7 @@ use host_contract::HostAbilities;
 
 pub use driven_window::{DrivenWindow, DrivenWindowOptions};
 pub use event_loop::run;
-pub use linux::data_folder;
+pub use linux::{cache_folder, data_folder};
 pub use platform_clipboard::PlatformClipboard;
 pub use window_host::{
     InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
@@ -38,6 +39,10 @@ pub struct WindowOptions {
     /// moment [`run`] is called, when the event loop and the window are made and for each frame presented, with
     /// the time since the program started, the wall clock and how long each frame took, for measuring.
     pub frame_log: Option<Instant>,
+    /// The app's own cache folder, where the graphics card's compiled pipelines are kept between launches, so that
+    /// a later launch need not compile them again. With none, every launch compiles them, or finds them in the
+    /// driver's own cache.
+    pub cache_folder: Option<PathBuf>,
 }
 
 /// Why [`run`] stopped before the app closed the window.
