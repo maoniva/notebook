@@ -1,4 +1,4 @@
-use geometry::{Size, pixels_from_f64};
+use geometry::{Size, pixels_from_f64, whole_pixels_toward_zero};
 use host_contract::{ScreenPosition, WindowPlace};
 
 /// Where `AppKit` has a window, in points.
@@ -57,10 +57,6 @@ pub fn frame_top_left(position: ScreenPosition, main_display_height: f64) -> (f6
     )
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a place on the screens is well within an i32's range once rounded"
-)]
-const fn whole_points(value: f64) -> i32 {
-    value.round_ties_even() as i32
+fn whole_points(value: f64) -> i32 {
+    whole_pixels_toward_zero(pixels_from_f64(value.round()))
 }

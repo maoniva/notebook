@@ -30,6 +30,7 @@ use crate::frame_log::FrameLog;
 use crate::platform_input::WheelDelta;
 
 mod input;
+mod placing;
 
 const PLATFORM_TURN: Duration = Duration::from_millis(5);
 const SEEN_WAIT_LIMIT: Duration = Duration::from_secs(3);
@@ -427,23 +428,6 @@ impl<A: App> DrivenWindow<A> {
         }
     }
 
-    /// Gives the window's inside the size of `place` and tells the app of the place, as the window's delegate does
-    /// when the window moves, resizes or zooms. The window stays in the region it opened in, so the position is
-    /// reported as asked and not applied. Gives what the app answered to the place.
-    pub fn place_window(&mut self, place: WindowPlace) -> EventOutcome {
-        if place.size != self.host.state().area.size {
-            let _ = self.resize(place.size);
-        }
-        let outcome = self.host.report_window_place(place, self.time);
-        self.follow_app();
-        outcome
-    }
-
-    /// What the app answered when asked where to open the window, before the window was made.
-    pub const fn window_place_at_open(&self) -> Option<WindowPlace> {
-        self.taking.window_place_at_open
-    }
-
     /// Tells the app the answer to its host service request `id`. A driven window answers none itself.
     pub fn answer_service(&mut self, id: RequestId, result: ServiceResult) -> EventOutcome {
         self.host.answer_service(id, result, self.time)
@@ -464,15 +448,6 @@ impl<A: App> DrivenWindow<A> {
         let view = driven_view_size(&self.content_view, &self.taking)?;
         let _ = self.host.resize(view, self.time);
         Ok(())
-    }
-
-    fn report_window_place(&mut self, size: Size) {
-        let place = self.taking.window_place_at_open.unwrap_or(WindowPlace {
-            size,
-            position: None,
-            maximised: false,
-        });
-        let _ = self.host.report_window_place(place, self.time);
     }
 }
 

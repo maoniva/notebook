@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use drawing_vello::Image;
 use geometry::{Scale, Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
-    App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers,
+    App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
     PointerButton, ScrollPhase, WindowPlace,
 };
 use winit::application::ApplicationHandler;
@@ -17,9 +17,7 @@ use winit::window::{Window, WindowAttributes, WindowId};
 
 use super::event_loop::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
 use super::presenting::Presenter;
-use super::window_host::{
-    InputMethodEvent, KeyPress, SurfaceSize, WheelDelta, WindowHost, winit_sends,
-};
+use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
 use super::winit_input_method::tell_input_method;
 use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
@@ -27,6 +25,7 @@ use crate::frame_log::FrameLog;
 mod placing;
 mod scroller;
 mod services;
+mod typing;
 
 const PLATFORM_WAIT_LIMIT: Duration = Duration::from_secs(10);
 const PLATFORM_TURN: Duration = Duration::from_millis(5);
@@ -278,40 +277,6 @@ impl<A: App> DrivenWindow<A> {
         self.end_turn();
     }
 
-    /// Presses `key`, which types `text` if it types, as the platform reports it, and gives what the app answered.
-    pub fn press_key(&mut self, key: Key, text: Option<String>) -> EventOutcome {
-        let press = KeyPress {
-            key,
-            text,
-            repeat: false,
-        };
-        let outcome = self.parts.host.press_key(press, self.parts.time);
-        self.end_turn();
-        outcome
-    }
-
-    /// Commits `text` from an input method, as the platform reports it.
-    pub fn commit_text(&mut self, text: &str) {
-        self.parts.host.commit_text(text);
-        self.end_turn();
-    }
-
-    /// Passes on what an input method sent, as the platform reports it.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error for a call of `AppKit`'s that winit has none for, such as composing text in clauses.
-    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) -> Result<(), DesktopError> {
-        if !winit_sends(&event) {
-            return Err(DesktopError::from_platform(format!(
-                "winit has no input method event for {event:?}"
-            )));
-        }
-        self.parts.host.pass_input_method_event(event);
-        self.end_turn();
-        Ok(())
-    }
-
     /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the platform
     /// reports it. The window stays open after a close request, so a script can launch the app again in it.
     pub fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
@@ -321,13 +286,6 @@ impl<A: App> DrivenWindow<A> {
             Lifecycle::CloseRequested => self.parts.host.request_close(self.parts.time),
         }
         self.end_turn();
-    }
-
-    /// Releases `key`, as the platform reports it, and gives what the app answered.
-    pub fn release_key(&mut self, key: Key) -> EventOutcome {
-        let outcome = self.parts.host.release_key(key, self.parts.time);
-        self.end_turn();
-        outcome
     }
 
     /// Holds the modifier keys `modifiers`, as the platform reports them changing.

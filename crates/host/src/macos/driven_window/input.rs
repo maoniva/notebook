@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use geometry::Point;
+use geometry::{Point, pixels_from_f64};
 use host_contract::{
     App, EventOutcome, InputOffset, Key, NamedKey, PointerButton, PointerPhase, TextInputRequest,
     utf16_from_input_offset,
@@ -20,7 +20,7 @@ impl<A: App> DrivenWindow<A> {
     /// content view's `mouseMoved:` and `mouseDragged:` do. Gives what the app answered.
     pub fn move_pointer(&mut self, x: f64, y: f64) -> EventOutcome {
         let scale = f64::from(self.host.state().area.scale.0);
-        self.taking.pointer = Point::new(points(x / scale), points(y / scale));
+        self.taking.pointer = Point::new(pixels_from_f64(x / scale), pixels_from_f64(y / scale));
         self.send_mouse(PointerPhase::Move, None)
     }
 
@@ -39,11 +39,7 @@ impl<A: App> DrivenWindow<A> {
     /// for a keyboard layout that composes nothing. Gives what the app answered to the key or to the command it made,
     /// or `Handled` for text typed.
     pub fn press_key(&mut self, key: Key, text: Option<String>) -> EventOutcome {
-        let (key_code, named) = key_place(&key);
-        let ignoring_modifiers = match key {
-            Key::Character(characters) => characters,
-            Key::Named(_) => String::new(),
-        };
+        let (key_code, named, ignoring_modifiers) = key_place(key);
         let characters = text.clone().unwrap_or_else(|| ignoring_modifiers.clone());
         let platform_key = PlatformKey {
             key_code,
@@ -74,12 +70,8 @@ impl<A: App> DrivenWindow<A> {
     }
 
     /// Releases `key`, as the content view's `keyUp:` does. Gives `Handled` when the app had its press.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the same call as the Linux host's driven window, which keeps the key"
-    )]
     pub fn release_key(&mut self, key: Key) -> EventOutcome {
-        let (key_code, _) = key_place(&key);
+        let (key_code, _, _) = key_place(key);
         let platform_key = PlatformKey {
             key_code,
             characters: "",
@@ -209,13 +201,14 @@ impl<A: App> DrivenWindow<A> {
     }
 }
 
-fn key_place(key: &Key) -> (u16, Option<NamedKey>) {
+fn key_place(key: Key) -> (u16, Option<NamedKey>, String) {
     match key {
         Key::Named(named) => (
-            key_code_of(*named).unwrap_or(UNNAMED_KEY_CODE),
-            Some(*named),
+            key_code_of(named).unwrap_or(UNNAMED_KEY_CODE),
+            Some(named),
+            String::new(),
         ),
-        Key::Character(_) => (UNNAMED_KEY_CODE, None),
+        Key::Character(characters) => (UNNAMED_KEY_CODE, None, characters),
     }
 }
 
@@ -231,14 +224,6 @@ fn whole_text(document: &Utf16Document<'_>) -> String {
         start: 0,
         end: document.len(),
     })
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a point of the app area is well within an f32's range"
-)]
-const fn points(value: f64) -> f32 {
-    value as f32
 }
 
 fn unmark(document: &mut Utf16Document<'_>) {

@@ -1,4 +1,4 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, pixels_from_f64};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, ClassType, msg_send};
@@ -14,9 +14,10 @@ use crate::apple::{Utf16Clause, Utf16Document, Utf16Range};
 
 /// `range` as `AppKit` counts it, or `{NSNotFound, 0}` for none.
 pub fn ns_range(range: Option<Utf16Range>) -> NSRange {
-    range.map_or(NSRange::new(not_found(), 0), |range| {
-        NSRange::new(range.start, range.len())
-    })
+    range.map_or_else(
+        || NSRange::new(not_found(), 0),
+        |range| NSRange::new(range.start, range.len()),
+    )
 }
 
 /// The range `AppKit` names, or `None` when it names none with `NSNotFound`.
@@ -151,21 +152,9 @@ pub fn app_point_from_screen(view: &NSView, point: NSPoint) -> Point {
 /// A point of `view`'s window as a point of the app area, which is `view`'s.
 pub fn app_point_from_window(view: &NSView, point: NSPoint) -> Point {
     let in_view = view.convertPoint_fromView(point, None);
-    Point::new(points_of(in_view.x), points_of(in_view.y))
+    Point::new(pixels_from_f64(in_view.x), pixels_from_f64(in_view.y))
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a point of a window is well within an f32's range"
-)]
-const fn points_of(value: f64) -> f32 {
-    value as f32
-}
-
-#[expect(
-    clippy::cast_sign_loss,
-    reason = "NSNotFound is NSIntegerMax, which is positive"
-)]
-const fn not_found() -> usize {
-    NSNotFound as usize
+fn not_found() -> usize {
+    usize::try_from(NSNotFound).unwrap_or(usize::MAX)
 }
