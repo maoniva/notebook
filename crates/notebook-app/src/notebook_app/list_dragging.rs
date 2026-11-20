@@ -263,10 +263,10 @@ impl NotebookApp {
     }
 }
 
-pub(super) fn moved_offsets(frame: &ListDragFrame) -> Vec<(BlockId, Vector)> {
+pub(super) fn block_moves(frame: &ListDragFrame) -> Vec<(BlockId, Vector)> {
     frame
         .moved
         .iter()
-        .map(|moved| (moved.block, moved.offset))
+        .map(|moved| (moved.block, moved.moved_by))
         .collect()
 }

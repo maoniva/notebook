@@ -35,7 +35,7 @@ pub struct MovedBlock {
     /// The block.
     pub block: BlockId,
     /// How far right and down of its place it is drawn, in whole pixels.
-    pub offset: Vector,
+    pub moved_by: Vector,
 }
 
 /// What a frame draws of a list drag.
@@ -343,9 +343,9 @@ impl ListDragging {
                         .iter()
                         .map(|start| MovedBlock {
                             block: start.block,
-                            offset: Vector::new(
-                                remaining(start.offset.x, progress, settling.taking),
-                                remaining(start.offset.y, progress, settling.taking),
+                            moved_by: Vector::new(
+                                remaining(start.moved_by.x, progress, settling.taking),
+                                remaining(start.moved_by.y, progress, settling.taking),
                             ),
                         })
                         .collect(),
@@ -423,7 +423,7 @@ fn lifted(
 
 fn lifted_moves(lifted: &Lifted, time: HostTime) -> Vec<MovedBlock> {
     all_offsets(lifted, time)
-        .filter(|moved| moved.offset != Vector::new(0.0, 0.0))
+        .filter(|moved| moved.moved_by != Vector::new(0.0, 0.0))
         .collect()
 }
 
@@ -434,19 +434,19 @@ fn all_offsets(lifted: &Lifted, time: HostTime) -> impl Iterator<Item = MovedBlo
         .zip(&lifted.slides)
         .map(move |(block, slide)| MovedBlock {
             block,
-            offset: Vector::new(0.0, pixels_from_whole_i64(slide.at(time))),
+            moved_by: Vector::new(0.0, pixels_from_whole_i64(slide.at(time))),
         });
-    let lifted_offset = Vector::new(
-        sideways_offset(lifted),
+    let lifted_by = Vector::new(
+        sideways_move(lifted),
         pixels_from_whole_i64(lifted.place.lift),
     );
     others.chain(lifted.item.lifted().iter().map(move |block| MovedBlock {
         block: *block,
-        offset: lifted_offset,
+        moved_by: lifted_by,
     }))
 }
 
-fn sideways_offset(lifted: &Lifted) -> f32 {
+fn sideways_move(lifted: &Lifted) -> f32 {
     let steps = i32::from(lifted.place.indent.get()) - i32::from(lifted.item.indent().get());
     pixels_from_whole(steps * i32::from(lifted.indent_step))
 }
@@ -460,8 +460,9 @@ fn settling(
     let tops = block_tops(view);
     let drawn = all_offsets(lifted, time)
         .filter_map(|moved| {
-            let top = tops.get(&moved.block)? + i64::from(whole_pixels_toward_zero(moved.offset.y));
-            Some((moved.block, top, moved.offset.x))
+            let top =
+                tops.get(&moved.block)? + i64::from(whole_pixels_toward_zero(moved.moved_by.y));
+            Some((moved.block, top, moved.moved_by.x))
         })
         .collect();
     Settling {
@@ -489,7 +490,7 @@ fn settling_starts(settling: &Settling, view: &NotebookView) -> Vec<MovedBlock> 
             );
             (offset != Vector::new(0.0, 0.0)).then_some(MovedBlock {
                 block: *block,
-                offset,
+                moved_by: offset,
             })
         })
         .collect()

@@ -409,7 +409,7 @@ impl NotebookApp {
         let picture = self.bounced_picture(state);
         self.drawn_bounce = picture.bounce;
         let list_drag = self.list_drag_frame(request.time);
-        let moved = list_dragging::moved_offsets(&list_drag);
+        let moved = list_dragging::block_moves(&list_drag);
         let contents = ViewportContents {
             selection: self.drawn_selection(),
             moved: &moved,
