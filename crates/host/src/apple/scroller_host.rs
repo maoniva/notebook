@@ -280,6 +280,7 @@ impl<A: App> ScrollerHost<A> {
     pub fn frame(&mut self, now: HostTime) -> Frame {
         self.frame_wanted = false;
         let frame = self.app.draw_frame(FrameRequest { time: now });
+        self.platform.paste_control = frame.paste_control;
         self.take_app_requests();
         self.pass_thread_wakes(now);
         frame
@@ -347,7 +348,7 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::TextInput(request) => self.keep_text_input_request(request),
                 HostRequest::WakeAt(time) => self.platform.wake_at = Some(time),
                 HostRequest::PointerShape(shape) => self.platform.pointer_shape = Some(shape),
-                HostRequest::ShowEditMenu => {}
+                HostRequest::ShowEditMenu => self.platform.edit_menu_wanted = true,
             }
         }
     }

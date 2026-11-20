@@ -1,4 +1,6 @@
 mod answers;
+mod calls;
+mod edit_menu;
 mod following;
 mod touches;
 
@@ -10,14 +12,16 @@ use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{
-    NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSObject,
-    NSObjectProtocol, NSRange, NSSet, NSString,
+    NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSItemProvider,
+    NSObject, NSObjectProtocol, NSRange, NSSet, NSString,
 };
 use objc2_ui_kit::{
-    NSWritingDirection, UIColor, UIEvent, UIGestureRecognizer, UIKeyInput, UIPress, UIPressesEvent,
-    UIResponder, UIReturnKeyType, UITextAutocapitalizationType, UITextAutocorrectionType,
-    UITextInput, UITextInputDelegate, UITextInputTokenizer, UITextInputTraits, UITextInteraction,
-    UITextInteractionMode, UITextLayoutDirection, UITextPosition, UITextRange, UITextSelectionRect,
+    NSWritingDirection, UIColor, UIEditMenuConfiguration, UIEditMenuInteraction,
+    UIEditMenuInteractionDelegate, UIEvent, UIGestureRecognizer, UIKeyInput, UIMenu, UIMenuElement,
+    UIPasteConfigurationSupporting, UIPress, UIPressesEvent, UIResponder, UIReturnKeyType,
+    UITextAutocapitalizationType, UITextAutocorrectionType, UITextInput, UITextInputDelegate,
+    UITextInputTokenizer, UITextInputTraits, UITextInteraction, UITextInteractionMode,
+    UITextLayoutDirection, UITextPosition, UITextRange, UITextSelectionRect,
     UITextSpellCheckingType, UITextStorageDirection, UITouch, UIView,
 };
 
@@ -34,6 +38,7 @@ pub struct TextInputIvars {
     content_type: Cell<Option<InputContentType>>,
     app_touches: RefCell<Vec<usize>>,
     app_keys: RefCell<Vec<isize>>,
+    edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
 }
 
 define_class!(
@@ -99,6 +104,15 @@ define_class!(
             self.send_command(TextCommand::ToggleUnderline);
         }
 
+        #[unsafe(method_id(editMenuForTextRange:suggestedActions:))]
+        fn edit_menu_for_text_range(
+            &self,
+            _range: &UITextRange,
+            _suggested: &NSArray<UIMenuElement>,
+        ) -> Option<Retained<UIMenu>> {
+            Some(self.menu_shown_by_itself())
+        }
+
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
             self.lets_gesture_begin(recognizer)
@@ -141,6 +155,30 @@ define_class!(
     }
 
     unsafe impl NSObjectProtocol for TextInputView {}
+
+    unsafe impl UIPasteConfigurationSupporting for TextInputView {
+        #[unsafe(method(pasteItemProviders:))]
+        fn paste_item_providers(&self, _providers: &NSArray<NSItemProvider>) {
+            self.paste_from_paste_control();
+        }
+
+        #[unsafe(method(canPasteItemProviders:))]
+        fn can_paste_item_providers(&self, _providers: &NSArray<NSItemProvider>) -> bool {
+            true
+        }
+    }
+
+    unsafe impl UIEditMenuInteractionDelegate for TextInputView {
+        #[unsafe(method_id(editMenuInteraction:menuForConfiguration:suggestedActions:))]
+        fn menu_for_configuration(
+            &self,
+            _interaction: &UIEditMenuInteraction,
+            _configuration: &UIEditMenuConfiguration,
+            suggested: &NSArray<UIMenuElement>,
+        ) -> Option<Retained<UIMenu>> {
+            Some(self.menu_asked_for(suggested))
+        }
+    }
 
     unsafe impl UITextInputTraits for TextInputView {
         #[unsafe(method(autocapitalizationType))]
@@ -401,6 +439,7 @@ impl TextInputView {
             content_type: Cell::new(None),
             app_touches: RefCell::new(Vec::new()),
             app_keys: RefCell::new(Vec::new()),
+            edit_menu: OnceCell::new(),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };
@@ -411,6 +450,7 @@ impl TextInputView {
         // SAFETY: the interaction holds its text input weakly; the view holds the interaction, so it lives as long.
         unsafe { interaction.setTextInput(Some(responder)) };
         view.addInteraction(ProtocolObject::from_ref(&*interaction));
+        view.take_edit_menu_and_paste();
         view
     }
 
@@ -431,48 +471,5 @@ impl TextInputView {
                 host.with_text_input_at(now, |document| call(document, offset))
             })
             .flatten()
-    }
-
-    fn input_delegate(&self) -> Option<Retained<ProtocolObject<dyn UITextInputDelegate>>> {
-        self.ivars()
-            .input_delegate
-            .borrow()
-            .as_ref()
-            .and_then(Weak::load)
-    }
-
-    fn tokenizer(&self) -> Retained<ProtocolObject<dyn UITextInputTokenizer>> {
-        let tokenizer = self
-            .ivars()
-            .tokenizer
-            .get_or_init(|| LineTokenizer::new(self));
-        ProtocolObject::from_retained(tokenizer.clone())
-    }
-
-    pub(super) fn send_command(&self, command: TextCommand) {
-        if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            scroll_view.with_host(|host, now| host.send_text_command(command, now));
-        }
-    }
-
-    fn note_selection_set(&self, range: Utf16Range) {
-        if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            scroll_view.note_happening(
-                "selection set by the platform",
-                &format!("start={} end={}", range.start, range.end),
-            );
-        }
-    }
-
-    fn note_typed(&self) {
-        if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            scroll_view.note_happening("text typed", "");
-        }
-    }
-
-    fn send_typed_command(&self, command: TextCommand) {
-        if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            scroll_view.with_host(|host, now| host.send_typed_command(command, now));
-        }
     }
 }

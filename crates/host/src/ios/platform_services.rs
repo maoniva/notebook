@@ -14,7 +14,9 @@ use crate::platform_clipboard::{PlatformClipboard, PlatformHaptics};
 ///
 /// A write puts every representation into one pasteboard item, under the types `apple::pasteboard_type` names. A
 /// read of plain text takes the item's UTF-8 plain text, or else the plain text UIKit gives as a string, since an
-/// app may write plain text under another of its types.
+/// app may write plain text under another of its types. Whether it holds a format is answered from the pasteboard's
+/// types and `hasStrings`, which iOS answers without reading the contents, so a check neither asks the person to
+/// allow a paste nor shows a banner.
 #[derive(Debug)]
 pub struct GeneralPasteboard {
     pasteboard: Retained<UIPasteboard>,
@@ -70,9 +72,22 @@ impl PlatformClipboard for GeneralPasteboard {
             .collect();
         Ok(ClipboardContent { representations })
     }
+
+    fn holds(&mut self, formats: &[String]) -> Result<bool, ServiceFailure> {
+        Ok(formats.iter().any(|format| self.holds_format(format)))
+    }
 }
 
 impl GeneralPasteboard {
+    fn holds_format(&self, format: &str) -> bool {
+        let types = NSArray::from_retained_slice(&[pasteboard_type(format)]);
+        if self.pasteboard.containsPasteboardTypes(&types) {
+            return true;
+        }
+        // SAFETY: `hasStrings` is read on the main thread, where the host answers services, and reads no contents.
+        format == PLAIN_TEXT_FORMAT && unsafe { self.pasteboard.hasStrings() }
+    }
+
     fn plain_text_string(&self, format: &str) -> Option<Vec<u8>> {
         if format != PLAIN_TEXT_FORMAT {
             return None;

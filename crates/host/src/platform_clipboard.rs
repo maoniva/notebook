@@ -17,6 +17,17 @@ pub trait PlatformClipboard: fmt::Debug {
     ///
     /// Returns why the clipboard could not be read.
     fn read(&mut self, formats: &[String]) -> Result<ClipboardContent, ServiceFailure>;
+
+    /// Whether the clipboard holds any of `formats`, which a clipboard that may read without the person's leave
+    /// tells by reading it.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the clipboard could not tell.
+    fn holds(&mut self, formats: &[String]) -> Result<bool, ServiceFailure> {
+        self.read(formats)
+            .map(|content| !content.representations.is_empty())
+    }
 }
 
 /// The haptics a host plays the app's haptic requests on, as the contract's host services say.
@@ -26,7 +37,7 @@ pub trait PlatformHaptics: fmt::Debug {
 }
 
 /// The answer to a host service request from `clipboard`: what it wrote or read, whether it holds any of the formats
-/// a check asks about, which it reads to tell, or why not. Every service but the
+/// a check asks about, or why not. Every service but the
 /// clipboard, and the clipboard when there is none, is unavailable.
 pub fn service_result(
     clipboard: Option<&mut (dyn PlatformClipboard + '_)>,
@@ -45,8 +56,8 @@ pub fn service_result(
             clipboard.read(&formats).map(ServiceResult::ClipboardRead)
         }
         ServiceRequest::CheckClipboard { formats } => clipboard
-            .read(&formats)
-            .map(|content| ServiceResult::ClipboardChecked(!content.representations.is_empty())),
+            .holds(&formats)
+            .map(ServiceResult::ClipboardChecked),
     };
     answer.unwrap_or_else(ServiceResult::Failed)
 }

@@ -9,6 +9,8 @@ mod keyboard_following;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
 #[cfg(target_os = "ios")]
+mod paste_control;
+#[cfg(target_os = "ios")]
 mod platform_services;
 #[cfg(target_os = "ios")]
 mod scenario_hooks;
@@ -39,7 +41,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::Played,
-    edit_menu: EditMenu::None,
+    edit_menu: EditMenu::OnRequest("Open iOS Menu"),
     paste_control: host_contract::PasteControl::Platform,
 };
 

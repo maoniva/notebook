@@ -15,6 +15,8 @@ pub(super) struct PlatformRequests {
     haptics: Option<Box<dyn PlatformHaptics>>,
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
+    pub(super) edit_menu_wanted: bool,
+    pub(super) paste_control: Option<geometry::Rect>,
     window_place: Option<WindowPlace>,
 }
 
@@ -47,6 +49,16 @@ impl<A: App> ScrollerHost<A> {
     /// The pointer shape the app asked for since the last call, the last of several, which the caller shows.
     pub const fn take_pointer_shape(&mut self) -> Option<PointerShape> {
         self.platform.pointer_shape.take()
+    }
+
+    /// Whether the app asked to show the platform's edit menu since the last call, which the caller shows.
+    pub const fn take_edit_menu_wanted(&mut self) -> bool {
+        std::mem::replace(&mut self.platform.edit_menu_wanted, false)
+    }
+
+    /// Where the last frame asked for the platform's paste control, in the app area, or `None`.
+    pub const fn paste_control(&self) -> Option<geometry::Rect> {
+        self.platform.paste_control
     }
 
     /// Tells the app where the window is, unless that is where it was last reported.
