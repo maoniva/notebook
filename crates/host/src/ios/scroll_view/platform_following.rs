@@ -7,13 +7,14 @@ use super::HostScrollView;
 use crate::apple::ScrollerHost;
 use crate::fallback_preferences::fallback_preferences;
 use crate::ios::keyboard_following::KeyboardMove;
+use crate::ios::text_input_view::TextInputView;
 
 const IOS_BODY_TEXT_SIZE: u16 = 17;
 
 impl HostScrollView {
     pub(super) fn toolbar_holds_finger(&self) -> bool {
         self.text_input_view()
-            .is_some_and(|text_input| text_input.holds_toolbar_touch())
+            .is_some_and(TextInputView::holds_toolbar_touch)
     }
 
     pub(super) fn lets_pan_take_touches(&self, view: &UIView) -> bool {
