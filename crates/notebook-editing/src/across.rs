@@ -26,8 +26,8 @@ pub fn plan_replace_across(
     if start.block == end.block {
         let replacing = Replacing {
             block: start.block,
-            start: start.offset.get(),
-            end: end.offset.get(),
+            start: start.text_offset.get(),
+            end: end.text_offset.get(),
             text: inserted,
             formats,
         };
@@ -44,7 +44,7 @@ pub fn plan_replace_across(
         run.blocks[place]
             .block
             .text()
-            .is_char_boundary(position.offset.get())
+            .is_char_boundary(position.text_offset.get())
     };
     if start_place > end_place || !on_text(start, start_place) || !on_text(end, end_place) {
         return Err(Refusal::OffTheText);
@@ -86,9 +86,9 @@ fn within_note(
     let end_block = &note.blocks[end_index].block;
     let (kept, caret) = joined(
         start_block,
-        (start_block, range.start.offset.get()),
+        (start_block, range.start.text_offset.get()),
         range,
-        (end_block, range.end.offset.get()),
+        (end_block, range.end.text_offset.get()),
     );
     let mut edited = note.blocks.to_vec();
     edited[note.index].block = kept;
@@ -105,8 +105,9 @@ fn across_notes(
     let (first, last) = (&notes[0], &notes[notes.len() - 1]);
     let end_index = at_end.index;
     let end_block = at_end.block();
-    let start_whole = range.start.offset.get() == 0 && first.previous()?.is_none();
-    let end_whole = range.end.offset.get() == end_block.text().len() && at_end.next()?.is_none();
+    let start_whole = range.start.text_offset.get() == 0 && first.previous()?.is_none();
+    let end_whole =
+        range.end.text_offset.get() == end_block.text().len() && at_end.next()?.is_none();
     let caret_in_end_note = start_whole && !end_whole;
     let note_of = |note: &NoteBlocks<'_>| note.blocks[0].note;
     let mut caret = selection;
@@ -152,7 +153,7 @@ fn start_note_kept(note: &NoteBlocks<'_>, range: &Range<'_>) -> (Vec<NoteBlock>,
     let text_end = start_block.text().len();
     let (kept, caret) = joined(
         start_block,
-        (start_block, range.start.offset.get()),
+        (start_block, range.start.text_offset.get()),
         range,
         (start_block, text_end),
     );
@@ -177,7 +178,7 @@ fn end_note_kept(
         end_block,
         (end_block, 0),
         typed,
-        (end_block, range.end.offset.get()),
+        (end_block, range.end.text_offset.get()),
     );
     let mut edited = note.blocks[end_index..].to_vec();
     edited[0].block = kept;

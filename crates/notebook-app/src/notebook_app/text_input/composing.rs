@@ -159,19 +159,19 @@ impl NotebookApp {
             return;
         };
         let at_text = |offset: InputOffset| {
-            let byte = start.offset.get() + offset.0.min(text.len());
+            let byte = start.text_offset.get() + offset.0.min(text.len());
             TextOffset::new(shown_block.text(), byte)
                 .ok()
                 .map(|offset| TextPosition {
                     block: start.block,
-                    offset,
+                    text_offset: offset,
                 })
         };
         let anchor = at_text(selection_in_text.start).unwrap_or(start);
         let head = at_text(selection_in_text.end).unwrap_or(anchor);
         self.show_block_as(&shown_block);
         self.composition = Some(OpenComposition {
-            replaced: start.offset.get()..end.offset.get(),
+            replaced: start.text_offset.get()..end.text_offset.get(),
             text,
             clauses,
             shown_block,
@@ -196,11 +196,15 @@ impl NotebookApp {
             anchor: start,
             head: end,
         };
-        let formats = self.typing_format(self.selection.unwrap_or(selection), block, start.offset);
+        let formats = self.typing_format(
+            self.selection.unwrap_or(selection),
+            block,
+            start.text_offset,
+        );
         let edit = Edit::ReplaceText {
             block: start.block,
-            start: start.offset,
-            end: end.offset,
+            start: start.text_offset,
+            end: end.text_offset,
             text: text.to_owned(),
             formats,
         };
@@ -231,7 +235,7 @@ impl NotebookApp {
         };
         let at = |offset| TextPosition {
             block: block_id,
-            offset,
+            text_offset: offset,
         };
         let backward = Selection {
             anchor: at(end),

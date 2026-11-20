@@ -47,7 +47,7 @@ impl InputText {
             .block_starts
             .iter()
             .find(|(block, _)| *block == position.block)?;
-        Some(InputOffset(start + position.offset.get()))
+        Some(InputOffset(start + position.text_offset.get()))
     }
 
     /// The range a block's text takes, or `None` when the block is not in the input text.
@@ -86,7 +86,7 @@ impl InputText {
         let in_block = (byte - start).min(text.len());
         Some(TextPosition {
             block,
-            offset: TextOffset::new(text, in_block).ok()?,
+            text_offset: TextOffset::new(text, in_block).ok()?,
         })
     }
 }

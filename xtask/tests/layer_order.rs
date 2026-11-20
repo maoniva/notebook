@@ -66,8 +66,7 @@ fn a_crate_below_the_top_layer_using_an_adapter_fails() {
         "layer-order | notebook-app -> drawing-vello | rule 1: notebook-app depends on the adapter \
          drawing-vello; an adapter is used only by layer 3 and by tests\n\
          layer-order: 1 failure\n"
-            .to_owned()
-            + ALLOW_HINT
+            .to_owned() + ALLOW_HINT
     );
 }
 

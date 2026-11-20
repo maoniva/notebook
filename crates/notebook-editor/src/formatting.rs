@@ -14,7 +14,7 @@ pub fn format_toggled(blocks: &[NoteBlock], selection: Selection, format: Format
         blocks
             .iter()
             .position(|note_block| note_block.block.id() == position.block)
-            .map(|place| (place, position.offset.get()))
+            .map(|place| (place, position.text_offset.get()))
     };
     let (one, other) = (place(selection.anchor)?, place(selection.head)?);
     let (start, end) = (one.min(other), one.max(other));

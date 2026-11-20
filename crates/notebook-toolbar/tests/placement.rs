@@ -24,7 +24,7 @@ fn first() -> BlockId {
 fn at(block: BlockId, offset: usize) -> TextPosition {
     TextPosition {
         block,
-        offset: TextOffset::new(&"x".repeat(40), offset).expect("an offset in the text"),
+        text_offset: TextOffset::new(&"x".repeat(40), offset).expect("an offset in the text"),
     }
 }
 
@@ -44,7 +44,7 @@ fn between(anchor: (BlockId, usize), head: (BlockId, usize)) -> Selection {
 
 fn comes_before(one: TextPosition, other: TextPosition) -> bool {
     let place = |block: BlockId| usize::from(block != previous());
-    (place(one.block), one.offset.get()) < (place(other.block), other.offset.get())
+    (place(one.block), one.text_offset.get()) < (place(other.block), other.text_offset.get())
 }
 
 fn word() -> Selection {

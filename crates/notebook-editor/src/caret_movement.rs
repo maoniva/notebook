@@ -95,7 +95,7 @@ impl CaretBlocks<'_, '_> {
     fn ends_of(&self, selection: Selection) -> Option<(TextPosition, TextPosition)> {
         let place = |position: TextPosition| {
             self.index_of(position.block)
-                .map(|index| (index, position.offset))
+                .map(|index| (index, position.text_offset))
         };
         if place(selection.anchor)? <= place(selection.head)? {
             Some((selection.anchor, selection.head))
@@ -112,7 +112,7 @@ impl CaretBlocks<'_, '_> {
     ) -> Option<(TextPosition, Option<f32>)> {
         let index = self.index_of(from.block)?;
         let here = self.0[index];
-        let offset = from.offset.get();
+        let offset = from.text_offset.get();
         let paragraph = here.paragraph;
         let in_block = |byte: Option<usize>| byte.and_then(|byte| position_in(here, byte));
         let to = match movement {
@@ -210,6 +210,6 @@ fn position_across(caret_block: CaretBlock<'_>, line: usize, goal: f32) -> Optio
 fn position_in(caret_block: CaretBlock<'_>, byte: usize) -> Option<TextPosition> {
     Some(TextPosition {
         block: caret_block.block,
-        offset: TextOffset::new(caret_block.text, byte).ok()?,
+        text_offset: TextOffset::new(caret_block.text, byte).ok()?,
     })
 }

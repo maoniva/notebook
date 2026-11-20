@@ -99,13 +99,13 @@ impl NotebookApp {
 const fn start_of(note_block: &NoteBlock) -> TextPosition {
     TextPosition {
         block: note_block.block.id(),
-        offset: TextOffset::START,
+        text_offset: TextOffset::START,
     }
 }
 
 fn end_of(note_block: &NoteBlock) -> TextPosition {
     TextPosition {
         block: note_block.block.id(),
-        offset: TextOffset::end_of(note_block.block.text()),
+        text_offset: TextOffset::end_of(note_block.block.text()),
     }
 }

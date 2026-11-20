@@ -363,7 +363,7 @@ impl NotebookApp {
         let rect = self
             .layouts
             .get(&position.block)?
-            .caret_rect(position.offset.get());
+            .caret_rect(position.text_offset.get());
         let text_left = f32::from(crate::environment::picture(self.host_state?).text_left);
         Some(Rect::new(
             Point::new(rect.origin.x + text_left, rect.origin.y + block_top),

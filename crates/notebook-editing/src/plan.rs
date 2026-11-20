@@ -148,7 +148,7 @@ fn plan_split(
     let note = NoteBlocks::around(run, at.block)?;
     let old = note.block();
     let text = old.text();
-    let split_at = at.offset.get();
+    let split_at = at.text_offset.get();
     if !text.is_char_boundary(split_at) {
         return Err(Refusal::OffTheText);
     }
@@ -248,5 +248,8 @@ pub fn caret_in(block: BlockId, text: &str, byte: usize) -> Selection {
     } else {
         TextOffset::new(text, byte).expect("an edit puts the caret on a character boundary")
     };
-    Selection::caret(TextPosition { block, offset })
+    Selection::caret(TextPosition {
+        block,
+        text_offset: offset,
+    })
 }

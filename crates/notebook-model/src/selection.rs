@@ -6,7 +6,7 @@ pub struct TextPosition {
     /// The block.
     pub block: BlockId,
     /// The place in the block's text.
-    pub offset: TextOffset,
+    pub text_offset: TextOffset,
 }
 
 /// A stretch of a notebook's text between two text positions: the selection anchor, where it began, and the

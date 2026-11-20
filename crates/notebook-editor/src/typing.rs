@@ -77,10 +77,10 @@ pub fn deletion(
         if selection.anchor.block != here.block {
             return None;
         }
-        let (start, end) = ordered(selection.anchor.offset, selection.head.offset);
+        let (start, end) = ordered(selection.anchor.text_offset, selection.head.text_offset);
         return Some(deleted_text(here, start.get(), end.get()));
     }
-    let offset = selection.head.offset.get();
+    let offset = selection.head.text_offset.get();
     let end = here.text.len();
     let paragraph = here.paragraph;
     let towards_start = match movement {

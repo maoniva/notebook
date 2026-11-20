@@ -100,7 +100,7 @@ impl NotebookApp {
             .find(|note_block| note_block.note == note)?;
         Some(TextPosition {
             block: first.block.id(),
-            offset: TextOffset::START,
+            text_offset: TextOffset::START,
         })
     }
 
@@ -110,7 +110,7 @@ impl NotebookApp {
         let block = self.new_ids.block_id(created);
         let caret = TextPosition {
             block,
-            offset: TextOffset::START,
+            text_offset: TextOffset::START,
         };
         let before = self.selection.unwrap_or_else(|| Selection::caret(caret));
         let planned = plan_edit(

@@ -20,7 +20,7 @@ impl NotebookApp {
             let Some(block) = self.loaded_block(caret.block) else {
                 return EventOutcome::Ignored;
             };
-            let formats = self.typing_format(selection, block, caret.offset);
+            let formats = self.typing_format(selection, block, caret.text_offset);
             let toggled = if formats.contains(format) {
                 formats.without(format)
             } else {

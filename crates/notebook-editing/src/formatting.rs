@@ -34,8 +34,8 @@ pub fn plan_set_format(
             .position(|note_block| note_block.block.id() == position.block)
             .ok_or(Refusal::BlockNotLoaded)?;
         let text = run.blocks[place].block.text();
-        if text.is_char_boundary(position.offset.get()) {
-            Ok((place, position.offset.get()))
+        if text.is_char_boundary(position.text_offset.get()) {
+            Ok((place, position.text_offset.get()))
         } else {
             Err(Refusal::OffTheText)
         }

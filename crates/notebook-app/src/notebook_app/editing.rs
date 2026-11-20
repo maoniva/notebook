@@ -93,7 +93,7 @@ impl NotebookApp {
             loaded
                 .iter()
                 .position(|note_block| note_block.block.id() == position.block)
-                .map(|place| (place, position.offset))
+                .map(|place| (place, position.text_offset))
         };
         let (start, end) = if place(selection.anchor) <= place(selection.head) {
             (selection.anchor, selection.head)
@@ -106,12 +106,12 @@ impl NotebookApp {
         let Some(block) = self.loaded_block(start.block) else {
             return false;
         };
-        let formats = self.typing_format(selection, block, start.offset);
+        let formats = self.typing_format(selection, block, start.text_offset);
         let edit = if start.block == end.block {
             Edit::ReplaceText {
                 block: start.block,
-                start: start.offset,
-                end: end.offset,
+                start: start.text_offset,
+                end: end.text_offset,
                 text: text.to_owned(),
                 formats,
             }

@@ -50,7 +50,7 @@ pub fn composing_underlines<S: BuildHasher>(
             layouts,
             TextPosition {
                 block: composing.block,
-                offset,
+                text_offset: offset,
             },
             picture,
         )

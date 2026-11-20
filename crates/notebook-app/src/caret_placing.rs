@@ -70,7 +70,7 @@ impl PlacingCaret<'_> {
         let offset = TextOffset::new(text, layout.text_offset_at(in_block)).ok()?;
         Some(TextPosition {
             block: placed.block,
-            offset,
+            text_offset: offset,
         })
     }
 
@@ -120,7 +120,7 @@ impl PlacingCaret<'_> {
         let note_block = self.loaded(block)?;
         Some(TextPosition {
             block,
-            offset: TextOffset::end_of(note_block.block.text()),
+            text_offset: TextOffset::end_of(note_block.block.text()),
         })
     }
 
@@ -139,6 +139,6 @@ impl PlacingCaret<'_> {
 pub const fn start_of(block: BlockId) -> TextPosition {
     TextPosition {
         block,
-        offset: TextOffset::START,
+        text_offset: TextOffset::START,
     }
 }

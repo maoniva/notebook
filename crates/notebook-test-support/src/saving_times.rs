@@ -56,7 +56,7 @@ pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
             put_notes: Vec::new(),
             selection: Selection::caret(TextPosition {
                 block: anchor.block,
-                offset: TextOffset::START,
+                text_offset: TextOffset::START,
             }),
             put: edited,
             remove: Vec::new(),

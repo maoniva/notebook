@@ -397,6 +397,6 @@ impl NotebookApp {
             .block_range(start.block)
             .zip(input.input_offset(start))
             .is_some_and(|(range, offset)| range.end == offset);
-        next_after_start == Some(end.block) && start_is_block_end && end.offset.get() == 0
+        next_after_start == Some(end.block) && start_is_block_end && end.text_offset.get() == 0
     }
 }

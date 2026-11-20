@@ -106,7 +106,7 @@ pub const fn whole_run(blocks: &[NoteBlock]) -> LoadedRun<'_> {
 pub fn at(block: u8, text: &str, byte: usize) -> TextPosition {
     TextPosition {
         block: id(block),
-        offset: offset(text, byte),
+        text_offset: offset(text, byte),
     }
 }
 

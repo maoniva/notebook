@@ -36,7 +36,7 @@ impl UnitBoundaries<'_> {
             .iter()
             .find(|caret_block| caret_block.block == position.block)?;
         let block_start = self.input.block_range(here.block)?.start.0;
-        let in_block = position.offset.get();
+        let in_block = position.text_offset.get();
         let end = here.text.len();
         let paragraph = here.paragraph;
         let within = match (unit, forward) {

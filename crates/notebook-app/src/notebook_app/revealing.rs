@@ -70,7 +70,7 @@ impl NotebookApp {
         let caret = self
             .layouts
             .get(&position.block)?
-            .caret_rect(position.offset.get());
+            .caret_rect(position.text_offset.get());
         let caret_top = placed.block_top + whole_pixels_at_most_from_zero(caret.origin.y);
         Some((
             caret_top,

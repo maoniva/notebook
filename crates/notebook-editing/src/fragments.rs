@@ -33,9 +33,13 @@ pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragmen
         .enumerate()
         .map(|(number, note_block)| {
             let block = &note_block.block;
-            let from = if number == 0 { start.1.offset.get() } else { 0 };
+            let from = if number == 0 {
+                start.1.text_offset.get()
+            } else {
+                0
+            };
             let to = if number == last {
-                end.1.offset.get()
+                end.1.text_offset.get()
             } else {
                 block.text().len()
             };
@@ -73,7 +77,7 @@ fn in_notebook_order(
             .ok_or(Refusal::BlockNotLoaded)
     };
     let (anchor, head) = (place(selection.anchor)?, place(selection.head)?);
-    let order = |(place, position): Place| (place, position.offset);
+    let order = |(place, position): Place| (place, position.text_offset);
     Ok(if order(anchor) <= order(head) {
         (anchor, head)
     } else {
@@ -145,7 +149,7 @@ fn put_at_caret(
 ) -> Result<(Vec<NoteBlock>, Selection), Refusal> {
     let note = NoteBlocks::around(run, caret.block)?;
     let block = note.block();
-    let at = caret.offset.get();
+    let at = caret.text_offset.get();
     if !block.text().is_char_boundary(at) {
         return Err(Refusal::OffTheText);
     }

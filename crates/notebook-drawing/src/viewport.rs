@@ -180,7 +180,9 @@ pub fn caret_rect_in_viewport<S: BuildHasher>(
         .blocks_in_viewport()
         .into_iter()
         .find(|placed| placed.block == caret.block)?;
-    let rect = layouts.get(&caret.block)?.caret_rect(caret.offset.get());
+    let rect = layouts
+        .get(&caret.block)?
+        .caret_rect(caret.text_offset.get());
     let block_y = screen_y(view, picture, placed.block_top)?;
     let in_area = Rect::new(
         Point::new(
@@ -219,7 +221,7 @@ impl SelectedBlocks {
             Some((index, position))
         };
         let (anchor, head) = (place(selection.anchor)?, place(selection.head)?);
-        let key = |(index, position): (usize, TextPosition)| (index, position.offset.get());
+        let key = |(index, position): (usize, TextPosition)| (index, position.text_offset.get());
         let (start, end) = if key(head) < key(anchor) {
             (head, anchor)
         } else {
@@ -241,12 +243,12 @@ impl SelectedBlocks {
             return None;
         }
         let from = if index == self.start.0 {
-            self.start.1.offset.get()
+            self.start.1.text_offset.get()
         } else {
             0
         };
         let to = if index == self.end.0 {
-            self.end.1.offset.get()
+            self.end.1.text_offset.get()
         } else {
             usize::MAX
         };

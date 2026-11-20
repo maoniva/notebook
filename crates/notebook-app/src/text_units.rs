@@ -26,7 +26,7 @@ impl PlacingCaret<'_> {
                 .iter()
                 .position(|note_block| note_block.block.id() == position.block)
         };
-        (place(one), one.offset.get()) < (place(other), other.offset.get())
+        (place(one), one.text_offset.get()) < (place(other), other.text_offset.get())
     }
 
     fn word_at(&self, point: Point) -> Option<Range<TextPosition>> {
@@ -39,7 +39,7 @@ impl PlacingCaret<'_> {
         let at = |offset| {
             Some(TextPosition {
                 block: placed.block,
-                offset: TextOffset::new(text, offset).ok()?,
+                text_offset: TextOffset::new(text, offset).ok()?,
             })
         };
         Some(at(word.start)?..at(word.end)?)

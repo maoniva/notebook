@@ -8,8 +8,8 @@ fn typed_at_end(blocks_now: &[NoteBlock], typed: &str) -> PlannedEdit {
     let end = caret(1, text, text.len());
     let edit = Edit::ReplaceText {
         block: id(1),
-        start: end.head.offset,
-        end: end.head.offset,
+        start: end.head.text_offset,
+        end: end.head.text_offset,
         text: typed.to_owned(),
         formats: Formats::NONE,
     };

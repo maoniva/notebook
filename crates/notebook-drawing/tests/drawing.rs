@@ -196,7 +196,7 @@ fn a_section_break_draws_a_centred_divider_and_no_text() {
 fn selected(block: &Block, from: usize, to: usize, filled: bool) -> ViewportSelection {
     let position = |byte| TextPosition {
         block: block.id(),
-        offset: TextOffset::new(block.text(), byte).expect("a character boundary"),
+        text_offset: TextOffset::new(block.text(), byte).expect("a character boundary"),
     };
     ViewportSelection {
         selection: Selection {
