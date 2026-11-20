@@ -419,6 +419,6 @@ impl OpenLibrary {
     }
 }
 
-pub fn whole(count: u32) -> usize {
+pub fn count_as_usize(count: u32) -> usize {
     usize::try_from(count).unwrap_or(usize::MAX)
 }

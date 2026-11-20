@@ -140,7 +140,7 @@ impl NotebookApp {
                 Some(CaretBlock {
                     block,
                     text: note_block.block.text(),
-                    paragraph: layout.paragraph(),
+                    layout: layout.paragraph(),
                     paragraph_left: text_left + f32::from(layout.text_left()),
                 })
             })

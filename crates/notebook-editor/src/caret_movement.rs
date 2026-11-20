@@ -11,7 +11,7 @@ pub struct CaretBlock<'a> {
     /// Its text.
     pub text: &'a str,
     /// Its text as laid out.
-    pub paragraph: &'a ParagraphLayout,
+    pub layout: &'a ParagraphLayout,
     /// How far right of the app area's left edge the laid out text's left edge sits, in pixels, so that a caret
     /// goal holds across blocks of different indents.
     pub paragraph_left: f32,
@@ -113,7 +113,7 @@ impl CaretBlocks<'_, '_> {
         let index = self.index_of(from.block)?;
         let here = self.0[index];
         let offset = from.text_offset.get();
-        let paragraph = here.paragraph;
+        let paragraph = here.layout;
         let in_block = |byte: Option<usize>| byte.and_then(|byte| position_in(here, byte));
         let to = match movement {
             CaretMovement::Left => in_block(paragraph.character_before(offset))
@@ -141,36 +141,33 @@ impl CaretBlocks<'_, '_> {
     fn word_left(&self, index: usize, offset: usize) -> Option<TextPosition> {
         let here = self.0[index];
         if offset > 0 {
-            let start = here.paragraph.word_start_before(offset).unwrap_or(0);
+            let start = here.layout.word_start_before(offset).unwrap_or(0);
             return position_in(here, start);
         }
         let before = *self.0.get(index.checked_sub(1)?)?;
         let end = before.text.len();
-        position_in(before, before.paragraph.word_start_before(end).unwrap_or(0))
+        position_in(before, before.layout.word_start_before(end).unwrap_or(0))
     }
 
     fn word_right(&self, index: usize, offset: usize) -> Option<TextPosition> {
         let here = self.0[index];
         let end = here.text.len();
         if offset < end {
-            return position_in(here, here.paragraph.word_end_after(offset).unwrap_or(end));
+            return position_in(here, here.layout.word_end_after(offset).unwrap_or(end));
         }
         let after = *self.0.get(index + 1)?;
         let after_end = after.text.len();
-        position_in(
-            after,
-            after.paragraph.word_end_after(0).unwrap_or(after_end),
-        )
+        position_in(after, after.layout.word_end_after(0).unwrap_or(after_end))
     }
 
     fn line_above(&self, index: usize, offset: usize, goal: f32) -> Option<TextPosition> {
         let here = self.0[index];
-        let (block, line) = match here.paragraph.line_of(offset) {
+        let (block, line) = match here.layout.line_of(offset) {
             0 => {
                 let Some(before) = index.checked_sub(1).map(|before| self.0[before]) else {
                     return position_in(here, 0);
                 };
-                (before, before.paragraph.lines().len().saturating_sub(1))
+                (before, before.layout.lines().len().saturating_sub(1))
             }
             line => (here, line - 1),
         };
@@ -179,8 +176,8 @@ impl CaretBlocks<'_, '_> {
 
     fn line_below(&self, index: usize, offset: usize, goal: f32) -> Option<TextPosition> {
         let here = self.0[index];
-        let line = here.paragraph.line_of(offset);
-        if line + 1 < here.paragraph.lines().len() {
+        let line = here.layout.line_of(offset);
+        if line + 1 < here.layout.lines().len() {
             return position_across(here, line + 1, goal);
         }
         self.0.get(index + 1).map_or_else(
@@ -201,10 +198,7 @@ impl CaretBlocks<'_, '_> {
 
 fn position_across(caret_block: CaretBlock<'_>, line: usize, goal: f32) -> Option<TextPosition> {
     let x = goal - caret_block.paragraph_left;
-    position_in(
-        caret_block,
-        caret_block.paragraph.text_offset_on_line(line, x),
-    )
+    position_in(caret_block, caret_block.layout.text_offset_on_line(line, x))
 }
 
 fn position_in(caret_block: CaretBlock<'_>, byte: usize) -> Option<TextPosition> {

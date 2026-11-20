@@ -14,7 +14,7 @@ pub struct LiftedListItem {
     others: Vec<(BlockId, Indent)>,
     origin: usize,
     indent: Indent,
-    depth: u8,
+    deepest_child_below: u8,
     indent_before_list: Option<Indent>,
 }
 
@@ -68,7 +68,7 @@ pub fn lift_list_item(run: LoadedRun<'_>, item: BlockId) -> Option<LiftedListIte
             .collect(),
         origin: head - start,
         indent,
-        depth: deepest.get() - indent.get(),
+        deepest_child_below: deepest.get() - indent.get(),
         indent_before_list: start
             .checked_sub(1)
             .map(|before| blocks[before].block.indent()),
@@ -109,7 +109,7 @@ impl LiftedListItem {
                 self.others.get(before).map(|(_, indent)| *indent)
             });
         let by_rule = before.map_or(0, |indent| indent.get() + 1);
-        indent_at_most(by_rule.min(Indent::DEEPEST - self.depth))
+        indent_at_most(by_rule.min(Indent::DEEPEST - self.deepest_child_below))
     }
 
     /// The edit that drops the item in `gap` at `indent`, lowered to [`Self::deepest_indent_at`] that gap, or

@@ -112,7 +112,7 @@ struct Lifted {
     indent_step: u16,
     place: ListDragPlace,
     slides: Vec<Slide>,
-    taking: Duration,
+    slide_time: Duration,
     scrolling: DragScrolling,
 }
 
@@ -121,7 +121,7 @@ struct Settling {
     drawn: Vec<(BlockId, i64, f32)>,
     keeps_sideways: bool,
     since: HostTime,
-    taking: Duration,
+    slide_time: Duration,
     starts: Option<Vec<MovedBlock>>,
 }
 
@@ -334,7 +334,7 @@ impl ListDragging {
                 }
                 let starts = settling.starts.as_deref().unwrap_or_default();
                 let progress = time.0.saturating_sub(settling.since.0);
-                if progress >= settling.taking || starts.is_empty() {
+                if progress >= settling.slide_time || starts.is_empty() {
                     self.state = State::Idle;
                     return ListDragFrame::default();
                 }
@@ -344,8 +344,8 @@ impl ListDragging {
                         .map(|start| MovedBlock {
                             block: start.block,
                             moved_by: Vector::new(
-                                remaining(start.moved_by.x, progress, settling.taking),
-                                remaining(start.moved_by.y, progress, settling.taking),
+                                remaining(start.moved_by.x, progress, settling.slide_time),
+                                remaining(start.moved_by.y, progress, settling.slide_time),
                             ),
                         })
                         .collect(),
@@ -379,7 +379,7 @@ impl ListDragging {
                     from: slide.at(time),
                     to: *shift,
                     since: time,
-                    taking: lifted.taking,
+                    duration: lifted.slide_time,
                 };
             }
         }
@@ -390,7 +390,7 @@ fn lifted(
     item: BlockId,
     (press_x, press_y): (f32, i64),
     scene: &ListDragScene<'_>,
-    taking: Duration,
+    slide_time: Duration,
 ) -> Option<Lifted> {
     let item = lift_list_item(scene.run, item)?;
     let (lifted_extents, _) = extents(&item, scene.view)?;
@@ -411,11 +411,11 @@ fn lifted(
                 from: 0,
                 to: 0,
                 since: HostTime::default(),
-                taking,
+                duration: slide_time,
             };
             others
         ],
-        taking,
+        slide_time,
         scrolling: DragScrolling::default(),
         item,
     })
@@ -469,7 +469,7 @@ fn settling(
         drawn,
         keeps_sideways,
         since: time,
-        taking: lifted.taking,
+        slide_time: lifted.slide_time,
         starts: None,
     }
 }

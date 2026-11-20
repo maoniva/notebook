@@ -15,11 +15,11 @@ use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
+use super::DesktopError;
 use super::event_loop::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
 use super::winit_input_method::tell_input_method;
-use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
 
 mod placing;
@@ -101,7 +101,7 @@ impl<A: App> DrivenWindow<A> {
     pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, DesktopError> {
         let program_started = Instant::now();
         let preparation = WindowDrawingPreparation::start(None);
-        let mut event_loop = linux::event_loop().map_err(DesktopError::from_platform)?;
+        let mut event_loop = EventLoop::new().map_err(DesktopError::from_platform)?;
         let window_place_at_open = app.window_place_at_open();
         let attributes = window_attributes(
             WindowAttributes::default().with_title(options.title),

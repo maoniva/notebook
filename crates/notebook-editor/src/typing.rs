@@ -82,7 +82,7 @@ pub fn deletion(
     }
     let offset = selection.head.text_offset.get();
     let end = here.text.len();
-    let paragraph = here.paragraph;
+    let paragraph = here.layout;
     let towards_start = match movement {
         CaretMovement::Left => paragraph.character_before(offset),
         CaretMovement::WordLeft => {

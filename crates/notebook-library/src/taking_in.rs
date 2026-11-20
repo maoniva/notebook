@@ -1,7 +1,7 @@
 use notebook_model::NoteBlock;
 use notebook_store::{BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply};
 
-use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, whole};
+use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
 
 impl OpenLibrary {
     pub(crate) fn take_in_reply(&mut self, reply: StorageReply) -> bool {
@@ -76,8 +76,8 @@ impl OpenLibrary {
             .and_then(|anchor| NoteBlock::place_in(&launched.blocks, anchor.block));
         let read_before = anchor_place.unwrap_or(0);
         let read_after = launched.blocks.len() - read_before;
-        self.reaches_start = read_before < whole(blocks_before);
-        self.reaches_end = read_after < whole(blocks_after);
+        self.reaches_start = read_before < count_as_usize(blocks_before);
+        self.reaches_end = read_after < count_as_usize(blocks_after);
         self.loaded_blocks = launched.blocks;
         self.notebook = Some(OpenNotebook {
             id: launched.id,
@@ -89,7 +89,7 @@ impl OpenLibrary {
 
     fn take_in_blocks(&mut self, request: BlocksRequest, mut blocks: Vec<NoteBlock>) {
         self.saving.put_over_stored(&mut blocks);
-        let reaches = blocks.len() < whole(request.count);
+        let reaches = blocks.len() < count_as_usize(request.count);
         let from = Some(request.from);
         match request.direction {
             Direction::Forward => {

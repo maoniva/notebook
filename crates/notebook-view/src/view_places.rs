@@ -38,5 +38,5 @@ pub struct ViewportAnchor {
 pub enum Anchoring {
     KeepWhatIsOnScreen,
     KeepViewportOffset,
-    Explicit,
+    MoveToAnchor,
 }

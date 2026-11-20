@@ -38,7 +38,7 @@ impl UnitBoundaries<'_> {
         let block_start = self.input.block_range(here.block)?.start.0;
         let in_block = position.text_offset.get();
         let end = here.text.len();
-        let paragraph = here.paragraph;
+        let paragraph = here.layout;
         let within = match (unit, forward) {
             (TextUnit::Character, true) => paragraph.character_after(in_block),
             (TextUnit::Character, false) => paragraph.character_before(in_block),

@@ -1,7 +1,7 @@
 use notebook_model::{BlockId, NoteBlock, NoteId};
 use notebook_store::{BlocksAround, NotePart, NoteRequest, PlaceRequest, StorageRequest};
 
-use crate::open_library::{AwaitedAnswer, OpenLibrary, whole};
+use crate::open_library::{AwaitedAnswer, OpenLibrary, count_as_usize};
 
 impl OpenLibrary {
     /// Asks for the blocks of `part` of `note`, which take the place of the loaded blocks when they come. A read of
@@ -55,8 +55,8 @@ impl OpenLibrary {
         let is_first = notes.first().map(|first| first.id) == Some(request.note);
         let is_last = notes.last().map(|last| last.id) == Some(request.note);
         let (from_start, to_end) = match request.part {
-            NotePart::First(count) => (true, blocks.len() < whole(count)),
-            NotePart::Last(count) => (blocks.len() < whole(count), true),
+            NotePart::First(count) => (true, blocks.len() < count_as_usize(count)),
+            NotePart::Last(count) => (blocks.len() < count_as_usize(count), true),
             NotePart::Whole => (true, true),
         };
         self.reaches_start = is_first && from_start;
@@ -74,8 +74,8 @@ impl OpenLibrary {
             .get(place_index)
             .map(|note_block| note_block.block.id());
         let read_after = blocks.len() - place_index.min(blocks.len());
-        self.reaches_start = place_index < whole(request.blocks_before);
-        self.reaches_end = read_after < whole(request.blocks_after);
+        self.reaches_start = place_index < count_as_usize(request.blocks_before);
+        self.reaches_end = read_after < count_as_usize(request.blocks_after);
         self.saving.put_over_stored(&mut blocks);
         self.loaded_blocks = blocks;
     }

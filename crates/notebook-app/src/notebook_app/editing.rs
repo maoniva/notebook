@@ -54,7 +54,7 @@ impl NotebookApp {
 
     pub(super) fn report_own_change(&mut self, text: bool) {
         if let Some(view) = self.view.as_mut() {
-            view.give_up_still_margins();
+            view.give_up_margins_that_move_nothing();
         }
         self.follow_selection_with_input_text();
         if self.text_input_started {

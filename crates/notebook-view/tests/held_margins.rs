@@ -151,7 +151,7 @@ fn the_first_note_at_the_notebooks_top_keeps_its_margins_until_a_scroll_leaves_p
 #[test]
 fn going_on_to_write_elsewhere_keeps_held_margins_whose_giving_up_would_move_what_is_on_screen() {
     let mut view = two_short_notes_grown();
-    view.give_up_still_margins();
+    view.give_up_margins_that_move_nothing();
     assert_eq!(view.viewport_offset(), 301);
     assert_eq!(tops(view.laid_out_blocks()), [117, 408, 434, 460]);
 }

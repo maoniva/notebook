@@ -13,7 +13,6 @@ use std::time::Instant;
 use geometry::Size;
 use host_contract::HostAbilities;
 
-pub use crate::platform_clipboard::PlatformClipboard;
 pub use driven_window::{DrivenWindow, DrivenWindowOptions};
 pub use event_loop::run;
 pub use linux::{cache_folder, data_folder};

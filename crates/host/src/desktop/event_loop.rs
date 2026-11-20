@@ -16,7 +16,7 @@ use winit::event::{
     ButtonSource, ElementState, MouseButton, MouseScrollDelta, ScrollSource, StartCause,
     TouchPhase, WindowEvent,
 };
-use winit::event_loop::{ActiveEventLoop, ControlFlow};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{ModifiersState, NamedKey as WinitNamedKey};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
@@ -25,7 +25,7 @@ use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
-use super::{DesktopError, WindowOptions, linux};
+use super::{DesktopError, WindowOptions};
 use crate::frame_log::FrameLog;
 
 const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
@@ -33,10 +33,10 @@ const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
 /// Opens one window and runs `app` in it until the app closes it.
 ///
 /// The graphics card is made ready on a thread of its own while the window opens, and the app is started once the
-/// window and its drawing surface exist. Its frames are drawn on the graphics card, or with the software driver
-/// where the graphics card cannot present to the window, and presented at the screen refresh that follows each
-/// request for one, and at no other time unless the platform needs the window's content again. Clipboard requests are answered from the X11 clipboard when the X server
-/// named by `DISPLAY` can be reached, and as unavailable when it cannot.
+/// window and its drawing surface exist. Its frames are drawn on the graphics card, or with the software driver where
+/// the graphics card cannot present to the window, and presented at the screen refresh that follows each request for
+/// one, and at no other time unless the platform needs the window's content again. Clipboard requests are answered from
+/// the X11 clipboard when the X server named by `DISPLAY` can be reached, and as unavailable when it cannot.
 ///
 /// # Errors
 ///
@@ -50,7 +50,7 @@ pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), Deskt
             .as_ref()
             .map(|folder| folder.join(PIPELINES_FOLDER)),
     );
-    let event_loop = linux::event_loop().map_err(DesktopError::from_platform)?;
+    let event_loop = EventLoop::new().map_err(DesktopError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
     if let Some(frame_log) = &frame_log {

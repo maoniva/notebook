@@ -135,7 +135,7 @@ impl NotebookView {
     /// that holds no block yet is not held, since it has no margins on screen to keep.
     ///
     /// Every move of the viewport gives up the held margins it can, and so does
-    /// [`Self::give_up_still_margins`].
+    /// [`Self::give_up_margins_that_move_nothing`].
     pub fn hold_note_view_margins(&mut self, note: NoteId) {
         let holds_no_block = self
             .notes
@@ -151,13 +151,13 @@ impl NotebookView {
 
     /// Gives up every held margin whose giving up moves nothing on screen, as when the person goes on to write
     /// somewhere else.
-    pub fn give_up_still_margins(&mut self) {
+    pub fn give_up_margins_that_move_nothing(&mut self) {
         let mut index = 0;
         while index < self.held_margins.len() {
             let mut given_up = self.clone();
             given_up.held_margins.remove(index);
             given_up.place_again(Anchoring::KeepWhatIsOnScreen);
-            if given_up.shows_what(self) {
+            if given_up.shows_the_same_as(self) {
                 *self = given_up;
             } else {
                 index += 1;
@@ -234,8 +234,8 @@ impl NotebookView {
     /// allow. Any blank paper above the first note goes.
     pub fn set_viewport_anchor(&mut self, anchor: ViewportAnchor) {
         self.anchor = Some(anchor);
-        self.place_again(Anchoring::Explicit);
-        self.give_up_still_margins();
+        self.place_again(Anchoring::MoveToAnchor);
+        self.give_up_margins_that_move_nothing();
     }
 
     /// Moves the viewport offset by `pixels`, towards the end when positive, and stops at either end.
@@ -254,7 +254,7 @@ impl NotebookView {
         let before = self.viewport_position();
         self.scrolled_distance -= before;
         self.set_viewport_position(0);
-        self.give_up_still_margins();
+        self.give_up_margins_that_move_nothing();
     }
 
     /// Moves the viewport to the end of the notebook view.
@@ -403,7 +403,7 @@ impl NotebookView {
         }
     }
 
-    fn shows_what(&self, other: &Self) -> bool {
+    fn shows_the_same_as(&self, other: &Self) -> bool {
         let blocks_still = |shown: &Self, compared: &Self| {
             shown.blocks_in_viewport().iter().all(|placed| {
                 compared.placed.block(placed.block).is_some_and(|there| {
@@ -450,7 +450,7 @@ impl NotebookView {
             match anchoring {
                 Anchoring::KeepWhatIsOnScreen if on_screen => Some(anchored),
                 Anchoring::KeepWhatIsOnScreen | Anchoring::KeepViewportOffset => None,
-                Anchoring::Explicit => Some(anchored.max(0)),
+                Anchoring::MoveToAnchor => Some(anchored.max(0)),
             }
         });
         let lowest = anchored.unwrap_or(position);
@@ -469,7 +469,7 @@ impl NotebookView {
         let position = whole_pixels_difference(offset, self.paper_above_first_note);
         self.scrolled_distance += position - before;
         self.set_viewport_position(position);
-        self.give_up_still_margins();
+        self.give_up_margins_that_move_nothing();
     }
 
     fn set_viewport_position(&mut self, position: i64) {
