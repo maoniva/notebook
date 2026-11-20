@@ -23,6 +23,7 @@ use crate::frame_log::FrameLog;
 
 mod following;
 mod input;
+mod placing;
 
 use following::Following;
 
@@ -405,15 +406,21 @@ impl HostContentView {
                 host.set_preferences(preferences, now);
                 host
             }
-            (None, Some(app)) => running.host.insert(self.start_host(
-                app,
-                StartingState {
-                    view,
-                    abilities: MACOS_ABILITIES,
-                    preferences,
-                },
-                now,
-            )),
+            (None, Some(app)) => {
+                let mut host = self.start_host(
+                    app,
+                    StartingState {
+                        view,
+                        abilities: MACOS_ABILITIES,
+                        preferences,
+                    },
+                    now,
+                );
+                if let Some(place) = self.window_place_now() {
+                    host.report_window_place(place, now);
+                }
+                running.host.insert(host)
+            }
             (None, None) => return false,
         };
         let _ = lay_out_pass(

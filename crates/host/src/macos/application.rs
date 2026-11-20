@@ -2,7 +2,7 @@ use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
 use drawing_vello::RendererPreparation;
-use host_contract::App;
+use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -13,12 +13,14 @@ use objc2_app_kit::{
     NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
-    NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    NSIntersectsRect, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
+    NSString,
 };
 
 use super::host_view::{HostContentView, Starting, Timing};
 use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracing;
+use super::window_placing::frame_top_left;
 use super::{ScreenRegion, ScrollTraceError, WINDOW_REGION_VARIABLE, WindowOptions};
 use crate::frame_log::FrameLog;
 
@@ -82,6 +84,16 @@ define_class!(
         #[unsafe(method(windowDidChangeOcclusionState:))]
         fn window_did_change_occlusion_state(&self, _notification: &NSNotification) {
             self.note_occlusion();
+        }
+
+        #[unsafe(method(windowDidMove:))]
+        fn window_did_move(&self, _notification: &NSNotification) {
+            self.report_window_place();
+        }
+
+        #[unsafe(method(windowDidResize:))]
+        fn window_did_resize(&self, _notification: &NSNotification) {
+            self.report_window_place();
         }
     }
 );
@@ -176,6 +188,27 @@ fn place_in(window: &NSWindow, region: ScreenRegion, mtm: MainThreadMarker) {
     );
 }
 
+/// Moves `window` to where the app saved it, unless `NOTEBOOK_WINDOW_REGION` names a region, which keeps it there,
+/// and centres it on the main display if that place is on no screen connected now.
+fn place_at_saved_position(window: &NSWindow, position: ScreenPosition, mtm: MainThreadMarker) {
+    if std::env::var_os(WINDOW_REGION_VARIABLE).is_some() {
+        return;
+    }
+    let screens = NSScreen::screens(mtm);
+    let Some(main_display) = screens.firstObject() else {
+        return;
+    };
+    let (x, y) = frame_top_left(position, main_display.frame().size.height);
+    window.setFrameTopLeftPoint(NSPoint::new(x, y));
+    let frame = window.frame();
+    let on_a_screen = screens
+        .iter()
+        .any(|screen| NSIntersectsRect(screen.visibleFrame(), frame));
+    if !on_a_screen {
+        window.center();
+    }
+}
+
 /// Puts `window` in front of its app's windows in whichever Space is active, over an app in full screen too, for a
 /// window that measures or is driven: one that cannot be seen gets no drawable from the graphics card, so it would
 /// draw no frames.
@@ -227,8 +260,19 @@ impl AppDelegate {
         if let Some(frame_log) = &launch.timing.frame_log {
             frame_log.event_loop_made(Instant::now());
         }
-        let window = make_window(mtm, &launch.title, launch.size);
-        let frame = NSRect::new(NSPoint::ZERO, launch.size);
+        let mut app = launch.app;
+        let place = app.window_place_at_open();
+        let size = place.map_or(launch.size, |place| {
+            NSSize::new(
+                f64::from(place.size.width),
+                f64::from(place.size.height),
+            )
+        });
+        let window = make_window(mtm, &launch.title, size);
+        if let Some(position) = place.and_then(|place| place.position) {
+            place_at_saved_position(&window, position, mtm);
+        }
+        let frame = NSRect::new(NSPoint::ZERO, size);
         let prepared = launch.renderer_preparation.finish();
         if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
             frame_log.happening(
@@ -242,7 +286,7 @@ impl AppDelegate {
         }
         let content_view = match prepared.and_then(|renderer| {
             let starting = Starting {
-                app: launch.app,
+                app,
                 timing: launch.timing,
                 renderer,
             };
@@ -260,6 +304,9 @@ impl AppDelegate {
         window.setContentView(Some(&content_view));
         window.setDelegate(Some(ProtocolObject::from_ref(self)));
         window.makeKeyAndOrderFront(None);
+        if place.is_some_and(|place| place.maximised) && !window.isZoomed() {
+            window.zoom(None);
+        }
         content_view.note_window_opened();
         if let Some(trace) = launch.trace {
             scroll_tracing::start(&window, &content_view.scroll_view(), trace);
@@ -270,7 +317,14 @@ impl AppDelegate {
 
     fn request_close(&self) {
         if let Some(content_view) = self.ivars().content_view.get() {
+            content_view.report_window_place();
             content_view.request_close();
+        }
+    }
+
+    fn report_window_place(&self) {
+        if let Some(content_view) = self.ivars().content_view.get() {
+            content_view.report_window_place();
         }
     }
 
@@ -278,6 +332,7 @@ impl AppDelegate {
         let Some(content_view) = self.ivars().content_view.get() else {
             return NSApplicationTerminateReply::TerminateNow;
         };
+        content_view.report_window_place();
         content_view.request_close();
         if content_view.has_ended() {
             NSApplicationTerminateReply::TerminateNow
@@ -298,11 +353,13 @@ impl AppDelegate {
         else {
             return;
         };
-        content_view.set_visible(
-            window
-                .occlusionState()
-                .contains(NSWindowOcclusionState::Visible),
-        );
+        let visible = window
+            .occlusionState()
+            .contains(NSWindowOcclusionState::Visible);
+        if !visible {
+            content_view.report_window_place();
+        }
+        content_view.set_visible(visible);
     }
 }
 

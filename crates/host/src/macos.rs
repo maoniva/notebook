@@ -27,6 +27,7 @@ mod scroller_motion;
 mod text_commands;
 #[cfg(target_os = "macos")]
 mod text_input_client;
+mod window_placing;
 
 #[cfg(not(target_os = "macos"))]
 use std::path::PathBuf;
@@ -48,6 +49,7 @@ pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_
 pub use scroll_trace::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
 pub use text_commands::{standard_selector, text_command_for_selector};
+pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
 
 /// What the macOS host does itself: it owns a scroll view. The app draws the caret and the selection and runs the
 /// selection gestures.

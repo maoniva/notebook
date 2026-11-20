@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use host_contract::{HostTime, PointerShape, TextInputRequest};
+use host_contract::{HostTime, PointerShape, TextInputRequest, WindowPlace};
 use objc2::rc::Retained;
 use objc2::{AnyThread, DefinedClass, sel};
 use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions};
@@ -11,10 +11,11 @@ use crate::apple::ScrollerHost;
 use super::input::unmark;
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
-/// that wakes the app and the pointer's shape.
+/// that wakes the app and the pointer's shape, with the window's place before it was zoomed.
 #[derive(Debug, Default)]
 pub struct Following {
     pub text_input_started: bool,
+    pub before_zoomed: Option<WindowPlace>,
     wake_timer: Option<(HostTime, Retained<NSTimer>)>,
     pointer_shape: Option<PointerShape>,
 }
