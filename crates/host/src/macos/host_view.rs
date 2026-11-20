@@ -2,18 +2,29 @@ use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
-use host_contract::{App, HostTime, Lifecycle};
+use host_contract::{App, HostTime, Lifecycle, PointerButton, PointerPhase};
 use objc2::rc::{Retained, Weak};
+use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSResponder, NSView};
-use objc2_foundation::{NSObject, NSPoint, NSRect};
+use objc2_app_kit::{NSEvent, NSResponder, NSTextInputClient, NSView};
+use objc2_foundation::{
+    NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect,
+    NSTimer,
+};
 
 use super::MACOS_ABILITIES;
 use super::application::stop_application;
+use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
+use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use crate::apple::{MainThreadWake, ScrollerHost, StartingState};
 use crate::frame_log::FrameLog;
+
+mod following;
+mod input;
+
+use following::Following;
 
 /// What the content view starts with: the app, waiting for the first layout pass, when the program started, and
 /// the renderer its frames are drawn with.
@@ -35,12 +46,14 @@ struct Running {
     timing: Timing,
     views: HostViews,
     visible: bool,
+    keys: KeysToApp,
 }
 
 pub struct ContentViewIvars {
     running: RefCell<Running>,
     ended: Cell<bool>,
     lay_out_again: Cell<Option<MainThreadWake>>,
+    following: RefCell<Following>,
 }
 
 define_class!(
@@ -72,6 +85,143 @@ define_class!(
         fn view_did_change_effective_appearance(&self) {
             self.setNeedsLayout(true);
         }
+
+        #[unsafe(method(acceptsFirstResponder))]
+        fn accepts_first_responder(&self) -> bool {
+            true
+        }
+
+        #[unsafe(method(keyDown:))]
+        fn key_down(&self, event: &NSEvent) {
+            self.press_key(event);
+        }
+
+        #[unsafe(method(keyUp:))]
+        fn key_up(&self, event: &NSEvent) {
+            self.release_key(event);
+        }
+
+        #[unsafe(method(mouseDown:))]
+        fn mouse_down(&self, event: &NSEvent) {
+            self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Primary));
+        }
+
+        #[unsafe(method(mouseDragged:))]
+        fn mouse_dragged(&self, event: &NSEvent) {
+            self.send_mouse(event, PointerPhase::Move, None);
+        }
+
+        #[unsafe(method(mouseUp:))]
+        fn mouse_up(&self, event: &NSEvent) {
+            self.send_mouse(event, PointerPhase::Up, Some(PointerButton::Primary));
+        }
+
+        #[unsafe(method(rightMouseDown:))]
+        fn right_mouse_down(&self, event: &NSEvent) {
+            self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Secondary));
+        }
+
+        #[unsafe(method(rightMouseUp:))]
+        fn right_mouse_up(&self, event: &NSEvent) {
+            self.send_mouse(event, PointerPhase::Up, Some(PointerButton::Secondary));
+        }
+
+        #[unsafe(method(mouseMoved:))]
+        fn mouse_moved(&self, event: &NSEvent) {
+            self.send_mouse(event, PointerPhase::Move, None);
+        }
+
+        #[unsafe(method(mouseEntered:))]
+        fn mouse_entered(&self, event: &NSEvent) {
+            self.send_mouse(event, PointerPhase::Enter, None);
+        }
+
+        #[unsafe(method(mouseExited:))]
+        fn mouse_exited(&self, event: &NSEvent) {
+            self.send_mouse(event, PointerPhase::Leave, None);
+        }
+
+        #[unsafe(method(cursorUpdate:))]
+        fn cursor_update(&self, _event: &NSEvent) {
+            self.show_pointer_shape();
+        }
+
+        #[unsafe(method(wakeTimerFired:))]
+        fn wake_timer_fired(&self, _timer: &NSTimer) {
+            self.wake_app();
+        }
+    }
+
+    unsafe impl NSObjectProtocol for HostContentView {}
+
+    unsafe impl NSTextInputClient for HostContentView {
+        #[unsafe(method(insertText:replacementRange:))]
+        unsafe fn insert_text_for_appkit(&self, string: &AnyObject, replacement_range: NSRange) {
+            self.insert_text(string, replacement_range);
+        }
+
+        #[unsafe(method(doCommandBySelector:))]
+        unsafe fn do_command_for_appkit(&self, selector: Sel) {
+            self.do_command(selector);
+        }
+
+        #[unsafe(method(setMarkedText:selectedRange:replacementRange:))]
+        unsafe fn set_marked_text_for_appkit(
+            &self,
+            string: &AnyObject,
+            selected_range: NSRange,
+            replacement_range: NSRange,
+        ) {
+            self.set_marked_text(string, selected_range, replacement_range);
+        }
+
+        #[unsafe(method(unmarkText))]
+        fn unmark_text_for_appkit(&self) {
+            self.unmark_text();
+        }
+
+        #[unsafe(method(selectedRange))]
+        fn selected_range_for_appkit(&self) -> NSRange {
+            self.selected_range()
+        }
+
+        #[unsafe(method(markedRange))]
+        fn marked_range_for_appkit(&self) -> NSRange {
+            self.marked_range()
+        }
+
+        #[unsafe(method(hasMarkedText))]
+        fn has_marked_text_for_appkit(&self) -> bool {
+            self.has_marked_text()
+        }
+
+        #[unsafe(method_id(attributedSubstringForProposedRange:actualRange:))]
+        unsafe fn attributed_substring_for_appkit(
+            &self,
+            range: NSRange,
+            actual_range: *mut NSRange,
+        ) -> Option<Retained<NSAttributedString>> {
+            self.attributed_substring(range, actual_range)
+        }
+
+        #[unsafe(method_id(validAttributesForMarkedText))]
+        fn valid_attributes_for_appkit(&self) -> Retained<NSArray<NSAttributedStringKey>> {
+            NSArray::new()
+        }
+
+        #[unsafe(method(firstRectForCharacterRange:actualRange:))]
+        unsafe fn first_rect_for_appkit(
+            &self,
+            range: NSRange,
+            actual_range: *mut NSRange,
+        ) -> NSRect {
+            self.first_rect_for_range(range, actual_range)
+        }
+
+        #[unsafe(method(characterIndexForPoint:))]
+        fn character_index_for_appkit(&self, point: NSPoint) -> usize {
+            self.character_index_for_point(point)
+        }
     }
 );
 
@@ -102,11 +252,13 @@ impl HostContentView {
             timing,
             views,
             visible: true,
+            keys: KeysToApp::default(),
         };
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
             running: RefCell::new(running),
             ended: Cell::new(false),
             lay_out_again: Cell::new(None),
+            following: RefCell::new(Following::default()),
         });
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
         let content_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -114,6 +266,7 @@ impl HostContentView {
         content_view.addSubview(&drawing_view);
         content_view.addSubview(&scroll_view);
         content_view.setNeedsLayout(true);
+        content_view.track_the_mouse();
         let weak_content_view = Weak::new(&*content_view);
         content_view
             .ivars()
@@ -168,24 +321,36 @@ impl HostContentView {
         }
     }
 
-    fn with_host(&self, change: impl FnOnce(&mut ScrollerHost<Box<dyn App>>, HostTime)) {
-        let wants_close = {
+    fn with_host<R>(
+        &self,
+        change: impl FnOnce(&mut ScrollerHost<Box<dyn App>>, HostTime) -> R,
+    ) -> Option<R> {
+        self.with_running(|running, now| running.host.as_mut().map(|host| change(host, now)))
+            .flatten()
+    }
+
+    /// Calls `change` with what runs in the view and the host's time, unless a call of the platform's is already
+    /// inside one, then asks for the layout pass the app needs and follows what it asked of the platform.
+    fn with_running<R>(&self, change: impl FnOnce(&mut Running, HostTime) -> R) -> Option<R> {
+        let (answer, wants_close) = {
             let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
-                return;
+                return None;
             };
             let now = HostTime(running.timing.started.elapsed());
-            let Some(host) = running.host.as_mut() else {
-                return;
-            };
-            change(host, now);
-            if host.wants_layout() {
-                self.setNeedsLayout(true);
-            }
-            host.wants_close()
+            let answer = change(&mut running, now);
+            let wants_close = running.host.as_ref().is_some_and(|host| {
+                if host.wants_layout() {
+                    self.setNeedsLayout(true);
+                }
+                host.wants_close()
+            });
+            (answer, wants_close)
         };
+        self.follow_app();
         if wants_close {
             self.end_program();
         }
+        Some(answer)
     }
 
     fn lay_out(&self) {
@@ -195,6 +360,7 @@ impl HostContentView {
             };
             self.lay_out_running(&mut running)
         };
+        self.follow_app();
         if wants_close {
             self.end_program();
         }
@@ -214,7 +380,8 @@ impl HostContentView {
         starting: StartingState,
         now: HostTime,
     ) -> ScrollerHost<Box<dyn App>> {
-        let host = ScrollerHost::new(app, starting, now);
+        let mut host = ScrollerHost::new(app, starting, now);
+        host.use_clipboard(Box::new(Pasteboard::general()));
         let content_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {

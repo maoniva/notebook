@@ -67,8 +67,10 @@ const COMMANDS: [(&str, TextCommand); 40] = [
     ("toggleBoldface:", TextCommand::ToggleBold),
 ];
 
-/// The command an `AppKit` selector names, as `doCommandBySelector:` or a menu sends it, or `None` for one the
-/// contract cannot say, such as `moveToBeginningOfLine:` (`docs/not-yet.md`), `insertTab:` or `cancelOperation:`.
+/// The command an `AppKit` selector names, as `doCommandBySelector:` or a menu sends it.
+///
+/// It is `None` for a selector the contract cannot say, such as `moveToBeginningOfLine:` (`docs/not-yet.md`),
+/// `insertTab:` or `cancelOperation:`.
 #[must_use]
 pub fn text_command_for_selector(selector: &str) -> Option<TextCommand> {
     match selector {
@@ -81,10 +83,11 @@ pub fn text_command_for_selector(selector: &str) -> Option<TextCommand> {
     }
 }
 
-/// The selector `AppKit`'s standard key bindings give a named key with `modifiers` held, as
-/// `interpretKeyEvents:` sends it to `doCommandBySelector:` with a keyboard layout that composes nothing.
+/// The selector `AppKit`'s standard key bindings give a named key with `modifiers` held.
+///
+/// It is what `interpretKeyEvents:` sends to `doCommandBySelector:` with a keyboard layout that composes nothing.
 #[must_use]
-pub fn standard_selector(named: NamedKey, modifiers: Modifiers) -> Option<&'static str> {
+pub const fn standard_selector(named: NamedKey, modifiers: Modifiers) -> Option<&'static str> {
     let option = modifiers.contains(ModifierKey::Alt);
     let shift = modifiers.contains(ModifierKey::Shift);
     let selector = match (named, option, shift) {

@@ -3,12 +3,16 @@ mod application;
 #[cfg(target_os = "macos")]
 mod driven_window;
 #[cfg(target_os = "macos")]
+mod host_input;
+#[cfg(target_os = "macos")]
 mod host_view;
 #[cfg(target_os = "macos")]
 mod host_views;
 #[cfg(target_os = "macos")]
 mod native_reference;
 mod key_presses;
+#[cfg(target_os = "macos")]
+mod pasteboard;
 mod screen_region;
 mod scroll_comparison;
 mod scroll_input;
@@ -21,6 +25,8 @@ mod scroll_tracing;
 mod scroll_view;
 mod scroller_motion;
 mod text_commands;
+#[cfg(target_os = "macos")]
+mod text_input_client;
 
 #[cfg(not(target_os = "macos"))]
 use std::path::PathBuf;
@@ -31,6 +37,8 @@ use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Sc
 
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
+#[cfg(target_os = "macos")]
+pub use pasteboard::Pasteboard;
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
