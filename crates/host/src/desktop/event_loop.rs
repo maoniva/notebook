@@ -188,7 +188,7 @@ impl<A: App> DesktopLoop<A> {
                     host.turn_wheel(delta, scroll_phase(source, phase), now);
                 }
             }
-            WindowEvent::Ime(ref ime) => host.pass_input_method_event(input_method_event(ime)),
+            WindowEvent::Ime(ref ime) => host.pass_input_method_event(input_method_event(ime), now),
             WindowEvent::RedrawRequested => present_frame(open, self.frame_log.as_mut(), now),
             _ => {}
         }

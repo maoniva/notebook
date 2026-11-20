@@ -146,9 +146,10 @@ pub trait ScriptHost {
     /// Returns why the host has no such image, such as frames presented at another scale.
     fn last_frame_image(&self) -> Result<Option<Image>, String>;
 
-    /// How far an image of this host's frames may differ from a stored image, which the processor target drew, in
-    /// any channel of any pixel: nothing for a host that draws on the processor target.
-    fn frame_channel_difference(&self) -> u8 {
+    /// How far each channel of each pixel of the host's frames may differ from the processor renderer the stored
+    /// images were drawn with: none for a host that draws on the processor, and 2 for one that draws on the graphics
+    /// card (`docs/design/scripts.md`).
+    fn frame_channel_tolerance(&self) -> u8 {
         0
     }
 

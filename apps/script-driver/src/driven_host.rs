@@ -3,9 +3,11 @@ use std::io::Write as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use drawing_vello::{GRAPHICS_CARD_CHANNEL_DIFFERENCE, Image};
+use drawing_vello::Image;
 use geometry::{Point, Scale, Size};
-use host::driven::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
+use host::driven::{
+    DrivenWindow, DrivenWindowOptions, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta,
+};
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
     PointerButton, PointerPhase, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion,
@@ -64,6 +66,8 @@ impl DrivenHost {
             DrivenWindowOptions {
                 title: WINDOW_TITLE.to_owned(),
                 surface_size: state.area.size,
+                appearance: state.preferences.appearance,
+                scale: Some(state.area.scale),
                 frame_log: Box::new(frame_log),
             },
         )
@@ -303,18 +307,20 @@ impl ScriptHost for DrivenHost {
                 text,
                 selection_in_text,
                 clauses,
-            } => {
-                if !clauses.is_empty() {
-                    return Err("winit gives composing text no clauses".to_owned());
-                }
-                InputMethodEvent::Preedit {
-                    text: text.clone(),
-                    selection: Some((selection_in_text.start.0, selection_in_text.end.0)),
-                }
-            }
-            InputMethodInput::EndsComposing => {
-                return Err("winit ends a composition only with a commit".to_owned());
-            }
+            } if clauses.is_empty() => InputMethodEvent::Preedit {
+                text: text.clone(),
+                selection: Some((selection_in_text.start.0, selection_in_text.end.0)),
+            },
+            InputMethodInput::Composes {
+                text,
+                selection_in_text,
+                clauses,
+            } => InputMethodEvent::ComposedInClauses {
+                text: text.clone(),
+                selection: (selection_in_text.start.0, selection_in_text.end.0),
+                clauses: clauses.clone(),
+            },
+            InputMethodInput::EndsComposing => InputMethodEvent::CompositionKept,
             InputMethodInput::DeletesAroundSelection {
                 before_bytes,
                 after_bytes,
@@ -322,14 +328,17 @@ impl ScriptHost for DrivenHost {
                 before_bytes: *before_bytes,
                 after_bytes: *after_bytes,
             },
-            InputMethodInput::Replaces { .. } => {
-                return Err("winit cannot replace a range away from the caret".to_owned());
-            }
+            InputMethodInput::Replaces { range, text } => InputMethodEvent::TextReplacing {
+                range: (range.start.0, range.end.0),
+                text: text.clone(),
+            },
         };
         self.write_report(&format!(
             "  input: DrivenWindow::pass_input_method_event({event:?})"
         ));
-        self.window.pass_input_method_event(event);
+        self.window
+            .pass_input_method_event(event)
+            .map_err(|error| error.to_string())?;
         Ok(EventOutcome::Handled)
     }
 
@@ -371,10 +380,6 @@ impl ScriptHost for DrivenHost {
         self.window.last_image().is_some()
     }
 
-    fn frame_channel_difference(&self) -> u8 {
-        GRAPHICS_CARD_CHANNEL_DIFFERENCE
-    }
-
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
         let scale = self.scale();
         if (scale - 1.0).abs() > f32::EPSILON {
@@ -384,6 +389,10 @@ impl ScriptHost for DrivenHost {
             ));
         }
         Ok(self.window.last_image().cloned())
+    }
+
+    fn frame_channel_tolerance(&self) -> u8 {
+        FRAME_CHANNEL_TOLERANCE
     }
 
     fn step_starting(&mut self, line: usize, text: &str) {
@@ -400,11 +409,12 @@ impl ScriptHost for DrivenHost {
         self.window.write_to_frame_log(&rest);
         self.write_report(&rest);
         let until = Instant::now() + REST_AFTER_THE_LAST_STEP;
+        let drawn_before = self.window.frames_drawn();
         while Instant::now() < until {
             self.window
                 .turn_event_loop(SCREEN_REFRESH)
                 .map_err(|error| error.to_string())?;
-            if self.refresh()? {
+            if self.refresh()? && self.window.frames_drawn() > drawn_before {
                 return Err(format!(
                     "the host presented frame {} while nothing happened",
                     self.frames.presented()

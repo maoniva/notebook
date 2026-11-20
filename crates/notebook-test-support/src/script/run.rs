@@ -390,7 +390,7 @@ impl ScriptRun {
             image,
             &self.stored_images,
             name,
-            self.host.frame_channel_difference(),
+            self.host.frame_channel_tolerance(),
         )
     }
 }

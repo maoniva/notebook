@@ -22,6 +22,7 @@ use crate::frame_log::FrameLog;
 pub struct HostViews {
     pub drawing: LayerDrawing,
     last_presented: Option<Frame>,
+    frames_drawn: u64,
     frame_owed: bool,
     pub scroll_view: Retained<HostScrollView>,
     pub document_view: Retained<HostDocumentView>,
@@ -55,11 +56,17 @@ impl HostViews {
             Self {
                 drawing,
                 last_presented: None,
+                frames_drawn: 0,
                 frame_owed: false,
                 scroll_view,
                 document_view,
             },
         ))
+    }
+
+    /// How many frames were drawn and presented so far, leaving out those equal to the frame already on screen.
+    pub const fn frames_drawn(&self) -> u64 {
+        self.frames_drawn
     }
 }
 
@@ -160,6 +167,7 @@ pub fn draw_frame<A: App>(
         }
     }
     let was_presented = presented.is_ok();
+    views.frames_drawn += u64::from(was_presented);
     views.last_presented = was_presented.then_some(frame);
     was_presented
 }

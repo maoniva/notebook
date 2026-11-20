@@ -9,7 +9,7 @@ use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerPhase, RequestId,
     ScrollEvent, ScrollerMotion, ServiceResult, WindowPlace,
 };
-use host_test::TestHost;
+use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
 use notebook_test_support::{InputMethodInput, ScriptHost, run_script_on};
@@ -28,6 +28,15 @@ pub struct WatchedHost {
     pub steps: Rc<RefCell<Vec<String>>>,
     pub loaded_at_each_frame: Rc<RefCell<Vec<Vec<BlockId>>>>,
     pub finish_failure: Option<String>,
+    pub drawn_image: Option<DrawnImage>,
+}
+
+/// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel raised by
+/// `nudge`, as a host whose renderer differs by that much, and how far it says a channel may differ.
+#[derive(Clone, Copy, Debug)]
+pub struct DrawnImage {
+    pub nudge: u8,
+    pub channel_tolerance: u8,
 }
 
 impl ScriptHost for WatchedHost {
@@ -133,7 +142,15 @@ impl ScriptHost for WatchedHost {
     }
 
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
-        Err("this host keeps no images".to_owned())
+        let drawn = self.drawn_image.ok_or("this host keeps no images")?;
+        Ok(self
+            .host
+            .last_frame()
+            .map(|frame| nudged(&draw_image(frame), drawn.nudge)))
+    }
+
+    fn frame_channel_tolerance(&self) -> u8 {
+        self.drawn_image.map_or(0, |drawn| drawn.channel_tolerance)
     }
 
     fn step_starting(&mut self, line: usize, text: &str) {
@@ -145,26 +162,44 @@ impl ScriptHost for WatchedHost {
     }
 }
 
+fn nudged(image: &Image, nudge: u8) -> Image {
+    let mut pixels = image.premultiplied_rgba().to_vec();
+    for channel in &mut pixels[..3] {
+        *channel = channel.saturating_add(nudge);
+    }
+    let size = ImageSize {
+        width: image.width(),
+        height: image.height(),
+    };
+    Image::from_premultiplied_rgba(size, &pixels).expect("the pixels fill the image")
+}
+
 fn run_on_watched_host(
     text: &str,
     finish_failure: Option<&str>,
 ) -> (Result<(), String>, Vec<String>, Vec<String>) {
+    run_on_watched_host_drawing(Path::new("watched.script"), text, finish_failure, None)
+}
+
+fn run_on_watched_host_drawing(
+    script: &Path,
+    text: &str,
+    finish_failure: Option<&str>,
+    drawn_image: Option<DrawnImage>,
+) -> (Result<(), String>, Vec<String>, Vec<String>) {
     let steps = Rc::new(RefCell::new(Vec::new()));
     let mut hosts_opened = Vec::new();
-    let result = run_script_on(
-        Path::new("watched.script"),
-        text,
-        &mut |app, state, words| {
-            hosts_opened.push(words.to_owned());
-            let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
-                host: TestHost::new(app, state),
-                steps: Rc::clone(&steps),
-                loaded_at_each_frame: Rc::default(),
-                finish_failure: finish_failure.map(str::to_owned),
-            });
-            Ok(Some(host))
-        },
-    );
+    let result = run_script_on(script, text, &mut |app, state, words| {
+        hosts_opened.push(words.to_owned());
+        let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
+            host: TestHost::new(app, state),
+            steps: Rc::clone(&steps),
+            loaded_at_each_frame: Rc::default(),
+            finish_failure: finish_failure.map(str::to_owned),
+            drawn_image,
+        });
+        Ok(Some(host))
+    });
     let steps = steps.borrow().clone();
     (
         result.map_err(|failure| failure.to_string()),
@@ -217,166 +252,33 @@ fn a_host_that_cannot_be_opened_fails_the_first_step() {
     );
 }
 
-struct NudgedImageHost {
-    host: TestHost<NotebookApp>,
-    channel_difference: u8,
-}
+const FIRST_FRAME_SCRIPT: &str = "library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
 
-impl NudgedImageHost {
-    fn nudged_image(&self) -> Option<Image> {
-        let image = self.host.last_frame().map(host_test::draw_image)?;
-        let size = ImageSize {
-            width: image.width(),
-            height: image.height(),
-        };
-        let nudged: Vec<u8> = image
-            .premultiplied_rgba()
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .flat_map(|[red, green, blue, alpha]| [red.saturating_sub(1), *green, *blue, *alpha])
-            .collect();
-        Image::from_premultiplied_rgba(size, &nudged)
-    }
-}
-
-impl ScriptHost for NudgedImageHost {
-    fn app(&self) -> &NotebookApp {
-        self.host.app()
-    }
-
-    fn state(&self) -> HostState {
-        self.host.state()
-    }
-
-    fn refresh(&mut self) -> Result<bool, String> {
-        Ok(self.host.refresh().is_some())
-    }
-
-    fn force_frame(&mut self) -> Result<(), String> {
-        self.host.force_frame();
-        Ok(())
-    }
-
-    fn pass_thread_wakes(&mut self) {
-        self.host.pass_thread_wakes();
-    }
-
-    fn advance_time(&mut self, duration: Duration) {
-        self.host.advance_time(duration);
-    }
-
-    fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome {
-        self.host.send_scroll(scroll)
-    }
-
-    fn move_scroller(&mut self, _offset: f64, _motion: ScrollerMotion) -> EventOutcome {
-        EventOutcome::Ignored
-    }
-
-    fn resize_app_area(&mut self, _size: Size) -> Result<EventOutcome, String> {
-        Err("this host keeps its size".to_owned())
-    }
-
-    fn place_window(&mut self, _place: WindowPlace) -> Result<EventOutcome, String> {
-        Err("this host keeps its place".to_owned())
-    }
-
-    fn window_place_at_open(&self) -> Option<WindowPlace> {
-        None
-    }
-
-    fn send_mouse(
-        &mut self,
-        _phase: PointerPhase,
-        _position: Point,
-        _modifiers: Modifiers,
-    ) -> EventOutcome {
-        EventOutcome::Ignored
-    }
-
-    fn send_key(&mut self, _key: KeyEvent) -> EventOutcome {
-        EventOutcome::Ignored
-    }
-
-    fn set_window_focus(&mut self, _focused: bool) -> EventOutcome {
-        EventOutcome::Ignored
-    }
-
-    fn send_lifecycle(&mut self, _lifecycle: Lifecycle) {}
-
-    fn commit_text(&mut self, _text: &str) -> EventOutcome {
-        EventOutcome::Ignored
-    }
-
-    fn use_input_method(&mut self, _input: &InputMethodInput) -> Result<EventOutcome, String> {
-        Err("this host has no input method".to_owned())
-    }
-
-    fn launch_again(&mut self, _app: NotebookApp) -> Result<(), String> {
-        Err("this host launches once".to_owned())
-    }
-
-    fn answer_service(
-        &mut self,
-        _id: RequestId,
-        _result: ServiceResult,
-    ) -> Result<EventOutcome, String> {
-        Err("this host answers no service".to_owned())
-    }
-
-    fn take_requests(&mut self) -> Vec<HostRequest> {
-        self.host.take_requests()
-    }
-
-    fn has_drawn_frame(&self) -> bool {
-        self.host.last_frame().is_some()
-    }
-
-    fn last_frame_image(&self) -> Result<Option<Image>, String> {
-        Ok(self.nudged_image())
-    }
-
-    fn frame_channel_difference(&self) -> u8 {
-        self.channel_difference
-    }
-
-    fn step_starting(&mut self, _line: usize, _text: &str) {}
-
-    fn finish(&mut self) -> Result<(), String> {
-        Ok(())
-    }
-}
-
-fn run_on_nudged_image_host(channel_difference: u8) -> Result<(), String> {
-    let text = format!("{SCRIPT}expect frame like small-library-first-frame\n");
-    run_script_on(
-        Path::new("scripts/nudged.script"),
-        &text,
-        &mut |app, state, _| {
-            let host: Box<dyn ScriptHost> = Box::new(NudgedImageHost {
-                host: TestHost::new(app, state),
-                channel_difference,
-            });
-            Ok(Some(host))
-        },
-    )
-    .map_err(|failure| failure.to_string())
-}
+refresh
+expect frame like small-library-first-frame
+";
 
 #[test]
-fn a_frame_like_a_stored_image_may_differ_by_what_the_host_allows() {
-    assert_eq!(run_on_nudged_image_host(1), Ok(()));
-}
+fn a_frame_may_differ_from_its_stored_image_by_as_much_as_its_host_s_renderer_does() {
+    let within = DrawnImage {
+        nudge: 1,
+        channel_tolerance: 1,
+    };
+    let beyond = DrawnImage {
+        nudge: 2,
+        channel_tolerance: 1,
+    };
 
-#[test]
-fn a_frame_differing_from_a_stored_image_by_more_than_the_host_allows_fails() {
-    let result = run_on_nudged_image_host(0);
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/watched.script");
 
-    assert!(
-        result
-            .as_ref()
-            .is_err_and(|why| why.contains("the last frame differs from the stored image")),
-        "{result:?}"
-    );
+    let (within_result, _, _) =
+        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(within));
+    let (beyond_result, _, _) =
+        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(beyond));
+
+    assert_eq!(within_result, Ok(()));
+    assert!(beyond_result.is_err_and(|failure| failure.contains("differs from the stored image")));
 }

@@ -193,9 +193,15 @@ Every step means what it means on the test host, with these differences:
 - `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
   them, and `type` gives it each character's key going down with its text and then up.
 - `input method commits` gives the host an input method's commit, which it applies through the text input document.
-- `input method composes` and `input method deletes` give the host winit's `Preedit` and `DeleteSurrounding`. winit
-  gives no clauses, no end to a composition but a commit, and no range away from the caret, so composing in clauses,
-  `input method ends composing` and `input method replaces` fail the step there.
+- `input method composes` and `input method deletes` give the Linux host winit's `Preedit` and `DeleteSurrounding`.
+  winit gives no clauses, no end to a composition but a commit, and no range away from the caret, so composing in
+  clauses, `input method ends composing` and `input method replaces` fail the step there. The macOS host takes them
+  as `AppKit`'s calls of `NSTextInputClient`: `setMarkedText:selectedRange:replacementRange:` with the clauses,
+  `unmarkText` and `insertText:replacementRange:` with the range; `input method deletes` fails the step there, since
+  `AppKit` has no call for it.
+- On the Mac, `type` and `press keys for` give the content view's key handling each key, and a key the text input
+  system takes is turned into text or a command as `AppKit`'s standard key bindings do for a keyboard layout that
+  composes nothing, not through the input source the person chose (`docs/not-yet.md`).
 - `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and
   `click control for` give the host the modifier keys held, the pointer's place in device pixels and the primary
   button going down or up there; `window gains focus` and `window loses focus` give it the focus.
@@ -212,14 +218,23 @@ Every step means what it means on the test host, with these differences:
 - The finger steps and `tap at` fail the step: the Linux host passes no touches.
 - `platform selects`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
-- `expect frame like` compares the image the host presented, and fails at a scale other than 1.
-- Which renderer drew a frame: the graphics card target (vello_gpu), on the Mac's graphics card and, under Xvfb on
-  Linux, on the software driver; the driven window reads each frame back after presenting it. The stored images and
-  the test host are drawn by the processor target (vello_cpu). The two may differ by at most 2 in any channel of any
-  pixel (`drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`): `livetree task graphics-card-pixels` finds at most 1 on its
-  page, on the graphics card and on the software driver, and the real program's frames under `livetree task
-  end-to-end` reach 2 at a dozen pixels on glyph edges, so `expect frame like` on the driver allows that much and on the test
-  host allows nothing. The Mac fails `expect frame like` at its scale of 2 before comparing pixels.
+- `expect frame like` compares the image the host presented, and fails at a scale other than 1. The driven window
+  on the Mac draws at the scale the scene names, 1, in place of its screen's 2, so its frames compare with the stored
+  images; the Linux host draws at its screen's.
+- `app area` cannot be taller or wider than the display the driven window opens on: the agent display on the Mac is
+  1440 × 900 points, and `AppKit` keeps a window inside it, so a script that asks for more fails there
+  (`docs/not-yet.md`).
+- Which renderer drew a frame: the graphics card target (vello_gpu) on both desktop hosts, on the Mac's graphics card
+  and, under Xvfb on Linux, on the software driver; the driven window reads each frame back after presenting it. The
+  stored images and the test host are drawn by the processor target (vello_cpu). **The rule for stored images:** a
+  frame drawn on the graphics card may differ from the stored image by at most 2 in any channel of any pixel, and one
+  drawn on the processor not at all; the driver takes the number from the host (`host::driven::FRAME_CHANNEL_TOLERANCE`,
+  which is `drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`). On 19 November 2026 every stored image a script
+  compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded rectangle in
+  `toolbar-shown-over-a-selection`, 8 pixels at 2. On Linux the same day, every script passed on the software driver
+  under it, and the end-to-end check's frames differed by 2 at about a dozen pixels on glyph edges, by 1 elsewhere.
+  `livetree task graphics-card-pixels` holds its own drawing, which has no toolbar, to 1, on the Intel card and on the
+  software driver. A stored image is drawn on the processor and never stored from the graphics card.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest.
 

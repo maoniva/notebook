@@ -1,8 +1,8 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{
-    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, InputOffset, InputRange, InputSelection, RangeRect, TextDirection,
+    App, ComposingClause, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent,
+    HostEventKind, HostRequest, InputOffset, InputRange, InputSelection, RangeRect, TextDirection,
     TextInputDocument, TextUnit, WritingDirection,
 };
 
@@ -21,6 +21,7 @@ pub struct DocumentApp {
     pub hit_kind: HitKind,
     response: Response,
     queued: Vec<HostRequest>,
+    pub clauses: Vec<ComposingClause>,
 }
 
 impl DocumentApp {
@@ -36,6 +37,7 @@ impl DocumentApp {
             hit_kind: HitKind::Text,
             response: Box::new(|_| Vec::new()),
             queued: Vec::new(),
+            clauses: Vec::new(),
         }
     }
 
@@ -186,6 +188,7 @@ impl TextInputDocument for DocumentApp {
     }
 
     fn set_composing(&mut self, composition: Composition) {
+        self.clauses.clone_from(&composition.clauses);
         let range = composition.range;
         self.text
             .replace_range(range.start.0..range.end.0, &composition.text);

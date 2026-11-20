@@ -124,11 +124,11 @@ fn window_options(title: &str) -> WindowOptions {
     }
 }
 
-fn random_seed() -> u64 {
+pub fn random_seed() -> u64 {
     RandomState::new().hash_one(std::process::id())
 }
 
-fn wall_clock() -> Time {
+pub fn wall_clock() -> Time {
     let since_epoch = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();

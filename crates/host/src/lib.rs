@@ -51,8 +51,11 @@ pub mod ios;
 /// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
 /// [`macos::run`] returns [`macos::RunError::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
 pub mod macos;
+mod platform_clipboard;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod platform_input;
+
+pub use platform_clipboard::PlatformClipboard;
 mod thread_wakes;
 /// The driven window of the desktop program's host on its platform, for running a script against the real program.
 ///
@@ -73,6 +76,10 @@ pub mod driven {
     pub use crate::macos::{
         DrivenWindow, DrivenWindowError, DrivenWindowOptions, MACOS_ABILITIES as HOST_ABILITIES,
     };
+
+    /// How far each channel of each pixel of a frame the driven window presents may differ from the processor
+    /// renderer's: both desktop hosts draw on the graphics card (`docs/design/scripts.md`).
+    pub const FRAME_CHANNEL_TOLERANCE: u8 = drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE;
     pub use crate::platform_input::{InputMethodEvent, WheelDelta};
 }
 /// The one window of a desktop program, on its platform's own host: [`desktop`] on Linux and [`macos`] on macOS.

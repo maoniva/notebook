@@ -17,15 +17,15 @@ mod input_method;
 mod services;
 
 use super::pixels::device_pixels;
-use super::platform_clipboard::PlatformClipboard;
 use super::window_placing::WindowPlacing;
 use crate::fallback_preferences::fallback_preferences;
+use crate::platform_clipboard::PlatformClipboard;
 pub use crate::platform_input::WheelDelta;
 use crate::thread_wakes::ThreadWakes;
 use input_method::InputMethodPushes;
 pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
-    SurroundingText, surrounding_text,
+    SurroundingText, surrounding_text, winit_sends,
 };
 
 /// The size of a window's drawing surface, in device pixels, and how many device pixels make one pixel.
@@ -300,9 +300,9 @@ impl<A: App> WindowHost<A> {
     }
 
     /// Commits text from an input method over the composing text, or else the selection, through the app's text
-    /// input document, when the app has started text input.
-    pub fn commit_text(&mut self, text: &str) {
-        self.pass_input_method_event(InputMethodEvent::Commit(text.to_owned()));
+    /// input document at `now`, when the app has started text input.
+    pub fn commit_text(&mut self, text: &str, now: HostTime) {
+        self.pass_input_method_event(InputMethodEvent::Commit(text.to_owned()), now);
     }
 
     fn type_over_selection(&mut self, text: &str) {

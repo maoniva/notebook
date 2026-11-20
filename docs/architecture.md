@@ -347,8 +347,26 @@ other than the scroll.
   outlines kept between frames). Scrolling presents about 5,400 frames where Xvfb took about 15,700, since the
   compositor paces them at 60 Hz; fewer frames each take in more, so the app's part of the longest grew from 7.4 to
   14 to 18 ms. The owner accepted slower numbers on this machine (ADR 0010), and the budgets record them.
-- What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac, a real reboot and
-  screens beyond 1200 × 900.
+- What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac's scrolling and
+  reading, a real reboot and screens beyond 1200 × 900.
+
+### On the Mac
+
+Measured on 19 November 2026 by `tools/speed-mac.sh` (ticket #53) on the owner's M1 Mac, in a 1200 × 900 window on
+the built-in Retina display marked for agents (60 Hz, a scale of 2, leased alone), with the same large generated
+library, the program built in release and drawing on the graphics card. No key can be posted to the program from an
+agent's session, so typing goes through the host's driven window: each key enters where `keyDown:` hands it on and
+is followed at once by a layout pass that draws and presents its frame, and the time to the frame is to the end of
+presenting into the `CAMetalLayer`, not to the glass. The same budgets apply, the ones set on Linux's graphics card since ticket #79; the cold open has none on the Mac.
+
+| What | Budget | On the Mac |
+|---|---|---|
+| The work for one keystroke | 95 in 100 within 3 ms | 95 in 100 within 0.45 ms; the slowest 2.48 ms |
+| A key press to its frame | 99 in 100 within 36 ms, each in one frame (16.7 ms when measured) | 99 in 100 within 5.99 ms, every key in one frame; the slowest 27.06 ms, of which drawing on the graphics card 24.4 ms |
+| Saving 3 unsaved blocks | 95 in 100 within 3 ms | 95 in 100 within 1.09 ms; the slowest 2.62 ms, the first save |
+| Cold open, a later launch: from spawning the process to its first frame presented, the median of 10 | none | 170.2 ms, from 149.9 to 176.8; about 85 ms of it is `AppKit` launching before the window exists. A first launch, which compiles the graphics card's shaders, took 1.27 s (ADR 0010) |
+| Select All in the 8,200-block note | none | 569.5 ms from the key to its frame, 559.2 ms of it handling the key |
+
 
 ### Scrolling on the Mac
 

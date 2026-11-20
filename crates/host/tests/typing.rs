@@ -210,7 +210,7 @@ fn a_key_whose_text_is_a_control_character_types_nothing() {
 fn text_an_input_method_commits_replaces_the_selection() {
     let mut host = WindowHost::new(TypingApp::new("ab", true), SURFACE, AT_START);
 
-    host.commit_text("日本");
+    host.commit_text("日本", AT_START);
 
     assert_eq!(host.app().text, "ab日本");
     assert_eq!(host.app().caret, 8);

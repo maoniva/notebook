@@ -100,8 +100,9 @@ none of which is on an `ssh` command's `PATH`.
 
 - `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
   (`tools/drive-mac.sh`): one window per script on the leased agent display, which ignores the mouse, never takes
-  the keyboard and closes when its script ends. Frames are saved at the screen's scale of 2, so `expect frame like`
-  fails there by design. The macOS host takes no keys or pointer presses yet, so scripts that use them fail.
+  the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance, so
+  `expect frame like` compares there, allowing 2 in a channel for the graphics card (`docs/design/scripts.md`). A
+  script whose app area is taller than the display's 900 points fails there.
 - `tools/compare-scrolling-mac.sh [scroll ...]` runs a scroll on the program and on `NSTextView` and prints where
   their traces differ (`docs/design/driving-a-host.md`, "Scroll traces on macOS"). It plays trackpad drags, wheel
   clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission, on the

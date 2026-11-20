@@ -1,0 +1,17 @@
+# Text the input system puts in the document arrives with no event, as macOS's insertText: and iOS's on-screen
+# keyboard give it, so the host asks for the document at its time now: the edit is timed then, not at the last
+# event the app was sent.
+
+note
+  body "Milk"
+host linux desktop, macos desktop, ios
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+wait 1500 ms
+input method commits "s"
+expect note 1 blocks body "Milks"
+expect note 1 modified at 2026-11-19 09:00:01.500
+refresh
+expect frame
