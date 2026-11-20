@@ -25,7 +25,7 @@ pub use request::{
     ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
 };
 pub use state::{
-    AppArea, EditMenu, Appearance, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
+    AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
     Preferences, Scrolling,
 };
 pub use text_input::{

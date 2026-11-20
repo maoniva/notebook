@@ -7,15 +7,17 @@
 //! names. [`ToolbarPlacement`] decides where the toolbar floats beside the selection, and keeps it still while the
 //! person formats.
 
+mod controls;
 mod pictures;
 mod placement;
 mod toolbar;
 
+pub use controls::{
+    ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, OWN_CONTROL_NAMES,
+    ToolbarControl,
+};
 pub use placement::{
     PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
     selection_keeps_toolbar_place, toolbar_reach_below_caret,
 };
-pub use toolbar::{
-    ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, OWN_CONTROL_NAMES, Toolbar,
-    ToolbarControl, ToolbarResponse, ToolbarState,
-};
+pub use toolbar::{SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};

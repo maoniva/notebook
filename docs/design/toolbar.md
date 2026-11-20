@@ -43,8 +43,8 @@ From the leading end, with dividers (`|`) between groups:
   press on a segment runs its action.
 - **Undo and redo** are on a finger's toolbar only, since a phone has no keys for them, and are disabled while there is
   no step to undo or redo.
-- **More** opens a short menu by the toolbar: a column of worded controls on the same glass, below the more control
-  when it fits and above it otherwise. It holds the item that opens the platform's edit menu, named by the host
+- **More** opens a small menu by the toolbar: its items as worded controls on the same glass, 8 below the bar with
+  its right end at the more control's when it fits, and 8 above the bar otherwise. It holds the item that opens the platform's edit menu, named by the host
   (`HostAbilities::edit_menu`, below), such as "Open iOS Menu". On a host with no such menu the menu would be empty,
   so the more control and its divider are left out. A press on an item runs it and closes the menu; a press anywhere
   else, or the toolbar hiding, closes it too.

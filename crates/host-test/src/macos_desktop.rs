@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use geometry::{Insets, Scale, Size};
-use host_contract::{EditMenu, 
-    AppArea, Appearance, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
+use host_contract::{
+    AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
     Preferences, Scrolling,
 };
 

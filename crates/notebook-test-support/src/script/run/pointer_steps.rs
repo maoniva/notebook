@@ -46,10 +46,7 @@ impl ScriptRun {
                     )
                 })
                 .ok_or_else(|| {
-                    format!(
-                        "expected a control for \"{}\" in the last frame, but it drew none",
-                        name
-                    )
+                    format!("expected a control for \"{name}\" in the last frame, but it drew none")
                 }),
         }
     }

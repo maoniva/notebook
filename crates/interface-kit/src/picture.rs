@@ -6,8 +6,10 @@ pub const PICTURE_GRID: f32 = 24.0;
 
 const PEN_WIDTH: f32 = 1.75;
 
-/// A picture on a control: lines, curves and dots on a grid [`PICTURE_GRID`] units wide and tall, from its top left
-/// corner, scaled to the picture's size when it is drawn. Lines are drawn with a round pen 1.75 units wide.
+/// A picture on a control: lines, curves and dots on a grid.
+///
+/// The grid is [`PICTURE_GRID`] units wide and tall, from its top left corner, and is scaled to the picture's size
+/// when it is drawn. Lines are drawn with a round pen 1.75 units wide.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Picture {
     /// Its pieces, in order.

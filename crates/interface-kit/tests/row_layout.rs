@@ -75,7 +75,7 @@ fn a_point_outside_the_row_hits_nothing() {
     }
 }
 
-fn row_of_items(items: Vec<interface_kit::RowItem>) -> interface_kit::Row {
+const fn row_of_items(items: Vec<interface_kit::RowItem>) -> interface_kit::Row {
     let mut row = interface_kit::Row::of_items(items, interface_kit::Theme::LIGHT);
     row.place_at(Point::new(100.0, 50.0));
     row
@@ -131,7 +131,12 @@ fn a_finger_s_row_is_fifty_tall_with_controls_of_thirty_eight() {
     let buttons = ["B", "I"]
         .iter()
         .map(|label| {
-            interface_kit::Button::labelled(&mut fonts, label, text_layout::TextStyle::PLAIN, &theme)
+            interface_kit::Button::labelled(
+                &mut fonts,
+                label,
+                text_layout::TextStyle::PLAIN,
+                &theme,
+            )
         })
         .collect();
     let row = interface_kit::Row::new(buttons, theme);

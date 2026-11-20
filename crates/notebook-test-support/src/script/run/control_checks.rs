@@ -3,14 +3,10 @@ use geometry::Rect;
 use super::ScriptRun;
 
 impl ScriptRun {
-    pub(super) fn check_control(
-        &self,
-        name: &str,
-        expected: Option<Rect>,
-    ) -> Result<(), String> {
+    pub(super) fn check_control(&self, name: &str, expected: Option<Rect>) -> Result<(), String> {
         let expected_text = expected.map_or_else(
-            || format!("no control for \"{}\"", name),
-            |rect| format!("the control for \"{}\" at {}", name, rect_words(rect)),
+            || format!("no control for \"{name}\""),
+            |rect| format!("the control for \"{name}\" at {}", rect_words(rect)),
         );
         if !self.host.has_drawn_frame() {
             return Err(format!(

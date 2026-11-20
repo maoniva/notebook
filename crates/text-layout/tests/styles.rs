@@ -98,9 +98,9 @@ fn italic_text_comes_from_the_italic_files() {
     let plain_font = match &drawn(&lay_out("Note", &[], BODY))[0] {
         DisplayItem::GlyphRun(glyph_run) => glyph_run.font.clone(),
         DisplayItem::FillRect { .. }
-            | DisplayItem::FillRoundedRect { .. }
-            | DisplayItem::StrokePath { .. }
-            | DisplayItem::Clip { .. } => {
+        | DisplayItem::FillRoundedRect { .. }
+        | DisplayItem::StrokePath { .. }
+        | DisplayItem::Clip { .. } => {
             panic!("text draws glyphs")
         }
     };

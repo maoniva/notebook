@@ -1,143 +1,19 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{EditMenu, PointerEvent, PointerKind};
-use interface_kit::{Button, ControlLook, Picture, Row, RowItem, Theme};
+use interface_kit::{Button, ControlLook, Row, RowItem, Theme};
 use notebook_editor::{Action, action_named};
 use notebook_model::{Formats, Kind};
-use text_layout::{Fonts, TextStyle};
+use text_layout::Fonts;
 
-use crate::pictures;
-
-/// One control of the toolbar: its name, what it shows and which group it sits in.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ToolbarControl {
-    /// Its name: the name of its action in the action table, or `list` or `more` for the toolbar's own controls.
-    pub name: &'static str,
-    /// What it shows.
-    pub face: ControlFace,
-    /// The group of controls it belongs to, set apart from the next group by a divider.
-    pub group: ControlGroup,
-}
-
-/// What a toolbar control shows.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ControlFace {
-    /// Letters in a style, on a square control.
-    Letters(&'static str, TextStyle),
-    /// A word, on a control as wide as the word.
-    Word(&'static str),
-    /// A drawn picture, on a square control.
-    Picture(Picture),
-    /// Letters on one segment of the segmented control the group makes.
-    Segment(&'static str),
-}
-
-/// A group of the toolbar's controls, set apart from the next group by a divider.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ControlGroup {
-    /// Cut, shown while the selection holds characters.
-    Cut,
-    /// Copy, shown while the selection holds characters.
-    Copy,
-    /// Paste, shown while the clipboard holds something to paste.
-    Paste,
-    /// Bold, italic, underline, strikethrough and highlight.
-    Formats,
-    /// The list control.
-    List,
-    /// Outdent and indent.
-    Indents,
-    /// Large heading, small heading and body, as one segmented control.
-    Headings,
-    /// Select all, shown while the selection holds characters and is not the whole note.
-    SelectAll,
-    /// Undo and redo.
-    UndoAndRedo,
-    /// The more control, which opens the menu.
-    More,
-}
-
-const fn control(name: &'static str, face: ControlFace, group: ControlGroup) -> ToolbarControl {
-    ToolbarControl { name, face, group }
-}
-
-const fn letters(name: &'static str, text: &'static str, style: TextStyle) -> ToolbarControl {
-    control(name, ControlFace::Letters(text, style), ControlGroup::Formats)
-}
-
-const fn picture(name: &'static str, picture: Picture, group: ControlGroup) -> ToolbarControl {
-    control(name, ControlFace::Picture(picture), group)
-}
-
-const fn segment(name: &'static str, text: &'static str) -> ToolbarControl {
-    control(name, ControlFace::Segment(text), ControlGroup::Headings)
-}
-
-const BOLD: ToolbarControl = letters("bold", "B", TextStyle::BOLD);
-const ITALIC: ToolbarControl = letters("italic", "I", TextStyle::ITALIC);
-const UNDERLINE: ToolbarControl = letters("underline", "U", TextStyle::UNDERLINE);
-const STRIKETHROUGH: ToolbarControl = letters("strikethrough", "S", TextStyle::STRIKETHROUGH);
-const HIGHLIGHT: ToolbarControl = letters("highlight", "A", TextStyle::HIGHLIGHT);
-const LIST: ToolbarControl = picture("list", pictures::BULLET_LIST, ControlGroup::List);
-const OUTDENT: ToolbarControl = picture("outdent", pictures::OUTDENT, ControlGroup::Indents);
-const INDENT: ToolbarControl = picture("indent", pictures::INDENT, ControlGroup::Indents);
-const LARGE_HEADING: ToolbarControl = segment("large heading", "T1");
-const SMALL_HEADING: ToolbarControl = segment("small heading", "T2");
-const BODY: ToolbarControl = segment("body", "Aa");
-const MORE: ToolbarControl = picture("more", pictures::MORE, ControlGroup::More);
-
-/// The toolbar's controls with a finger, from the leading end.
-pub const FINGER_CONTROLS: &[ToolbarControl] = &[
-    control("cut", ControlFace::Word("Cut"), ControlGroup::Cut),
-    control("copy", ControlFace::Word("Copy"), ControlGroup::Copy),
-    control("paste", ControlFace::Word("Paste"), ControlGroup::Paste),
-    BOLD,
-    ITALIC,
-    UNDERLINE,
-    STRIKETHROUGH,
-    HIGHLIGHT,
-    LIST,
-    OUTDENT,
-    INDENT,
-    LARGE_HEADING,
-    SMALL_HEADING,
-    BODY,
-    control(
-        "select all",
-        ControlFace::Word("Select All"),
-        ControlGroup::SelectAll,
-    ),
-    picture("undo", pictures::UNDO, ControlGroup::UndoAndRedo),
-    picture("redo", pictures::REDO, ControlGroup::UndoAndRedo),
-    MORE,
-];
-
-/// The toolbar's controls with a mouse or a pen, from the leading end.
-pub const MOUSE_CONTROLS: &[ToolbarControl] = &[
-    LIST,
-    OUTDENT,
-    INDENT,
-    BOLD,
-    ITALIC,
-    UNDERLINE,
-    STRIKETHROUGH,
-    HIGHLIGHT,
-    LARGE_HEADING,
-    SMALL_HEADING,
-    BODY,
-    MORE,
-];
-
-/// The name of the more menu's item that opens the platform's edit menu.
-pub const OPEN_EDIT_MENU: &str = "open edit menu";
-
-/// The names of the toolbar's controls that name no action from the action table: the list control, the more
-/// control and the more menu's item.
-pub const OWN_CONTROL_NAMES: &[&str] = &["list", "more", OPEN_EDIT_MENU];
+use crate::controls::{
+    ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, NextList, OPEN_EDIT_MENU,
+    ToolbarControl,
+};
 
 const MENU_GAP: f32 = 8.0;
 
-const fn unchecked(kind: Kind) -> Kind {
+pub const fn unchecked(kind: Kind) -> Kind {
     match kind {
         Kind::Checkbox { .. } => Kind::Checkbox { checked: false },
         other => other,
@@ -156,59 +32,22 @@ pub struct ToolbarState {
     pub can_undo: bool,
     /// There is an undone step to redo.
     pub can_redo: bool,
-    /// The selection holds characters, so Cut and Copy apply.
-    pub holds_characters: bool,
-    /// The selection is the whole note, so Select All would change nothing.
-    pub whole_note_selected: bool,
+    /// What the selection holds, which says whether Cut, Copy and Select All apply.
+    pub selection: SelectionHolds,
     /// The clipboard holds something the app can paste.
     pub clipboard_holds_paste: bool,
 }
 
-/// The list kind a press of the list control gives next.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum NextList {
-    Bullet,
-    Numbered,
-    Checkbox,
-    None,
-}
-
-impl NextList {
-    fn after(kind: Option<Kind>) -> Self {
-        match kind.map(unchecked) {
-            Some(Kind::Bullet) => Self::Numbered,
-            Some(Kind::Numbered) => Self::Checkbox,
-            Some(Kind::Checkbox { .. }) => Self::None,
-            _ => Self::Bullet,
-        }
-    }
-
-    const fn picture(self) -> Picture {
-        match self {
-            Self::Bullet => pictures::BULLET_LIST,
-            Self::Numbered => pictures::NUMBERED_LIST,
-            Self::Checkbox => pictures::CHECKBOX_LIST,
-            Self::None => pictures::NO_LIST,
-        }
-    }
-
-    const fn action(self) -> Action {
-        match self {
-            Self::Bullet => Action::ToggleListKind(Kind::Bullet),
-            Self::Numbered => Action::ToggleListKind(Kind::Numbered),
-            Self::Checkbox => Action::ToggleListKind(Kind::Checkbox { checked: false }),
-            Self::None => Action::SetKind(Kind::Body),
-        }
-    }
-
-    const fn described(self) -> &'static str {
-        match self {
-            Self::Bullet => "list next bullet",
-            Self::Numbered => "list next numbered",
-            Self::Checkbox => "list next checkbox",
-            Self::None => "list next none",
-        }
-    }
+/// What a selection holds, as the toolbar's clipboard words and Select All see it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SelectionHolds {
+    /// No characters: the selection is a caret.
+    #[default]
+    Caret,
+    /// Characters, but not the whole note.
+    Characters,
+    /// The whole note it is in.
+    WholeNote,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -270,10 +109,9 @@ impl Toolbar {
             .collect();
         let presses = controls.iter().map(press_of).collect();
         let menu = match edit_menu {
-            EditMenu::OnRequest(name) => Some(Row::new(
-                vec![Button::worded(fonts, name, &theme)],
-                theme,
-            )),
+            EditMenu::OnRequest(name) => {
+                Some(Row::new(vec![Button::worded(fonts, name, &theme)], theme))
+            }
             EditMenu::None => None,
         };
         let mut toolbar = Self {
@@ -287,7 +125,10 @@ impl Toolbar {
             room_width: f32::INFINITY,
             menu,
             menu_open: false,
-            room: Rect::new(Point::new(0.0, 0.0), Size::new(f32::INFINITY, f32::INFINITY)),
+            room: Rect::new(
+                Point::new(0.0, 0.0),
+                Size::new(f32::INFINITY, f32::INFINITY),
+            ),
         };
         toolbar.fill_row(fonts);
         toolbar
@@ -315,7 +156,7 @@ impl Toolbar {
     }
 
     /// Closes the menu and scrolls the row back to its leading end, as the toolbar hides.
-    pub fn hide(&mut self) {
+    pub const fn hide(&mut self) {
         self.menu_open = false;
         self.row.scroll_to_leading_end();
     }
@@ -541,9 +382,9 @@ fn press_of(control: &ToolbarControl) -> Press {
 
 const fn shows_in_row(group: ControlGroup, state: ToolbarState) -> bool {
     match group {
-        ControlGroup::Cut | ControlGroup::Copy => state.holds_characters,
+        ControlGroup::Cut | ControlGroup::Copy => !matches!(state.selection, SelectionHolds::Caret),
         ControlGroup::Paste => state.clipboard_holds_paste,
-        ControlGroup::SelectAll => state.holds_characters && !state.whole_note_selected,
+        ControlGroup::SelectAll => matches!(state.selection, SelectionHolds::Characters),
         ControlGroup::Formats
         | ControlGroup::List
         | ControlGroup::Indents

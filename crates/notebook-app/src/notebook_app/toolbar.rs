@@ -4,13 +4,13 @@ use host_contract::{
     Appearance, EventOutcome, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT, PointerEvent,
     PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
 };
-use notebook_editing::FRAGMENT_FORMAT;
 use interface_kit::Theme;
+use notebook_editing::FRAGMENT_FORMAT;
 use notebook_editor::{Action, formats_throughout};
 use notebook_model::{BlockId, Kind, Selection, TextPosition};
 use notebook_toolbar::{
-    SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState, placement_input,
-    toolbar_reach_below_caret,
+    SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
+    placement_input, toolbar_reach_below_caret,
 };
 
 use super::NotebookApp;
@@ -186,14 +186,9 @@ impl NotebookApp {
 
     pub(super) fn draw_toolbar(&mut self, state: HostState, display_list: &mut DisplayList) {
         let mut shown = std::mem::take(&mut self.toolbar);
-        shown.drawn = false;
-        if let (true, Some(toolbar)) = (shown.offered, shown.toolbar.as_mut()) {
-            shown.drawn = self
-                .place_toolbar(state, toolbar, &mut shown.placement, shown.clipboard_holds_paste)
-                .is_some();
-            if shown.drawn {
-                toolbar.draw(display_list);
-            }
+        shown.drawn = shown.offered && self.place_toolbar(state, &mut shown).is_some();
+        if let (true, Some(toolbar)) = (shown.drawn, shown.toolbar.as_ref()) {
+            toolbar.draw(display_list);
         }
         self.toolbar = shown;
     }
@@ -248,18 +243,14 @@ impl NotebookApp {
         self.toolbar.offered && self.selection.is_some()
     }
 
-    fn place_toolbar(
-        &mut self,
-        state: HostState,
-        toolbar: &mut Toolbar,
-        placement: &mut ToolbarPlacement,
-        clipboard_holds_paste: bool,
-    ) -> Option<()> {
+    fn place_toolbar(&mut self, state: HostState, shown: &mut ShownToolbar) -> Option<()> {
         let selection = self.selection?;
         let toolbar_state = ToolbarState {
-            clipboard_holds_paste,
+            clipboard_holds_paste: shown.clipboard_holds_paste,
             ..self.toolbar_state(selection)
         };
+        let toolbar = shown.toolbar.as_mut()?;
+        let placement = &mut shown.placement;
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(width_for_toolbar(state));
@@ -306,8 +297,13 @@ impl NotebookApp {
             kind,
             can_undo: self.library.has_step_to_undo(),
             can_redo: self.library.has_step_to_redo(),
-            holds_characters: !selection.is_caret(),
-            whole_note_selected: self.whole_note_selected(selection),
+            selection: if selection.is_caret() {
+                SelectionHolds::Caret
+            } else if self.whole_note_selected(selection) {
+                SelectionHolds::WholeNote
+            } else {
+                SelectionHolds::Characters
+            },
             clipboard_holds_paste: false,
         }
     }

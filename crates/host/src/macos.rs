@@ -35,7 +35,9 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{EditMenu, App, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
+use host_contract::{
+    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,
+};
 
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};

@@ -14,7 +14,7 @@ pub struct Button {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Face {
+pub enum Face {
     Text(ParagraphLayout),
     Picture(Picture),
 }
@@ -33,27 +33,24 @@ pub enum ButtonShape {
 impl Button {
     /// An enabled square button, not on, whose label is `text` in `style`, laid out in the theme's type for letters.
     pub fn labelled(fonts: &mut Fonts, text: &str, style: TextStyle, theme: &Theme) -> Self {
-        Self::of_text(fonts, text, style, theme.sizes.label, ButtonShape::Square)
+        Self::of_label(
+            lay_out_label(fonts, text, style, theme.sizes.label),
+            ButtonShape::Square,
+        )
     }
 
     /// An enabled button, not on, as wide as `word` in the theme's type for words and the room on each side.
     pub fn worded(fonts: &mut Fonts, word: &str, theme: &Theme) -> Self {
-        Self::of_text(
-            fonts,
-            word,
-            TextStyle::PLAIN,
-            theme.sizes.words,
+        Self::of_label(
+            lay_out_label(fonts, word, TextStyle::PLAIN, theme.sizes.words),
             ButtonShape::Worded,
         )
     }
 
     /// An enabled segment of a segmented control, not on, whose label is `text` in the theme's type for segments.
     pub fn segment(fonts: &mut Fonts, text: &str, theme: &Theme) -> Self {
-        Self::of_text(
-            fonts,
-            text,
-            TextStyle::PLAIN,
-            theme.sizes.segment_label,
+        Self::of_label(
+            lay_out_label(fonts, text, TextStyle::PLAIN, theme.sizes.segment_label),
             ButtonShape::Segment,
         )
     }
@@ -75,28 +72,7 @@ impl Button {
         self.shape
     }
 
-    fn of_text(
-        fonts: &mut Fonts,
-        text: &str,
-        style: TextStyle,
-        paragraph_style: ParagraphStyle,
-        shape: ButtonShape,
-    ) -> Self {
-        let styled_ranges = [StyledRange {
-            range: Range {
-                start: 0,
-                end: text.len(),
-            },
-            style,
-        }];
-        let label = fonts.lay_out_paragraph(
-            Paragraph {
-                text,
-                styled_ranges: &styled_ranges,
-                style: paragraph_style,
-            },
-            u16::MAX,
-        );
+    const fn of_label(label: ParagraphLayout, shape: ButtonShape) -> Self {
         Self {
             face: Face::Text(label),
             shape,
@@ -118,4 +94,27 @@ impl Button {
             }
         }
     }
+}
+
+fn lay_out_label(
+    fonts: &mut Fonts,
+    text: &str,
+    style: TextStyle,
+    paragraph_style: ParagraphStyle,
+) -> ParagraphLayout {
+    let styled_ranges = [StyledRange {
+        range: Range {
+            start: 0,
+            end: text.len(),
+        },
+        style,
+    }];
+    fonts.lay_out_paragraph(
+        Paragraph {
+            text,
+            styled_ranges: &styled_ranges,
+            style: paragraph_style,
+        },
+        u16::MAX,
+    )
 }

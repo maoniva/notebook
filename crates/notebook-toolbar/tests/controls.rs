@@ -6,7 +6,8 @@ use interface_kit::Theme;
 use notebook_editor::{Action, action_named};
 use notebook_model::{Formats, Kind};
 use notebook_toolbar::{
-    FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, Toolbar, ToolbarResponse, ToolbarState,
+    FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, SelectionHolds, Toolbar, ToolbarResponse,
+    ToolbarState,
 };
 use text_layout::Fonts;
 
@@ -114,7 +115,7 @@ fn a_finger_has_the_clipboard_words_while_they_apply_undo_redo_and_more() {
             kind: Some(Kind::Body),
             formats: Formats::BOLD,
             can_undo: true,
-            holds_characters: true,
+            selection: SelectionHolds::Characters,
             clipboard_holds_paste: true,
             ..ToolbarState::default()
         },
@@ -146,8 +147,7 @@ fn a_finger_has_the_clipboard_words_while_they_apply_undo_redo_and_more() {
     toolbar.show_state(
         &mut fonts,
         ToolbarState {
-            whole_note_selected: true,
-            holds_characters: true,
+            selection: SelectionHolds::WholeNote,
             ..ToolbarState::default()
         },
     );
@@ -174,7 +174,10 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
             },
         );
         let shown = described(&toolbar)[0].clone();
-        given.push((shown, press_control(&mut toolbar, PointerKind::Mouse, "list").action));
+        given.push((
+            shown,
+            press_control(&mut toolbar, PointerKind::Mouse, "list").action,
+        ));
     }
     assert_eq!(
         given,
@@ -191,7 +194,10 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
                 "list next checkbox".to_owned(),
                 Some(Action::ToggleListKind(Kind::Checkbox { checked: false }))
             ),
-            ("list next none".to_owned(), Some(Action::SetKind(Kind::Body))),
+            (
+                "list next none".to_owned(),
+                Some(Action::SetKind(Kind::Body))
+            ),
             (
                 "list next bullet".to_owned(),
                 Some(Action::ToggleListKind(Kind::Bullet))

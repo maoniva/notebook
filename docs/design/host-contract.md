@@ -93,7 +93,7 @@ HostState
   `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
   frame. The app therefore follows the keyboard by ordinary state, frame by frame, as the prototype's caret did
   (it stayed exactly 76 points above the keyboard). Here the caret stays as far above the keyboard as the toolbar
-  reaches below a caret, 108 pixels on a phone, and the notebook view keeps that much room below the last note.
+  reaches below a caret, 58 pixels on a phone, and the notebook view keeps that much room below the last note.
   There is no animation curve in the contract.
 - **One app area per host.** A second window is a row in `docs/not-yet.md`.
 

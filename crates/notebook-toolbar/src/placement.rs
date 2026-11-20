@@ -24,8 +24,10 @@ impl ToolbarRoom {
     /// The part of the app area outside the covered parts and above the keyboard.
     #[must_use]
     pub fn uncovered(&self) -> Rect {
-        let floor = (self.area.height - self.covered.bottom)
-            .min(self.keyboard.map_or(f32::INFINITY, |keyboard| keyboard.origin.y));
+        let floor = (self.area.height - self.covered.bottom).min(
+            self.keyboard
+                .map_or(f32::INFINITY, |keyboard| keyboard.origin.y),
+        );
         Rect::new(
             Point::new(self.covered.left, self.covered.top),
             Size::new(
@@ -321,10 +323,7 @@ impl Room {
             }
         };
         Spot {
-            top: spot
-                .top
-                .min(self.floor - self.toolbar.height)
-                .max(self.top),
+            top: spot.top.min(self.floor - self.toolbar.height).max(self.top),
             ..spot
         }
     }

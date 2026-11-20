@@ -32,7 +32,10 @@ impl ScriptRun {
                     Some(shown) => Err(format!(
                         "expected the app to have asked for the platform's edit menu {expected} times, but it asked {shown} times"
                     )),
-                    None => Err("this host cannot tell when the app asks for the platform's edit menu".to_owned()),
+                    None => Err(
+                        "this host cannot tell when the app asks for the platform's edit menu"
+                            .to_owned(),
+                    ),
                 };
             }
         };

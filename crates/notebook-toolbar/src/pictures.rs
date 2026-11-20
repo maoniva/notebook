@@ -136,5 +136,9 @@ pub const REDO: Picture = Picture {
 
 /// Three dots in a line: more.
 pub const MORE: Picture = Picture {
-    steps: &[Dot(4.5, 12.0, 2.0), Dot(12.0, 12.0, 2.0), Dot(19.5, 12.0, 2.0)],
+    steps: &[
+        Dot(4.5, 12.0, 2.0),
+        Dot(12.0, 12.0, 2.0),
+        Dot(19.5, 12.0, 2.0),
+    ],
 };
