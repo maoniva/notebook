@@ -35,8 +35,8 @@ impl<A: App> DrivenWindow<A> {
 
     /// Presses `key`, typing `text` if it types, with the modifier keys held, as the content view's `keyDown:` does.
     /// A key the text input system takes is turned into text or a command as `AppKit`'s standard key bindings do
-    /// for a keyboard layout that composes nothing. Gives what the app answered to the key, or `Handled` when the
-    /// text input system took it.
+    /// for a keyboard layout that composes nothing. Gives what the app answered to the key or to the command it made,
+    /// or `Handled` for text typed.
     pub fn press_key(&mut self, key: Key, text: Option<String>) -> EventOutcome {
         let (key_code, named) = key_place(&key);
         let ignoring_modifiers = match key {
@@ -50,6 +50,7 @@ impl<A: App> DrivenWindow<A> {
             characters_ignoring_modifiers: &ignoring_modifiers,
             modifier_flags: modifier_flags(self.taking.modifiers),
         };
+        self.follow_app();
         let route = host_input::press_key(
             &mut self.host,
             &mut self.taking.keys,
@@ -62,10 +63,7 @@ impl<A: App> DrivenWindow<A> {
         );
         let outcome = match route {
             KeyRoute::Taken => EventOutcome::Handled,
-            KeyRoute::ToInputSystem => {
-                self.interpret_key(named, text);
-                EventOutcome::Handled
-            }
+            KeyRoute::ToInputSystem => self.interpret_key(named, text),
             KeyRoute::ToPlatform => EventOutcome::Ignored,
         };
         self.follow_app();
@@ -180,15 +178,17 @@ impl<A: App> DrivenWindow<A> {
         outcome
     }
 
-    fn interpret_key(&mut self, named: Option<NamedKey>, text: Option<String>) {
+    fn interpret_key(&mut self, named: Option<NamedKey>, text: Option<String>) -> EventOutcome {
         match (named, text) {
-            (Some(named), _) => {
-                if let Some(selector) = standard_selector(named, self.taking.modifiers) {
-                    let _ = host_input::do_command(&mut self.host, selector, self.time);
-                }
+            (Some(named), _) => standard_selector(named, self.taking.modifiers)
+                .map_or(EventOutcome::Ignored, |selector| {
+                    host_input::do_command(&mut self.host, selector, self.time)
+                }),
+            (None, Some(text)) => {
+                self.commit_text(&text);
+                EventOutcome::Handled
             }
-            (None, Some(text)) => self.commit_text(&text),
-            (None, None) => {}
+            (None, None) => EventOutcome::Ignored,
         }
     }
 

@@ -12,6 +12,7 @@ use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSView, NSWindow,
+    NSWindowOcclusionState,
 };
 use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize};
@@ -31,6 +32,7 @@ use crate::platform_input::WheelDelta;
 mod input;
 
 const PLATFORM_TURN: Duration = Duration::from_millis(5);
+const SEEN_WAIT_LIMIT: Duration = Duration::from_secs(3);
 
 /// How [`DrivenWindow::open`] opens its window.
 pub struct DrivenWindowOptions {
@@ -176,7 +178,7 @@ impl<A: App> DrivenWindow<A> {
         };
         driven.report_window_place(opening_size);
         driven.follow_app();
-        driven.turn_event_loop(PLATFORM_TURN)?;
+        driven.wait_until_seen()?;
         Ok(driven)
     }
 
@@ -210,13 +212,14 @@ impl<A: App> DrivenWindow<A> {
     pub fn refresh(&mut self) -> Result<Option<&Image>, DrivenWindowError> {
         self.note_view_size()?;
         self.follow_app();
-        let presented = lay_out_pass(
-            &mut self.host,
-            &mut self.views,
-            self.time,
-            Some(&mut self.frame_log),
-        );
-        CATransaction::flush();
+        let wanted = self.host.wants_frame();
+        let mut presented = self.lay_out();
+        let deadline = Instant::now() + SEEN_WAIT_LIMIT;
+        while wanted && !presented && Instant::now() < deadline {
+            self.turn_event_loop(PLATFORM_TURN)?;
+            presented = self.lay_out();
+        }
+        self.follow_app();
         if !presented {
             return Ok(None);
         }
@@ -250,6 +253,36 @@ impl<A: App> DrivenWindow<A> {
         self.last_image
             .as_ref()
             .ok_or_else(|| failure("no image was presented"))
+    }
+
+    fn lay_out(&mut self) -> bool {
+        let presented = lay_out_pass(
+            &mut self.host,
+            &mut self.views,
+            self.time,
+            Some(&mut self.frame_log),
+        );
+        CATransaction::flush();
+        presented
+    }
+
+    /// Turns the event loop until the window server shows the window, since a window that cannot be seen gets no
+    /// drawable from the graphics card.
+    fn wait_until_seen(&mut self) -> Result<(), DrivenWindowError> {
+        let deadline = Instant::now() + SEEN_WAIT_LIMIT;
+        loop {
+            self.turn_event_loop(PLATFORM_TURN)?;
+            if self
+                .window
+                .occlusionState()
+                .contains(NSWindowOcclusionState::Visible)
+            {
+                return Ok(());
+            }
+            if Instant::now() > deadline {
+                return Err(failure("the window server never showed the window"));
+            }
+        }
     }
 
     /// The image of the last frame presented, if any.
