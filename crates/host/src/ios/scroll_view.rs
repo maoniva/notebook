@@ -452,7 +452,7 @@ impl HostScrollView {
     fn motion(&self) -> ScrollerMotion {
         if self.isDecelerating() {
             ScrollerMotion::Decelerating
-        } else if self.isDragging() || self.isTracking() {
+        } else if self.isDragging() || (self.isTracking() && !self.toolbar_holds_finger()) {
             ScrollerMotion::Dragging
         } else {
             ScrollerMotion::Settled

@@ -11,11 +11,13 @@ use crate::ios::keyboard_following::KeyboardMove;
 const IOS_BODY_TEXT_SIZE: u16 = 17;
 
 impl HostScrollView {
+    pub(super) fn toolbar_holds_finger(&self) -> bool {
+        self.text_input_view()
+            .is_some_and(|text_input| text_input.holds_toolbar_touch())
+    }
+
     pub(super) fn lets_pan_take_touches(&self, view: &UIView) -> bool {
-        let holds_toolbar = self
-            .text_input_view()
-            .is_some_and(|text_input| text_input.holds_toolbar_touch());
-        if holds_toolbar {
+        if self.toolbar_holds_finger() {
             return false;
         }
         // SAFETY: the superclass's method, with the content view UIKit passed.
