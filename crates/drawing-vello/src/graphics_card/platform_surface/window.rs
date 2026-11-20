@@ -8,7 +8,8 @@ use crate::graphics_card::{
 impl GraphicsCardRenderer {
     /// Makes a surface of `size` device pixels that draws into `window`, a window of the platform's window system,
     /// such as X11's or a Wayland compositor's, which presents each frame when it is drawn. The surface keeps the
-    /// window alive.
+    /// window alive. It presents without waiting for the screen's refresh where the window takes that without tearing
+    /// (`Mailbox`), since the window system paces the frames it asks for, and waits for the refresh otherwise.
     ///
     /// # Errors
     ///
@@ -40,9 +41,18 @@ impl GraphicsCardRenderer {
         } else {
             capabilities.alpha_modes.first().copied().unwrap_or(opaque)
         };
+        let present_mode = if capabilities
+            .present_modes
+            .contains(&wgpu::PresentMode::Mailbox)
+        {
+            wgpu::PresentMode::Mailbox
+        } else {
+            wgpu::PresentMode::Fifo
+        };
         Ok(
             GraphicsCardSurface::on_platform(surface, &self.device, size)
-                .with_alpha_mode(alpha_mode),
+                .with_alpha_mode(alpha_mode)
+                .with_present_mode(present_mode),
         )
     }
 }

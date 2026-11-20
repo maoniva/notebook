@@ -73,6 +73,11 @@ impl GraphicsCardSurface {
         self
     }
 
+    pub(super) const fn with_present_mode(mut self, present_mode: wgpu::PresentMode) -> Self {
+        self.config.present_mode = present_mode;
+        self
+    }
+
     pub(super) fn off_screen(device: &wgpu::Device, size: FrameSize) -> Self {
         let mut surface = Self::new(SurfaceKind::OffScreen(None), device, size);
         surface.keep_frames_readable();
