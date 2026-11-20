@@ -5,7 +5,9 @@ use std::time::{Duration, Instant};
 
 use drawing_vello::Image;
 use geometry::{Point, Scale, Size};
-use host::driven::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
+use host::driven::{
+    DrivenWindow, DrivenWindowOptions, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta,
+};
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
     PointerButton, PointerPhase, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion,
@@ -387,6 +389,10 @@ impl ScriptHost for DrivenHost {
             ));
         }
         Ok(self.window.last_image().cloned())
+    }
+
+    fn frame_channel_tolerance(&self) -> u8 {
+        FRAME_CHANNEL_TOLERANCE
     }
 
     fn step_starting(&mut self, line: usize, text: &str) {

@@ -13,6 +13,14 @@ impl HostContentView {
         }
     }
 
+    /// Keeps `place` as where the window returns to when it is no longer zoomed, for a window that opens zoomed.
+    pub fn note_place_before_zoomed(&self, place: WindowPlace) {
+        self.ivars().following.borrow_mut().before_zoomed = Some(WindowPlace {
+            maximised: false,
+            ..place
+        });
+    }
+
     /// Where the window is now, with the size of the view as its inside, and the place before it was zoomed while it
     /// is zoomed.
     pub(super) fn window_place_now(&self) -> Option<WindowPlace> {

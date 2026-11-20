@@ -300,8 +300,11 @@ impl AppDelegate {
         window.setContentView(Some(&content_view));
         window.setDelegate(Some(ProtocolObject::from_ref(self)));
         window.makeKeyAndOrderFront(None);
-        if place.is_some_and(|place| place.maximised) && !window.isZoomed() {
-            window.zoom(None);
+        if let Some(place) = place.filter(|place| place.maximised) {
+            content_view.note_place_before_zoomed(place);
+            if !window.isZoomed() {
+                window.zoom(None);
+            }
         }
         content_view.note_window_opened();
         if let Some(trace) = launch.trace {

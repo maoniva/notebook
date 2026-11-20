@@ -76,6 +76,15 @@ pub mod driven {
     pub use crate::macos::{
         DrivenWindow, DrivenWindowError, DrivenWindowOptions, MACOS_ABILITIES as HOST_ABILITIES,
     };
+
+    /// How far each channel of each pixel of a frame the driven window presents may differ from the processor
+    /// renderer's: the Linux host draws on the processor.
+    #[cfg(target_os = "linux")]
+    pub const FRAME_CHANNEL_TOLERANCE: u8 = 0;
+    /// How far each channel of each pixel of a frame the driven window presents may differ from the processor
+    /// renderer's: the macOS host draws on the graphics card, which `drawing-vello`'s pixel check holds to 1.
+    #[cfg(target_os = "macos")]
+    pub const FRAME_CHANNEL_TOLERANCE: u8 = 1;
     pub use crate::platform_input::{InputMethodEvent, WheelDelta};
 }
 /// The one window of a desktop program, on its platform's own host: [`desktop`] on Linux and [`macos`] on macOS.
