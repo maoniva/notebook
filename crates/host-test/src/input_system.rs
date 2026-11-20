@@ -114,7 +114,8 @@ impl<A: App> TestHost<A> {
             self.text_input_content_type.is_some(),
             "the input system changes text only while the app has started text input"
         );
-        let document = self.app.text_input().unwrap_or_else(|| {
+        let now = self.time();
+        let document = self.app.text_input_at(now).unwrap_or_else(|| {
             panic!("text input is started, but the app has no text input document")
         });
         change(document);

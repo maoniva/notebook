@@ -18,6 +18,15 @@ pub trait App {
     /// The text input document of whatever has the keyboard's focus, or `None` when nothing that takes text has it.
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
 
+    /// The text input document, as [`App::text_input`] gives it, for the platform to read and change at `now`.
+    ///
+    /// The platform's text input calls carry no time, so a host asks for the document this way, and a change made
+    /// through it is timed at `now`, as a change an event at `now` made would be. The default ignores the time.
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        let _ = now;
+        self.text_input()
+    }
+
     /// What lies under a point of the app area.
     fn hit_kind(&self, point: Point) -> HitKind;
 
@@ -48,6 +57,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
         (**self).text_input()
+    }
+
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        (**self).text_input_at(now)
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {

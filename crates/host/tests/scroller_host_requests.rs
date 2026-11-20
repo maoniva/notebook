@@ -1,0 +1,196 @@
+use std::time::Duration;
+
+use geometry::{Insets, Size};
+use host::PlatformClipboard;
+use host::apple::{ScrollerHost, StartingState, ViewSize};
+use host::macos::MACOS_ABILITIES;
+use host_contract::{
+    Appearance, ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, HostTime,
+    PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
+    ServiceResult, WindowPlace,
+};
+
+use crate::recording_app::RecordingApp;
+
+const AT_START: HostTime = HostTime(Duration::ZERO);
+const AT_100: HostTime = HostTime(Duration::from_millis(100));
+const AT_499: HostTime = HostTime(Duration::from_millis(499));
+const AT_500: HostTime = HostTime(Duration::from_millis(500));
+const AT_900: HostTime = HostTime(Duration::from_millis(900));
+
+const WINDOW: ViewSize = ViewSize {
+    width: 800.0,
+    height: 600.0,
+    scale: 2.0,
+    covered: Insets {
+        top: 32.0,
+        right: 0.0,
+        bottom: 0.0,
+        left: 0.0,
+    },
+};
+
+const FALLBACK_PREFERENCES: Preferences = Preferences {
+    appearance: Appearance::Light,
+    double_click_interval: Duration::from_millis(500),
+    caret_blink_interval: Some(Duration::from_millis(500)),
+    reduce_motion: false,
+};
+
+fn asking(
+    requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
+) -> ScrollerHost<RecordingApp> {
+    ScrollerHost::new(
+        RecordingApp::responding(requests),
+        StartingState {
+            view: WINDOW,
+            abilities: MACOS_ABILITIES,
+            preferences: FALLBACK_PREFERENCES,
+        },
+        AT_START,
+    )
+}
+
+#[derive(Debug, Default)]
+struct HeldText(Vec<ClipboardRepresentation>);
+
+impl PlatformClipboard for HeldText {
+    fn write(&mut self, content: &ClipboardContent) -> Result<(), ServiceFailure> {
+        self.0.clone_from(&content.representations);
+        Ok(())
+    }
+
+    fn read(&mut self, formats: &[String]) -> Result<ClipboardContent, ServiceFailure> {
+        let representations = formats
+            .iter()
+            .filter_map(|format| self.0.iter().find(|held| held.format == *format).cloned())
+            .collect();
+        Ok(ClipboardContent { representations })
+    }
+}
+
+#[test]
+fn clipboard_requests_are_answered_from_the_platform_s_clipboard_when_the_layout_pass_ends() {
+    let written = ClipboardContent {
+        representations: vec![ClipboardRepresentation::plain_text("two words")],
+    };
+    let mut host = asking(move |kind| match kind {
+        HostEventKind::Started(_) => vec![
+            HostRequest::Service {
+                id: RequestId(1),
+                service: ServiceRequest::WriteClipboard(written.clone()),
+            },
+            HostRequest::Service {
+                id: RequestId(2),
+                service: ServiceRequest::ReadClipboard {
+                    formats: vec![
+                        "com.avinoam.notebook-rust.fragment".to_owned(),
+                        "text/plain;charset=utf-8".to_owned(),
+                    ],
+                },
+            },
+        ],
+        _ => Vec::new(),
+    });
+    host.use_clipboard(Box::new(HeldText::default()));
+
+    host.end_layout_pass(AT_100);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::ServiceReply {
+                id: RequestId(1),
+                result: ServiceResult::ClipboardWritten,
+            },
+            HostEventKind::ServiceReply {
+                id: RequestId(2),
+                result: ServiceResult::ClipboardRead(ClipboardContent {
+                    representations: vec![ClipboardRepresentation::plain_text("two words")],
+                }),
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_haptic_is_unavailable_beside_a_clipboard() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::Service {
+            id: RequestId(3),
+            service: ServiceRequest::PlayHaptic(host_contract::Haptic::Armed),
+        }],
+        _ => Vec::new(),
+    });
+    host.use_clipboard(Box::new(HeldText::default()));
+
+    host.end_layout_pass(AT_100);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::ServiceReply {
+            id: RequestId(3),
+            result: ServiceResult::Failed(ServiceFailure::Unavailable),
+        }]
+    );
+}
+
+#[test]
+fn the_app_is_woken_once_when_the_last_time_it_asked_for_has_come() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::WakeAt(AT_900), HostRequest::WakeAt(AT_500)],
+        _ => Vec::new(),
+    });
+
+    let asked = host.wake_at();
+    host.wake_if_due(AT_499);
+    let early = host.app().event_kinds().len();
+    host.wake_if_due(AT_500);
+    host.wake_if_due(AT_900);
+
+    assert_eq!(asked, Some(AT_500));
+    assert_eq!(early, 1);
+    assert_eq!(host.app().event_kinds()[1..], [HostEventKind::Wake]);
+    assert_eq!(host.app().events[1].time, AT_500);
+    assert_eq!(host.wake_at(), None);
+}
+
+#[test]
+fn the_last_pointer_shape_asked_for_is_handed_over_once() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![
+            HostRequest::PointerShape(PointerShape::Hand),
+            HostRequest::PointerShape(PointerShape::Text),
+        ],
+        _ => Vec::new(),
+    });
+
+    assert_eq!(host.take_pointer_shape(), Some(PointerShape::Text));
+    assert_eq!(host.take_pointer_shape(), None);
+}
+
+#[test]
+fn the_window_s_place_is_sent_only_when_it_changed() {
+    let mut host = asking(|_| Vec::new());
+    let place = WindowPlace {
+        size: Size::new(800.0, 600.0),
+        position: Some(ScreenPosition { x: 40, y: 860 }),
+        maximised: false,
+    };
+    let moved = WindowPlace {
+        position: Some(ScreenPosition { x: 60, y: 860 }),
+        ..place
+    };
+
+    host.report_window_place(place, AT_100);
+    host.report_window_place(place, AT_500);
+    host.report_window_place(moved, AT_900);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::WindowPlaced(place),
+            HostEventKind::WindowPlaced(moved),
+        ]
+    );
+}
