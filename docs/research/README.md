@@ -7,6 +7,7 @@ is a record of how something behaved or what was available. It is never a reason
 | Report | What it describes |
 |---|---|
 | `ts-editor.md` | The TypeScript editor: its data, edits, undo, geometry, input and tests. The behaviour Phase 1 matches. |
+| `ts-editor-test-cases.md` | Each case of the TypeScript editor's tests a Phase 1 ticket names, and the script or test that covers it here, or why it was not ported. |
 | `old-app-library.md` | The Swift app around its editor: notes list, notebooks, search and settings |
 | `old-app-sync-transcription.md` | How the old apps synced and turned photographs into notes |
 | `prototype.md` | The Rust prototype for iOS: what it proved about layout, drawing and text input |
