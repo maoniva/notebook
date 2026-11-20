@@ -8,6 +8,7 @@
 mod far_places;
 mod notebook_view;
 mod placing;
+mod view_places;
 
 pub use far_places::EstimatedPlace;
 pub use notebook_view::{

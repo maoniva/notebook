@@ -1599,6 +1599,7 @@ dependencies = [
 name = "notebook-view"
 version = "0.0.0"
 dependencies = [
+ "geometry",
  "notebook-model",
 ]
 

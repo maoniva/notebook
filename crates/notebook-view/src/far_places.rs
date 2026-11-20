@@ -1,8 +1,9 @@
 use std::collections::HashSet;
 
+use geometry::whole_pixels_difference;
 use notebook_model::{BlockId, NoteId};
 
-use crate::notebook_view::{Anchoring, LaidOutBlock, LaidOutRun, NotebookView, signed_difference};
+use crate::notebook_view::{Anchoring, LaidOutBlock, LaidOutRun, NotebookView};
 use crate::placing::RunPlace;
 
 /// A place in the notebook view as the note heights estimate it: the block that the estimate puts there, named by its
@@ -117,7 +118,7 @@ impl NotebookView {
         } else {
             top_before.max(height_before)
         };
-        let moved = signed_difference(top_now, top_before);
+        let moved = whole_pixels_difference(top_now, top_before);
         if let Some(entry) = self
             .notes
             .iter_mut()

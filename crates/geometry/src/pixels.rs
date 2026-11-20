@@ -60,6 +60,17 @@ pub fn whole_pixels_nearest(length: f64) -> i32 {
     whole_pixels_toward_zero(pixels_from_f64(length.round()))
 }
 
+/// How far `minuend` is past `subtrahend`, two distances in whole pixels, below zero when it is short of it, kept
+/// within `i64`.
+#[must_use]
+pub fn whole_pixels_difference(minuend: u64, subtrahend: u64) -> i64 {
+    if minuend >= subtrahend {
+        i64::try_from(minuend - subtrahend).unwrap_or(i64::MAX)
+    } else {
+        i64::try_from(subtrahend - minuend).map_or(i64::MIN, |difference| -difference)
+    }
+}
+
 /// The `f32` nearest to a length measured as an `f64`, such as a platform's logical pixels. A length too small for
 /// an `f32` to hold at full precision gives 0.
 #[must_use]
