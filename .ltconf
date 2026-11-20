@@ -11,6 +11,7 @@ tasks:
   format:
     cmd: cargo fmt --all
     class: light
+  graphics-card-pixels: cargo nextest run --locked --profile graphics-card-pixels -p drawing-vello -p host
   screenshot: tools/screenshot-linux.sh
   drive: tools/drive.sh
   input-method: tools/input-method-linux.sh

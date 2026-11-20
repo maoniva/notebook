@@ -1,18 +1,25 @@
 //! Turns a display list into vello's drawing calls, in one place, and draws them onto one of two targets, each
 //! behind the seam [`drawing::FrameRenderer`]: an [`Image`] in memory on the processor, with
-//! [`ProcessorRenderer`], for tests and the hosts not yet on the graphics card; and, with the feature `metal`, a
-//! [`GraphicsCardSurface`] of the graphics card, with [`GraphicsCardRenderer`], for the apps.
+//! [`ProcessorRenderer`], for tests and the hosts not yet on the graphics card; and a [`GraphicsCardSurface`] of the
+//! graphics card, with [`GraphicsCardRenderer`], for the apps. The graphics card target is built only with the
+//! feature `metal` or `vulkan`, which names the graphics library it draws through.
 
 mod display_list_drawing;
-#[cfg(feature = "metal")]
+#[cfg(feature = "graphics-card")]
 mod graphics_card;
 mod image;
 mod processor;
 
-#[cfg(feature = "metal")]
+#[cfg(feature = "graphics-card")]
 pub use graphics_card::{
-    GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, NotPresented,
-    PreparationTimes, RendererPreparation,
+    Adapter, GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, KeptPipelines,
+    NotPresented, PreparationSettings, PreparationTimes, RendererPreparation,
 };
 pub use image::{Image, ImageSize};
+
+/// How far a frame the graphics card target draws may differ from the same frame drawn by the processor target, in
+/// any channel of any pixel.
+///
+/// It holds on the graphics card and on the software driver, as the check `graphics-card-pixels` shows. A comparison of a frame the apps drew with an image the processor target drew allows this much.
+pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 1;
 pub use processor::ProcessorRenderer;

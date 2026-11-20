@@ -68,6 +68,11 @@ impl GraphicsCardSurface {
         Self::new(SurfaceKind::Platform(surface), device, size)
     }
 
+    pub(super) const fn with_alpha_mode(mut self, alpha_mode: wgpu::CompositeAlphaMode) -> Self {
+        self.config.alpha_mode = alpha_mode;
+        self
+    }
+
     pub(super) fn off_screen(device: &wgpu::Device, size: FrameSize) -> Self {
         let mut surface = Self::new(SurfaceKind::OffScreen(None), device, size);
         surface.keep_frames_readable();
