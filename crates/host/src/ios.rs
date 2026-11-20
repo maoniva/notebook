@@ -9,6 +9,8 @@ mod keyboard_following;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
 #[cfg(target_os = "ios")]
+mod platform_services;
+#[cfg(target_os = "ios")]
 mod scenario_hooks;
 #[cfg(target_os = "ios")]
 mod scroll_view;
@@ -34,7 +36,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     handles_selection_gestures: true,
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
-    haptics: Haptics::NotPlayed,
+    haptics: Haptics::Played,
 };
 
 /// How [`run`] starts the app.

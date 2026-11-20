@@ -10,7 +10,7 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
     UIColor, UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
@@ -21,8 +21,11 @@ use objc2_ui_kit::{
 use super::IOS_ABILITIES;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
+use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
-use crate::apple::{MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize};
+use crate::apple::{
+    MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, WakeTimer,
+};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 use host_contract::Preferences;
@@ -50,11 +53,14 @@ pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
     keyboard: KeyboardFollowing,
+    wake_timer: RefCell<WakeTimer>,
 }
 
 struct AfterLayout {
     text_input: Vec<TextInputRequest>,
     content_moved: bool,
+    wake_at: Option<HostTime>,
+    now: HostTime,
 }
 
 define_class!(
@@ -80,6 +86,11 @@ define_class!(
         #[unsafe(method(keyboardWillChangeFrame:))]
         fn keyboard_will_change_frame(&self, _notification: &NSNotification) {
             self.start_following_keyboard();
+        }
+
+        #[unsafe(method(wakeTimerFired:))]
+        fn wake_timer_fired(&self, _timer: &NSTimer) {
+            self.wake_app();
         }
 
         #[unsafe(method(followKeyboard:))]
@@ -133,12 +144,14 @@ impl HostScrollView {
             running: RefCell::new(running),
             text_input_view: OnceCell::new(),
             keyboard,
+            wake_timer: RefCell::new(WakeTimer::default()),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
         scroll_view.setAutoresizingMask(filling);
         scroll_view.setBackgroundColor(Some(&UIColor::clearColor()));
         scroll_view.setAlwaysBounceVertical(true);
+        scroll_view.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::Interactive);
         scroll_view
             .setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
         // SAFETY: the scroll view holds its delegate weakly, so the delegate must live as long as the scroll view
@@ -226,9 +239,12 @@ impl HostScrollView {
         &self,
         app: Box<dyn App>,
         starting: StartingState,
+        haptics_log: Option<FrameLog>,
         now: HostTime,
     ) -> ScrollerHost<Box<dyn App>> {
-        let host = ScrollerHost::new(app, starting, now);
+        let mut host = ScrollerHost::new(app, starting, now);
+        host.use_clipboard(Box::new(GeneralPasteboard::new()));
+        host.use_haptics(Box::new(ImpactHaptics::for_view(self, haptics_log)));
         let scroll_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
@@ -284,13 +300,33 @@ impl HostScrollView {
         if host.wants_layout() {
             self.setNeedsLayout();
         }
+        let wake_at = host.wake_at();
+        drop(running);
+        self.set_wake_timer(wake_at, now);
         Some(answer)
+    }
+
+    fn set_wake_timer(&self, wake_at: Option<HostTime>, now: HostTime) {
+        let target: &AnyObject = self.as_ref();
+        // SAFETY: the scroll view answers `wakeTimerFired:` with the timer as its one argument, on the main thread.
+        unsafe {
+            self.ivars()
+                .wake_timer
+                .borrow_mut()
+                .set(wake_at, now, target, sel!(wakeTimerFired:));
+        }
+    }
+
+    fn wake_app(&self) {
+        self.ivars().wake_timer.borrow_mut().fired();
+        let _ = self.with_host(ScrollerHost::wake_if_due);
     }
 
     fn lay_out(&self) {
         let Some(after) = self.lay_out_pass() else {
             return;
         };
+        self.set_wake_timer(after.wake_at, after.now);
         if let Some(view) = self.text_input_view() {
             if after.content_moved {
                 view.redraw_selection();
@@ -335,6 +371,8 @@ impl HostScrollView {
         Some(AfterLayout {
             text_input,
             content_moved: change.is_some(),
+            wake_at: host.wake_at(),
+            now,
         })
     }
 
@@ -351,6 +389,11 @@ impl HostScrollView {
                 host.set_preferences(ios_preferences(appearance), now);
             }
             (None, Some(app)) => {
+                let haptics_log = running
+                    .timing
+                    .frame_log
+                    .as_ref()
+                    .map(|_| FrameLog::new(running.timing.started));
                 let host = self.start_host(
                     app,
                     StartingState {
@@ -358,6 +401,7 @@ impl HostScrollView {
                         abilities: IOS_ABILITIES,
                         preferences: ios_preferences(appearance),
                     },
+                    haptics_log,
                     now,
                 );
                 running.host = Some(host);

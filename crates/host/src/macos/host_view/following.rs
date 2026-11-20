@@ -1,14 +1,15 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use host_contract::{HostTime, PointerShape, TextInputRequest, WindowPlace};
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
 use objc2::{AnyThread, DefinedClass, sel};
 use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions};
-use objc2_foundation::{NSRect, NSRunLoop, NSRunLoopCommonModes, NSTimer};
+use objc2_foundation::NSRect;
 
 use super::HostContentView;
 use super::input::unmark;
-use crate::apple::ScrollerHost;
+use crate::apple::{ScrollerHost, WakeTimer};
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed.
@@ -16,7 +17,7 @@ use crate::apple::ScrollerHost;
 pub struct Following {
     pub text_input_started: bool,
     pub before_zoomed: Option<WindowPlace>,
-    wake_timer: Option<(HostTime, Retained<NSTimer>)>,
+    wake_timer: WakeTimer,
     pointer_shape: Option<PointerShape>,
 }
 
@@ -36,7 +37,7 @@ impl HostContentView {
     }
 
     pub(super) fn wake_app(&self) {
-        self.ivars().following.borrow_mut().wake_timer = None;
+        self.ivars().following.borrow_mut().wake_timer.fired();
         let _ = self.with_host(ScrollerHost::wake_if_due);
     }
 
@@ -123,34 +124,16 @@ impl HostContentView {
     }
 
     fn set_wake_timer(&self, wake_at: Option<HostTime>, now: HostTime) {
-        let mut following = self.ivars().following.borrow_mut();
-        if following.wake_timer.as_ref().map(|(at, _)| *at) == wake_at {
-            return;
-        }
-        if let Some((_, timer)) = following.wake_timer.take() {
-            timer.invalidate();
-        }
-        let Some(wake_at) = wake_at else {
-            return;
-        };
-        let interval = wake_at
-            .0
-            .saturating_sub(now.0)
-            .max(Duration::from_millis(1));
-        // SAFETY: the timer is made with an interval, the view as its target, which the timer holds until it fires
-        // or is invalidated, a selector the view answers with a timer argument, no user info and no repeating.
-        let timer = unsafe {
-            NSTimer::timerWithTimeInterval_target_selector_userInfo_repeats(
-                interval.as_secs_f64(),
-                self,
+        let target: &AnyObject = self.as_ref();
+        // SAFETY: the content view answers `wakeTimerFired:` with the timer as its one argument, on the main thread.
+        unsafe {
+            self.ivars().following.borrow_mut().wake_timer.set(
+                wake_at,
+                now,
+                target,
                 sel!(wakeTimerFired:),
-                None,
-                false,
-            )
-        };
-        // SAFETY: the main run loop takes a timer in its common modes, so it fires during a live scroll too.
-        unsafe { NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes) };
-        following.wake_timer = Some((wake_at, timer));
+            );
+        }
     }
 }
 

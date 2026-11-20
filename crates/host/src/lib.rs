@@ -53,7 +53,7 @@ mod platform_clipboard;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod platform_input;
 
-pub use platform_clipboard::PlatformClipboard;
+pub use platform_clipboard::{PlatformClipboard, PlatformHaptics};
 mod thread_wakes;
 /// The driven window of the desktop program's host on its platform, for running a script against the real program.
 ///
