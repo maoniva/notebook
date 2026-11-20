@@ -67,13 +67,13 @@ expect note 1 blocks body "Lunch with Lunch on March 14 at noon."
 refresh
 expect paste control at 148 284 60 by 38
 
-# Cut writes the selection and deletes it.
+# Cut writes the selection and deletes it once the clipboard holds it.
 platform selects 32 to 36
 refresh
 clipboard answers
 click control for cut
-expect note 1 blocks body "Lunch with Lunch on March 14 at ."
 clipboard answers
+expect note 1 blocks body "Lunch with Lunch on March 14 at ."
 expect clipboard plain text "noon"
 
 # Select All, scrolled into the bar by two drags, selects the whole note, and then leaves the row, since there is

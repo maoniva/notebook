@@ -1,0 +1,31 @@
+# Cut deletes the selection once the clipboard has taken it. A write the clipboard refuses deletes nothing and makes
+# no undo step, so the text is never lost to a clipboard that did not hold it.
+
+note
+  body "Lunch with Sam."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move left
+press keys for extend selection word left
+expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 11
+press keys for cut
+expect handled
+clipboard refuses
+expect note 1 blocks body "Lunch with Sam."
+expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 11
+press keys for undo
+expect ignored
+
+press keys for cut
+expect note 1 blocks body "Lunch with Sam."
+clipboard answers
+expect note 1 blocks body "Lunch with ."
+expect caret at note 1 block 1 offset 11
+expect clipboard plain text "Sam"
+press keys for undo
+expect note 1 blocks body "Lunch with Sam."
+refresh
+expect frame

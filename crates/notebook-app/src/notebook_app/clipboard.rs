@@ -6,13 +6,14 @@ use notebook_editing::{
     Edit, FRAGMENT_FORMAT, FragmentPut, StepJoining, fragment_bytes, fragment_from_bytes,
     fragment_from_plain_text, fragment_plain_text, lift_fragment, selection_in_order,
 };
-use notebook_model::{Formats, Fragment};
+use notebook_model::{Formats, Fragment, Selection};
 
 use super::NotebookApp;
 
 #[derive(Debug, Default)]
 pub struct ClipboardRequests {
     paste: Option<RequestId>,
+    cut: Option<(RequestId, Selection)>,
 }
 
 impl NotebookApp {
@@ -38,10 +39,25 @@ impl NotebookApp {
             service: ServiceRequest::WriteClipboard(content),
         });
         self.count_own_copy_for_toolbar();
-        if delete && self.delete_selection_alone() {
-            self.show_selection_moved(time, true);
+        if delete {
+            self.clipboard.cut = Some((id, selection));
         }
         EventOutcome::Handled
+    }
+
+    fn finish_cut(&mut self, id: RequestId, result: &ServiceResult, time: HostTime) -> bool {
+        let Some((_, selection)) = self.clipboard.cut.filter(|(cut, _)| *cut == id) else {
+            return false;
+        };
+        self.clipboard.cut = None;
+        let still_selected = self.selection == Some(selection);
+        if *result == ServiceResult::ClipboardWritten && still_selected {
+            self.end_composition_for_own_change();
+            if self.delete_selection_alone() {
+                self.show_selection_moved(time, true);
+            }
+        }
+        true
     }
 
     fn delete_selection_alone(&mut self) -> bool {
@@ -81,7 +97,10 @@ impl NotebookApp {
         result: ServiceResult,
         time: HostTime,
     ) -> EventOutcome {
-        if self.take_clipboard_check(id, &result) || self.clipboard.paste != Some(id) {
+        if self.take_clipboard_check(id, &result)
+            || self.finish_cut(id, &result, time)
+            || self.clipboard.paste != Some(id)
+        {
             return EventOutcome::Handled;
         }
         self.clipboard.paste = None;
