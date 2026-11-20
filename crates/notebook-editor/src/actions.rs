@@ -58,6 +58,24 @@ pub enum Action {
     ChangeTextSize(TextSizeChange),
 }
 
+impl Action {
+    /// Whether the action moves the caret or the selection to another place, as moving, extending, selecting all,
+    /// splitting a block, deleting and making a new note do.
+    #[must_use]
+    pub const fn moves_caret(self) -> bool {
+        matches!(
+            self,
+            Self::Move(_)
+                | Self::Extend(_)
+                | Self::MoveToNotebookEnd(_)
+                | Self::SelectAll
+                | Self::SplitBlock
+                | Self::Delete(_)
+                | Self::NewNote
+        )
+    }
+}
+
 /// Which way a change of the text size steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TextSizeChange {

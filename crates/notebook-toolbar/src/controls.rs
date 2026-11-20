@@ -4,7 +4,6 @@ use notebook_model::Kind;
 use text_layout::TextStyle;
 
 use crate::pictures;
-use crate::toolbar::unchecked;
 
 /// One control of the toolbar: its name, what it shows and which group it sits in.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -147,7 +146,7 @@ pub enum NextList {
 
 impl NextList {
     pub fn after(kind: Option<Kind>) -> Self {
-        match kind.map(unchecked) {
+        match kind.map(Kind::unchecked) {
             Some(Kind::Bullet) => Self::Numbered,
             Some(Kind::Numbered) => Self::Checkbox,
             Some(Kind::Checkbox { .. }) => Self::None,

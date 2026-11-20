@@ -7,7 +7,7 @@ use host_contract::{
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
 use notebook_editor::{Action, formats_throughout};
-use notebook_model::{BlockId, Kind, Selection, TextPosition};
+use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
     placement_input, toolbar_reach_below_caret, width_for_toolbar,
@@ -116,17 +116,7 @@ impl NotebookApp {
     }
 
     pub(super) fn withdraw_toolbar_for_key(&mut self, action: Action) {
-        let moves_caret = matches!(
-            action,
-            Action::Move(_)
-                | Action::Extend(_)
-                | Action::MoveToNotebookEnd(_)
-                | Action::SelectAll
-                | Action::SplitBlock
-                | Action::Delete(_)
-                | Action::NewNote
-        );
-        if moves_caret {
+        if action.moves_caret() {
             self.withdraw_toolbar();
         }
     }
@@ -276,17 +266,13 @@ impl NotebookApp {
 
     fn toolbar_state(&self, selection: Selection) -> ToolbarState {
         let touched = self.blocks_touched_by(selection);
-        let unchecked = |kind| match kind {
-            Kind::Checkbox { .. } => Kind::Checkbox { checked: false },
-            other => other,
-        };
         let first_kind = touched
             .first()
-            .map(|note_block| unchecked(note_block.block.kind()));
+            .map(|note_block| note_block.block.kind().unchecked());
         let kind = first_kind.filter(|kind| {
             touched
                 .iter()
-                .all(|note_block| unchecked(note_block.block.kind()) == *kind)
+                .all(|note_block| note_block.block.kind().unchecked() == *kind)
         });
         ToolbarState {
             formats: formats_throughout(self.library.loaded_blocks(), selection),

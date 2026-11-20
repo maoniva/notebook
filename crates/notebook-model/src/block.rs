@@ -29,6 +29,16 @@ impl Kind {
     pub const fn is_list_item(self) -> bool {
         matches!(self, Self::Bullet | Self::Numbered | Self::Checkbox { .. })
     }
+
+    /// The kind with a checkbox's check mark left out, so that a checked and an unchecked checkbox compare as one
+    /// kind.
+    #[must_use]
+    pub const fn unchecked(self) -> Self {
+        match self {
+            Self::Checkbox { .. } => Self::Checkbox { checked: false },
+            other => other,
+        }
+    }
 }
 
 const SECTION_BREAK_TEXTS: [&str; 4] = ["***", "...", "•••", "…"];
