@@ -376,7 +376,11 @@ define_class!(
 
         #[unsafe(method(selectionAffinity))]
         fn selection_affinity(&self) -> UITextStorageDirection {
-            UITextStorageDirection::Forward
+            if self.with_document(|document| document.is_selection_backward()) == Some(true) {
+                UITextStorageDirection::Backward
+            } else {
+                UITextStorageDirection::Forward
+            }
         }
 
         #[unsafe(method(setSelectionAffinity:))]

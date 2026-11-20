@@ -1,5 +1,7 @@
 # Sourced by the scenario scripts. The simulator is the one booted (livetree simulator holds one), unless
-# SCENARIO_UDID names another; the app is the bundle tools/bundle-ios.sh made with the scenarios' identifier.
+# SCENARIO_UDID names another; the app is the bundle tools/bundle-ios.sh made with the scenarios' identifier. With
+# SCENARIO_STDERR set, each launch writes the program's standard error to <SCENARIO_STDERR>-<mode>.txt, which must lie
+# under ~/Library/Caches.
 scenarios_folder="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export SCENARIO_BUNDLE=com.avinoam.notebook-rust.scenarios
 export SCENARIO_RESULTS="${SCENARIO_RESULTS:-/var/tmp/notebook-rust/ios-scenarios}"

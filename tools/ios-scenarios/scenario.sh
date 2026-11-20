@@ -33,7 +33,7 @@ case "$step" in
     cp "$SCENARIO_LIBRARY" "$documents/scenario.sqlite"
     environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1)
     [ "$mode" = ref ] && environment+=("SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE=$documents/note.txt")
-    env "${environment[@]}" xcrun simctl launch "$SCENARIO_UDID" "$SCENARIO_BUNDLE" "$documents/scenario.sqlite" >/dev/null
+    env "${environment[@]}" xcrun simctl launch ${SCENARIO_STDERR:+--stderr="$SCENARIO_STDERR-$mode.txt"} "$SCENARIO_UDID" "$SCENARIO_BUNDLE" "$documents/scenario.sqlite" >/dev/null
     sleep 3
     ;;
   notify)
