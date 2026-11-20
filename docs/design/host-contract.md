@@ -749,12 +749,13 @@ code units with the platforms' way of placing inserted and marked text, and the 
   requests at the end of the scroll view's layout pass, once the app is free to be asked again. A command that
   UIKit's typing sends, `deleteBackward`, reaches the app as a `TextCommand`, and the `Changed` the app reports for
   it is not passed on: UIKit made the change and reads the document again itself. A command from a menu, such as
-  `selectAll:`, is passed on as usual. The scenarios in the simulator show whether UIKit needs the "will" earlier
-  (`docs/research/ios-text-input.md`); none needed it.
+  `selectAll:`, is passed on as usual. No scenario in the simulator showed UIKit needing the "will" earlier
+  (`docs/research/ios-text-input.md`).
 - **`UITextPosition` over a moving stretch.** A position holds a count of UTF-16 code units from the start of the
   input text and nothing else. The app moves the stretch only between compositions, and reports each move as a
   change of text and selection, which UIKit takes as a reason to ask for every position again. `InputOffset` does
-  not change.
+  not change. The scenarios move the stretch between steps and showed nothing wrong; a handle drag that scrolls the
+  stretch was not driven, and would reopen this point if UIKit held a position across it.
 - **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
   `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
   leave the gestures to the app.
