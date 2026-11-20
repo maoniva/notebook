@@ -255,12 +255,6 @@ impl NotebookApp {
             self.stop_selecting();
         }
     }
-
-    fn ask_for_pointer_shape(&mut self, shape: PointerShape) {
-        if self.pointer_shape.replace(shape) != Some(shape) {
-            self.requests.push(HostRequest::PointerShape(shape));
-        }
-    }
 }
 
 pub(super) fn block_moves(frame: &ListDragFrame) -> Vec<(BlockId, Vector)> {

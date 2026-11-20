@@ -69,6 +69,19 @@ impl NotebookApp {
         }
     }
 
+    pub(super) fn select_from_to(&mut self, start: TextPosition, end: TextPosition) {
+        let backward = Selection {
+            anchor: end,
+            head: start,
+        };
+        if self.selection != Some(backward) {
+            self.selection = Some(Selection {
+                anchor: start,
+                head: end,
+            });
+        }
+    }
+
     pub(super) fn apply_edit(&mut self, edit: &Edit) -> bool {
         self.apply_edit_joining(edit, StepJoining::Typing)
     }

@@ -85,6 +85,10 @@ impl NotebookApp {
             HitKind::Text => PointerShape::Text,
             HitKind::Control | HitKind::Toolbar | HitKind::Background => PointerShape::Arrow,
         };
+        self.ask_for_pointer_shape(shape);
+    }
+
+    pub(super) fn ask_for_pointer_shape(&mut self, shape: PointerShape) {
         if self.pointer_shape.replace(shape) != Some(shape) {
             self.requests.push(HostRequest::PointerShape(shape));
         }

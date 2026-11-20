@@ -237,16 +237,7 @@ impl NotebookApp {
             block: block_id,
             text_offset: offset,
         };
-        let backward = Selection {
-            anchor: at(end),
-            head: at(start),
-        };
-        if self.selection != Some(backward) {
-            self.selection = Some(Selection {
-                anchor: at(start),
-                head: at(end),
-            });
-        }
+        self.select_from_to(at(start), at(end));
         let edit = Edit::ReplaceText {
             block: block_id,
             start,
