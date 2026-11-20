@@ -86,9 +86,10 @@ pub mod driven {
     /// How far each channel of each pixel of a frame the driven window presents may differ from the processor
     /// renderer's.
     ///
-    /// The macOS host draws on the graphics card, which `drawing-vello`'s pixel check holds to 1.
+    /// The macOS host draws on the graphics card, whose anti-aliased edges of rounded rectangles differ by up to 2
+    /// (`docs/design/scripts.md`).
     #[cfg(target_os = "macos")]
-    pub const FRAME_CHANNEL_TOLERANCE: u8 = 1;
+    pub const FRAME_CHANNEL_TOLERANCE: u8 = 2;
     pub use crate::platform_input::{InputMethodEvent, WheelDelta};
 }
 /// The one window of a desktop program, on its platform's own host: [`desktop`] on Linux and [`macos`] on macOS.

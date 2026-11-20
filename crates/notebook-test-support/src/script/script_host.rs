@@ -147,7 +147,7 @@ pub trait ScriptHost {
     fn last_frame_image(&self) -> Result<Option<Image>, String>;
 
     /// How far each channel of each pixel of the host's frames may differ from the processor renderer the stored
-    /// images were drawn with: none for a host that draws on the processor, and 1 for one that draws on the graphics
+    /// images were drawn with: none for a host that draws on the processor, and 2 for one that draws on the graphics
     /// card (`docs/design/scripts.md`).
     fn frame_channel_tolerance(&self) -> u8 {
         0
