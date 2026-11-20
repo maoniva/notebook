@@ -418,9 +418,7 @@ impl NotebookApp {
             .map_or(0, |before| i64::from(before.height()));
         let note = self
             .library
-            .loaded_blocks()
-            .iter()
-            .find(|note_block| note_block.block.id() == id)
+            .loaded_note_block(id)
             .map(|note_block| note_block.note);
         let summary = note.and_then(|note| {
             self.library

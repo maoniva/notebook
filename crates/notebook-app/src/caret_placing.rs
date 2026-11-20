@@ -125,10 +125,7 @@ impl PlacingCaret<'_> {
     }
 
     pub fn loaded(&self, block: BlockId) -> Option<&NoteBlock> {
-        self.library
-            .loaded_blocks()
-            .iter()
-            .find(|note_block| note_block.block.id() == block)
+        self.library.loaded_note_block(block)
     }
 
     fn placed(&self, block: BlockId) -> Option<&PlacedBlock> {

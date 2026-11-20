@@ -108,9 +108,7 @@ impl NotebookApp {
         viewport_anchor: ViewportAnchor,
     ) -> Option<u32> {
         let loaded = self.library.loaded_blocks();
-        let place = loaded
-            .iter()
-            .position(|note_block| note_block.block.id() == viewport_anchor.block)?;
+        let place = self.library.place_of(viewport_anchor.block)?;
         let note = loaded[place].note;
         let first_in_note = loaded[..place]
             .iter()

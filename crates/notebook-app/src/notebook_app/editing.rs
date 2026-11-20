@@ -88,11 +88,9 @@ impl NotebookApp {
     }
 
     fn replace_selection(&mut self, selection: Selection, text: &str) -> bool {
-        let loaded = self.library.loaded_blocks();
         let place = |position: TextPosition| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == position.block)
+            self.library
+                .place_of(position.block)
                 .map(|place| (place, position.text_offset))
         };
         let (start, end) = if place(selection.anchor) <= place(selection.head) {
@@ -209,9 +207,7 @@ impl NotebookApp {
 
     pub(super) fn loaded_block(&self, block: BlockId) -> Option<&notebook_model::Block> {
         self.library
-            .loaded_blocks()
-            .iter()
-            .find(|note_block| note_block.block.id() == block)
+            .loaded_note_block(block)
             .map(|note_block| &note_block.block)
     }
 }

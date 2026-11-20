@@ -287,6 +287,14 @@ impl OpenLibrary {
         &self.loaded_blocks
     }
 
+    /// Where the loaded block `block` is among the loaded blocks, or `None` when it is not loaded.
+    #[must_use]
+    pub fn place_of(&self, block: BlockId) -> Option<usize> {
+        self.loaded_blocks
+            .iter()
+            .position(|note_block| note_block.block.id() == block)
+    }
+
     /// The loaded block `block` with its note, or `None` when it is not loaded.
     #[must_use]
     pub fn loaded_note_block(&self, block: BlockId) -> Option<&NoteBlock> {

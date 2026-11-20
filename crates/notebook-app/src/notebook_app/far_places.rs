@@ -58,9 +58,7 @@ impl NotebookApp {
         };
         let Some(note) = self
             .library
-            .loaded_blocks()
-            .iter()
-            .find(|note_block| note_block.block.id() == head.block)
+            .loaded_note_block(head.block)
             .map(|note_block| note_block.note)
         else {
             return EventOutcome::Ignored;

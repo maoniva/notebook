@@ -77,11 +77,7 @@ impl NotebookApp {
 
     fn stretch_over_screen_and_selection(&self) -> Option<InputStretch> {
         let loaded = self.library.loaded_blocks();
-        let place = |block: BlockId| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == block)
-        };
+        let place = |block: BlockId| self.library.place_of(block);
         let selection = self.selection?;
         let places: Vec<usize> = self
             .drawn_blocks
@@ -98,11 +94,7 @@ impl NotebookApp {
 
     fn input_text(&self) -> InputText {
         let loaded = self.library.loaded_blocks();
-        let place = |block: BlockId| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == block)
-        };
+        let place = |block: BlockId| self.library.place_of(block);
         let range = self
             .input_stretch
             .and_then(|stretch| Some(place(stretch.first)?..=place(stretch.last)?));
@@ -120,12 +112,7 @@ impl NotebookApp {
         let Some(head) = self.selection.map(|selection| selection.head.block) else {
             return;
         };
-        let loaded = self.library.loaded_blocks();
-        let place = |block: BlockId| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == block)
-        };
+        let place = |block: BlockId| self.library.place_of(block);
         let Some(stretch) = self.input_stretch.as_mut() else {
             return;
         };

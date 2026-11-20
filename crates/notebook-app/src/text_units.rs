@@ -20,12 +20,7 @@ impl PlacingCaret<'_> {
 
     /// Whether `one` comes before `other` in the notebook, by the order of the loaded blocks.
     pub fn comes_before(&self, one: TextPosition, other: TextPosition) -> bool {
-        let place = |position: TextPosition| {
-            self.library
-                .loaded_blocks()
-                .iter()
-                .position(|note_block| note_block.block.id() == position.block)
-        };
+        let place = |position: TextPosition| self.library.place_of(position.block);
         (place(one), one.text_offset.get()) < (place(other), other.text_offset.get())
     }
 

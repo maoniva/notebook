@@ -48,10 +48,7 @@ impl NotebookApp {
         let viewport_height = i64::from(self.viewport_height());
         let loaded = self.library.loaded_blocks();
         let numbers = list_numbers(loaded);
-        let Some(place) = loaded
-            .iter()
-            .position(|note_block| note_block.block.id() == block)
-        else {
+        let Some(place) = self.library.place_of(block) else {
             return 0;
         };
         let amount = amount.unwrap_or(loaded.len()).max(1);

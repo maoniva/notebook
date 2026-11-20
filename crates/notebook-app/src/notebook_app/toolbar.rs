@@ -314,9 +314,9 @@ impl NotebookApp {
             (selection.anchor, selection.head)
         };
         let loaded = self.library.loaded_blocks();
-        let Some(note) = loaded
-            .iter()
-            .find(|note_block| note_block.block.id() == start.block)
+        let Some(note) = self
+            .library
+            .loaded_note_block(start.block)
             .map(|note_block| note_block.note)
         else {
             return false;

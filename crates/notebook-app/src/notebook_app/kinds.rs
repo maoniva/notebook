@@ -43,11 +43,7 @@ impl NotebookApp {
 
     pub(super) fn blocks_touched_by(&self, selection: Selection) -> Vec<NoteBlock> {
         let loaded = self.library.loaded_blocks();
-        let place = |block: BlockId| {
-            loaded
-                .iter()
-                .position(|note_block| note_block.block.id() == block)
-        };
+        let place = |block: BlockId| self.library.place_of(block);
         match (place(selection.anchor.block), place(selection.head.block)) {
             (Some(anchor), Some(head)) => loaded[anchor.min(head)..=anchor.max(head)].to_vec(),
             _ => Vec::new(),
