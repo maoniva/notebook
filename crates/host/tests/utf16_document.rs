@@ -128,3 +128,11 @@ fn a_point_and_a_boundary_are_answered_in_units() {
         None
     );
 }
+
+#[test]
+fn setting_the_range_the_selection_already_covers_keeps_its_direction() {
+    let mut app = DocumentApp::holding(FACE_AND_ACCENT, (7, 5));
+    Utf16Document::new(&mut app).set_selected_range(units(3, 4));
+
+    assert_eq!(app.selection_bytes(), (7, 5));
+}

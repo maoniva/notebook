@@ -188,9 +188,13 @@ impl<'a> Utf16Document<'a> {
         self.read_again();
     }
 
-    /// Moves the selection to `range`, its anchor at the start and its head at the end.
+    /// Moves the selection to `range`, its anchor at the start and its head at the end. A range the selection
+    /// already covers leaves it as it is, so a selection made backwards stays backwards.
     pub fn set_selected_range(&mut self, range: Utf16Range) {
         let range = self.input_range(range);
+        if range == self.document.selection().range() {
+            return;
+        }
         self.document.set_selection(InputSelection {
             anchor: range.start,
             head: range.end,
