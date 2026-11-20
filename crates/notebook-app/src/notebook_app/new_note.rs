@@ -120,7 +120,7 @@ impl NotebookApp {
         )
         .ok()?;
         self.library.end_undo_step();
-        self.apply_patch(&planned.patch, |library, time| {
+        self.apply_with_layout(&planned.patch, |library, time| {
             library.apply(&planned.patch, time);
         });
         Some((note, caret))

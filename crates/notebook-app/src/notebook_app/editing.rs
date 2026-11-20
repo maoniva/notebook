@@ -81,7 +81,7 @@ impl NotebookApp {
             return false;
         };
         let patch = planned.patch.clone();
-        self.apply_patch(&patch, |library, time| {
+        self.apply_with_layout(&patch, |library, time| {
             library.apply_edit(planned, joining, time);
         });
         true
@@ -149,7 +149,7 @@ impl NotebookApp {
         self.new_ids.block_id(time)
     }
 
-    pub(super) fn apply_patch(
+    pub(super) fn apply_with_layout(
         &mut self,
         patch: &Patch,
         apply: impl FnOnce(&mut OpenLibrary, Time),

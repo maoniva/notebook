@@ -43,7 +43,7 @@ impl NotebookApp {
         let Some(patch) = patch else {
             return EventOutcome::Ignored;
         };
-        self.apply_patch(&patch, apply);
+        self.apply_with_layout(&patch, apply);
         self.show_selection_moved(time, true);
         EventOutcome::Handled
     }
