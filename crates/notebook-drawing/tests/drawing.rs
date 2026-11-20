@@ -174,7 +174,7 @@ fn an_unchecked_checkbox_is_an_outline_and_its_text_is_in_the_ink() {
 
 #[test]
 fn a_checked_checkbox_is_filled_and_its_text_is_in_the_checked_ink() {
-    let checked_ink = format!("{:?}", Theme::LIGHT.checked_ink);
+    let checked_ink = "Colour { red: 150, green: 146, blue: 136, alpha: 255 }";
     assert_eq!(
         drawn_block(&block(Kind::Checkbox { checked: true }, 0, "Item"), None),
         [
@@ -186,7 +186,7 @@ fn a_checked_checkbox_is_filled_and_its_text_is_in_the_checked_ink() {
 
 #[test]
 fn a_section_break_draws_a_centred_divider_and_no_text() {
-    let separator = format!("{:?}", Theme::LIGHT.separator);
+    let separator = "Colour { red: 226, green: 223, blue: 216, alpha: 255 }";
     assert_eq!(
         drawn_block(&block(Kind::Body, 0, "***"), None),
         [format!("fill 158 13 84 1 {separator}")]
@@ -244,7 +244,7 @@ fn a_selection_the_host_draws_is_not_filled() {
 
 #[test]
 fn a_highlight_fills_behind_its_text_in_the_themes_highlight() {
-    let highlight = format!("{:?}", Theme::LIGHT.highlight);
+    let highlight = "Colour { red: 255, green: 236, blue: 153, alpha: 255 }";
     assert_eq!(
         drawn_block(
             &block_with_spans(Kind::Body, 0, "Lit", &[(0, 3, Formats::HIGHLIGHT)]),
