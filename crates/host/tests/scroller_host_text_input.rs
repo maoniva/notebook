@@ -140,8 +140,8 @@ fn a_change_made_by_a_command_the_platform_typed_is_not_handed_back() {
 fn the_platform_reads_and_changes_the_document_in_utf16_code_units() {
     let mut host = hosting(DocumentApp::holding("a😀b", (0, 0)));
 
-    let length = host.with_text_input(|document| document.len());
-    host.with_text_input(|document| {
+    let length = host.with_text_input_at(AT_START, |document| document.len());
+    host.with_text_input_at(AT_START, |document| {
         document.insert_text("é", Some(Utf16Range { start: 1, end: 3 }));
     });
 
