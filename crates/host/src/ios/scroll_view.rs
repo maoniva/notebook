@@ -13,8 +13,8 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    UIColor, UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
-    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
+    UIColor, UIEdgeInsets, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder,
+    UIScrollView, UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
     UIScrollViewKeyboardDismissMode, UITraitEnvironment, UIUserInterfaceStyle, UIView,
     UIViewAutoresizing,
 };
@@ -76,6 +76,11 @@ define_class!(
     pub struct HostScrollView;
 
     impl HostScrollView {
+        #[unsafe(method(gestureRecognizerShouldBegin:))]
+        fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+            self.lets_gesture_begin(recognizer)
+        }
+
         #[unsafe(method(layoutSubviews))]
         fn layout_subviews(&self) {
             // SAFETY: `layoutSubviews` takes no arguments and returns nothing, on UIScrollView as here.

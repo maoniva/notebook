@@ -94,8 +94,10 @@ pub enum EventOutcome {
 pub enum HitKind {
     /// Text, which the platform's selection gestures may take.
     Text,
-    /// A control of the app, such as a button of the toolbar.
+    /// A control of the app, such as a list marker, which takes a press and a hold but lets a swipe scroll.
     Control,
+    /// The toolbar, whose row the person drags sideways, so no scroll gesture of the platform begins over it.
+    Toolbar,
     /// Nothing that takes a gesture.
     Background,
 }

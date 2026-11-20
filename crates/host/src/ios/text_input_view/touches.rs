@@ -19,12 +19,20 @@ impl TextInputView {
         on_text && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
 
+    pub fn is_over_toolbar(&self, recognizer: &UIGestureRecognizer) -> bool {
+        let view: &UIView = self.as_ref();
+        let place = self.app_point_of(recognizer.locationInView(Some(view)));
+        place.and_then(|point| self.hit_kind_at(point)) == Some(HitKind::Toolbar)
+    }
+
     pub(super) fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         let mut passed_on = Vec::new();
         for touch in touches {
             let place = self.app_point_of(touch.locationInView(Some(self.as_ref())));
-            let on_control =
-                place.and_then(|point| self.hit_kind_at(point)) == Some(HitKind::Control);
+            let on_control = matches!(
+                place.and_then(|point| self.hit_kind_at(point)),
+                Some(HitKind::Control | HitKind::Toolbar)
+            );
             if on_control && self.send_touch(&touch, PointerPhase::Down) == EventOutcome::Handled {
                 self.ivars().app_touches.borrow_mut().push(touch_id(&touch));
             } else {

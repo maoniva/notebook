@@ -77,6 +77,7 @@ const fn hit_kind_words(kind: HitKind) -> &'static str {
     match kind {
         HitKind::Text => "text",
         HitKind::Control => "a control",
+        HitKind::Toolbar => "the toolbar",
         HitKind::Background => "background",
     }
 }

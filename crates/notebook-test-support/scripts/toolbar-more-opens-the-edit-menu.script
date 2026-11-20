@@ -29,7 +29,7 @@ expect no control for open edit menu
 click control for more
 refresh
 expect control for open edit menu at 229 342, 133 by 38
-expect hit kind at 300 361 control
+expect hit kind at 300 361 toolbar
 
 # A press on the paper closes the menu and goes on to the notebook view.
 tap at 100 600

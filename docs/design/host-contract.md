@@ -686,14 +686,16 @@ None of these has a reply. Their effect shows in later events.
 ## What lies under a point
 
 ```
-App::hit_kind(&self, point: Point) -> HitKind    // Text, Control or Background
+App::hit_kind(&self, point: Point) -> HitKind    // Text, Control, Toolbar or Background
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
 
-The app answers `Control` over the toolbar and over a list marker, which a finger holds for 400 ms to drag its list
+The app answers `Toolbar` over the toolbar and its menu, where the person drags the row sideways, so a host lets
+no scroll gesture of the platform begin there (on iOS the scroll view's pan does not begin over it), and `Control`
+over the new note control and over a list marker, which a finger holds for 400 ms to drag its list
 item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
 first holds a list item puts the item back, as a `Cancel` of the first does.
