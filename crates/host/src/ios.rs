@@ -18,6 +18,9 @@ mod scenario_hooks;
 mod scroll_view;
 #[cfg(target_os = "ios")]
 mod text_input_view;
+
+#[cfg(target_os = "ios")]
+const IOS_BODY_TEXT_SIZE: u16 = 17;
 #[cfg(target_os = "ios")]
 mod text_positions;
 #[cfg(target_os = "ios")]

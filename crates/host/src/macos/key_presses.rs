@@ -104,32 +104,29 @@ pub fn key_event(
     (event, taker)
 }
 
+const MODIFIER_FLAGS: [(usize, ModifierKey); 4] = [
+    (SHIFT_FLAG, ModifierKey::Shift),
+    (CONTROL_FLAG, ModifierKey::Control),
+    (OPTION_FLAG, ModifierKey::Alt),
+    (COMMAND_FLAG, ModifierKey::Command),
+];
+
 /// The modifier keys `NSEvent`'s modifier flags hold.
 #[must_use]
 pub fn modifiers_of_flags(modifier_flags: usize) -> Modifiers {
-    [
-        (SHIFT_FLAG, ModifierKey::Shift),
-        (CONTROL_FLAG, ModifierKey::Control),
-        (OPTION_FLAG, ModifierKey::Alt),
-        (COMMAND_FLAG, ModifierKey::Command),
-    ]
-    .into_iter()
-    .filter(|(flag, _)| modifier_flags & flag != 0)
-    .fold(Modifiers::NONE, |held, (_, key)| held.with(key))
+    MODIFIER_FLAGS
+        .into_iter()
+        .filter(|(flag, _)| modifier_flags & flag != 0)
+        .fold(Modifiers::NONE, |held, (_, key)| held.with(key))
 }
 
 /// The modifier flags of `modifiers`, as `NSEvent` holds them.
 #[must_use]
 pub fn modifier_flags(modifiers: Modifiers) -> usize {
-    [
-        (SHIFT_FLAG, ModifierKey::Shift),
-        (CONTROL_FLAG, ModifierKey::Control),
-        (OPTION_FLAG, ModifierKey::Alt),
-        (COMMAND_FLAG, ModifierKey::Command),
-    ]
-    .into_iter()
-    .filter(|(_, key)| modifiers.contains(*key))
-    .fold(0, |flags, (flag, _)| flags | flag)
+    MODIFIER_FLAGS
+        .into_iter()
+        .filter(|(_, key)| modifiers.contains(*key))
+        .fold(0, |flags, (flag, _)| flags | flag)
 }
 
 /// The virtual key code of a named key, the first of its keys where it has two.

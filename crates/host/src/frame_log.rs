@@ -2,6 +2,8 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use drawing_vello::PreparationTimes;
+
 pub struct FrameLog {
     program_started: Instant,
     program_started_unix: Option<Duration>,
@@ -82,6 +84,18 @@ impl FrameLog {
             size(presented),
             size(window)
         ));
+    }
+
+    pub fn graphics_card_ready(&self, times: PreparationTimes, details: &str) {
+        let separator = if details.is_empty() { "" } else { " " };
+        self.happening(
+            "graphics card ready",
+            &format!(
+                "{details}{separator}device_ms={:.3} shaders_ms={:.3}",
+                milliseconds(times.device),
+                milliseconds(times.shaders)
+            ),
+        );
     }
 
     pub fn happening(&self, happening: &str, details: &str) {

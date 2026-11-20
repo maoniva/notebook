@@ -59,7 +59,7 @@ pub fn tell_input_method(
 
 fn note_refused(frame_log: Option<&FrameLog>, why: &str) {
     if let Some(frame_log) = frame_log {
-        frame_log.write_line(&format!("input method request refused: {why}"));
+        frame_log.write_line(&format!("refused an input method request: {why}"));
     }
 }
 

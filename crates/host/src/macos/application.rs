@@ -269,14 +269,7 @@ impl AppDelegate {
         let frame = NSRect::new(NSPoint::ZERO, size);
         let prepared = launch.renderer_preparation.finish();
         if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
-            frame_log.happening(
-                "graphics card ready",
-                &format!(
-                    "device_ms={:.3} shaders_ms={:.3}",
-                    renderer.preparation_times().device.as_secs_f64() * 1000.0,
-                    renderer.preparation_times().shaders.as_secs_f64() * 1000.0
-                ),
-            );
+            frame_log.graphics_card_ready(renderer.preparation_times(), "");
         }
         let content_view = match prepared.and_then(|renderer| {
             let starting = Starting {
