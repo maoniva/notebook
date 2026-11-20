@@ -786,7 +786,8 @@ wherever AppKit allows, since both own a platform scroller.
   of a move of the clip view from AppKit's bounds-changed notification, since `NSClipView` moves its bounds
   without calling `setBoundsOrigin:`. The frame and
   the scroll position it was drawn for reach the screen in one commit, and no frame is drawn in a pass where the
-  app asked for none.
+  app asked for none. A frame equal to the last one presented, as the app gives while it keeps its last frame
+  (ADR 0013), is not drawn again: the layer already shows it.
 - **Motion.** AppKit has no `isDecelerating`. The scroll view reads the gesture phase and the momentum phase of each
   scroll event as it passes the event on, and hears when each live scroll ends:
 

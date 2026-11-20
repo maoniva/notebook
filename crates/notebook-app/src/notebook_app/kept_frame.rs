@@ -14,7 +14,10 @@ impl NotebookApp {
     /// The last frame drawn, to draw again as it was, while the blocks of a place far from those loaded are brought
     /// in and the frame would draw paper in place of blocks (ADR 0013); `None` when the frame is drawn as usual, as it
     /// is when the last one was drawn for another size or scale of the app area.
-    pub(super) fn frame_kept_while_far_place_is_brought_in(&self, state: HostState) -> Option<Frame> {
+    pub(super) fn frame_kept_while_far_place_is_brought_in(
+        &self,
+        state: HostState,
+    ) -> Option<Frame> {
         if !self.bringing_in_far_place || self.paper_in_place_of_blocks() == 0 {
             return None;
         }
