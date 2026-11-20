@@ -4,16 +4,19 @@
 # iPhone and signed for development with an Xcode-managed provisioning profile whose application identifier covers
 # com.avinoam.notebook-rust, and the certificate in the keychain that the profile names. The build number,
 # CFBundleVersion, is 0 unless --build-number gives another whole number; iOS takes a bundle with a higher one as an
-# update of an installed one.
+# update of an installed one. With --identifier the bundle takes another identifier, such as
+# com.avinoam.notebook-rust.scenarios for the text input scenarios, so that it is installed beside the app and never
+# over it.
 #
-# Usage: tools/bundle-ios.sh [--device] [--build-number <n>] <notebook-ios binary> <app bundle to make, ending in .app>
+# Usage: tools/bundle-ios.sh [--device] [--build-number <n>] [--identifier <identifier>] <notebook-ios binary>
+#        <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.avinoam.notebook-rust
 profiles_folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 
-usage="usage: $0 [--device] [--build-number <n>] <notebook-ios binary> <app bundle to make, ending in .app>"
+usage="usage: $0 [--device] [--build-number <n>] [--identifier <identifier>] <notebook-ios binary> <app bundle to make, ending in .app>"
 platform=simulator
 build_number=0
 if [ "${1:-}" = "--device" ]; then
@@ -22,6 +25,10 @@ if [ "${1:-}" = "--device" ]; then
 fi
 if [ "${1:-}" = "--build-number" ] && [ $# -ge 2 ]; then
     build_number=$2
+    shift 2
+fi
+if [ "${1:-}" = "--identifier" ] && [ $# -ge 2 ]; then
+    app_identifier=$2
     shift 2
 fi
 case "$build_number" in

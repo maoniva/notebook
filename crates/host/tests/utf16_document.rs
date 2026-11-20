@@ -172,3 +172,11 @@ fn marked_text_in_clauses_gives_each_clause_in_bytes_of_the_composing_text() {
         ]
     );
 }
+
+#[test]
+fn setting_the_range_the_selection_already_covers_keeps_its_direction() {
+    let mut app = DocumentApp::holding(FACE_AND_ACCENT, (7, 5));
+    Utf16Document::new(&mut app).set_selected_range(units(3, 4));
+
+    assert_eq!(app.selection_bytes(), (7, 5));
+}

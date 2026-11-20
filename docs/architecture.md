@@ -353,6 +353,26 @@ presenting into the `CAMetalLayer`, not to the glass. The same budgets apply; th
 | Select All in the 8,200-block note | none | 569.5 ms from the key to its frame, 559.2 ms of it handling the key |
 
 
+### Scrolling on the Mac
+
+The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
+reference a person compares the app with. `tools/compare-scrolling-mac.sh` plays each scroll on the app and on
+`NSTextView` showing the same library's text, on the large generated library at the default text size, in a 1200 × 900
+point window on the display marked for agents (the M1's built-in display, 60 Hz, a scale of 2), and prints whether the
+app is within it. It is not part of `livetree task speed`, which runs on Linux.
+
+| What | Budget | Measured, the app and `NSTextView` |
+|---|---|---|
+| Frames late after input: frames that reached the screen at a later refresh than the first one after the earliest input they showed, a kept frame (ADR 0013) showing none | at most 1 more than `NSTextView`'s in the same run, for every scroll | a trackpad drag 1 and 1 of 60; a wheel 1 and 1 of 20; past the start 10 of 15 and 11 of 16; past the end 11 of 15 and 11 of 16; a drag of the scroll bar 36 of 42 and 21 of 44, over the budget |
+| Frames that drew no blocks, in any scroll of the large library | 0 | 0 in every scroll; 0 of 145 in a drag of the scroll bar |
+| The notes drawn with the bounce: how far a frame drew them from where the scroll view's place past an end put them | within 1 point | within 0.5 points |
+
+- The budget is relative, so that it holds at another refresh rate, where both are measured on the same display: the
+  scrolls play one input a refresh. One more frame leaves room for one frame the trace counts at the edge of a refresh.
+- The drag of the scroll bar misses it: `docs/research/macos-scrolling.md` says why, and `docs/not-yet.md` holds it.
+- The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
+  `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").
+
 ## Build speed
 
 - **Heavy and stable below, edited and light above.** The graphics and windowing libraries compile once and are not

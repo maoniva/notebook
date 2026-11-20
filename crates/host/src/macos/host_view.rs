@@ -386,6 +386,7 @@ impl HostContentView {
             if let Some(content_view) = content_view.load() {
                 content_view.note_happening("woken by a thread", "");
                 content_view.with_host(ScrollerHost::pass_thread_wakes);
+                content_view.layoutSubtreeIfNeeded();
             }
         });
         host.signal_thread_wakes_with(move || wake.wake());

@@ -33,6 +33,7 @@ knob-dragged 2.000 to 0.2500
 scroller-moved 3.000 to 70.00
 scroller-extent 3.000 extent 1000.00 visible 900.00
 frame-drawn 4.000 took 2.500
+frame-contents 4.200 blocks 6 bounce -12 kept
 committed 5.000 at 70.00 knob 0.7000 took 0.500
 ";
 
@@ -143,11 +144,122 @@ committed 19.667 at 0.00 knob 0.0000 took 0.500
 }
 
 #[test]
-fn a_wheel_scroll_starts_at_the_end_and_clicks_towards_the_start() {
+fn a_wheel_scroll_settles_at_the_end_from_the_start_and_clicks_towards_the_start() {
     let wheel = named_scroll("wheel").expect("the wheel is a named scroll");
 
-    assert_eq!(wheel.len(), 301);
-    assert_eq!(wheel[0], ScrollInputStep::JumpToEnd);
-    assert_eq!(wheel[181], ScrollInputStep::WheelClick { lines: 1 });
+    assert_eq!(wheel.len(), 663);
+    assert_eq!(wheel[0], ScrollInputStep::JumpToStart);
+    assert_eq!(wheel[181], ScrollInputStep::JumpToEnd);
+    assert_eq!(wheel[362], ScrollInputStep::JumpToEnd);
+    assert_eq!(wheel[543], ScrollInputStep::WheelClick { lines: 1 });
     assert_eq!(named_scroll("a-spin"), None);
+}
+
+#[test]
+fn a_frame_the_app_kept_does_not_show_the_input_it_followed() {
+    let app = trace(&[
+        REFRESHES,
+        "\
+knob-dragged 1.000 to 0.5000
+scroller-moved 1.500 to 500.00
+frame-contents 2.400 blocks 6 bounce 0 kept
+frame-drawn 2.500 took 1.000
+committed 3.000 at 500.00 knob 0.5000 took 0.500
+frame-contents 19.900 blocks 7 bounce 0 new
+frame-drawn 20.000 took 1.000
+committed 20.500 at 500.00 knob 0.5000 took 0.500
+",
+    ]);
+
+    let summary = summarize(&app);
+
+    assert_eq!(
+        (
+            summary.frames,
+            summary.frames_after_input,
+            summary.late_frames,
+            summary.kept_frames
+        ),
+        (1, 1, 1, 1)
+    );
+}
+
+#[test]
+fn a_frame_the_app_drew_with_no_blocks_and_notes_drawn_away_from_the_bounce_are_named() {
+    let native = trace(&[
+        REFRESHES,
+        DRAG_TOWARDS_THE_END,
+        "\
+scroller-moved 1.500 to 100.00
+committed 3.000 at 100.00 knob 1.0000 took 0.500
+scroller-moved 18.167 to 104.00
+committed 19.667 at 104.00 knob 1.0000 took 0.500
+",
+    ]);
+    let app = trace(&[
+        REFRESHES,
+        DRAG_TOWARDS_THE_END,
+        "\
+scroller-moved 1.500 to 100.00
+frame-contents 2.400 blocks 0 bounce 0 new
+frame-drawn 2.500 took 1.000
+committed 3.000 at 100.00 knob 1.0000 took 0.500
+scroller-moved 18.167 to 104.00
+frame-contents 18.900 blocks 5 bounce 1 new
+frame-drawn 19.000 took 1.000
+committed 19.667 at 104.00 knob 1.0000 took 0.500
+",
+    ]);
+
+    let comparison = compare(&app, &native);
+
+    assert_eq!(
+        comparison.differences,
+        vec![
+            "1 of 2 frames the app drew showed no blocks".to_owned(),
+            "the app drew the notes up to 3.0 points from where the scroll view's bounce put them"
+                .to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn the_mac_budget_allows_one_frame_late_more_than_the_native_view() {
+    let native = trace(&[
+        REFRESHES,
+        DRAG_TOWARDS_THE_END,
+        "\
+scroller-moved 1.500 to 70.00
+committed 3.000 at 70.00 knob 0.7000 took 0.500
+scroller-moved 18.167 to 90.00
+committed 19.667 at 90.00 knob 0.9000 took 0.500
+scroller-moved 34.833 to 100.00
+committed 36.333 at 100.00 knob 1.0000 took 0.500
+",
+    ]);
+    let one_late = trace(&[
+        REFRESHES,
+        DRAG_TOWARDS_THE_END,
+        "\
+scroller-moved 1.500 to 70.00
+committed 3.000 at 70.00 knob 0.7000 took 0.500
+scroller-moved 18.167 to 90.00
+committed 40.000 at 90.00 knob 0.9000 took 0.500
+scroller-moved 40.500 to 100.00
+committed 42.000 at 100.00 knob 1.0000 took 0.500
+",
+    ]);
+    let two_late = trace(&[
+        REFRESHES,
+        DRAG_TOWARDS_THE_END,
+        "\
+scroller-moved 1.500 to 70.00
+committed 20.000 at 70.00 knob 0.7000 took 0.500
+scroller-moved 34.000 to 90.00
+committed 52.000 at 90.00 knob 0.9000 took 0.500
+",
+    ]);
+
+    assert!(compare(&one_late, &native).within_mac_budget);
+    assert!(!compare(&two_late, &native).within_mac_budget);
 }

@@ -9,6 +9,8 @@ use crate::text::{made_up_section_break, made_up_text};
 
 const NOTEBOOK_CREATED: Time = Time::from_unix_millis(1_767_225_600_000);
 const HOUR_MILLIS: i64 = 3_600_000;
+const TEXT_NOTE_SEED: u64 = 7;
+const TEXT_NOTEBOOK_NAME: &str = "Notebook of a text file";
 
 impl Recipe {
     /// Everything the recipe's library holds, as one save: one notebook, its notes and their blocks.
@@ -58,6 +60,58 @@ impl Recipe {
             text.push('\n');
         }
         text
+    }
+}
+
+/// A library of one notebook holding one note, with a body block for each line of `text`.
+///
+/// It is for a library whose text a test chooses, such as the note a text input scenario compares with the
+/// platform's own text view.
+///
+/// # Panics
+///
+/// Panics when `text` holds 2^32 lines or more.
+#[must_use]
+pub fn note_of_lines(text: &str) -> Save {
+    let mut numbers = SeededNumbers::new(TEXT_NOTE_SEED);
+    let notebook = NotebookId::new(Id::new(NOTEBOOK_CREATED, numbers.bytes()));
+    let note = NoteToPut {
+        id: NoteId::new(Id::new(NOTEBOOK_CREATED, numbers.bytes())),
+        notebook,
+        created: NOTEBOOK_CREATED,
+        modified: NOTEBOOK_CREATED,
+    };
+    let lines: Vec<&str> = text.lines().collect();
+    let block_count = u32::try_from(lines.len()).expect("fewer than 2^32 lines");
+    let blocks = (0..)
+        .zip(&lines)
+        .map(|(block_index, line)| {
+            let created =
+                Time::from_unix_millis(NOTEBOOK_CREATED.unix_millis() + i64::from(block_index));
+            let block = Block::new(BlockParts {
+                id: BlockId::new(Id::new(created, numbers.bytes())),
+                order_key: evenly_spread_order_key(block_index, block_count),
+                kind: Kind::Body,
+                indent: Indent::new(0).expect("indent 0"),
+                text: (*line).to_owned(),
+                spans: Vec::new(),
+            })
+            .expect("a line of text is a valid block");
+            NoteBlock {
+                note: note.id,
+                block,
+            }
+        })
+        .collect();
+    Save {
+        notebooks: vec![NotebookToPut {
+            id: notebook,
+            name: TEXT_NOTEBOOK_NAME.to_owned(),
+            created: NOTEBOOK_CREATED,
+        }],
+        notes: vec![note],
+        blocks,
+        ..Save::default()
     }
 }
 

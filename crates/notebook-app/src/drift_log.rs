@@ -43,6 +43,12 @@ impl DriftLog {
             last_places: None,
         }
     }
+
+    /// The app it runs, to read.
+    #[must_use]
+    pub const fn app(&self) -> &NotebookApp {
+        &self.app
+    }
 }
 
 impl App for DriftLog {

@@ -94,8 +94,16 @@ pub fn named_scroll(name: &str) -> Option<Vec<ScrollInputStep>> {
         "scroll-bar-drag" => (ScrollInputStep::JumpToEnd, knob_drag()),
         _ => return None,
     };
-    let mut scroll = vec![start];
-    scroll.extend(rest(SETTLING_REFRESHES));
+    let other_end = if start == ScrollInputStep::JumpToEnd {
+        ScrollInputStep::JumpToStart
+    } else {
+        ScrollInputStep::JumpToEnd
+    };
+    let mut scroll = Vec::new();
+    for jump in [other_end, start, start] {
+        scroll.push(jump);
+        scroll.extend(rest(SETTLING_REFRESHES));
+    }
     scroll.append(&mut steps);
     scroll.extend(rest(RESTING_REFRESHES));
     Some(scroll)
