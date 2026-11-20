@@ -24,8 +24,8 @@ display list into pixels", holds the seam.
   and Wayland; the host checks the surface's formats and refuses a surface without it. It asks for an opaque surface
   where the surface offers one. Frames are presented with `Mailbox` where the surface offers it, which never tears
   and never waits for the screen's refresh, and with `Fifo` otherwise, which every Vulkan surface offers. There is
-  no transaction to present inside on Linux: a frame is presented as soon as it is drawn, in the redraw winit delivers, after
-  `pre_present_notify`, so that on Wayland the compositor's frame callbacks pace the redraws. With `Fifo` the first
+  no transaction to present inside on Linux: a frame is presented as soon as it is drawn, in the redraw winit
+  delivers, after `pre_present_notify`, so that on Wayland the compositor's frame callbacks pace the redraws. With `Fifo` the first
   speed run measured every frame waiting up to a refresh inside the drawing on Wayland, about 17 ms, for pacing that
   winit already does; so `Mailbox` is preferred.
 - **A frame that does not reach the window** (no texture from the surface: `Outdated`, `Lost`, `Timeout`) writes
