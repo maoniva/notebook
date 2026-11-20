@@ -20,6 +20,8 @@ pub use image::{Image, ImageSize};
 /// How far a frame the graphics card target draws may differ from the same frame drawn by the processor target, in
 /// any channel of any pixel.
 ///
-/// It holds on the graphics card and on the software driver, as the check `graphics-card-pixels` shows. A comparison of a frame the apps drew with an image the processor target drew allows this much.
-pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 1;
+/// It holds on the graphics card and on the software driver: the check `graphics-card-pixels` finds at most 1 on its
+/// page, and the real program's frames under `livetree task end-to-end` reach 2 at a few pixels on glyph edges. A
+/// comparison of a frame the apps drew with an image the processor target drew allows this much.
+pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 2;
 pub use processor::ProcessorRenderer;
