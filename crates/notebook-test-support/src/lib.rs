@@ -25,4 +25,5 @@ pub use saving_times::time_saves;
 pub use script::{
     InputMethodInput, OpenScriptHost, ScriptFailure, ScriptHost, assert_script_file_passes,
     run_script, run_script_file, run_script_file_on, run_script_on, save_viewport_anchor,
+    start_storage_that_answers_at_once,
 };

@@ -14,7 +14,8 @@ fn open_small_library_in(state: HostState) -> TestHost<NotebookApp> {
     let path = new_test_folder().join("library.sqlite");
     notebook_test_support::make_generated_library(&notebook_test_support::Recipe::SMALL, &path)
         .expect("the small library is made");
-    let storage = notebook_store_sqlite::start_storage_thread().expect("the storage thread starts");
+    let storage = notebook_test_support::start_storage_that_answers_at_once()
+        .expect("the storage thread starts");
     let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
         .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE);
     TestHost::new(app, state)
