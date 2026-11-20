@@ -19,7 +19,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `ios-host-in-rust.md` | Phase 0 verdict: the iOS host written in Rust with objc2 passes the prototype's text input scenarios, and no Swift has to stay |
 | `macos-scrolling.md` | Phase 1, ticket #74: scroll traces of the macOS host beside `NSTextView`, and what makes its frames late |
 | `ios-text-input.md` | Phase 1, ticket #54: the editor's text input in the iOS simulator against `UITextView`, scenario by scenario, and every difference |
-| `iphone-builds-without-the-mac.md` | Ticket #81: building the iPhone app on Linux with the SDK copied from the Mac, compiling on Linux and finishing in Xcode Cloud, what iOS lets a development build load, and Apple's licence words |
+| `iphone-builds-without-the-mac.md` | Ticket #81: the two paths to iPhone builds without the Mac building them: everything on Linux, or compiling on Linux and finishing in Xcode Cloud |
 | `undo-steps-in-uitextview.md` | What ends an undo step in `UITextView`, read from the Phase 0 iOS experiment's reference dumps, and the rule Phase 1 takes from it |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
