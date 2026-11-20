@@ -119,7 +119,7 @@ fn is_far(view: &NotebookView) -> bool {
     let (Some(first), Some(last)) = (placed.first(), placed.last()) else {
         return false;
     };
-    let laid_out_bottom = last.block_top + u64::from(last.height);
+    let laid_out_bottom = last.bottom();
     laid_out_bottom + reach < view.viewport_offset()
         || first.block_top > view.viewport_bottom() + reach
 }

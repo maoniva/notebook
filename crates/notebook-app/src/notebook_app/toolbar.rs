@@ -357,10 +357,7 @@ impl NotebookApp {
 
     fn block_top_on_screen(&self, block: BlockId) -> Option<f32> {
         let view = self.view.as_ref()?;
-        let placed = view
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == block)?;
+        let placed = view.placed(block)?;
         let bounce = self
             .host_state
             .map_or(0, |state| self.bounced_picture(state).bounce);

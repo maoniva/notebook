@@ -116,12 +116,7 @@ impl NotebookApp {
         if first_in_note == 0 && !self.library.reaches_start() {
             return None;
         }
-        let top_of = |block| {
-            view.laid_out_blocks()
-                .iter()
-                .find(|placed| placed.block == block)
-                .map(|placed| placed.block_top)
-        };
+        let top_of = |block| view.placed(block).map(|placed| placed.block_top);
         let note_top = top_of(loaded[first_in_note].block.id())?;
         let anchor_top = top_of(anchor.block)?;
         u32::try_from(anchor_top.checked_sub(note_top)?).ok()

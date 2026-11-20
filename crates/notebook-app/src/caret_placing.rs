@@ -34,9 +34,10 @@ impl PlacingCaret<'_> {
     }
 
     pub fn block_at(&self, notebook_y: u64) -> Option<&PlacedBlock> {
-        self.view.laid_out_blocks().iter().find(|placed| {
-            (placed.block_top..placed.block_top + u64::from(placed.height)).contains(&notebook_y)
-        })
+        self.view
+            .laid_out_blocks()
+            .iter()
+            .find(|placed| placed.holds(notebook_y))
     }
 
     pub fn caret_at_launch(&self) -> Option<TextPosition> {
@@ -93,7 +94,7 @@ impl PlacingCaret<'_> {
                 .then(|| start_of(loaded[first].block.id()));
         }
         let last_placed = self.placed(loaded[last].block.id())?;
-        let last_bottom = last_placed.block_top + u64::from(last_placed.height);
+        let last_bottom = last_placed.bottom();
         if notebook_y >= last_bottom && self.ends_note(last, note) {
             return self.end_of(loaded[last].block.id());
         }
@@ -131,10 +132,7 @@ impl PlacingCaret<'_> {
     }
 
     fn placed(&self, block: BlockId) -> Option<&PlacedBlock> {
-        self.view
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == block)
+        self.view.placed(block)
     }
 }
 

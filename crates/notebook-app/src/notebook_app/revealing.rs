@@ -66,13 +66,7 @@ impl NotebookApp {
     }
 
     fn caret_extent(&self, position: TextPosition) -> Option<(u64, u64)> {
-        let placed = self
-            .view
-            .as_ref()?
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == position.block)
-            .copied()?;
+        let placed = self.view.as_ref()?.placed(position.block).copied()?;
         let caret = self
             .layouts
             .get(&position.block)?

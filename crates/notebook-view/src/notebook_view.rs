@@ -75,6 +75,20 @@ pub struct PlacedBlock {
     pub height: u32,
 }
 
+impl PlacedBlock {
+    /// How far its bottom is from the top of the notebook view, in whole pixels.
+    #[must_use]
+    pub fn bottom(&self) -> u64 {
+        self.block_top + u64::from(self.height)
+    }
+
+    /// Whether the notebook y `notebook_y` is on the block, from its top to just above its bottom.
+    #[must_use]
+    pub fn holds(&self, notebook_y: u64) -> bool {
+        (self.block_top..self.bottom()).contains(&notebook_y)
+    }
+}
+
 /// A notebook view: its note views, the laid out blocks in them, and the viewport over them.
 ///
 /// It opens with the viewport offset at 0. The viewport anchor is always a laid out block when any is laid out.
@@ -383,8 +397,7 @@ impl NotebookView {
             .blocks
             .iter()
             .filter(|placed| {
-                placed.block_top + u64::from(placed.height) > self.viewport_offset
-                    && placed.block_top < viewport_bottom
+                placed.bottom() > self.viewport_offset && placed.block_top < viewport_bottom
             })
             .copied()
             .collect()
@@ -495,7 +508,7 @@ impl NotebookView {
         let blocks = &self.placed.blocks;
         let at_top = blocks
             .iter()
-            .find(|placed| placed.block_top + u64::from(placed.height) > self.viewport_offset)
+            .find(|placed| placed.bottom() > self.viewport_offset)
             .or_else(|| blocks.last())?;
         Some(ViewportAnchor {
             block: at_top.block,
