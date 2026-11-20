@@ -184,12 +184,22 @@ impl HostScrollView {
     fn report_keyboard(&self) {
         let keyboard = &self.ivars().keyboard;
         if let Some(covered) = keyboard.moved(self.isTracking()) {
+            self.note_happening("keyboard moved", &format!("covered={covered:?}"));
             if self
                 .with_host(|host, now| host.set_keyboard(covered, now))
                 .is_none()
             {
                 keyboard.forget_last_move();
             }
+        }
+    }
+
+    /// Writes `happening` with `details` to the frame log, if there is one.
+    pub fn note_happening(&self, happening: &str, details: &str) {
+        if let Ok(running) = self.ivars().running.try_borrow()
+            && let Some(frame_log) = running.timing.frame_log.as_ref()
+        {
+            frame_log.happening(happening, details);
         }
     }
 
@@ -261,6 +271,9 @@ impl HostScrollView {
             return;
         };
         let now = HostTime(running.timing.started.elapsed());
+        if let Some(frame_log) = running.timing.frame_log.as_ref() {
+            frame_log.happening("woken by a thread", "");
+        }
         if let Some(host) = running.host.as_mut() {
             host.pass_thread_wakes(now);
             if host.wants_layout() {
