@@ -1,4 +1,4 @@
-use geometry::{pixels_from_f64, whole_pixels_at_most};
+use geometry::{pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{HostRequest, HostState, HostTime, ScrollEvent, ScrollReason, Scrolling};
 use notebook_drawing::ViewportPicture;
 use notebook_view::NotebookView;
@@ -119,10 +119,6 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
     }
-}
-
-fn whole_pixels_as_f64(pixels: u64) -> f64 {
-    f64::from(u32::try_from(pixels).unwrap_or(u32::MAX))
 }
 
 impl NotebookApp {

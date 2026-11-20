@@ -2,7 +2,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use drawing::FrameSize;
-use geometry::{Insets, Point, Scale, Size, Vector, pixels_from_f64, whole_pixels_u16};
+use geometry::{
+    Insets, Point, Scale, Size, Vector, pixels_from_device, pixels_from_f64, whole_pixels_u16,
+};
 use host_contract::{
     App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
@@ -232,8 +234,8 @@ impl<A: App> WindowHost<A> {
     pub fn move_pointer(&mut self, x: f64, y: f64, now: HostTime) -> EventOutcome {
         let scale_factor = self.surface.scale_factor;
         self.pointer_position = Point::new(
-            pixels_from_f64(x / scale_factor),
-            pixels_from_f64(y / scale_factor),
+            pixels_from_device(x, scale_factor),
+            pixels_from_device(y, scale_factor),
         );
         self.pass_mouse(PointerPhase::Move, None, now)
     }
@@ -350,8 +352,8 @@ impl<A: App> WindowHost<A> {
             WheelDelta::DevicePixels { x, y } => {
                 let scale_factor = self.surface.scale_factor;
                 ScrollDelta::Pixels(Vector::new(
-                    pixels_from_f64(-x / scale_factor),
-                    pixels_from_f64(-y / scale_factor),
+                    pixels_from_device(-x, scale_factor),
+                    pixels_from_device(-y, scale_factor),
                 ))
             }
         };
@@ -451,8 +453,8 @@ fn app_area(surface: SurfaceSize) -> AppArea {
     let scale_factor = surface.scale_factor;
     AppArea {
         size: Size::new(
-            pixels_from_f64(f64::from(surface.width) / scale_factor),
-            pixels_from_f64(f64::from(surface.height) / scale_factor),
+            pixels_from_device(f64::from(surface.width), scale_factor),
+            pixels_from_device(f64::from(surface.height), scale_factor),
         ),
         scale: Scale(pixels_from_f64(scale_factor)),
         covered: Insets::ZERO,

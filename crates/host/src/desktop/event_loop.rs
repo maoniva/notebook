@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use drawing::FrameSize;
-use geometry::{Size, whole_pixels_covering};
+use geometry::{Size, device_pixels_covering};
 use host_contract::{
     App, Appearance, Frame, HostTime, Key, ModifierKey, Modifiers, NamedKey, PointerButton,
     PointerShape, ScreenPosition, ScrollPhase, WindowPlace,
@@ -336,8 +336,8 @@ pub(super) fn log_frame_sizes(
 ) {
     let device_scale = frame.scale.0;
     let drawn_for = (
-        whole_pixels_covering(frame.size.width * device_scale),
-        whole_pixels_covering(frame.size.height * device_scale),
+        device_pixels_covering(frame.size.width, device_scale),
+        device_pixels_covering(frame.size.height, device_scale),
     );
     let window_size = window.surface_size();
     frame_log.frame_sizes(

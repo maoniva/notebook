@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use drawing_vello::Image;
-use geometry::{Scale, Size, pixels_from_f64, whole_pixels_covering};
+use geometry::{Scale, Size, device_pixels_covering, pixels_from_f64};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
     PointerButton, ScrollPhase, WindowPlace,
@@ -322,8 +322,8 @@ impl<A: App> DrivenWindow<A> {
             LogicalSize::new(f64::from(size.width), f64::from(size.height)).into(),
         );
         let surface = SurfaceSize {
-            width: whole_pixels_covering(size.width * device_scale),
-            height: whole_pixels_covering(size.height * device_scale),
+            width: device_pixels_covering(size.width, device_scale),
+            height: device_pixels_covering(size.height, device_scale),
             scale_factor,
         };
         let outcome = self.parts.host.resize(surface, self.parts.time);

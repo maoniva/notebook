@@ -81,6 +81,32 @@ pub fn whole_pixels_difference(minuend: u64, subtrahend: u64) -> i64 {
     }
 }
 
+/// The length in pixels of `device` device pixels, such as a platform reports a pointer's place or a window's size
+/// in, at `scale_factor` device pixels to a pixel.
+#[must_use]
+pub fn pixels_from_device(device: f64, scale_factor: f64) -> f32 {
+    pixels_from_f64(device / scale_factor)
+}
+
+/// The fewest whole device pixels that cover `length` pixels at `scale` device pixels to a pixel.
+#[must_use]
+pub fn device_pixels_covering(length: f32, scale: f32) -> u32 {
+    whole_pixels_covering(length * scale)
+}
+
+/// A whole number of pixels counted from zero as an `f64`, as a platform's scroller takes it, kept at most
+/// `u32::MAX`.
+#[must_use]
+pub fn whole_pixels_as_f64(whole: u64) -> f64 {
+    f64::from(u32::try_from(whole).unwrap_or(u32::MAX))
+}
+
+/// The largest whole number of pixels no longer than `length`, counted from zero: 0 for a length below zero.
+#[must_use]
+pub fn whole_pixels_at_most_from_zero(length: f32) -> u64 {
+    u64::try_from(whole_pixels_at_most(length)).unwrap_or(0)
+}
+
 /// The `f32` nearest to a length measured as an `f64`, such as a platform's logical pixels. A length too small for
 /// an `f32` to hold at full precision gives 0.
 #[must_use]
