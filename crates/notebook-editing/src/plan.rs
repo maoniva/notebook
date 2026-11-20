@@ -12,7 +12,7 @@ use crate::indents::plan_indents;
 use crate::kinds::{checked_given, kind_given, plan_kinds};
 use crate::list_items::plan_list_item_move;
 use crate::moving::plan_block_moves;
-use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
+use crate::note_blocks::{NoteBlocks, rebuilt};
 use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before, spans_joined};
 
 /// Plans `edit` on the loaded blocks of `run`, with `selection` the selection before it, into the patch that makes
@@ -152,7 +152,7 @@ fn plan_split(
     if !text.is_char_boundary(split_at) {
         return Err(Refusal::OffTheText);
     }
-    if text.is_empty() && is_list_item(old.kind()) {
+    if text.is_empty() && old.kind().is_list_item() {
         let body = rebuilt(old, |parts| parts.kind = Kind::Body);
         return note.finish(replaced(&note, body), selection, Selection::caret(at));
     }

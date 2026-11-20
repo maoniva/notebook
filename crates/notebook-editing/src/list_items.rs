@@ -1,7 +1,7 @@
 use notebook_model::{BlockId, Indent, NoteBlock, OrderKey, Selection};
 
 use crate::edit::{Edit, Landing, LoadedRun, PlannedEdit, Refusal};
-use crate::note_blocks::{NoteBlocks, is_list_item, rebuilt};
+use crate::note_blocks::{NoteBlocks, rebuilt};
 
 /// A list item lifted to be moved with its child blocks, and the list it moves in, as a list drag finds them in the
 /// loaded blocks.
@@ -25,18 +25,18 @@ pub fn lift_list_item(run: LoadedRun<'_>, item: BlockId) -> Option<LiftedListIte
     let note = NoteBlocks::around(run, item).ok()?;
     let blocks = note.blocks;
     let head = note.index;
-    if !is_list_item(blocks[head].block.kind()) {
+    if !blocks[head].block.kind().is_list_item() {
         return None;
     }
     let mut start = 0;
     let end = loop {
-        while !is_list_item(blocks.get(start)?.block.kind()) {
+        while !blocks.get(start)?.block.kind().is_list_item() {
             start += 1;
         }
         let mut end = start;
         while blocks
             .get(end)
-            .is_some_and(|note_block| is_list_item(note_block.block.kind()))
+            .is_some_and(|note_block| note_block.block.kind().is_list_item())
         {
             end = note.child_blocks_end(end).ok()?;
         }
@@ -218,7 +218,7 @@ fn indent_landed(moved: &[NoteBlock], block_before: Option<&NoteBlock>, wanted: 
         .map(|note_block| note_block.block.indent().get())
         .max()
         .unwrap_or_else(|| item.indent().get());
-    let by_rule = if is_list_item(item.kind()) {
+    let by_rule = if item.kind().is_list_item() {
         block_before.map_or(0, |before| before.block.indent().get() + 1)
     } else {
         Indent::DEEPEST

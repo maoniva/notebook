@@ -23,6 +23,14 @@ pub enum Kind {
     },
 }
 
+impl Kind {
+    /// Whether a block of this kind is a list item: a bullet, a numbered item or a checkbox.
+    #[must_use]
+    pub const fn is_list_item(self) -> bool {
+        matches!(self, Self::Bullet | Self::Numbered | Self::Checkbox { .. })
+    }
+}
+
 const SECTION_BREAK_TEXTS: [&str; 4] = ["***", "...", "•••", "…"];
 
 /// A block, and the note it is in.

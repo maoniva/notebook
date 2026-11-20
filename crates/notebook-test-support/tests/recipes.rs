@@ -110,10 +110,7 @@ fn a_list_item_is_never_more_than_one_deeper_than_the_block_before_it() {
     let mut previous: Option<(_, u8)> = None;
     for note_block in &content.blocks {
         let indent = note_block.block.indent().get();
-        let is_list_item = matches!(
-            note_block.block.kind(),
-            Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. }
-        );
+        let is_list_item = note_block.block.kind().is_list_item();
         let limit = match previous {
             Some((note, previous_indent)) if note == note_block.note => previous_indent + 1,
             _ => 0,

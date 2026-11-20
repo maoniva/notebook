@@ -268,7 +268,7 @@ pub fn lay_out_block(
 ) -> BlockLayout {
     let typography = Typography::at_text_size(environment.text_size);
     let kind_typography = kind_typography(&typography, block.kind());
-    let steps = u16::from(block.indent().get()) + u16::from(is_list_item(block.kind()));
+    let steps = u16::from(block.indent().get()) + u16::from(block.kind().is_list_item());
     let text_left = (typography.indent_step * steps).min(environment.text_width / 2);
     let styled_ranges = styled_ranges(block);
     let paragraph = fonts.lay_out_paragraph(
@@ -343,10 +343,6 @@ const fn kind_typography(typography: &Typography, kind: Kind) -> KindTypography 
         Kind::SmallHeading => typography.small_heading,
         Kind::Body | Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. } => typography.body,
     }
-}
-
-const fn is_list_item(kind: Kind) -> bool {
-    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. })
 }
 
 fn styled_ranges(block: &Block) -> Vec<StyledRange> {

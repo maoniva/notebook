@@ -54,7 +54,7 @@ pub fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
 
 fn built_block(generated: &GeneratedBlock, number: usize, deepest: u8) -> Block {
     let kind = KINDS[generated.kind];
-    let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. });
+    let is_list_item = kind.is_list_item();
     let depth = if is_list_item {
         generated.depth.min(deepest)
     } else {
@@ -388,7 +388,7 @@ fn notes_holding_blocks(blocks: &[NoteBlock]) -> Vec<NoteId> {
 pub fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
     blocks.iter().enumerate().all(|(index, note_block)| {
         let kind = note_block.block.kind();
-        let is_list_item = matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. });
+        let is_list_item = kind.is_list_item();
         let deepest = index
             .checked_sub(1)
             .map(|before| &blocks[before])

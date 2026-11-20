@@ -3,7 +3,7 @@ use std::ops::Range;
 use notebook_model::{BlockId, NoteBlock, OrderKey, Selection};
 
 use crate::edit::{LoadedRun, MoveDirection, PlannedEdit, Refusal};
-use crate::note_blocks::{NoteBlocks, is_list_item, plan_in_each_note, rebuilt};
+use crate::note_blocks::{NoteBlocks, plan_in_each_note, rebuilt};
 
 pub fn plan_block_moves(
     run: LoadedRun<'_>,
@@ -61,7 +61,7 @@ fn blocks_stepped_over_going_up(
     };
     let indent_of = |index: usize| note.blocks[index].block.indent();
     let moved_indent = indent_of(moved_start);
-    if is_list_item(note.blocks[before].block.kind()) && indent_of(before) < moved_indent {
+    if note.blocks[before].block.kind().is_list_item() && indent_of(before) < moved_indent {
         return Ok(Some(before..moved_start));
     }
     let mut start = before;
@@ -71,7 +71,7 @@ fn blocks_stepped_over_going_up(
         if indent < moved_indent {
             return Ok(Some(start..moved_start));
         }
-        if is_list_item(note.blocks[index].block.kind()) && indent < shallowest_between {
+        if note.blocks[index].block.kind().is_list_item() && indent < shallowest_between {
             start = index;
         }
         shallowest_between = shallowest_between.min(indent);

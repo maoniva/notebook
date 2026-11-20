@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use notebook_model::{Block, BlockId, Indent, Kind, NoteBlock, OrderKey, Selection};
+use notebook_model::{Block, BlockId, Indent, NoteBlock, OrderKey, Selection};
 
 use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
 
@@ -75,7 +75,7 @@ impl<'a> NoteBlocks<'a> {
     /// that is deeper than it, up to the first that is not. Any other block has none.
     pub fn child_blocks_end(&self, index: usize) -> Result<usize, Refusal> {
         let block = &self.blocks[index].block;
-        if !is_list_item(block.kind()) {
+        if !block.kind().is_list_item() {
             return Ok(index + 1);
         }
         match self.blocks[index + 1..]
@@ -162,17 +162,13 @@ fn keep_list_item_rule(blocks: &mut [NoteBlock], starts_note: bool) -> bool {
             None => continue,
         };
         let block = &blocks[index].block;
-        last_lowered = is_list_item(block.kind()) && block.indent().get() > deepest;
+        last_lowered = block.kind().is_list_item() && block.indent().get() > deepest;
         if last_lowered {
             let indent = Indent::new(deepest).expect("an indent one deeper than another fits");
             blocks[index].block = rebuilt(block, |parts| parts.indent = indent);
         }
     }
     last_lowered
-}
-
-pub const fn is_list_item(kind: Kind) -> bool {
-    matches!(kind, Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. })
 }
 
 pub fn rebuilt(block: &Block, change: impl FnOnce(&mut notebook_model::BlockParts)) -> Block {
