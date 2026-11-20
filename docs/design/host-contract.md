@@ -734,8 +734,8 @@ contract (`docs/research/apple-skeleton.md` has the run):
   it was still decelerating after every one of them. Of the 305 moves larger than one step of the momentum, the
   next place the scroll view reported was one step on from the new offset 241 times and from the old one 11 times;
   the rest fit neither, mostly where a new swipe began. `Jump` uses `setContentOffset:animated:` with `NO`, which
-  stops the motion. Every move in the run came while the scroll view decelerated, so `KeepAnchor` during a drag is
-  not yet shown (below).
+  stops the motion. Every move in the run came while the scroll view decelerated, so `KeepAnchor` during a drag was
+  shown only by ticket #55 (below).
 - **Frames inside the platform's commit.** The host draws in the scroll view's `layoutSubviews`, which UIKit runs
   for every change of the offset, and sets the drawn image as a layer's contents there, so a frame reaches the
   screen in the same commit as the offset it was drawn for. The order inside one pass is: report the scroll view's
@@ -815,7 +815,9 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   refresh, and the host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed
   still for two refreshes (and the drag has ended). The `Reveal` the app asks for in that frame is applied in the
   same pass, so the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the keyboard
-  interactively (`UIScrollViewKeyboardDismissModeInteractive`).
+  interactively (`UIScrollViewKeyboardDismissModeInteractive`), and reporting the rectangle at each refresh is
+  enough to follow that too: a drag of the keyboard down in the simulator brought 51 reports, one a refresh, down
+  to `None`.
 - **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes from the
   platform's edit menu, which `UITextInteraction` shows beside the caret or a selection, and from ⌘V on a hardware
   keyboard, which reaches the app as a key. Each reaches the app as `TextCommand::Paste` or the paste action; the
@@ -826,11 +828,12 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
 - **Wakes.** `ScrollerHost::wake_at` is followed with an `NSTimer` on the main run loop in its common modes
   (`apple::WakeTimer`, shared with the macOS host), set after every call into the host and every layout pass.
 
-The skeleton also left two scrolling points open:
+The skeleton also left two scrolling points open, one since settled:
 
-- **`KeepAnchor` during a drag.** The table says it works without stopping a drag; the run showed it only while
-  the scroll view decelerated. On macOS `NSScrollView` carries a drag on from a `KeepAnchor`
-  (`docs/research/apple-skeleton.md`, "The native macOS host"), which says nothing yet of `UIScrollView`.
+- **`KeepAnchor` during a drag** (settled by ticket #55). While the person dragged the keyboard down
+  interactively, the app moved the scroll view 11 times with `KeepAnchor` as the room below the last note shrank,
+  and each next place UIKit reported, still `Dragging`, was one step of the finger on from the new offset: a drag
+  carries on from a `KeepAnchor` on `UIScrollView` too.
 - **An animated `Reveal`.** `setContentOffset:animated:` with `YES` moves the scroll view through layout passes
   that the host cannot tell from the person's moves, so each would reach the app as a `ScrollerMoved`, breaking
   the rule that a `SetScroller` is not reported back, and none would say `Animating`. Until an animated reveal is
