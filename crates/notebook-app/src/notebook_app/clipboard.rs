@@ -17,7 +17,7 @@ pub struct ClipboardRequests {
 }
 
 impl NotebookApp {
-    pub(super) fn copy_selection(&mut self, delete: bool, time: HostTime) -> EventOutcome {
+    pub(super) fn copy_selection(&mut self, delete: bool) -> EventOutcome {
         let Some(selection) = self.selection else {
             return EventOutcome::Ignored;
         };

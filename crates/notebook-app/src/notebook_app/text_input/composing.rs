@@ -155,32 +155,7 @@ impl NotebookApp {
             finishes_deletion,
         } = composing;
         let selection_before = self.selection;
-        let Some(block) = self.loaded_block(start.block).cloned() else {
-            return;
-        };
-        let selection = Selection {
-            anchor: start,
-            head: end,
-        };
-        let formats =
-            self.typing_format(selection_before.unwrap_or(selection), &block, start.offset);
-        let edit = Edit::ReplaceText {
-            block: start.block,
-            start: start.offset,
-            end: end.offset,
-            text: text.clone(),
-            formats,
-        };
-        let Ok(planned) = plan_edit(&edit, self.library.loaded_run(), selection) else {
-            return;
-        };
-        let Some(shown_block) = planned
-            .patch
-            .put
-            .into_iter()
-            .map(|note_block| note_block.block)
-            .find(|put| put.id() == start.block)
-        else {
+        let Some((shown_block, formats)) = self.block_shown_composing((start, end), &text) else {
             return;
         };
         let at_text = |offset: InputOffset| {
@@ -209,6 +184,34 @@ impl NotebookApp {
         self.caret_blink.restart(self.last_event_time);
         self.reveal(head);
         self.requests.push(HostRequest::Frame);
+    }
+
+    fn block_shown_composing(
+        &self,
+        (start, end): (TextPosition, TextPosition),
+        text: &str,
+    ) -> Option<(Block, Formats)> {
+        let block = self.loaded_block(start.block)?;
+        let selection = Selection {
+            anchor: start,
+            head: end,
+        };
+        let formats = self.typing_format(self.selection.unwrap_or(selection), block, start.offset);
+        let edit = Edit::ReplaceText {
+            block: start.block,
+            start: start.offset,
+            end: end.offset,
+            text: text.to_owned(),
+            formats,
+        };
+        let planned = plan_edit(&edit, self.library.loaded_run(), selection).ok()?;
+        let shown_block = planned
+            .patch
+            .put
+            .into_iter()
+            .map(|note_block| note_block.block)
+            .find(|put| put.id() == start.block)?;
+        Some((shown_block, formats))
     }
 
     pub(super) fn end_composition(&mut self) {
