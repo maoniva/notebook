@@ -1,10 +1,11 @@
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
+use notebook_app::wall_clock;
 use notebook_editing::Patch;
 use notebook_library::{OpenLibrary, ViewToSave};
-use notebook_model::{Block, NoteBlock, Selection, TextOffset, TextPosition, Time};
+use notebook_model::{Block, NoteBlock, Selection, TextOffset, TextPosition};
 use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchRequest, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
@@ -102,11 +103,4 @@ fn edited_blocks(library: &OpenLibrary, first: usize, save: u32) -> Result<Vec<N
             })
         })
         .collect()
-}
-
-fn wall_clock() -> Time {
-    let since_epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
 }

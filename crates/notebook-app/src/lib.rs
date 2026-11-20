@@ -12,7 +12,8 @@
 //!
 //! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
-//! inside another app's data folder.
+//! inside another app's data folder. [`ProgramApp`] opens the app from a program's arguments and environment, so that
+//! a program holds only its `main`.
 
 mod block_layouts;
 mod caret_placing;
@@ -22,6 +23,7 @@ mod environment;
 mod library_file;
 mod new_ids;
 mod notebook_app;
+mod program;
 mod scroll_speed;
 mod service_ids;
 mod settings;
@@ -35,3 +37,7 @@ pub use library_file::{
 };
 pub use notebook_app::{DrawnToolbarControl, NotebookApp};
 pub use notebook_toolbar::OWN_CONTROL_NAMES;
+pub use program::{
+    FRAME_LOG_VARIABLE, ProgramApp, SCENARIO_VARIABLE, TEXT_VIEW_REFERENCE_VARIABLE,
+    TextInputScenario, random_seed, text_input_scenario, wall_clock,
+};

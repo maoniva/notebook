@@ -8,10 +8,10 @@
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
+use notebook_app::wall_clock;
 use notebook_library::OpenLibrary;
-use notebook_model::Time;
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest};
 use notebook_store_sqlite::start_storage_thread;
 
@@ -84,11 +84,4 @@ fn finish_step(
         None => println!("{step}: ms={milliseconds:.3}"),
     }
     Ok(())
-}
-
-fn wall_clock() -> Time {
-    let since_epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
 }

@@ -1,16 +1,13 @@
-use std::collections::hash_map::RandomState;
-use std::hash::BuildHasher;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 use geometry::Size;
 use host::macos::{
     ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare, named_scroll,
     trace_native_scrolling, trace_scrolling,
 };
-use notebook_app::{DriftLog, NotebookApp, prepare_library_file};
-use notebook_model::Time;
+use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::Recipe;
 
@@ -122,15 +119,4 @@ fn window_options(title: &str) -> WindowOptions {
         frame_log: None,
         cache_folder: None,
     }
-}
-
-pub fn random_seed() -> u64 {
-    RandomState::new().hash_one(std::process::id())
-}
-
-pub fn wall_clock() -> Time {
-    let since_epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
 }
