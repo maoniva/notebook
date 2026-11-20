@@ -8,8 +8,12 @@ use objc2_foundation::{NSArray, NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::UIView;
 
-/// How many screen refreshes in a row the keyboard must stay still for the host to stop looking at it each refresh.
 const STILL_REFRESHES_TO_STOP: u8 = 2;
+
+/// A move of the on-screen keyboard: the part of the app area it covers now, or `None` when it covers none.
+pub struct KeyboardMove {
+    pub covered: Option<Rect>,
+}
 
 /// Where the on-screen keyboard is, read at each screen refresh while it moves.
 ///
@@ -76,7 +80,7 @@ impl KeyboardFollowing {
         // SAFETY: `NSRunLoopCommonModes` is a constant string that Foundation defines and never frees, and the link
         // is added to the main run loop, on whose thread it then calls `tick`.
         unsafe {
-            display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes)
+            display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes);
         };
         self.display_link.replace(Some(display_link));
     }
@@ -84,7 +88,7 @@ impl KeyboardFollowing {
     /// The part of the app area the keyboard covers as it is on screen now, if it moved since the last call, and
     /// `None` inside when no keyboard covers any of it. At the second refresh in a row with no move, the display
     /// link stops, unless `keep_reading` asks to read on, as while the person drags the scroll view.
-    pub fn moved(&self, keep_reading: bool) -> Option<Option<Rect>> {
+    pub fn moved(&self, keep_reading: bool) -> Option<KeyboardMove> {
         let top = self.top_on_screen();
         let moved = self.last_top.get() != Some(top);
         if moved {
@@ -97,7 +101,9 @@ impl KeyboardFollowing {
                 self.stop();
             }
         }
-        moved.then(|| self.covered(top))
+        moved.then(|| KeyboardMove {
+            covered: self.covered(top),
+        })
     }
 
     /// Forgets where the keyboard was last read, so that the next refresh reports it again, as when the app could

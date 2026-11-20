@@ -3,7 +3,7 @@ use std::time::Instant;
 use host_contract::{HostTime, PointerShape, TextInputRequest, WindowPlace};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{AnyThread, DefinedClass, sel};
+use objc2::{AnyThread, DefinedClass};
 use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions};
 use objc2_foundation::NSRect;
 
@@ -127,12 +127,11 @@ impl HostContentView {
         let target: &AnyObject = self.as_ref();
         // SAFETY: the content view answers `wakeTimerFired:` with the timer as its one argument, on the main thread.
         unsafe {
-            self.ivars().following.borrow_mut().wake_timer.set(
-                wake_at,
-                now,
-                target,
-                sel!(wakeTimerFired:),
-            );
+            self.ivars()
+                .following
+                .borrow_mut()
+                .wake_timer
+                .set(wake_at, now, target);
         }
     }
 }

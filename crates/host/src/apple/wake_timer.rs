@@ -2,32 +2,27 @@ use std::time::Duration;
 
 use host_contract::HostTime;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, Sel};
+use objc2::runtime::AnyObject;
+use objc2::sel;
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
 
 /// A timer on the main run loop for the time the app last asked to be woken at (`HostRequest::WakeAt`).
 ///
-/// It fires once, at or after that time, by calling a method of the host's view; the view then wakes the app with
-/// `ScrollerHost::wake_if_due`. It fires during a live scroll too.
+/// It fires once, at or after that time, by calling the host view's `wakeTimerFired:`; the view then wakes the app
+/// with `ScrollerHost::wake_if_due`. It fires during a live scroll too.
 #[derive(Debug, Default)]
 pub struct WakeTimer {
     timer: Option<(HostTime, Retained<NSTimer>)>,
 }
 
 impl WakeTimer {
-    /// Sets the timer to fire at `wake_at`, `now` being the host's time, calling `fired` on `target`, or stops it
-    /// when the app waits for no time. A timer already set for that time is left as it is.
+    /// Sets the timer to fire at `wake_at`, `now` being the host's time, calling `wakeTimerFired:` on `target`, or
+    /// stops it when the app waits for no time. A timer already set for that time is left as it is.
     ///
     /// # Safety
     ///
-    /// `target` must answer `fired` with one argument, the timer, on the main thread.
-    pub unsafe fn set(
-        &mut self,
-        wake_at: Option<HostTime>,
-        now: HostTime,
-        target: &AnyObject,
-        fired: Sel,
-    ) {
+    /// `target` must answer `wakeTimerFired:` with one argument, the timer, on the main thread.
+    pub unsafe fn set(&mut self, wake_at: Option<HostTime>, now: HostTime, target: &AnyObject) {
         if self.timer.as_ref().map(|(at, _)| *at) == wake_at {
             return;
         }
@@ -41,13 +36,13 @@ impl WakeTimer {
             .0
             .saturating_sub(now.0)
             .max(Duration::from_millis(1));
-        // SAFETY: the timer is made with an interval, a target that the caller promises answers `fired` with a timer
+        // SAFETY: the timer is made with an interval, a target that the caller promises answers the selector with a timer
         // argument and that the timer holds until it fires or is invalidated, no user info and no repeating.
         let timer = unsafe {
             NSTimer::timerWithTimeInterval_target_selector_userInfo_repeats(
                 interval.as_secs_f64(),
                 target,
-                fired,
+                sel!(wakeTimerFired:),
                 None,
                 false,
             )

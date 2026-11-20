@@ -93,17 +93,16 @@ impl FrameDrawing {
             self.frame_owed = true;
             return;
         }
-        let bounds = self.drawing_view.bounds();
-        self.frame_owed = !self.draw(host, bounds, frame_log, now);
+        self.frame_owed = !self.draw(host, frame_log, now);
     }
 
     fn draw<A: App>(
         &mut self,
         host: &mut ScrollerHost<A>,
-        bounds: CGRect,
         frame_log: Option<&mut FrameLog>,
         now: HostTime,
     ) -> bool {
+        let bounds = self.drawing_view.bounds();
         let Some(layer_drawing) = self.layer_drawing.as_mut() else {
             return false;
         };

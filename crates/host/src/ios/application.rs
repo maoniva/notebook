@@ -27,7 +27,6 @@ thread_local! {
     static WAITING_LAUNCH: RefCell<Option<WaitingLaunch>> = const { RefCell::new(None) };
 }
 
-/// The app and the graphics card being made ready, waiting for the platform to make the scene.
 struct WaitingLaunch {
     launch: Launch,
     renderer_preparation: RendererPreparation,
@@ -143,7 +142,7 @@ impl SceneDelegate {
             match waiting.renderer_preparation.finish() {
                 Ok(renderer) => scroll_view.use_renderer(renderer),
                 Err(unavailable) => scroll_view.with_frame_log(|frame_log| {
-                    note_unavailable(&unavailable.to_string(), frame_log)
+                    note_unavailable(&unavailable.to_string(), frame_log);
                 }),
             }
         }

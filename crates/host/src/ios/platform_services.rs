@@ -47,11 +47,9 @@ impl PlatformClipboard for GeneralPasteboard {
             .collect();
         let type_names: Vec<&NSString> = types.iter().map(|name| &**name).collect();
         let item = NSDictionary::from_retained_objects(&type_names, &data);
+        let items = NSArray::from_retained_slice(&[item]);
         // SAFETY: the one item maps pasteboard types to `NSData`, which is what UIKit takes as an item's values.
-        unsafe {
-            self.pasteboard
-                .setItems(&NSArray::from_retained_slice(&[item]))
-        };
+        unsafe { self.pasteboard.setItems(&items) };
         Ok(())
     }
 

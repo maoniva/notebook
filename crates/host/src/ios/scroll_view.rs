@@ -7,7 +7,7 @@ use host_contract::{
     App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion, TextInputRequest,
 };
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
@@ -19,6 +19,8 @@ use objc2_ui_kit::{
     UIViewAutoresizing,
 };
 
+mod platform_following;
+
 use super::IOS_ABILITIES;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
@@ -27,9 +29,8 @@ use super::text_input_view::TextInputView;
 use crate::apple::{
     MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, WakeTimer,
 };
-use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
-use host_contract::Preferences;
+use platform_following::ios_preferences;
 
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
@@ -163,35 +164,14 @@ impl HostScrollView {
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
+        let center = NSNotificationCenter::defaultCenter();
+        let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
+        // SAFETY: the name is a constant string that UIKit defines and never frees.
+        let name = unsafe { UIKeyboardWillChangeFrameNotification };
         // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
         // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
-        unsafe {
-            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
-                &scroll_view,
-                sel!(keyboardWillChangeFrame:),
-                Some(UIKeyboardWillChangeFrameNotification),
-                None,
-            );
-        }
+        unsafe { center.addObserver_selector_name_object(observer, selector, Some(name), None) };
         (root, scroll_view)
-    }
-
-    fn start_following_keyboard(&self) {
-        let target: &AnyObject = self.as_ref();
-        self.ivars().keyboard.start(target, sel!(followKeyboard:));
-    }
-
-    fn report_keyboard(&self) {
-        let keyboard = &self.ivars().keyboard;
-        if let Some(covered) = keyboard.moved(self.isTracking()) {
-            self.note_happening("keyboard moved", &format!("covered={covered:?}"));
-            if self
-                .with_host(|host, now| host.set_keyboard(covered, now))
-                .is_none()
-            {
-                keyboard.forget_last_move();
-            }
-        }
     }
 
     /// Writes `happening` with `details` to the frame log, if there is one.
@@ -236,7 +216,7 @@ impl HostScrollView {
                 running.drawing.set_visible(true);
                 self.setNeedsLayout();
             }
-            _ => {}
+            Lifecycle::CloseRequested => {}
         }
         if let Some(host) = running.host.as_mut() {
             host.set_lifecycle(lifecycle, now);
@@ -250,12 +230,10 @@ impl HostScrollView {
         &self,
         app: Box<dyn App>,
         starting: StartingState,
-        haptics_log: Option<FrameLog>,
         now: HostTime,
     ) -> ScrollerHost<Box<dyn App>> {
         let mut host = ScrollerHost::new(app, starting, now);
         host.use_clipboard(Box::new(GeneralPasteboard::new()));
-        host.use_haptics(Box::new(ImpactHaptics::for_view(self, haptics_log)));
         let scroll_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
@@ -318,22 +296,6 @@ impl HostScrollView {
         drop(running);
         self.set_wake_timer(wake_at, now);
         Some(answer)
-    }
-
-    fn set_wake_timer(&self, wake_at: Option<HostTime>, now: HostTime) {
-        let target: &AnyObject = self.as_ref();
-        // SAFETY: the scroll view answers `wakeTimerFired:` with the timer as its one argument, on the main thread.
-        unsafe {
-            self.ivars()
-                .wake_timer
-                .borrow_mut()
-                .set(wake_at, now, target, sel!(wakeTimerFired:));
-        }
-    }
-
-    fn wake_app(&self) {
-        self.ivars().wake_timer.borrow_mut().fired();
-        let _ = self.with_host(ScrollerHost::wake_if_due);
     }
 
     fn lay_out(&self) {
@@ -408,16 +370,16 @@ impl HostScrollView {
                     .frame_log
                     .as_ref()
                     .map(|_| FrameLog::new(running.timing.started));
-                let host = self.start_host(
+                let mut host = self.start_host(
                     app,
                     StartingState {
                         view,
                         abilities: IOS_ABILITIES,
                         preferences: ios_preferences(appearance),
                     },
-                    haptics_log,
                     now,
                 );
+                host.use_haptics(Box::new(ImpactHaptics::for_view(self, haptics_log)));
                 running.host = Some(host);
             }
             (None, None) => return None,
@@ -511,14 +473,3 @@ fn insets(edges: UIEdgeInsets) -> Insets {
         left: pixels_from_f64(edges.left),
     }
 }
-
-/// The preferences the iOS host reports: the platform's appearance, the fallbacks for the rest, and body text at 17
-/// points, the size of UIKit's body text at the default Dynamic Type setting.
-fn ios_preferences(appearance: Appearance) -> Preferences {
-    Preferences {
-        body_text_size: IOS_BODY_TEXT_SIZE,
-        ..fallback_preferences(appearance)
-    }
-}
-
-const IOS_BODY_TEXT_SIZE: u16 = 17;
