@@ -10,6 +10,7 @@ mod host_views;
 mod native_reference;
 mod screen_region;
 mod scroll_comparison;
+mod scroll_frame_timing;
 mod scroll_input;
 #[cfg(target_os = "macos")]
 mod scroll_playing;

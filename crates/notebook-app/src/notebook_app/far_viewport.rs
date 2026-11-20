@@ -29,7 +29,7 @@ impl NotebookApp {
             blocks_after: blocks_per_screen * 2,
         });
         self.far_read_top_in_note = Some(place.top_in_note);
-        self.bringing_in_far_place = true;
+        self.kept_frame.bringing_in_far_place = true;
     }
 
     pub(super) fn far_read_has_come(&self) -> bool {

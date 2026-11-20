@@ -1,12 +1,12 @@
 use std::fmt;
 
+use super::scroll_frame_timing::{FrameTiming, RefreshGrid, ReportedFrames};
 use super::scroll_trace::{ScrollTrace, ScrollTraceEntry};
 
 const SAME_OFFSET_WITHIN: f64 = 1.0;
 const A_BOUNCE_AT_LEAST: f64 = 1.0;
 const SAME_BOUNCE_WITHIN: f64 = 4.0;
 const SAME_KNOB_LAG_WITHIN: f64 = 0.01;
-const GAP_IN_REFRESHES: f64 = 1.5;
 const SAME_BOUNCE_DRAWN_WITHIN: f64 = 1.0;
 
 /// The Mac budget for frames late after input in a scroll, as a number of frames beyond the native view's.
@@ -241,173 +241,6 @@ fn differ_in_knob(
             app_lag * 100.0,
             native_lag * 100.0
         ));
-    }
-}
-
-struct RefreshGrid {
-    interval_ms: f64,
-    times_ms: Vec<f64>,
-}
-
-impl RefreshGrid {
-    fn of(entries: &[ScrollTraceEntry]) -> Self {
-        let reported: Vec<(f64, f64)> = entries
-            .iter()
-            .filter_map(|entry| match *entry {
-                ScrollTraceEntry::Refresh { at_ms, interval_ms } => Some((at_ms, interval_ms)),
-                _ => None,
-            })
-            .collect();
-        let mut intervals: Vec<f64> = reported.iter().map(|(_, interval)| *interval).collect();
-        intervals.sort_by(f64::total_cmp);
-        let interval_ms = intervals.get(intervals.len() / 2).copied().unwrap_or(0.0);
-        let mut times_ms = Vec::new();
-        for (at_ms, _) in reported {
-            if let Some(&last) = times_ms.last()
-                && interval_ms > 0.0
-            {
-                let mut filled = last + interval_ms;
-                loop {
-                    let missing: f64 = at_ms - filled;
-                    if missing.total_cmp(&(interval_ms / GAP_IN_REFRESHES)).is_le() {
-                        break;
-                    }
-                    times_ms.push(filled);
-                    filled += interval_ms;
-                }
-            }
-            times_ms.push(at_ms);
-        }
-        Self {
-            interval_ms,
-            times_ms,
-        }
-    }
-
-    fn first_at_or_after(&self, at_ms: f64) -> Option<usize> {
-        let index = self.times_ms.partition_point(|time| *time < at_ms);
-        (index < self.times_ms.len()).then_some(index)
-    }
-}
-
-#[derive(Default)]
-struct FrameTiming {
-    frames: usize,
-    frames_after_input: usize,
-    late_frames: usize,
-    refreshes_missed: usize,
-}
-
-impl FrameTiming {
-    fn of(entries: &[ScrollTraceEntry], refreshes: &RefreshGrid) -> Self {
-        let mut timing = Self::default();
-        let app_draws = entries
-            .iter()
-            .any(|entry| matches!(entry, ScrollTraceEntry::FrameDrawn { .. }));
-        let mut shown_offset = None;
-        let mut drawn_since_commit = false;
-        let mut next_frame_kept = false;
-        let mut earliest_input_since_frame: Option<f64> = None;
-        for entry in entries {
-            if entry.is_input() {
-                earliest_input_since_frame.get_or_insert_with(|| entry.at_ms());
-            }
-            match *entry {
-                ScrollTraceEntry::FrameContents { kept, .. } => next_frame_kept = kept,
-                ScrollTraceEntry::FrameDrawn { .. } => {
-                    drawn_since_commit |= !std::mem::take(&mut next_frame_kept);
-                }
-                _ => {}
-            }
-            let ScrollTraceEntry::Committed {
-                at_ms,
-                scroller_offset,
-                ..
-            } = *entry
-            else {
-                continue;
-            };
-            let moved = shown_offset.replace(scroller_offset) != Some(scroller_offset);
-            let shows_something_new = if app_draws {
-                drawn_since_commit
-            } else {
-                moved || drawn_since_commit
-            };
-            if !shows_something_new {
-                continue;
-            }
-            drawn_since_commit = false;
-            timing.frames += 1;
-            let Some(input_ms) = earliest_input_since_frame.take() else {
-                continue;
-            };
-            let (Some(due), Some(shown)) = (
-                refreshes.first_at_or_after(input_ms),
-                refreshes.first_at_or_after(at_ms),
-            ) else {
-                continue;
-            };
-            timing.frames_after_input += 1;
-            if shown > due {
-                timing.late_frames += 1;
-                timing.refreshes_missed += shown - due;
-            }
-        }
-        timing
-    }
-}
-
-#[derive(Default)]
-struct ReportedFrames {
-    frames_reported: usize,
-    frames_without_blocks: usize,
-    kept_frames: usize,
-    bounce_drawn_apart: Option<f64>,
-}
-
-impl ReportedFrames {
-    fn of(entries: &[ScrollTraceEntry]) -> Self {
-        let mut summary = Self::default();
-        let mut scroller_offset = 0.0;
-        let mut end = None;
-        for entry in entries {
-            match *entry {
-                ScrollTraceEntry::ScrollerExtent {
-                    extent,
-                    visible_height,
-                    ..
-                } => end = Some((extent - visible_height).max(0.0)),
-                ScrollTraceEntry::ScrollerMoved {
-                    scroller_offset: moved_to,
-                    ..
-                } => scroller_offset = moved_to,
-                ScrollTraceEntry::FrameContents {
-                    blocks,
-                    bounce,
-                    kept,
-                    ..
-                } => {
-                    summary.frames_reported += 1;
-                    summary.frames_without_blocks += usize::from(blocks == 0);
-                    summary.kept_frames += usize::from(kept);
-                    if !kept {
-                        let past_an_end = if scroller_offset < 0.0 {
-                            scroller_offset
-                        } else {
-                            end.map_or(0.0, |end| (scroller_offset - end).max(0.0))
-                        };
-                        let apart = (f64::from(bounce) - past_an_end).abs();
-                        summary.bounce_drawn_apart = Some(
-                            summary
-                                .bounce_drawn_apart
-                                .map_or(apart, |most| most.max(apart)),
-                        );
-                    }
-                }
-                _ => {}
-            }
-        }
-        summary
     }
 }
 
