@@ -3,13 +3,16 @@ use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKi
 use interface_kit::{Button, Row, Theme};
 use text_layout::{Fonts, TextStyle};
 
-pub fn row_of(labels: &[&str]) -> Row {
+pub fn buttons_of(labels: &[&str]) -> Vec<Button> {
     let mut fonts = Fonts::bundled();
-    let buttons = labels
+    labels
         .iter()
         .map(|label| Button::labelled(&mut fonts, label, TextStyle::PLAIN, &Theme::LIGHT))
-        .collect();
-    Row::new(buttons, Theme::LIGHT)
+        .collect()
+}
+
+pub fn row_of(labels: &[&str]) -> Row {
+    Row::new(buttons_of(labels), Theme::LIGHT)
 }
 
 pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {

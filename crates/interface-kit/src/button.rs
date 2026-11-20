@@ -1,20 +1,93 @@
 use std::ops::Range;
 
-use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
+use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextStyle};
 
-use crate::Theme;
+use crate::{Picture, Theme};
 
-/// A control that does one thing when pressed, with a short label, which can be shown on and can be disabled.
+/// A control that does one thing when pressed, which can be shown on and can be disabled.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Button {
-    pub(crate) label: ParagraphLayout,
+    pub(crate) face: Face,
+    pub(crate) shape: ButtonShape,
     pub(crate) on: bool,
     pub(crate) enabled: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Face {
+    Text(ParagraphLayout),
+    Picture(Picture),
+}
+
+/// How wide a button is, and how it is drawn among its neighbours.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonShape {
+    /// As wide as it is tall.
+    Square,
+    /// As wide as its word and the room on each side of it.
+    Worded,
+    /// One segment of a segmented control, on a track shared with the segments beside it.
+    Segment,
+}
+
 impl Button {
-    /// An enabled button, not on, whose label is `text` in `style`, laid out in the theme's label type.
+    /// An enabled square button, not on, whose label is `text` in `style`, laid out in the theme's type for letters.
     pub fn labelled(fonts: &mut Fonts, text: &str, style: TextStyle, theme: &Theme) -> Self {
+        Self::of_text(fonts, text, style, theme.sizes.label, ButtonShape::Square)
+    }
+
+    /// An enabled button, not on, as wide as `word` in the theme's type for words and the room on each side.
+    pub fn worded(fonts: &mut Fonts, word: &str, theme: &Theme) -> Self {
+        Self::of_text(
+            fonts,
+            word,
+            TextStyle::PLAIN,
+            theme.sizes.words,
+            ButtonShape::Worded,
+        )
+    }
+
+    /// An enabled segment of a segmented control, not on, whose label is `text` in the theme's type for segments.
+    pub fn segment(fonts: &mut Fonts, text: &str, theme: &Theme) -> Self {
+        Self::of_text(
+            fonts,
+            text,
+            TextStyle::PLAIN,
+            theme.sizes.segment_label,
+            ButtonShape::Segment,
+        )
+    }
+
+    /// An enabled square button, not on, that shows `picture`.
+    #[must_use]
+    pub const fn pictured(picture: Picture) -> Self {
+        Self {
+            face: Face::Picture(picture),
+            shape: ButtonShape::Square,
+            on: false,
+            enabled: true,
+        }
+    }
+
+    /// How wide the button is and how it is drawn among its neighbours.
+    #[must_use]
+    pub const fn shape(&self) -> ButtonShape {
+        self.shape
+    }
+
+    /// Shows `picture` in place of what the button showed.
+    pub fn show_picture(&mut self, picture: Picture) -> bool {
+        let face = Face::Picture(picture);
+        std::mem::replace(&mut self.face, face.clone()) != face
+    }
+
+    fn of_text(
+        fonts: &mut Fonts,
+        text: &str,
+        style: TextStyle,
+        paragraph_style: ParagraphStyle,
+        shape: ButtonShape,
+    ) -> Self {
         let styled_ranges = [StyledRange {
             range: Range {
                 start: 0,
@@ -26,14 +99,29 @@ impl Button {
             Paragraph {
                 text,
                 styled_ranges: &styled_ranges,
-                style: theme.label,
+                style: paragraph_style,
             },
             u16::MAX,
         );
         Self {
-            label,
+            face: Face::Text(label),
+            shape,
             on: false,
             enabled: true,
+        }
+    }
+
+    pub(crate) fn width(&self, theme: &Theme) -> f32 {
+        let sizes = &theme.sizes;
+        match (&self.shape, &self.face) {
+            (ButtonShape::Square, _) => f32::from(sizes.control_size),
+            (ButtonShape::Segment, _) => f32::from(sizes.segment_width),
+            (ButtonShape::Worded, Face::Text(label)) => {
+                label.width().ceil() + f32::from(sizes.word_side_padding * 2)
+            }
+            (ButtonShape::Worded, Face::Picture(_)) => {
+                f32::from(sizes.control_size + sizes.word_side_padding * 2)
+            }
         }
     }
 }
