@@ -1579,6 +1579,7 @@ dependencies = [
  "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
+ "notebook-toolbar",
  "png",
 ]
 

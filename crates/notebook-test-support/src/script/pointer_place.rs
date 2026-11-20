@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
-use notebook_app::OWN_CONTROL_NAMES;
 use notebook_editor::action_named;
+use notebook_toolbar::OWN_CONTROL_NAMES;
 
 use crate::script::steps::{Expectation, InputStep, ReadStep, Step};
 use crate::script::words::Values;

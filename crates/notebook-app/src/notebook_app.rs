@@ -289,13 +289,7 @@ impl NotebookApp {
         &self.drawn_blocks
     }
 
-    /// How far scrolling had moved the viewport through the notebook when the last frame was drawn, towards the end
-    /// when positive, counted from when the notebook view opened.
-    ///
-    /// Keeping the viewport anchor moves the viewport offset without counting here, so this is how a script sees that
-    /// what moved on screen from one frame to the next moved only by scrolling.
-    #[must_use]
-    pub const fn drawn_scrolled_distance(&self) -> i64 {
+    pub(crate) const fn drawn_scrolled_distance(&self) -> i64 {
         self.drawn_scrolled_distance
     }
 
