@@ -3,7 +3,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-use drawing_vello::Image;
+use drawing_vello::{Image, ImageSize};
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerPhase, RequestId,
@@ -214,5 +214,169 @@ fn a_host_that_cannot_be_opened_fails_the_first_step() {
     assert_eq!(
         result.map_err(|failure| failure.to_string()),
         Err("unopened.script:6: the window system is not there".to_owned())
+    );
+}
+
+struct NudgedImageHost {
+    host: TestHost<NotebookApp>,
+    channel_difference: u8,
+}
+
+impl NudgedImageHost {
+    fn nudged_image(&self) -> Option<Image> {
+        let image = self.host.last_frame().map(host_test::draw_image)?;
+        let size = ImageSize {
+            width: image.width(),
+            height: image.height(),
+        };
+        let nudged: Vec<u8> = image
+            .premultiplied_rgba()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|[red, green, blue, alpha]| [red.saturating_sub(1), *green, *blue, *alpha])
+            .collect();
+        Image::from_premultiplied_rgba(size, &nudged)
+    }
+}
+
+impl ScriptHost for NudgedImageHost {
+    fn app(&self) -> &NotebookApp {
+        self.host.app()
+    }
+
+    fn state(&self) -> HostState {
+        self.host.state()
+    }
+
+    fn refresh(&mut self) -> Result<bool, String> {
+        Ok(self.host.refresh().is_some())
+    }
+
+    fn force_frame(&mut self) -> Result<(), String> {
+        self.host.force_frame();
+        Ok(())
+    }
+
+    fn pass_thread_wakes(&mut self) {
+        self.host.pass_thread_wakes();
+    }
+
+    fn advance_time(&mut self, duration: Duration) {
+        self.host.advance_time(duration);
+    }
+
+    fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome {
+        self.host.send_scroll(scroll)
+    }
+
+    fn move_scroller(&mut self, _offset: f64, _motion: ScrollerMotion) -> EventOutcome {
+        EventOutcome::Ignored
+    }
+
+    fn resize_app_area(&mut self, _size: Size) -> Result<EventOutcome, String> {
+        Err("this host keeps its size".to_owned())
+    }
+
+    fn place_window(&mut self, _place: WindowPlace) -> Result<EventOutcome, String> {
+        Err("this host keeps its place".to_owned())
+    }
+
+    fn window_place_at_open(&self) -> Option<WindowPlace> {
+        None
+    }
+
+    fn send_mouse(
+        &mut self,
+        _phase: PointerPhase,
+        _position: Point,
+        _modifiers: Modifiers,
+    ) -> EventOutcome {
+        EventOutcome::Ignored
+    }
+
+    fn send_key(&mut self, _key: KeyEvent) -> EventOutcome {
+        EventOutcome::Ignored
+    }
+
+    fn set_window_focus(&mut self, _focused: bool) -> EventOutcome {
+        EventOutcome::Ignored
+    }
+
+    fn send_lifecycle(&mut self, _lifecycle: Lifecycle) {}
+
+    fn commit_text(&mut self, _text: &str) -> EventOutcome {
+        EventOutcome::Ignored
+    }
+
+    fn use_input_method(&mut self, _input: &InputMethodInput) -> Result<EventOutcome, String> {
+        Err("this host has no input method".to_owned())
+    }
+
+    fn launch_again(&mut self, _app: NotebookApp) -> Result<(), String> {
+        Err("this host launches once".to_owned())
+    }
+
+    fn answer_service(
+        &mut self,
+        _id: RequestId,
+        _result: ServiceResult,
+    ) -> Result<EventOutcome, String> {
+        Err("this host answers no service".to_owned())
+    }
+
+    fn take_requests(&mut self) -> Vec<HostRequest> {
+        self.host.take_requests()
+    }
+
+    fn has_drawn_frame(&self) -> bool {
+        self.host.last_frame().is_some()
+    }
+
+    fn last_frame_image(&self) -> Result<Option<Image>, String> {
+        Ok(self.nudged_image())
+    }
+
+    fn frame_channel_difference(&self) -> u8 {
+        self.channel_difference
+    }
+
+    fn step_starting(&mut self, _line: usize, _text: &str) {}
+
+    fn finish(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+fn run_on_nudged_image_host(channel_difference: u8) -> Result<(), String> {
+    let text = format!("{SCRIPT}expect frame like small-library-first-frame\n");
+    run_script_on(
+        Path::new("scripts/nudged.script"),
+        &text,
+        &mut |app, state, _| {
+            let host: Box<dyn ScriptHost> = Box::new(NudgedImageHost {
+                host: TestHost::new(app, state),
+                channel_difference,
+            });
+            Ok(Some(host))
+        },
+    )
+    .map_err(|failure| failure.to_string())
+}
+
+#[test]
+fn a_frame_like_a_stored_image_may_differ_by_what_the_host_allows() {
+    assert_eq!(run_on_nudged_image_host(1), Ok(()));
+}
+
+#[test]
+fn a_frame_differing_from_a_stored_image_by_more_than_the_host_allows_fails() {
+    let result = run_on_nudged_image_host(0);
+
+    assert!(
+        result
+            .as_ref()
+            .is_err_and(|why| why.contains("the last frame differs from the stored image")),
+        "{result:?}"
     );
 }

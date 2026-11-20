@@ -386,7 +386,12 @@ impl ScriptRun {
             .last_frame_image()
             .map_err(|why| format!("expected a frame like {name}, but {why}"))?
             .ok_or_else(|| format!("expected a frame like {name}, but no frame has been drawn"))?;
-        compare_with_stored_image(image, &self.stored_images, name)
+        compare_with_stored_image(
+            image,
+            &self.stored_images,
+            name,
+            self.host.frame_channel_difference(),
+        )
     }
 }
 

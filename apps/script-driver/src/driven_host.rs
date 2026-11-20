@@ -3,7 +3,7 @@ use std::io::Write as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use drawing_vello::Image;
+use drawing_vello::{GRAPHICS_CARD_CHANNEL_DIFFERENCE, Image};
 use geometry::{Point, Scale, Size};
 use host::driven::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
 use host_contract::{
@@ -369,6 +369,10 @@ impl ScriptHost for DrivenHost {
 
     fn has_drawn_frame(&self) -> bool {
         self.window.last_image().is_some()
+    }
+
+    fn frame_channel_difference(&self) -> u8 {
+        GRAPHICS_CARD_CHANNEL_DIFFERENCE
     }
 
     fn last_frame_image(&self) -> Result<Option<Image>, String> {

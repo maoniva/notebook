@@ -5,9 +5,15 @@ use drawing_vello::Image;
 const UPDATE_VARIABLE: &str = "UPDATE_STORED_IMAGES";
 const DRAWN_IMAGES_FOLDER: &str = "/var/tmp/notebook-rust/drawn-images";
 
-/// Compares `image` with the stored image `name` in `folder`, or stores it there when `UPDATE_STORED_IMAGES` is
-/// set. An image that differs is written to the drawn images folder, to be looked at.
-pub fn compare_with_stored_image(image: Image, folder: &Path, name: &str) -> Result<(), String> {
+/// Compares `image` with the stored image `name` in `folder`, allowing `channel_difference` in any channel of any
+/// pixel, or stores it there when `UPDATE_STORED_IMAGES` is set. An image that differs is written to the drawn
+/// images folder, to be looked at.
+pub fn compare_with_stored_image(
+    image: Image,
+    folder: &Path,
+    name: &str,
+    channel_difference: u8,
+) -> Result<(), String> {
     let stored_path = folder.join(format!("{name}.png"));
     let drawn_png = image.into_png();
     if std::env::var_os(UPDATE_VARIABLE).is_some() {
@@ -20,7 +26,9 @@ pub fn compare_with_stored_image(image: Image, folder: &Path, name: &str) -> Res
     }
     let stored_png = std::fs::read(&stored_path).ok();
     let stored_pixels = stored_png.as_deref().and_then(pixels_of_png);
-    if stored_pixels.is_some() && stored_pixels == pixels_of_png(&drawn_png) {
+    if let (Some(stored), Some(drawn)) = (&stored_pixels, &pixels_of_png(&drawn_png))
+        && within(stored, drawn, channel_difference)
+    {
         return Ok(());
     }
     let drawn_path = PathBuf::from(DRAWN_IMAGES_FOLDER).join(format!("{name}.png"));
@@ -44,7 +52,21 @@ pub fn compare_with_stored_image(image: Image, folder: &Path, name: &str) -> Res
     ))
 }
 
-fn pixels_of_png(bytes: &[u8]) -> Option<(u32, u32, png::ColorType, Vec<u8>)> {
+type PngPixels = (u32, u32, png::ColorType, Vec<u8>);
+
+fn within(stored: &PngPixels, drawn: &PngPixels, channel_difference: u8) -> bool {
+    stored.0 == drawn.0
+        && stored.1 == drawn.1
+        && stored.2 == drawn.2
+        && stored
+            .3
+            .iter()
+            .zip(&drawn.3)
+            .all(|(stored, drawn)| stored.abs_diff(*drawn) <= channel_difference)
+        && stored.3.len() == drawn.3.len()
+}
+
+fn pixels_of_png(bytes: &[u8]) -> Option<PngPixels> {
     let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     let mut reader = decoder.read_info().ok()?;
     let mut pixels = vec![0; reader.output_buffer_size()?];
