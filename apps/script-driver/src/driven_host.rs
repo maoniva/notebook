@@ -64,6 +64,8 @@ impl DrivenHost {
             DrivenWindowOptions {
                 title: WINDOW_TITLE.to_owned(),
                 surface_size: state.area.size,
+                appearance: state.preferences.appearance,
+                scale: state.area.scale,
                 frame_log: Box::new(frame_log),
             },
         )
@@ -303,18 +305,20 @@ impl ScriptHost for DrivenHost {
                 text,
                 selection_in_text,
                 clauses,
-            } => {
-                if !clauses.is_empty() {
-                    return Err("winit gives composing text no clauses".to_owned());
-                }
-                InputMethodEvent::Preedit {
-                    text: text.clone(),
-                    selection: Some((selection_in_text.start.0, selection_in_text.end.0)),
-                }
-            }
-            InputMethodInput::EndsComposing => {
-                return Err("winit ends a composition only with a commit".to_owned());
-            }
+            } if clauses.is_empty() => InputMethodEvent::Preedit {
+                text: text.clone(),
+                selection: Some((selection_in_text.start.0, selection_in_text.end.0)),
+            },
+            InputMethodInput::Composes {
+                text,
+                selection_in_text,
+                clauses,
+            } => InputMethodEvent::ComposedInClauses {
+                text: text.clone(),
+                selection: (selection_in_text.start.0, selection_in_text.end.0),
+                clauses: clauses.clone(),
+            },
+            InputMethodInput::EndsComposing => InputMethodEvent::CompositionKept,
             InputMethodInput::DeletesAroundSelection {
                 before_bytes,
                 after_bytes,
@@ -322,14 +326,17 @@ impl ScriptHost for DrivenHost {
                 before_bytes: *before_bytes,
                 after_bytes: *after_bytes,
             },
-            InputMethodInput::Replaces { .. } => {
-                return Err("winit cannot replace a range away from the caret".to_owned());
-            }
+            InputMethodInput::Replaces { range, text } => InputMethodEvent::TextReplacing {
+                range: (range.start.0, range.end.0),
+                text: text.clone(),
+            },
         };
         self.write_report(&format!(
             "  input: DrivenWindow::pass_input_method_event({event:?})"
         ));
-        self.window.pass_input_method_event(event);
+        self.window
+            .pass_input_method_event(event)
+            .map_err(|error| error.to_string())?;
         Ok(EventOutcome::Handled)
     }
 

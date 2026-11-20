@@ -26,7 +26,7 @@ use crate::thread_wakes::ThreadWakes;
 use input_method::InputMethodPushes;
 pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
-    SurroundingText, surrounding_text,
+    SurroundingText, surrounding_text, winit_sends,
 };
 
 const RENDERER_WORKER_THREADS: u16 = 4;

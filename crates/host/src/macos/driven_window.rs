@@ -2,14 +2,15 @@ use std::io::Write;
 use std::time::{Duration, Instant};
 
 use drawing_vello::{Image, RendererPreparation};
-use geometry::Size;
+use geometry::{Point, Scale, Size};
 use host_contract::{
-    App, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers, PointerButton,
+    App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
     RequestId, ScrollPhase, ScrollerMotion, ServiceResult, WindowPlace,
 };
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSView, NSWindow,
 };
 use objc2_core_graphics::CGScrollEventUnit;
@@ -19,11 +20,15 @@ use objc2_quartz_core::CATransaction;
 use super::MACOS_ABILITIES;
 use super::ScrollEventPhase;
 use super::application::{keep_in_sight, make_window};
-use super::host_views::{HostViews, draw_frame, lay_out_pass, preferences_of, view_size_of};
+use super::host_input::KeysToApp;
+use super::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
 use super::scroll_playing::send_scroll_event;
-use crate::apple::{ScrollerHost, StartingState};
+use crate::apple::{ScrollerHost, StartingState, ViewSize};
+use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
-use crate::platform_input::{InputMethodEvent, WheelDelta};
+use crate::platform_input::WheelDelta;
+
+mod input;
 
 const PLATFORM_TURN: Duration = Duration::from_millis(5);
 
@@ -31,8 +36,13 @@ const PLATFORM_TURN: Duration = Duration::from_millis(5);
 pub struct DrivenWindowOptions {
     /// The window's title.
     pub title: String,
-    /// The size of the window's inside when it opens, in pixels.
+    /// The size of the window's inside when it opens, in pixels, unless the app answers where to open it.
     pub surface_size: Size,
+    /// The appearance the window takes and the app is told, in place of the platform's.
+    pub appearance: Appearance,
+    /// How many device pixels make one pixel of the app area in the frames the window draws and presents, in place
+    /// of its screen's, so that they can be compared with stored images drawn at that scale.
+    pub scale: Scale,
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
@@ -67,10 +77,12 @@ impl std::error::Error for DrivenWindowError {}
 /// The window holds the host's own views, the drawing layer under a transparent `NSScrollView`, and each refresh
 /// runs the host's own layout pass and presents to the drawing layer as the program does. The window ignores the
 /// mouse and never becomes the key window, so none of the platform's own input reaches it, and the events the
-/// platform delivers to the program are dropped with a line in the frame log. Input that the macOS host does not
-/// take yet, such as keys and pointer presses, is dropped the same way and answered as ignored. Nothing is posted to
-/// the system and nothing is read back from the screen: each image is the frame the host presented, read back from
-/// the graphics card.
+/// platform delivers to the program are dropped with a line in the frame log. Keys, the mouse and text input go to
+/// the host where `AppKit`'s calls reach the content view; a key the text input system takes is turned into text
+/// or a command by `AppKit`'s standard key bindings for a keyboard layout that composes nothing, in place of the
+/// system's input source (`docs/not-yet.md`). The window takes the appearance and the scale the caller names.
+/// Nothing is posted to the system and nothing is read back from the screen: each image is the frame the host
+/// presented, read back from the graphics card.
 pub struct DrivenWindow<A: App> {
     mtm: MainThreadMarker,
     window: Retained<NSWindow>,
@@ -80,6 +92,19 @@ pub struct DrivenWindow<A: App> {
     time: HostTime,
     frame_log: FrameLog,
     last_image: Option<Image>,
+    taking: Taking,
+}
+
+/// What the driven window keeps of the input it was given and of what the app asked of text input.
+#[derive(Debug)]
+struct Taking {
+    appearance: Appearance,
+    scale: Scale,
+    keys: KeysToApp,
+    modifiers: Modifiers,
+    pointer: Point,
+    text_input_started: bool,
+    window_place_at_open: Option<WindowPlace>,
 }
 
 impl<A: App> std::fmt::Debug for DrivenWindow<A> {
@@ -97,17 +122,20 @@ impl<A: App> DrivenWindow<A> {
     /// # Errors
     ///
     /// Returns an error when the program does not run on the main thread, or the window has no size.
-    pub fn open(app: A, options: DrivenWindowOptions) -> Result<Self, DrivenWindowError> {
+    pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, DrivenWindowError> {
         let program_started = Instant::now();
         let mtm = MainThreadMarker::new().ok_or_else(|| failure("it is not on the main thread"))?;
         let application = NSApplication::sharedApplication(mtm);
         application.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
         application.finishLaunching();
+        let window_place_at_open = app.window_place_at_open();
+        let opening_size = window_place_at_open.map_or(options.surface_size, |place| place.size);
         let size = NSSize::new(
-            f64::from(options.surface_size.width),
-            f64::from(options.surface_size.height),
+            f64::from(opening_size.width),
+            f64::from(opening_size.height),
         );
         let window = make_window(mtm, &options.title, size);
+        window.setAppearance(Some(&named_appearance(options.appearance)));
         window.setIgnoresMouseEvents(true);
         keep_in_sight(&window);
         let bounds = NSRect::new(NSPoint::ZERO, size);
@@ -125,7 +153,16 @@ impl<A: App> DrivenWindow<A> {
         let frame_log = FrameLog::writing_to(program_started, options.frame_log);
         frame_log.window_opened();
         let time = HostTime(Duration::ZERO);
-        let host = start_host(app, &content_view, time)?;
+        let taking = Taking {
+            appearance: options.appearance,
+            scale: options.scale,
+            keys: KeysToApp::default(),
+            modifiers: Modifiers::NONE,
+            pointer: Point::new(0.0, 0.0),
+            text_input_started: false,
+            window_place_at_open,
+        };
+        let host = start_host(app, &content_view, &taking, time)?;
         let mut driven = Self {
             mtm,
             window,
@@ -135,7 +172,10 @@ impl<A: App> DrivenWindow<A> {
             time,
             frame_log,
             last_image: None,
+            taking,
         };
+        driven.report_window_place(opening_size);
+        driven.follow_app();
         driven.turn_event_loop(PLATFORM_TURN)?;
         Ok(driven)
     }
@@ -169,6 +209,7 @@ impl<A: App> DrivenWindow<A> {
     /// Returns an error when the window has no size.
     pub fn refresh(&mut self) -> Result<Option<&Image>, DrivenWindowError> {
         self.note_view_size()?;
+        self.follow_app();
         let presented = lay_out_pass(
             &mut self.host,
             &mut self.views,
@@ -253,10 +294,15 @@ impl<A: App> DrivenWindow<A> {
         }
     }
 
-    /// Moves the clock on by `duration`. The macOS host wakes no app yet (`docs/not-yet.md`), so nothing happens
-    /// on the way.
-    pub const fn advance_time(&mut self, duration: Duration) {
-        self.time = HostTime(self.time.0.saturating_add(duration));
+    /// Moves the clock on by `duration`, waking the app at each time it asked for on the way, the last one included.
+    pub fn advance_time(&mut self, duration: Duration) {
+        let until = HostTime(self.time.0.saturating_add(duration));
+        while let Some(wake_at) = self.host.wake_at().filter(|wake_at| *wake_at <= until) {
+            self.time = wake_at.max(self.time);
+            self.host.wake_if_due(self.time);
+            self.follow_app();
+        }
+        self.time = until;
     }
 
     /// Puts the scroll view `offset` points from its start, moving as `motion` says, as the platform's scrolling
@@ -277,21 +323,6 @@ impl<A: App> DrivenWindow<A> {
         Some((offset, extent))
     }
 
-    /// Drops a pointer move: the macOS host takes no pointer yet (`docs/not-yet.md`).
-    pub fn move_pointer(&mut self, x: f64, y: f64) -> EventOutcome {
-        self.not_taken("a pointer move", (x, y))
-    }
-
-    /// Drops a press of a mouse button: the macOS host takes no pointer yet.
-    pub fn press_button(&mut self, button: PointerButton) -> EventOutcome {
-        self.not_taken("a press", button)
-    }
-
-    /// Drops a release of a mouse button: the macOS host takes no pointer yet.
-    pub fn release_button(&mut self, button: PointerButton) -> EventOutcome {
-        self.not_taken("a release", button)
-    }
-
     /// Gives the window the keyboard's focus or takes it away, as the window's delegate reports it, and gives what
     /// the app answered.
     pub fn set_focus(&mut self, focused: bool) -> EventOutcome {
@@ -300,26 +331,18 @@ impl<A: App> DrivenWindow<A> {
 
     /// Starts `app` in the same window in place of the app running there, as a program launched again would, at the
     /// host's time now. The app that ran is dropped.
-    pub fn launch_again(&mut self, app: A) {
-        match start_host(app, &self.content_view, self.time) {
-            Ok(host) => self.host = host,
+    pub fn launch_again(&mut self, mut app: A) {
+        self.taking.window_place_at_open = app.window_place_at_open();
+        self.taking.keys = KeysToApp::default();
+        self.taking.text_input_started = false;
+        match start_host(app, &self.content_view, &self.taking, self.time) {
+            Ok(host) => {
+                self.host = host;
+                self.report_window_place(self.host.state().area.size);
+                self.follow_app();
+            }
             Err(error) => self.frame_log.write_line(&error.to_string()),
         }
-    }
-
-    /// Drops a key: the macOS host takes no keys yet (`docs/not-yet.md`).
-    pub fn press_key(&mut self, key: Key, text: Option<String>) -> EventOutcome {
-        self.not_taken("a key press", (key, text))
-    }
-
-    /// Drops committed text: the macOS host takes no text input yet.
-    pub fn commit_text(&mut self, text: &str) {
-        let _ = self.not_taken("committed text", text);
-    }
-
-    /// Drops what an input method sent: the macOS host takes no text input yet.
-    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) {
-        let _ = self.not_taken("an input method's event", event);
     }
 
     /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the window's
@@ -331,18 +354,12 @@ impl<A: App> DrivenWindow<A> {
                 self.host.set_lifecycle(lifecycle, self.time);
             }
         }
+        self.follow_app();
     }
 
-    /// Drops a release of a key: the macOS host takes no keys yet.
-    pub fn release_key(&mut self, key: Key) -> EventOutcome {
-        self.not_taken("a key release", key)
-    }
-
-    /// Notes the modifier keys `modifiers`, which the macOS host takes no keys to use yet.
-    pub fn set_modifiers(&mut self, modifiers: Modifiers) {
-        if modifiers != Modifiers::NONE {
-            let _ = self.not_taken("modifier keys", modifiers);
-        }
+    /// Holds the modifier keys `modifiers`, as `AppKit`'s events carry them.
+    pub const fn set_modifiers(&mut self, modifiers: Modifiers) {
+        self.taking.modifiers = modifiers;
     }
 
     /// Sends the scroll view a scroll event of the platform's, made in process: lines from a wheel that clicks, or
@@ -376,15 +393,21 @@ impl<A: App> DrivenWindow<A> {
         }
     }
 
-    /// Drops a place for the window: the macOS host neither asks where to open its window nor reports where it is
-    /// (`docs/not-yet.md`).
+    /// Gives the window's inside the size of `place` and tells the app of the place, as the window's delegate does
+    /// when the window moves, resizes or zooms. The window stays in the region it opened in, so the position is
+    /// reported as asked and not applied. Gives what the app answered to the place.
     pub fn place_window(&mut self, place: WindowPlace) -> EventOutcome {
-        self.not_taken("a place for the window", place)
+        if place.size != self.host.state().area.size {
+            let _ = self.resize(place.size);
+        }
+        let outcome = self.host.report_window_place(place, self.time);
+        self.follow_app();
+        outcome
     }
 
-    /// What the app answered when asked where to open the window: the macOS host never asks.
+    /// What the app answered when asked where to open the window, before the window was made.
     pub const fn window_place_at_open(&self) -> Option<WindowPlace> {
-        None
+        self.taking.window_place_at_open
     }
 
     /// Tells the app the answer to its host service request `id`. A driven window answers none itself.
@@ -403,38 +426,56 @@ impl<A: App> DrivenWindow<A> {
         self.host.pass_thread_wakes(self.time);
     }
 
-    fn not_taken(&self, what: &str, input: impl std::fmt::Debug) -> EventOutcome {
-        self.frame_log.write_line(&format!(
-            "input dropped, since the macOS host takes none yet: {what}, {input:?}"
-        ));
-        EventOutcome::Ignored
+    fn note_view_size(&mut self) -> Result<(), DrivenWindowError> {
+        let view = driven_view_size(&self.content_view, &self.taking)?;
+        let _ = self.host.resize(view, self.time);
+        Ok(())
     }
 
-    fn note_view_size(&mut self) -> Result<(), DrivenWindowError> {
-        let view =
-            view_size_of(&self.content_view).ok_or_else(|| failure("the window has no size"))?;
-        let _ = self.host.resize(view, self.time);
-        self.host
-            .set_preferences(preferences_of(&self.content_view), self.time);
-        Ok(())
+    fn report_window_place(&mut self, size: Size) {
+        let place = self.taking.window_place_at_open.unwrap_or(WindowPlace {
+            size,
+            position: None,
+            maximised: false,
+        });
+        let _ = self.host.report_window_place(place, self.time);
     }
 }
 
 fn start_host<A: App>(
     app: A,
     content_view: &NSView,
+    taking: &Taking,
     time: HostTime,
 ) -> Result<ScrollerHost<A>, DrivenWindowError> {
-    let view = view_size_of(content_view).ok_or_else(|| failure("the window has no size"))?;
     Ok(ScrollerHost::driven(
         app,
         StartingState {
-            view,
+            view: driven_view_size(content_view, taking)?,
             abilities: MACOS_ABILITIES,
-            preferences: preferences_of(content_view),
+            preferences: fallback_preferences(taking.appearance),
         },
         time,
     ))
+}
+
+fn driven_view_size(content_view: &NSView, taking: &Taking) -> Result<ViewSize, DrivenWindowError> {
+    let view = view_size_of(content_view).ok_or_else(|| failure("the window has no size"))?;
+    Ok(ViewSize {
+        scale: f64::from(taking.scale.0),
+        ..view
+    })
+}
+
+fn named_appearance(appearance: Appearance) -> Retained<NSAppearance> {
+    // SAFETY: the two names are constant strings that AppKit defines and never frees.
+    let name = unsafe {
+        match appearance {
+            Appearance::Light => NSAppearanceNameAqua,
+            Appearance::Dark => NSAppearanceNameDarkAqua,
+        }
+    };
+    NSAppearance::appearanceNamed(name).unwrap_or_else(NSAppearance::currentDrawingAppearance)
 }
 
 fn failure(message: &str) -> DrivenWindowError {

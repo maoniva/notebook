@@ -3,10 +3,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use drawing_vello::Image;
-use geometry::{Size, pixels_from_f64, whole_pixels_covering};
+use geometry::{Scale, Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
-    App, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers, PointerButton,
-    ScrollPhase, WindowPlace,
+    App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers,
+    PointerButton, ScrollPhase, WindowPlace,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -15,11 +15,11 @@ use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
-use super::event_loop::{
-    appearance, cursor_icon, log_frame_sizes, surface_size, window_attributes,
-};
+use super::event_loop::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
 use super::presenting::Presenter;
-use super::window_host::{InputMethodEvent, KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use super::window_host::{
+    InputMethodEvent, KeyPress, SurfaceSize, WheelDelta, WindowHost, winit_sends,
+};
 use super::winit_input_method::tell_input_method;
 use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
@@ -38,6 +38,11 @@ pub struct DrivenWindowOptions {
     pub title: String,
     /// The size of the window's inside when it opens, in pixels.
     pub surface_size: Size,
+    /// The appearance the app is told the platform has, in place of the window's theme.
+    pub appearance: Appearance,
+    /// The scale the caller would have the frames drawn at. The Linux host draws at its screen's scale, which it
+    /// reports, so a frame at another scale cannot be compared with a stored image.
+    pub scale: Scale,
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
@@ -73,6 +78,7 @@ struct DrivenParts<A: App> {
     frame_log: FrameLog,
     last_image: Option<Image>,
     window_place_at_open: Option<WindowPlace>,
+    appearance: Appearance,
 }
 
 impl<A: App> std::fmt::Debug for DrivenWindow<A> {
@@ -120,7 +126,7 @@ impl<A: App> DrivenWindow<A> {
         frame_log.window_opened();
         let time = HostTime(Duration::ZERO);
         let mut host = WindowHost::keeping_requests(app, surface_size(&*window), time);
-        host.set_appearance(appearance(window.theme()), time);
+        host.set_appearance(options.appearance, time);
         Self::note_opened_place(&mut host, window_place_at_open);
         Ok(Self {
             event_loop,
@@ -132,6 +138,7 @@ impl<A: App> DrivenWindow<A> {
                 frame_log,
                 last_image: None,
                 window_place_at_open,
+                appearance: options.appearance,
             },
         })
     }
@@ -265,7 +272,7 @@ impl<A: App> DrivenWindow<A> {
         self.parts.window_place_at_open = app.window_place_at_open();
         let mut host =
             WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
-        host.set_appearance(appearance(self.parts.window.theme()), self.parts.time);
+        host.set_appearance(self.parts.appearance, self.parts.time);
         Self::note_opened_place(&mut host, self.parts.window_place_at_open);
         self.parts.host = host;
         self.end_turn();
@@ -290,9 +297,19 @@ impl<A: App> DrivenWindow<A> {
     }
 
     /// Passes on what an input method sent, as the platform reports it.
-    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a call of `AppKit`'s that winit has none for, such as composing text in clauses.
+    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) -> Result<(), DesktopError> {
+        if !winit_sends(&event) {
+            return Err(DesktopError::from_platform(format!(
+                "winit has no input method event for {event:?}"
+            )));
+        }
         self.parts.host.pass_input_method_event(event);
         self.end_turn();
+        Ok(())
     }
 
     /// Tells the app the window was hidden or shown again, or that the person asked to close it, as the platform
