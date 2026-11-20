@@ -75,6 +75,11 @@ pub struct ControlSizes {
     pub divider_width: u16,
     /// How far inside its segment's place the raised fill of the segment that is on is drawn.
     pub segment_on_inset: u16,
+    /// The room between a bar of controls and what it is placed beside: the selection it floats over, or the bar a
+    /// menu opens from.
+    pub bar_gap: u16,
+    /// The least room between a bar of controls and the sides of the area it is placed in.
+    pub bar_edge_room: u16,
     /// How far a pointer moves along a row from where it pressed before the press becomes a drag of the row.
     pub drag_distance: u16,
     /// The type of a control's letters.
@@ -104,6 +109,8 @@ impl ControlSizes {
         row_shadow_spread: 1,
         divider_width: 1,
         segment_on_inset: 2,
+        bar_gap: 8,
+        bar_edge_room: 12,
         drag_distance: 10,
         label: ParagraphStyle {
             font_size: 14,
@@ -143,6 +150,8 @@ impl ControlSizes {
         row_shadow_spread: 1,
         divider_width: 1,
         segment_on_inset: 2,
+        bar_gap: 8,
+        bar_edge_room: 16,
         drag_distance: 10,
         label: ParagraphStyle {
             font_size: 17,

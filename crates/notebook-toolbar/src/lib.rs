@@ -18,6 +18,6 @@ pub use controls::{
 };
 pub use placement::{
     PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
-    selection_keeps_toolbar_place, toolbar_reach_below_caret,
+    selection_keeps_toolbar_place, toolbar_reach_below_caret, width_for_toolbar,
 };
 pub use toolbar::{SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};

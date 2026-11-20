@@ -2,11 +2,8 @@ use std::fmt;
 
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::PointerKind;
+use interface_kit::ControlSizes;
 use notebook_model::{BlockId, Selection, TextPosition};
-
-const GAP: f32 = 8.0;
-const MOUSE_EDGE: f32 = 12.0;
-const FINGER_EDGE: f32 = 16.0;
 
 /// The part of the app area the toolbar may use: its size, the parts the platform covers and the on-screen
 /// keyboard.
@@ -225,14 +222,22 @@ pub fn selection_keeps_toolbar_place(
         || (!was.is_caret() && comes_before(was_start, now_end) && comes_before(now_start, was_end))
 }
 
-/// How far below a caret's line a toolbar of size `toolbar` reaches when it floats under the caret, in pixels: a
-/// gap and its height.
+/// How far below a caret's line a toolbar of size `toolbar`, pressed with `pointer`, reaches when it floats under
+/// the caret, in pixels: a gap and its height.
 #[must_use]
-pub fn toolbar_reach_below_caret(toolbar: Size) -> f32 {
-    GAP + toolbar.height
+pub fn toolbar_reach_below_caret(toolbar: Size, pointer: PointerKind) -> f32 {
+    f32::from(ControlSizes::for_pointer(pointer).bar_gap) + toolbar.height
+}
+
+/// How wide a toolbar pressed with `pointer` may be in `room`: the part not covered, less the room kept at each side.
+#[must_use]
+pub fn width_for_toolbar(room: &ToolbarRoom, pointer: PointerKind) -> f32 {
+    let edge_room = f32::from(ControlSizes::for_pointer(pointer).bar_edge_room);
+    edge_room.mul_add(-2.0, room.uncovered().size.width)
 }
 
 struct Room {
+    gap: f32,
     rect: Rect,
     line_above_top: Option<f32>,
     toolbar: Size,
@@ -248,11 +253,10 @@ impl Room {
         let keyboard_top = room
             .keyboard
             .map_or(f32::INFINITY, |keyboard| keyboard.origin.y);
-        let edge = match input.pointer {
-            PointerKind::Finger => FINGER_EDGE,
-            PointerKind::Mouse | PointerKind::Pen => MOUSE_EDGE,
-        };
+        let sizes = ControlSizes::for_pointer(input.pointer);
+        let edge = f32::from(sizes.bar_edge_room);
         Self {
+            gap: f32::from(sizes.bar_gap),
             rect: input.selection.rect,
             line_above_top: input.selection.line_above_top,
             toolbar: input.toolbar,
@@ -277,11 +281,11 @@ impl Room {
 
     fn for_mouse(&self, side: Option<Side>) -> Spot {
         let above = Spot {
-            top: self.rect.origin.y - GAP - self.toolbar.height,
+            top: self.rect.origin.y - self.gap - self.toolbar.height,
             side: Side::Above,
         };
         let below = Spot {
-            top: self.rect_bottom() + GAP,
+            top: self.rect_bottom() + self.gap,
             side: Side::Below,
         };
         [below, above]
@@ -300,7 +304,7 @@ impl Room {
     }
 
     fn for_finger(&self) -> Spot {
-        let reach = self.toolbar.height + GAP;
+        let reach = self.toolbar.height + self.gap;
         let selection_top = self.rect.origin.y;
         let kept_clear = self
             .line_above_top
@@ -313,7 +317,7 @@ impl Room {
             }
         } else if self.floor - self.rect_bottom() >= reach || selection_top - self.top < reach {
             Spot {
-                top: self.rect_bottom() + GAP,
+                top: self.rect_bottom() + self.gap,
                 side: Side::Below,
             }
         } else {

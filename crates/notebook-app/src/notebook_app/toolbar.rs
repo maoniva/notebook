@@ -10,24 +10,13 @@ use notebook_editor::{Action, formats_throughout};
 use notebook_model::{BlockId, Kind, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
-    placement_input, toolbar_reach_below_caret,
+    placement_input, toolbar_reach_below_caret, width_for_toolbar,
 };
 
 use super::NotebookApp;
 
-const fn room_beside_toolbar_on_both_sides(pointer: PointerKind) -> f32 {
-    match pointer {
-        PointerKind::Finger => 32.0,
-        PointerKind::Mouse | PointerKind::Pen => 24.0,
-    }
-}
-
-fn width_for_toolbar(state: HostState) -> f32 {
-    let area = state.area;
-    area.size.width
-        - area.covered.left
-        - area.covered.right
-        - room_beside_toolbar_on_both_sides(state.abilities.primary_pointer)
+fn toolbar_width(state: HostState) -> f32 {
+    width_for_toolbar(&input_room(state), state.abilities.primary_pointer)
 }
 
 #[derive(Debug, Default)]
@@ -239,8 +228,11 @@ impl NotebookApp {
         let Some(toolbar) = self.toolbar.toolbar.as_mut() else {
             return 0;
         };
-        toolbar.arrange_within(width_for_toolbar(state));
-        whole_pixels_covering(toolbar_reach_below_caret(toolbar.size()))
+        toolbar.arrange_within(toolbar_width(state));
+        whole_pixels_covering(toolbar_reach_below_caret(
+            toolbar.size(),
+            state.abilities.primary_pointer,
+        ))
     }
 
     pub(super) const fn toolbar_shown(&self) -> bool {
@@ -257,7 +249,7 @@ impl NotebookApp {
         let placement = &mut shown.placement;
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
-        toolbar.arrange_within(width_for_toolbar(state));
+        toolbar.arrange_within(toolbar_width(state));
         let placing = self.placing_caret()?;
         let rect = self.selection_rect(selection)?;
         let line_above_top = self.line_above_top(selection);

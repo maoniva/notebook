@@ -11,8 +11,6 @@ use crate::controls::{
     ToolbarControl,
 };
 
-const MENU_GAP: f32 = 8.0;
-
 pub const fn unchecked(kind: Kind) -> Kind {
     match kind {
         Kind::Checkbox { .. } => Kind::Checkbox { checked: false },
@@ -388,11 +386,12 @@ impl Toolbar {
         let size = menu.size();
         let right = (more.origin.x + more.size.width).min(bar.origin.x + bar.size.width);
         let left = (right - size.width).max(self.room.origin.x).floor();
-        let below = bar.origin.y + bar.size.height + MENU_GAP;
+        let gap = f32::from(self.theme.sizes.bar_gap);
+        let below = bar.origin.y + bar.size.height + gap;
         let top = if below + size.height <= self.room.origin.y + self.room.size.height {
             below
         } else {
-            bar.origin.y - MENU_GAP - size.height
+            bar.origin.y - gap - size.height
         };
         menu.place_at(Point::new(left, top.floor()));
     }
