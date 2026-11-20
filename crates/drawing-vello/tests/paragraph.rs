@@ -36,6 +36,6 @@ fn a_paragraph_draws_as_the_stored_image() {
         },
         &mut display_list,
     );
-    let image = ProcessorRenderer::new(0).draw(&display_list, 400, 128);
+    let image = ProcessorRenderer::new().draw(&display_list, 400, 128);
     assert_matches_stored_image(image, "paragraph");
 }
