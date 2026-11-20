@@ -67,7 +67,7 @@ impl DrivenHost {
                 title: WINDOW_TITLE.to_owned(),
                 surface_size: state.area.size,
                 appearance: state.preferences.appearance,
-                scale: state.area.scale,
+                scale: Some(state.area.scale),
                 frame_log: Box::new(frame_log),
             },
         )

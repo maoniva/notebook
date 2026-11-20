@@ -43,8 +43,9 @@ pub struct DrivenWindowOptions {
     /// The appearance the window takes and the app is told, in place of the platform's.
     pub appearance: Appearance,
     /// How many device pixels make one pixel of the app area in the frames the window draws and presents, in place
-    /// of its screen's, so that they can be compared with stored images drawn at that scale.
-    pub scale: Scale,
+    /// of its screen's, so that they can be compared with stored images drawn at that scale, or `None` for its
+    /// screen's.
+    pub scale: Option<Scale>,
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
@@ -101,7 +102,7 @@ pub struct DrivenWindow<A: App> {
 #[derive(Debug)]
 struct Taking {
     appearance: Appearance,
-    scale: Scale,
+    scale: Option<Scale>,
     keys: KeysToApp,
     modifiers: Modifiers,
     pointer: Point,
@@ -494,10 +495,10 @@ fn start_host<A: App>(
 
 fn driven_view_size(content_view: &NSView, taking: &Taking) -> Result<ViewSize, DrivenWindowError> {
     let view = view_size_of(content_view).ok_or_else(|| failure("the window has no size"))?;
-    Ok(ViewSize {
-        scale: f64::from(taking.scale.0),
+    Ok(taking.scale.map_or(view, |scale| ViewSize {
+        scale: f64::from(scale.0),
         ..view
-    })
+    }))
 }
 
 fn named_appearance(appearance: Appearance) -> Retained<NSAppearance> {

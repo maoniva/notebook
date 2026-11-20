@@ -40,9 +40,9 @@ pub struct DrivenWindowOptions {
     pub surface_size: Size,
     /// The appearance the app is told the platform has, in place of the window's theme.
     pub appearance: Appearance,
-    /// The scale the caller would have the frames drawn at. The Linux host draws at its screen's scale, which it
-    /// reports, so a frame at another scale cannot be compared with a stored image.
-    pub scale: Scale,
+    /// The scale the caller would have the frames drawn at, or `None` for the screen's. The Linux host draws at its
+    /// screen's scale, which it reports, so a frame at another scale cannot be compared with a stored image.
+    pub scale: Option<Scale>,
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,

@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, InputOffset, Key, NamedKey, PointerButton, PointerPhase, TextInputRequest,
@@ -18,7 +20,7 @@ impl<A: App> DrivenWindow<A> {
     /// Moves the mouse to `x`, `y` device pixels from the app area's top left corner, and tells the app as the
     /// content view's `mouseMoved:` and `mouseDragged:` do. Gives what the app answered.
     pub fn move_pointer(&mut self, x: f64, y: f64) -> EventOutcome {
-        let scale = f64::from(self.taking.scale.0);
+        let scale = f64::from(self.host.state().area.scale.0);
         self.taking.pointer = Point::new(points(x / scale), points(y / scale));
         self.send_mouse(PointerPhase::Move, None)
     }
@@ -51,6 +53,7 @@ impl<A: App> DrivenWindow<A> {
             modifier_flags: modifier_flags(self.taking.modifiers),
         };
         self.follow_app();
+        let arrived = Instant::now();
         let route = host_input::press_key(
             &mut self.host,
             &mut self.taking.keys,
@@ -66,6 +69,7 @@ impl<A: App> DrivenWindow<A> {
             KeyRoute::ToInputSystem => self.interpret_key(named, text),
             KeyRoute::ToPlatform => EventOutcome::Ignored,
         };
+        self.frame_log.key_pressed(arrived, Instant::now());
         self.follow_app();
         outcome
     }

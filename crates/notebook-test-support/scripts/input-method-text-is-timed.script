@@ -13,3 +13,5 @@ wait 1500 ms
 input method commits "s"
 expect note 1 blocks body "Milks"
 expect note 1 modified at 2026-11-19 09:00:01.500
+refresh
+expect frame
