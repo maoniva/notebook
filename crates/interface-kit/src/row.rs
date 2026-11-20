@@ -179,7 +179,7 @@ impl Row {
     /// Whether `point` is over the row, on a control or between them.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
-        holds(self.rect(), point)
+        self.rect().contains(point)
     }
 
     /// The control `point` is over, inside the row, or `None` when it is over none.
@@ -190,7 +190,7 @@ impl Row {
         }
         (0..self.control_count()).find(|&index| {
             self.control_rect(index)
-                .is_some_and(|rect| holds(rect, point))
+                .is_some_and(|rect| rect.contains(point))
         })
     }
 
@@ -448,9 +448,4 @@ impl Row {
             RowItem::Divider => None,
         }
     }
-}
-
-fn holds(rect: Rect, point: Point) -> bool {
-    (rect.origin.x..rect.origin.x + rect.size.width).contains(&point.x)
-        && (rect.origin.y..rect.origin.y + rect.size.height).contains(&point.y)
 }

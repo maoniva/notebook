@@ -58,6 +58,14 @@ impl Rect {
     pub const fn new(origin: Point, size: Size) -> Self {
         Self { origin, size }
     }
+
+    /// Whether `point` lies in the rectangle: from its top left corner up to, and not on, its right and bottom
+    /// edges.
+    #[must_use]
+    pub fn contains(&self, point: Point) -> bool {
+        (self.origin.x..self.origin.x + self.size.width).contains(&point.x)
+            && (self.origin.y..self.origin.y + self.size.height).contains(&point.y)
+    }
 }
 
 /// A distance with a direction, such as how far to scroll: `x` to the right and `y` down.

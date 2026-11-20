@@ -97,10 +97,7 @@ impl NotebookApp {
             .shown
             .as_ref()
             .and_then(|control| control.drawn)
-            .is_some_and(|rect| {
-                (rect.origin.x..rect.origin.x + rect.size.width).contains(&point.x)
-                    && (rect.origin.y..rect.origin.y + rect.size.height).contains(&point.y)
-            })
+            .is_some_and(|rect| rect.contains(point))
     }
 
     pub(super) fn draw_new_note_control(
@@ -151,10 +148,7 @@ impl NotebookApp {
             ((room.size.width - row_size.width) / 2.0).floor(),
             room.origin.y + ((room.size.height - row_size.height) / 2.0).floor(),
         ));
-        let over_place = control.mouse_at.is_some_and(|point| {
-            (room.origin.y..room.origin.y + room.size.height).contains(&point.y)
-                && (0.0..room.size.width).contains(&point.x)
-        });
+        let over_place = control.mouse_at.is_some_and(|point| room.contains(point));
         control.fade.show(over_place, time, &theme_for(state))
     }
 
