@@ -3,10 +3,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use drawing_vello::Image;
-use geometry::{Size, pixels_from_f64, whole_pixels_covering};
+use geometry::{Scale, Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
-    App, EventOutcome, HostRequest, HostState, HostTime, Key, Lifecycle, Modifiers, PointerButton,
-    ScrollPhase, WindowPlace,
+    App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
+    PointerButton, ScrollPhase, WindowPlace,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -15,11 +15,9 @@ use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
-use super::event_loop::{
-    appearance, cursor_icon, log_frame_sizes, surface_size, window_attributes,
-};
+use super::event_loop::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
 use super::presenting::Presenter;
-use super::window_host::{InputMethodEvent, KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
 use super::winit_input_method::tell_input_method;
 use super::{DesktopError, linux};
 use crate::frame_log::FrameLog;
@@ -27,6 +25,7 @@ use crate::frame_log::FrameLog;
 mod placing;
 mod scroller;
 mod services;
+mod typing;
 
 const PLATFORM_WAIT_LIMIT: Duration = Duration::from_secs(10);
 const PLATFORM_TURN: Duration = Duration::from_millis(5);
@@ -38,6 +37,11 @@ pub struct DrivenWindowOptions {
     pub title: String,
     /// The size of the window's inside when it opens, in pixels.
     pub surface_size: Size,
+    /// The appearance the app is told the platform has, in place of the window's theme.
+    pub appearance: Appearance,
+    /// The scale the caller would have the frames drawn at, or `None` for the screen's. The Linux host draws at its
+    /// screen's scale, which it reports, so a frame at another scale cannot be compared with a stored image.
+    pub scale: Option<Scale>,
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
@@ -72,7 +76,9 @@ struct DrivenParts<A: App> {
     time: HostTime,
     frame_log: FrameLog,
     last_image: Option<Image>,
+    frames_drawn: u64,
     window_place_at_open: Option<WindowPlace>,
+    appearance: Appearance,
 }
 
 impl<A: App> std::fmt::Debug for DrivenWindow<A> {
@@ -120,7 +126,7 @@ impl<A: App> DrivenWindow<A> {
         frame_log.window_opened();
         let time = HostTime(Duration::ZERO);
         let mut host = WindowHost::keeping_requests(app, surface_size(&*window), time);
-        host.set_appearance(appearance(window.theme()), time);
+        host.set_appearance(options.appearance, time);
         Self::note_opened_place(&mut host, window_place_at_open);
         Ok(Self {
             event_loop,
@@ -131,7 +137,9 @@ impl<A: App> DrivenWindow<A> {
                 time,
                 frame_log,
                 last_image: None,
+                frames_drawn: 0,
                 window_place_at_open,
+                appearance: options.appearance,
             },
         })
     }
@@ -183,6 +191,11 @@ impl<A: App> DrivenWindow<A> {
     /// The image of the last frame presented, if any.
     pub const fn last_image(&self) -> Option<&Image> {
         self.parts.last_image.as_ref()
+    }
+
+    /// How many frames were drawn and presented since the window opened.
+    pub const fn frames_drawn(&self) -> u64 {
+        self.parts.frames_drawn
     }
 
     /// Turns the event loop for about `duration`, dropping what the platform delivers.
@@ -265,33 +278,9 @@ impl<A: App> DrivenWindow<A> {
         self.parts.window_place_at_open = app.window_place_at_open();
         let mut host =
             WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
-        host.set_appearance(appearance(self.parts.window.theme()), self.parts.time);
+        host.set_appearance(self.parts.appearance, self.parts.time);
         Self::note_opened_place(&mut host, self.parts.window_place_at_open);
         self.parts.host = host;
-        self.end_turn();
-    }
-
-    /// Presses `key`, which types `text` if it types, as the platform reports it, and gives what the app answered.
-    pub fn press_key(&mut self, key: Key, text: Option<String>) -> EventOutcome {
-        let press = KeyPress {
-            key,
-            text,
-            repeat: false,
-        };
-        let outcome = self.parts.host.press_key(press, self.parts.time);
-        self.end_turn();
-        outcome
-    }
-
-    /// Commits `text` from an input method, as the platform reports it.
-    pub fn commit_text(&mut self, text: &str) {
-        self.parts.host.commit_text(text);
-        self.end_turn();
-    }
-
-    /// Passes on what an input method sent, as the platform reports it.
-    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) {
-        self.parts.host.pass_input_method_event(event);
         self.end_turn();
     }
 
@@ -304,13 +293,6 @@ impl<A: App> DrivenWindow<A> {
             Lifecycle::CloseRequested => self.parts.host.request_close(self.parts.time),
         }
         self.end_turn();
-    }
-
-    /// Releases `key`, as the platform reports it, and gives what the app answered.
-    pub fn release_key(&mut self, key: Key) -> EventOutcome {
-        let outcome = self.parts.host.release_key(key, self.parts.time);
-        self.end_turn();
-        outcome
     }
 
     /// Holds the modifier keys `modifiers`, as the platform reports them changing.
@@ -395,6 +377,7 @@ impl<A: App> DrivenParts<A> {
             .frame_presented(frame_started, frame_drawn, image_drawn);
         log_frame_sizes(&self.frame_log, &frame, &image, &*self.window);
         self.last_image = Some(image);
+        self.frames_drawn += 1;
         Ok(())
     }
 }

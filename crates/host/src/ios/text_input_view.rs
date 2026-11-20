@@ -423,9 +423,9 @@ impl TextInputView {
     ) -> Option<R> {
         let scroll_view = self.ivars().scroll_view.load()?;
         scroll_view
-            .with_host(|host, _| {
+            .with_host(|host, now| {
                 let offset = host.app_scroller_offset();
-                host.with_text_input(|document| call(document, offset))
+                host.with_text_input_at(now, |document| call(document, offset))
             })
             .flatten()
     }

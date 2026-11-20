@@ -40,6 +40,24 @@ impl<A: App> ScrollerHost<A> {
         answer
     }
 
+    /// Lets the platform read and change the app's text input document as [`Self::with_text_input`] does, at `now`:
+    /// a change it makes is timed then, since the platform's call carries no time of its own.
+    pub fn with_text_input_at<R>(
+        &mut self,
+        now: HostTime,
+        call: impl FnOnce(&mut Utf16Document<'_>) -> R,
+    ) -> Option<R> {
+        let answer = self
+            .app
+            .text_input_at(now)
+            .map(|document| call(&mut Utf16Document::new(document)));
+        self.text_input.from_platform = true;
+        self.take_app_requests();
+        self.text_input.from_platform = false;
+        self.pass_thread_wakes(now);
+        answer
+    }
+
     /// Sends the app a command the platform's typing made, such as UIKit's `deleteBackward`: the platform expects
     /// the change and reads the document again itself, so a change the app reports while it handles the command is
     /// not handed back.

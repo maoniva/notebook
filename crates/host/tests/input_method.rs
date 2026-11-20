@@ -237,10 +237,10 @@ fn composing_text_goes_over_the_composing_text_and_a_commit_replaces_it() {
     let mut host = WindowHost::new(ComposingApp::new("ab"), SURFACE, AT_START);
     host.take_input_method_requests();
 
-    host.pass_input_method_event(preedit("n", Some((1, 1))));
-    host.pass_input_method_event(preedit("ni", None));
-    host.pass_input_method_event(InputMethodEvent::Commit("你".to_owned()));
-    host.pass_input_method_event(preedit("", Some((0, 0))));
+    host.pass_input_method_event(preedit("n", Some((1, 1))), AT_START);
+    host.pass_input_method_event(preedit("ni", None), AT_START);
+    host.pass_input_method_event(InputMethodEvent::Commit("你".to_owned()), AT_START);
+    host.pass_input_method_event(preedit("", Some((0, 0))), AT_START);
 
     assert_eq!(
         host.app().calls,
@@ -263,7 +263,7 @@ fn the_surrounding_text_leaves_out_the_composing_text_and_puts_the_caret_where_i
     let mut host = WindowHost::new(ComposingApp::new("ab"), SURFACE, AT_START);
     host.take_input_method_requests();
 
-    host.pass_input_method_event(preedit("xyz", Some((1, 1))));
+    host.pass_input_method_event(preedit("xyz", Some((1, 1))), AT_START);
 
     assert_eq!(
         host.take_input_method_requests(),
@@ -280,12 +280,15 @@ fn deleting_around_the_selection_while_composing_is_measured_from_the_composing_
         head: caret,
     };
     let mut host = WindowHost::new(app, SURFACE, AT_START);
-    host.pass_input_method_event(preedit("xy", None));
+    host.pass_input_method_event(preedit("xy", None), AT_START);
 
-    host.pass_input_method_event(InputMethodEvent::DeleteSurrounding {
-        before_bytes: 1,
-        after_bytes: 2,
-    });
+    host.pass_input_method_event(
+        InputMethodEvent::DeleteSurrounding {
+            before_bytes: 1,
+            after_bytes: 2,
+        },
+        AT_START,
+    );
 
     assert_eq!(
         host.app().calls[1..],
@@ -296,7 +299,7 @@ fn deleting_around_the_selection_while_composing_is_measured_from_the_composing_
 #[test]
 fn the_app_ending_the_composition_restarts_the_input_method_and_keeps_the_text() {
     let mut host = WindowHost::new(ComposingApp::new("ab"), SURFACE, AT_START);
-    host.pass_input_method_event(preedit("xy", None));
+    host.pass_input_method_event(preedit("xy", None), AT_START);
     host.take_input_method_requests();
 
     host.press_key(press(NamedKey::Escape), AT_START);
@@ -335,8 +338,8 @@ fn the_input_method_is_not_told_again_what_it_was_last_told() {
     let mut host = WindowHost::new(ComposingApp::new("ab"), SURFACE, AT_START);
     host.take_input_method_requests();
 
-    host.pass_input_method_event(InputMethodEvent::Enabled);
-    host.pass_input_method_event(preedit("", None));
+    host.pass_input_method_event(InputMethodEvent::Enabled, AT_START);
+    host.pass_input_method_event(preedit("", None), AT_START);
 
     assert_eq!(host.take_input_method_requests(), Vec::new());
 }
@@ -344,9 +347,9 @@ fn the_input_method_is_not_told_again_what_it_was_last_told() {
 #[test]
 fn the_input_method_letting_go_takes_the_composing_text_away() {
     let mut host = WindowHost::new(ComposingApp::new("ab"), SURFACE, AT_START);
-    host.pass_input_method_event(preedit("xy", None));
+    host.pass_input_method_event(preedit("xy", None), AT_START);
 
-    host.pass_input_method_event(InputMethodEvent::Disabled);
+    host.pass_input_method_event(InputMethodEvent::Disabled, AT_START);
 
     assert_eq!(host.app().text, "ab");
 }

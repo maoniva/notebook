@@ -1,5 +1,5 @@
 use geometry::{pixels_from_f64, whole_pixels_at_most};
-use host_contract::{HostRequest, HostState, ScrollReason, Scrolling};
+use host_contract::{HostRequest, HostState, HostTime, ScrollEvent, ScrollReason, Scrolling};
 use notebook_drawing::ViewportPicture;
 use notebook_view::NotebookView;
 
@@ -123,4 +123,30 @@ impl NotebookApp {
 
 fn whole_pixels_as_f64(pixels: u64) -> f64 {
     f64::from(u32::try_from(pixels).unwrap_or(u32::MAX))
+}
+
+impl NotebookApp {
+    pub(super) fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
+        self.withdraw_toolbar();
+        self.follow_storage(LayingOut::OnlyBlocksLaidOut);
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        if self.scrolling.scroll(view, scroll, time) {
+            self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    pub(super) fn follow_momentum(&mut self, time: HostTime) {
+        self.follow_storage(LayingOut::OnlyBlocksLaidOut);
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        self.wakes.momentum = None;
+        match self.scrolling.follow_momentum(view, time) {
+            Some(HostRequest::WakeAt(wake_at)) => self.wakes.momentum = Some(wake_at),
+            Some(request) => self.requests.push(request),
+            None => {}
+        }
+    }
 }

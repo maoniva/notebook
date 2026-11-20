@@ -3,11 +3,13 @@ use std::time::Duration;
 use geometry::{Insets, Scale, Size};
 use host::apple::{ScrollerHost, StartingState, ViewSize};
 use host::macos::{
-    MACOS_ABILITIES, ScreenRegion, ScrollEventPhase, ScrollerMotionTracker, covered_by_title_bar,
+    AppKitWindowFrame, MACOS_ABILITIES, ScreenRegion, ScrollEventPhase, ScrollerMotionTracker,
+    covered_by_title_bar, frame_top_left, window_place,
 };
 use host_contract::{
     AppArea, Appearance, Haptics, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
-    KeyConventions, Lifecycle, PointerKind, Preferences, ScrollerMotion, Scrolling,
+    KeyConventions, Lifecycle, PointerKind, Preferences, ScreenPosition, ScrollerMotion, Scrolling,
+    WindowPlace,
 };
 
 use crate::recording_app::RecordingApp;
@@ -280,4 +282,50 @@ fn a_window_larger_than_its_region_is_fitted_into_it() {
     let placed = region.window_frame(1200.0, 900.0, 1080.0);
 
     assert_eq!(placed, (100.0, 430.0, 800.0, 600.0));
+}
+
+#[test]
+fn the_window_s_place_is_its_inside_and_its_top_left_counted_down_from_the_main_display_s_top() {
+    let window = AppKitWindowFrame {
+        frame: (100.0, 200.0, 800.0, 632.0),
+        inside: (800.0, 600.0),
+        zoomed: false,
+        main_display_height: 1080.0,
+    };
+
+    assert_eq!(
+        window_place(window, None),
+        WindowPlace {
+            size: Size::new(800.0, 600.0),
+            position: Some(ScreenPosition { x: 100, y: 248 }),
+            maximised: false,
+        }
+    );
+    assert_eq!(
+        frame_top_left(ScreenPosition { x: 100, y: 248 }, 1080.0),
+        (100.0, 832.0)
+    );
+}
+
+#[test]
+fn a_zoomed_window_keeps_the_place_it_had_before() {
+    let before = WindowPlace {
+        size: Size::new(800.0, 600.0),
+        position: Some(ScreenPosition { x: 100, y: 248 }),
+        maximised: false,
+    };
+    let zoomed = AppKitWindowFrame {
+        frame: (0.0, 0.0, 1920.0, 1055.0),
+        inside: (1920.0, 1023.0),
+        zoomed: true,
+        main_display_height: 1080.0,
+    };
+
+    assert_eq!(
+        window_place(zoomed, Some(before)),
+        WindowPlace {
+            maximised: true,
+            ..before
+        }
+    );
 }

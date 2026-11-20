@@ -52,7 +52,7 @@ fn the_driver_takes_one_script_and_an_output_folder() {
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace>\n"
+         <app-trace> <native-trace>, or type <library-file> <log-file>\n"
     );
 }
 

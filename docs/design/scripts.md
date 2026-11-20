@@ -193,9 +193,15 @@ Every step means what it means on the test host, with these differences:
 - `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
   them, and `type` gives it each character's key going down with its text and then up.
 - `input method commits` gives the host an input method's commit, which it applies through the text input document.
-- `input method composes` and `input method deletes` give the host winit's `Preedit` and `DeleteSurrounding`. winit
-  gives no clauses, no end to a composition but a commit, and no range away from the caret, so composing in clauses,
-  `input method ends composing` and `input method replaces` fail the step there.
+- `input method composes` and `input method deletes` give the Linux host winit's `Preedit` and `DeleteSurrounding`.
+  winit gives no clauses, no end to a composition but a commit, and no range away from the caret, so composing in
+  clauses, `input method ends composing` and `input method replaces` fail the step there. The macOS host takes them
+  as `AppKit`'s calls of `NSTextInputClient`: `setMarkedText:selectedRange:replacementRange:` with the clauses,
+  `unmarkText` and `insertText:replacementRange:` with the range; `input method deletes` fails the step there, since
+  `AppKit` has no call for it.
+- On the Mac, `type` and `press keys for` give the content view's key handling each key, and a key the text input
+  system takes is turned into text or a command as `AppKit`'s standard key bindings do for a keyboard layout that
+  composes nothing, not through the input source the person chose (`docs/not-yet.md`).
 - `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and
   `click control for` give the host the modifier keys held, the pointer's place in device pixels and the primary
   button going down or up there; `window gains focus` and `window loses focus` give it the focus.
@@ -212,13 +218,21 @@ Every step means what it means on the test host, with these differences:
 - The finger steps and `tap at` fail the step: the Linux host passes no touches.
 - `platform selects`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
-- `expect frame like` compares the image the host presented, and fails at a scale other than 1.
+- `expect frame like` compares the image the host presented, and fails at a scale other than 1. The driven window
+  on the Mac draws at the scale the scene names, 1, in place of its screen's 2, so its frames compare with the stored
+  images; the Linux host draws at its screen's.
+- `app area` cannot be taller or wider than the display the driven window opens on: the agent display on the Mac is
+  1440 × 900 points, and `AppKit` keeps a window inside it, so a script that asks for more fails there
+  (`docs/not-yet.md`).
 - Which renderer drew a frame: on Linux, the processor (vello_cpu), the same renderer the stored images and the test
   host draw with. On the Mac, the graphics card (vello_gpu): the driven window reads each frame back from the
-  graphics card after presenting it. The two renderers' pixels may differ by at most 1 in any channel of any pixel,
-  which `crates/drawing-vello/tests/graphics_card_pixels.rs` checks on the Mac, so a comparison of a frame drawn on
-  the graphics card with a stored image allows that much. None is made yet: the Mac fails `expect frame like` at its
-  scale of 2 before comparing pixels, and the Linux host still draws on the processor (ticket #79).
+  graphics card after presenting it. **The rule for stored images:** a frame drawn on the graphics card may differ
+  from the stored image by at most 2 in any channel of any pixel, and one drawn on the processor not at all; the
+  driver takes the number from the host (`host::driven::FRAME_CHANNEL_TOLERANCE`). On 19 November 2026 every stored
+  image a script compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded
+  rectangle in `toolbar-shown-over-a-selection`, 8 pixels at 2. `crates/drawing-vello/tests/graphics_card_pixels.rs`
+  holds its own drawing, which has no rounded corners, to 1. A stored image is drawn on the processor and never
+  stored from the Mac.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest.
 
