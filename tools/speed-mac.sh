@@ -10,6 +10,9 @@
 # saving are reported against the budgets in docs/architecture.md by `cargo xtask speed --logs`; the logs stay in
 # /var/tmp/notebook-rust/speed-mac.
 #
+# Run it at the top level, `livetree task --medium --requires-display agent --exclusive -- tools/speed-mac.sh`, or as
+# `livetree task speed`: a lease of the display alone asked from inside another livetree task is not granted.
+#
 # Usage: tools/speed-mac.sh
 set -eu
 
