@@ -18,6 +18,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `renderer-cold-open.md` | Phase 0 verdict: where the time goes from process start to the first frame on Linux for vello, vello_gpu and vello_cpu, and a cold open budget |
 | `ios-host-in-rust.md` | Phase 0 verdict: the iOS host written in Rust with objc2 passes the prototype's text input scenarios, and no Swift has to stay |
 | `macos-scrolling.md` | Phase 1, ticket #74: scroll traces of the macOS host beside `NSTextView`, and what makes its frames late |
+| `iphone-builds-without-the-mac.md` | Ticket #81: what reaches the iPhone without the Mac building it, what iOS lets a development build load, Apple's licence words, and the routes ranked |
 | `undo-steps-in-uitextview.md` | What ends an undo step in `UITextView`, read from the Phase 0 iOS experiment's reference dumps, and the rule Phase 1 takes from it |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
