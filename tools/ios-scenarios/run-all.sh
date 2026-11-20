@@ -14,6 +14,6 @@ trap 'bash "$here/scenario.sh" uninstall' EXIT
 mkdir -p "$SCENARIO_RESULTS"
 summary="$SCENARIO_RESULTS/summary.txt"
 : > "$summary"
-for name in ${SCENARIOS:-s1-typing s2-autocorrect s3-suggestions s4-undo s5-japanese s6-chinese s7-hardware}; do
+for name in ${SCENARIOS:-s1-typing s2-autocorrect s3-suggestions s4-undo s5-japanese s6-chinese s7-hardware s8-gestures}; do
   echo "$name: $(bash "$here/$name.sh" 2>&1 | tail -1)" | tee -a "$summary"
 done
