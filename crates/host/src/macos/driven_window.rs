@@ -285,8 +285,7 @@ impl<A: App> DrivenWindow<A> {
         }
     }
 
-    /// How many frames were drawn and presented since the window opened, leaving out those equal to the frame
-    /// already on screen, which the host does not draw again.
+    /// How many frames were drawn and presented since the window opened, none equal to the one on screen before it.
     pub const fn frames_drawn(&self) -> u64 {
         self.views.frames_drawn()
     }
