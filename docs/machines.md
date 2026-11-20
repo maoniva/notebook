@@ -119,6 +119,16 @@ none of which is on an `ssh` command's `PATH`.
 - A batch started over `ssh` keeps running on the Mac after the connection drops. Run a long one with `nohup`, poll
   a line it prints at its end, and check `pgrep -fl` for your own runs before starting another.
 
+### Tailscale on the Mac
+
+- The command line is `/Applications/Tailscale.app/Contents/MacOS/Tailscale`, which is not on any `PATH`.
+- The Mac's name on the tailnet is the first of `CertDomains` in `tailscale status --json`. Two Serve entries of the
+  owner's are keyed by an older name of the Mac, on ports 10000 and 8443: leave them exactly as they are.
+- Port 443 is held by a foreground Serve session that is not ours (`Foreground` in `serve status --json`):
+  `serve --bg --https=443` fails with "foreground listener already exists for port 443". Serve to the tailnet takes
+  other HTTPS ports; `tools/share-iphone.sh` uses 47443. Never use Funnel, which would publish to the internet.
+- This Linux machine (`thinker`) is on the tailnet, so a link served from the Mac can be fetched from here.
+
 ### The iOS simulator
 
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.

@@ -9,13 +9,13 @@ use host::macos::{
     ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare, named_scroll,
     trace_native_scrolling, trace_scrolling,
 };
-use host_contract::App;
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file};
 use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::Recipe;
 
 use crate::NOT_RUN;
+use crate::traced_app::{TracedApp, TracedNotebook};
 
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const BODY_TEXT_SIZE: f64 = 13.0;
@@ -107,12 +107,12 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Str
     let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed());
     let mut window = window_options("Notebook Rust, scroll trace");
     window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
-    let app: Box<dyn App> = if window.frame_log.is_some() {
-        Box::new(DriftLog::new(app, Box::new(std::io::stderr())))
+    let traced = if window.frame_log.is_some() {
+        TracedNotebook::Logged(DriftLog::new(app, Box::new(std::io::stderr())))
     } else {
-        Box::new(app)
+        TracedNotebook::Plain(app)
     };
-    trace_scrolling(app, window, options).map_err(|error| error.to_string())
+    trace_scrolling(TracedApp::new(traced), window, options).map_err(|error| error.to_string())
 }
 
 fn window_options(title: &str) -> WindowOptions {

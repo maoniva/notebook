@@ -2,6 +2,9 @@ too-many-lines-threshold = 60
 too-many-arguments-threshold = 4
 cognitive-complexity-threshold = 15
 
+# The names of Apple's frameworks, which docs name as plain words.
+doc-valid-idents = ["UIKit", "AppKit", ".."]
+
 # Versions that winit 0.31.0-beta.4 and wgpu 30.0.2, the newest of each, pull in twice between them and their
 # Android and Redox dependencies; `hashbrown` comes twice because wgpu's Vulkan memory allocator, gpu-allocator 0.28,
 # asks for an older one than parley's fontique. Only `host` and `drawing-vello` see them (docs/architecture.md,

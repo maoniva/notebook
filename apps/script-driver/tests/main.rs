@@ -76,6 +76,7 @@ fn comparing_two_traces_of_a_drag_names_where_they_differ() {
          native view: 4 inputs, 4 frames, 0 of 4 frames after input late for a refresh every 16.67 ms (0.0 %), 0 \
          refreshes missed; past the start 0.0 points, past the end 6.0 points; the length that scrolls changed 0 \
          times\n\
+         frames late after input: 1 in the app and 0 in the native view, within the Mac budget of 1 more\n\
          - the scroll view's offset differs after 1 of 4 inputs, by up to 6.0 points; first after input 4, where the \
          app had moved 30.0 points since the first input and the native view 36.0\n\
          - no bounce at the end in the app: the native view went 6.0 points past it\n\

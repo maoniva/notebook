@@ -1,0 +1,21 @@
+# The frame that places the blocks read around a far place lays out at least as many as reach from the place to the
+# viewport's bottom, even when fewer are laid out in a frame elsewhere, so a drag of the scroll bar shows the place
+# whole and keeps no frame past it (ADR 0013).
+
+library large
+host ios, macos desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+blocks laid out in a frame 1
+
+refresh
+expect block reads at launch
+expect block tops 2706973 2707099 2707341 2707505 2707539 2707639
+
+move scroller to 1353000 dragging
+refresh
+expect frame
+expect block reads around a place
+expect viewport offset 1353000
+expect paper in place of blocks 0 pixels
+expect block tops 1352916 1353002 1353088 1353512

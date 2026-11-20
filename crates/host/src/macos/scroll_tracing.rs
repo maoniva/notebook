@@ -192,6 +192,19 @@ pub fn note_frame_drawn(took: Duration) {
     });
 }
 
+/// Notes what the frame the app just drew showed, if a trace is being recorded.
+pub fn note_frame_contents(contents: super::FrameContents) {
+    with_tracing(|tracing| {
+        let at_ms = tracing.ms_now();
+        tracing.trace.entries.push(ScrollTraceEntry::FrameContents {
+            at_ms,
+            blocks: contents.blocks,
+            bounce: contents.bounce,
+            kept: contents.kept,
+        });
+    });
+}
+
 fn with_tracing(note: impl FnOnce(&mut Tracing)) {
     TRACING.with(|slot| {
         if let Ok(mut slot) = slot.try_borrow_mut()

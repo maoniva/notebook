@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
-use host_contract::{App, Appearance, HostTime, Preferences};
+use host_contract::{App, Appearance, Frame, HostTime, Preferences};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
@@ -21,6 +21,7 @@ use crate::frame_log::FrameLog;
 /// transparent scroll view, whose document view is as long as the app says.
 pub struct HostViews {
     pub drawing: LayerDrawing,
+    last_presented: Option<Frame>,
     frame_owed: bool,
     pub scroll_view: Retained<HostScrollView>,
     pub document_view: Retained<HostDocumentView>,
@@ -53,6 +54,7 @@ impl HostViews {
             drawing_view,
             Self {
                 drawing,
+                last_presented: None,
                 frame_owed: false,
                 scroll_view,
                 document_view,
@@ -140,6 +142,12 @@ pub fn draw_frame<A: App>(
 ) -> bool {
     let frame_started = Instant::now();
     let frame = host.frame(now);
+    if views.last_presented.as_ref() == Some(&frame) {
+        if let Some(frame_log) = frame_log {
+            frame_log.happening("frame already presented", "");
+        }
+        return true;
+    }
     let frame_drawn = Instant::now();
     let presented = views.drawing.draw(&frame, host.frame_size());
     scroll_tracing::note_frame_drawn(frame_started.elapsed());
@@ -151,7 +159,9 @@ pub fn draw_frame<A: App>(
             }
         }
     }
-    presented.is_ok()
+    let was_presented = presented.is_ok();
+    views.last_presented = was_presented.then_some(frame);
+    was_presented
 }
 
 fn appearance_of(appearance: &NSAppearance) -> Appearance {

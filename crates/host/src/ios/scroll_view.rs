@@ -1,10 +1,12 @@
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
 use drawing::FrameRenderer;
 use drawing_vello::{Image, ProcessorRenderer};
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion};
+use host_contract::{
+    App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion, TextInputRequest,
+};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -16,6 +18,7 @@ use objc2_ui_kit::{
 };
 
 use super::IOS_ABILITIES;
+use super::text_input_view::TextInputView;
 use crate::apple::{
     MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, present,
 };
@@ -48,6 +51,12 @@ struct ProcessorDrawing {
 
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
+    text_input_view: OnceCell<Retained<TextInputView>>,
+}
+
+struct AfterLayout {
+    text_input: Vec<TextInputRequest>,
+    content_moved: bool,
 }
 
 define_class!(
@@ -111,6 +120,7 @@ impl HostScrollView {
         };
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
+            text_input_view: OnceCell::new(),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -122,6 +132,9 @@ impl HostScrollView {
         // SAFETY: the scroll view holds its delegate weakly, so the delegate must live as long as the scroll view
         // uses it. Here the delegate is the scroll view itself, so the two are one object and live exactly as long.
         unsafe { scroll_view.setDelegate(Some(ProtocolObject::from_ref(&*scroll_view))) };
+        let text_input_view = TextInputView::new(mtm, &scroll_view);
+        scroll_view.addSubview(&text_input_view);
+        let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         root.addSubview(&drawing_view);
         root.addSubview(&scroll_view);
         (root, scroll_view)
@@ -176,35 +189,64 @@ impl HostScrollView {
         }
     }
 
+    /// Shows the start of the scroll view's content, at once, and lays it out.
+    pub fn show_start(&self) {
+        self.show_content_at(-self.contentOffset().y);
+    }
+
+    /// Moves the scroll view down by `distance` points, or as far as it goes, at once, and lays it out.
+    pub fn show_content_at(&self, distance: f64) {
+        let furthest = (self.contentSize().height - self.bounds().size.height).max(0.0);
+        let offset = self.contentOffset().y + distance;
+        self.setContentOffset_animated(CGPoint::new(0.0, offset.clamp(0.0, furthest)), false);
+        self.setNeedsLayout();
+        self.layoutIfNeeded();
+    }
+
+    /// The text input view, in the scroll view's content.
+    pub fn text_input_view(&self) -> Option<&TextInputView> {
+        self.ivars().text_input_view.get().map(|view| &**view)
+    }
+
+    /// Calls `call` with the host and the time now, unless the host is not started or is busy with a call from
+    /// further out, and asks for a layout pass when the host then has something to do.
+    pub fn with_host<R>(
+        &self,
+        call: impl FnOnce(&mut ScrollerHost<Box<dyn App>>, HostTime) -> R,
+    ) -> Option<R> {
+        let mut running = self.ivars().running.try_borrow_mut().ok()?;
+        let now = HostTime(running.timing.started.elapsed());
+        let host = running.host.as_mut()?;
+        let answer = call(host, now);
+        if host.wants_layout() {
+            self.setNeedsLayout();
+        }
+        Some(answer)
+    }
+
     fn lay_out(&self) {
-        let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
+        let Some(after) = self.lay_out_pass() else {
             return;
         };
+        if let Some(view) = self.text_input_view() {
+            if after.content_moved {
+                view.redraw_selection();
+            }
+            view.follow(after.text_input);
+        }
+    }
+
+    fn lay_out_pass(&self) -> Option<AfterLayout> {
+        let mut running = self.ivars().running.try_borrow_mut().ok()?;
         let bounds = self.bounds();
         if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
-            return;
+            return None;
         }
         let now = HostTime(running.timing.started.elapsed());
         let view = self.view_size();
-        let appearance = self.appearance();
         let running = &mut *running;
-        let host = match (running.host.as_mut(), running.waiting_app.take()) {
-            (Some(host), _) => {
-                host.resize(view, now);
-                host.set_preferences(fallback_preferences(appearance), now);
-                host
-            }
-            (None, Some(app)) => running.host.insert(self.start_host(
-                app,
-                StartingState {
-                    view,
-                    abilities: IOS_ABILITIES,
-                    preferences: fallback_preferences(appearance),
-                },
-                now,
-            )),
-            (None, None) => return,
-        };
+        self.start_or_update_host(running, view, now)?;
+        let host = running.host.as_mut()?;
         let offset = self.contentOffset().y;
         let motion = self.motion();
         if let Some(frame_log) = running.timing.frame_log.as_ref() {
@@ -219,12 +261,65 @@ impl HostScrollView {
                 .drawing
                 .draw_frame(host, running.timing.frame_log.as_mut(), now);
         }
-        if let Some(change) = host.take_scroller_change() {
+        let change = host.take_scroller_change();
+        if let Some(change) = change {
             self.apply(change, running.timing.frame_log.as_ref());
         }
         host.end_layout_pass(now);
+        let text_input = host.take_text_input_requests();
         if host.wants_layout() {
             self.setNeedsLayout();
+        }
+        self.cover_content_with_text_input_view();
+        Some(AfterLayout {
+            text_input,
+            content_moved: change.is_some(),
+        })
+    }
+
+    fn start_or_update_host(
+        &self,
+        running: &mut Running,
+        view: ViewSize,
+        now: HostTime,
+    ) -> Option<()> {
+        let appearance = self.appearance();
+        match (running.host.as_mut(), running.waiting_app.take()) {
+            (Some(host), _) => {
+                host.resize(view, now);
+                host.set_preferences(fallback_preferences(appearance), now);
+            }
+            (None, Some(app)) => {
+                let host = self.start_host(
+                    app,
+                    StartingState {
+                        view,
+                        abilities: IOS_ABILITIES,
+                        preferences: fallback_preferences(appearance),
+                    },
+                    now,
+                );
+                running.host = Some(host);
+            }
+            (None, None) => return None,
+        }
+        Some(())
+    }
+
+    fn cover_content_with_text_input_view(&self) {
+        let Some(view) = self.text_input_view() else {
+            return;
+        };
+        let bounds = self.bounds();
+        let frame = CGRect::new(
+            CGPoint::new(0.0, 0.0),
+            CGSize::new(
+                bounds.size.width,
+                self.contentSize().height + bounds.size.height,
+            ),
+        );
+        if view.frame() != frame {
+            view.setFrame(frame);
         }
     }
 

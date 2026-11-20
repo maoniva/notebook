@@ -6,8 +6,7 @@ use host_contract::{Frame, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
 use notebook_model::{BlockId, Time};
-use notebook_store_sqlite::start_storage_thread;
-use notebook_test_support::{Recipe, make_generated_library};
+use notebook_test_support::{Recipe, make_generated_library, start_storage_that_answers_at_once};
 
 pub const LAUNCH_TIME: Time = Time::from_unix_millis(1_790_000_000_000);
 pub const WINDOW: Size = Size::new(480.0, 360.0);
@@ -32,7 +31,7 @@ pub fn new_test_folder() -> PathBuf {
 pub fn open_small_library(size: Size) -> TestHost<NotebookApp> {
     let path = new_test_folder().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
-    let storage = start_storage_thread().expect("the storage thread starts");
+    let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
     let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
         .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE);
     TestHost::new(app, linux_desktop_state(size))
