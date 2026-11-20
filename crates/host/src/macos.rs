@@ -30,7 +30,9 @@ use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Sc
 #[cfg(target_os = "macos")]
 pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
-pub use scroll_comparison::{ScrollComparison, ScrollTraceSummary, compare, summarize};
+pub use scroll_comparison::{
+    LATE_FRAMES_BEYOND_THE_NATIVE_VIEW, ScrollComparison, ScrollTraceSummary, compare, summarize,
+};
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
 pub use scroll_trace::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
@@ -171,6 +173,31 @@ pub fn trace_scrolling<A: App + 'static>(
         Err(ScrollTraceError::NotMacos)
     }
 }
+
+/// What a frame the app drew showed, which a program that knows its app reports for a scroll trace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameContents {
+    /// How many blocks the frame drew in the viewport.
+    pub blocks: u32,
+    /// How far past an end of the notebook the frame drew the notes, in points: below the end when positive, above
+    /// the start when negative.
+    pub bounce: i32,
+    /// Whether the frame was the last one drawn, kept while the blocks of a far place are read.
+    pub kept: bool,
+}
+
+/// Adds what the frame the app just drew showed to the scroll trace being recorded, if one is.
+///
+/// A program calls it from its app's `draw_frame`, so the entry comes just before the host's own entry for drawing
+/// that frame.
+#[cfg(target_os = "macos")]
+pub fn note_frame_contents(contents: FrameContents) {
+    scroll_tracing::note_frame_contents(contents);
+}
+
+/// Does nothing on every platform but macOS, which alone records scroll traces.
+#[cfg(not(target_os = "macos"))]
+pub const fn note_frame_contents(_contents: FrameContents) {}
 
 /// Shows `text` in the platform's own `NSTextView` at `text_size` points, in the same kind of window and scroll view
 /// as [`run`], and records a scroll trace of it as [`trace_scrolling`] does, to compare with the app's.

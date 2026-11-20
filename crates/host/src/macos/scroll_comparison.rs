@@ -7,6 +7,13 @@ const A_BOUNCE_AT_LEAST: f64 = 1.0;
 const SAME_BOUNCE_WITHIN: f64 = 4.0;
 const SAME_KNOB_LAG_WITHIN: f64 = 0.01;
 const GAP_IN_REFRESHES: f64 = 1.5;
+const SAME_BOUNCE_DRAWN_WITHIN: f64 = 1.0;
+
+/// The Mac budget for frames late after input in a scroll, as a number of frames beyond the native view's.
+///
+/// That many more of the app's frames may be late for the display's refresh than `NSTextView`'s under the same scroll
+/// in the same run (`docs/architecture.md`).
+pub const LATE_FRAMES_BEYOND_THE_NATIVE_VIEW: usize = 1;
 
 /// What one scroll trace shows: how the scroll view moved, how far it went past each end, and how its frames met
 /// the display's refreshes.
@@ -39,6 +46,16 @@ pub struct ScrollTraceSummary {
     pub knob_lag: Option<f64>,
     /// The slowest frame the app drew, in milliseconds, when the trace holds frames drawn.
     pub slowest_frame_ms: Option<f64>,
+    /// The frames whose contents the app reported, kept or new.
+    pub frames_reported: usize,
+    /// Of those, the frames that drew no blocks.
+    pub frames_without_blocks: usize,
+    /// Of those, the frames that were the last frame kept while the blocks of a far place were read, which show no
+    /// input.
+    pub kept_frames: usize,
+    /// How far, at most, a new frame drew the notes from where the scroll view's place past an end put them, in
+    /// points, when the app reported its frames.
+    pub bounce_drawn_apart: Option<f64>,
 }
 
 /// Where the app's scroll trace and the native view's trace of the same scroll differ.
@@ -50,6 +67,9 @@ pub struct ScrollComparison {
     pub native: ScrollTraceSummary,
     /// Each difference, in words.
     pub differences: Vec<String>,
+    /// Whether the app's frames late after input are within the Mac budget: at most
+    /// [`LATE_FRAMES_BEYOND_THE_NATIVE_VIEW`] more than the native view's.
+    pub within_mac_budget: bool,
 }
 
 /// Sums up one scroll trace.
@@ -60,6 +80,7 @@ pub fn summarize(trace: &ScrollTrace) -> ScrollTraceSummary {
     let refreshes = RefreshGrid::of(&entries);
     let frames = FrameTiming::of(&entries, &refreshes);
     let (past_start, past_end, extent_changes) = bounces_and_extents(&entries);
+    let reported = ReportedFrames::of(&entries);
     ScrollTraceSummary {
         refresh_interval_ms: refreshes.interval_ms,
         inputs: entries.iter().filter(|entry| entry.is_input()).count(),
@@ -79,6 +100,10 @@ pub fn summarize(trace: &ScrollTrace) -> ScrollTraceSummary {
                 _ => None,
             })
             .max_by(f64::total_cmp),
+        frames_reported: reported.frames_reported,
+        frames_without_blocks: reported.frames_without_blocks,
+        kept_frames: reported.kept_frames,
+        bounce_drawn_apart: reported.bounce_drawn_apart,
     }
 }
 
@@ -99,10 +124,14 @@ pub fn compare(app: &ScrollTrace, native: &ScrollTrace) -> ScrollComparison {
             app.extent_changes, native.extent_changes
         ));
     }
+    differ_in_reported_frames(&app, &mut differences);
+    let within_mac_budget =
+        app.late_frames <= native.late_frames + LATE_FRAMES_BEYOND_THE_NATIVE_VIEW;
     ScrollComparison {
         app,
         native,
         differences,
+        within_mac_budget,
     }
 }
 
@@ -145,6 +174,22 @@ fn differ_in_offsets(
         app_travel.len(),
         first + 1
     ));
+}
+
+fn differ_in_reported_frames(app: &ScrollTraceSummary, differences: &mut Vec<String>) {
+    if app.frames_without_blocks > 0 {
+        differences.push(format!(
+            "{} of {} frames the app drew showed no blocks",
+            app.frames_without_blocks, app.frames_reported
+        ));
+    }
+    if let Some(apart) = app.bounce_drawn_apart
+        && apart > SAME_BOUNCE_DRAWN_WITHIN
+    {
+        differences.push(format!(
+            "the app drew the notes up to {apart:.1} points from where the scroll view's bounce put them"
+        ));
+    }
 }
 
 fn differ_in_bounce(end: &str, app: f64, native: f64, differences: &mut Vec<String>) {
@@ -256,15 +301,23 @@ struct FrameTiming {
 impl FrameTiming {
     fn of(entries: &[ScrollTraceEntry], refreshes: &RefreshGrid) -> Self {
         let mut timing = Self::default();
+        let app_draws = entries
+            .iter()
+            .any(|entry| matches!(entry, ScrollTraceEntry::FrameDrawn { .. }));
         let mut shown_offset = None;
         let mut drawn_since_commit = false;
+        let mut next_frame_kept = false;
         let mut earliest_input_since_frame: Option<f64> = None;
         for entry in entries {
             if entry.is_input() {
                 earliest_input_since_frame.get_or_insert_with(|| entry.at_ms());
             }
-            if let ScrollTraceEntry::FrameDrawn { .. } = entry {
-                drawn_since_commit = true;
+            match *entry {
+                ScrollTraceEntry::FrameContents { kept, .. } => next_frame_kept = kept,
+                ScrollTraceEntry::FrameDrawn { .. } => {
+                    drawn_since_commit |= !std::mem::take(&mut next_frame_kept);
+                }
+                _ => {}
             }
             let ScrollTraceEntry::Committed {
                 at_ms,
@@ -275,7 +328,12 @@ impl FrameTiming {
                 continue;
             };
             let moved = shown_offset.replace(scroller_offset) != Some(scroller_offset);
-            if !moved && !std::mem::take(&mut drawn_since_commit) {
+            let shows_something_new = if app_draws {
+                drawn_since_commit
+            } else {
+                moved || drawn_since_commit
+            };
+            if !shows_something_new {
                 continue;
             }
             drawn_since_commit = false;
@@ -296,6 +354,60 @@ impl FrameTiming {
             }
         }
         timing
+    }
+}
+
+#[derive(Default)]
+struct ReportedFrames {
+    frames_reported: usize,
+    frames_without_blocks: usize,
+    kept_frames: usize,
+    bounce_drawn_apart: Option<f64>,
+}
+
+impl ReportedFrames {
+    fn of(entries: &[ScrollTraceEntry]) -> Self {
+        let mut summary = Self::default();
+        let mut scroller_offset = 0.0;
+        let mut end = None;
+        for entry in entries {
+            match *entry {
+                ScrollTraceEntry::ScrollerExtent {
+                    extent,
+                    visible_height,
+                    ..
+                } => end = Some((extent - visible_height).max(0.0)),
+                ScrollTraceEntry::ScrollerMoved {
+                    scroller_offset: moved_to,
+                    ..
+                } => scroller_offset = moved_to,
+                ScrollTraceEntry::FrameContents {
+                    blocks,
+                    bounce,
+                    kept,
+                    ..
+                } => {
+                    summary.frames_reported += 1;
+                    summary.frames_without_blocks += usize::from(blocks == 0);
+                    summary.kept_frames += usize::from(kept);
+                    if !kept {
+                        let past_an_end = if scroller_offset < 0.0 {
+                            scroller_offset
+                        } else {
+                            end.map_or(0.0, |end| (scroller_offset - end).max(0.0))
+                        };
+                        let apart = (f64::from(bounce) - past_an_end).abs();
+                        summary.bounce_drawn_apart = Some(
+                            summary
+                                .bounce_drawn_apart
+                                .map_or(apart, |most| most.max(apart)),
+                        );
+                    }
+                }
+                _ => {}
+            }
+        }
+        summary
     }
 }
 
@@ -406,6 +518,19 @@ impl fmt::Display for ScrollTraceSummary {
         if let Some(slowest) = self.slowest_frame_ms {
             write!(f, "; the slowest frame drawn took {slowest:.1} ms")?;
         }
+        if self.frames_reported > 0 {
+            write!(
+                f,
+                "; of {} frames drawn, {} showed no blocks and {} were kept while a far place was read",
+                self.frames_reported, self.frames_without_blocks, self.kept_frames
+            )?;
+        }
+        if let Some(apart) = self.bounce_drawn_apart {
+            write!(
+                f,
+                "; the notes drawn at most {apart:.1} points from the scroll view's bounce"
+            )?;
+        }
         Ok(())
     }
 }
@@ -414,6 +539,16 @@ impl fmt::Display for ScrollComparison {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "app: {}", self.app)?;
         writeln!(f, "native view: {}", self.native)?;
+        let budget = if self.within_mac_budget {
+            "within"
+        } else {
+            "over"
+        };
+        writeln!(
+            f,
+            "frames late after input: {} in the app and {} in the native view, {budget} the Mac budget of {} more",
+            self.app.late_frames, self.native.late_frames, LATE_FRAMES_BEYOND_THE_NATIVE_VIEW
+        )?;
         if self.differences.is_empty() {
             return writeln!(f, "no differences");
         }
