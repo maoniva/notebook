@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, pixels_from_whole};
+use geometry::{Point, Rect, Size, pixels_from_whole_u32};
 use notebook_model::{Block, Formats, Kind};
 use text_layout::{
     Fonts, Paragraph, ParagraphLayout, StyledRange, TextLayoutEnvironment, TextStyle,
@@ -138,8 +138,8 @@ impl BlockLayout {
         let left = f32::from(self.text_left) + place.x.round() - (width / 2.0).floor();
         let top = u32::from(self.text_top) + place.line_top;
         Rect::new(
-            Point::new(left, whole_pixels_as_f32(top)),
-            Size::new(width, whole_pixels_as_f32(place.line_height)),
+            Point::new(left, pixels_from_whole_u32(top)),
+            Size::new(width, pixels_from_whole_u32(place.line_height)),
         )
     }
 
@@ -325,10 +325,6 @@ fn fill_selection(
             colour,
         });
     }
-}
-
-fn whole_pixels_as_f32(pixels: u32) -> f32 {
-    pixels_from_whole(i32::try_from(pixels).unwrap_or(i32::MAX))
 }
 
 const fn kind_typography(typography: &Typography, kind: Kind) -> KindTypography {

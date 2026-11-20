@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use geometry::{Point, pixels_from_whole};
+use geometry::{Point, pixels_from_whole_u32};
 use host_contract::{EventOutcome, HostRequest, HostTime, ModifierKey, Modifiers, ScrollReason};
 use notebook_editor::{DragScrolling, SelectingBy};
 use notebook_model::{Selection, TextPosition};
@@ -122,7 +122,7 @@ impl NotebookApp {
         let Some(selecting) = self.pointer_selecting.clone() else {
             return false;
         };
-        let bottom = whole_pixels_as_f32(self.viewport_height().saturating_sub(1));
+        let bottom = pixels_from_whole_u32(self.viewport_height().saturating_sub(1));
         let point = Point::new(selecting.pointer.x, selecting.pointer.y.clamp(0.0, bottom));
         let Some(selection) = self.placing_caret().and_then(|placing| {
             let unit = placing.text_unit_at(point, selecting.by)?;
@@ -150,7 +150,7 @@ impl NotebookApp {
 }
 
 fn distance_past_viewport(y: f32, viewport_height: u32) -> f32 {
-    let bottom = whole_pixels_as_f32(viewport_height);
+    let bottom = pixels_from_whole_u32(viewport_height);
     if y < 0.0 {
         y
     } else if y > bottom {
@@ -158,8 +158,4 @@ fn distance_past_viewport(y: f32, viewport_height: u32) -> f32 {
     } else {
         0.0
     }
-}
-
-fn whole_pixels_as_f32(pixels: u32) -> f32 {
-    pixels_from_whole(i32::try_from(pixels).unwrap_or(i32::MAX))
 }

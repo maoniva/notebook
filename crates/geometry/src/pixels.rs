@@ -13,6 +13,12 @@ pub fn pixels_from_whole(whole: i32) -> f32 {
     f32::from(high).mul_add(65_536.0, f32::from(low))
 }
 
+/// The length of `whole` pixels counted from zero, which is exact up to [`LARGEST_EXACT_WHOLE_PIXELS`].
+#[must_use]
+pub fn pixels_from_whole_u32(whole: u32) -> f32 {
+    pixels_from_whole(i32::try_from(whole).unwrap_or(i32::MAX))
+}
+
 /// The largest whole number of pixels no longer than `length`, kept within [`LARGEST_EXACT_WHOLE_PIXELS`] either
 /// side of zero. A length that is not a number gives 0.
 #[must_use]

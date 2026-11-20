@@ -126,3 +126,14 @@ fn the_caret_after_a_stretch_of_a_line_sits_as_far_right_as_the_stretch_is_wide_
         );
     }
 }
+
+#[test]
+fn a_press_and_the_caret_on_a_line_more_than_65_535_pixels_down_a_paragraph_find_that_line() {
+    let long_text = [SAMPLE; 900].join(" ");
+    let paragraph = Fonts::bundled().lay_out_paragraph(Paragraph::plain(&long_text, BODY), NARROW);
+    let end = long_text.len();
+
+    assert_eq!(paragraph.height(), 78_000);
+    assert_eq!(paragraph.caret_place(end), place(320.974_6, 77_974));
+    assert_eq!(paragraph.text_offset_at(Point::new(0.0, 77_000.0)), 119_913);
+}
