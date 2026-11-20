@@ -55,7 +55,10 @@ fn filled_rects(items: &[DisplayItem]) -> Vec<(Rect, Colour)> {
         .iter()
         .filter_map(|item| match item {
             DisplayItem::FillRect { rect, colour } => Some((*rect, *colour)),
-            DisplayItem::GlyphRun(_) | DisplayItem::FillRoundedRect { .. } => None,
+            DisplayItem::GlyphRun(_)
+            | DisplayItem::FillRoundedRect { .. }
+            | DisplayItem::StrokePath { .. }
+            | DisplayItem::Clip { .. } => None,
         })
         .collect()
 }
@@ -94,7 +97,10 @@ fn italic_text_comes_from_the_italic_files() {
     let italic = TextStyle::ITALIC;
     let plain_font = match &drawn(&lay_out("Note", &[], BODY))[0] {
         DisplayItem::GlyphRun(glyph_run) => glyph_run.font.clone(),
-        DisplayItem::FillRect { .. } | DisplayItem::FillRoundedRect { .. } => {
+        DisplayItem::FillRect { .. }
+            | DisplayItem::FillRoundedRect { .. }
+            | DisplayItem::StrokePath { .. }
+            | DisplayItem::Clip { .. } => {
             panic!("text draws glyphs")
         }
     };
@@ -156,7 +162,10 @@ fn a_styled_range_starts_and_ends_a_run_of_glyphs_inside_a_line() {
             DisplayItem::GlyphRun(glyph_run) => {
                 Some((glyph_run.glyphs.len(), glyph_run.normalized_coords.clone()))
             }
-            DisplayItem::FillRect { .. } | DisplayItem::FillRoundedRect { .. } => None,
+            DisplayItem::FillRect { .. }
+            | DisplayItem::FillRoundedRect { .. }
+            | DisplayItem::StrokePath { .. }
+            | DisplayItem::Clip { .. } => None,
         })
         .collect();
     assert_eq!(runs, [(6, vec![]), (4, vec![0, 8848]), (6, vec![])]);

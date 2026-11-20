@@ -216,8 +216,19 @@ way.
 _Avoid_: Layout key, layout context, metrics
 
 **Toolbar**:
-The bar of controls that floats over a notebook view.
+The bar of controls that floats over a notebook view beside the selection: one row, which scrolls sideways inside
+the bar when it is wider than the bar.
 _Avoid_: Pill, capsule, formatting bar
+
+**List control**:
+The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, numbered,
+checkbox, none.
+_Avoid_: List button, list toggle
+
+**Edit menu**:
+The platform's own menu of editing commands beside a selection, such as the one iOS shows. Notebook shows it only when
+the person asks for it from the toolbar.
+_Avoid_: Callout, context menu (for this menu)
 
 **New note control**:
 The control at the end of a notebook view, below the last note, that makes a new note. It shows under a mouse; with a

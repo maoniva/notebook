@@ -1,0 +1,132 @@
+# The toolbar
+
+What the toolbar holds, how it looks and scrolls, and what it asks of a host. It follows the old Swift app's toolbar,
+which the owner asked to match on 20 November 2026 ("as similar to the swift version as possible ... not two
+toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built is ours: our own controls, drawn by
+our own code, the same on every platform (ADR 0009). The Swift sources are listed in issue #82.
+
+When the toolbar shows and hides is not part of this note: it floats beside the selection while a selection made with
+the pointer or a finger is shown, as `notebook-app` decides.
+
+## One bar, one row
+
+The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.
+When the row is wider than the bar, the row **scrolls sideways inside the bar**, clipped to the bar's rounded inside,
+and it starts at its leading end each time the toolbar is placed afresh.
+
+The bar is see-through glass as near as our renderer draws it: the paper's colour at 92% over what is behind it, a
+hairline of the ink at 12% around it, and a soft shadow of three stacked rounded fills below it. A blur of what is
+behind it is not drawn (`docs/not-yet.md`, "A blur behind the toolbar").
+
+## What it holds
+
+From the leading end, with dividers (`|`) between groups:
+
+| Pointer | Controls |
+|---|---|
+| Finger | Cut \| Copy \| Paste \| bold, italic, underline, strikethrough, highlight \| list \| outdent, indent \| headings \| Select All \| undo, redo \| more |
+| Mouse or pen | list \| outdent, indent \| bold, italic, underline, strikethrough, highlight \| headings \| more |
+
+- **Cut, Copy, Paste and Select All** are words, and each is in the row only while it applies, as the Swift app's
+  were: Cut and Copy while the selection holds characters, Paste while the clipboard holds something the app can
+  paste (a host says so through the service `CheckClipboard`, below), and Select All while the selection holds
+  characters and is not the whole note. Each runs the action of the same name, as its keys do. A word's divider comes
+  and goes with it. A mouse's toolbar has none of them: the keys and the platform's menus do that work there.
+- **Highlight** sits with the formats, though the Swift toolbar had none: Phase 1 has no other way to highlight with a
+  finger.
+- **The list control** is one control that shows the list kind a press gives next, in the order bullet, numbered,
+  checkbox, none: bullet when the blocks the selection touches are not all one list kind, numbered when they are all
+  bullets, checkbox when they are all numbered, and none when they are all checkboxes. A press runs `bullet`,
+  `numbered`, `checkbox` or `body`. It is never shown on.
+- **The headings** are one segmented control of three segments, large heading, small heading and body, on a shared
+  track. The segment of the kind every block the selection touches has is drawn raised; none is when they differ. A
+  press on a segment runs its action.
+- **Undo and redo** are on a finger's toolbar only, since a phone has no keys for them, and are disabled while there is
+  no step to undo or redo.
+- **More** opens a short menu by the toolbar: a column of worded controls on the same glass, below the more control
+  when it fits and above it otherwise. It holds the item that opens the platform's edit menu, named by the host
+  (`HostAbilities::edit_menu`, below), such as "Open iOS Menu". On a host with no such menu the menu would be empty,
+  so the more control and its divider are left out. A press on an item runs it and closes the menu; a press anywhere
+  else, or the toolbar hiding, closes it too.
+- Left out of the Swift toolbar, as Phase 1 has no such feature: transcribing photos, and "Split Note Here" in the
+  more menu.
+
+## Sizes
+
+In pixels, which are points on Apple platforms.
+
+| | Mouse or pen | Finger |
+|---|---|---|
+| Bar height | 36 | 50 |
+| Bar width | the row's width, at most the room | the room |
+| Room: the app area less the covered parts and, on each side, | 12 | 16 |
+| Control, square | 26 | 38 |
+| Picture on a control | 12 | 15 |
+| Room between items | 2 | 2 |
+| Padding inside the bar, at the ends and above and below | 5 | 6 |
+| Divider: a line 1 wide with 3 on each side, this high | 16 | 20 |
+| Letters (B, I, U, S, the highlighted A), size and line | 14 / 18 | 17 / 22 |
+| Words (Cut, the menu's items), size and line, with 10 on each side | 13 / 18 | 15 / 20 |
+| Segment of the headings, wide; the track's height | 30; 24 | 44; 32 |
+| Room before the headings' track | 3 | 3 |
+| Gap between the bar and the selection | 8 | 8 |
+
+A control's background is the ink at 7% under a mouse, 13% while it is on and 16% while it is held, in a fully
+rounded shape. A disabled control's picture and letters are drawn in the disabled ink.
+
+## Pictures
+
+The controls for the list kinds, outdent, indent, undo, redo and more are **drawn pictures**: lines, curves and dots
+on a grid of 24 units scaled to the picture's size, stroked with round ends at 1.75 units. They are drawn by us,
+since Apple's symbols may not be bundled. The display list draws them with `DisplayItem::StrokePath` and
+`FillRoundedRect`, and the bar's clip with `DisplayItem::Clip`; both renderer targets draw these, and the test in
+`drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are letters drawn in their
+own formats, the highlighted A in highlight, and the headings' segments read T1, T2 and Aa.
+
+## Scrolling sideways
+
+- A press on a control holds it, as before. Once the pointer moves 10 pixels along the bar from where it pressed, the
+  press becomes a **drag of the row**: the held control lets go without acting, and the row follows the pointer, kept
+  between its leading end and its trailing end. The release ends the drag. A press and release that move less than
+  that act on the control and leave the row where it is.
+- A finger, a mouse and a pen drag it alike. The row does not move on after a finger lifts, and a wheel or a trackpad
+  does not scroll it (`docs/not-yet.md`).
+- A finger's press takes the control whose column it is in, the room between items included, as before.
+- The row keeps where it was scrolled while the toolbar shows, kept within its ends when its controls change, such as
+  Paste appearing.
+- Scrolling the row never moves the bar: the bar's size does not change while it shows, so its place stays still as
+  before.
+
+## Where it floats
+
+With a mouse or a pen, as before: centred on the selection, kept 12 from the room's sides, 8 above the selection when
+that fits and 8 below it otherwise.
+
+With a finger, as the Swift app's did, across the whole room 16 in from its sides:
+
+1. Above the selection, 8 above the line over it when that line is laid out and on screen (so the line over the
+   selection stays readable), or 8 above the selection, when that fits below the covered top.
+2. Otherwise below the selection, 8 below it, when the room below holds the bar, or when the room above is shorter
+   than the bar and its gap.
+3. Otherwise above the selection, 8 above it.
+
+It never sits under the keyboard or in the covered parts: it is clamped between them, and not shown when they leave
+less than its height, or when the selection is off screen. While the selection is kept, the bar keeps its side and
+its distance from its block's top as before (ticket #44), and a format that reflows the block leaves it still. The
+room the app keeps between the caret and the keyboard is the bar's reach below a caret: the gap and the bar, 58.
+
+## What a host does about the platform's edit menu
+
+- `HostAbilities::edit_menu` is `EditMenu::None` on a host with no edit menu of the platform's to show, and
+  `EditMenu::OnRequest(name)` on a host that shows it only when asked, under that name.
+- **A host whose ability is `OnRequest` never shows the platform's edit menu by itself**, beside a selection or on a
+  tap: the toolbar is what shows. On iOS that means the edit menu `UITextInteraction` would present is not presented.
+- `HostRequest::ShowEditMenu` asks the host to show the platform's edit menu at the selection, **without cut, copy,
+  paste and select all**, which the toolbar holds. The app hides its toolbar as it sends it; the toolbar shows again
+  with the next selection the person makes.
+- `ServiceRequest::CheckClipboard { formats }` asks whether the clipboard holds any of the formats, without reading
+  it, so that the platform does not ask the person to allow a paste; it is answered with
+  `ServiceResult::ClipboardChecked(bool)`. The app asks it when a finger's toolbar is offered and when the app comes
+  back to the foreground with the toolbar offered, and counts its own cut and copy as filling the clipboard. A host
+  that cannot tell answers `Failed(Unavailable)`, and Paste then stays out of the row.
+- Paste from the toolbar is `ReadClipboard`, as from a key: on iOS the platform may ask the person to allow it.
