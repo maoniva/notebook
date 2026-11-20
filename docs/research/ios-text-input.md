@@ -50,6 +50,9 @@ Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, i
    dump shows a caret where `UITextView` keeps two characters selected. A selection extended forwards (shift with
    the down arrow) is kept. Neither keeping the Shift press from UIKit nor answering `selectionAffinity` from the
    selection's direction stopped it. It is a bug in the host, not yet understood; the steps after it in s7 agree.
+   Ticket #55 traced it: UIKit sets the caret about 10 ms after the host's `selectionDidChange:` for the first ⇧←,
+   while ⇧ is held. It now hands an arrow with ⇧ and no other modifier to UIKit, which extends the selection itself
+   through the text input view, and s7's `shift-left` agrees with `UITextView` (20 November 2026).
 4. **Typing over a selected paragraph (s8: `typed-over-held` and `final`).** After a triple tap selects a paragraph,
    the on-screen keyboard types a lowercase letter over it where `UITextView` types a capital: the keyboard's
    automatic capital at the start of a sentence is not offered there.

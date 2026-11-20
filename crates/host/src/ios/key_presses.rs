@@ -37,7 +37,14 @@ pub fn key_event(key: &UIKey, state: KeyState, composing: bool) -> (KeyEvent, Ke
         named,
         None | Some(NamedKey::Enter | NamedKey::Backspace | NamedKey::Delete)
     );
-    let taker = if composing || (!shortcut && edits_text) {
+    let extends_by_arrow = modifiers.contains(ModifierKey::Shift)
+        && !shortcut
+        && !modifiers.contains(ModifierKey::Alt)
+        && matches!(
+            named,
+            Some(NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown)
+        );
+    let taker = if composing || (!shortcut && edits_text) || extends_by_arrow {
         KeyTaker::Platform
     } else {
         KeyTaker::App

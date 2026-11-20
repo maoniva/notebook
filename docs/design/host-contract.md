@@ -789,7 +789,11 @@ code units with the platforms' way of placing inserted and marked text, and the 
   see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every
   other press, such as an arrow, Tab, Escape or a ⌘ shortcut, goes to the app as a `KeyEvent` first, and to UIKit
   when the app ignores it; its release follows it to the app. The app moves the caret with its own arrow keys, and
-  tells UIKit with `Changed`.
+  tells UIKit with `Changed`. An arrow with ⇧ and no other modifier is the exception, settled by ticket #55: it goes
+  to UIKit, which extends the selection through `positionFromPosition:inDirection:offset:` and
+  `setSelectedTextRange:`, as in `UITextView`. When the app extended a selection backwards itself, UIKit set it to a
+  caret straight after the app's `selectionDidChange:`, while ⇧ was held, as the frame log shows ("selection set by
+  the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept.
 
 ### Still open
 
