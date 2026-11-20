@@ -18,7 +18,7 @@ pub const MEASUREMENT: Measurement = Measurement {
 
 const LOG_FILE: &str = "typing.log";
 const WORK_BUDGET_ROW: &str = "The work for one keystroke";
-const FRAME_BUDGET_ROW: &str = "A key press to its frame";
+pub const FRAME_BUDGET_ROW: &str = "A key press to its frame";
 const TYPING_STARTED: &str = "typing started";
 const TYPING_STOPPED: &str = "typing stopped";
 const SELECT_ALL_STARTED: &str = "select all started";
@@ -94,18 +94,26 @@ struct KeyPress {
     handled: f64,
 }
 
-struct TypedKey {
+pub struct TypedKey {
     handled: f64,
     frames: Vec<PresentedFrame>,
     arrived_at: f64,
 }
 
 impl TypedKey {
-    fn work(&self) -> Option<f64> {
+    pub fn work(&self) -> Option<f64> {
         self.frames.first().map(|frame| self.handled + frame.app)
     }
 
-    fn to_its_frame(&self) -> Option<f64> {
+    pub fn app_part(&self) -> Option<f64> {
+        self.frames.first().map(|frame| frame.app)
+    }
+
+    pub fn drawing(&self) -> Option<f64> {
+        self.frames.first().map(|frame| frame.drawing)
+    }
+
+    pub fn to_its_frame(&self) -> Option<f64> {
         self.frames
             .first()
             .map(|frame| frame.presented_at - self.arrived_at)
@@ -125,8 +133,15 @@ fn key_presses(log: &Log, from: f64, to: f64) -> Result<Vec<KeyPress>, String> {
 }
 
 fn typed_keys(log: &Log) -> Result<Vec<TypedKey>, String> {
-    let started = log.value(TYPING_STARTED, "unix_ms")?;
-    let stopped = log.value(TYPING_STOPPED, "unix_ms")?;
+    keys_between(
+        log,
+        log.value(TYPING_STARTED, "unix_ms")?,
+        log.value(TYPING_STOPPED, "unix_ms")?,
+    )
+}
+
+/// The keys pressed between `started` and `stopped`, each with the frames presented after it and before the next.
+pub fn keys_between(log: &Log, started: f64, stopped: f64) -> Result<Vec<TypedKey>, String> {
     let presses = key_presses(log, started, stopped)?;
     let frames = log.presented_frames()?;
     let ends = presses
@@ -151,7 +166,7 @@ fn typed_keys(log: &Log) -> Result<Vec<TypedKey>, String> {
 
 type KeyPart = (&'static str, fn(&TypedKey) -> Option<f64>);
 
-fn print_key_times(keys: &[TypedKey]) {
+pub fn print_key_times(keys: &[TypedKey]) {
     println!("| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |");
     println!("|---|---|---|---|---|");
     let parts: [KeyPart; 5] = [
@@ -232,14 +247,14 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     Ok(within_work && within_frame)
 }
 
-fn at_rank(budget: &ShareBudget, times: &[Option<f64>]) -> f64 {
+pub fn at_rank(budget: &ShareBudget, times: &[Option<f64>]) -> f64 {
     let never_presented = times.iter().filter(|time| time.is_none()).count();
     let mut known: Vec<f64> = times.iter().flatten().copied().collect();
     known.extend(std::iter::repeat_n(f64::INFINITY, never_presented));
     Sorted::new(known).at_rank(budget.fraction())
 }
 
-fn share_budget(budget: &ShareBudget) -> String {
+pub fn share_budget(budget: &ShareBudget) -> String {
     format!(
         "{} in {} within {} ms",
         budget.count, budget.out_of, budget.milliseconds

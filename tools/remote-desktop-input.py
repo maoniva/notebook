@@ -6,7 +6,9 @@ method. It reaches the GNOME Shell on the session bus of its environment.
 Usage: remote-desktop-input.py <word> ...
        remote-desktop-input.py --lines
 
-A word is a key: one character, or one of the names in KEYSYMS, or `ctrl+<key>`; `sleep<seconds>`, which waits;
+A word is a key: one character, or one of the names in KEYSYMS, or `ctrl+<key>` or `shift+<key>`; `click`, a
+press and release of the pointer's left button where it is, two of which make a double click; `sleep<seconds>`,
+which waits;
 `pointer<x>,<y>,<screen width>,<screen height>`, which moves the pointer to that place on the screen, by way of its
 bottom right corner, and a pixel further after a pause, since Mutter tells the window under it only of a motion
 after the pointer arrived; or `wheel-up<n>` or `wheel-down<n>`, which
@@ -20,8 +22,10 @@ import time
 
 from gi.repository import Gio, GLib
 
-KEYSYMS = {"space": 0x20, "Return": 0xFF0D, "BackSpace": 0xFF08, "Escape": 0xFF1B}
+KEYSYMS = {"space": 0x20, "Return": 0xFF0D, "BackSpace": 0xFF08, "Escape": 0xFF1B, "Right": 0xFF53}
 CONTROL = 0xFFE3
+SHIFT = 0xFFE1
+LEFT_BUTTON = 0x110
 SESSION = "org.gnome.Mutter.RemoteDesktop.Session"
 VERTICAL = 0
 FAR_AWAY = 100000.0
@@ -81,10 +85,17 @@ def do_word(session, word):
         direction = "up" if word.startswith("wheel-up") else "down"
         clicks = int(word[len("wheel-" + direction):])
         turn_wheel(session, direction, clicks, WHEEL_CLICK_GAP)
-    elif word.startswith("ctrl+"):
-        press(session, CONTROL, True)
-        tap(session, keysym_of(word[len("ctrl+"):]))
-        press(session, CONTROL, False)
+    elif word == "click":
+        call(session, SESSION, "NotifyPointerButton", GLib.Variant("(ib)", (LEFT_BUTTON, True)))
+        time.sleep(0.03)
+        call(session, SESSION, "NotifyPointerButton", GLib.Variant("(ib)", (LEFT_BUTTON, False)))
+        time.sleep(0.05)
+    elif word.startswith("ctrl+") or word.startswith("shift+"):
+        modifier, _, key = word.partition("+")
+        held = CONTROL if modifier == "ctrl" else SHIFT
+        press(session, held, True)
+        tap(session, keysym_of(key))
+        press(session, held, False)
         time.sleep(0.25)
     else:
         tap(session, keysym_of(word))
