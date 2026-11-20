@@ -72,8 +72,9 @@ In pixels, which are points on Apple platforms.
 | Room before the headings' track | 3 | 3 |
 | Gap between the bar and the selection | 8 | 8 |
 
-A control's background is the ink at 7% under a mouse, 13% while it is on and 16% while it is held, in a fully
-rounded shape. A disabled control's picture and letters are drawn in the disabled ink.
+A control's background is the ink mixed into the paper at 7% under a mouse, 13% while it is on and 16% while it is
+held, in a fully rounded shape, and opaque, so that its picture or letters lie over one fill and the graphics card
+draws them within the stored images' tolerance. A disabled control's picture and letters are drawn in the disabled ink.
 
 ## Pictures
 

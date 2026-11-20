@@ -17,7 +17,8 @@ pub struct Theme {
     pub row_fill: Colour,
     /// The shadow behind a row, a pixel wider on each side and a pixel lower.
     pub row_shadow: Colour,
-    /// The fill of a control the mouse is over.
+    /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
+    /// label is drawn over one fill.
     pub hovered_fill: Colour,
     /// The fill of a control that is shown on.
     pub on_fill: Colour,
@@ -183,11 +184,11 @@ impl Theme {
             blue: 0,
             alpha: 20,
         },
-        hovered_fill: with_alpha(LIGHT_INK, 18),
-        on_fill: with_alpha(LIGHT_INK, 33),
-        held_fill: with_alpha(LIGHT_INK, 41),
+        hovered_fill: Colour::opaque(241, 240, 237),
+        on_fill: Colour::opaque(229, 228, 225),
+        held_fill: Colour::opaque(223, 222, 219),
         divider: with_alpha(LIGHT_INK, 38),
-        segment_track: with_alpha(LIGHT_INK, 18),
+        segment_track: Colour::opaque(241, 240, 237),
         segment_on_fill: Colour::opaque(255, 254, 252),
         focus_ring: Colour::opaque(135, 133, 127),
         ink: LIGHT_INK,
@@ -210,11 +211,11 @@ impl Theme {
             blue: 0,
             alpha: 48,
         },
-        hovered_fill: with_alpha(DARK_INK, 18),
-        on_fill: with_alpha(DARK_INK, 33),
-        held_fill: with_alpha(DARK_INK, 41),
+        hovered_fill: Colour::opaque(43, 41, 38),
+        on_fill: Colour::opaque(55, 54, 50),
+        held_fill: Colour::opaque(61, 60, 56),
         divider: with_alpha(DARK_INK, 38),
-        segment_track: with_alpha(DARK_INK, 18),
+        segment_track: Colour::opaque(43, 41, 38),
         segment_on_fill: Colour::opaque(74, 72, 68),
         focus_ring: Colour::opaque(153, 151, 143),
         ink: DARK_INK,

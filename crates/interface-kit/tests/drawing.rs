@@ -40,9 +40,9 @@ const ROW_FILL: Colour = Colour {
     alpha: 235,
 };
 const ROW_EDGE: Colour = ink(31);
-const HOVERED: Colour = ink(18);
-const ON: Colour = ink(33);
-const HELD: Colour = ink(41);
+const HOVERED: Colour = Colour::opaque(241, 240, 237);
+const ON: Colour = Colour::opaque(229, 228, 225);
+const HELD: Colour = Colour::opaque(223, 222, 219);
 const FOCUS_RING: Colour = Colour::opaque(135, 133, 127);
 const INK: Colour = ink(255);
 const DISABLED_INK: Colour = Colour::opaque(185, 183, 179);
