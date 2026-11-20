@@ -9,8 +9,8 @@ use objc2_ui_kit::{
 
 use super::text_input_view::TextInputView;
 use super::text_positions::{TextPosition, TextRange};
-use crate::apple::{Utf16Document, Utf16Range};
-use host_contract::{TextDirection, TextUnit};
+use crate::apple::ParagraphLines;
+use host_contract::TextUnit;
 
 /// The view whose text the tokenizer walks.
 pub struct TokenizerIvars {
@@ -85,7 +85,7 @@ impl LineTokenizer {
         &self,
         position: &UITextPosition,
         granularity: UITextGranularity,
-        walk: impl FnOnce(&Lines<'_, '_>, usize) -> R,
+        walk: impl FnOnce(&ParagraphLines<'_, '_>, usize) -> R,
     ) -> Option<R> {
         if granularity != UITextGranularity::Line && granularity != UITextGranularity::Paragraph {
             return None;
@@ -97,7 +97,7 @@ impl LineTokenizer {
             TextUnit::Paragraph
         };
         let view = self.ivars().view.load()?;
-        view.with_document(|document| walk(&Lines { document, unit }, units))
+        view.with_document(|document| walk(&ParagraphLines { document, unit }, units))
     }
 
     fn range_enclosing(
@@ -183,101 +183,4 @@ const fn is_forward(direction: UITextDirection) -> bool {
     direction == UITextStorageDirection::Forward.0
         || direction == UITextLayoutDirection::Right.0
         || direction == UITextLayoutDirection::Down.0
-}
-
-struct Lines<'d, 'a> {
-    document: &'d Utf16Document<'a>,
-    unit: TextUnit,
-}
-
-impl Lines<'_, '_> {
-    fn is_paragraph_end(&self, units: usize) -> bool {
-        units >= self.document.len() || self.document.text(range(units, units + 1)) == "\n"
-    }
-
-    fn is_paragraph_start(&self, units: usize) -> bool {
-        units == 0 || self.document.text(range(units - 1, units)) == "\n"
-    }
-
-    fn forward(&self, units: usize) -> Option<usize> {
-        self.document
-            .unit_boundary(units, self.unit, TextDirection::Forward)
-    }
-
-    fn backward(&self, units: usize) -> Option<usize> {
-        self.document
-            .unit_boundary(units, self.unit, TextDirection::Backward)
-    }
-
-    fn end_after(&self, units: usize) -> Option<usize> {
-        if units >= self.document.len() {
-            return None;
-        }
-        if !self.is_paragraph_end(units) {
-            return self.forward(units);
-        }
-        let next_start = units + 1;
-        if self.is_paragraph_end(next_start) {
-            Some(next_start)
-        } else {
-            self.forward(next_start)
-        }
-    }
-
-    fn start_before(&self, units: usize) -> Option<usize> {
-        if units == 0 {
-            return None;
-        }
-        if !self.is_paragraph_start(units) {
-            return self.backward(units);
-        }
-        let previous_end = units - 1;
-        if self.is_paragraph_start(previous_end) {
-            Some(previous_end)
-        } else {
-            self.backward(previous_end)
-        }
-    }
-
-    fn is_end(&self, units: usize) -> bool {
-        self.is_paragraph_end(units)
-            || self
-                .start_before(units)
-                .and_then(|start| self.end_after(start))
-                == Some(units)
-    }
-
-    fn is_start(&self, units: usize) -> bool {
-        self.is_paragraph_start(units)
-            || self.end_after(units).and_then(|end| self.start_before(end)) == Some(units)
-    }
-
-    fn is_within(&self, units: usize, forward: bool) -> bool {
-        if forward {
-            !self.is_paragraph_end(units)
-        } else {
-            !self.is_start(units)
-        }
-    }
-
-    fn enclosing(&self, units: usize, forward: bool) -> Option<Utf16Range> {
-        if !self.is_within(units, forward) {
-            return None;
-        }
-        let start = if self.is_start(units) {
-            units
-        } else {
-            self.start_before(units)?
-        };
-        let end = if !forward && self.is_end(units) {
-            units
-        } else {
-            self.end_after(units)?
-        };
-        Some(range(start, end))
-    }
-}
-
-const fn range(start: usize, end: usize) -> Utf16Range {
-    Utf16Range { start, end }
 }
