@@ -1,3 +1,4 @@
+mod key_rule;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod layer_drawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -12,6 +13,7 @@ mod wake_timer;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::path::PathBuf;
 
+pub use key_rule::{KeyFacts, KeyTaker};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use layer_drawing::LayerDrawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]

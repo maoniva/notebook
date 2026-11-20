@@ -1,5 +1,8 @@
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
+use crate::apple::KeyFacts;
+pub use crate::apple::KeyTaker;
+
 /// A key going down or up as `NSEvent` reports it, in its own units: the virtual key code, the characters it
 /// types, those it would type with no modifier key but Shift held, and the modifier flags.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,16 +15,6 @@ pub struct PlatformKey<'a> {
     pub characters_ignoring_modifiers: &'a str,
     /// `modifierFlags`, as its raw bits.
     pub modifier_flags: usize,
-}
-
-/// Who takes a key press first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeyTaker {
-    /// The platform's text input system, through `interpretKeyEvents:`, which turns it into text, composing text or
-    /// an edit command.
-    InputSystem,
-    /// The app, and the text input system after it when the app ignores it.
-    App,
 }
 
 const SHIFT_FLAG: usize = 1 << 17;
@@ -76,10 +69,13 @@ pub fn key_event(
 ) -> (KeyEvent, KeyTaker) {
     let modifiers = modifiers_of_flags(key.modifier_flags);
     let named = named_key(key.key_code);
-    let shortcut =
-        modifiers.contains(ModifierKey::Command) || modifiers.contains(ModifierKey::Control);
+    let facts = KeyFacts {
+        named,
+        modifiers,
+        composing,
+    };
     let types = named.is_none()
-        && !shortcut
+        && !facts.is_shortcut()
         && !key.characters.is_empty()
         && !key.characters.chars().any(is_control_or_function_key);
     let event = KeyEvent {
@@ -92,16 +88,7 @@ pub fn key_event(
         modifiers,
         text: types.then(|| key.characters.to_owned()),
     };
-    let edits_text = matches!(
-        named,
-        None | Some(NamedKey::Enter | NamedKey::Backspace | NamedKey::Delete)
-    );
-    let taker = if composing || (!shortcut && edits_text) {
-        KeyTaker::InputSystem
-    } else {
-        KeyTaker::App
-    };
-    (event, taker)
+    (event, facts.taker())
 }
 
 const MODIFIER_FLAGS: [(usize, ModifierKey); 4] = [

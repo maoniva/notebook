@@ -8,7 +8,8 @@ use objc2_foundation::NSSet;
 use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIPress, UIPressesEvent, UITouch, UIView};
 
 use super::TextInputView;
-use crate::ios::key_presses::{KeyTaker, key_event};
+use crate::apple::KeyTaker;
+use crate::ios::key_presses::key_event;
 
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
