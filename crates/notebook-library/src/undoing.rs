@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use notebook_editing::{NotePlace, Patch, PlannedEdit, StepJoining, UndoStep};
 use notebook_model::{BlockId, NoteId, Time};
-use notebook_store::NotePart;
+use notebook_store::{Direction, NotePart};
 
 use crate::OpenLibrary;
 
@@ -58,15 +58,28 @@ impl OpenLibrary {
         self.step_for(Way::Redo).is_some()
     }
 
-    /// Asks for the whole of the note the step to undo changes, in place of the loaded blocks, when the blocks it
-    /// changes are not loaded, and says whether it asked.
+    /// Asks for the whole of the first note in notebook order the step to undo changes, in place of the loaded
+    /// blocks, when the blocks it changes are not loaded, and says whether it asked. Once those blocks are taken in,
+    /// [`OpenLibrary::read_on_to_undo`] reads the rest of a step that changes several notes.
     pub fn read_to_undo(&mut self) -> bool {
         self.read_for(Way::Undo)
     }
 
-    /// Asks for the whole of the note the step to redo changes, as [`OpenLibrary::read_to_undo`] does.
+    /// Asks for the whole of the first note the step to redo changes, as [`OpenLibrary::read_to_undo`] does.
     pub fn read_to_redo(&mut self) -> bool {
         self.read_for(Way::Redo)
+    }
+
+    /// Asks for more blocks after the loaded ones while the step to undo changes notes that are not all loaded, and
+    /// says whether it asked. Asked again after each read is taken in, it reads on until the step can be undone or
+    /// the loaded blocks reach the end of the notebook.
+    pub fn read_on_to_undo(&mut self) -> bool {
+        self.read_on_for(Way::Undo)
+    }
+
+    /// Asks for more blocks for the step to redo, as [`OpenLibrary::read_on_to_undo`] does.
+    pub fn read_on_to_redo(&mut self) -> bool {
+        self.read_on_for(Way::Redo)
     }
 
     /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
@@ -131,13 +144,48 @@ impl OpenLibrary {
         if self.patch_for(way).is_some() {
             return false;
         }
-        let Some(note) = self
-            .step_for(way)
-            .and_then(|step| step.notes().first().copied())
-        else {
+        let Some(note) = self.first_note_of_step(way) else {
             return false;
         };
         self.load_note(note, NotePart::Whole);
         true
+    }
+
+    fn read_on_for(&mut self, way: Way) -> bool {
+        if self.patch_for(way).is_some()
+            || self.reaches_end()
+            || self.is_reading_more(Direction::Forward)
+        {
+            return false;
+        }
+        let (Some(step), Some(notebook)) = (self.step_for(way), self.notebook()) else {
+            return false;
+        };
+        let notes = step.notes();
+        let blocks_of_step: u64 = notebook
+            .notes
+            .iter()
+            .filter(|summary| notes.contains(&summary.id))
+            .map(|summary| summary.block_count)
+            .sum();
+        if blocks_of_step == 0 {
+            return false;
+        }
+        self.read_more(
+            Direction::Forward,
+            u32::try_from(blocks_of_step).unwrap_or(u32::MAX),
+        );
+        true
+    }
+
+    fn first_note_of_step(&self, way: Way) -> Option<NoteId> {
+        let notes = self.step_for(way)?.notes();
+        let in_notebook = self
+            .notebook()?
+            .notes
+            .iter()
+            .map(|summary| summary.id)
+            .find(|note| notes.contains(note));
+        in_notebook.or_else(|| notes.first().copied())
     }
 }

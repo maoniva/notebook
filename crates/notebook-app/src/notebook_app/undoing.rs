@@ -8,6 +8,9 @@ impl NotebookApp {
     pub(super) fn undo(&mut self, time: HostTime) -> EventOutcome {
         if self.library.read_to_undo() {
             self.take_in_read_note();
+            while self.library.read_on_to_undo() {
+                self.wait_for_storage();
+            }
         }
         let patch = self.library.patch_to_undo();
         self.apply_undo_patch(patch, OpenLibrary::undo, time)
@@ -16,6 +19,9 @@ impl NotebookApp {
     pub(super) fn redo(&mut self, time: HostTime) -> EventOutcome {
         if self.library.read_to_redo() {
             self.take_in_read_note();
+            while self.library.read_on_to_redo() {
+                self.wait_for_storage();
+            }
         }
         let patch = self.library.patch_to_redo();
         self.apply_undo_patch(patch, OpenLibrary::redo, time)
