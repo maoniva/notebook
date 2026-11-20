@@ -35,5 +35,4 @@ text-layout = { path = "../text-layout" }
 
 [dev-dependencies]
 host-test = { path = "../host-test" }
-notebook-store-sqlite = { path = "../notebook-store-sqlite" }
 notebook-test-support = { path = "../notebook-test-support" }

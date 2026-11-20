@@ -4,8 +4,7 @@ use std::rc::Rc;
 
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::{DriftLog, NotebookApp};
-use notebook_store_sqlite::start_storage_thread;
-use notebook_test_support::{Recipe, make_generated_library};
+use notebook_test_support::{Recipe, make_generated_library, start_storage_that_answers_at_once};
 
 use crate::support::{LAUNCH_TIME, WINDOW, new_test_folder, wheel};
 
@@ -28,7 +27,7 @@ fn the_drift_log_writes_no_drift_after_the_first_frame_and_no_paper_in_place_of_
  {
     let path = new_test_folder().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
-    let storage = start_storage_thread().expect("the storage thread starts");
+    let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
     let written = WrittenLines::default();
     let app = DriftLog::new(
         NotebookApp::new(storage, path, LAUNCH_TIME, 0),
