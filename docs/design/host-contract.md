@@ -571,10 +571,10 @@ missing. The last column is the gap, and how it is resolved.
 | `set_composing` | `setMarkedText:selectedRange:`, `setAttributedMarkedText:selectedRange:` (clauses from its underlines) | `setMarkedText:selectedRange:replacementRange:` (clauses from the marked string's underlines) | `setComposingText` (its caret at the start or end of the text), `setComposingRegion` (the existing text, read with `text_in_range`, becomes composing) | `Ime::Preedit(text, Some((begin, end)))`; `None` puts the selection at the end. No clauses. | `textupdate` while composing; `textformatupdate` gives the clauses, and the host calls `set_composing` again with the same text | Linux sends no clauses: the app draws one underline. X11 reports the caret inside composing text in the wrong place: covered by the row for input methods beyond plain composing. |
 | `end_composing` | `unmarkText` | `unmarkText` | `finishComposingText` | Not asked: a composition ends with a `Commit` | `compositionend` | None |
 | `set_selection` | `setSelectedTextRange:` | Not asked | `setSelection` | Not asked: text-input-v3 cannot move the selection | after `textupdate`, as above | None |
-| `Start` | `becomeFirstResponder`, with `UITextInputTraits`: `keyboardType`, `autocorrectionType`, `spellCheckingType`, `autocapitalizationType`, `returnKeyType` | `makeFirstResponder:`; no content type | `showSoftInput`, `onCreateInputConnection` with `EditorInfo.inputType` and `imeOptions` | `ImeRequest::Enable` with `ImeHint` and `ImePurpose`; X11 drops the content type | attach the `EditContext` and focus, with `inputmode` and `enterkeyhint` | X11 drops the content type: the IBus row |
+| `Start` | Lets the view become first responder, which it does when the person taps the text (under "Settled by the iOS text input"), with `UITextInputTraits`: `keyboardType`, `autocorrectionType`, `spellCheckingType`, `autocapitalizationType`, `returnKeyType` | `makeFirstResponder:`; no content type | `showSoftInput`, `onCreateInputConnection` with `EditorInfo.inputType` and `imeOptions` | `ImeRequest::Enable` with `ImeHint` and `ImePurpose`; X11 drops the content type | attach the `EditContext` and focus, with `inputmode` and `enterkeyhint` | X11 drops the content type: the IBus row |
 | `Stop` | `resignFirstResponder` | The host stops passing keys to the input context | `hideSoftInputFromWindow` | `ImeRequest::Disable` | detach the `EditContext` | None |
-| `Changed { text, selection }` | `inputDelegate` `textWillChange:` and `textDidChange:`, `selectionWillChange:` and `selectionDidChange:`, each pair sent together after the change | `NSTextInputContext.invalidateCharacterCoordinates` | `InputMethodManager.updateSelection`; `restartInput` when the text changed | `ImeRequest::Update` with surrounding text and caret rectangle. winit cannot state the cause, which text-input-v3 asks for (`set_text_change_cause`). | `updateText`, `updateSelection` | Wayland's missing cause: a row. iOS's pairs: see "What the iOS experiment could change". |
-| `Changed { geometry }` | Not asked: UIKit asks for rectangles when it needs them; the host moves its caret and selection views if it draws them | `invalidateCharacterCoordinates` | `updateCursorAnchorInfo`, when the input method asked with `requestCursorUpdates` | `ImeRequest::Update` with the caret rectangle | `updateControlBounds`, `updateSelectionBounds` | None |
+| `Changed { text, selection }` | `inputDelegate` `textWillChange:` and `textDidChange:`, `selectionWillChange:` and `selectionDidChange:`, each pair sent together after the change | `NSTextInputContext.invalidateCharacterCoordinates` | `InputMethodManager.updateSelection`; `restartInput` when the text changed | `ImeRequest::Update` with surrounding text and caret rectangle. winit cannot state the cause, which text-input-v3 asks for (`set_text_change_cause`). | `updateText`, `updateSelection` | Wayland's missing cause: a row. iOS's pairs: under "Settled by the iOS text input". |
+| `Changed { geometry }` | Not asked: UIKit asks for rectangles when it needs them; the host has `UITextSelectionDisplayInteraction` draw the caret and selection again | `invalidateCharacterCoordinates` | `updateCursorAnchorInfo`, when the input method asked with `requestCursorUpdates` | `ImeRequest::Update` with the caret rectangle | `updateControlBounds`, `updateSelectionBounds` | None |
 | `EndComposing` | `unmarkText` on the document, then `textDidChange:` | `NSTextInputContext.discardMarkedText` | `InputMethodManager.restartInput` | `ImeRequest::Disable` then `Enable`, which throws winit's composition away, so the host calls `end_composing` itself | detach and attach the `EditContext` | X11 through IBus would send `Reset`: the IBus row |
 | `TextCommand` event | `deleteBackward`, `insertText:("\n")` (taken as `replace_range`), standard edit actions (`copy:`, `cut:`, `paste:`, `selectAll:`, `toggleBoldface:`) | `doCommandBySelector:` | `sendKeyEvent`, `performEditorAction`, `performContextMenuAction` | Not sent: keys arrive as `KeyEvent`s and the app maps them with `key_conventions` | `beforeinput` input types, `cut`, `copy`, `paste` | None |
 | No call: batches | `inputDelegate` brackets | Not applicable | `beginBatchEdit`, `endBatchEdit` | text-input-v3 `done`, which winit delivers as consecutive events | Not applicable | Resolved by the rule that a host never draws inside a batch |
@@ -694,7 +694,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
-- The values in the iOS column are what the prototype did, and what the iOS skeleton reports. They may still change
+- The values in the iOS column are what the prototype did, and what the iOS host reports; ticket #54 settled them
   (below).
 - `haptics` is `Played` in the iOS column, and the test host's iOS state reports it, but the iOS host
   reports `NotPlayed` until it plays them (ticket #55).
@@ -727,25 +727,61 @@ contract (`docs/research/apple-skeleton.md` has the run):
   `SetScroller` from `draw_frame`, after its layout and before it draws, so the frame is drawn for the offset the
   host applies straight after. The frame needs no other form, and nothing in the contract changed.
 
+### Settled by the iOS text input
+
+Ticket #54 built the iOS host's text input to this contract: a view that answers `UITextInput` from the app's
+`TextInputDocument`, with `UITextInteraction` on it. It settled these points, with no change to the contract's
+types. What the iOS and macOS hosts share of it is in `host::apple`: `Utf16Document`, the document counted in UTF-16
+code units with the platforms' way of placing inserted and marked text, and the text input part of `ScrollerHost`.
+
+- **Where the text input view lies.** The view is a subview of the scroll view, from the top of its content, as
+  wide as it and as tall as the extent and one more viewport. What `UITextInteraction` draws on it (the caret, the
+  highlight, the handles) therefore scrolls with the text in the platform's own commit, with no work per frame. The
+  host turns a rectangle of the app area into the view's coordinates by adding the offset the app's viewport has
+  the scroll view at (the `SetScroller` it asked for when one is not yet applied, else the place last reported),
+  and a point of the view into the app area by taking it away. While the scroll view bounces, the offset lies
+  outside `0..extent` and the app draws the notes moved by the bounce, so the two agree.
+- **Telling UIKit about the app's own changes.** The host tells UIKit after the change, never before:
+  `Changed { text }` becomes `textWillChange:` and `textDidChange:` sent together around `selectionWillChange:` and
+  `selectionDidChange:` sent together; `Changed { selection }` becomes the selection pair alone; and every `Changed`
+  has `UITextSelectionDisplayInteraction` draw the caret and the selection again (`setNeedsSelectionUpdate`), which
+  is all `Changed { geometry }` does, so a scroll never disturbs the keyboard's suggestions. The host follows the
+  requests at the end of the scroll view's layout pass, once the app is free to be asked again. A command that
+  UIKit's typing sends, `deleteBackward`, reaches the app as a `TextCommand`, and the `Changed` the app reports for
+  it is not passed on: UIKit made the change and reads the document again itself. A command from a menu, such as
+  `selectAll:`, is passed on as usual. No scenario in the simulator showed UIKit needing the "will" earlier
+  (`docs/research/ios-text-input.md`).
+- **`UITextPosition` over a moving stretch.** A position holds a count of UTF-16 code units from the start of the
+  input text and nothing else. The app moves the stretch only between compositions, and reports each move as a
+  change of text and selection, which UIKit takes as a reason to ask for every position again. `InputOffset` does
+  not change. The scenarios move the stretch between steps and showed nothing wrong; a handle drag that scrolls the
+  stretch was not driven, and would reopen this point if UIKit held a position across it.
+- **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
+  `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
+  leave the gestures to the app.
+- **`hit_kind` and `Cancel`.** UIKit asks the text input view's `gestureRecognizerShouldBegin:` before any of its
+  text gestures begins, and the host lets one begin only where `hit_kind` answers `Text`. A touch that starts where
+  it answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch;
+  when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take from the view
+  arrives as `touchesCancelled:` and reaches the app as `Cancel`. How a lifted list item holds the scroll view
+  still is ticket #55's.
+- **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
+  type, but does not make it first responder: the keyboard rises when the person taps the text and
+  `UITextInteraction` makes the view first responder, as the old app did. The app may start text input at launch
+  without the keyboard covering the notebook. `Stop` resigns first responder, which lowers the keyboard.
+- **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or
+  deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods
+  see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every
+  other press, such as an arrow, Tab, Escape or a ⌘ shortcut, goes to the app as a `KeyEvent` first, and to UIKit
+  when the app ignores it; its release follows it to the app. The app moves the caret with its own arrow keys, and
+  tells UIKit with `Changed`.
+
 ### Still open
 
-The skeleton takes no touches, keys or text, so these wait for the iOS text input work (Phase 1):
-
-- **Telling UIKit about the app's own changes.** The prototype bracketed each of its own changes with
-  `textWillChange:` and `textDidChange:` around the call. Here the host learns of a change only after it, from
-  `Changed`, and sends each pair together. If UIKit needs the "will" before the change happens, the contract would
-  gain a way for the host to bracket a call that may change the text, such as a `TextInputRequest` the app sends
-  before it changes anything, or a revision number on the document that the host reads before and after every call.
-- **`UITextPosition` over a moving stretch.** If UIKit holds positions across a move of the input text's stretch,
-  for example during a long handle drag, input offsets may need to stay valid across a move, which would change
-  `InputOffset`.
-- **The iOS abilities.** Whether `UITextInteraction` stays, and with it the values of `draws_caret`,
-  `draws_selection` and `handles_selection_gestures`, and whether they should be one ability or three. The skeleton
-  reports the values in the table above.
-- **`hit_kind` and the touch `Cancel` rule**, which are how the app's touches and UIKit's gestures share the screen.
-- **The keyboard**: whether reporting its rectangle each frame is enough to follow an interactive dismissal.
+- **The keyboard**: whether reporting its rectangle each frame is enough to follow an interactive dismissal
+  (ticket #55).
 - **Paste.** Reading the clipboard without the system's permission prompt needs `UIPasteControl`, a control the
-  platform draws. That would bring a host ability, and perhaps a request to place the control.
+  platform draws. That would bring a host ability, and perhaps a request to place the control (ticket #55).
 
 The skeleton also left two scrolling points open:
 

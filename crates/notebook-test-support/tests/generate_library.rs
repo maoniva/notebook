@@ -41,7 +41,7 @@ fn an_unknown_recipe_is_refused_with_the_usage() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
-        "usage: generate-library <small|large> [--path <file> | --if-missing]\n"
+        "usage: generate-library <small|large> [--path <file> | --if-missing] | --text <text-file> --path <file>\n"
     );
 }
 
@@ -83,5 +83,51 @@ fn the_program_refuses_a_path_that_reaches_an_apps_data_folder_through_a_link() 
     assert_eq!(
         std::fs::read(stand_in_data_folder.join("library.sqlite")).unwrap(),
         b"real notes"
+    );
+}
+
+#[test]
+fn a_text_file_gives_one_note_with_a_body_block_for_each_line() {
+    let content = notebook_test_support::note_of_lines("First line\n\nThird, after an empty one\n");
+
+    let texts: Vec<&str> = content
+        .blocks
+        .iter()
+        .map(|note_block| note_block.block.text())
+        .collect();
+    assert_eq!(texts, ["First line", "", "Third, after an empty one"]);
+    assert_eq!((content.notebooks.len(), content.notes.len()), (1, 1));
+    assert!(
+        content
+            .blocks
+            .iter()
+            .all(|note_block| note_block.block.kind() == notebook_model::Kind::Body)
+    );
+}
+
+#[test]
+fn the_program_makes_a_library_from_a_text_file() {
+    let folder = new_test_folder();
+    let text = folder.join("note.txt");
+    std::fs::write(&text, "One\nTwo\n").expect("the text file is written");
+    let library = folder.join("from-text.sqlite");
+
+    let output = generate_library(&[
+        "--text",
+        text.to_str().expect("a UTF-8 path"),
+        "--path",
+        library.to_str().expect("a UTF-8 path"),
+    ]);
+
+    assert!(
+        output.status.success(),
+        "generate-library failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        std::fs::metadata(&library)
+            .expect("the library is written")
+            .len()
+            > 4096
     );
 }
