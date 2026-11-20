@@ -1,0 +1,109 @@
+use notebook_model::NoteBlock;
+use notebook_store::{BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply};
+
+use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
+
+impl OpenLibrary {
+    pub(crate) fn take_in_reply(&mut self, reply: StorageReply) -> bool {
+        let Some(place) = self
+            .awaited
+            .iter()
+            .position(|(number, _)| *number == reply.request_number)
+        else {
+            return false;
+        };
+        let (_, awaited) = self.awaited.remove(place);
+        let brings_blocks = awaited.brings_blocks();
+        match (awaited, reply.answer) {
+            (AwaitedAnswer::Saved, answer) => self.saving.take_in_answer(&answer),
+            (awaited, Ok(answer)) => self.take_in(awaited, answer),
+            (_, Err(error)) => self.fail(LibraryError::Store(error)),
+        }
+        brings_blocks
+    }
+
+    fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
+        match (awaited, answer) {
+            (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
+            (AwaitedAnswer::WindowPlace, StorageAnswer::WindowPlace(place)) => {
+                self.saving.take_in_window_place(place);
+            }
+            (AwaitedAnswer::TextSize, StorageAnswer::TextSize(text_size)) => {
+                self.saving.take_in_saved_text_size(text_size);
+            }
+            (
+                AwaitedAnswer::Launch {
+                    blocks_before,
+                    blocks_after,
+                    environment,
+                },
+                StorageAnswer::ReadAtLaunch(launched),
+            ) => {
+                self.take_in_launch(
+                    launched.map(|launched| *launched),
+                    blocks_before,
+                    blocks_after,
+                );
+                if let Some(notebook) = self.notebook.as_ref() {
+                    self.saving.take_in_launch(notebook, Some(environment));
+                }
+            }
+            (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(blocks)) => {
+                self.take_in_blocks(request, blocks);
+            }
+            (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(blocks)) => {
+                self.take_in_loaded_note(request, blocks);
+            }
+            (AwaitedAnswer::Around(request), StorageAnswer::BlocksAround(around)) => {
+                self.take_in_blocks_around(request, around);
+            }
+            (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
+        }
+    }
+
+    fn take_in_launch(
+        &mut self,
+        launched: Option<LaunchedNotebook>,
+        blocks_before: u32,
+        blocks_after: u32,
+    ) {
+        let Some(launched) = launched else {
+            self.found_no_notebook = true;
+            return;
+        };
+        let anchor_place = launched
+            .viewport_anchor
+            .and_then(|anchor| NoteBlock::place_in(&launched.blocks, anchor.block));
+        let read_before = anchor_place.unwrap_or(0);
+        let read_after = launched.blocks.len() - read_before;
+        self.reaches_start = read_before < count_as_usize(blocks_before);
+        self.reaches_end = read_after < count_as_usize(blocks_after);
+        self.loaded_blocks = launched.blocks;
+        self.notebook = Some(OpenNotebook {
+            id: launched.id,
+            name: launched.name,
+            notes: launched.notes,
+            viewport_anchor: launched.viewport_anchor,
+        });
+    }
+
+    fn take_in_blocks(&mut self, request: BlocksRequest, mut blocks: Vec<NoteBlock>) {
+        self.saving.put_over_stored(&mut blocks);
+        let reaches = blocks.len() < count_as_usize(request.count);
+        let from = Some(request.from);
+        match request.direction {
+            Direction::Forward => {
+                if self.loaded_blocks.last().map(|edge| edge.block.id()) == from {
+                    self.loaded_blocks.extend(blocks);
+                    self.reaches_end = reaches;
+                }
+            }
+            Direction::Backward => {
+                if self.loaded_blocks.first().map(|edge| edge.block.id()) == from {
+                    self.loaded_blocks.splice(..0, blocks);
+                    self.reaches_start = reaches;
+                }
+            }
+        }
+    }
+}

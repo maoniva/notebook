@@ -2,7 +2,7 @@
 
 How the walking skeleton is installed as "Notebook Rust" (`com.avinoam.notebook-rust`) on the Mac and on the paired
 iPhone, each showing the large generated library. Everything runs on the Mac, from a checkout under
-`/var/tmp/notebook-rust/` that is a git work tree, with the `PATH` that `tools/setup-mac.sh` prints.
+`/var/tmp/notebook-rust/` made by `tools/sync-mac.sh`, with the `PATH` that `. tools/mac-env.sh` sets.
 
 The old apps, `com.avinoam.notebook` and `com.avinoam.notebook2`, hold the owner's real notes. The scripts refuse a
 bundle with any other identifier than `com.avinoam.notebook-rust`, print it before installing, and touch no other
@@ -49,10 +49,73 @@ Each script keeps a library already in place, so a later install keeps what the 
 copies the library in again; on the iPhone it does so by removing `com.avinoam.notebook-rust` and its container
 first, since `devicectl` cannot delete a file in a container.
 
+## From a link, when the iPhone is not connected
+
+`tools/install-iphone.sh` needs the phone reachable by `devicectl`. When it is not, `tools/share-iphone.sh` puts a
+build on it from a link that only the tailnet reaches. Run it on the Mac from a checkout of the branch to share, or
+from Linux over `ssh`:
+
+```sh
+tools/sync-mac.sh /var/tmp/notebook-rust/share-iphone-checkout
+ssh avinoam.local 'cd /var/tmp/notebook-rust/share-iphone-checkout && . tools/mac-env.sh && tools/share-iphone.sh'
+```
+
+It builds `notebook-ios` for a device (`--binary <file>` takes one already built), signs it in the owner's session
+as `tools/bundle-ios.sh --device` does, with the build number set to the minutes since the Unix epoch, packages it,
+and serves the install page, the manifest and the package under a new random token of 256 bits. It then fetches all
+three through the link and prints the link: open it in Safari on the iPhone and tap Install on iPhone. The page names
+the branch, the commit, any files with changes not committed, the build number and the library file version the
+build reads.
+
+- **One build at a time.** A run replaces the build shared before it, and the earlier link stops working at once.
+  A phone that installed from it keeps the app.
+- **The link expires** after 7 days, or after `--expires <n>d` or `<n>h` (1 hour to 30 days), never past the
+  provisioning profile. `tools/share-iphone.sh --stop` takes it down at once, and `--status` says what is shared and
+  prints the link again.
+- **The link is a secret.** Anyone on the tailnet who has it can install the build. Keep it out of the repository,
+  issues, commits and notes. The server's log writes `<token>` in its place.
+- **Only the tailnet.** The command adds one Tailscale Serve entry of its own, HTTPS port 47443 to
+  `127.0.0.1:47480`, never Funnel. It compares every other Serve entry before and after each change and stops when
+  one differs. It refuses to start when something else holds port 47443.
+- **The Mac must be awake** and on the tailnet while the phone downloads. The server does not come back after the
+  Mac restarts; run the command again, or `--stop` to remove the Serve entry left behind.
+- **An update.** Each build has a higher build number than the one before and is signed by the same team for
+  `com.avinoam.notebook-rust`, so iOS installs it over the app already there and keeps the app's data container.
+- What it keeps on the Mac is in `/var/tmp/notebook-rust/share-iphone/`: the package, the token, the server's log
+  and its process id.
+
+### Why the command serves the package itself
+
+`livetree ios share` builds, checks, packages and serves an app the same way, but it builds with Xcode from a
+workspace or project and scheme named in `.ltconf`. This app is built by cargo and bundled by `tools/bundle-ios.sh`.
+Handing it to LiveTree would mean keeping an Xcode project whose only job is to call cargo and the bundling script,
+a second build description that must follow every change to the first, and LiveTree's build runs as a heavy job,
+which on the Mac waits without end while the owner's apps hold its memory (`docs/machines.md`). Serving the package
+needs one small server and one Serve entry, and the signing and the profile stay where `tools/install-iphone.sh`
+already has them.
+
+### What the phone shows, by the library on it
+
+An install from a link cannot copy a library file into the app's container, as `tools/install-iphone.sh` does. What
+the app opens is the file already in its own data folder, `Library/Application Support/com.avinoam.notebook-rust/
+library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
+version table). The three cases, as the code behaves on every host and as tried with the Linux program:
+
+| On the phone before installing | What the app shows | What the owner does |
+|---|---|---|
+| No Notebook Rust | A new library is made in the app's data folder, with a notebook and one empty note to write in | Nothing: write |
+| Notebook Rust with a library of the version the build reads | That library, as it was | Nothing: read and write |
+| Notebook Rust with a library of another version, such as the large generated library of Phase 0 | A blank page. Storage refuses the file, the app shows no notebook and says nothing, and the file is left untouched | Touch and hold the app on the Home Screen, Remove App, Delete App (which deletes its library), and install from the link again; or, with the phone connected, `tools/install-iphone.sh --replace-library` with a library of the right version |
+
+The install page says this, with the library file version the build reads. Upgrading a library from one version to
+the next, and telling the person why a library was refused, are not built (`docs/not-yet.md`).
+
 ## By hand
 
 - The iPhone must be paired with the Mac, with Developer Mode on, and unlocked for `devicectl` to launch the app.
   The first time an app signed by this developer is launched, iOS may ask to trust the developer: Settings, General,
   VPN & Device Management, the developer's name, Trust.
+- An install from a link needs the same: the phone in the profile, and Developer Mode on, since the build is signed
+  for development.
 - A development profile lasts a year. When Xcode's team profile has expired, opening any iOS project in Xcode with
   the team signed in makes a new one.

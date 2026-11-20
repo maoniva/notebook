@@ -11,9 +11,15 @@ libxkbcommon-dev
 libvulkan-dev
 mesa-vulkan-drivers
 xdotool
+xclip
 xvfb
 ffmpeg
+dbus-daemon
+ibus
 ibus-libpinyin
+gnome-shell
+python3-gi
+python3-pil
 "
 
 nextest_version=0.9.152
@@ -54,5 +60,8 @@ else
     tar -xzf "$download_folder/$archive_name" -C "$download_folder"
     install -m 0755 "$download_folder/cargo-nextest" "$cargo_bin/cargo-nextest"
 fi
+
+git -C "$repository_root" config core.hooksPath .githooks
+echo "Pushes to main and phase branches run livetree task verify first (.githooks/pre-push)"
 
 echo "Setup done"

@@ -5,4 +5,5 @@ mod moving_rectangle;
 mod recording_app;
 mod requests;
 mod text_input;
+mod thread_wakes;
 mod time;

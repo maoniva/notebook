@@ -1,0 +1,36 @@
+# The iOS host draws the caret and the selection itself (`draws_caret`, `draws_selection`), so the app puts the caret
+# at launch but leaves it out of the display list, and runs no blink: with the window focused, the app asks for no
+# frame as time passes. Typing draws no caret either, and a selection the platform makes draws none
+# (`platform-sets-selection` shows that it draws no highlight).
+
+note
+  body "The platform draws this caret."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect caret at note 1 block 1 offset 30
+expect no caret drawn
+window gains focus
+refresh
+expect no caret drawn
+wait 2000 ms
+refresh
+expect no frame
+
+type "!"
+refresh
+expect note 1 blocks body "The platform draws this caret.!"
+expect caret at note 1 block 1 offset 31
+expect no caret drawn
+expect frame like no-caret-drawn-when-host-draws
+wait 2000 ms
+refresh
+expect no frame
+
+platform selects 4 to 12
+refresh
+expect selection from note 1 block 1 offset 4 to note 1 block 1 offset 12
+expect no caret drawn

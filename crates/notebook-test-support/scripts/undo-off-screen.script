@@ -1,0 +1,29 @@
+# Undo of an edit far above the viewport, in a note no longer loaded, reads that note, undoes the edit and moves the
+# viewport just far enough to show the selection from before it, asking the host's scroller for that move with the
+# reason reveal. Reading the whole of the note gives its exact height in place of an estimate, so the scroller's
+# extent changes too.
+
+library large
+host macos desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+press keys for move to notebook start
+refresh
+expect caret at note 1 block 1 offset 0
+type "Oh "
+press keys for move to notebook end
+refresh
+expect viewport offset 2707009
+expect blocks loaded from note 240 block 21 to note 240 block 32 and no others
+expect scroller moves 2707043 of 2707763 for jump, 0 of 2707031 for jump, 2707009 of 2707729 for jump
+
+press keys for undo
+expect handled
+expect caret at note 1 block 1 offset 0
+refresh
+expect frame
+expect scroller moves 64 of 2706875 for reveal
+expect viewport offset 64
+expect blocks loaded from note 1 block 1 to note 1 block 29 and no others

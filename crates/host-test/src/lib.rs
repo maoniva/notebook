@@ -10,10 +10,12 @@ mod image;
 mod input_system;
 mod ios;
 mod linux_desktop;
+mod macos_desktop;
 mod test_host;
 
 pub use checked_document::CheckedDocument;
 pub use image::draw_image;
 pub use ios::ios_state;
 pub use linux_desktop::linux_desktop_state;
-pub use test_host::TestHost;
+pub use macos_desktop::macos_desktop_state;
+pub use test_host::{ScrollerPlace, TestHost};

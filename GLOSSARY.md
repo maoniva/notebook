@@ -130,13 +130,15 @@ One change to a notebook's content, stated as data. The same edit on the same bl
 _Avoid_: Command, operation, mutation
 
 **Patch**:
-The change an edit produces: blocks to put, blocks to remove and the selection afterwards. Every patch has an
-inverse.
+The change an edit produces: blocks to put, blocks to remove, notes to remove or put back, and the selection
+afterwards. Every patch has an inverse.
 _Avoid_: Diff, delta, transaction
 
 **Undo step**:
-What one Undo reverses: one edit, or a burst of typing joined into one. Undoing it also restores the selection from
-before the step.
+What one Undo reverses: one edit, or a burst of typing joined into one. Typing, Return, Backspace and Delete join
+the open undo step while they stay in one note, whatever moves the caret between them and however long they pause.
+Undo, Redo, a press, another kind of edit and typing in another note end it. Undoing it also restores the selection
+from before the step.
 _Avoid_: History entry, undo group
 
 **Fragment**:
@@ -185,7 +187,8 @@ A note height worked out from the note's block count and text bytes, used until 
 _Avoid_: Guess
 
 **Notebook height**:
-The height of a whole notebook view: every note view and note separator.
+The height of a whole notebook view: every note view and note separator, and any room kept at its end for the new
+note control.
 _Avoid_: Spine, height map
 
 **Viewport offset**:
@@ -213,5 +216,21 @@ way.
 _Avoid_: Layout key, layout context, metrics
 
 **Toolbar**:
-The bar of controls that floats over a notebook view.
+The bar of controls that floats over a notebook view beside the selection: one row, which scrolls sideways inside
+the bar when it is wider than the bar.
 _Avoid_: Pill, capsule, formatting bar
+
+**List control**:
+The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, numbered,
+checkbox, none.
+_Avoid_: List button, list toggle
+
+**Edit menu**:
+The platform's own menu of editing commands beside a selection, such as the one iOS shows. Notebook shows it only when
+the person asks for it from the toolbar.
+_Avoid_: Callout, context menu (for this menu)
+
+**New note control**:
+The control at the end of a notebook view, below the last note, that makes a new note. It shows under a mouse; with a
+finger it appears only when the person pulls past the end.
+_Avoid_: Plus button, add button

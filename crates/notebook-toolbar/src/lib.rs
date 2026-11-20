@@ -1,1 +1,23 @@
-//! The toolbar, built from interface kit controls that name actions.
+//! The toolbar, built from interface kit controls that name actions, and where it floats.
+//!
+//! [`FINGER_CONTROLS`] and [`MOUSE_CONTROLS`] list the toolbar's controls for each pointer, each naming an action
+//! from the action table or being the list control or the more control. [`Toolbar`] lays them out in one row on a
+//! bar floating over the notebook view, which scrolls sideways when the row is wider than the bar, shows the
+//! selection's state on them and which of them apply, follows the pointer over them and says which action a press
+//! names. [`ToolbarPlacement`] decides where the toolbar floats beside the selection, and keeps it still while the
+//! person formats.
+
+mod controls;
+mod pictures;
+mod placement;
+mod toolbar;
+
+pub use controls::{
+    ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, OWN_CONTROL_NAMES,
+    ToolbarControl,
+};
+pub use placement::{
+    PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
+    selection_keeps_toolbar_place, toolbar_reach_below_caret, width_for_toolbar,
+};
+pub use toolbar::{SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};

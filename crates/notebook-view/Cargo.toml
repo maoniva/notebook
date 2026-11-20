@@ -19,4 +19,5 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+geometry = { path = "../geometry" }
 notebook-model = { path = "../notebook-model" }

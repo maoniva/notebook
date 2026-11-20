@@ -5,9 +5,12 @@
 //! and the heights of one run of laid out blocks, and places them. What is on screen is placed from the viewport
 //! anchor, so a height that changes above the viewport moves the viewport offset and never what is on screen.
 
+mod far_places;
 mod notebook_view;
 mod placing;
+mod view_places;
 
+pub use far_places::EstimatedPlace;
 pub use notebook_view::{
     LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock, ViewportAnchor,
 };

@@ -1,7 +1,7 @@
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
 use parley::{
-    Alignment, AlignmentOptions, FontContext, FontFamily, LayoutContext, LineHeight, OverflowWrap,
-    StyleProperty,
+    Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, LayoutContext,
+    LineHeight, OverflowWrap, StyleProperty,
 };
 
 use std::collections::HashMap;
@@ -9,7 +9,9 @@ use std::sync::Arc;
 
 use drawing::FontData;
 
-use crate::paragraph::{ParagraphLayout, TextLayoutEnvironment};
+use crate::moving::words_of;
+use crate::paragraph::{Highlighted, ParagraphLayout};
+use crate::style::{Paragraph, TextStyle};
 
 const BUNDLED_FAMILY: &str = "Inter";
 
@@ -26,7 +28,7 @@ const BUNDLED_FONT_FILES: [&[u8]; 4] = [
 /// or read.
 pub struct Fonts {
     font_context: FontContext,
-    layout_context: LayoutContext<()>,
+    layout_context: LayoutContext<Highlighted>,
     font_data_by_blob: HashMap<(u64, u32), FontData>,
 }
 
@@ -76,24 +78,53 @@ impl Fonts {
         crate::fingerprint::layout_fingerprint(&BUNDLED_FONT_FILES)
     }
 
-    /// Lays out one paragraph of text in a text layout environment.
+    /// Lays out one paragraph in lines no wider than `text_width` pixels.
     pub fn lay_out_paragraph(
         &mut self,
-        text: &str,
-        environment: TextLayoutEnvironment,
+        paragraph: Paragraph<'_>,
+        text_width: u16,
     ) -> ParagraphLayout {
+        let style = paragraph.style;
         let mut builder =
             self.layout_context
-                .ranged_builder(&mut self.font_context, text, 1.0, true);
+                .ranged_builder(&mut self.font_context, paragraph.text, 1.0, true);
         builder.push_default(StyleProperty::FontFamily(FontFamily::named(BUNDLED_FAMILY)));
-        builder.push_default(StyleProperty::FontSize(f32::from(environment.text_size)));
+        builder.push_default(StyleProperty::FontSize(f32::from(style.font_size)));
+        builder.push_default(StyleProperty::FontWeight(FontWeight::new(f32::from(
+            style.weight,
+        ))));
         builder.push_default(StyleProperty::LineHeight(LineHeight::Absolute(f32::from(
-            environment.line_height(),
+            style.line_height,
         ))));
         builder.push_default(StyleProperty::OverflowWrap(OverflowWrap::Anywhere));
-        let mut layout = builder.build(text);
+        for styled in paragraph.styled_ranges {
+            let range = styled.range.clone();
+            let text_style = styled.style;
+            if text_style.contains(TextStyle::BOLD) {
+                builder.push(
+                    StyleProperty::FontWeight(FontWeight::new(f32::from(style.bold_weight))),
+                    range.clone(),
+                );
+            }
+            if text_style.contains(TextStyle::ITALIC) {
+                builder.push(StyleProperty::FontStyle(FontStyle::Italic), range.clone());
+            }
+            if text_style.contains(TextStyle::UNDERLINE) {
+                builder.push(StyleProperty::Underline(true), range.clone());
+            }
+            if text_style.contains(TextStyle::STRIKETHROUGH) {
+                builder.push(StyleProperty::Strikethrough(true), range.clone());
+            }
+            if text_style.contains(TextStyle::HIGHLIGHT) {
+                builder.push(StyleProperty::Brush(Highlighted(true)), range);
+            }
+        }
+        let mut layout = builder.build(paragraph.text);
         layout.set_alignment(Alignment::Start, AlignmentOptions::default());
-        layout.break_all_lines(Some(f32::from(environment.text_width)));
-        ParagraphLayout::from_parley(&layout, environment, &self.font_data_by_blob)
+        layout.break_all_lines(Some(f32::from(text_width)));
+        let mut laid_out =
+            ParagraphLayout::from_parley(&layout, style.line_height, &self.font_data_by_blob);
+        laid_out.words = words_of(&layout, paragraph.text);
+        laid_out
     }
 }

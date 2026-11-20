@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use crate::{
     HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
+    WindowPlace,
 };
 
 /// A time on the host's clock: how long since the host started. It is monotonic and never the wall clock.
@@ -30,6 +31,9 @@ pub enum HostEventKind {
     WindowFocus(bool),
     /// The time the app asked for with [`HostRequest::WakeAt`](crate::HostRequest::WakeAt) has come.
     Wake,
+    /// A thread of the app's called the [`ThreadWaker`](crate::ThreadWaker) the host gave it, once or more since the
+    /// last such event.
+    WokenByThread,
     /// A mouse, a finger or a pen.
     Pointer(PointerEvent),
     /// A key went down or up.
@@ -39,7 +43,7 @@ pub enum HostEventKind {
     /// The person or the platform's momentum moved the scroller the host owns.
     ScrollerMoved {
         /// How far the scroller is moved from its start. It may lie outside the extent while the platform bounces.
-        offset: f64,
+        scroller_offset: f64,
         /// What is moving the scroller.
         motion: ScrollerMotion,
     },
@@ -52,6 +56,8 @@ pub enum HostEventKind {
         /// What the service did.
         result: ServiceResult,
     },
+    /// The window's place, sent once after [`HostEventKind::Started`] and again whenever it changes.
+    WindowPlaced(WindowPlace),
 }
 
 /// The app leaving the screen, coming back, or being asked to close.

@@ -1,0 +1,48 @@
+# Where the platform runs the selection gestures, a selection it makes through the text input document is one made
+# with a finger, so it shows the toolbar, at a caret too. Typing hides it, and so does the person dragging the
+# platform's scroller or the scroller moving on after the finger lifts; a move of the scroller the app asked for
+# keeps it shown.
+#
+# The block's top is 336, and it has no line over it. The toolbar floats 8 above the caret's line, or the selection,
+# 50 tall: 336 - 8 - 50 = 278.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect no toolbar
+
+platform selects 6 to 6
+refresh
+expect caret at note 1 block 1 offset 6
+expect toolbar at 16 278 358 by 50
+
+type "x"
+refresh
+expect no toolbar
+expect note 1 blocks body "Lunch xwith Sam on March 14 at noon."
+
+platform selects 0 to 5
+refresh
+expect toolbar at 16 278 358 by 50
+move scroller to 0 animating
+refresh
+expect toolbar at 16 278 358 by 50
+move scroller to 0 settled
+refresh
+expect toolbar at 16 278 358 by 50
+move scroller to 0 dragging
+refresh
+expect no toolbar
+
+platform selects 0 to 5
+refresh
+expect toolbar at 16 278 358 by 50
+move scroller to 0 decelerating
+refresh
+expect no toolbar
+platform selects 0 to 5
+refresh

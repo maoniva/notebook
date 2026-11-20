@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use notebook_model::{Block, BlockId, NoteId, NotebookId, Time};
+use notebook_model::{BlockId, NoteId, NotebookId, Time};
 
 /// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
 /// `text-layout` that changes whenever its fonts or line breaking change.
@@ -47,14 +47,51 @@ pub struct BlocksRequest {
     pub count: u32,
 }
 
-/// A block, and the note it is in.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NoteBlock {
-    /// The note the block is in.
-    pub note: NoteId,
-    /// The block.
-    pub block: Block,
+/// Which blocks of a note to read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotePart {
+    /// Up to this many of its first blocks.
+    First(u32),
+    /// Up to this many of its last blocks.
+    Last(u32),
+    /// Every block of the note.
+    Whole,
 }
+
+/// A read that starts at a note rather than at a block, and stays inside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteRequest {
+    /// The note to read.
+    pub note: NoteId,
+    /// Which of its blocks to read.
+    pub part: NotePart,
+}
+
+/// A read of the blocks around a place in a note, given by the order of a block in it, crossing from note to note in
+/// notebook order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlaceRequest {
+    /// The note the place is in.
+    pub note: NoteId,
+    /// How many of the note's blocks come before the block at the place. An order past the note's last block means
+    /// its last block.
+    pub order: u64,
+    /// How many blocks to read before the block at the place.
+    pub blocks_before: u32,
+    /// How many blocks to read from the block at the place on, that block included.
+    pub blocks_after: u32,
+}
+
+/// The blocks read around a place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlocksAround {
+    /// The blocks, in notebook order.
+    pub blocks: Vec<NoteBlock>,
+    /// Where the block at the place is among them.
+    pub place_index: usize,
+}
+
+pub use notebook_model::NoteBlock;
 
 /// One note as the launch read gives it: enough to know its note height without reading its blocks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +106,10 @@ pub struct NoteSummary {
     pub block_count: u64,
     /// The total length in UTF-8 bytes of its block texts.
     pub text_bytes: u64,
+    /// How many of its blocks are large headings.
+    pub large_heading_count: u64,
+    /// How many of its blocks are small headings.
+    pub small_heading_count: u64,
     /// Its saved note height in the launch's text layout environment, when one is saved.
     pub height: Option<u32>,
 }
@@ -98,7 +139,7 @@ pub struct LaunchedNotebook {
     /// Its notes, in notebook order.
     pub notes: Vec<NoteSummary>,
     /// Where it opens. `None` when it holds no block.
-    pub anchor: Option<LaunchAnchor>,
+    pub viewport_anchor: Option<LaunchAnchor>,
     /// The blocks around the anchor, in notebook order.
     pub blocks: Vec<NoteBlock>,
 }
@@ -149,10 +190,33 @@ pub struct ViewportAnchorToSave {
     pub height_above_in_note: Option<u32>,
 }
 
+/// The window's place on this device, as the library file keeps it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SavedWindowPlace {
+    /// The width of the window's inside, in whole pixels.
+    pub width: u32,
+    /// The height of the window's inside, in whole pixels.
+    pub height: u32,
+    /// Where the top left corner of the window's frame is, in the platform's screen coordinates, as `x` and `y`;
+    /// `None` where the platform does not tell a program.
+    pub position: Option<(i32, i32)>,
+    /// Whether the window was maximised.
+    pub maximised: bool,
+}
+
+/// The text layout environment a save's heights were measured in, and when the save was made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MeasuredEnvironment {
+    /// The text layout environment.
+    pub environment: FingerprintedTextLayoutEnvironment,
+    /// When the save was made, which becomes the environment's last use.
+    pub used_at: Time,
+}
+
 /// Everything one save writes, in one transaction.
 ///
-/// Heights are measured in `environment`. They are rebuildable, so heights for an environment that the library
-/// file no longer holds, or with no environment, are not saved.
+/// Heights are measured in `environment`, which the save adds when the library file lacks it. With no environment
+/// no height is saved.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Save {
     /// Notebooks to write.
@@ -166,11 +230,15 @@ pub struct Save {
     /// Blocks to remove.
     pub blocks_to_remove: Vec<BlockId>,
     /// The text layout environment the heights were measured in.
-    pub environment: Option<FingerprintedTextLayoutEnvironment>,
+    pub environment: Option<MeasuredEnvironment>,
     /// Exact note heights.
     pub note_heights: Vec<NoteHeight>,
     /// The viewport anchor, when it moved.
     pub viewport_anchor: Option<ViewportAnchorToSave>,
+    /// The window's place, when it changed.
+    pub window_place: Option<SavedWindowPlace>,
+    /// The text size the person chose on this device, in whole pixels, when it changed.
+    pub text_size: Option<u32>,
 }
 
 /// A request to the storage thread.
@@ -178,10 +246,18 @@ pub struct Save {
 pub enum StorageRequest {
     /// Open the library file at the path, making it when it does not exist.
     Open(PathBuf),
+    /// Read the window's place on this device.
+    ReadWindowPlace,
+    /// Read the text size the person chose on this device.
+    ReadTextSize,
     /// The read at launch.
     ReadAtLaunch(LaunchRequest),
     /// Read the blocks beside a block.
     ReadBlocks(BlocksRequest),
+    /// Read blocks of one note.
+    ReadNote(NoteRequest),
+    /// Read the blocks around a place in a note.
+    ReadAround(PlaceRequest),
     /// Write a save.
     Save(Box<Save>),
     /// Close the library file and end the storage thread.
@@ -193,10 +269,16 @@ pub enum StorageRequest {
 pub enum StorageAnswer {
     /// The library file is open.
     Opened,
+    /// The window's place, or `None` when none is saved.
+    WindowPlace(Option<SavedWindowPlace>),
+    /// The text size the person chose on this device, in whole pixels. `None` when they never changed it.
+    TextSize(Option<u32>),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read, in notebook order.
     Blocks(Vec<NoteBlock>),
+    /// The blocks read around a place.
+    BlocksAround(BlocksAround),
     /// The save is written.
     Saved,
     /// The library file is closed and the storage thread has ended.

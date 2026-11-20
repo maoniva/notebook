@@ -23,7 +23,7 @@ const LAUNCHES: [(&str, &str); 2] = [
 
 fn take(root: &Path, folder: &Path) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(&library)?;
+    measuring::copy_large_library(root, &library)?;
     let quiet = measuring::QuietLease::acquire()?;
     for (log_name, _) in LAUNCHES {
         measuring::wait_before_launch();

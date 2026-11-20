@@ -1,20 +1,60 @@
-use notebook_model::BlockId;
+use notebook_model::{BlockId, NoteId};
 
 use crate::notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, PlacedBlock};
-
-const ROOM_ABOVE_SHORT_NOTE: (u64, u64) = (2, 5);
 
 #[derive(Clone, Debug, Default)]
 pub struct Placed {
     pub notebook_height: u64,
     pub separator_tops: Vec<u64>,
     pub blocks: Vec<PlacedBlock>,
+    pub tops_in_note: Vec<(NoteId, u64)>,
+    pub note_contents: Vec<NoteContent>,
     pub exact_heights: Vec<(usize, u32)>,
+}
+
+/// Where a note view's blocks start in the notebook view, and how tall they are together: its note height.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NoteContent {
+    pub top: u64,
+    pub note_height: u64,
 }
 
 impl Placed {
     pub fn block(&self, block: BlockId) -> Option<&PlacedBlock> {
         self.blocks.iter().find(|placed| placed.block == block)
+    }
+
+    pub fn top_in_note(&self, block: BlockId) -> Option<u64> {
+        let index = self
+            .blocks
+            .iter()
+            .position(|placed| placed.block == block)?;
+        self.tops_in_note.get(index).map(|(_, top)| *top)
+    }
+
+    pub fn below_paper(&self, paper: u64) -> Self {
+        Self {
+            notebook_height: self.notebook_height + paper,
+            separator_tops: self.separator_tops.iter().map(|top| top + paper).collect(),
+            blocks: self
+                .blocks
+                .iter()
+                .map(|placed| PlacedBlock {
+                    block_top: placed.block_top + paper,
+                    ..*placed
+                })
+                .collect(),
+            tops_in_note: self.tops_in_note.clone(),
+            note_contents: self
+                .note_contents
+                .iter()
+                .map(|content| NoteContent {
+                    top: content.top + paper,
+                    ..*content
+                })
+                .collect(),
+            exact_heights: self.exact_heights.clone(),
+        }
     }
 }
 
@@ -32,39 +72,116 @@ struct NoteViewHeights {
     found_exact: bool,
 }
 
-pub fn place(
-    notes: &[NoteEntry],
-    run: &LaidOutRun,
-    margins: NoteViewMargins,
-    viewport_height: u32,
-) -> Placed {
-    let mut groups = note_groups(run).into_iter().peekable();
-    let mut placed = Placed::default();
-    let mut note_view_top = 0;
-    for (index, note) in notes.iter().enumerate() {
-        if index > 0 {
-            placed.separator_tops.push(note_view_top);
-            note_view_top += u64::from(margins.separator_height);
-        }
-        let group = groups.next_if(|group| group.blocks[0].note == note.id);
-        let heights = note_view_heights(note, group.as_ref(), margins, viewport_height);
-        if heights.found_exact {
-            let height = u32::try_from(heights.note_height).unwrap_or(u32::MAX);
-            placed.exact_heights.push((index, height));
-        }
-        let mut block_top = note_view_top + heights.top_margin + heights.above_laid_out_blocks;
-        for laid_out in group.iter().flat_map(|group| group.blocks) {
-            placed.blocks.push(PlacedBlock {
-                block: laid_out.block,
-                block_top,
-                height: laid_out.height,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HeldMargins {
+    pub note: NoteId,
+    pub top_margin: u64,
+    pub bottom_margin: u64,
+}
+
+/// How far down its note the first laid out block sits when the run starts inside a note, so that blocks read or let
+/// go of above it leave it where it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RunPlace {
+    pub note: NoteId,
+    pub height_above_run: u64,
+}
+
+pub struct Placing<'view> {
+    pub notes: &'view [NoteEntry],
+    pub run: &'view LaidOutRun,
+    pub run_place: Option<RunPlace>,
+    pub held: &'view [HeldMargins],
+    pub margins: NoteViewMargins,
+    pub viewport_height: u32,
+    pub room_below_last_note: u32,
+}
+
+impl Placing<'_> {
+    pub fn place(&self) -> Placed {
+        let mut groups = note_groups(self.run).into_iter().peekable();
+        let mut placed = Placed::default();
+        let mut note_view_top = 0;
+        let mut last_bottom_margin = 0;
+        for (index, note) in self.notes.iter().enumerate() {
+            if index > 0 {
+                placed.separator_tops.push(note_view_top);
+                note_view_top += u64::from(self.margins.separator_height);
+            }
+            let group = groups.next_if(|group| group.blocks[0].note == note.id);
+            let heights = self.note_view_heights(index, group.as_ref());
+            if heights.found_exact {
+                let height = u32::try_from(heights.note_height).unwrap_or(u32::MAX);
+                placed.exact_heights.push((index, height));
+            }
+            let content_top = note_view_top + heights.top_margin;
+            placed.note_contents.push(NoteContent {
+                top: content_top,
+                note_height: heights.note_height,
             });
-            block_top += u64::from(laid_out.height);
+            let mut top_in_note = heights.above_laid_out_blocks;
+            for laid_out in group.iter().flat_map(|group| group.blocks) {
+                placed.blocks.push(PlacedBlock {
+                    block: laid_out.block,
+                    block_top: content_top + top_in_note,
+                    height: laid_out.height,
+                });
+                placed.tops_in_note.push((note.id, top_in_note));
+                top_in_note += u64::from(laid_out.height);
+            }
+            note_view_top += heights.top_margin + heights.note_height + heights.bottom_margin;
+            last_bottom_margin = heights.bottom_margin;
         }
-        note_view_top += heights.top_margin + heights.note_height + heights.bottom_margin;
+        let room_added = u64::from(self.room_below_last_note).saturating_sub(last_bottom_margin);
+        placed.notebook_height = note_view_top + room_added;
+        placed
     }
-    placed.notebook_height = note_view_top;
-    placed
+
+    pub fn margins_now(&self, note: NoteId) -> Option<HeldMargins> {
+        let index = self.notes.iter().position(|entry| entry.id == note)?;
+        let groups = note_groups(self.run);
+        let group = groups.iter().find(|group| group.blocks[0].note == note);
+        let heights = self.note_view_heights(index, group);
+        Some(HeldMargins {
+            note,
+            top_margin: heights.top_margin,
+            bottom_margin: heights.bottom_margin,
+        })
+    }
+
+    fn note_view_heights(&self, index: usize, group: Option<&NoteGroup<'_>>) -> NoteViewHeights {
+        let note = &self.notes[index];
+        let known_height = u64::from(note.exact_height.unwrap_or(note.estimated_height));
+        let run_place = self
+            .run_place
+            .filter(|place| place.note == note.id)
+            .map(|place| place.height_above_run);
+        let (note_height, above_laid_out_blocks, found_exact) = group
+            .map_or((known_height, 0, false), |group| {
+                heights_around(note, group, known_height, run_place)
+            });
+        if let Some(held) = self.held.iter().find(|held| held.note == note.id) {
+            return NoteViewHeights {
+                top_margin: held.top_margin,
+                note_height,
+                bottom_margin: held.bottom_margin,
+                above_laid_out_blocks,
+                found_exact,
+            };
+        }
+        let top_margin = u64::from(self.margins.top_margin);
+        let bottom_margin = u64::from(self.margins.bottom_margin);
+        let room_left = u64::from(self.viewport_height)
+            .saturating_sub(top_margin + note_height + bottom_margin);
+        let more_above = room_left * u64::from(self.margins.room_above_short_note_percent) / 100;
+        NoteViewHeights {
+            top_margin: top_margin + more_above,
+            note_height,
+            bottom_margin: bottom_margin + room_left - more_above,
+            above_laid_out_blocks,
+            found_exact,
+        }
+    }
 }
 
 fn note_groups(run: &LaidOutRun) -> Vec<NoteGroup<'_>> {
@@ -84,32 +201,12 @@ fn note_groups(run: &LaidOutRun) -> Vec<NoteGroup<'_>> {
         .collect()
 }
 
-fn note_view_heights(
+fn heights_around(
     note: &NoteEntry,
-    group: Option<&NoteGroup<'_>>,
-    margins: NoteViewMargins,
-    viewport_height: u32,
-) -> NoteViewHeights {
-    let known_height = u64::from(note.exact_height.unwrap_or(note.estimated_height));
-    let (note_height, above_laid_out_blocks, found_exact) = group
-        .map_or((known_height, 0, false), |group| {
-            heights_around(note, group, known_height)
-        });
-    let top_margin = u64::from(margins.top_margin);
-    let bottom_margin = u64::from(margins.bottom_margin);
-    let room_left =
-        u64::from(viewport_height).saturating_sub(top_margin + note_height + bottom_margin);
-    let more_above = room_left * ROOM_ABOVE_SHORT_NOTE.0 / ROOM_ABOVE_SHORT_NOTE.1;
-    NoteViewHeights {
-        top_margin: top_margin + more_above,
-        note_height,
-        bottom_margin: bottom_margin + room_left - more_above,
-        above_laid_out_blocks,
-        found_exact,
-    }
-}
-
-fn heights_around(note: &NoteEntry, group: &NoteGroup<'_>, known_height: u64) -> (u64, u64, bool) {
+    group: &NoteGroup<'_>,
+    known_height: u64,
+    run_place: Option<u64>,
+) -> (u64, u64, bool) {
     let laid_out_height: u64 = group
         .blocks
         .iter()
@@ -119,6 +216,14 @@ fn heights_around(note: &NoteEntry, group: &NoteGroup<'_>, known_height: u64) ->
         || u64::try_from(group.blocks.len()).unwrap_or(u64::MAX) >= note.block_count;
     if whole_note {
         return (laid_out_height, 0, true);
+    }
+    if let Some(above) = run_place.filter(|_| !group.at_note_start) {
+        let note_height = if group.at_note_end {
+            above + laid_out_height
+        } else {
+            known_height.max(above + laid_out_height)
+        };
+        return (note_height, above, false);
     }
     let rest = known_height.saturating_sub(laid_out_height);
     let above = match (group.at_note_start, group.at_note_end) {

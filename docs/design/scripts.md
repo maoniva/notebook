@@ -1,0 +1,249 @@
+# Scripts
+
+The format of a script, the text file of input and actions that is run against `notebook-app` on the test host
+(`docs/architecture.md`, "Words this document uses"). Most of Phase 1's behaviour is tested as scripts, and every
+ticket extends this one format with the steps and expectations it needs. The runner lives in
+`notebook-test-support`.
+
+## Where scripts live and how they run
+
+- A script is a file `crates/notebook-test-support/scripts/<name>.script`. Its name says what it shows, in plain
+  words joined by hyphens, such as `scroll-small-library`.
+- The test program of `notebook-test-support` runs every script there as a test of its own, named after the file
+  with hyphens turned into underscores (`scripts::scroll_small_library`). The crate's build script lists the folder,
+  so a new script needs no Rust: `livetree task test -- scroll_small_library` runs one.
+- A stored image of a frame is `scripts/stored-images/<name>.png`. Running the tests with `UPDATE_STORED_IMAGES=1`
+  writes each frame a script compares over its stored image instead of comparing.
+- Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library.
+- The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
+- The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a
+  real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
+  a driven window. `livetree task drive` runs every script on
+  Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
+  abilities are another platform's is not run there. Each script's saved frames, frame log and report go to
+  `/var/tmp/notebook-rust/driven/<name>/`.
+
+## The shape of a script
+
+A script is lines of words. A blank line is skipped, and so is a line whose first character, after any spaces, is
+`#`: a script explains itself in such lines, because a script is not code. Spaces at the start of a line are
+ignored, so the blocks of a note can be indented under it. Words are separated by spaces, and a comma is a word of
+its own; text in double quotes is one word, in which `\"` is a quote, `\\` a backslash, `\n` a line break, `\r` a carriage return and `\t` a tab.
+
+The first lines set the scene, and every other line is a step. The scene is complete at the first step, and the
+host starts the app there, at host time zero:
+
+| Line | Meaning |
+|---|---|
+| `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small` |
+| `library empty` | Open a new library file that holds no notebook, as on a first launch |
+| `note`, then block lines | Open a library written in the script instead (below) |
+| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. |
+| `app area <width> by <height>` | The size of the app area in pixels, at a scale of 1 |
+| `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
+| `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
+| `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
+
+Each scene line is required once, except that a script names a library or writes notes, never both, and the default
+text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
+written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
+images stay the literals they were worked out at whatever the app's default is. A script about the app's own
+default, such as `default-text-size`, names `default text size of the app`. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
+default text size its scene says, too; the real program run by `screenshot` and `speed` opens at the app's own.
+
+### A library written in the script
+
+Each `note` line starts a note, and the block lines after it are its blocks, in order:
+
+```
+note
+  large heading "Groceries"
+  checkbox unchecked "Eggs"
+  checkbox checked indent 1 "From the market"
+  body "***"
+```
+
+A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `numbered`, `checkbox checked` or
+`checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then its spans, if any, in
+order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
+then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The
+notes are created an
+hour apart, in the order written, and every id and order key is fixed, so a written library is the same on every
+run.
+
+## Steps
+
+A step is input to the app or an expectation of what the app did. Expectations start with `expect`. A step that is
+not met stops the script, and the runner prints the file's path, the line and what differed:
+
+```
+.../crates/notebook-test-support/scripts/scroll-small-library.script:14: expected the viewport offset 4180, but it is 4125
+```
+
+A step the app panics on is reported the same way, with the panic's message.
+
+### Input
+
+| Step | Meaning |
+|---|---|
+| `refresh` | The screen refreshes: the app draws a frame if it asked for one |
+| `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
+| `scroll <n> lines up` or `down` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area |
+| `scroll <n> pixels up` or `down` | A smooth wheel moves `n` pixels, at the middle of the app area |
+| `fingers down` | Fingers touch the trackpad, at the middle of the app area: a `FingerStart` with no movement |
+| `fingers move <n> pixels up` or `down` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
+| `fingers up` | The fingers lift from the trackpad: a `FingerEnd` with no movement |
+| `move scroller to <offset> dragging` | The scroller the host owns moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scroller has one. |
+| `move scroller by <distance> dragging` | The scroller the host owns moves on by `distance` from where it is, as a platform scroller's motion carries on from where the app's last `SetScroller` put it; the motion words are as in `move scroller to`. The test host plays the platform's scroller: it takes each `SetScroller` and each move. |
+| `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
+| `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
+| `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
+| `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
+| `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
+| `shift click at <x> <y>` | The same with Shift held down |
+| `press control for <action>`, `click control for <action>` | `press at` or `click at` the middle of the control the last frame drew that names the action, such as `bold`, or of the toolbar's `list` or `more` control, or the more menu's `open edit menu`. The runner finds the control where the app says it drew it, since a script presses a control by what it does; a frame that drew no control for the action fails the step, and so does a toolbar control scrolled so far that its middle is outside the bar. |
+| `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. |
+| `type "<text>"` | Each character of the text is typed with a key of its own, pressed and released with its text: the app ignores the key, so the host types its text over the selection through the text input document. `expect handled` and `expect ignored` look at the last press. |
+| `input method commits "<text>"` | An input method commits the text over the composing text if there is any and the selection otherwise, through the text input document; the text may hold line breaks, written `\n` |
+| `input method composes "<text>"` | An input method composes the text over the composing text if there is any and the selection otherwise, with the caret at its end and no clauses; `with caret at <n>` after it puts the caret `n` bytes into the composing text, and `in clauses <start> to <end>, <start> to <end> active, ...` gives its clauses, in bytes from its start, with the one being converted marked `active`. Empty text takes the composition away. |
+| `input method ends composing` | The input method ends the composition, keeping its text, as macOS's `unmarkText` does |
+| `input method deletes <n> bytes before and <n> bytes after` | An input method deletes text before and after the selection, measured from the composing text's ends while there is any, as Wayland's do |
+| `input method replaces <start> to <end> with "<text>"` | An input method replaces that range of the input text, in bytes, wherever the selection is, as macOS's and iOS's may |
+| `platform selects <anchor> to <head>` | The platform moves the selection to that selection anchor and head, in bytes of the input text, through the text input document, as its selection gestures do |
+| `covered insets <top> <right> <bottom> <left>` | The platform covers the app area that far in from each edge, as a phone's status bar and home indicator do |
+| `finger down at <x> <y>`, `finger moves to <x> <y>`, `finger up at <x> <y>` | A finger touches the app area at the point, moves there or lifts there: a pointer of its own, with `PointerKind::Finger`, as a host whose platform runs its own gestures passes a touch it leaves to the app. `finger cancelled at <x> <y>` is the platform taking the finger away (`Cancel`). |
+| `second finger down at <x> <y>`, `second finger up at <x> <y>` | A second finger, with a pointer of its own, touches or lifts while the first is down |
+| `tap at <x> <y>` | The finger touches the point and lifts there at once; `expect handled` and `expect ignored` look at the touch |
+| `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
+| `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
+| `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
+| `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would, for a script that wants an anchor it did not scroll to |
+| `window placed <w> by <h>`, `window placed <w> by <h> at <x> <y>` | The host reports the window's place: a `WindowPlaced` with its inside `w` by `h` pixels and its frame's top left corner at `x`, `y` of the screen, or with no position, as on Wayland. The app area takes the size first, as a resize does. With `maximised` after it, the place is one the window returns to and the app area is left as it is. |
+| `app goes to background`, `app comes to foreground` | The app leaves the screen or comes back: a `Lifecycle(Background)` or `Lifecycle(Foreground)` |
+| `close window` | The person asks to close the window: a `Lifecycle(CloseRequested)`. The test host closes it once the app asks to close, and `launch again` opens it again. |
+| `storage refuses saves`, `storage accepts saves` | From now on, storage answers every save as failed without writing it, or writes them again. Every other request is answered as before. |
+| `storage holds replies back` | From now on, storage keeps each reply the app does not wait for until the script lets it through, as a slow storage thread would. A reply the app waits for, such as a save's, comes when it waits, with every reply held before it, in the order they were sent. Until then storage answers at once: each reply is ready by the time the app next looks for one, which is what a script that says nothing gets. |
+| `storage lets replies through` | Every reply held back is ready, in order, and storage wakes the app through the host, as the storage thread does when it sends a reply; replies to later requests are still held. |
+| `storage answers at once` | Lets every held reply through as `storage lets replies through` does, and stops holding replies back. |
+| `storage takes <n> ms over each save` | From now on, storage takes `n` more milliseconds of the wall clock over each save, not of the host's clock. An app that waits for a save is then seen waiting, and one that does not is seen asking for more before the save is answered. |
+| `clipboard answers` | The clipboard answers the oldest request the app made of it that is not answered yet, as a clipboard would: a write is kept and answered as written, and a read is answered with what the clipboard holds in the formats the read asks for, in its order, which is nothing until something is written, and a check with whether it holds any of them. The clipboard is the script's, so what it holds lasts over `launch again`, as the platform's does, and requests the app made before are forgotten. |
+| `clipboard refuses` | The clipboard refuses the oldest unanswered request the app made of it: `Failed(Refused)` |
+| `clipboard holds a fragment of <n> body blocks counting "<text>"` | The clipboard holds a fragment in the app's own format of `n` body blocks, each the text, a space and its number from 1, with their plain text beside it, as a copy in another window of the app would leave it |
+| `clipboard holds plain text "<text>"` | The clipboard holds plain text alone, as a copy in another app would leave it; with `beside "<format>" holding "<text>"` after it, it also holds that text in a second format of that name |
+| `repeat until no frame, <step>, <step>, ...` | Takes the steps after it in turn, again and again, until a `refresh` among them draws no frame, which ends the repeat at once. The steps must hold a `refresh`, and cannot hold another repeat. A step that is not met fails the line, naming the round. It fails after 100,000 rounds. |
+
+### Expectations
+
+| Expectation | What it checks |
+|---|---|
+| `expect frame` | The last `refresh` drew a frame |
+| `expect no frame` | The last `refresh` drew none, because the app asked for none |
+| `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
+| `expect viewport offset <n>` | The viewport offset now, in whole pixels |
+| `expect blocks drawn` | The last frame drew at least one block |
+| `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom; `expect block tops none` when it drew none |
+| `expect text size <n>` | The text size blocks are laid out in now, in whole pixels |
+| `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
+| `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
+| `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
+| `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
+| `expect blocks loaded from note <n> block <n> to note <n> block <n>` | Every block of the library from the first named through the second, in notebook order, is loaded; with `and no others` after it, no other block is loaded either |
+| `expect caret drawn at <x> <y>` | The last frame drew the caret with its top left corner at that point of the app area |
+| `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
+| `expect blocks drawn at <y> <y> ...` | How far below the top of the app area the last frame drew each block it drew, in notebook order, in whole pixels: a list drag draws blocks away from their block tops |
+| `expect lifted item drawn at <x> <y>` | The last frame drew a list item lifted by a list drag with its first block's top left corner at that point of the app area; `expect no lifted item` when it drew none |
+| `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
+| `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
+| `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
+| `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
+| `expect note <n> holds <count> blocks` | The note numbered `n` holds that many blocks |
+| `expect clipboard plain text "<text>"` | The plain text the clipboard holds, written beside the app's own format; a line break is written `\n` and a tab `\t` |
+| `expect unanswered clipboard requests <n>` | How many requests the app made of the clipboard that are not answered yet |
+| `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
+| `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |
+| `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
+| `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
+| `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
+| `expect block reads <read>, ...` | The reads of blocks the app sent storage since the last such expectation, in order, each `at launch`, `forward`, `backward`, `of a note` or `around a place`, and each written with a count before it, as in `20 around a place`, when it comes that many times in a row, and with `of <n> blocks` after it, as in `forward of 37 blocks`, to say how many blocks a read asked for; `expect block reads none` when it sent none |
+| `expect haptics <haptic> at <t> ms, ...` | The haptics the app asked the host to play since the last such expectation, each `armed` or `disarmed`, with the host's time when it asked, counted from the start in the script's waits; `expect haptics none` when there were none. Under a host that plays no haptics it expects none whatever it lists, since such a host gets no request, so one script checks both. |
+| `expect saves <answer>, ...` | Storage's answers to the saves the app sent since the last such expectation, in order, each `saved` or `refused`; `expect saves none` when it sent none. Every save the app sends is answered before the step that sent it ends. |
+| `expect window closes`, `expect window stays open` | Whether the app has asked the host to close the window since it was launched |
+| `expect note <n> modified at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n`, from 1, was last modified, as the app holds it, in UTC with milliseconds |
+| `expect note <n> created at <yyyy-mm-dd> <hh:mm:ss.mmm>` | When the note numbered `n` was created, as the app holds it, in the same form |
+| `expect notebook named "<name>"` | The name of the open notebook, as the app holds it |
+| `expect viewport anchor at note <n> block <n>, <d> pixels below the viewport top` | The viewport anchor now: its block, and how far its top sits below the top of the viewport, negative when above it |
+| `expect toolbar at <x> <y> <width> by <height>` | The last frame drew the toolbar with its top left corner at that point of the app area and that size; `expect no toolbar` when it drew none |
+| `expect toolbar controls <action>, <action> ...` | The controls in the row of the toolbar the last frame drew, scrolled into the bar or not, from the leading end, each by its name (the name of its action, `list next <kind>` for the list control with the kind a press gives next, or `more`), with `on` after it when it was shown on and `disabled` when it could not be pressed, as in `cut, bold on, list next numbered, undo disabled` |
+| `expect paste control at <x> <y> <w> by <h>`, `expect no paste control` | Where the last frame named the platform's paste control (`Frame::paste_control`), or that it named none |
+| `platform paste control pressed` | The person presses the platform's own paste control the last frame named, which comes to the app as the platform's paste command, `TextCommand::Paste`; it fails on a host without one or when the last frame named none |
+| `expect edit menus shown <n>` | How many times the app asked the host to show the platform's edit menu (`ShowEditMenu`) |
+| `expect control for <action> at <x> <y>, <w> by <h>` | The last frame drew the control that names the action, such as `new note`, with its top left corner at that point of the app area and that size; `expect no control for <action>` when it drew none |
+| `expect hit kind at <x> <y> <kind>` | What the app says lies under the point when a host asks before letting one of the platform's gestures begin: `text`, `control` or `background` |
+| `expect text input requests <request>, ...` | The text input requests the app made since the last such expectation, in order, each `start`, `stop`, `end composing`, or `changed` and what changed, `text`, `selection` and `geometry` joined by `and`, as in `changed text and selection`; `expect text input requests none` when it made none |
+| `expect notebook height <n>` | The notebook height now, in whole pixels |
+| `expect window opens <w> by <h>`, `... at <x> <y>`, `... maximised` | What the app answered when the host last asked where to open the window, at launch or `launch again`, written as in `window placed`; `expect window opens where the host chooses` when it answered none |
+| `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
+| `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
+| `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
+
+## On the script driver
+
+Every step means what it means on the test host, with these differences:
+
+- `refresh` and `force frame` present the frame through the host's presenting path, and save the image presented.
+- `scroll` gives the host a wheel turned by lines or by device pixels at the middle of the app area, in the units the
+  platform reports.
+- `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
+  them, and `type` gives it each character's key going down with its text and then up.
+- `input method commits` gives the host an input method's commit, which it applies through the text input document.
+- `input method composes` and `input method deletes` give the Linux host winit's `Preedit` and `DeleteSurrounding`.
+  winit gives no clauses, no end to a composition but a commit, and no range away from the caret, so composing in
+  clauses, `input method ends composing` and `input method replaces` fail the step there. The macOS host takes them
+  as `AppKit`'s calls of `NSTextInputClient`: `setMarkedText:selectedRange:replacementRange:` with the clauses,
+  `unmarkText` and `insertText:replacementRange:` with the range; `input method deletes` fails the step there, since
+  `AppKit` has no call for it.
+- On the Mac, `type` and `press keys for` give the content view's key handling each key, and a key the text input
+  system takes is turned into text or a command as `AppKit`'s standard key bindings do for a keyboard layout that
+  composes nothing, not through the input source the person chose (`docs/not-yet.md`).
+- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and
+  `click control for` give the host the modifier keys held, the pointer's place in device pixels and the primary
+  button going down or up there; `window gains focus` and `window loses focus` give it the focus.
+- `launch again` starts the new app in the same window, since a process keeps one event loop.
+- `app goes to background` and `app comes to foreground` give the host the window hidden and shown again, and
+  `close window` the platform's request to close it; the window stays open for a `launch again`. The storage steps
+  and `expect saves` are the runner's own, between the app and the storage thread, and mean the same there.
+- `clipboard answers`, `clipboard refuses` and `clipboard holds` are the runner's own, as the storage steps are: a
+  driven window answers no host service itself and passes the runner's replies to the app as its service would.
+- `app area` asks the platform for a window of that size.
+- `window placed` asks the platform to move the window and to give its inside that size, or to maximise it, and
+  gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
+  leaves the window where it is, since it is the same window.
+- The finger steps and `tap at` fail the step: the Linux host passes no touches.
+- `platform selects`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
+  gestures itself and has no covered parts and no on-screen keyboard.
+- `expect frame like` compares the image the host presented, and fails at a scale other than 1. The driven window
+  on the Mac draws at the scale the scene names, 1, in place of its screen's 2, so its frames compare with the stored
+  images; the Linux host draws at its screen's.
+- `app area` cannot be taller or wider than the display the driven window opens on: the agent display on the Mac is
+  1440 × 900 points, and `AppKit` keeps a window inside it, so a script that asks for more fails there
+  (`docs/not-yet.md`).
+- Which renderer drew a frame: the graphics card target (vello_gpu) on both desktop hosts, on the Mac's graphics card
+  and, under Xvfb on Linux, on the software driver; the driven window reads each frame back after presenting it. The
+  stored images and the test host are drawn by the processor target (vello_cpu). **The rule for stored images:** a
+  frame drawn on the graphics card may differ from the stored image by at most 2 in any channel of any pixel, and one
+  drawn on the processor not at all; the driver takes the number from the host (`host::driven::FRAME_CHANNEL_TOLERANCE`,
+  which is `drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`). On 19 November 2026 every stored image a script
+  compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded rectangle in
+  `toolbar-shown-over-a-selection`, 8 pixels at 2. On Linux the same day, every script passed on the software driver
+  under it, and the end-to-end check's frames differed by 2 at about a dozen pixels on glyph edges, by 1 elsewhere.
+  `livetree task graphics-card-pixels` holds its own drawing, which has no toolbar, to 1, on the Intel card and on the
+  software driver. A stored image is drawn on the processor and never stored from the graphics card.
+- After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
+  a script ends with the app at rest.
+
+## Extending the format
+
+A ticket that needs a new step or expectation adds it here and to the runner in the same change, with what it
+does on the script driver if it needs more of the script host than the steps before it, phrased in glossary
+terms and plain words as the ones above are. An expectation compares against literal values written in the script,
+never against values the runner works out the way the app does.

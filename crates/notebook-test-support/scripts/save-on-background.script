@@ -1,0 +1,26 @@
+# The app saves what is unsaved when it leaves the screen, at once, since a host may stop it after that without
+# another event. Leaving the screen with nothing unsaved and the viewport anchor where it was saved makes no save.
+
+note
+  body "Milk"
+host linux desktop, ios
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type " and bread"
+wait 100 ms
+expect saves none
+app goes to background
+expect saves saved
+expect window stays open
+wait 10000 ms
+expect saves none
+
+app comes to foreground
+app goes to background
+expect saves none
+
+launch again
+refresh
+expect note 1 blocks body "Milk and bread"

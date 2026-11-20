@@ -1,0 +1,47 @@
+# A burst of typing is one undo step, however long it pauses: Undo takes all of it away at once, Backspace and Return
+# inside the burst too, as `UITextView` does. Undo then has nothing left to take away. Typing in another note starts
+# an undo step of its own, as each note is undone apart.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 1 offset 4
+
+type " and"
+wait 5000 ms
+type " brea"
+press keys for delete backward
+press keys for split block
+type "jam"
+expect note 2 blocks body "Milk and bre", body "jam"
+
+press keys for undo
+expect handled
+expect note 2 blocks body "Milk"
+expect caret at note 2 block 1 offset 4
+expect note 2 block ids "019b7711-9680-7922-910a-e3d566858484"
+
+press keys for undo
+expect ignored
+expect note 2 blocks body "Milk"
+expect note 1 blocks body "Eggs"
+
+press keys for move up
+type "s"
+press keys for move down
+type "!"
+expect note 1 blocks body "Eggss"
+expect note 2 blocks body "Milk!"
+press keys for undo
+expect note 1 blocks body "Eggss"
+expect note 2 blocks body "Milk"
+press keys for undo
+expect note 1 blocks body "Eggs"
+refresh
+expect frame

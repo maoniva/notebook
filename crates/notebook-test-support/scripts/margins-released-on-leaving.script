@@ -1,0 +1,87 @@
+# A short note's held margins are given up only when giving them up moves nothing on screen: once its note view's
+# blocks and note separator, held or given up, are all off screen, as when the person scrolls away. A caret that
+# goes to another note on screen leaves them held, since giving them up would move what is on screen.
+#
+# The scene is the one of typing-in-short-note-holds-margins: the second note's blocks start at 1030 while it is
+# as short as it was written. One block of 34 pixels more takes 13 pixels from its top margin once given up.
+
+note
+  body "Line 1."
+  body "Line 2."
+  body "Line 3."
+  body "Line 4."
+  body "Line 5."
+  body "Line 6."
+  body "Line 7."
+  body "Line 8."
+  body "Line 9."
+  body "Line 10."
+  body "Line 11."
+  body "Line 12."
+  body "Line 13."
+  body "Line 14."
+  body "Line 15."
+  body "Line 16."
+  body "Line 17."
+  body "Line 18."
+  body "Line 19."
+  body "Line 20."
+note
+  small heading "Second"
+  body "The second note starts above and ends here."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 809
+expect block tops 1030 1074
+press keys for split block
+type "Milk"
+refresh
+expect frame
+expect viewport offset 809
+expect block tops 1030 1074 1108
+
+# The caret goes to the first note's last block, while the second note's blocks are on screen: they stay.
+scroll 89 pixels up
+refresh
+expect frame
+expect viewport offset 720
+expect block tops 710 1030 1074 1108
+click at 400 10
+expect caret at note 1 block 20 offset 8
+refresh
+expect frame
+expect viewport offset 720
+expect block tops 710 1030 1074 1108
+
+# Scrolled until the held blocks leave the viewport, the margins are still held while a block given up would come
+# into view at 1017, and given up 12 pixels further.
+scroll 291 pixels up
+refresh
+expect frame
+expect viewport offset 429
+expect block tops 404 438 472 506 540 574 608 642 676 710
+expect no drift
+scroll 12 pixels up
+refresh
+expect frame
+expect viewport offset 417
+expect block tops 404 438 472 506 540 574 608 642 676 710
+expect no drift
+scroll 392 pixels down
+refresh
+expect frame
+expect viewport offset 809
+expect block tops 1017 1061 1095
+expect no drift
+
+# Typing in the second note again holds its margins as they are now.
+click at 400 400
+expect caret at note 2 block 3 offset 4
+press keys for split block
+refresh
+expect frame
+expect viewport offset 809
+expect block tops 1017 1061 1095 1129

@@ -1,0 +1,71 @@
+# Every control of the toolbar runs the action it names, exactly as the action's keys do, and the list control gives
+# bullet, numbered, checkbox and none in turn. With a mouse the toolbar holds the list control, outdent and indent,
+# the five formats, and the headings as one segmented control, in one row: 8 square controls of 26, 3 dividers of
+# 7, 11 gaps of 2, the 3 before the headings, 3 segments of 30 and 5 at each end make it 354 wide. It floats above the
+# selection: the second block's top is 259, so its top is 259 - 8 - 36 = 215, and centred on "Eggs" it would pass the
+# left edge, so it keeps 12 from it.
+
+note
+  body "Shopping"
+  body "Eggs and milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 95 272
+click at 95 272
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
+refresh
+expect toolbar at 12 215 354 by 36
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body on
+
+click control for bold
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold 0 to 4
+refresh
+click control for italic
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic 0 to 4
+refresh
+click control for underline
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline 0 to 4
+refresh
+click control for strikethrough
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+click control for highlight
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+expect toolbar controls list next bullet, outdent, indent, bold on, italic on, underline on, strikethrough on, highlight on, large heading, small heading, body on
+
+click control for large heading
+expect note 1 blocks body "Shopping", large heading "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+click control for small heading
+expect note 1 blocks body "Shopping", small heading "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+click control for body
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+
+click control for indent
+expect note 1 blocks body "Shopping", body indent 1 "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+click control for outdent
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+
+click control for list
+expect note 1 blocks body "Shopping", bullet "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+click control for list
+expect note 1 blocks body "Shopping", numbered "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+click control for list
+expect note 1 blocks body "Shopping", checkbox unchecked "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+expect toolbar controls list next none, outdent, indent, bold on, italic on, underline on, strikethrough on, highlight on, large heading, small heading, body
+click control for list
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
+refresh
+expect toolbar at 12 215 354 by 36

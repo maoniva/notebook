@@ -1,6 +1,6 @@
 [package]
 name = "notebook-library"
-description = "The open library in memory: the loaded blocks, and the reads that load more."
+description = "The open library in memory: the loaded blocks, the reads that load more, the patches applied to them, undo steps and saving."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,13 +11,10 @@ autotests = false
 test = false
 doctest = false
 
-[[test]]
-name = "notebook-library"
-path = "tests/main.rs"
-
 [lints]
 workspace = true
 
 [dependencies]
+notebook-editing = { path = "../notebook-editing" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }

@@ -3,8 +3,10 @@
 mod pixels;
 
 pub use pixels::{
-    LARGEST_EXACT_WHOLE_PIXELS, pixels_from_f64, pixels_from_whole, whole_pixels_at_most,
-    whole_pixels_covering, whole_pixels_toward_zero,
+    LARGEST_EXACT_WHOLE_PIXELS, device_pixels_covering, pixels_from_device, pixels_from_f64,
+    pixels_from_whole, pixels_from_whole_i64, pixels_from_whole_u32, whole_pixels_as_f64,
+    whole_pixels_at_most, whole_pixels_at_most_from_zero, whole_pixels_covering,
+    whole_pixels_difference, whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
 };
 
 /// A place, measured right and down from an origin.
@@ -55,6 +57,14 @@ impl Rect {
     #[must_use]
     pub const fn new(origin: Point, size: Size) -> Self {
         Self { origin, size }
+    }
+
+    /// Whether `point` lies in the rectangle: from its top left corner up to, and not on, its right and bottom
+    /// edges.
+    #[must_use]
+    pub fn contains(&self, point: Point) -> bool {
+        (self.origin.x..self.origin.x + self.size.width).contains(&point.x)
+            && (self.origin.y..self.origin.y + self.size.height).contains(&point.y)
     }
 }
 

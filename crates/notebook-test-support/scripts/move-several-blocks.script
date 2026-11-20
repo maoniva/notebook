@@ -1,0 +1,26 @@
+# Every block the selection touches moves together, and the selection stays on the same text.
+
+note
+  body "One"
+  body "Two"
+  body "Three"
+  body "Four"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for extend selection up
+expect selection from note 1 block 4 offset 4 to note 1 block 3 offset 4
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002"
+press keys for move blocks up
+expect handled
+expect note 1 blocks body "One", body "Three", body "Four", body "Two"
+expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a801-7a81-928a-f8fe9ad61584"
+expect selection from note 1 block 3 offset 4 to note 1 block 2 offset 4
+press keys for move blocks up
+expect note 1 blocks body "Three", body "Four", body "One", body "Two"
+expect note 1 block ids "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584"
+expect selection from note 1 block 2 offset 4 to note 1 block 1 offset 4
+refresh
+expect frame

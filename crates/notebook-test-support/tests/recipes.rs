@@ -17,13 +17,14 @@ fn kind_names(content: &Save) -> BTreeSet<&'static str> {
         .blocks
         .iter()
         .map(|note_block| match note_block.block.kind() {
+            Kind::Body if note_block.block.is_section_break() => "section break",
             Kind::Body => "body",
             Kind::LargeHeading => "large heading",
             Kind::SmallHeading => "small heading",
             Kind::Bullet => "bullet",
             Kind::Numbered => "numbered",
-            Kind::Task { done: false } => "task",
-            Kind::Task { done: true } => "done task",
+            Kind::Checkbox { checked: false } => "unchecked checkbox",
+            Kind::Checkbox { checked: true } => "checked checkbox",
         })
         .collect()
 }
@@ -44,14 +45,15 @@ fn formats_used(content: &Save) -> Formats {
         .fold(Formats::NONE, |formats, span| formats.with(span.formats))
 }
 
-const EVERY_KIND: [&str; 7] = [
+const EVERY_KIND: [&str; 8] = [
     "body",
     "bullet",
-    "done task",
+    "checked checkbox",
     "large heading",
     "numbered",
+    "section break",
     "small heading",
-    "task",
+    "unchecked checkbox",
 ];
 
 const EVERY_FORMAT: Formats = Formats::BOLD
@@ -88,7 +90,7 @@ fn the_large_recipe_holds_every_kind_indent_and_format() {
 fn the_small_recipe_holds_every_kind_and_format_in_four_notes() {
     let content = Recipe::SMALL.content();
 
-    assert_eq!(block_counts(&content), [10, 10, 11, 7]);
+    assert_eq!(block_counts(&content), [9, 7, 8, 12]);
     assert_eq!(
         kind_names(&content).into_iter().collect::<Vec<_>>(),
         EVERY_KIND
@@ -108,10 +110,7 @@ fn a_list_item_is_never_more_than_one_deeper_than_the_block_before_it() {
     let mut previous: Option<(_, u8)> = None;
     for note_block in &content.blocks {
         let indent = note_block.block.indent().get();
-        let is_list_item = matches!(
-            note_block.block.kind(),
-            Kind::Bullet | Kind::Numbered | Kind::Task { .. }
-        );
+        let is_list_item = note_block.block.kind().is_list_item();
         let limit = match previous {
             Some((note, previous_indent)) if note == note_block.note => previous_indent + 1,
             _ => 0,
@@ -126,4 +125,11 @@ fn recipes_are_found_by_name() {
     assert_eq!(Recipe::named("small"), Some(Recipe::SMALL));
     assert_eq!(Recipe::named("large"), Some(Recipe::LARGE));
     assert_eq!(Recipe::named("medium"), None);
+}
+
+#[test]
+fn the_small_library_as_plain_text_holds_its_thirty_six_blocks_and_a_line_between_notes() {
+    let text = Recipe::SMALL.plain_text();
+
+    assert_eq!(text.lines().count(), 39);
 }

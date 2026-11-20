@@ -1,0 +1,140 @@
+# The machines
+
+What an agent needs to know to build, test and run things on the Linux machine and on the Mac. Each fact was true
+when written; check it still holds before relying on it, and fix this file when one no longer does.
+
+## Both machines
+
+- Run every build, test and other heavy command through `livetree task`, for example
+  `livetree task --heavy -- cargo test`. Read `livetree task --agents-md` once: it explains queueing, exit code 75
+  and the quiet lease for speed measurements. Several agents build at once, so expect to wait.
+- `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
+  `livetree` from your worktree and `cd` inside the command:
+  `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
+- To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
+  ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
+- Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
+  in a folder named after the behaviour or crate the work is about, never after a ticket (`CODING_STANDARDS.md`,
+  "Names"): `/var/tmp/notebook-rust/<behaviour>/`.
+
+## The Linux machine
+
+- 12 cores, 15 GB of memory, Intel UHD 630 graphics. `sudo` needs no password. `tools/setup-linux.sh` installs what
+  the machine lacks. Other agents may hold the `apt` lock: pass `-o DPkg::Lock::Timeout=600`.
+- The one real display is the owner's and is asleep, and `livetree` will not wake it, so a display lease
+  (`--requires-display`, or `requiresDisplay` in `.ltconf`) is never granted and waits without end. A program run
+  under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
+  `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place`, `clipboard`, `end-to-end` and `speed`
+  tasks do this already.
+- Each worktree has its own `target` folder of several GB, so the first build in a new worktree is slow.
+- `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
+  worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
+  run only your scripts with `livetree task drive -- <script-name> ...`.
+- The program draws on the graphics card through Vulkan. Under Xvfb the Intel card cannot present (no DRI3, Mesa says
+  "No DRI3 support detected"), so the program draws with the software driver, lavapipe, and its frame log says
+  `drawing with the software driver`. To use the card, run a headless GNOME Shell (`gnome-shell --wayland --headless
+  --virtual-monitor WxH --wayland-display <name>`) on a session bus of its own, as `input-method` and `speed` do.
+  Its traps:
+  - Start the session bus itself with the session's `XDG_*` folders in its environment (`dbus-run-session` under
+    `env`, or `dbus-daemon` given them): the services it starts, dconf among them, take their folders from the bus,
+    not from the caller, so a `gsettings set` otherwise writes the owner's own `~/.config/dconf`.
+  - A Wayland socket's path must fit in 108 bytes: keep `XDG_RUNTIME_DIR` short, not under a worktree.
+  - Leave out `--no-x11` for X11: Xwayland's display is in the shell's log (`Using public X11 display :N`) and its
+    `XAUTHORITY` is `$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*`.
+  - IBus names its address file after `WAYLAND_DISPLAY`, so run `ibus` with it set, also for an X11 client.
+  - `xdotool` reaches no window there, which has no keyboard focus from it. Send input through Mutter's
+    RemoteDesktop interface (`tools/remote-desktop-input.py`), from one process for the whole session: a new
+    session's keyboard loses an X11 client's composing, and a new pointer reaches a window only after it moved in it.
+  - The shell opens in its overview: press Escape first. The pointer starts in the top left corner, the hot corner,
+    so its first move opens the overview again: turn hot corners off with `gsettings set
+    org.gnome.desktop.interface enable-hot-corners false` on the session bus before starting the shell.
+  - A window too large for the virtual monitor is maximised: give the monitor room for the window and the top bar.
+- Generated libraries are kept in a folder per library file version,
+  `/var/tmp/notebook-rust/generated-libraries/version-<n>/`, so a branch that raises the version makes its own.
+
+## The Mac
+
+`ssh avinoam.local`. The owner shares it and may be using it: use it only for a ticket that needs the Mac, never
+stop or close anything of the owner's, and do every part that needs no Mac on Linux first. If the Mac stops
+answering or is too busy, finish the Linux part and say exactly what is left for the Mac.
+
+### A checkout there
+
+`tools/sync-mac.sh <folder>` checks the current branch out on the Mac in a folder under `/var/tmp/notebook-rust/`,
+for example `/var/tmp/notebook-rust/<behaviour>`. Run again, it moves that checkout to the branch's new commit and
+leaves its `target` folder. `tools/sync-mac.sh --work-tree <folder>` copies the files as they are, with what is not
+committed, into a checkout made the first way, for a quick try.
+
+The Mac cannot resolve `index.crates.io`, so builds there are offline, from crates vendored in
+`/var/tmp/notebook-rust/vendor` and named by `/var/tmp/notebook-rust/.cargo/config.toml`, which every checkout under
+`/var/tmp/notebook-rust/` picks up. The script vendors again whenever `Cargo.lock` has changed. A checkout synced
+from an older `Cargo.lock` may then miss a crate: sync it again.
+
+### Shell and toolchain
+
+`. tools/mac-env.sh`, from the checkout's root, sets the `PATH` to build with: the pinned toolchain first (the Mac's
+`~/.cargo/bin/cargo` is a plain cargo that ignores `rust-toolchain.toml`), then `livetree`, Homebrew and `idb`,
+none of which is on an `ssh` command's `PATH`.
+
+### Building
+
+- A `--heavy` job can wait without end for memory while the owner's apps run. Build with
+  `livetree task --medium -- cargo ... -j 2` (about 70 s for a release build of the desktop program).
+- Signing for the iPhone needs the login keychain, which an `ssh` shell cannot use: run it through
+  `tools/in-login-session.sh`. `docs/installing.md` has the whole install sequence.
+
+### What an agent cannot do there
+
+- Agent sessions lack the Accessibility and Screen Recording permissions: no synthetic scroll or key events to a
+  macOS app, and no `screencapture` of another app's window. Only the owner can grant them, in System Settings.
+  The app saves its own frames and takes scripted input instead (`docs/design/driving-a-host.md`).
+- A window opens only on the display the owner marked for agents (`livetree display` lists it as `agent`: the
+  built-in display, 60 Hz at a scale of 2), never on the owner's own. Lease it with
+  `livetree task --requires-display agent [--exclusive] -- <command>`, add `--exclusive` for a timing run, and set
+  `HOST_WINDOW_REGION` from the lease's `LIVETREE_DISPLAY_REGION`: the macOS host opens its windows in that
+  region. `tools/mac-agent-display.sh` does both, and checks each window with `livetree display check --pid`; the
+  tools below use it. LiveTree cannot move an `ssh` session's windows itself, which lacks Accessibility. Open a
+  window only when an acceptance criterion needs it, close it afterwards, and never run the desktop program's tests
+  in a way that opens a window.
+
+### What an agent can drive there, and what needs the owner's hand
+
+- `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
+  (`tools/drive-mac.sh`): one window per script on the leased agent display, which ignores the mouse, never takes
+  the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance, so
+  `expect frame like` compares there, allowing 2 in a channel for the graphics card (`docs/design/scripts.md`). A
+  script whose app area is taller than the display's 900 points fails there.
+- `tools/compare-scrolling-mac.sh [scroll ...]` runs a scroll on the program and on `NSTextView` and prints where
+  their traces differ (`docs/design/driving-a-host.md`, "Scroll traces on macOS"). It plays trackpad drags, wheel
+  clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission, on the
+  agent display, leased alone. Numbers from different displays do not compare: say which display, refresh and
+  scale a number was taken on.
+- Momentum needs the owner's hand: `NSScrollView` ignores momentum it did not make. The owner runs
+  `tools/compare-scrolling-mac.sh by-hand`, which opens its windows on the owner's own display with no lease,
+  scrolls each of the two windows with the trackpad and closes it with its red button.
+- Before a run that opens a window, check that the owner is not using the program: `pgrep -x notebook-desktop`.
+  Never stop it.
+- The macOS host draws on the graphics card, which gives no drawable to a window that cannot be seen. A window
+  opened over `ssh` belongs to an app that is not active, so other windows can cover it. A covered window presents
+  only its first frames, and its frame log says `frame not presented: ... status=Occluded`; it draws its frame
+  again once it can be seen.
+- A batch started over `ssh` keeps running on the Mac after the connection drops. Run a long one with `nohup`, poll
+  a line it prints at its end, and check `pgrep -fl` for your own runs before starting another.
+
+### Tailscale on the Mac
+
+- The command line is `/Applications/Tailscale.app/Contents/MacOS/Tailscale`, which is not on any `PATH`.
+- The Mac's name on the tailnet is the first of `CertDomains` in `tailscale status --json`. Two Serve entries of the
+  owner's are keyed by an older name of the Mac, on ports 10000 and 8443: leave them exactly as they are.
+- Port 443 is held by a foreground Serve session that is not ours (`Foreground` in `serve status --json`):
+  `serve --bg --https=443` fails with "foreground listener already exists for port 443". Serve to the tailnet takes
+  other HTTPS ports; `tools/share-iphone.sh` uses 47443. Never use Funnel, which would publish to the internet.
+- This Linux machine (`thinker`) is on the tailnet, so a link served from the Mac can be fetched from here.
+
+### The iOS simulator
+
+- `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
+  Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
+- `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
+- Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
+  data volume is small.

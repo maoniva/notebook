@@ -1,0 +1,34 @@
+# A library with no saved text size opens at the app's default text size, 13 px (spec question 11, the owner's
+# decision of 19 November 2026), and the key for the default text size goes back to it after a change. The scene
+# asks for the app's own default, where a script that names none runs at 17 px.
+
+note
+  large heading "Groceries"
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+default text size of the app
+
+refresh
+expect text size 13
+expect viewport offset 0
+expect block tops 214 259 285
+
+press keys for larger text size
+expect text size 14
+press keys for default text size
+expect handled
+expect text size 13
+refresh
+expect frame
+expect block tops 214 259 285
+
+# A saved text size wins over the app's default at the next launch.
+press keys for larger text size
+wait 800 ms
+expect saves saved
+launch again
+refresh
+expect text size 14

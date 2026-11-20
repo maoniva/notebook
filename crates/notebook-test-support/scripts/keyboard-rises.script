@@ -1,0 +1,72 @@
+# A host reports the on-screen keyboard's rectangle once for every frame in which it moves, and the app follows it
+# frame by frame: each frame keeps the caret 58 above the keyboard's top, as `caret-clear-of-keyboard` says, moving
+# the viewport with the reason `Reveal` only once the keyboard's top comes within that of the caret. A keyboard going
+# down moves nothing until its room below the last note is gone.
+#
+# The note is 24 blocks of 26 + 8 pixels, and the viewport opens at the end, at 100. The caret is at the end of Line
+# 20, whose line is 610 to 636 on screen.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 100
+expect scroller moves 100 of 944 for jump
+platform selects 143 to 143
+expect caret at note 1 block 20 offset 7
+refresh
+
+# At 100 tall, the keyboard's top is at 744, and 744 - 58 is below the caret's bottom at 636: nothing moves yet, but
+# the scroller is given the room kept below the last note, 100 + 58 in place of the bottom margin's 64. From then on
+# the caret's bottom, 736 in the notebook view, is kept at 844 - k - 58 on screen, so the viewport goes to k - 50.
+keyboard shows 100 pixels tall
+refresh
+expect viewport offset 100
+expect scroller moves 100 of 1038 for keep anchor
+keyboard shows 200 pixels tall
+refresh
+expect viewport offset 150
+expect scroller moves 150 of 1138 for reveal
+keyboard shows 300 pixels tall
+refresh
+expect viewport offset 250
+expect scroller moves 250 of 1238 for reveal
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 286
+expect scroller moves 286 of 1274 for reveal
+
+keyboard shows 200 pixels tall
+refresh
+expect viewport offset 286
+expect scroller moves 286 of 1138 for keep anchor
+keyboard hides
+refresh
+expect viewport offset 100
+expect scroller moves 100 of 944 for keep anchor

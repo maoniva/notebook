@@ -1,13 +1,6 @@
-use notebook_view::NoteViewMargins;
-
-pub const TEXT_SIZE: u16 = 17;
-pub const LONGEST_TEXT_WIDTH: u16 = 640;
-pub const SIDE_MARGIN: u16 = 24;
 pub const SCREENS_LOADED_AROUND_VIEWPORT: u64 = 1;
 pub const SCREENS_KEPT_AROUND_VIEWPORT: u64 = 3;
-
-pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
-    top_margin: 64,
-    bottom_margin: 64,
-    separator_height: 1,
-};
+pub const BLOCKS_LAID_OUT_IN_A_FRAME: usize = 16;
+pub const SCROLL_SPEED_WINDOW: std::time::Duration = std::time::Duration::from_millis(100);
+pub const SCROLL_READ_AHEAD_TIME: std::time::Duration = std::time::Duration::from_millis(100);
+pub const MOST_SCREENS_READ_AHEAD: u64 = 2;

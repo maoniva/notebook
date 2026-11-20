@@ -1,4 +1,6 @@
-use drawing_cpu::{Image, Renderer};
+use drawing::FrameRenderer;
+use drawing_vello::{Image, ImageSize, ProcessorRenderer};
+use geometry::{Scale, whole_pixels_covering, whole_pixels_u16};
 use host_contract::Frame;
 
 /// Draws a frame into an image on the calling thread alone, so the same frame gives the same pixels every time.
@@ -7,15 +9,10 @@ use host_contract::Frame;
 /// as cover the frame's size.
 #[must_use]
 pub fn draw_image(frame: &Frame) -> Image {
-    Renderer::new(0).draw(
-        &frame.display_list,
-        pixels_covering(frame.size.width),
-        pixels_covering(frame.size.height),
-    )
-}
-
-fn pixels_covering(length: f32) -> u16 {
-    (0..=u16::MAX)
-        .find(|pixels| f32::from(*pixels) >= length)
-        .unwrap_or(u16::MAX)
+    let mut image = Image::blank(ImageSize {
+        width: whole_pixels_u16(whole_pixels_covering(frame.size.width)),
+        height: whole_pixels_u16(whole_pixels_covering(frame.size.height)),
+    });
+    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, Scale(1.0), &mut image);
+    image
 }

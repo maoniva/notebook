@@ -2,8 +2,9 @@ use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
     App, AppArea, ComposingClause, Composition, EventOutcome, Frame, FrameRequest, HitKind,
-    HostEvent, HostEventKind, HostRequest, InputOffset, InputRange, InputSelection, RangeRect,
-    TextDirection, TextInputDocument, TextUnit, WritingDirection,
+    HostEvent, HostEventKind, HostRequest, InputChanges, InputOffset, InputRange, InputSelection,
+    RangeRect, TextDirection, TextInputDocument, TextInputRequest, TextUnit, ThreadWaker,
+    WritingDirection,
 };
 
 type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
@@ -13,6 +14,8 @@ pub struct RecordingApp {
     pub frame_request_times: Vec<std::time::Duration>,
     pub document: Option<PlainDocument>,
     pub requests_from_draw_frame: Vec<HostRequest>,
+    pub thread_waker: Option<ThreadWaker>,
+    pub wakes_in_event: Option<fn(&HostEventKind) -> bool>,
     started_area: Option<AppArea>,
     response: Response,
     queued: Vec<HostRequest>,
@@ -29,6 +32,8 @@ impl RecordingApp {
             frame_request_times: Vec::new(),
             document: None,
             requests_from_draw_frame: Vec::new(),
+            thread_waker: None,
+            wakes_in_event: None,
             started_area: None,
             response: Box::new(response),
             queued: Vec::new(),
@@ -40,7 +45,16 @@ impl RecordingApp {
             text: text.to_owned(),
             selection,
             composition: None,
+            reports_its_changes: false,
+            reported: Vec::new(),
         });
+        self
+    }
+
+    pub const fn reporting_document_changes(mut self) -> Self {
+        if let Some(document) = self.document.as_mut() {
+            document.reports_its_changes = true;
+        }
         self
     }
 
@@ -58,6 +72,11 @@ impl App for RecordingApp {
         if let HostEventKind::Started(state) = &event.kind {
             self.started_area = Some(state.area);
         }
+        if let (Some(waker), Some(wakes)) = (&self.thread_waker, self.wakes_in_event)
+            && wakes(&event.kind)
+        {
+            waker.wake();
+        }
         let requests = (self.response)(&event.kind);
         self.queued.extend(requests);
         self.events.push(event);
@@ -72,6 +91,7 @@ impl App for RecordingApp {
             size: area.size,
             scale: area.scale,
             display_list: DisplayList::new(),
+            paste_control: None,
         }
     }
 
@@ -89,16 +109,29 @@ impl App for RecordingApp {
         }
     }
 
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        assert!(
+            self.events.is_empty(),
+            "the waker came after the first event"
+        );
+        self.thread_waker = Some(waker);
+    }
+
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         requests.append(&mut self.queued);
+        if let Some(document) = self.document.as_mut() {
+            requests.append(&mut document.reported);
+        }
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub struct PlainDocument {
     pub text: String,
     pub selection: InputSelection,
     pub composition: Option<Composition>,
+    pub reports_its_changes: bool,
+    pub reported: Vec<HostRequest>,
 }
 
 impl PlainDocument {
@@ -179,6 +212,16 @@ impl TextInputDocument for PlainDocument {
             anchor: replaced.end,
             head: replaced.end,
         };
+        if self.reports_its_changes {
+            self.reported
+                .push(HostRequest::TextInput(TextInputRequest::Changed(
+                    InputChanges {
+                        text: true,
+                        selection: true,
+                        geometry: false,
+                    },
+                )));
+        }
     }
 
     fn set_composing(&mut self, composition: Composition) {

@@ -56,7 +56,7 @@ fn the_host_reports_whatever_mix_of_abilities_the_test_asks_for() {
     let mut mixed = linux_desktop_state(WINDOW);
     mixed.abilities.primary_pointer = PointerKind::Pen;
     mixed.abilities.draws_caret = true;
-    mixed.abilities.scrolling = Scrolling::HostMomentum;
+    mixed.abilities.scrolling = Scrolling::HostScroller;
     let mut host = TestHost::new(RecordingApp::new(), mixed);
 
     host.set_state(ios_like_state());
@@ -115,7 +115,7 @@ fn a_host_that_owns_its_scroller_reports_its_moves() {
     assert_eq!(
         host.app().event_kinds()[1..],
         [HostEventKind::ScrollerMoved {
-            offset: -12.5,
+            scroller_offset: -12.5,
             motion: ScrollerMotion::Dragging,
         }]
     );

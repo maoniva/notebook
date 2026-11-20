@@ -37,8 +37,74 @@ pub enum DisplayItem {
         /// The colour it is filled with.
         colour: Colour,
     },
+    /// A rectangle with its corners rounded to quarter circles, filled with one colour.
+    FillRoundedRect {
+        /// Where the rectangle is, corners and all.
+        rect: Rect,
+        /// The radius of each corner's quarter circle, at most half the rectangle's shorter side.
+        corner_radius: f32,
+        /// The colour it is filled with.
+        colour: Colour,
+    },
     /// Glyphs from one font, at one size, in one colour.
     GlyphRun(GlyphRun),
+    /// A path's line drawn with a pen of one width, with round ends and round corners, in one colour.
+    StrokePath {
+        /// The line the pen follows.
+        path: Path,
+        /// How wide the pen is.
+        width: f32,
+        /// The colour it draws in.
+        colour: Colour,
+    },
+    /// Items drawn only inside a rectangle whose corners are rounded to quarter circles.
+    Clip {
+        /// Where the rectangle is, corners and all.
+        rect: Rect,
+        /// The radius of each corner's quarter circle, at most half the rectangle's shorter side.
+        corner_radius: f32,
+        /// What is drawn inside it, from back to front.
+        items: DisplayList,
+    },
+    /// Items drawn together as one picture, which is then laid over what is behind it at part of its opacity, as a
+    /// control part way through a fade is: where the items overlap, they cover one another as they do unfaded.
+    Faded {
+        /// How much of the picture shows: from 0 for none of it to 255 for all of it.
+        opacity: u8,
+        /// What is drawn, from back to front.
+        items: DisplayList,
+    },
+}
+
+/// A line made of straight and curved pieces, each starting where the one before ends.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Path {
+    steps: Vec<PathStep>,
+}
+
+impl Path {
+    /// The path these steps make, in order.
+    #[must_use]
+    pub const fn new(steps: Vec<PathStep>) -> Self {
+        Self { steps }
+    }
+
+    /// Its steps, in order.
+    #[must_use]
+    pub fn steps(&self) -> &[PathStep] {
+        &self.steps
+    }
+}
+
+/// One step of a path.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PathStep {
+    /// Lifts the pen and puts it down at a point, starting a new piece of line.
+    MoveTo(Point),
+    /// A straight line to a point.
+    LineTo(Point),
+    /// A cubic Bézier curve to the last point, pulled towards the first two.
+    CubicTo(Point, Point, Point),
 }
 
 /// Glyphs from one font, at one size, in one colour.

@@ -1,0 +1,38 @@
+# A composition is one undo step of its own, however many times the input method changes its composing text, whether
+# a commit or the end of the composition puts it in the block: Undo takes it away whole and leaves the typing before
+# it, which is a step of its own. Composing over a selection, Undo puts the selected text and the selection back.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type " and"
+input method composes "c"
+input method composes "cr"
+input method composes "crème"
+input method commits "crème"
+type "s"
+expect note 1 blocks body "Milk andcrèmes"
+
+press keys for undo
+expect note 1 blocks body "Milk andcrème"
+press keys for undo
+expect note 1 blocks body "Milk and"
+expect caret at note 1 block 1 offset 8
+press keys for undo
+expect note 1 blocks body "Milk"
+
+press keys for extend selection word left
+expect selection from note 1 block 1 offset 4 to note 1 block 1 offset 0
+input method composes "Ho"
+input method composes "Honey"
+input method commits "Honey"
+expect note 1 blocks body "Honey"
+press keys for undo
+expect note 1 blocks body "Milk"
+expect selection from note 1 block 1 offset 4 to note 1 block 1 offset 0
+refresh
+expect frame

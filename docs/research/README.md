@@ -7,6 +7,7 @@ is a record of how something behaved or what was available. It is never a reason
 | Report | What it describes |
 |---|---|
 | `ts-editor.md` | The TypeScript editor: its data, edits, undo, geometry, input and tests. The behaviour Phase 1 matches. |
+| `ts-editor-test-cases.md` | Each case of the TypeScript editor's tests a Phase 1 ticket names, and the script or test that covers it here, or why it was not ported. |
 | `old-app-library.md` | The Swift app around its editor: notes list, notebooks, search and settings |
 | `old-app-sync-transcription.md` | How the old apps synced and turned photographs into notes |
 | `prototype.md` | The Rust prototype for iOS: what it proved about layout, drawing and text input |
@@ -17,6 +18,10 @@ is a record of how something behaved or what was available. It is never a reason
 | `apple-check-from-linux.md` | Verdict: Apple host code passes `cargo check` and clippy for macOS and iOS on Linux, without linking |
 | `renderer-cold-open.md` | Phase 0 verdict: where the time goes from process start to the first frame on Linux for vello, vello_gpu and vello_cpu, and a cold open budget |
 | `ios-host-in-rust.md` | Phase 0 verdict: the iOS host written in Rust with objc2 passes the prototype's text input scenarios, and no Swift has to stay |
+| `macos-scrolling.md` | Phase 1, ticket #74: scroll traces of the macOS host beside `NSTextView`, and what makes its frames late |
+| `ios-text-input.md` | Phase 1, ticket #54: the editor's text input in the iOS simulator against `UITextView`, scenario by scenario, and every difference |
+| `iphone-builds-without-the-mac.md` | Ticket #81: the two paths to iPhone builds without the Mac building them: everything on Linux, or compiling on Linux and finishing in Xcode Cloud |
+| `undo-steps-in-uitextview.md` | What ends an undo step in `UITextView`, read from the Phase 0 iOS experiment's reference dumps, and the rule Phase 1 takes from it |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.

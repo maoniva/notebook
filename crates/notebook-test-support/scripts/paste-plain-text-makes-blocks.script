@@ -1,0 +1,57 @@
+# Plain text from another app pastes as blocks, one for each line: a tab at a line's start is an indent, and the
+# heads "- " and "* ", a number and ". ", "[ ] " and "[x] " make bullet, numbered and checkbox list items. A line
+# with no head is body text, and the heads are not kept in the text. Windows' line ends split lines as "\n" does.
+
+note
+  body "Shopping"
+  body ""
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook end
+expect caret at note 1 block 2 offset 0
+clipboard holds plain text "Groceries\n- Bread\n\t- Whole wheat\n* Jam\n1. Call Sam\n2. Book a table\n[ ] Eggs\n[x] Milk\r\n\tAsk for skimmed"
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Shopping", body "Groceries", bullet "Bread", bullet indent 1 "Whole wheat", bullet "Jam", numbered "Call Sam", numbered "Book a table", checkbox unchecked "Eggs", checkbox checked "Milk", body indent 1 "Ask for skimmed"
+expect caret at note 1 block 10 offset 15
+
+# A paste of plain text is one undo step.
+press keys for undo
+expect note 1 blocks body "Shopping", body ""
+expect caret at note 1 block 2 offset 0
+
+# One line goes into the text at the caret as it is, head and all, and the block keeps its kind.
+press keys for move to notebook start
+press keys for move to line end
+clipboard holds plain text " - today"
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Shopping - today", body ""
+expect caret at note 1 block 1 offset 16
+
+# A line break at the end of the text makes an empty block after the last line, as in a plain text editor.
+press keys for move to notebook end
+clipboard holds plain text "Tea\n"
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Shopping - today", body "Tea", body ""
+expect caret at note 1 block 3 offset 0
+
+# The clipboard is asked for the app's own format and plain text, and gives only those it holds of them: a
+# representation in another format beside the plain text never reaches the app.
+clipboard holds plain text "Coffee" beside "text/x-made-up" holding "Not this"
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Shopping - today", body "Tea", body "Coffee"
+
+# Empty plain text pastes nothing.
+clipboard holds plain text ""
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Shopping - today", body "Tea", body "Coffee"
+expect unanswered clipboard requests 0
+refresh
+expect frame

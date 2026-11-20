@@ -28,7 +28,7 @@ fn a_picture_with_a_crate_in_another_layer_fails() {
          1  drawing  notebook-view\n\
          0  geometry  notebook-model\n\
          \n\
-         adapters, used only by layer 3 and by tests:\n   drawing-cpu\n\
+         adapters, used only by layer 3 and by tests:\n   drawing-vello\n\
          \n\
          used only by tests and tools:\n   notebook-test-support\n\
          layer-picture: 1 failure\n"

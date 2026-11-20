@@ -1,0 +1,69 @@
+use host_contract::{TextCommand, TextDirection, TextUnit};
+use notebook_model::Formats;
+
+use crate::actions::{Action, CaretMovement, NotebookEnd};
+
+use Action::{
+    Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SplitBlock, ToggleFormat, Undo,
+};
+use CaretMovement::{Down, Left, Right, Up, WordLeft, WordRight};
+
+/// The action a command from the platform's input system names, or `None` for the commands that name none yet.
+///
+/// A line break splits the block. A move or a deletion by a character or a word, and a move by a line, name theirs,
+/// where a line backward is up and forward is down. A move to either end of the document names the move to that end
+/// of the notebook, selecting all names Select All, cut, copy and paste name theirs, undo and redo name Undo and Redo, and bold, italic and underline
+/// name their format actions.
+#[must_use]
+pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
+    match command {
+        TextCommand::InsertLineBreak => Some(SplitBlock),
+        TextCommand::SelectAll => Some(SelectAll),
+        TextCommand::Cut => Some(Action::Cut),
+        TextCommand::Copy => Some(Action::Copy),
+        TextCommand::Paste => Some(Action::Paste),
+        TextCommand::Undo => Some(Undo),
+        TextCommand::Redo => Some(Redo),
+        TextCommand::ToggleBold => Some(ToggleFormat(Formats::BOLD)),
+        TextCommand::ToggleItalic => Some(ToggleFormat(Formats::ITALIC)),
+        TextCommand::ToggleUnderline => Some(ToggleFormat(Formats::UNDERLINE)),
+        TextCommand::Delete { direction, unit } => match (unit, direction) {
+            (TextUnit::Character, TextDirection::Backward) => Some(Delete(Left)),
+            (TextUnit::Character, TextDirection::Forward) => Some(Delete(Right)),
+            (TextUnit::Word, TextDirection::Backward) => Some(Delete(WordLeft)),
+            (TextUnit::Word, TextDirection::Forward) => Some(Delete(WordRight)),
+            (
+                TextUnit::Sentence | TextUnit::Line | TextUnit::Paragraph | TextUnit::Document,
+                TextDirection::Backward | TextDirection::Forward,
+            ) => None,
+        },
+        TextCommand::Move {
+            direction,
+            unit,
+            extend,
+        } => action_for_move(direction, unit, extend),
+    }
+}
+
+const fn action_for_move(direction: TextDirection, unit: TextUnit, extend: bool) -> Option<Action> {
+    let movement = match (unit, direction) {
+        (TextUnit::Character, TextDirection::Backward) => Left,
+        (TextUnit::Character, TextDirection::Forward) => Right,
+        (TextUnit::Word, TextDirection::Backward) => WordLeft,
+        (TextUnit::Word, TextDirection::Forward) => WordRight,
+        (TextUnit::Line, TextDirection::Backward) => Up,
+        (TextUnit::Line, TextDirection::Forward) => Down,
+        (TextUnit::Document, TextDirection::Backward) if !extend => {
+            return Some(MoveToNotebookEnd(NotebookEnd::Start));
+        }
+        (TextUnit::Document, TextDirection::Forward) if !extend => {
+            return Some(MoveToNotebookEnd(NotebookEnd::End));
+        }
+        _ => return None,
+    };
+    Some(if extend {
+        Extend(movement)
+    } else {
+        Move(movement)
+    })
+}

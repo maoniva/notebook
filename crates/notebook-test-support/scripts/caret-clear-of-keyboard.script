@@ -1,0 +1,94 @@
+# While an on-screen keyboard covers the bottom of the app area, the caret is kept clear above it by the room the
+# toolbar takes under a caret: a gap of 8 and the toolbar's 50, so 58 in all. The viewport moves for it with the reason `Reveal` when the keyboard rises over the caret, and as typing and
+# Return move the caret down; the notebook view keeps room below the last note for it, which goes when the keyboard
+# does. A keyboard that rises while the caret is out of the viewport moves nothing.
+#
+# The note is 24 blocks of 26 + 8 pixels, and the viewport opens at the end, at 100. In the input text, which starts
+# at Line 2, the end of Line 20 is at 136 + 7.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 24 offset 7
+expect viewport offset 100
+expect scroller moves 100 of 944 for jump
+
+# The caret's line is 710 to 736 in the notebook view, at 610 on screen. A keyboard 336 tall has its top at 508, so
+# the caret's line ends at 508 - 58 = 450 and the viewport goes to 736 - 450. The toolbar floats 8 above Line 19, the
+# line over the caret's, from 390 to 416 on screen: 390 - 8 - 50 = 332.
+platform selects 143 to 143
+expect caret at note 1 block 20 offset 7
+refresh
+expect scroller moves none
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 286
+expect scroller moves 286 of 1274 for reveal
+expect toolbar at 16 332 358 by 50
+
+# Typing hides the toolbar, and a Return moves the caret down a block, which the viewport follows by 34.
+type "!"
+press keys for split block
+type "x"
+refresh
+expect caret at note 1 block 21 offset 1
+expect no toolbar
+expect viewport offset 320
+expect scroller moves 320 of 1308 for reveal
+
+# Composing text that wraps the caret onto a second line reveals it at once, while the text is still composing.
+input method composes " and the ink had faded into the paper over many long years"
+refresh
+expect viewport offset 346
+expect scroller moves 346 of 1334 for reveal
+input method ends composing
+refresh
+expect caret at note 1 block 21 offset 59
+expect viewport offset 346
+expect scroller moves none
+
+# When the keyboard goes, so does its room: the notebook height is 1004, so the viewport stops at 1004 - 844.
+keyboard hides
+refresh
+expect viewport offset 160
+expect scroller moves 160 of 1004 for keep anchor
+
+# The caret at the start of Line 3, at 132, is above the viewport: the keyboard rising and falling keeps the
+# viewport where the reader scrolled it, and gives the scroller only the room's new extent.
+platform selects 0 to 0
+expect caret at note 1 block 3 offset 0
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 160
+expect scroller moves 160 of 1334 for keep anchor
+keyboard hides
+refresh
+expect viewport offset 160
+expect scroller moves 160 of 1004 for keep anchor

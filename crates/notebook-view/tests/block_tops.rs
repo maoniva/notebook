@@ -7,6 +7,7 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     top_margin: 40,
     bottom_margin: 40,
     separator_height: 1,
+    room_above_short_note_percent: 40,
 };
 
 pub fn note(number: u8) -> NoteId {
@@ -112,4 +113,74 @@ fn blocks_laid_out_at_the_end_of_a_note_sit_below_the_rest_of_its_estimate() {
 
     assert_eq!(tops(view.laid_out_blocks()), [388, 414]);
     assert_eq!(view.notebook_height(), 480);
+}
+
+#[test]
+fn a_short_note_that_grows_takes_the_room_from_its_own_margins_so_the_notes_after_it_stay() {
+    let mut view = NotebookView::new(
+        vec![entry(note(1), 1, 26), entry(note(2), 1, 26)],
+        NOTE_VIEW_MARGINS,
+        300,
+    );
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 26),
+            laid_out(note(2), block(2), 26),
+        ],
+        reaches_start: true,
+        reaches_end: true,
+    });
+    view.scroll_to_end();
+    assert_eq!(tops(view.laid_out_blocks()), [117, 418]);
+
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 100),
+            laid_out(note(2), block(2), 26),
+        ],
+        reaches_start: true,
+        reaches_end: true,
+    });
+
+    assert_eq!(tops(view.laid_out_blocks()), [88, 418]);
+    assert_eq!(view.note_separators(), [300]);
+    assert_eq!(view.viewport_offset(), 301);
+}
+
+#[test]
+fn a_notebook_view_of_no_notes_has_no_height_and_no_viewport_anchor() {
+    let view = NotebookView::new(Vec::new(), NOTE_VIEW_MARGINS, 300);
+
+    assert_eq!(view.notebook_height(), 0);
+    assert_eq!(view.note_separators(), [] as [u64; 0]);
+    assert_eq!(view.viewport_anchor(), None);
+}
+
+#[test]
+fn an_edit_in_a_partly_laid_out_note_changes_its_height_by_the_change_in_its_laid_out_blocks() {
+    let mut view = three_notes();
+    let notebook_height = view.notebook_height();
+    let note_two = view.notes()[1];
+
+    view.change_note(note(2), 21, 26);
+    view.set_laid_out_run(LaidOutRun {
+        blocks: vec![
+            laid_out(note(1), block(1), 26),
+            laid_out(note(1), block(2), 52),
+            laid_out(note(2), block(3), 26),
+            laid_out(note(2), block(4), 26),
+        ],
+        reaches_start: true,
+        reaches_end: false,
+    });
+
+    assert_eq!(view.notebook_height(), notebook_height + 26);
+    assert_eq!(
+        view.notes()[1],
+        NoteEntry {
+            block_count: 21,
+            estimated_height: 526,
+            ..note_two
+        }
+    );
 }

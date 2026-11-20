@@ -28,13 +28,13 @@ fn a_kit_crate_depending_on_a_notebook_crate_fails() {
 #[test]
 fn a_kit_crate_whose_tests_use_a_notebook_crate_fails() {
     let outcome = small_workspace("kit_tests_on_notebook")
-        .dev_dependency("drawing-cpu", "notebook-model")
+        .dev_dependency("drawing-vello", "notebook-model")
         .check(&["kit-crates"]);
 
     assert!(
         outcome
             .output
-            .starts_with("kit-crates | drawing-cpu -> notebook-model | rule 2:")
+            .starts_with("kit-crates | drawing-vello -> notebook-model | rule 2:")
     );
     assert!(!outcome.succeeded);
 }

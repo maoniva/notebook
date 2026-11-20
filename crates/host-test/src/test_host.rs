@@ -1,4 +1,6 @@
 use std::collections::HashSet;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use geometry::Point;
@@ -6,10 +8,11 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
     RequestId, ScrollEvent, ScrollerMotion, Scrolling, ServiceResult, TextCommand,
-    TextInputRequest,
+    TextInputRequest, ThreadWaker, WindowPlace,
 };
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
+const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum WindowState {
@@ -33,15 +36,39 @@ pub struct TestHost<A: App> {
     last_frame: Option<Frame>,
     pressed_keys: HashSet<Key>,
     pub(crate) text_input_content_type: Option<InputContentType>,
+    pub(crate) changing_document: bool,
     end_composing_wanted: bool,
     used_request_ids: HashSet<RequestId>,
     unanswered_request_ids: Vec<RequestId>,
     window: WindowState,
+    scroller: ScrollerPlace,
+    window_place_at_open: Option<WindowPlace>,
+    woken_by_thread: Arc<AtomicBool>,
+    edit_menus_shown: usize,
+}
+
+/// Where the scroller of a host that owns one is, as the platform's scroller holds it.
+///
+/// The app sets both with a `SetScroller`; the person and the platform's momentum move the offset, which may lie
+/// past either end while the platform bounces.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScrollerPlace {
+    /// How far the scroller is moved from its start.
+    pub scroller_offset: f64,
+    /// The full length that scrolls.
+    pub extent: f64,
 }
 
 impl<A: App> TestHost<A> {
-    /// Starts `app` with `state`, at time zero.
-    pub fn new(app: A, state: HostState) -> Self {
+    /// Asks `app` where to open its window, as a desktop host does before it makes the window, and starts it with
+    /// `state`, at time zero.
+    pub fn new(mut app: A, state: HostState) -> Self {
+        let window_place_at_open = app.window_place_at_open();
+        let woken_by_thread = Arc::new(AtomicBool::new(false));
+        let woken = Arc::clone(&woken_by_thread);
+        app.wake_from_threads_with(ThreadWaker::new(move || {
+            woken.store(true, Ordering::SeqCst);
+        }));
         let mut host = Self {
             app,
             time: HostTime(Duration::ZERO),
@@ -52,10 +79,15 @@ impl<A: App> TestHost<A> {
             last_frame: None,
             pressed_keys: HashSet::new(),
             text_input_content_type: None,
+            changing_document: false,
             end_composing_wanted: false,
             used_request_ids: HashSet::new(),
             unanswered_request_ids: Vec::new(),
             window: WindowState::Open,
+            scroller: ScrollerPlace::default(),
+            window_place_at_open,
+            woken_by_thread,
+            edit_menus_shown: 0,
         };
         host.deliver(HostEventKind::Started(state));
         host
@@ -69,6 +101,11 @@ impl<A: App> TestHost<A> {
     /// The time on the host's clock.
     pub const fn time(&self) -> HostTime {
         self.time
+    }
+
+    /// How many times the app asked to show the platform's edit menu.
+    pub const fn edit_menus_shown(&self) -> usize {
+        self.edit_menus_shown
     }
 
     /// The state last sent to the app.
@@ -106,6 +143,16 @@ impl<A: App> TestHost<A> {
     pub fn set_state(&mut self, state: HostState) -> EventOutcome {
         self.state = state;
         self.deliver(HostEventKind::StateChanged(state))
+    }
+
+    /// What the app answered when asked where to open its window.
+    pub const fn window_place_at_open(&self) -> Option<WindowPlace> {
+        self.window_place_at_open
+    }
+
+    /// Sends the window's place, as a desktop host does after starting the app and whenever the window moves.
+    pub fn place_window(&mut self, place: WindowPlace) -> EventOutcome {
+        self.deliver(HostEventKind::WindowPlaced(place))
     }
 
     /// Sends a change in the app's lifecycle.
@@ -162,18 +209,28 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::Scroll(scroll))
     }
 
-    /// Sends a move of the scroller the host owns, made by the person or the platform's momentum.
+    /// Where the scroller the host owns is, or `None` for a host that owns none.
+    pub fn scroller(&self) -> Option<ScrollerPlace> {
+        (self.state.abilities.scrolling == Scrolling::HostScroller).then_some(self.scroller)
+    }
+
+    /// Moves the scroller the host owns to `scroller_offset`, as the person or the platform's momentum does, and sends the
+    /// move.
     ///
     /// # Panics
     ///
     /// Panics unless the host owns its scroller.
-    pub fn move_scroller(&mut self, offset: f64, motion: ScrollerMotion) -> EventOutcome {
+    pub fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
         assert_eq!(
             self.state.abilities.scrolling,
             Scrolling::HostScroller,
             "only a host that owns its scroller moves it"
         );
-        self.deliver(HostEventKind::ScrollerMoved { offset, motion })
+        self.scroller.scroller_offset = scroller_offset;
+        self.deliver(HostEventKind::ScrollerMoved {
+            scroller_offset,
+            motion,
+        })
     }
 
     /// Sends a named editing command from the input system.
@@ -214,6 +271,17 @@ impl<A: App> TestHost<A> {
     /// Whether the app closed the window.
     pub const fn is_closed(&self) -> bool {
         matches!(self.window, WindowState::Closed)
+    }
+
+    /// Delivers one [`HostEventKind::WokenByThread`] if a thread woke the app since the last, as a host's main thread
+    /// does when its platform wakes it. A wake made during a call to the app is delivered right after that call, so
+    /// this is for wakes made outside one, such as by a thread the test let go on.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the app wakes itself again in answer, over and over.
+    pub fn pass_thread_wakes(&mut self) {
+        self.take_app_requests();
     }
 
     /// What lies under a point, as a host whose platform runs its own gestures asks.
@@ -262,6 +330,25 @@ impl<A: App> TestHost<A> {
     }
 
     pub(crate) fn take_app_requests(&mut self) {
+        let mut wakes_in_a_row = 0;
+        loop {
+            self.take_requests_of_one_call();
+            if !self.woken_by_thread.swap(false, Ordering::SeqCst) {
+                return;
+            }
+            wakes_in_a_row += 1;
+            assert!(
+                wakes_in_a_row <= THREAD_WAKES_IN_A_ROW_LIMIT,
+                "the app woke itself from a thread more than {THREAD_WAKES_IN_A_ROW_LIMIT} times in a row"
+            );
+            self.app.handle_event(HostEvent {
+                time: self.time,
+                kind: HostEventKind::WokenByThread,
+            });
+        }
+    }
+
+    fn take_requests_of_one_call(&mut self) {
         loop {
             let mut drained = Vec::new();
             self.app.drain_requests(&mut drained);
@@ -304,9 +391,31 @@ impl<A: App> TestHost<A> {
                 );
                 self.window = WindowState::Closed;
             }
-            HostRequest::TextInput(TextInputRequest::Changed(_))
-            | HostRequest::PointerShape(_)
-            | HostRequest::SetScroller { .. } => {}
+            HostRequest::SetScroller {
+                extent,
+                scroller_offset,
+                ..
+            } => {
+                self.scroller = ScrollerPlace {
+                    scroller_offset: *scroller_offset,
+                    extent: *extent,
+                };
+            }
+            HostRequest::TextInput(TextInputRequest::Changed(changes)) => assert!(
+                !self.changing_document,
+                "the app reported a change made through the text input document back with Changed({changes:?})"
+            ),
+            HostRequest::PointerShape(_) => {}
+            HostRequest::ShowEditMenu => {
+                assert!(
+                    matches!(
+                        self.state.abilities.edit_menu,
+                        host_contract::EditMenu::OnRequest(_)
+                    ),
+                    "the app asked for the platform's edit menu of a host that has none"
+                );
+                self.edit_menus_shown += 1;
+            }
         }
     }
 }

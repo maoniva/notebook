@@ -2,7 +2,7 @@
 
 The tables of a library file, and how `notebook-store` reads and writes them. This note fills in the points that
 `docs/architecture.md` settles under "Storage" and creates only what Phase 1 needs: notebooks, notes, blocks, saved
-note heights for each text layout environment, and the viewport anchor that a notebook reopens at.
+note heights for each text layout environment, the viewport anchor that a notebook reopens at, and the text size.
 
 The design is fresh (ADR 0001). `docs/research/ts-editor.md` describes how the TypeScript editor stored the same
 things; where this note agrees with it, the reason given here is the reason.
@@ -81,7 +81,9 @@ CREATE TABLE notes (
     created INTEGER NOT NULL,
     modified INTEGER NOT NULL,
     block_count INTEGER NOT NULL DEFAULT 0,
-    text_bytes INTEGER NOT NULL DEFAULT 0
+    text_bytes INTEGER NOT NULL DEFAULT 0,
+    large_heading_count INTEGER NOT NULL DEFAULT 0,
+    small_heading_count INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
@@ -96,6 +98,7 @@ CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
 | `modified` | When a person last changed the note. Written by every save that changes one of its blocks. |
 | `block_count` | **Rebuildable.** How many blocks the note holds. With `text_bytes`, it lets `notebook-view` estimate a note height that has not been saved, without reading the note's blocks. Kept by triggers. |
 | `text_bytes` | **Rebuildable.** The total length in bytes of the note's block texts. Kept by triggers. |
+| `large_heading_count`, `small_heading_count` | **Rebuildable.** How many of the note's blocks are large headings (`kind` 1) and small headings (`kind` 2). A heading is set larger, with more space around it, than a body block, so the estimate adds what each heading's one line and spacing take beyond a body line's. List items and section breaks are as tall as body blocks of the same text, near enough, so no other kind is counted. Kept by triggers. |
 
 The order of notes in a notebook is `created`, then `id` to break a tie, so two notes made in the same millisecond
 still have one order on every device. `notes_in_order` serves that order, and finds the next or previous note of a
@@ -117,7 +120,7 @@ CREATE TABLE blocks (
     note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
     order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
     kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
-    task_done INTEGER NOT NULL DEFAULT 0 CHECK (task_done IN (0, 1) AND (task_done = 0 OR kind = 5)),
+    checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
     spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0)
@@ -136,7 +139,7 @@ own (`GLOSSARY.md`), so a row holds the whole block and nothing about any other 
 | `note_row` | The note the block is in. A block that moves to another note keeps its id and changes this. |
 | `order_key` | The block's place among the blocks of its note. See "Order keys". |
 | `kind` | See "How a block is stored". |
-| `task_done` | Whether a task is done. It can be 1 only on a task, so a block that stops being a task cannot carry a stale state. |
+| `checkbox_checked` | Whether a checkbox list item is checked. It can be 1 only on a checkbox list item, so a block that stops being one cannot carry a stale state. |
 | `indent` | From 0 to 8, as `GLOSSARY.md` defines. The rule that a list item is at most one deeper than the block before it belongs to the edits (ADR 0002) and is not checked here. |
 | `text` | The block's text, UTF-8. |
 | `spans` | The block's formats. See "How a block is stored". |
@@ -178,7 +181,7 @@ Every column is **rebuildable** in the sense that matters: the table holds no co
 missing is added again the next time it is used.
 
 **At most four environments are kept.** Resizing a window or changing the text size makes a new environment, and
-each one holds a height for every note. When the launch read adds a fifth, the store drops the one with the oldest
+each one holds a height for every note. When the launch read or a save adds a fifth, the store drops the one with the oldest
 `last_used`, with its heights. Four covers a phone held both ways and a desktop at two widths.
 
 ### `note_heights`
@@ -240,13 +243,61 @@ the note is laid out.
 `environment_row` has no `ON DELETE` action on purpose: dropping an environment first clears these two columns in
 the same transaction, and forgetting to would fail loudly instead of leaving half a pair.
 
+### `saved_text_size`
+
+```sql
+CREATE TABLE saved_text_size (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    text_size INTEGER NOT NULL CHECK (text_size > 0)
+) STRICT;
+```
+
+The text size a person chose on this device (`GLOSSARY.md`). Like the viewport anchor it is the person's own state
+on one device, not content, so it is in a table of its own that sync will leave alone. A library file is one
+device's copy of the library, so the table holds at most one row, and none until the person first changes the size.
+
+| Column | Why |
+|---|---|
+| `only_row` | Makes a second row impossible, so reading the size needs no rule for choosing between two. |
+| `text_size` | The size of body text, in whole pixels. Which sizes a person can choose is the app's rule, not storage's: a size the app no longer offers is still read back, and the app takes the nearest one it offers. |
+
+The size is not a column of `layout_environments`: that table holds every environment a note height was measured
+in, and the size the person chose is one value that holds whether or not anything was measured in it.
+
+### `saved_window_places`
+
+```sql
+CREATE TABLE saved_window_places (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    width INTEGER NOT NULL CHECK (width > 0),
+    height INTEGER NOT NULL CHECK (height > 0),
+    x INTEGER,
+    y INTEGER,
+    maximised INTEGER NOT NULL CHECK (maximised IN (0, 1)),
+    CHECK ((x IS NULL) = (y IS NULL))
+) STRICT;
+```
+
+The window's place (`docs/design/host-contract.md`, "The window's place") is the person's own state on this device,
+like the viewport anchor, so it has a table of its own that sync will leave alone. A library file lives on one
+device, so the table holds at most one row, which `only_row = 1` enforces; sync will give each device a file
+or a row of its own when it comes.
+
+| Column | Why |
+|---|---|
+| `width`, `height` | The size of the window's inside, in whole pixels, rounded to the nearest. While maximised, the size it returns to. |
+| `x`, `y` | Where the top left corner of the window's frame is, in the platform's screen coordinates, which only the host reads. Null together where the platform does not tell a program where its window is, as on Wayland. |
+| `maximised` | `1` when the window was maximised. |
+
 ### Triggers
 
 The rebuildable values are kept by triggers, so that no write path can forget them:
 
 ```sql
 CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
-    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
+        large_heading_count = large_heading_count + (NEW.kind = 1),
+        small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
     DELETE FROM note_heights WHERE note_row = NEW.note_row;
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -254,7 +305,9 @@ CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
 END;
 
 CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
-    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB)),
+        large_heading_count = large_heading_count - (OLD.kind = 1),
+        small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
     DELETE FROM note_heights WHERE note_row = OLD.note_row;
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -262,9 +315,13 @@ CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
 END;
 
 CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
-    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB)),
+        large_heading_count = large_heading_count - (OLD.kind = 1),
+        small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
-    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
+        large_heading_count = large_heading_count + (NEW.kind = 1),
+        small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
     DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -289,7 +346,7 @@ next number.
 | small heading | 2 |
 | bullet | 3 |
 | numbered | 4 |
-| task | 5 |
+| checkbox | 5 |
 
 A number is one byte in the row where a name would be up to thirteen, and a typing mistake in a name cannot slip
 past the `CHECK`. A numbered item's number is not stored: it comes from its place in the list (`GLOSSARY.md`).
@@ -386,6 +443,18 @@ next one from `between(previous, high)`.
 Keys grow slowly: a byte for every 127 or so blocks added at one end, and a byte for every 8 or so blocks inserted
 one after another into one gap. Shortening long keys is an ordinary edit that can come later (`docs/not-yet.md`).
 
+## Reading the window's place
+
+One request with no arguments, sent right after the file is opened:
+
+```sql
+SELECT width, height, x, y, maximised FROM saved_window_places WHERE only_row = 1;
+```
+
+The answer is the place, or none when the table is empty. It is a request of its own, not part of opening or of the
+launch read, because the host needs it before it makes the window, and the launch read cannot be sent until the
+window exists and the app area's size is known.
+
 ## Reading at launch
 
 Launch makes one request to the storage thread, which answers in one read transaction, so everything comes from one
@@ -407,7 +476,8 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
 3. **The notes.** One row per note, in order, with its saved height in this environment if it has one:
 
    ```sql
-   SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, h.height
+   SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, n.large_heading_count,
+          n.small_heading_count, h.height
    FROM notes AS n
    LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row
    WHERE n.notebook_row = :notebook_row
@@ -425,7 +495,7 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
 
    ```sql
    -- the anchor's block and those after it in its note
-   SELECT id, order_key, kind, task_done, indent, text, spans FROM blocks
+   SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
    WHERE note_row = :note_row AND order_key >= :order_key
    ORDER BY order_key LIMIT :remaining;
 
@@ -435,7 +505,7 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    ORDER BY created, id LIMIT 1;
 
    -- and its blocks from the start
-   SELECT id, order_key, kind, task_done, indent, text, spans FROM blocks
+   SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
    WHERE note_row = :note_row ORDER BY order_key LIMIT :remaining;
    ```
 
@@ -446,13 +516,56 @@ The answer holds the notebook's id and name, the notes in order, the anchor, and
 its note's id, in notebook order. These are statements that Phase 1 reuses: scrolling asks for more blocks with the
 same step 5 from another block.
 
+## Reading a note
+
+A place far from the loaded blocks, such as the start or the end of the notebook, or the whole of the note the caret
+is in for Select All, is reached by a read that starts at a note rather than at a block. The request names the note by its id and
+says which of its blocks to read: up to a count of its first blocks, up to a count of its last ones, or all of them.
+It stays inside the note; reading on into the notes beside it is step 5's, from the block the read ended at.
+
+It is one read transaction of one statement, after finding the note's row (`SELECT note_row FROM notes WHERE id =
+:note_id`; none refuses the request, naming the note as unknown):
+
+```sql
+SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
+WHERE note_row = :note_row ORDER BY order_key LIMIT :count;
+```
+
+The last blocks use `DESC` and are turned round in Rust, and the whole note has no `LIMIT`. Each is one seek in
+`blocks_in_order`, so the first or last blocks of the 8,200-block note cost what a screen costs, and the whole of
+it costs its own rows and no others. The answer is the
+blocks in notebook order, each tagged with the note's id, as step 5's are.
+
+## Reading around a place
+
+Any other place far from the loaded blocks, such as where a dragged scroll bar puts the viewport, is reached by a
+read around a place in a note. The app knows that place only from the estimated note heights, so it names it by the
+note's id and a block's order in the note: how many of the note's blocks come before the block. An order past the
+note's last block means its last block, since an estimate can overshoot. The request also carries `blocks_before`
+and `blocks_after`, as the launch read does.
+
+It is one read transaction. It finds the note (`SELECT notebook_row, note_row, created FROM notes WHERE id =
+:note_id`; none refuses the request, naming the note as unknown), then the block's order key:
+
+```sql
+SELECT order_key FROM blocks WHERE note_row = :note_row ORDER BY order_key LIMIT 1 OFFSET :order;
+-- when that finds none, the note's last block
+SELECT order_key FROM blocks WHERE note_row = :note_row ORDER BY order_key DESC LIMIT 1;
+```
+
+and from there walks as step 5 does: up to `blocks_before` blocks backward and up to `blocks_after` forward from the
+block, crossing from note to note. The `OFFSET` steps through `blocks_in_order` alone, which holds the order key, so
+it reads no block row; in the middle of the 8,200-block note that is about 4,000 index entries, a fraction of a
+millisecond. The answer is the blocks in notebook order, each tagged with its note's id, and which of them is the block
+at the place, so that the caller knows whether either walk stopped at an end of the notebook.
+
 ## Knowing the notebook height
 
 The notebook height is every note view and note separator (`GLOSSARY.md`). Step 3 of the launch read gives
 `notebook-view` one row per note, and from those it works out the whole height without reading a block:
 
 - a note with a saved height in this environment uses it exactly;
-- a note without one is estimated from its `block_count` and `text_bytes`. The estimate needs the line height and
+- a note without one is estimated from its `block_count`, `text_bytes` and heading counts. The estimate needs the line height and
   how many bytes fit on a line, which `notebook-view` must not know (it holds no text), so `notebook-drawing` makes
   it (`estimated_note_height`) and `notebook-view` takes it as a number. It is not storage's arithmetic;
 - the margins and note separators are `notebook-view`'s arithmetic too.
@@ -471,33 +584,49 @@ saved, as values named by id:
 
 - notebooks to put (id, name, created);
 - notes to put (id, notebook id, created, modified) and notes to remove (id);
-- blocks to put (id, note id, order key, kind, task done, indent, text, spans) and blocks to remove (id);
-- exact note heights for the current environment (note id, height), with that environment's three values;
+- blocks to put (id, note id, order key, kind, whether a checkbox list item is checked, indent, text, spans) and blocks to remove (id);
+- exact note heights for the current environment (note id, height), with that environment's three values and the
+  time of the save;
 - the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
-  in its note when that is exact).
+  in its note when that is exact);
+- the text size, if the person changed it since it was last saved.
+- the window's place, if it changed since the last save.
 
 The steps run in this order, each for its reason:
 
 1. **Put notebooks, then notes**, with `INSERT ... ON CONFLICT (id) DO UPDATE`, so the blocks that follow have a note
    to refer to.
-2. **Remove blocks.** Before any block is put, so that a block put by this save can take the order key of a block
-   this save removes without breaking `blocks_in_order`.
+2. **Remove blocks**, and free the place of every block this save puts at another note or order key, by removing
+   its row too (`DELETE FROM blocks WHERE id = :id AND (order_key <> :order_key OR note_row <> ...)`). Before any
+   block is put, so that a block put by this save can take the place of a block this save removes or moves without
+   breaking `blocks_in_order`. A save holds the latest version of each block it puts, made by however many edits,
+   in the order the blocks were first changed, so a block moved into a place may come before the block moved out of
+   it, and two blocks may even swap places: only freeing every moving block's place first lets the puts go in any
+   order. Removing a moved block's row clears the viewport anchor's `block_row` when it pointed there, and step 6
+   writes the anchor again, since a save that puts blocks carries the anchor whenever the view has one.
 3. **Put blocks**, again as an upsert on `id`, turning the note id into `note_row` in the statement:
 
    ```sql
-   INSERT INTO blocks (id, note_row, order_key, kind, task_done, indent, text, spans)
-   VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :task_done, :indent, :text, :spans)
+   INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans)
+   VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :checkbox_checked, :indent, :text, :spans)
    ON CONFLICT (id) DO UPDATE SET
        note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind,
-       task_done = excluded.task_done, indent = excluded.indent, text = excluded.text, spans = excluded.spans;
+       checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans;
    ```
 
-   An edit never gives a block an order key that another live block holds (see "Order keys"), so no put conflicts
-   with another put.
+   An edit never gives a block an order key that another block of its note holds once the edit is made (see "Order
+   keys"), and step 2 freed every place that changes hands, so no put conflicts with a row.
 4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
 5. **Save note heights**, with `INSERT OR REPLACE`. After the blocks, because the triggers in steps 2 and 3 cleared
-   the old ones.
+   the old ones. The environment is found, or added when the file
+   lacks it, as step 2 of the launch read does, and its `last_used` is set to the time of the save: the window may
+   have been resized since launch, and heights laid out in the new width are as true as any. Adding it may drop the
+   environment used longest ago, with its heights.
 6. **Save the viewport anchor**, with `INSERT OR REPLACE`. Last, for the same reason.
+7. **Save the text size**, with `INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, :text_size)`.
+   It refers to nothing, so its place is free; it goes last with the other state of the person's own.
+8. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
+   in the order does not matter.
 
 A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
 blocks unsaved and decides when to try again. The store never retries by itself.
@@ -517,25 +646,101 @@ implements the interface on rusqlite and runs the storage thread. The thread tak
 answers each on another channel, in the order they came, with the number the caller gave the request, so nothing
 waits on the storage thread except by choice (ADR 0008).
 
-The requests are: open a library file, the launch read, read blocks forward or backward from a block, save, and
-close.
+The requests are: open a library file, read the text size, read the window's place, the launch read, read blocks
+forward or backward from a block, read a note, read around a place in a note, save, and close.
+
+The caller's end, `Storage`, sends without waiting and gives the next reply either without waiting (`try_reply`,
+`None` when none has come) or by waiting for it (`wait_for_reply`). It can be given a function to call each time a
+reply is ready (`wake_on_reply`), which the storage thread calls after it sends each reply, and once at once in case
+one came before the function did; `notebook-app` passes one that calls the host's `ThreadWaker`. A test gives the
+app a `Storage` over a link of its own (`Storage::over`), which decides when each reply is ready, so that a script
+sees replies at the same points on every run.
+
+## Reading the text size
+
+The launch read lays out in a text layout environment, and the text size is part of it, so the app needs the saved
+size before it can ask for the launch read. It asks for it right after opening the file, without waiting:
+`SELECT text_size FROM saved_text_size`, one row or none. None means the person never changed the size, and the
+app uses its default.
 
 ### When the app waits
 
-Nothing waits on the storage thread except by choice (ADR 0008). The host contract has no event that tells the app a
-reply has arrived, so the app chooses one place to wait, and building the walking skeleton (ticket #17) settled it:
+Nothing waits on the storage thread except by choice (ADR 0008, ADR 0012). The storage thread wakes the app through
+the host whenever it sends a reply (`docs/design/host-contract.md`, "Wakes from another thread"), so the app takes a
+reply in when it comes, and waits only where it cannot act until it has the answer:
 
-- **`notebook-app` sends without waiting** when it is made (opening the file) and when the host starts it and
-  reports the app area's size (the launch read).
-- **It waits in `draw_frame`**, because a block is laid out before it can be seen (`docs/architecture.md`,
-  "Geometry"). It takes in every reply, and while the laid out blocks reach less than one viewport height beyond
-  either edge of the viewport and the notebook goes on, it reads one screen of blocks at that end and waits again.
-  Then it lets go of the blocks more than three viewport heights from the viewport. Waiting in one place keeps what
-  is loaded the same on every run of a test.
-- A scroll, or a new size of the app area, that comes before the launch read is taken in waits for it, since the
-  viewport offset needs the notebook.
+- **`notebook-app` sends without waiting** when it is made (opening the file, reading the text size and reading the
+  window's place).
+- **At launch.** It waits for the window's place when the host asks where to open the window, which is before the
+  host makes it, and for the text size when the host starts it and reports the app area's size; it then sends the
+  launch read without waiting. Opening and the two one-row reads have been running since the app was made, beside
+  the host's start. The first frame, and a scroll or a new size of the app area that comes before the launch read is
+  taken in, wait for the launch read, since there is no notebook view to draw or scroll until it is in.
+- **For a save**, where it sends it: on the wake 800 ms after the last edit and at `Background`. A save of a few
+  blocks is a fraction of a millisecond of work (the budget is 5 ms), neither place draws a frame, and waiting there
+  means the app always knows whether the save was written before it decides anything else. The one save it does not
+  wait for is the one sent before a read that starts at a note or around a place, so the read finds the unsaved
+  blocks as they are; its answer is taken in with the read's.
+- **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
+- **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
+  at either end reads one screen of blocks there and waits for it; the keys for the start and the end of the notebook
+  and Select All read the note they go to and wait for it, and so does Undo or Redo of a step whose note is not
+  loaded, and the new note action reading the newest note. A wait takes in every reply that comes before the one
+  waited for, in the order they were sent, and lays out every block they brought, since the key acts on them.
 
-A way for a reply to wake the app, so that a frame never waits on a read, is a row in `docs/not-yet.md`.
+Everything else is taken in without waiting: a reply is taken in when it has come, at the next `WokenByThread`, frame,
+scroll or other event, whichever is first. A wait of the list above takes in the replies before it too.
+
+### Reading ahead of a scroll
+
+A frame never waits for storage while the notebook scrolls. Blocks are read before they are needed, and where they
+are not in yet the frame draws what is laid out, with the note's paper, its separators and its margins where the
+note heights put them, and the viewport offset moves by the whole scroll all the same. Each frame, in `draw_frame`:
+
+1. **The viewport moves**, by the momentum, the selection being dragged past an edge or the host's scroller, as
+   before.
+2. **Replies that have come are taken in.** Their blocks join the loaded blocks at once, laid out or not.
+3. **Far blocks are let go of**: laid out blocks more than three viewport heights from the viewport
+   (`SCREENS_KEPT_AROUND_VIEWPORT`), as before, and at an end where some are let go of, every block beyond them that
+   is not laid out yet.
+4. **Reads are sent ahead.** The app keeps the scroll speed: the scrolled distance between this frame and the oldest
+   frame of the last 100 ms, over the host time between them, and 0 when no host time passed between them, as at
+   rest or in a script that does not move the clock. In the direction the viewport moves, it wants laid out blocks
+   reaching `1 + floor(speed × 100 ms / viewport height)` viewport heights past the viewport's edge, at most two;
+   behind it, and both ways at rest, one viewport height, as before. While the laid out blocks reach less than that
+   past an edge, the loaded blocks do not reach the notebook's end there, every block loaded there is laid out, and
+   no read is awaited at that end, it reads at that end as many blocks as fill that many screens
+   (`blocks_per_screen` each, the screen of the launch read). A read sent is not waited for; storage answers it in
+   about a millisecond, and wakes the app.
+5. **A viewport far from the loaded blocks**, more than three viewport heights from the laid out blocks, as after a
+   drag of the scroll bar, reads around the place the note heights estimate at the viewport top, one screen of blocks
+   before it and two from it on, in place of the loaded blocks, as "Reading around a place" says, and does not wait
+   for it either. No other read is sent while it is awaited, and only one is awaited at a time. From the moment it
+   is sent until a frame covers the viewport with blocks, a frame that would draw paper in place of blocks is the
+   last frame drawn, drawn again as it was, so the screen keeps the text it showed rather than a picture of paper
+   (ADR 0013); the scroll view and its knob go on following the person. Its blocks are laid out over the frames
+   after it, each asked for at once (step 6). The first frame the app draws, and one drawn for another size or
+   scale of the app area, are drawn as usual, since there is no frame for them to keep.
+6. **A bounded amount is laid out.** At most `BLOCKS_LAID_OUT_IN_A_FRAME` loaded blocks that are not laid out yet are
+   laid out in one frame, nearest the viewport first: each in turn is the next block above or below the laid out
+   blocks, on the side where they reach less far past the viewport's edge, and the first after a read around a place
+   is the block at the place. The frame that places a read around a place lays out more when that amount does not
+   reach from the place to the viewport's bottom, as many as do, so that a far place is shown whole in one frame.
+   What is left is laid out in the frames after, each asked for at once.
+7. **Steps 2 to 6 repeat** while a step 2 took in a reply, so that storage that has answered by then, as the test
+   host's always has unless a script holds replies back, gives the frame everything the old waiting gave it.
+
+What is on screen stays where it is as blocks come in, by the rule of `docs/architecture.md`, "Geometry": blocks
+come in at the edges of those laid out, and the viewport anchor keeps its block still while it is on screen; while
+the viewport shows only paper there is nothing on screen to move, and the blocks that come in are put where the note
+heights placed that paper. The speed run counts the pixels of each frame where paper was drawn in place of blocks
+not in yet (`docs/architecture.md`, the budgets table).
+
+A `WokenByThread` takes in the replies that have come, without laying anything out, and asks for a frame when it took
+one in. A scroll or a new size of the app area moves the viewport without waiting, except before the launch read is
+in. Taking a reply in never moves the selection: the edges a reply's blocks join are checked against the loaded
+blocks as before (a read of more whose edge an edit has changed since is not taken in), and unsaved blocks are put
+over the stored ones.
 
 ## The version number
 
@@ -544,7 +749,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first is `1`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -583,14 +788,16 @@ Every rebuildable value can be thrown away and made again from blocks, with no l
 ```sql
 UPDATE notes SET
     block_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row),
-    text_bytes = (SELECT coalesce(sum(length(CAST(text AS BLOB))), 0) FROM blocks WHERE blocks.note_row = notes.note_row);
+    text_bytes = (SELECT coalesce(sum(length(CAST(text AS BLOB))), 0) FROM blocks WHERE blocks.note_row = notes.note_row),
+    large_heading_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row AND kind = 1),
+    small_heading_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row AND kind = 2);
 DELETE FROM note_heights;
 UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL;
 DELETE FROM layout_environments;
 ```
 
 Saved heights then come back as notes are laid out. A storage test writes generated blocks through saves, runs
-these statements, and checks that `block_count` and `text_bytes` are what the triggers had kept.
+these statements, and checks that `block_count`, `text_bytes` and the heading counts are what the triggers had kept.
 
 ## What #14 builds from this
 

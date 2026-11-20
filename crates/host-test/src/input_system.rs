@@ -57,14 +57,16 @@ impl<A: App> TestHost<A> {
         self.change_document(|document| document.end_composing());
     }
 
-    /// Deletes `before_bytes` before the selection and `after_bytes` after it, as Wayland's input method does.
+    /// Deletes `before_bytes` before the selection and `after_bytes` after it, as Wayland's input method does,
+    /// measured from the composing text's ends while there is any, since Wayland's input methods see the text
+    /// without it.
     ///
     /// # Panics
     ///
     /// Panics unless text input is started.
     pub fn delete_surrounding(&mut self, before_bytes: usize, after_bytes: usize) {
         self.change_document(|document| {
-            let selection = CheckedDocument::new(document).selection().range();
+            let selection = composing_range_or_selection(document);
             let after = InputRange {
                 start: selection.end,
                 end: InputOffset(selection.end.0 + after_bytes),
@@ -79,6 +81,16 @@ impl<A: App> TestHost<A> {
                 }
             }
         });
+    }
+
+    /// Replaces `range` with `text` from the input system, wherever the selection is, as macOS's and iOS's input
+    /// systems may.
+    ///
+    /// # Panics
+    ///
+    /// Panics unless text input is started.
+    pub fn replace_text(&mut self, range: InputRange, text: &str) {
+        self.change_document(|document| document.replace_range(range, text));
     }
 
     /// Moves the selection from the input system, as a platform's selection gestures do.
@@ -102,11 +114,14 @@ impl<A: App> TestHost<A> {
             self.text_input_content_type.is_some(),
             "the input system changes text only while the app has started text input"
         );
-        let document = self.app.text_input().unwrap_or_else(|| {
+        let now = self.time();
+        let document = self.app.text_input_at(now).unwrap_or_else(|| {
             panic!("text input is started, but the app has no text input document")
         });
         change(document);
+        self.changing_document = true;
         self.take_app_requests();
+        self.changing_document = false;
     }
 }
 

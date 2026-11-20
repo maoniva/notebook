@@ -1,0 +1,672 @@
+#!/usr/bin/env python3
+# Goes through what a person does in the real program on Linux, under a virtual X screen of its own with IBus
+# answering through XIM, and checks each step against literal values: the rows of the library file, what the
+# program tells the input method and what xclip reads, and the frame on the screen against a stored image in
+# tools/end-to-end-frames/. tools/end-to-end-linux.sh builds the program, copies the small generated library and runs
+# this on a session bus of its own; run it through `livetree task end-to-end`.
+#
+# Places to press are found from what the program reports where it can: the caret's place, which the program tells
+# the input method and writes to its frame log, and the toolbar and the list marker, found on the screen near it.
+#
+# A frame is compared once the program has settled: the screen is taken again until it equals the stored image, or
+# fails after a while. The caret blinks, so the caret's place is left out of the comparison. With --record, the
+# stored images are written from what the screen shows once it has stayed the same for a second.
+#
+# Usage: dbus-run-session -- python3 -I tools/end-to-end-linux.py <output-folder> [--record]
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+
+from PIL import Image, ImageChops, ImageDraw, ImageGrab
+
+REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "notebook-desktop")
+STORED_FRAMES = os.path.join(REPOSITORY_ROOT, "tools", "end-to-end-frames")
+# The program draws on the graphics card target; the stored frames may be the processor target's, which may differ
+# by drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE in any channel of any pixel.
+GRAPHICS_CARD_CHANNEL_DIFFERENCE = 2
+CLOSE_WINDOW = os.path.join(REPOSITORY_ROOT, "tools", "close-x11-window.py")
+SCREEN_SIZE = (1200, 900)
+WINDOW_TITLE = "Notebook Rust"
+PLAIN_KEYBOARD_ENGINE = "xkb:us::eng"
+PINYIN_ENGINE = "libpinyin"
+KINDS = ["body", "large heading", "small heading", "bullet", "numbered", "checkbox"]
+FORMATS = [(1, "bold"), (2, "italic"), (4, "underline"), (8, "strikethrough"), (16, "highlight")]
+SETTLE_TIMEOUT = 6.0
+SCREEN_STILL_FOR = 1.0
+POLL_INTERVAL = 0.1
+PAPER_SAMPLE = 5
+INK_DISTANCE = 8
+DARK_DISTANCE = 100
+GLYPH_INSIDE = 2
+TOOLBAR_SEARCH_HEIGHT = 120
+BAR_EDGE_DISTANCE = 16
+# Bold's middle from the toolbar's left edge with a mouse (docs/design/toolbar.md): the padding of 5, the list
+# control, outdent and indent of 26 with gaps of 2, two dividers of 7 with a gap of 2 after each, and half of bold.
+BOLD_MIDDLE_FROM_TOOLBAR_LEFT = 5 + 3 * 28 + 2 * 9 + 13
+INPUT_METHOD_LINE = re.compile(
+    r'^input method (enabled|updated): surrounding text (".*"), cursor (\d+), anchor (\d+), '
+    r"caret area (-?[\d.]+) (-?[\d.]+), ([\d.]+) by ([\d.]+)$"
+)
+
+
+class CheckFailed(Exception):
+    pass
+
+
+class Caret:
+    def __init__(self, match):
+        self.surrounding_text = eval_string(match.group(2))
+        self.cursor = int(match.group(3))
+        self.anchor = int(match.group(4))
+        self.x, self.y, self.width, self.height = (float(match.group(n)) for n in range(5, 9))
+
+    def middle(self):
+        return (self.x + self.width / 2, self.y + self.height / 2)
+
+
+def eval_string(quoted):
+    return quoted[1:-1].encode("latin-1", "backslashreplace").decode("unicode_escape")
+
+
+class Session:
+    def __init__(self, output_folder, record):
+        self.output_folder = output_folder
+        self.record = record
+        self.library = os.path.join(output_folder, "library.sqlite")
+        self.launches = 0
+        self.app = None
+        self.frame_log = None
+        self.started = []
+        self.failures = []
+        self.display = self.start_screen()
+        os.environ["DISPLAY"] = self.display
+        os.environ.pop("WAYLAND_DISPLAY", None)
+        os.environ["XMODIFIERS"] = "@im=ibus"
+        os.environ["XDG_SESSION_TYPE"] = "x11"
+        self.start_input_method()
+
+    def start_screen(self):
+        read_end, write_end = os.pipe()
+        xvfb_log = open(os.path.join(self.output_folder, "xvfb.log"), "w")
+        size = "%dx%dx24" % SCREEN_SIZE
+        screen = subprocess.Popen(
+            ["Xvfb", "-displayfd", str(write_end), "-screen", "0", size, "-nolisten", "tcp"],
+            pass_fds=[write_end],
+            stderr=xvfb_log,
+        )
+        os.close(write_end)
+        self.started.append(screen)
+        self.display_number_pipe = read_end
+        number = b""
+        while not number.endswith(b"\n"):
+            read = os.read(read_end, 16)
+            if not read:
+                break
+            number += read
+        number = number.decode().strip()
+        if not number:
+            raise CheckFailed("Xvfb did not start")
+        return ":" + number
+
+    def start_input_method(self):
+        ibus_log = open(os.path.join(self.output_folder, "ibus-daemon.log"), "w")
+        self.started.append(
+            subprocess.Popen(
+                ["ibus-daemon", "--xim", "--panel", "disable", "--replace"], stdout=ibus_log, stderr=ibus_log
+            )
+        )
+        wait_until(lambda: run_quietly(["ibus", "address"]), 30, "IBus did not start")
+        time.sleep(1)
+        self.use_engine(PLAIN_KEYBOARD_ENGINE)
+
+    def use_engine(self, engine):
+        def taken():
+            run_quietly(["ibus", "engine", engine])
+            current = subprocess.run(["ibus", "engine"], capture_output=True, text=True).stdout.strip()
+            return current == engine
+
+        wait_until(taken, 30, "IBus did not take the engine " + engine)
+
+    def stop(self):
+        if self.app is not None and self.app.poll() is None:
+            self.app.kill()
+            self.app.wait()
+        for process in reversed(self.started):
+            process.kill()
+            process.wait()
+
+    def launch(self):
+        self.launches += 1
+        self.frame_log = os.path.join(self.output_folder, "frames-launch-%d.log" % self.launches)
+        environment = dict(os.environ, NOTEBOOK_FRAME_LOG="1")
+        with open(self.frame_log, "w") as log, open(
+            os.path.join(self.output_folder, "program-output-launch-%d.log" % self.launches), "w"
+        ) as output:
+            self.app = subprocess.Popen([PROGRAM, self.library], stderr=log, stdout=output, env=environment)
+        wait_until(lambda: "presented" in self.frame_log_text(), 10, "the program presented no frame")
+        self.window = self.find_window()
+        self.xdotool("windowfocus", "--sync", self.window)
+        time.sleep(0.3)
+
+    def find_window(self):
+        found = []
+
+        def window_shown():
+            result = subprocess.run(
+                ["xdotool", "search", "--name", "^%s$" % WINDOW_TITLE], capture_output=True, text=True
+            )
+            found[:] = result.stdout.split()
+            return bool(found)
+
+        wait_until(window_shown, 10, "the program's window was not found")
+        return found[0]
+
+    def close(self):
+        subprocess.run([sys.executable, "-I", CLOSE_WINDOW, self.window], check=True)
+        try:
+            self.app.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            raise CheckFailed("the program did not end within 5 s of being asked to close")
+        if self.app.returncode != 0:
+            raise CheckFailed("the program ended with %d" % self.app.returncode)
+
+    def frame_log_text(self):
+        with open(self.frame_log, encoding="utf-8", errors="replace") as log:
+            return log.read()
+
+    def caret(self):
+        last = None
+        for line in self.frame_log_text().splitlines():
+            match = INPUT_METHOD_LINE.match(line)
+            if match:
+                last = match
+        if last is None:
+            raise CheckFailed("the program told the input method nothing")
+        return Caret(last)
+
+    def xdotool(self, *arguments):
+        subprocess.run(["xdotool", *arguments], check=True)
+
+    def keys(self, *names):
+        self.xdotool("key", "--delay", "60", *names)
+        time.sleep(0.2)
+
+    def type(self, text):
+        self.xdotool("type", "--delay", "60", text)
+        time.sleep(0.2)
+
+    def click(self, point, count=1):
+        x, y = point
+        self.xdotool("mousemove", str(round(x)), str(round(y)), "click", "--repeat", str(count), "--delay", "80", "1")
+        time.sleep(0.2)
+
+    def press(self, point):
+        self.xdotool("mousemove", str(round(point[0])), str(round(point[1])), "mousedown", "1")
+        time.sleep(0.1)
+
+    def move_pointer(self, point):
+        self.xdotool("mousemove", str(round(point[0])), str(round(point[1])))
+        time.sleep(0.1)
+
+    def release(self):
+        self.xdotool("mouseup", "1")
+        time.sleep(0.2)
+
+    def screen(self):
+        return ImageGrab.grab(xdisplay=self.display)
+
+    def clipboard(self, *arguments):
+        result = subprocess.run(
+            ["xclip", "-selection", "clipboard", "-o", *arguments], capture_output=True, text=True, timeout=5
+        )
+        return result.stdout
+
+    def put_on_clipboard(self, text):
+        subprocess.run(["xclip", "-selection", "clipboard", "-i"], input=text, text=True, check=True)
+        time.sleep(0.2)
+
+    def expect(self, what, expected, actual_now, timeout=3.0):
+        actual = wait_for(actual_now, expected, timeout)
+        if actual != expected:
+            self.failures.append(what)
+            print("FAILED: %s\n  expected: %r\n  actual:   %r" % (what, expected, actual), file=sys.stderr)
+        else:
+            print("ok: %s" % what)
+
+    def expect_frame(self, name):
+        caret = self.caret()
+        mask = caret_mask(caret)
+        path = os.path.join(self.output_folder, name + ".png")
+        stored_path = os.path.join(STORED_FRAMES, name + ".png")
+        if self.record:
+            image = self.still_screen(mask)
+            image.save(path)
+            image.save(stored_path)
+            print("recorded: frame %s" % name)
+            return
+        stored = Image.open(stored_path).convert("RGB")
+        deadline = time.monotonic() + SETTLE_TIMEOUT
+        while True:
+            image = self.screen()
+            if same_outside(image, stored, mask, GRAPHICS_CARD_CHANNEL_DIFFERENCE):
+                image.save(path)
+                print("ok: frame %s" % name)
+                return
+            if time.monotonic() > deadline:
+                image.save(path)
+                difference_image(image, stored, mask).save(os.path.join(self.output_folder, name + "-difference.png"))
+                self.failures.append("frame " + name)
+                print(
+                    "FAILED: frame %s differs from %s; the screen is %s and the differences %s"
+                    % (name, stored_path, path, name + "-difference.png"),
+                    file=sys.stderr,
+                )
+                return
+            time.sleep(POLL_INTERVAL)
+
+    def still_screen(self, mask):
+        last = self.screen()
+        still_since = time.monotonic()
+        deadline = still_since + SETTLE_TIMEOUT
+        while time.monotonic() - still_since < SCREEN_STILL_FOR:
+            if time.monotonic() > deadline:
+                raise CheckFailed("the screen did not settle")
+            time.sleep(POLL_INTERVAL)
+            image = self.screen()
+            if not same_outside(image, last, mask):
+                last = image
+                still_since = time.monotonic()
+        return last
+
+    def blocks_of_newest_notes(self, count):
+        return read_newest_notes(self.library, count)
+
+    def saved_text_size(self):
+        return read_saved_text_size(self.library)
+
+
+def caret_mask(caret):
+    return (int(caret.x) - 2, int(caret.y) - 2, int(caret.x + caret.width) + 3, int(caret.y + caret.height) + 3)
+
+
+def masked(image, mask):
+    image = image.copy()
+    ImageDraw.Draw(image).rectangle(mask, fill=(255, 0, 255))
+    return image
+
+
+def same_outside(image, other, mask, channel_difference=0):
+    if image.size != other.size:
+        return False
+    difference = ImageChops.difference(masked(image, mask), masked(other, mask))
+    return difference.point(lambda value: 255 if value > channel_difference else 0).getbbox() is None
+
+
+def difference_image(image, stored, mask):
+    return ImageChops.difference(masked(image, mask), masked(stored.resize(image.size), mask))
+
+
+def run_quietly(arguments):
+    return subprocess.run(arguments, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def wait_until(condition, seconds, failure):
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > deadline:
+            raise CheckFailed(failure)
+        time.sleep(0.2)
+
+
+def wait_for(actual_now, expected, seconds):
+    deadline = time.monotonic() + seconds
+    while True:
+        actual = actual_now()
+        if actual == expected or time.monotonic() > deadline:
+            return actual
+        time.sleep(POLL_INTERVAL)
+
+
+def spans_named(spans):
+    named = []
+    for start in range(0, len(spans), 9):
+        record = spans[start : start + 9]
+        formats = [name for bit, name in FORMATS if record[8] & bit]
+        named.append(
+            (int.from_bytes(record[0:4], "little"), int.from_bytes(record[4:8], "little"), " and ".join(formats))
+        )
+    return named
+
+
+def read_newest_notes(library, count):
+    connection = sqlite3.connect("file:%s?mode=ro" % library, uri=True)
+    try:
+        notes = connection.execute(
+            "SELECT note_row FROM notes ORDER BY created DESC, id DESC LIMIT ?", (count,)
+        ).fetchall()
+        result = []
+        for (note_row,) in reversed(notes):
+            blocks = connection.execute(
+                "SELECT kind, indent, checkbox_checked, text, spans FROM blocks WHERE note_row = ? ORDER BY order_key",
+                (note_row,),
+            ).fetchall()
+            result.append(
+                [
+                    (KINDS[kind], indent, "checked" if checked else "", text, spans_named(spans))
+                    for kind, indent, checked, text, spans in blocks
+                ]
+            )
+        return result
+    except sqlite3.Error as error:
+        return "the library file could not be read: %s" % error
+    finally:
+        connection.close()
+
+
+def read_saved_text_size(library):
+    connection = sqlite3.connect("file:%s?mode=ro" % library, uri=True)
+    try:
+        row = connection.execute("SELECT text_size FROM saved_text_size").fetchone()
+        return row[0] if row else None
+    except sqlite3.Error as error:
+        return "the library file could not be read: %s" % error
+    finally:
+        connection.close()
+
+
+def bold_control_place(image, caret):
+    # The toolbar sits above the line the selection's press was on, with paper between them: its rows are the first
+    # run of rows above the caret's line that hold anything but paper. Its left edge is the first pixel along its
+    # middle row as dark as its hairline, past the fainter shadow, and bold is a fixed way along from it.
+    paper = image.getpixel((PAPER_SAMPLE, PAPER_SAMPLE))
+    rows_with_ink = [
+        y
+        for y in range(int(caret.y) - 1, max(int(caret.y) - TOOLBAR_SEARCH_HEIGHT, 0), -1)
+        if any(colour_distance(image.getpixel((x, y)), paper) > INK_DISTANCE for x in range(image.width))
+    ]
+    if not rows_with_ink:
+        raise CheckFailed("no toolbar was found above the caret's line")
+    bottom = rows_with_ink[0]
+    top = bottom
+    while top - 1 in rows_with_ink:
+        top -= 1
+    middle = (top + bottom) // 2
+    for x in range(image.width):
+        if colour_distance(image.getpixel((x, middle)), paper) > BAR_EDGE_DISTANCE:
+            return (x + BOLD_MIDDLE_FROM_TOOLBAR_LEFT, middle)
+    raise CheckFailed("the toolbar has no edge")
+
+
+def list_marker_place(image, caret):
+    # A list item's marker is the dark mark nearest to the left of its text, on the caret's line.
+    paper = image.getpixel((PAPER_SAMPLE, PAPER_SAMPLE))
+    middle = int(caret.y + caret.height / 2)
+    for x in range(int(caret.x) - 2, 0, -1):
+        if colour_distance(image.getpixel((x, middle)), paper) > DARK_DISTANCE:
+            return (x - GLYPH_INSIDE, middle)
+    raise CheckFailed("no list marker was found left of the caret")
+
+
+def colour_distance(one, other):
+    return max(abs(a - b) for a, b in zip(one, other))
+
+
+FIRST_LINE = "Lunch with Sam on March 14 at noon."
+LIST_LINES = ["Bread", "Milk", "Eggs"]
+PASTED_TEXT = "Groceries\n- Bread\n\t- Whole wheat\n[x] Milk"
+APP_CLIPBOARD_FORMAT = "com.avinoam.notebook-rust.fragment"
+PINYIN_KEYS = ["n", "i", "h", "a", "o"]
+WHEEL_CLICKS = 5
+
+
+class Places:
+    pass
+
+
+def opened(session, places):
+    session.launch()
+    session.expect_frame("opened")
+
+
+def scrolled(session, places):
+    session.move_pointer((SCREEN_SIZE[0] / 2, SCREEN_SIZE[1] / 2))
+    session.xdotool("click", "--repeat", str(WHEEL_CLICKS), "--delay", "50", "4")
+    session.expect_frame("scrolled")
+
+
+def typed(session, places):
+    session.keys("ctrl+n")
+    places.line_start = session.caret()
+    session.type(FIRST_LINE)
+    places.first_line_end = session.caret()
+    places.list_lines = []
+    for line in LIST_LINES:
+        session.keys("Return")
+        session.type(line)
+        places.list_lines.append(session.caret())
+    session.expect(
+        "the typed blocks are saved",
+        [
+            [
+                ("body", 0, "", "Lunch with Sam on March 14 at noon.", []),
+                ("body", 0, "", "Bread", []),
+                ("body", 0, "", "Milk", []),
+                ("body", 0, "", "Eggs", []),
+            ]
+        ],
+        lambda: session.blocks_of_newest_notes(1),
+    )
+    session.expect_frame("typed")
+
+
+def clicked(session, places):
+    start, end = places.line_start, places.first_line_end
+    places.word = (start.x + (end.x - start.x) * 0.6, start.y + start.height / 2)
+    session.click(places.word)
+    session.expect("the click puts the caret in the first block", (20, 20), lambda: caret_ends(session))
+    session.expect_frame("clicked")
+
+
+def selected(session, places):
+    time.sleep(1.1)
+    session.click(places.word, count=2)
+    session.expect("the double click selects the word", (18, 23), lambda: caret_ends(session))
+    session.expect_frame("selected")
+
+
+def formatted(session, places):
+    session.click(bold_control_place(session.screen(), session.caret()))
+    session.expect(
+        "the toolbar's bold control makes the word bold",
+        [
+            [
+                ("body", 0, "", "Lunch with Sam on March 14 at noon.", [(18, 23, "bold")]),
+                ("body", 0, "", "Bread", []),
+                ("body", 0, "", "Milk", []),
+                ("body", 0, "", "Eggs", []),
+            ]
+        ],
+        lambda: session.blocks_of_newest_notes(1),
+    )
+    session.expect_frame("formatted")
+
+
+def listed(session, places):
+    bread = places.list_lines[0]
+    session.click((places.line_start.x + 1, bread.y + bread.height / 2))
+    session.keys("shift+Down", "shift+Down", "ctrl+shift+8")
+    session.expect(
+        "the three blocks become bullets",
+        [
+            [
+                ("body", 0, "", "Lunch with Sam on March 14 at noon.", [(18, 23, "bold")]),
+                ("bullet", 0, "", "Bread", []),
+                ("bullet", 0, "", "Milk", []),
+                ("bullet", 0, "", "Eggs", []),
+            ]
+        ],
+        lambda: session.blocks_of_newest_notes(1),
+    )
+    session.expect_frame("listed")
+
+
+def list_item_dragged(session, places):
+    bread, milk = places.list_lines[0], places.list_lines[1]
+    session.click((bread.x, bread.y + bread.height / 2))
+    session.keys("Home")
+    marker = list_marker_place(session.screen(), session.caret())
+    line_pitch = milk.y - bread.y
+    session.press(marker)
+    session.move_pointer((marker[0], marker[1] + line_pitch))
+    session.move_pointer((marker[0], marker[1] + line_pitch * 2.5))
+    session.expect_frame("list-item-lifted")
+    session.release()
+    session.expect(
+        "the dragged item lands at the end of its list",
+        [
+            [
+                ("body", 0, "", "Lunch with Sam on March 14 at noon.", [(18, 23, "bold")]),
+                ("bullet", 0, "", "Milk", []),
+                ("bullet", 0, "", "Eggs", []),
+                ("bullet", 0, "", "Bread", []),
+            ]
+        ],
+        lambda: session.blocks_of_newest_notes(1),
+    )
+    session.expect_frame("list-item-dropped")
+
+
+def copied_out(session, places):
+    session.keys("ctrl+a", "ctrl+c")
+    session.expect(
+        "xclip reads the note as plain text",
+        "Lunch with Sam on March 14 at noon.\n- Milk\n- Eggs\n- Bread",
+        session.clipboard,
+    )
+    session.expect(
+        "the app's own format is offered beside it",
+        True,
+        lambda: APP_CLIPBOARD_FORMAT in session.clipboard("-t", "TARGETS").split(),
+    )
+
+
+def pasted_in(session, places):
+    session.put_on_clipboard(PASTED_TEXT)
+    session.keys("ctrl+n", "ctrl+v")
+    session.expect(
+        "xclip's plain text pastes into a new note as blocks",
+        [
+            [
+                ("body", 0, "", "Groceries", []),
+                ("bullet", 0, "", "Bread", []),
+                ("bullet", 1, "", "Whole wheat", []),
+                ("checkbox", 0, "checked", "Milk", []),
+            ]
+        ],
+        lambda: session.blocks_of_newest_notes(1),
+    )
+    session.expect_frame("pasted")
+
+
+def composed(session, places):
+    session.keys("Return")
+    session.use_engine(PINYIN_ENGINE)
+    for key in PINYIN_KEYS:
+        session.keys(key)
+    session.keys("space")
+    session.use_engine(PLAIN_KEYBOARD_ENGINE)
+    session.expect(
+        "IBus's pinyin engine commits 你好 into a new checkbox list item",
+        [
+            [
+                ("body", 0, "", "Groceries", []),
+                ("bullet", 0, "", "Bread", []),
+                ("bullet", 1, "", "Whole wheat", []),
+                ("checkbox", 0, "checked", "Milk", []),
+                ("checkbox", 0, "", "你好", []),
+            ]
+        ],
+        lambda: session.blocks_of_newest_notes(1),
+    )
+    session.expect_frame("composed")
+
+
+def text_size_changed(session, places):
+    session.keys("ctrl+equal")
+    session.expect("the larger text size is saved", 14, session.saved_text_size)
+    session.expect_frame("larger-text")
+
+
+def closed_and_reopened(session, places):
+    session.close()
+    both_notes = [
+        [
+            ("body", 0, "", "Lunch with Sam on March 14 at noon.", [(18, 23, "bold")]),
+            ("bullet", 0, "", "Milk", []),
+            ("bullet", 0, "", "Eggs", []),
+            ("bullet", 0, "", "Bread", []),
+        ],
+        [
+            ("body", 0, "", "Groceries", []),
+            ("bullet", 0, "", "Bread", []),
+            ("bullet", 1, "", "Whole wheat", []),
+            ("checkbox", 0, "checked", "Milk", []),
+            ("checkbox", 0, "", "你好", []),
+        ],
+    ]
+    session.expect("both new notes are in the library file after closing", both_notes,
+                   lambda: session.blocks_of_newest_notes(2), timeout=0)
+    session.launch()
+    session.expect_frame("reopened")
+    session.expect("the text size is kept", 14, session.saved_text_size)
+
+
+STEPS = [
+    opened,
+    scrolled,
+    typed,
+    clicked,
+    selected,
+    formatted,
+    listed,
+    list_item_dragged,
+    copied_out,
+    pasted_in,
+    composed,
+    text_size_changed,
+    closed_and_reopened,
+]
+
+
+def caret_ends(session):
+    caret = session.caret()
+    return (caret.anchor, caret.cursor)
+
+
+def main():
+    output_folder = sys.argv[1]
+    record = "--record" in sys.argv[2:]
+    session = Session(output_folder, record)
+    places = Places()
+    try:
+        for step in STEPS:
+            print("step: " + step.__name__.replace("_", " "))
+            step(session, places)
+    except CheckFailed as failure:
+        session.failures.append(str(failure))
+        print("FAILED: %s" % failure, file=sys.stderr)
+    finally:
+        session.stop()
+    print("Screens and logs: " + output_folder)
+    if session.failures:
+        print("%d checks failed: %s" % (len(session.failures), "; ".join(session.failures)), file=sys.stderr)
+        sys.exit(1)
+    print("Every step passed")
+
+
+if __name__ == "__main__":
+    main()

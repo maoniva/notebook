@@ -1,0 +1,48 @@
+# When a key moves the caret out of the viewport, the app moves the viewport offset just far enough to show the
+# caret's line, and asks the host's scroller for that move with the reason reveal, in the frame that follows. The
+# scroller then goes on from the revealed place. A move that keeps the caret in view asks for nothing.
+#
+# The caret starts at the end of the newest note, at the end of the notebook.
+
+library small
+host ios, macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect scroller moves 4761 of 5121 for jump
+expect caret at note 4 block 12 offset 518
+
+move scroller by -361 decelerating
+refresh
+expect viewport offset 4400
+
+press keys for move left
+expect handled
+expect caret at note 4 block 12 offset 517
+refresh
+expect frame
+expect scroller moves 4689 of 5121 for reveal
+expect scroller at 4689 of 5121
+expect viewport offset 4689
+
+press keys for move up
+refresh
+expect scroller moves none
+
+move scroller by -100 dragging
+refresh
+expect viewport offset 4589
+expect scroller moves none
+
+move scroller by 72 settled
+refresh
+expect viewport offset 4661
+press keys for move right
+refresh
+expect scroller moves 4663 of 5121 for reveal
+expect viewport offset 4663
+
+press keys for move left
+refresh
+expect scroller moves none

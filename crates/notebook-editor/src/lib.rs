@@ -1,8 +1,73 @@
-//! What input means: the table of actions, typing, selection gestures and caret movement.
+//! What input means: the table of actions, typing, selection gestures, caret movement and blink, scrolling, list drag
+//! and the new note pull.
 //!
-//! So far it gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
-//! view's viewport.
+//! [`ACTIONS`] is the table of actions: every action's name and the keys that name it under each key convention,
+//! which [`action_for_key`] looks up, and which the platform's text commands name through
+//! [`action_for_text_command`]. [`move_selection`] moves the caret or the selection head over the loaded blocks.
+//!
+//! Typing has its meaning here too: [`InputText`] is the input text the platform's text input queries, the blocks
+//! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text
+//! and line breaks, [`typing_formats`] gives the formats typed text takes, and [`deletion`] the edit that deleting
+//! by a character or a word makes, joining blocks at their ends. [`format_toggled`] is the edit a format action
+//! makes over a selection, [`formats_throughout`] the formats a selection has throughout, [`kind_edit`] the edit a
+//! kind action makes on the blocks the selection touches, [`indent_edit`] the edit indent and outdent make on them,
+//! and [`move_edit`] the edit moving them up or down makes.
+//!
+//! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
+//! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
+//! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
+//! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
+//! viewport, and [`ListDragging`] drags a list item with its child blocks to another place in its list.
+//! [`NewNotePull`] follows a finger's pull of the notebook view past its end, from the moves of the
+//! scroller a host owns, which arms the new note action and runs it when the finger lets go.
 
+mod actions;
+mod caret_blink;
+mod caret_movement;
+mod click_counting;
+mod drag_scrolling;
+mod formatting;
+mod input_text;
+mod key_chords;
+mod kinds;
+mod list_drag_lift;
+mod list_drag_place;
+mod list_drag_slides;
+mod list_dragging;
+mod list_marker_reach;
+mod new_note_pull;
+mod pointer_selecting;
+mod text_commands;
+mod typing;
+mod unit_boundaries;
 mod viewport_scrolling;
 
-pub use viewport_scrolling::{SCROLL_LINE_IN_TEXT_LINES, ViewportScrolling};
+pub use actions::{
+    ACTIONS, Action, ActionRow, CaretMovement, NotebookEnd, TextSizeChange, action_for_key,
+    action_named,
+};
+pub use caret_blink::CaretBlink;
+pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
+pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
+pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, DragScrolling};
+pub use formatting::{format_toggled, formats_throughout};
+pub use input_text::InputText;
+pub use key_chords::{ChordKey, KeyChord};
+pub use kinds::{indent_edit, kind_edit, move_edit};
+pub use list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
+pub use list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
+pub use list_dragging::{
+    LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragFrame,
+    ListDragRelease, ListDragScene, ListDragging, MovedBlock,
+};
+pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
+pub use new_note_pull::{NewNotePull, PullChange};
+pub use pointer_selecting::PointerSelecting;
+pub use text_commands::action_for_text_command;
+pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
+pub use unit_boundaries::UnitBoundaries;
+
+pub use viewport_scrolling::{
+    FINGERS_STILL_BEFORE_LIFT, MOMENTUM_KEPT_PER_MILLISECOND, MOMENTUM_REFRESH_INTERVAL,
+    MOMENTUM_STOP_SPEED, SCROLL_LINE_IN_TEXT_LINES, ViewportScrolling,
+};

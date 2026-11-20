@@ -1,0 +1,284 @@
+use std::cell::RefCell;
+use std::path::Path;
+use std::rc::Rc;
+use std::time::Duration;
+
+use drawing_vello::{Image, ImageSize};
+use geometry::{Point, Size};
+use host_contract::{
+    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId, ScrollEvent,
+    ScrollerMotion, ServiceResult, WindowPlace,
+};
+use host_test::{TestHost, draw_image};
+use notebook_app::NotebookApp;
+use notebook_model::BlockId;
+use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost, run_script_on};
+
+const SCRIPT: &str = "library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect viewport offset 4761
+";
+
+pub struct WatchedHost {
+    pub host: TestHost<NotebookApp>,
+    pub steps: Rc<RefCell<Vec<String>>>,
+    pub loaded_at_each_frame: Rc<RefCell<Vec<Vec<BlockId>>>>,
+    pub finish_failure: Option<String>,
+    pub drawn_image: Option<DrawnImage>,
+}
+
+/// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel raised by
+/// `nudge`, as a host whose renderer differs by that much, and how far it says a channel may differ.
+#[derive(Clone, Copy, Debug)]
+pub struct DrawnImage {
+    pub nudge: u8,
+    pub channel_tolerance: u8,
+}
+
+impl ScriptHost for WatchedHost {
+    fn app(&self) -> &NotebookApp {
+        self.host.app()
+    }
+
+    fn state(&self) -> HostState {
+        self.host.state()
+    }
+
+    fn refresh(&mut self) -> Result<bool, String> {
+        let drew = self.host.refresh().is_some();
+        if drew {
+            self.loaded_at_each_frame
+                .borrow_mut()
+                .push(self.host.app().loaded_blocks());
+        }
+        Ok(drew)
+    }
+
+    fn force_frame(&mut self) -> Result<(), String> {
+        self.host.force_frame();
+        Ok(())
+    }
+
+    fn pass_thread_wakes(&mut self) {
+        self.host.pass_thread_wakes();
+    }
+
+    fn advance_time(&mut self, duration: Duration) {
+        self.host.advance_time(duration);
+    }
+
+    fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome {
+        self.host.send_scroll(scroll)
+    }
+
+    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
+        self.host.move_scroller(scroller_offset, motion)
+    }
+
+    fn resize_app_area(&mut self, _size: Size) -> Result<EventOutcome, String> {
+        Err("this host keeps its size".to_owned())
+    }
+
+    fn place_window(&mut self, _place: WindowPlace) -> Result<EventOutcome, String> {
+        Err("this host keeps its window where it is".to_owned())
+    }
+
+    fn window_place_at_open(&self) -> Option<WindowPlace> {
+        None
+    }
+
+    fn send_mouse(
+        &mut self,
+        _phase: MousePhase,
+        _position: Point,
+        _modifiers: Modifiers,
+    ) -> EventOutcome {
+        EventOutcome::Ignored
+    }
+
+    fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
+        self.host.send_key(key).unwrap_or(EventOutcome::Ignored)
+    }
+
+    fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
+        self.host.set_window_focus(focused)
+    }
+
+    fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
+        self.host.send_lifecycle(lifecycle);
+    }
+
+    fn commit_text(&mut self, text: &str) -> EventOutcome {
+        self.host.commit_text(text);
+        EventOutcome::Handled
+    }
+
+    fn use_input_method(&mut self, _input: &InputMethodInput) -> Result<EventOutcome, String> {
+        Err("this host has no input method".to_owned())
+    }
+
+    fn launch_again(&mut self, _app: NotebookApp) -> Result<(), String> {
+        Err("this host launches once".to_owned())
+    }
+
+    fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+    ) -> Result<EventOutcome, String> {
+        Ok(self.host.answer_service(id, result))
+    }
+
+    fn take_requests(&mut self) -> Vec<HostRequest> {
+        self.host.take_requests()
+    }
+
+    fn has_drawn_frame(&self) -> bool {
+        self.host.last_frame().is_some()
+    }
+
+    fn last_frame_image(&self) -> Result<Option<Image>, String> {
+        let drawn = self.drawn_image.ok_or("this host keeps no images")?;
+        Ok(self
+            .host
+            .last_frame()
+            .map(|frame| nudged(&draw_image(frame), drawn.nudge)))
+    }
+
+    fn frame_channel_tolerance(&self) -> u8 {
+        self.drawn_image.map_or(0, |drawn| drawn.channel_tolerance)
+    }
+
+    fn step_starting(&mut self, line: usize, text: &str) {
+        self.steps.borrow_mut().push(format!("{line}: {text}"));
+    }
+
+    fn finish(&mut self) -> Result<(), String> {
+        self.finish_failure.clone().map_or(Ok(()), Err)
+    }
+}
+
+fn nudged(image: &Image, nudge: u8) -> Image {
+    let mut pixels = image.premultiplied_rgba().to_vec();
+    for channel in &mut pixels[..3] {
+        *channel = channel.saturating_add(nudge);
+    }
+    let size = ImageSize {
+        width: image.width(),
+        height: image.height(),
+    };
+    Image::from_premultiplied_rgba(size, &pixels).expect("the pixels fill the image")
+}
+
+fn run_on_watched_host(
+    text: &str,
+    finish_failure: Option<&str>,
+) -> (Result<(), String>, Vec<String>, Vec<String>) {
+    run_on_watched_host_drawing(Path::new("watched.script"), text, finish_failure, None)
+}
+
+fn run_on_watched_host_drawing(
+    script: &Path,
+    text: &str,
+    finish_failure: Option<&str>,
+    drawn_image: Option<DrawnImage>,
+) -> (Result<(), String>, Vec<String>, Vec<String>) {
+    let steps = Rc::new(RefCell::new(Vec::new()));
+    let mut hosts_opened = Vec::new();
+    let result = run_script_on(script, text, &mut |app, state, words| {
+        hosts_opened.push(words.to_owned());
+        let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
+            host: TestHost::new(app, state),
+            steps: Rc::clone(&steps),
+            loaded_at_each_frame: Rc::default(),
+            finish_failure: finish_failure.map(str::to_owned),
+            drawn_image,
+        });
+        Ok(Some(host))
+    });
+    let steps = steps.borrow().clone();
+    (
+        result.map_err(|failure| failure.to_string()),
+        hosts_opened,
+        steps,
+    )
+}
+
+#[test]
+fn another_host_is_opened_with_the_scene_s_host_and_told_each_step_before_it_is_taken() {
+    let (result, hosts_opened, steps) = run_on_watched_host(SCRIPT, None);
+
+    assert_eq!(result, Ok(()));
+    assert_eq!(hosts_opened, ["linux desktop"]);
+    assert_eq!(steps, ["6: refresh", "7: expect viewport offset 4761"]);
+}
+
+#[test]
+fn a_host_that_fails_after_the_last_step_fails_the_script_on_its_last_line() {
+    let (result, _, _) = run_on_watched_host(SCRIPT, Some("a frame was presented"));
+
+    assert_eq!(
+        result,
+        Err("watched.script:7: after the last step, a frame was presented".to_owned())
+    );
+}
+
+#[test]
+fn a_host_that_cannot_take_a_step_fails_that_step() {
+    let text =
+        format!("{SCRIPT}app area 300 by 200\nexpect frame like small-library-first-frame\n");
+
+    let (result, _, _) = run_on_watched_host(&text, None);
+
+    assert_eq!(
+        result,
+        Err("watched.script:8: this host keeps its size".to_owned())
+    );
+}
+
+#[test]
+fn a_host_that_cannot_be_opened_fails_the_first_step() {
+    let result = run_script_on(Path::new("unopened.script"), SCRIPT, &mut |_, _, _| {
+        Err("the window system is not there".to_owned())
+    });
+
+    assert_eq!(
+        result.map_err(|failure| failure.to_string()),
+        Err("unopened.script:6: the window system is not there".to_owned())
+    );
+}
+
+const FIRST_FRAME_SCRIPT: &str = "library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect frame like small-library-first-frame
+";
+
+#[test]
+fn a_frame_may_differ_from_its_stored_image_by_as_much_as_its_host_s_renderer_does() {
+    let within = DrawnImage {
+        nudge: 1,
+        channel_tolerance: 1,
+    };
+    let beyond = DrawnImage {
+        nudge: 2,
+        channel_tolerance: 1,
+    };
+
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/watched.script");
+
+    let (within_result, _, _) =
+        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(within));
+    let (beyond_result, _, _) =
+        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(beyond));
+
+    assert_eq!(within_result, Ok(()));
+    assert!(beyond_result.is_err_and(|failure| failure.contains("differs from the stored image")));
+}

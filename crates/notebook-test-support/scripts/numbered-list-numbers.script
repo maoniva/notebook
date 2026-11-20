@@ -1,0 +1,32 @@
+# A numbered item's number counts the numbered items at its indent back to the nearest block that is shallower, or
+# that is at its indent and is not a list item, or to the start of its note. Child blocks between two items are
+# deeper, so they do not restart the count, and nor does a bullet at the same indent.
+
+note
+  numbered "One"
+  body indent 1 "A child block under one"
+  numbered "Two"
+  numbered indent 1 "Two, one"
+  checkbox unchecked indent 2 "A child list item"
+  numbered indent 1 "Two, two"
+  bullet indent 1 "A bullet among them"
+  numbered indent 1 "Two, three"
+  numbered "Three"
+  numbered indent 1 "Three, one again"
+  body "A body block at the same indent"
+  numbered "One again"
+note
+  numbered "The next note counts from one"
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+scroll 20 lines up
+refresh
+expect viewport offset 0
+expect list numbers 1 2 1 2 3 3 1 1
+
+scroll 40 lines down
+refresh
+expect list numbers 1

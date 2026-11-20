@@ -1,0 +1,24 @@
+# Backspace at the start of a note's first block does nothing: notes are never joined. A list item there becomes
+# body first.
+
+note
+  body "First note"
+note
+  bullet "Second note"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to line start
+expect caret at note 2 block 1 offset 0
+press keys for delete backward
+expect handled
+expect note 2 blocks body "Second note"
+press keys for delete backward
+expect ignored
+expect note 1 blocks body "First note"
+expect note 2 blocks body "Second note"
+expect caret at note 2 block 1 offset 0
+refresh
+expect frame

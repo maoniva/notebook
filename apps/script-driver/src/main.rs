@@ -1,0 +1,126 @@
+//! Runs one script against the real Notebook Rust program, in a real window that it drives itself, and records
+//! and compares traces of scrolling on macOS.
+//!
+//! `notebook-script-driver <script> <output-folder>` opens the script's library with the program's storage thread,
+//! opens a window through the platform's host and takes the script's steps, as `docs/design/driving-a-host.md`
+//! describes. Each step's input is given to the host where the platform's events arrive, and each frame the host
+//! presents is saved as `frame-<n>.png` in the output folder (of a script that presents more than 100, only the
+//! first 100 and the last 10), beside the frame log `frame-log.txt` and the report `report.txt`. Nothing is posted
+//! to the system and nothing is read back from the screen.
+//!
+//! `notebook-script-driver trace <scroll> app <library-file> <trace-file>` runs the program on the library file on
+//! macOS and records a scroll trace while it plays the scroll named, inside the program; `trace <scroll> native
+//! <generated-library> <trace-file>` does the same for the platform's own text view showing that generated library's
+//! text. The scroll `by-hand` plays nothing and ends when the person closes the window. With `NOTEBOOK_FRAME_LOG` set,
+//! a trace of the app also writes the desktop program's frame log to standard error.
+//! `notebook-script-driver compare <app-trace> <native-trace>` prints where two traces of one scroll differ.
+//! `notebook-script-driver type <library-file> <log-file>` types 200 keys and then Select All into the program on the
+//! library file through the host's driven window, on the wall clock, and writes the frame log that
+//! `cargo xtask speed typing --logs` reports, for measuring typing where no keys can be posted to the program.
+//!
+//! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
+//! when the arguments are wrong, and 3 when it does not run: a script that runs under host abilities this host does
+//! not have, or a trace on a platform other than macOS.
+
+mod driven_host;
+mod presented_frames;
+mod scroll_traces;
+mod timed_typing;
+mod traced_app;
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use host_contract::HostState;
+use notebook_app::NotebookApp;
+use notebook_test_support::run_script_file_on;
+
+use crate::driven_host::{HOST_ABILITIES, open_driven_host};
+use crate::scroll_traces::{Traced, print_comparison, trace};
+use crate::timed_typing::type_into;
+
+const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app <library-file> \
+                     <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \
+                     <native-trace>, or type <library-file> <log-file>";
+const NOT_RUN: u8 = 3;
+
+fn main() -> ExitCode {
+    let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let words: Vec<&str> = arguments.iter().filter_map(|word| word.to_str()).collect();
+    match words.as_slice() {
+        ["trace", scroll, "app", library_file, trace_file] => trace(
+            scroll,
+            &Traced::App(Path::new(library_file)),
+            Path::new(trace_file),
+        ),
+        ["trace", scroll, "native", recipe, trace_file] => {
+            trace(scroll, &Traced::Native(recipe), Path::new(trace_file))
+        }
+        ["compare", app_trace, native_trace] => {
+            print_comparison(Path::new(app_trace), Path::new(native_trace))
+        }
+        ["type", library_file, log_file] => type_into(Path::new(library_file), Path::new(log_file)),
+        _ => match arguments.as_slice() {
+            [script, output_folder]
+                if !matches!(words.first(), Some(&"trace" | &"compare" | &"type")) =>
+            {
+                drive(Path::new(script), &PathBuf::from(output_folder))
+            }
+            _ => {
+                eprintln!("notebook-script-driver: {USAGE}");
+                ExitCode::from(2)
+            }
+        },
+    }
+}
+
+fn drive(script: &Path, output_folder: &Path) -> ExitCode {
+    let mut not_run = None;
+    let mut ran_under_a_host = false;
+    let mut open_host = |app: NotebookApp, state: HostState, host_words: &str| {
+        if state.abilities != HOST_ABILITIES {
+            not_run = Some(format!(
+                "the script runs under the host abilities of {host_words}, which this host does not have"
+            ));
+            return Ok(None);
+        }
+        ran_under_a_host = true;
+        open_driven_host(app, state, script, output_folder).map(Some)
+    };
+    let result = run_script_file_on(script, &mut open_host);
+    if let Some(why) = not_run.filter(|_| !ran_under_a_host) {
+        println!("{}: not run: {why}", script.display());
+        return ExitCode::from(NOT_RUN);
+    }
+    let (said, code) = match result {
+        Ok(()) => (
+            format!(
+                "{}: passed; its frames, frame log and report are in {}",
+                script.display(),
+                output_folder.display()
+            ),
+            ExitCode::SUCCESS,
+        ),
+        Err(failure) => (failure.to_string(), ExitCode::FAILURE),
+    };
+    append_to_report(output_folder, &said);
+    println!("{said}");
+    code
+}
+
+fn append_to_report(output_folder: &Path, said: &str) {
+    let report = output_folder.join("report.txt");
+    if !report.exists() {
+        return;
+    }
+    let appended = std::fs::read_to_string(&report)
+        .map(|written| format!("{written}\n{said}\n"))
+        .and_then(|text| std::fs::write(&report, text));
+    if let Err(error) = appended {
+        eprintln!(
+            "notebook-script-driver: {} cannot be written: {error}",
+            report.display()
+        );
+    }
+}

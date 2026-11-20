@@ -1,7 +1,7 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale, Size};
 
-use crate::{HostEvent, HostRequest, HostTime, TextInputDocument};
+use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace};
 
 /// The app's side of the contract, which a host runs.
 ///
@@ -18,11 +18,32 @@ pub trait App {
     /// The text input document of whatever has the keyboard's focus, or `None` when nothing that takes text has it.
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
 
+    /// The text input document, as [`App::text_input`] gives it, for the platform to read and change at `now`.
+    ///
+    /// The platform's text input calls carry no time, so a host asks for the document this way, and a change made
+    /// through it is timed at `now`, as a change an event at `now` made would be. The default ignores the time.
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        let _ = now;
+        self.text_input()
+    }
+
     /// What lies under a point of the app area.
     fn hit_kind(&self, point: Point) -> HitKind;
 
     /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
+
+    /// Where the host should open its window, asked once before the window exists and before any event; `None`
+    /// leaves it to the host. A host with no window of its own never asks.
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+        None
+    }
+
+    /// Takes the waker any of the app's threads may call to be woken on the main thread, given once by the host
+    /// before [`HostEventKind::Started`](crate::HostEventKind::Started).
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        let _ = waker;
+    }
 }
 
 impl<T: App + ?Sized> App for Box<T> {
@@ -38,12 +59,24 @@ impl<T: App + ?Sized> App for Box<T> {
         (**self).text_input()
     }
 
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        (**self).text_input_at(now)
+    }
+
     fn hit_kind(&self, point: Point) -> HitKind {
         (**self).hit_kind(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         (**self).drain_requests(requests);
+    }
+
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+        (**self).window_place_at_open()
+    }
+
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        (**self).wake_from_threads_with(waker);
     }
 }
 
@@ -61,8 +94,10 @@ pub enum EventOutcome {
 pub enum HitKind {
     /// Text, which the platform's selection gestures may take.
     Text,
-    /// A control of the app, such as a button of the toolbar.
+    /// A control of the app, such as a list marker, which takes a press and a hold but lets a swipe scroll.
     Control,
+    /// The toolbar, whose row the person drags sideways, so no scroll gesture of the platform begins over it.
+    Toolbar,
     /// Nothing that takes a gesture.
     Background,
 }
@@ -83,4 +118,8 @@ pub struct Frame {
     pub scale: Scale,
     /// What to draw, starting with the background over the whole app area.
     pub display_list: DisplayList,
+    /// Where a host whose [`HostAbilities::paste_control`](crate::HostAbilities) is
+    /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, in the app
+    /// area, or `None` when there is none to lay. Other hosts ignore it.
+    pub paste_control: Option<geometry::Rect>,
 }

@@ -53,11 +53,14 @@ fn the_small_library_reads_back_as_its_recipe_wrote_it() {
 
     assert_eq!(notebook.name, "Small generated notebook");
     let block_counts: Vec<u64> = notebook.notes.iter().map(|note| note.block_count).collect();
-    assert_eq!(block_counts, [10, 10, 11, 7]);
+    assert_eq!(block_counts, [9, 7, 8, 12]);
     let first = &notebook.blocks[0].block;
-    assert_eq!(first.text(), "Über made.");
-    assert_eq!(first.kind(), Kind::Body);
-    assert_eq!((first.indent().get(), first.spans().len()), (0, 0));
+    assert_eq!(
+        first.text(),
+        "Morning — made under read new cold rendezvous started before naïve über large crème."
+    );
+    assert_eq!(first.kind(), Kind::SmallHeading);
+    assert_eq!((first.indent().get(), first.spans().len()), (0, 1));
     let content = Recipe::SMALL.content();
     let read_back: Vec<_> = notebook
         .blocks
@@ -128,13 +131,13 @@ fn a_library_reached_through_a_link_into_an_apps_data_folder_is_refused_and_noth
 }
 
 #[test]
-fn a_library_goes_under_var_tmp_unless_told_otherwise() {
+fn a_library_goes_under_var_tmp_in_a_folder_for_its_library_file_version_unless_told_otherwise() {
     assert_eq!(
         Recipe::SMALL.default_path(),
-        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/small.sqlite")
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-5/small.sqlite")
     );
     assert_eq!(
         Recipe::LARGE.default_path(),
-        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/large.sqlite")
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-5/large.sqlite")
     );
 }

@@ -1,0 +1,44 @@
+# Undo puts back the selection from before the undo step, a selection as well as a caret, and a press ends the
+# undo step, so the typing after it is undone on its own.
+
+note
+  body "Milk and bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 1 offset 14
+press keys for extend selection word left
+expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 9
+type "jam"
+expect note 1 blocks body "Milk and jam"
+expect caret at note 1 block 1 offset 12
+
+click at 0 0
+expect handled
+press keys for move to line start
+type "Oat "
+expect note 1 blocks body "Oat Milk and jam"
+
+press keys for undo
+expect handled
+expect note 1 blocks body "Milk and jam"
+expect caret at note 1 block 1 offset 0
+
+press keys for undo
+expect note 1 blocks body "Milk and bread"
+expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 9
+
+# A run of Backspaces is one undo step, which puts back the deleted text and the caret.
+click at 0 0
+press keys for move to line end
+press keys for delete backward
+press keys for delete backward
+press keys for delete backward
+expect note 1 blocks body "Milk and br"
+press keys for undo
+expect note 1 blocks body "Milk and bread"
+expect caret at note 1 block 1 offset 14
+refresh
+expect frame

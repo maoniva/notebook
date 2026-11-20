@@ -1,0 +1,22 @@
+# Typing at the end of a highlight is not highlighted, nor typing inside one, which splits it, while the other
+# formats there carry on.
+
+note
+  body "Milk" bold highlight 0 to 4
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 1 offset 4
+
+type "s"
+expect note 1 blocks body "Milks" bold highlight 0 to 4 bold 4 to 5
+
+press keys for move to line start
+press keys for move right
+press keys for move right
+type "-"
+expect note 1 blocks body "Mi-lks" bold highlight 0 to 2 bold 2 to 3 bold highlight 3 to 5 bold 5 to 6
+refresh
+expect frame

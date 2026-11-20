@@ -1,0 +1,74 @@
+# A note whose every block lies inside a deleted selection is removed, and the notes at the two ends keep what lies
+# outside the selection, apart (spec question 3). When the selection covers its first note whole, the typed text goes
+# into the last note instead, before what it keeps. When it covers every note it crosses, the first keeps one block
+# for the caret.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+  body "Jam"
+note
+  body "Tea"
+note
+  body "Rice"
+note
+  body "Soup"
+note
+  body "Salt"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 7 block 1 offset 4
+
+# From inside "Rice" back to inside "Eggs": the three notes between go.
+press keys for move up
+press keys for move up
+press keys for move to line start
+press keys for move right
+press keys for move right
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection up
+press keys for extend selection to line start
+press keys for extend selection left
+press keys for extend selection left
+expect selection from note 5 block 1 offset 2 to note 1 block 1 offset 3
+press keys for delete backward
+expect handled
+expect note count 4
+expect note 1 blocks body "Egg"
+expect note 2 blocks body "ce"
+expect note 3 blocks body "Soup"
+expect caret at note 1 block 1 offset 3
+
+# From the start of the first note into the second: the first goes, and the typed text goes into the second.
+press keys for move to line start
+press keys for extend selection down
+press keys for extend selection to line start
+press keys for extend selection right
+expect selection from note 1 block 1 offset 0 to note 2 block 1 offset 1
+type "X"
+expect note count 3
+expect note 1 blocks body "Xe"
+expect note 2 blocks body "Soup"
+expect note 3 blocks body "Salt"
+expect caret at note 1 block 1 offset 1
+
+# Over every note whole: the first keeps one empty block, and the others go.
+press keys for move to line start
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 1 offset 0 to note 3 block 1 offset 4
+press keys for delete backward
+expect note count 1
+expect note 1 blocks body ""
+expect caret at note 1 block 1 offset 0
+refresh
+expect frame

@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, TextInputDocument,
+    HostRequest, TextInputDocument, ThreadWaker,
 };
 
 type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
@@ -12,6 +12,7 @@ pub const SQUARE_COLOUR: Colour = Colour::opaque(200, 40, 40);
 pub struct RecordingApp {
     pub events: Vec<HostEvent>,
     pub frame_times: Vec<std::time::Duration>,
+    pub thread_waker: Option<ThreadWaker>,
     area: Option<AppArea>,
     response: Response,
     queued: Vec<HostRequest>,
@@ -22,6 +23,7 @@ impl RecordingApp {
         Self {
             events: Vec::new(),
             frame_times: Vec::new(),
+            thread_waker: None,
             area: None,
             response: Box::new(response),
             queued: Vec::new(),
@@ -34,6 +36,10 @@ impl RecordingApp {
 }
 
 impl App for RecordingApp {
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        self.thread_waker = Some(waker);
+    }
+
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.area = Some(state.area);
@@ -60,6 +66,7 @@ impl App for RecordingApp {
             size: area.size,
             scale: area.scale,
             display_list,
+            paste_control: None,
         }
     }
 

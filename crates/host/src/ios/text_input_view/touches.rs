@@ -1,0 +1,228 @@
+use host_contract::{
+    EventOutcome, HitKind, KeyState, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase,
+};
+use objc2::rc::Retained;
+use objc2::{DefinedClass, MainThreadOnly, msg_send};
+use objc2_foundation::NSSet;
+use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIPress, UIPressesEvent, UITouch, UIView};
+
+use super::TextInputView;
+use crate::apple::KeyTaker;
+use crate::ios::key_presses::key_event;
+
+impl TextInputView {
+    pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+        let view: &UIView = self.as_ref();
+        let place = self.app_point_of(recognizer.locationInView(Some(view)));
+        let on_text = place.and_then(|point| self.hit_kind_at(point)) == Some(HitKind::Text);
+        // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
+        // here, and is called with the arguments UIKit passed.
+        on_text && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+    }
+
+    /// Whether a finger the app took holds the toolbar, whose row it drags sideways, so the scroll view must not
+    /// take the touch to scroll.
+    pub fn holds_toolbar_touch(&self) -> bool {
+        !self.ivars().toolbar_touches.borrow().is_empty()
+    }
+
+    pub(super) fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+        let mut passed_on = Vec::new();
+        for touch in touches {
+            let place = self.app_point_of(touch.locationInView(Some(self.as_ref())));
+            let kind = place.and_then(|point| self.hit_kind_at(point));
+            let on_control = matches!(kind, Some(HitKind::Control | HitKind::Toolbar));
+            if on_control && self.send_touch(&touch, PointerPhase::Down) == EventOutcome::Handled {
+                self.ivars().app_touches.borrow_mut().push(touch_id(&touch));
+                if kind == Some(HitKind::Toolbar) {
+                    self.ivars()
+                        .toolbar_touches
+                        .borrow_mut()
+                        .push(touch_id(&touch));
+                }
+            } else {
+                passed_on.push(touch);
+            }
+        }
+        if !passed_on.is_empty() {
+            let rest = NSSet::from_retained_slice(&passed_on);
+            // SAFETY: `touchesBegan:withEvent:` takes a set of touches and an optional event and returns nothing, on
+            // the superclass as here, and is called with the touches the app did not take and the event UIKit passed.
+            let () = unsafe { msg_send![super(self), touchesBegan: &*rest, withEvent: event] };
+        }
+    }
+
+    pub(super) fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+        let rest = self.send_app_touches(touches, PointerPhase::Move, false);
+        if !rest.is_empty() {
+            let rest = NSSet::from_retained_slice(&rest);
+            // SAFETY: `touchesMoved:withEvent:` takes a set of touches and an optional event and returns nothing, on
+            // the superclass as here, and is called with the touches the app did not take and the event UIKit passed.
+            let () = unsafe { msg_send![super(self), touchesMoved: &*rest, withEvent: event] };
+        }
+    }
+
+    pub(super) fn touches_up(
+        &self,
+        touches: &NSSet<UITouch>,
+        event: Option<&UIEvent>,
+        cancelled: bool,
+    ) {
+        let phase = if cancelled {
+            PointerPhase::Cancel
+        } else {
+            PointerPhase::Up
+        };
+        let rest = self.send_app_touches(touches, phase, true);
+        if rest.is_empty() {
+            return;
+        }
+        let rest = NSSet::from_retained_slice(&rest);
+        if cancelled {
+            // SAFETY: `touchesCancelled:withEvent:` takes a set of touches and an optional event and returns nothing,
+            // on the superclass as here, and is called with the touches the app did not take and the event UIKit
+            // passed.
+            let () = unsafe { msg_send![super(self), touchesCancelled: &*rest, withEvent: event] };
+        } else {
+            // SAFETY: `touchesEnded:withEvent:` takes a set of touches and an optional event and returns nothing, on
+            // the superclass as here, and is called with the touches the app did not take and the event UIKit passed.
+            let () = unsafe { msg_send![super(self), touchesEnded: &*rest, withEvent: event] };
+        }
+    }
+
+    pub(super) fn presses_down(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
+        let composing = self
+            .with_document(|document| document.marked_range().is_some())
+            .unwrap_or(false);
+        let mut passed_on = Vec::new();
+        for press in presses {
+            let Some(key) = press.key(self.mtm()) else {
+                passed_on.push(press);
+                continue;
+            };
+            let (key_event, taker) = key_event(&key, KeyState::Pressed, composing);
+            let handled = taker == KeyTaker::App
+                && self.ivars().scroll_view.load().and_then(|scroll_view| {
+                    scroll_view.with_host(|host, now| host.send_key(key_event, now))
+                }) == Some(EventOutcome::Handled);
+            if let Some(scroll_view) = self.ivars().scroll_view.load() {
+                scroll_view.note_happening(
+                    "key pressed",
+                    &format!("code={} taken_by_app={handled}", key.keyCode().0),
+                );
+            }
+            if handled {
+                self.ivars().app_keys.borrow_mut().push(key.keyCode().0);
+            } else {
+                passed_on.push(press);
+            }
+        }
+        if !passed_on.is_empty() {
+            let rest = NSSet::from_retained_slice(&passed_on);
+            // SAFETY: `pressesBegan:withEvent:` takes a set of presses and an optional event and returns nothing, on
+            // the superclass as here, and is called with the presses the app did not take and the event UIKit passed.
+            let () = unsafe { msg_send![super(self), pressesBegan: &*rest, withEvent: event] };
+        }
+    }
+
+    pub(super) fn presses_up(
+        &self,
+        presses: &NSSet<UIPress>,
+        event: Option<&UIPressesEvent>,
+        cancelled: bool,
+    ) {
+        let mut passed_on = Vec::new();
+        for press in presses {
+            let taken = press.key(self.mtm()).filter(|key| {
+                let mut app_keys = self.ivars().app_keys.borrow_mut();
+                let place = app_keys.iter().position(|code| *code == key.keyCode().0);
+                place.map(|place| app_keys.remove(place)).is_some()
+            });
+            match taken {
+                Some(key) => {
+                    let (key_event, _) = key_event(&key, KeyState::Released, false);
+                    if let Some(scroll_view) = self.ivars().scroll_view.load() {
+                        scroll_view.with_host(|host, now| host.send_key(key_event, now));
+                    }
+                }
+                None => passed_on.push(press),
+            }
+        }
+        if passed_on.is_empty() {
+            return;
+        }
+        let rest = NSSet::from_retained_slice(&passed_on);
+        if cancelled {
+            // SAFETY: `pressesCancelled:withEvent:` takes a set of presses and an optional event and returns nothing,
+            // on the superclass as here, and is called with the presses the app did not take and the event UIKit
+            // passed.
+            let () = unsafe { msg_send![super(self), pressesCancelled: &*rest, withEvent: event] };
+        } else {
+            // SAFETY: `pressesEnded:withEvent:` takes a set of presses and an optional event and returns nothing, on
+            // the superclass as here, and is called with the presses the app did not take and the event UIKit passed.
+            let () = unsafe { msg_send![super(self), pressesEnded: &*rest, withEvent: event] };
+        }
+    }
+
+    fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {
+        let scroll_view = self.ivars().scroll_view.load()?;
+        scroll_view.with_host(|host, _| host.hit_kind(point))
+    }
+
+    fn send_app_touches(
+        &self,
+        touches: &NSSet<UITouch>,
+        phase: PointerPhase,
+        ending: bool,
+    ) -> Vec<Retained<UITouch>> {
+        let mut rest = Vec::new();
+        for touch in touches {
+            let id = touch_id(&touch);
+            let taken = self.ivars().app_touches.borrow().contains(&id);
+            if taken {
+                self.send_touch(&touch, phase);
+                if ending {
+                    self.ivars()
+                        .app_touches
+                        .borrow_mut()
+                        .retain(|kept| *kept != id);
+                    self.ivars()
+                        .toolbar_touches
+                        .borrow_mut()
+                        .retain(|kept| *kept != id);
+                }
+            } else {
+                rest.push(touch);
+            }
+        }
+        rest
+    }
+
+    fn send_touch(&self, touch: &UITouch, phase: PointerPhase) -> EventOutcome {
+        let Some(position) = self.app_point_of(touch.locationInView(Some(self.as_ref()))) else {
+            return EventOutcome::Ignored;
+        };
+        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
+            .then_some(PointerButton::Primary);
+        let pointer = PointerEvent {
+            pointer: PointerId(u64::try_from(touch_id(touch)).unwrap_or(u64::MAX)),
+            kind: PointerKind::Finger,
+            phase,
+            position,
+            button,
+            modifiers: Modifiers::NONE,
+        };
+        self.ivars()
+            .scroll_view
+            .load()
+            .and_then(|scroll_view| {
+                scroll_view.with_host(|host, now| host.send_pointer(pointer, now))
+            })
+            .unwrap_or(EventOutcome::Ignored)
+    }
+}
+
+fn touch_id(touch: &UITouch) -> usize {
+    std::ptr::from_ref(touch).addr()
+}

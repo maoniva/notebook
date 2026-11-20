@@ -1,0 +1,295 @@
+use std::fmt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
+
+mod block_lines;
+mod clipboard_steps;
+mod drawn_frames;
+mod expectations;
+mod haptic_steps;
+mod input_method_steps;
+mod launch_time;
+mod library_names;
+mod list_drag_steps;
+mod pointer_place;
+mod recorded_storage;
+mod run;
+mod saving_steps;
+mod scene;
+mod script_host;
+mod steps;
+mod stored_image;
+mod toolbar_steps;
+mod touch_steps;
+mod window_steps;
+mod words;
+mod written_library;
+
+use host_contract::HostState;
+use host_test::TestHost;
+use notebook_app::NotebookApp;
+
+use notebook_store::{Save, ViewportAnchorToSave};
+
+use crate::generated_library::write_library_file;
+use crate::recipe::Recipe;
+use crate::script::library_names::LibraryNames;
+use crate::script::run::ScriptRun;
+use crate::script::scene::{SceneLines, is_scene_line};
+use crate::script::steps::{BlockName, Step, read_step};
+use crate::script::words::split_into_words;
+
+pub use crate::script::input_method_steps::InputMethodInput;
+pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
+pub use crate::script::script_host::{MousePhase, ScriptHost};
+
+/// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
+///
+/// It is given the app, the state one of the script's hosts reports and that host in the script's words, such as
+/// `linux desktop`, and says why when it cannot open the host.
+pub type OpenScriptHost<'a> =
+    dyn FnMut(NotebookApp, HostState, &str) -> Result<Option<Box<dyn ScriptHost>>, String> + 'a;
+
+/// A script that did not pass: its file, the line that failed, and what differed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScriptFailure {
+    /// The script's file.
+    pub file: PathBuf,
+    /// The line that failed, counted from 1.
+    pub line: usize,
+    /// What differed from what the line expects, or why the line could not be taken.
+    pub message: String,
+}
+
+impl fmt::Display for ScriptFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}: {}", self.file.display(), self.line, self.message)
+    }
+}
+
+impl std::error::Error for ScriptFailure {}
+
+#[derive(Debug)]
+struct Failure {
+    line: usize,
+    message: String,
+}
+
+/// Runs the script in the file at `path` on the test host.
+///
+/// # Errors
+///
+/// Returns the failure of the first line that is not met, or of the file if it cannot be read.
+pub fn run_script_file(path: &Path) -> Result<(), ScriptFailure> {
+    run_script_file_on(path, &mut |app, state, _| Ok(Some(test_host(app, state))))
+}
+
+/// Runs the script in the file at `path` on the host `open_host` opens.
+///
+/// # Errors
+///
+/// Returns the failure of the first line that is not met, or of the file if it cannot be read.
+pub fn run_script_file_on(
+    path: &Path,
+    open_host: &mut OpenScriptHost<'_>,
+) -> Result<(), ScriptFailure> {
+    let text = std::fs::read_to_string(path).map_err(|error| ScriptFailure {
+        file: path.to_path_buf(),
+        line: 0,
+        message: format!("the script cannot be read: {error}"),
+    })?;
+    run_script_on(path, &text, open_host)
+}
+
+/// Runs the script `text` on the test host, as if it were the file at `path`.
+///
+/// Failures name that file, and its stored images are in the folder `stored-images` beside it.
+/// `docs/design/scripts.md` gives the format.
+///
+/// # Errors
+///
+/// Returns the failure of the first line that is not met.
+pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
+    run_script_on(path, text, &mut |app, state, _| {
+        Ok(Some(test_host(app, state)))
+    })
+}
+
+/// Runs the script `text` on the host `open_host` opens, as if it were the file at `path`, as [`run_script`] does
+/// on the test host.
+///
+/// # Errors
+///
+/// Returns the failure of the first line that is not met.
+pub fn run_script_on(
+    path: &Path,
+    text: &str,
+    open_host: &mut OpenScriptHost<'_>,
+) -> Result<(), ScriptFailure> {
+    let stored_images = path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("stored-images");
+    run_lines(text, &stored_images, open_host).map_err(|failure| ScriptFailure {
+        file: path.to_path_buf(),
+        line: failure.line,
+        message: failure.message,
+    })
+}
+
+/// Runs the script in the file at `path`, as one test of the test program that runs every script.
+///
+/// # Panics
+///
+/// Panics with the script's failure, naming its file and line, when it does not pass.
+pub fn assert_script_file_passes(path: &Path) {
+    if let Err(failure) = run_script_file(path) {
+        panic!("{failure}");
+    }
+}
+
+/// Saves a viewport anchor at the top of block `block` of note `note` into the library of `recipe` at `path`.
+///
+/// The note and the block are counted from 1, as a script's `launch again with the viewport anchor saved at` counts
+/// them. The next launch on the file opens there, with the caret at the start of that block.
+///
+/// # Errors
+///
+/// Returns why when the recipe has no such block or the file cannot be written.
+pub fn save_viewport_anchor(
+    recipe: &Recipe,
+    path: &Path,
+    note: usize,
+    block: usize,
+) -> Result<(), String> {
+    let names = LibraryNames::of(&recipe.content());
+    let save = Save {
+        viewport_anchor: Some(ViewportAnchorToSave {
+            notebook: names
+                .notebook()
+                .ok_or("the library has no notebook to save a viewport anchor for")?,
+            block: names.block(BlockName { note, block })?,
+            distance_below_viewport_top: 0,
+            height_above_in_note: None,
+        }),
+        ..Save::default()
+    };
+    write_library_file(save, path)
+        .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))
+}
+
+fn test_host(app: NotebookApp, state: HostState) -> Box<dyn ScriptHost> {
+    Box::new(TestHost::new(app, state))
+}
+
+fn run_lines(
+    text: &str,
+    stored_images: &Path,
+    open_host: &mut OpenScriptHost<'_>,
+) -> Result<(), Failure> {
+    let mut scene = Some(SceneLines::default());
+    let mut steps = Vec::new();
+    let mut last_line = 0;
+    for (line, line_text) in (1..).zip(text.lines()) {
+        last_line = line;
+        let line_text = line_text.trim();
+        if line_text.is_empty() || line_text.starts_with('#') {
+            continue;
+        }
+        let failure = |message: String| Failure { line, message };
+        let words = split_into_words(line_text).map_err(failure)?;
+        if let Some(scene_lines) = scene.as_mut().filter(|_| is_scene_line(&words)) {
+            scene_lines.read(line, &words).map_err(failure)?;
+            continue;
+        }
+        let step = match read_step(&words) {
+            Some(step) => step.map_err(failure)?,
+            None if is_scene_line(&words) => {
+                return Err(failure(format!(
+                    "\"{line_text}\" sets the scene, which ends at the first step"
+                )));
+            }
+            None => return Err(failure(format!("\"{line_text}\" is not a step"))),
+        };
+        if let Some(scene_lines) = scene.take() {
+            steps.push((line, StepOrStart::Start(scene_lines)));
+        }
+        steps.push((line, StepOrStart::Step(step, line_text.to_owned())));
+    }
+    if let Some(scene_lines) = scene {
+        scene_lines.complete(last_line)?;
+        return Err(Failure {
+            line: last_line,
+            message: "the script has no steps".to_owned(),
+        });
+    }
+    take_steps(steps, stored_images, open_host)
+}
+
+#[derive(Debug)]
+enum StepOrStart {
+    Start(SceneLines),
+    Step(Step, String),
+}
+
+fn take_steps(
+    mut steps: Vec<(usize, StepOrStart)>,
+    stored_images: &Path,
+    open_host: &mut OpenScriptHost<'_>,
+) -> Result<(), Failure> {
+    let (line, StepOrStart::Start(scene_lines)) = steps.remove(0) else {
+        unreachable!("the scene comes before the first step");
+    };
+    let scene = scene_lines.complete(line)?;
+    let several_hosts = scene.hosts.len() > 1;
+    for host in &scene.hosts {
+        let Some(run) = ScriptRun::start(&scene, *host, stored_images, open_host)? else {
+            continue;
+        };
+        take_every_step(run, line, &steps).map_err(|failure| Failure {
+            line: failure.line,
+            message: if several_hosts {
+                format!("on {}: {}", host.words(), failure.message)
+            } else {
+                failure.message
+            },
+        })?;
+    }
+    Ok(())
+}
+
+fn take_every_step(
+    mut run: ScriptRun,
+    first_line: usize,
+    steps: &[(usize, StepOrStart)],
+) -> Result<(), Failure> {
+    let mut last_line = first_line;
+    for (line, step) in steps {
+        let (line, StepOrStart::Step(step, text)) = (*line, step) else {
+            unreachable!("only the first entry starts the run");
+        };
+        last_line = line;
+        caught(|| run.take(line, text, step)).map_err(|message| Failure { line, message })?;
+    }
+    caught(|| run.finish()).map_err(|message| Failure {
+        line: last_line,
+        message: format!("after the last step, {message}"),
+    })
+}
+
+fn caught(take: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    catch_unwind(AssertUnwindSafe(take))
+        .unwrap_or_else(|panic| Err(format!("the app panicked: {}", panic_message(&*panic))))
+}
+
+fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
+    panic
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| {
+            panic
+                .downcast_ref::<&str>()
+                .map(|message| (*message).to_owned())
+        })
+        .unwrap_or_else(|| "a panic without a message".to_owned())
+}

@@ -1,7 +1,7 @@
 use geometry::Size;
 use host_contract::{
-    ClipboardContent, HostEventKind, HostRequest, Lifecycle, PointerShape, RequestId,
-    ServiceFailure, ServiceRequest, ServiceResult, TextCommand,
+    ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, Lifecycle, PointerShape,
+    RequestId, ServiceFailure, ServiceRequest, ServiceResult, TextCommand,
 };
 use host_test::{TestHost, linux_desktop_state};
 
@@ -17,8 +17,7 @@ fn copying_app() -> RecordingApp {
             vec![HostRequest::Service {
                 id: RequestId(next_id),
                 service: ServiceRequest::WriteClipboard(ClipboardContent {
-                    plain_text: Some("copied".to_owned()),
-                    app_data: None,
+                    representations: vec![ClipboardRepresentation::plain_text("copied")],
                 }),
             }]
         }
@@ -89,7 +88,9 @@ fn an_app_that_uses_a_request_id_twice_fails() {
         RecordingApp::responding(|kind| match kind {
             HostEventKind::TextCommand(_) => vec![HostRequest::Service {
                 id: RequestId(7),
-                service: ServiceRequest::ReadClipboard,
+                service: ServiceRequest::ReadClipboard {
+                    formats: Vec::new(),
+                },
             }],
             _ => Vec::new(),
         }),

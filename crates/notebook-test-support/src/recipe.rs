@@ -29,10 +29,11 @@ pub struct Recipe {
 }
 
 impl Recipe {
-    /// A small library for tests: a few short notes that hold every kind, indents and formats.
+    /// A small library for tests: a few short notes that hold every kind, indents and formats, all of them in its
+    /// newest note.
     pub const SMALL: Self = Self {
         name: "small",
-        seed: 15,
+        seed: 14_498,
         notebook_name: "Small generated notebook",
         note_count: 4,
         fewest_blocks: 6,
@@ -40,10 +41,11 @@ impl Recipe {
         long_notes: &[],
     };
 
-    /// A large library for speed checks: 240 notes, most of them short, three long and one of 8,200 blocks.
+    /// A large library for speed checks: 240 notes, most of them short, three long and one of 8,200 blocks. Its
+    /// newest note ends with headings, list items of each kind and every format, so its first screen shows them.
     pub const LARGE: Self = Self {
         name: "large",
-        seed: 8_200,
+        seed: 469,
         notebook_name: "Large generated notebook",
         note_count: 240,
         fewest_blocks: 1,
@@ -73,10 +75,12 @@ impl Recipe {
         Self::ALL.into_iter().find(|recipe| recipe.name == name)
     }
 
-    /// Where the `generate-library` program writes this recipe's library unless told otherwise.
+    /// Where the `generate-library` program writes this recipe's library unless told otherwise: in a folder for the
+    /// library file version, so a library made before the version was raised is never opened in its place.
     #[must_use]
     pub fn default_path(&self) -> PathBuf {
         PathBuf::from("/var/tmp/notebook-rust/generated-libraries")
+            .join(format!("version-{}", notebook_store::LIBRARY_FILE_VERSION))
             .join(format!("{}.sqlite", self.name))
     }
 

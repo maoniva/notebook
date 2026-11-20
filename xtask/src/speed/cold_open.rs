@@ -16,6 +16,7 @@ pub const MEASUREMENT: Measurement = Measurement {
 const LATER_LAUNCHES: usize = 10;
 const FIRST_LAUNCHES: usize = 10;
 const LAUNCHES_AFTER_A_REBOOT: usize = 5;
+const LAUNCHES_AFTER_AN_INSTALL: usize = 5;
 
 struct LaunchKind {
     log_prefix: &'static str,
@@ -23,7 +24,12 @@ struct LaunchKind {
     budget_row: &'static str,
 }
 
-const KINDS: [LaunchKind; 3] = [
+const KINDS: [LaunchKind; 4] = [
+    LaunchKind {
+        log_prefix: "after-install",
+        column: "After an install",
+        budget_row: "Cold open on Linux, the first launch after an install",
+    },
     LaunchKind {
         log_prefix: "first-launch",
         column: "First launch",
@@ -41,19 +47,18 @@ const KINDS: [LaunchKind; 3] = [
     },
 ];
 
-const STEPS: [&str; 8] = [
+const STEPS: [&str; 7] = [
     "Start to main",
     "Opening the library file and making the app",
     "Event loop",
     "Window",
     "Until the first frame starts",
     "First frame: the app, with the launch read",
-    "First frame: drawing the image",
-    "First frame: presenting",
+    "First frame: drawing on the graphics card and presenting",
 ];
 
 struct Launch {
-    steps: [f64; 8],
+    steps: [f64; 7],
     total: f64,
 }
 
@@ -76,8 +81,7 @@ fn read_launch(log: &Log) -> Result<Launch, String> {
             window_opened - event_loop_made,
             first_frame.started_at() - window_opened,
             first_frame.app,
-            first_frame.image,
-            first_frame.presenting,
+            first_frame.drawing,
         ],
         total: first_frame.presented_at - launch_started,
     })
@@ -156,15 +160,15 @@ fn print_totals(totals: &[Sorted]) {
 }
 
 fn take(root: &Path, folder: &Path) -> Result<(), String> {
-    let screen = VirtualScreen::start()?;
+    let screen = VirtualScreen::start(root, folder)?;
     let first_library = folder.join("first-launch.sqlite");
     let later_library = folder.join("later-launch.sqlite");
-    measuring::copy_large_library(&later_library)?;
+    measuring::copy_large_library(root, &later_library)?;
     let quiet = measuring::QuietLease::acquire()?;
     screen.launch_until_first_frame(root, &later_library, &folder.join("warm-up.log"))?;
     for number in 1..=FIRST_LAUNCHES.max(LATER_LAUNCHES) {
         if number <= FIRST_LAUNCHES {
-            measuring::copy_large_library(&first_library)?;
+            measuring::copy_large_library(root, &first_library)?;
             measuring::wait_before_launch();
             screen.launch_until_first_frame(
                 root,
@@ -180,6 +184,15 @@ fn take(root: &Path, folder: &Path) -> Result<(), String> {
                 &folder.join(format!("later-launch-{number:02}.log")),
             )?;
         }
+    }
+    for number in 1..=LAUNCHES_AFTER_AN_INSTALL {
+        measuring::wait_before_launch();
+        screen.empty_caches()?;
+        screen.launch_until_first_frame(
+            root,
+            &later_library,
+            &folder.join(format!("after-install-{number:02}.log")),
+        )?;
     }
     for number in 1..=LAUNCHES_AFTER_A_REBOOT {
         measuring::wait_before_launch();

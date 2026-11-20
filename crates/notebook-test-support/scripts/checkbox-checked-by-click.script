@@ -1,0 +1,46 @@
+# A click on a checkbox checks or unchecks its checkbox list item, as an undo step of its own, and leaves the caret
+# where it was. The pointer is a hand that can grab over a checkbox, since a checkbox is a list marker and a list
+# item can be dragged by it. A press on the item's text places the caret as usual.
+#
+# The app area is 800 pixels wide, so the text starts 80 from the left, and a checkbox at indent 0 is the 15 pixel
+# square from 85 to 100, 5 pixels below its block's top. The note is two items of 26 + 8 pixels, so 40 in 100 of the
+# 404 pixels of room left go above it: its first block's top is 64 + 161.
+
+note
+  checkbox unchecked "Eggs"
+  checkbox checked "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 225 259
+expect caret at note 1 block 2 offset 4
+
+move pointer to 92 237
+expect pointer shape grab
+move pointer to 120 237
+expect pointer shape text
+
+click at 92 237
+expect handled
+expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
+expect caret at note 1 block 2 offset 4
+click at 92 271
+expect note 1 blocks checkbox checked "Eggs", checkbox unchecked "Milk"
+click at 99 278
+expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
+
+# Below the square, the press is on the item's text and places the caret.
+click at 92 252
+expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
+expect caret at note 1 block 1 offset 0
+
+press keys for undo
+expect note 1 blocks checkbox checked "Eggs", checkbox unchecked "Milk"
+press keys for undo
+expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
+press keys for undo
+expect note 1 blocks checkbox unchecked "Eggs", checkbox checked "Milk"
+refresh
+expect frame

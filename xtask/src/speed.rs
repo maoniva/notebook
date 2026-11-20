@@ -3,8 +3,12 @@ mod cold_open;
 mod logs;
 mod measuring;
 mod reading;
+mod saving;
 mod scrolling;
 mod statistics;
+mod toolbar;
+mod typing;
+mod virtual_screen;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -28,13 +32,16 @@ pub const ALL: &[Measurement] = &[
     cold_open::MEASUREMENT,
     scrolling::MEASUREMENT,
     reading::MEASUREMENT,
+    typing::MEASUREMENT,
+    toolbar::MEASUREMENT,
+    saving::MEASUREMENT,
 ];
 
 /// The usage of `cargo xtask speed`, with the list of measurements.
 pub fn usage() -> String {
     let mut usage = "usage: cargo xtask speed [measurement...] [--logs <folder>]\n\n\
                      Without --logs, it builds the programs, measures and keeps the logs under \
-                     /var/tmp/notebook-rust/speed/<measurement>.\n\
+                     /var/tmp/notebook-rust/speed/<worktree>/<measurement>.\n\
                      With --logs, it reports the logs already in <folder>/<measurement>.\n\nmeasurements:\n"
         .to_owned();
     for measurement in ALL {
@@ -92,10 +99,8 @@ fn measure_and_report(
     logs_folder: Option<&Path>,
 ) -> Result<bool, String> {
     let measuring = logs_folder.is_none();
-    let logs_folder = logs_folder.map_or_else(
-        || PathBuf::from(measuring::LOGS_FOLDER),
-        |folder| root.join(folder),
-    );
+    let logs_folder =
+        logs_folder.map_or_else(|| measuring::logs_folder(root), |folder| root.join(folder));
     if measuring {
         measuring::build_programs(root)?;
     }

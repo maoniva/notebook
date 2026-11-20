@@ -1,0 +1,240 @@
+use drawing::Colour;
+use geometry::whole_pixels_u16;
+use notebook_view::NoteViewMargins;
+use text_layout::{ParagraphStyle, TextColours};
+
+/// The colours a notebook view is drawn in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Theme {
+    /// The background behind everything.
+    pub paper: Colour,
+    /// The text and the list markers.
+    pub ink: Colour,
+    /// The text of a checked checkbox list item.
+    pub checked_ink: Colour,
+    /// The fill behind highlighted text.
+    pub highlight: Colour,
+    /// The note separators and section breaks.
+    pub separator: Colour,
+    /// The fill behind selected text.
+    pub selection: Colour,
+}
+
+impl Theme {
+    /// Dark ink on light paper.
+    pub const LIGHT: Self = Self {
+        paper: Colour::opaque(255, 254, 252),
+        ink: Colour::opaque(55, 52, 44),
+        checked_ink: Colour::opaque(150, 146, 136),
+        highlight: Colour::opaque(255, 236, 153),
+        separator: Colour::opaque(226, 223, 216),
+        selection: Colour::opaque(199, 220, 250),
+    };
+
+    /// Light ink on dark paper.
+    pub const DARK: Self = Self {
+        paper: Colour::opaque(18, 18, 18),
+        ink: Colour::opaque(237, 233, 223),
+        checked_ink: Colour::opaque(128, 125, 118),
+        highlight: Colour::opaque(94, 80, 24),
+        separator: Colour::opaque(60, 58, 54),
+        selection: Colour::opaque(42, 70, 110),
+    };
+
+    pub(crate) const fn text_colours(self, checked: bool) -> TextColours {
+        TextColours {
+            ink: if checked { self.checked_ink } else { self.ink },
+            highlight: self.highlight,
+        }
+    }
+}
+
+/// The sizes of the underlines under composing text, in pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ComposingUnderlineSizes {
+    /// The thickness of the underline of composing text with no clauses, and of a clause not being converted.
+    pub thin: f32,
+    /// The thickness of the underline of the clause being converted.
+    pub heavy: f32,
+    /// How far above the bottom of its line an underline's bottom is.
+    pub raise: f32,
+    /// The gap left at the end of each underline, so that clauses next to each other read apart.
+    pub gap_after: f32,
+}
+
+/// The sizes of the underlines under composing text.
+pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSizes {
+    thin: 1.0,
+    heavy: 2.0,
+    raise: 3.0,
+    gap_after: 2.0,
+};
+
+/// The margins of every note view and the height of the note separators between them.
+pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
+    top_margin: 64,
+    bottom_margin: 64,
+    separator_height: 1,
+    room_above_short_note_percent: 40,
+};
+
+/// The text sizes a person can choose among, in whole pixels, smallest first.
+pub const TEXT_SIZES: [u16; 11] = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
+
+/// The text size the app opens at when the person never chose one, in whole pixels.
+pub const DEFAULT_TEXT_SIZE: u16 = 13;
+
+/// The widest a block's text is laid out, in pixels, however wide the window.
+pub const LONGEST_TEXT_WIDTH: u16 = 640;
+
+/// The least room between the text and each side of the app area, in pixels.
+pub const SIDE_MARGIN: u16 = 24;
+
+/// The room the notebook view keeps at its end, below the last note, for the new note control, in whole pixels.
+///
+/// It is kept unless the pointer is a finger. It is no taller than the bottom margin, so it lies in the last note
+/// view's bottom margin.
+pub const NEW_NOTE_CONTROL_ROOM: u32 = 64;
+
+/// How far a finger pulls the notebook view past its end to arm a new note, and how the new note control shows the
+/// pull in the room past the end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct NewNotePull {
+    /// How far past the end, in whole pixels, the pull arms a new note.
+    pub arming_distance: u32,
+    /// How opaque the control is, in 255ths, just short of the arming distance. A shorter pull shows it fainter, in
+    /// proportion to its distance.
+    pub opacity_before_armed: u8,
+    /// How opaque the control is, in 255ths, once the pull is armed.
+    pub opacity_when_armed: u8,
+    /// Whether the control is drawn on once the pull is armed, in the interface kit's look for a control that is on.
+    pub on_when_armed: bool,
+}
+
+/// The pull past the end that makes a new note.
+pub const NEW_NOTE_PULL: NewNotePull = NewNotePull {
+    arming_distance: 140,
+    opacity_before_armed: 178,
+    opacity_when_armed: 255,
+    on_when_armed: true,
+};
+
+/// How one kind of block is set: its type, and the space above and below its text, which are part of its height.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct KindTypography {
+    /// The type of its text.
+    pub paragraph: ParagraphStyle,
+    /// The space above its text, in pixels.
+    pub space_above: u16,
+    /// The space below its text, in pixels.
+    pub space_below: u16,
+}
+
+/// The sizes a notebook view's blocks are laid out and drawn at, for one text size: the design values that decide
+/// where lines break and how tall blocks are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Typography {
+    /// Body blocks, list items and section breaks.
+    pub body: KindTypography,
+    /// Large headings.
+    pub large_heading: KindTypography,
+    /// Small headings.
+    pub small_heading: KindTypography,
+    /// How far each step of indent moves a block right, in pixels. A list item's text sits one more step right,
+    /// with its list marker in that step, so a child block's text lines up with its parent block's.
+    pub indent_step: u16,
+    /// The room between a list marker and its item's text, in pixels.
+    pub marker_gap: u16,
+    /// The width and height of a checkbox, in pixels.
+    pub checkbox_size: u16,
+    /// How wide a section break's divider is, in pixels.
+    pub section_break_width: u16,
+    /// How thick a section break's divider is, in pixels.
+    pub section_break_thickness: u16,
+    /// How wide the caret is, in pixels.
+    pub caret_width: u16,
+}
+
+const BASE_TEXT_SIZE: u16 = 17;
+
+const BASE: Typography = Typography {
+    body: KindTypography {
+        paragraph: ParagraphStyle {
+            font_size: 17,
+            line_height: 26,
+            weight: 400,
+            bold_weight: 700,
+        },
+        space_above: 0,
+        space_below: 8,
+    },
+    large_heading: KindTypography {
+        paragraph: ParagraphStyle {
+            font_size: 26,
+            line_height: 34,
+            weight: 650,
+            bold_weight: 850,
+        },
+        space_above: 18,
+        space_below: 6,
+    },
+    small_heading: KindTypography {
+        paragraph: ParagraphStyle {
+            font_size: 20,
+            line_height: 28,
+            weight: 600,
+            bold_weight: 800,
+        },
+        space_above: 12,
+        space_below: 4,
+    },
+    indent_step: 28,
+    marker_gap: 8,
+    checkbox_size: 15,
+    section_break_width: 84,
+    section_break_thickness: 1,
+    caret_width: 2,
+};
+
+impl Typography {
+    /// The typography for body text of `text_size` pixels: every size of the 17 px table scaled to it and rounded
+    /// to a whole pixel.
+    #[must_use]
+    pub fn at_text_size(text_size: u16) -> Self {
+        let scale = |pixels: u16| scaled(pixels, text_size);
+        let kind = |base: KindTypography| KindTypography {
+            paragraph: ParagraphStyle {
+                font_size: scale(base.paragraph.font_size),
+                line_height: scale(base.paragraph.line_height),
+                ..base.paragraph
+            },
+            space_above: scale(base.space_above),
+            space_below: scale(base.space_below),
+        };
+        Self {
+            body: kind(BASE.body),
+            large_heading: kind(BASE.large_heading),
+            small_heading: kind(BASE.small_heading),
+            indent_step: scale(BASE.indent_step),
+            marker_gap: scale(BASE.marker_gap),
+            checkbox_size: scale(BASE.checkbox_size),
+            section_break_width: scale(BASE.section_break_width),
+            section_break_thickness: scale(BASE.section_break_thickness),
+            caret_width: scale(BASE.caret_width),
+        }
+    }
+}
+
+impl Typography {
+    /// How thick an unchecked checkbox's border is: a tenth of the checkbox, and at least a pixel.
+    #[must_use]
+    pub fn checkbox_border(&self) -> f32 {
+        (f32::from(self.checkbox_size) / 10.0).max(1.0)
+    }
+}
+
+fn scaled(pixels: u16, text_size: u16) -> u16 {
+    let twice = u32::from(pixels) * u32::from(text_size) * 2;
+    let rounded = (twice + u32::from(BASE_TEXT_SIZE)) / (u32::from(BASE_TEXT_SIZE) * 2);
+    whole_pixels_u16(rounded)
+}

@@ -1,0 +1,23 @@
+# On a host that owns its scroller, going to the start of the notebook moves the scroller there for the reason
+# jump, which the host applies at once, stopping any motion.
+
+note
+  body "The oldest note"
+note
+  body "A note between"
+note
+  body "The newest note"
+host ios
+app area 390 by 300
+launched at 2026-11-19 09:00:00
+
+refresh
+expect scroller moves 602 of 902 for jump
+
+press keys for move to notebook start
+expect handled
+refresh
+expect caret at note 1 block 1 offset 0
+expect viewport offset 0
+expect scroller moves 0 of 902 for jump
+refresh

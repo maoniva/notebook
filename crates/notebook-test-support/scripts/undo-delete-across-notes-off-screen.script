@@ -1,0 +1,120 @@
+# Undo of a deletion across notes far above the viewport, when none of its notes is loaded any more, reads every note
+# the step changes, undoes the deletion and moves the viewport to show the selection from before it, with the reason
+# reveal.
+
+note
+  body "Alpha"
+  body "Beta"
+note
+  body "Gamma"
+  body "Delta"
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+  body "Line 41"
+  body "Line 42"
+  body "Line 43"
+  body "Line 44"
+  body "Line 45"
+  body "Line 46"
+  body "Line 47"
+  body "Line 48"
+  body "Line 49"
+  body "Line 50"
+  body "Line 51"
+  body "Line 52"
+  body "Line 53"
+  body "Line 54"
+  body "Line 55"
+  body "Line 56"
+  body "Line 57"
+  body "Line 58"
+  body "Line 59"
+  body "Line 60"
+  body "Line 61"
+  body "Line 62"
+  body "Line 63"
+  body "Line 64"
+  body "Line 65"
+  body "Line 66"
+  body "Line 67"
+  body "Line 68"
+  body "Line 69"
+  body "Line 70"
+  body "Line 71"
+  body "Line 72"
+  body "Line 73"
+  body "Line 74"
+  body "Line 75"
+  body "Line 76"
+  body "Line 77"
+  body "Line 78"
+  body "Line 79"
+  body "Line 80"
+host macos desktop
+app area 480 by 120
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+refresh
+press keys for move down
+press keys for move right
+press keys for extend selection down
+expect selection from note 1 block 2 offset 1 to note 2 block 1 offset 1
+press keys for delete backward
+expect note 1 blocks body "Alpha", body "B"
+expect note 2 blocks body "amma", body "Delta"
+
+press keys for move to notebook end
+refresh
+expect blocks loaded from note 3 block 75 to note 3 block 80 and no others
+expect scroller moves 3408 of 3528 for jump, 0 of 3528 for jump, 3408 of 3528 for jump
+
+press keys for undo
+expect handled
+expect note 1 blocks body "Alpha", body "Beta"
+expect note 2 blocks body "Gamma", body "Delta"
+expect selection from note 1 block 2 offset 1 to note 2 block 1 offset 1
+refresh
+expect frame
+expect scroller moves 261 of 3528 for reveal
+expect viewport offset 261

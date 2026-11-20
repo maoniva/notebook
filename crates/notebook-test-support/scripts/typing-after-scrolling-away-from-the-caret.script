@@ -1,0 +1,63 @@
+# Typing after scrolling far from the caret, so far that the caret's block was let go of, reads the caret's note
+# back, types at the caret and moves the viewport just far enough to show it, as typing beside the caret does. The
+# text never lands in a block on screen instead.
+
+library large
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+press keys for move to notebook start
+refresh
+expect caret at note 1 block 1 offset 0
+
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+expect viewport offset 24960
+expect no caret drawn
+
+type "x"
+expect caret at note 1 block 1 offset 1
+refresh
+expect frame
+expect viewport offset 64
+expect caret drawn at 32 0
+
+# A key that moves the caret does the same.
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+scroll 40 lines down
+refresh
+expect viewport offset 25024
+press keys for move left
+expect handled
+expect caret at note 1 block 1 offset 0
+refresh
+expect viewport offset 64

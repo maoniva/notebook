@@ -1,0 +1,176 @@
+use drawing::{Colour, DisplayItem, DisplayList, FontData, GlyphRun, Path, PathStep};
+use geometry::{Point, Rect, Scale};
+use vello_cpu::kurbo::{self, Affine, Shape as _};
+use vello_cpu::peniko::{self, Blob};
+
+/// The drawing calls vello's scenes share, on the processor and on the graphics card, which a display list is
+/// turned into.
+pub trait VelloCanvas {
+    /// Sets the transform of what is filled next.
+    fn set_transform(&mut self, transform: Affine);
+    /// Fills what follows with one colour.
+    fn set_paint(&mut self, colour: peniko::Color);
+    /// Fills a rectangle.
+    fn fill_rect(&mut self, rect: &kurbo::Rect);
+    /// Fills a closed path.
+    fn fill_path(&mut self, path: &kurbo::BezPath);
+    /// Strokes a path with a pen of `width`, with round ends and corners.
+    fn stroke_path(&mut self, path: &kurbo::BezPath, width: f64);
+    /// Draws what follows only inside a closed path, until [`Self::pop_clip`].
+    fn push_clip(&mut self, path: &kurbo::BezPath);
+    /// Ends the latest clip.
+    fn pop_clip(&mut self);
+    /// Draws what follows as one picture, laid over what is behind it at `opacity`, from 0 to 1, at
+    /// [`Self::pop_opacity`].
+    fn push_opacity(&mut self, opacity: f32);
+    /// Ends the latest picture of [`Self::push_opacity`].
+    fn pop_opacity(&mut self);
+    /// Fills a run of glyphs of `font`, hinted, and gives how many were left blank because the font could not
+    /// draw them.
+    fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize;
+}
+
+/// The fonts of the display lists drawn so far, as vello takes them, kept between frames.
+#[derive(Default)]
+pub struct PreparedFonts {
+    fonts: Vec<(FontData, peniko::FontData)>,
+}
+
+impl PreparedFonts {
+    pub const fn len(&self) -> usize {
+        self.fonts.len()
+    }
+
+    fn vello_font(&mut self, font: &FontData) -> peniko::FontData {
+        if let Some((_, vello_font)) = self.fonts.iter().find(|(known, _)| known == font) {
+            return vello_font.clone();
+        }
+        let vello_font = peniko::FontData::new(
+            Blob::new(std::sync::Arc::clone(font.shared_bytes())),
+            font.index(),
+        );
+        self.fonts.push((font.clone(), vello_font.clone()));
+        vello_font
+    }
+}
+
+/// Makes the drawing calls of `display_list` on `canvas`, at `scale`, and gives how many glyphs were left blank.
+pub fn draw_display_list(
+    canvas: &mut impl VelloCanvas,
+    fonts: &mut PreparedFonts,
+    display_list: &DisplayList,
+    scale: Scale,
+) -> usize {
+    let scaling = Affine::scale(f64::from(scale.0));
+    let skipped_glyph_count = draw_items(canvas, fonts, display_list, scaling);
+    canvas.set_transform(Affine::IDENTITY);
+    skipped_glyph_count
+}
+
+fn draw_items(
+    canvas: &mut impl VelloCanvas,
+    fonts: &mut PreparedFonts,
+    display_list: &DisplayList,
+    scaling: Affine,
+) -> usize {
+    let mut skipped_glyph_count = 0;
+    for item in display_list.items() {
+        match item {
+            DisplayItem::FillRect { rect, colour } => {
+                canvas.set_transform(scaling);
+                canvas.set_paint(paint_of(*colour));
+                canvas.fill_rect(&kurbo_rect(*rect));
+            }
+            DisplayItem::FillRoundedRect {
+                rect,
+                corner_radius,
+                colour,
+            } => {
+                canvas.set_transform(scaling);
+                canvas.set_paint(paint_of(*colour));
+                canvas.fill_path(&rounded_path(*rect, *corner_radius));
+            }
+            DisplayItem::GlyphRun(glyph_run) => {
+                let font = fonts.vello_font(&glyph_run.font);
+                canvas.set_transform(
+                    scaling
+                        * Affine::translate((
+                            f64::from(glyph_run.origin.x),
+                            f64::from(glyph_run.origin.y),
+                        )),
+                );
+                canvas.set_paint(paint_of(glyph_run.colour));
+                skipped_glyph_count += canvas.fill_glyphs(&font, glyph_run);
+            }
+            DisplayItem::StrokePath {
+                path,
+                width,
+                colour,
+            } => {
+                canvas.set_transform(scaling);
+                canvas.set_paint(paint_of(*colour));
+                canvas.stroke_path(&kurbo_path(path), f64::from(*width));
+            }
+            DisplayItem::Clip {
+                rect,
+                corner_radius,
+                items,
+            } => {
+                canvas.set_transform(scaling);
+                canvas.push_clip(&rounded_path(*rect, *corner_radius));
+                skipped_glyph_count += draw_items(canvas, fonts, items, scaling);
+                canvas.pop_clip();
+            }
+            DisplayItem::Faded { opacity, items } => {
+                canvas.push_opacity(f32::from(*opacity) / 255.0);
+                skipped_glyph_count += draw_items(canvas, fonts, items, scaling);
+                canvas.pop_opacity();
+            }
+        }
+    }
+    skipped_glyph_count
+}
+
+fn rounded_path(rect: Rect, corner_radius: f32) -> kurbo::BezPath {
+    kurbo::RoundedRect::from_rect(kurbo_rect(rect), f64::from(corner_radius))
+        .to_path(ROUNDED_CORNER_TOLERANCE)
+}
+
+fn kurbo_path(path: &Path) -> kurbo::BezPath {
+    let point = |point: Point| kurbo::Point::new(f64::from(point.x), f64::from(point.y));
+    let mut bez_path = kurbo::BezPath::new();
+    for step in path.steps() {
+        match *step {
+            PathStep::MoveTo(to) => bez_path.move_to(point(to)),
+            PathStep::LineTo(to) => bez_path.line_to(point(to)),
+            PathStep::CubicTo(first, second, to) => {
+                bez_path.curve_to(point(first), point(second), point(to));
+            }
+        }
+    }
+    bez_path
+}
+
+/// The glyphs of `glyph_run`, as vello takes them.
+pub fn vello_glyphs(glyph_run: &GlyphRun) -> impl Iterator<Item = vello_cpu::Glyph> + Clone + '_ {
+    glyph_run.glyphs.iter().map(|glyph| vello_cpu::Glyph {
+        id: glyph.id,
+        x: glyph.place.x,
+        y: glyph.place.y,
+    })
+}
+
+fn kurbo_rect(rect: Rect) -> kurbo::Rect {
+    kurbo::Rect::new(
+        f64::from(rect.origin.x),
+        f64::from(rect.origin.y),
+        f64::from(rect.origin.x + rect.size.width),
+        f64::from(rect.origin.y + rect.size.height),
+    )
+}
+
+const ROUNDED_CORNER_TOLERANCE: f64 = 0.01;
+
+const fn paint_of(colour: Colour) -> peniko::Color {
+    peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)
+}

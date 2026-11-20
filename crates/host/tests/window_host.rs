@@ -1,12 +1,15 @@
 use std::time::Duration;
 
+use drawing::{FrameRenderer, FrameSize};
+use drawing_vello::{Image, ProcessorRenderer};
 use geometry::{Insets, Point, Scale, Size, Vector};
-use host::desktop::{SurfaceSize, WheelDelta, WindowHost};
+use host::desktop::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use host_contract::{
-    AppArea, Appearance, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
-    KeyConventions, Lifecycle, ModifierKey, Modifiers, PointerKind, Preferences, RequestId,
-    ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceFailure, ServiceRequest,
-    ServiceResult,
+    AppArea, Appearance, EventOutcome, Haptics, HostAbilities, HostEventKind, HostRequest,
+    HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey,
+    Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
+    ServiceFailure, ServiceRequest, ServiceResult,
 };
 
 use crate::recording_app::RecordingApp;
@@ -20,7 +23,6 @@ fn asking_a_frame_at_start() -> RecordingApp {
     })
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
     let host = WindowHost::new(
@@ -49,58 +51,22 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 handles_selection_gestures: false,
                 scrolling: Scrolling::AppMomentum,
                 key_conventions: KeyConventions::ControlKey,
+                haptics: Haptics::NotPlayed,
+                edit_menu: host_contract::EditMenu::None,
+                paste_control: host_contract::PasteControl::Drawn,
             },
             preferences: Preferences {
                 appearance: Appearance::Light,
                 double_click_interval: Duration::from_millis(500),
                 caret_blink_interval: Some(Duration::from_millis(500)),
                 reduce_motion: false,
+                body_text_size: 13,
             },
         })]
     );
 }
 
-#[cfg(target_os = "macos")]
-#[test]
-fn starts_the_app_with_the_macos_desktop_state_for_the_surface() {
-    let host = WindowHost::new(
-        asking_a_frame_at_start(),
-        SurfaceSize {
-            width: 2400,
-            height: 1800,
-            scale_factor: 2.0,
-        },
-        AT_START,
-    );
-
-    assert_eq!(
-        host.app().event_kinds(),
-        [HostEventKind::Started(HostState {
-            area: AppArea {
-                size: Size::new(1200.0, 900.0),
-                scale: Scale(2.0),
-                covered: Insets::ZERO,
-                keyboard: None,
-            },
-            abilities: HostAbilities {
-                primary_pointer: PointerKind::Mouse,
-                draws_caret: false,
-                draws_selection: false,
-                handles_selection_gestures: false,
-                scrolling: Scrolling::HostMomentum,
-                key_conventions: KeyConventions::CommandKey,
-            },
-            preferences: Preferences {
-                appearance: Appearance::Light,
-                double_click_interval: Duration::from_millis(500),
-                caret_blink_interval: Some(Duration::from_millis(500)),
-                reduce_motion: false,
-            },
-        })]
-    );
-}
-
-fn pixel(image: &drawing_cpu::Image, x: usize, y: usize) -> [u8; 4] {
+fn pixel(image: &Image, x: usize, y: usize) -> [u8; 4] {
     let start = (y * usize::from(image.width()) + x) * 4;
     image.premultiplied_rgba()[start..start + 4]
         .try_into()
@@ -119,9 +85,17 @@ fn a_frame_is_drawn_into_the_surface_s_device_pixels() {
         AT_START,
     );
 
-    let image = host.draw_frame(AT_START);
+    let frame = host.frame(AT_START);
+    let mut image = Image::blank(host.frame_size().into());
+    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, frame.scale, &mut image);
 
-    assert_eq!((image.width(), image.height()), (40, 30));
+    assert_eq!(
+        host.frame_size(),
+        FrameSize {
+            width: 40,
+            height: 30
+        }
+    );
     assert_eq!(pixel(&image, 19, 19), [200, 40, 40, 255]);
     assert_eq!(pixel(&image, 20, 19), [255, 255, 255, 255]);
     assert_eq!(pixel(&image, 19, 20), [255, 255, 255, 255]);
@@ -156,7 +130,7 @@ fn a_frame_is_wanted_only_after_the_app_asks_for_one() {
     );
     assert!(host.wants_frame());
 
-    host.draw_frame(AT_START);
+    host.frame(AT_START);
     assert!(!host.wants_frame());
 
     host.set_focus(true, HostTime(Duration::from_millis(5)));
@@ -177,7 +151,7 @@ fn last_event(host: &WindowHost<RecordingApp>) -> HostEventKind {
 #[test]
 fn a_wheel_turned_towards_the_user_scrolls_towards_the_end_at_the_pointer() {
     let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
-    host.move_pointer(300.0, 100.0);
+    host.move_pointer(300.0, 100.0, AT_START);
     host.set_modifiers(Modifiers::NONE.with(ModifierKey::Shift));
 
     host.turn_wheel(
@@ -236,7 +210,7 @@ fn a_new_surface_size_sends_the_new_state_and_the_same_size_sends_nothing() {
         panic!("the app was not told of the new size");
     };
     assert_eq!(state.area.size, Size::new(500.0, 300.0));
-    assert_eq!(host.draw_frame(AT_START).width(), 1000);
+    assert_eq!(host.frame_size().width, 1000);
 }
 
 #[test]
@@ -306,7 +280,9 @@ fn a_host_service_is_answered_as_unavailable_once_the_turn_ends() {
         RecordingApp::responding(|kind| match kind {
             HostEventKind::Started(_) => vec![HostRequest::Service {
                 id: RequestId(7),
-                service: ServiceRequest::ReadClipboard,
+                service: ServiceRequest::ReadClipboard {
+                    formats: Vec::new(),
+                },
             }],
             _ => Vec::new(),
         }),
@@ -325,4 +301,267 @@ fn a_host_service_is_answered_as_unavailable_once_the_turn_ends() {
             result: ServiceResult::Failed(ServiceFailure::Unavailable),
         }]
     );
+}
+
+const SMALL_SURFACE: SurfaceSize = SurfaceSize {
+    width: 400,
+    height: 300,
+    scale_factor: 1.0,
+};
+
+#[test]
+fn a_host_keeping_requests_gives_each_request_the_app_made_once_in_order() {
+    let mut host = WindowHost::keeping_requests(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::Frame],
+            HostEventKind::Scroll(_) => vec![
+                HostRequest::WakeAt(HostTime(Duration::from_millis(30))),
+                HostRequest::Frame,
+            ],
+            _ => Vec::new(),
+        }),
+        SMALL_SURFACE,
+        AT_START,
+    );
+    host.turn_wheel(
+        WheelDelta::Lines { x: 0.0, y: 1.0 },
+        ScrollPhase::Wheel,
+        AT_START,
+    );
+
+    assert_eq!(
+        host.take_kept_requests(),
+        [
+            HostRequest::Frame,
+            HostRequest::WakeAt(HostTime(Duration::from_millis(30))),
+            HostRequest::Frame,
+        ]
+    );
+    assert_eq!(host.take_kept_requests(), []);
+    assert!(host.wants_frame());
+}
+
+#[test]
+fn a_host_keeping_requests_leaves_its_host_services_for_the_caller_to_answer() {
+    let mut host = WindowHost::keeping_requests(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::Service {
+                id: RequestId(7),
+                service: ServiceRequest::ReadClipboard {
+                    formats: Vec::new(),
+                },
+            }],
+            _ => Vec::new(),
+        }),
+        SMALL_SURFACE,
+        AT_START,
+    );
+
+    host.end_turn(HostTime(Duration::from_millis(3)));
+    let answered_by_the_turn = host.app().events.len();
+    host.answer_service(
+        RequestId(7),
+        ServiceResult::Failed(ServiceFailure::Refused),
+        HostTime(Duration::from_millis(5)),
+    );
+
+    assert_eq!(answered_by_the_turn, 1);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::ServiceReply {
+            id: RequestId(7),
+            result: ServiceResult::Failed(ServiceFailure::Refused),
+        }]
+    );
+}
+
+#[test]
+fn a_host_not_keeping_requests_gives_none() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), SMALL_SURFACE, AT_START);
+
+    assert_eq!(host.take_kept_requests(), []);
+    assert!(host.wants_frame());
+}
+
+#[test]
+fn a_resize_to_the_same_surface_sends_nothing_and_is_ignored() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), SMALL_SURFACE, AT_START);
+
+    let outcome = host.resize(SMALL_SURFACE, AT_START);
+
+    assert_eq!(outcome, host_contract::EventOutcome::Ignored);
+    assert_eq!(host.app().event_kinds().len(), 1);
+}
+
+const fn mouse(
+    phase: PointerPhase,
+    position: Point,
+    button: Option<PointerButton>,
+) -> HostEventKind {
+    HostEventKind::Pointer(PointerEvent {
+        pointer: PointerId(0),
+        kind: PointerKind::Mouse,
+        phase,
+        position,
+        button,
+        modifiers: Modifiers::NONE,
+    })
+}
+
+#[test]
+fn a_pointer_that_moves_reaches_the_app_in_pixels() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+
+    host.move_pointer(300.0, 100.0, AT_START);
+
+    assert_eq!(
+        last_event(&host),
+        mouse(PointerPhase::Move, Point::new(150.0, 50.0), None)
+    );
+}
+
+#[test]
+fn a_button_pressed_and_released_reaches_the_app_at_the_pointer() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+    host.move_pointer(300.0, 100.0, AT_START);
+
+    host.press_button(PointerButton::Primary, AT_START);
+    assert_eq!(
+        last_event(&host),
+        mouse(
+            PointerPhase::Down,
+            Point::new(150.0, 50.0),
+            Some(PointerButton::Primary)
+        )
+    );
+    host.release_button(PointerButton::Primary, AT_START);
+    assert_eq!(
+        last_event(&host),
+        mouse(
+            PointerPhase::Up,
+            Point::new(150.0, 50.0),
+            Some(PointerButton::Primary)
+        )
+    );
+}
+
+#[test]
+fn the_pointer_shape_the_app_asks_for_is_kept_for_the_window_once() {
+    let mut host = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Pointer(_) => vec![HostRequest::PointerShape(PointerShape::Text)],
+            _ => Vec::new(),
+        }),
+        AT_SCALE_TWO,
+        AT_START,
+    );
+    assert_eq!(host.take_pointer_shape(), None);
+
+    host.move_pointer(300.0, 100.0, AT_START);
+
+    assert_eq!(host.take_pointer_shape(), Some(PointerShape::Text));
+    assert_eq!(host.take_pointer_shape(), None);
+}
+
+#[test]
+fn a_key_reaches_the_app_with_the_modifier_keys_held_and_its_text() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+    host.set_modifiers(Modifiers::NONE.with(ModifierKey::Shift));
+
+    host.press_key(
+        KeyPress {
+            key: Key::Character("A".to_owned()),
+            text: Some("A".to_owned()),
+            repeat: false,
+        },
+        AT_START,
+    );
+
+    assert_eq!(
+        last_event(&host),
+        HostEventKind::Key(KeyEvent {
+            key: Key::Character("A".to_owned()),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE.with(ModifierKey::Shift),
+            text: Some("A".to_owned()),
+        })
+    );
+}
+
+#[test]
+fn a_release_follows_its_press_and_a_release_with_no_press_is_dropped() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+    let arrow = Key::Named(NamedKey::ArrowLeft);
+
+    let dropped = host.release_key(arrow.clone(), AT_START);
+    host.press_key(
+        KeyPress {
+            key: arrow.clone(),
+            text: None,
+            repeat: false,
+        },
+        AT_START,
+    );
+    host.release_key(arrow.clone(), AT_START);
+
+    let released = KeyEvent {
+        key: arrow,
+        state: KeyState::Released,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+        text: None,
+    };
+    assert_eq!(
+        (dropped, host.app().event_kinds().last().cloned()),
+        (EventOutcome::Ignored, Some(HostEventKind::Key(released)))
+    );
+    assert_eq!(
+        host.app()
+            .event_kinds()
+            .iter()
+            .filter(|kind| matches!(kind, HostEventKind::Key(_)))
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn a_wake_from_another_thread_signals_the_event_loop_and_reaches_the_app_once() {
+    let mut host = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::WokenByThread => vec![HostRequest::Frame],
+            _ => Vec::new(),
+        }),
+        SurfaceSize {
+            width: 1200,
+            height: 900,
+            scale_factor: 1.0,
+        },
+        AT_START,
+    );
+    let signals = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = std::sync::Arc::clone(&signals);
+    host.signal_thread_wakes_with(move || {
+        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    });
+    let waker = host
+        .app()
+        .thread_waker
+        .clone()
+        .expect("the app has its waker");
+
+    std::thread::spawn(move || waker.wake())
+        .join()
+        .expect("the waking thread ends");
+    assert!(!host.wants_frame());
+    host.pass_thread_wakes(AT_START);
+    host.pass_thread_wakes(AT_START);
+
+    assert_eq!(signals.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::WokenByThread]
+    );
+    assert!(host.wants_frame());
 }

@@ -12,7 +12,9 @@ CREATE TABLE notes (
     created INTEGER NOT NULL,
     modified INTEGER NOT NULL,
     block_count INTEGER NOT NULL DEFAULT 0,
-    text_bytes INTEGER NOT NULL DEFAULT 0
+    text_bytes INTEGER NOT NULL DEFAULT 0,
+    large_heading_count INTEGER NOT NULL DEFAULT 0,
+    small_heading_count INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
@@ -23,7 +25,7 @@ CREATE TABLE blocks (
     note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
     order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
     kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
-    task_done INTEGER NOT NULL DEFAULT 0 CHECK (task_done IN (0, 1) AND (task_done = 0 OR kind = 5)),
+    checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
     spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0)
@@ -56,8 +58,15 @@ CREATE TABLE saved_viewport_anchors (
     CHECK ((height_above_in_note IS NULL) = (environment_row IS NULL))
 ) STRICT;
 
+CREATE TABLE saved_text_size (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    text_size INTEGER NOT NULL CHECK (text_size > 0)
+) STRICT;
+
 CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
-    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
+        large_heading_count = large_heading_count + (NEW.kind = 1),
+        small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
     DELETE FROM note_heights WHERE note_row = NEW.note_row;
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -65,7 +74,9 @@ CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
 END;
 
 CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
-    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB)),
+        large_heading_count = large_heading_count - (OLD.kind = 1),
+        small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
     DELETE FROM note_heights WHERE note_row = OLD.note_row;
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
@@ -73,11 +84,25 @@ CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
 END;
 
 CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
-    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB))
+    UPDATE notes SET block_count = block_count - 1, text_bytes = text_bytes - length(CAST(OLD.text AS BLOB)),
+        large_heading_count = large_heading_count - (OLD.kind = 1),
+        small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
-    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB))
+    UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
+        large_heading_count = large_heading_count + (NEW.kind = 1),
+        small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
     DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
         WHERE environment_row IS NOT NULL;
 END;
+
+CREATE TABLE saved_window_places (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    width INTEGER NOT NULL CHECK (width > 0),
+    height INTEGER NOT NULL CHECK (height > 0),
+    x INTEGER,
+    y INTEGER,
+    maximised INTEGER NOT NULL CHECK (maximised IN (0, 1)),
+    CHECK ((x IS NULL) = (y IS NULL))
+) STRICT;

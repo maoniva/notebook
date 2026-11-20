@@ -45,6 +45,43 @@ pub struct HostAbilities {
     pub scrolling: Scrolling,
     /// Which keys move and select by word and by line, and which modifier makes a shortcut.
     pub key_conventions: KeyConventions,
+    /// Whether the host plays haptics, so the app asks it for one as a gesture arms and disarms.
+    pub haptics: Haptics,
+    /// Whether the host shows the platform's edit menu when the app asks, and under what name the app offers it.
+    pub edit_menu: EditMenu,
+    /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
+    pub paste_control: PasteControl,
+}
+
+/// Who draws and takes the press of the toolbar's Paste control.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PasteControl {
+    /// The app draws it, and a press on it reads the clipboard through the app.
+    Drawn,
+    /// The host lays the platform's own paste control over the place [`Frame::paste_control`](crate::Frame) names,
+    /// and sends a press on it as [`TextCommand::Paste`](crate::TextCommand::Paste), since the platform asks the
+    /// person before an app reads the clipboard for a paste of its own.
+    Platform,
+}
+
+/// Whether a host shows the platform's edit menu, the menu of editing commands beside a selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EditMenu {
+    /// The host has no edit menu of the platform's to show.
+    None,
+    /// The host shows the platform's edit menu only when the app sends
+    /// [`HostRequest::ShowEditMenu`](crate::HostRequest::ShowEditMenu), never by itself, and the app offers it under
+    /// this name, such as "Open iOS Menu".
+    OnRequest(&'static str),
+}
+
+/// Whether a host plays haptics.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Haptics {
+    /// The host plays the haptics the app asks for.
+    Played,
+    /// The host plays none, and the app asks for none.
+    NotPlayed,
 }
 
 /// A kind of pointer.
@@ -63,8 +100,6 @@ pub enum PointerKind {
 pub enum Scrolling {
     /// The host sends scroll events with no momentum, and the app makes the momentum itself.
     AppMomentum,
-    /// The host sends scroll events that include the platform's momentum.
-    HostMomentum,
     /// The host owns a platform scroller, reports where it is, and sends no scroll events.
     HostScroller,
 }
@@ -89,6 +124,9 @@ pub struct Preferences {
     pub caret_blink_interval: Option<Duration>,
     /// The person asked for less animation.
     pub reduce_motion: bool,
+    /// The size, in points, the platform sets body text at, which the app opens at when the library holds no text
+    /// size of the person's: 17 on iOS and 13 on the desktop.
+    pub body_text_size: u16,
 }
 
 /// Light or dark.

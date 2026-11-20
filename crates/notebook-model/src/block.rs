@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::{BlockId, Indent, OrderKey, Span};
+use crate::{BlockId, Indent, NoteId, OrderKey, Span};
 
 /// What sort of block a block is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -16,11 +16,50 @@ pub enum Kind {
     Bullet,
     /// A numbered list item, whose number comes from its place in the list.
     Numbered,
-    /// A task list item, and whether it is done.
-    Task {
-        /// Whether the task is done.
-        done: bool,
+    /// A checkbox list item, and whether it is checked.
+    Checkbox {
+        /// Whether it is checked.
+        checked: bool,
     },
+}
+
+impl Kind {
+    /// Whether a block of this kind is a list item: a bullet, a numbered item or a checkbox.
+    #[must_use]
+    pub const fn is_list_item(self) -> bool {
+        matches!(self, Self::Bullet | Self::Numbered | Self::Checkbox { .. })
+    }
+
+    /// The kind with a checkbox's check mark left out, so that a checked and an unchecked checkbox compare as one
+    /// kind.
+    #[must_use]
+    pub const fn unchecked(self) -> Self {
+        match self {
+            Self::Checkbox { .. } => Self::Checkbox { checked: false },
+            other => other,
+        }
+    }
+}
+
+const SECTION_BREAK_TEXTS: [&str; 4] = ["***", "...", "•••", "…"];
+
+/// A block, and the note it is in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoteBlock {
+    /// The note the block is in.
+    pub note: NoteId,
+    /// The block.
+    pub block: Block,
+}
+
+impl NoteBlock {
+    /// Where the block `block` is among `blocks`, or `None` when it is not among them.
+    #[must_use]
+    pub fn place_in(blocks: &[Self], block: BlockId) -> Option<usize> {
+        blocks
+            .iter()
+            .position(|note_block| note_block.block.id() == block)
+    }
 }
 
 /// The values a [`Block`] is built from, before they are checked.
@@ -42,6 +81,8 @@ pub struct BlockParts {
 
 /// One paragraph-sized piece of a note: text with a kind, an indent and formats.
 ///
+/// Its text holds no NUL character and no line break.
+///
 /// A block's spans are in one canonical form: in order and apart, each holding text and at least one format, on
 /// character boundaries of the text, with no two touching spans carrying the same formats.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,6 +93,8 @@ pub struct Block(BlockParts);
 pub enum BlockError {
     /// The text holds a NUL character.
     TextHoldsNul,
+    /// The text holds a line break, `"\n"` or `"\r"`. A line break in typed text splits a block instead.
+    TextHoldsLineBreak,
     /// A span starts before the span ahead of it ends.
     SpansOutOfOrder,
     /// A span starts where it ends.
@@ -68,6 +111,7 @@ impl fmt::Display for BlockError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::TextHoldsNul => "a block's text cannot hold a NUL character",
+            Self::TextHoldsLineBreak => "a block's text cannot hold a line break",
             Self::SpansOutOfOrder => "a block's spans must be in order and apart",
             Self::SpanIsEmpty => "a span must hold some text",
             Self::SpanHasNoFormats => "a span must carry a format",
@@ -84,10 +128,14 @@ impl Block {
     ///
     /// # Errors
     ///
-    /// Returns an error when the text holds a NUL character or the spans are not in canonical form.
+    /// Returns an error when the text holds a NUL character or a line break, or the spans are not in canonical
+    /// form.
     pub fn new(parts: BlockParts) -> Result<Self, BlockError> {
         if parts.text.contains('\0') {
             return Err(BlockError::TextHoldsNul);
+        }
+        if parts.text.contains(['\n', '\r']) {
+            return Err(BlockError::TextHoldsLineBreak);
         }
         check_spans(&parts.text, &parts.spans)?;
         Ok(Self(parts))
@@ -129,6 +177,12 @@ impl Block {
         &self.0.spans
     }
 
+    /// Whether the block is a section break: a body block whose entire text is `***`, `...`, `•••` or `…`.
+    #[must_use]
+    pub fn is_section_break(&self) -> bool {
+        self.0.kind == Kind::Body && SECTION_BREAK_TEXTS.contains(&self.0.text.as_str())
+    }
+
     /// The values the block was built from.
     #[must_use]
     pub fn into_parts(self) -> BlockParts {
@@ -136,7 +190,7 @@ impl Block {
     }
 }
 
-fn check_spans(text: &str, spans: &[Span]) -> Result<(), BlockError> {
+pub fn check_spans(text: &str, spans: &[Span]) -> Result<(), BlockError> {
     for span in spans {
         check_span(text, span)?;
     }

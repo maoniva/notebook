@@ -1,0 +1,18 @@
+# The small generated library opens at its newest block, so the first frame ends with the end of the notebook.
+
+library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect frame
+expect viewport offset 4761
+expect block tops 4703 4763
+expect frame like small-library-first-frame
+
+# The viewport is at the end already, so scrolling down asks for no frame.
+scroll 1 lines down
+expect handled
+refresh
+expect no frame

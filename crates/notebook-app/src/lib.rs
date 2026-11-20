@@ -2,17 +2,41 @@
 //!
 //! [`NotebookApp`] opens a library through the storage thread it is given, lays out the blocks near the viewport,
 //! places them in a notebook view and draws the viewport when the host asks for a frame. Scrolling input moves the
-//! viewport offset, and the blocks it brings near the viewport are read from storage before they are drawn.
+//! viewport offset, and the blocks it brings near the viewport are read from storage ahead of the scroll, without
+//! the interface thread waiting for them. A
+//! primary press puts the caret at the nearest text position, and the caret blinks while the window has focus.
+//! Dragging, double and triple clicks and Shift with a press select with the mouse.
+//!
+//! [`DrawnPlaces`] finds drift between two frames: a block that moved on screen by other than the scroll.
+//! [`DriftLog`] runs the app and writes how far a block drifted in each frame, for measuring.
 //!
 //! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
-//! inside another app's data folder.
+//! inside another app's data folder. [`ProgramApp`] opens the app from a program's arguments and environment, so that
+//! a program holds only its `main`.
 
+mod block_layouts;
+mod caret_placing;
+mod drawn_places;
+mod drift_log;
+mod environment;
 mod library_file;
+mod new_ids;
 mod notebook_app;
+mod program;
+mod scroll_speed;
+mod service_ids;
 mod settings;
+mod text_units;
+mod wakes;
 
+pub use drawn_places::{DrawnPlaces, Drift};
+pub use drift_log::DriftLog;
 pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, named_library_file, prepare_library_file,
 };
-pub use notebook_app::NotebookApp;
+pub use notebook_app::{DrawnToolbarControl, NotebookApp};
+pub use program::{
+    FRAME_LOG_VARIABLE, ProgramApp, SCENARIO_VARIABLE, TEXT_VIEW_REFERENCE_VARIABLE,
+    TextInputScenario, random_seed, text_input_scenario, wall_clock,
+};

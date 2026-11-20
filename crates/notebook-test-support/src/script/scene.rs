@@ -1,0 +1,282 @@
+use geometry::Size;
+use host_contract::{Haptics, HostState};
+use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
+use notebook_model::Time;
+
+use crate::recipe::Recipe;
+use crate::script::block_lines::{BlockLine, read_block_line};
+use crate::script::launch_time::utc_time;
+use crate::script::window_steps::app_area_size;
+use crate::script::words::{Values, Word, match_phrase};
+use crate::script::{Failure, written_library::WrittenBlock, written_library::WrittenNote};
+
+/// The hosts a script can run under, each reporting the abilities and preferences of that platform's host, and iOS's
+/// without haptics, as the iOS host reports so far.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostKind {
+    LinuxDesktop,
+    MacosDesktop,
+    Ios,
+    IosWithoutHaptics,
+}
+
+impl HostKind {
+    pub const fn state(self, size: Size) -> HostState {
+        match self {
+            Self::LinuxDesktop => linux_desktop_state(size),
+            Self::MacosDesktop => macos_desktop_state(size),
+            Self::Ios => ios_state(size),
+            Self::IosWithoutHaptics => without_haptics(ios_state(size)),
+        }
+    }
+
+    pub fn words(self) -> &'static str {
+        HOSTS
+            .iter()
+            .find(|(_, host)| *host == self)
+            .map_or("an unnamed host", |(words, _)| words)
+    }
+}
+
+/// Where a script's library comes from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SceneLibrary {
+    Generated(Recipe),
+    Written(Vec<WrittenNote>),
+    Empty,
+}
+
+/// Everything a script sets before its first step.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scene {
+    pub library: SceneLibrary,
+    pub hosts: Vec<HostKind>,
+    pub app_area: Size,
+    pub launched_at: Time,
+    pub default_text_size: DefaultTextSize,
+    pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
+    pub first_step_line: usize,
+}
+
+/// How many blocks read from storage the app lays out in one frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlocksLaidOutInAFrame {
+    Every,
+    Blocks(usize),
+    TheApps,
+}
+
+/// The text size the app opens at when the library holds none, and goes back to with the key for the default text
+/// size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefaultTextSize {
+    Pixels(u16),
+    TheApps,
+}
+
+const UNNAMED_DEFAULT_TEXT_SIZE: u16 = 17;
+
+#[derive(Clone, Copy, Debug)]
+enum SceneWord {
+    Library,
+    Note,
+    Host,
+    AppArea,
+    LaunchedAt,
+    DefaultTextSize,
+    BlocksLaidOutInAFrame,
+}
+
+const SCENE_LINES: &[(&str, SceneWord)] = &[
+    ("library", SceneWord::Library),
+    ("note", SceneWord::Note),
+    ("host", SceneWord::Host),
+    ("app area", SceneWord::AppArea),
+    ("launched at", SceneWord::LaunchedAt),
+    ("default text size", SceneWord::DefaultTextSize),
+    (
+        "blocks laid out in a frame",
+        SceneWord::BlocksLaidOutInAFrame,
+    ),
+];
+
+const HOSTS: &[(&str, HostKind)] = &[
+    ("linux desktop", HostKind::LinuxDesktop),
+    ("macos desktop", HostKind::MacosDesktop),
+    ("ios", HostKind::Ios),
+    ("ios without haptics", HostKind::IosWithoutHaptics),
+];
+
+const HOST_CHOICES: &str = "linux desktop, macos desktop, ios or ios without haptics";
+
+const fn without_haptics(state: HostState) -> HostState {
+    let mut state = state;
+    state.abilities.haptics = Haptics::NotPlayed;
+    state
+}
+
+/// Whether `words` set the scene rather than take a step.
+pub fn is_scene_line(words: &[Word]) -> bool {
+    match_phrase(SCENE_LINES, words).is_some() || read_block_line(words).is_some()
+}
+
+/// The scene as its lines are read, until the first step completes it.
+#[derive(Debug, Default)]
+pub struct SceneLines {
+    named_library: Option<SceneLibrary>,
+    notes: Vec<WrittenNote>,
+    hosts: Option<Vec<HostKind>>,
+    app_area: Option<Size>,
+    launched_at: Option<Time>,
+    default_text_size: Option<DefaultTextSize>,
+    blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
+}
+
+impl SceneLines {
+    pub fn read(&mut self, line: usize, words: &[Word]) -> Result<(), String> {
+        if let Some(block_line) = read_block_line(words) {
+            return self.read_block(line, block_line?);
+        }
+        let (scene_word, rest) =
+            match_phrase(SCENE_LINES, words).expect("a scene line spells a scene word");
+        let mut values = Values::new(rest);
+        match scene_word {
+            SceneWord::Library => {
+                let name = values.word("the name of a recipe, or empty")?;
+                let library = if name.text == "empty" {
+                    SceneLibrary::Empty
+                } else {
+                    Recipe::named(&name.text)
+                        .map(SceneLibrary::Generated)
+                        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))?
+                };
+                set_once(&mut self.named_library, library, "a library")?;
+            }
+            SceneWord::Note => self.notes.push(WrittenNote {
+                line,
+                blocks: Vec::new(),
+            }),
+            SceneWord::Host => {
+                let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
+                while values.next_is(",") {
+                    values.exactly(",")?;
+                    hosts.push(values.one_of(HOST_CHOICES, HOSTS)?);
+                }
+                set_once(&mut self.hosts, hosts, "its hosts")?;
+            }
+            SceneWord::AppArea => set_once(
+                &mut self.app_area,
+                app_area_size(&mut values)?,
+                "an app area",
+            )?,
+            SceneWord::LaunchedAt => {
+                let date = values.word("a date as yyyy-mm-dd")?;
+                let time = values.word("a time as hh:mm:ss")?;
+                set_once(
+                    &mut self.launched_at,
+                    utc_time(&date.text, &time.text)?,
+                    "a launch time",
+                )?;
+            }
+            SceneWord::DefaultTextSize => set_once(
+                &mut self.default_text_size,
+                read_default_text_size(&mut values)?,
+                "a default text size",
+            )?,
+            SceneWord::BlocksLaidOutInAFrame => set_once(
+                &mut self.blocks_laid_out_in_a_frame,
+                read_blocks_laid_out_in_a_frame(&mut values)?,
+                "how many blocks are laid out in a frame",
+            )?,
+        }
+        values.end()
+    }
+
+    fn read_block(&mut self, line: usize, block_line: BlockLine) -> Result<(), String> {
+        let note = self
+            .notes
+            .last_mut()
+            .ok_or_else(|| "a block line belongs under a note line".to_owned())?;
+        note.blocks.push(WrittenBlock {
+            line,
+            kind: block_line.kind,
+            indent: block_line.indent,
+            text: block_line.text,
+            spans: block_line.spans,
+        });
+        Ok(())
+    }
+
+    /// The scene these lines set, checked when the first step is reached on `line`.
+    pub fn complete(self, line: usize) -> Result<Scene, Failure> {
+        let missing = |what: &str| Failure {
+            line,
+            message: format!("the scene names no {what}"),
+        };
+        if let Some(empty_note) = self.notes.iter().find(|note| note.blocks.is_empty()) {
+            return Err(Failure {
+                line: empty_note.line,
+                message: "a note holds at least one block".to_owned(),
+            });
+        }
+        let library = match (self.named_library, self.notes.is_empty()) {
+            (Some(library), true) => library,
+            (None, false) => SceneLibrary::Written(self.notes),
+            (None, true) => return Err(missing("library")),
+            (Some(_), false) => {
+                return Err(Failure {
+                    line,
+                    message: "the scene names a recipe and writes notes, and a script does one"
+                        .to_owned(),
+                });
+            }
+        };
+        Ok(Scene {
+            library,
+            hosts: self.hosts.ok_or_else(|| missing("host"))?,
+            app_area: self.app_area.ok_or_else(|| missing("app area"))?,
+            launched_at: self.launched_at.ok_or_else(|| missing("launch time"))?,
+            default_text_size: self
+                .default_text_size
+                .unwrap_or(DefaultTextSize::Pixels(UNNAMED_DEFAULT_TEXT_SIZE)),
+            blocks_laid_out_in_a_frame: self
+                .blocks_laid_out_in_a_frame
+                .unwrap_or(BlocksLaidOutInAFrame::Every),
+            first_step_line: line,
+        })
+    }
+}
+
+fn read_default_text_size(values: &mut Values<'_>) -> Result<DefaultTextSize, String> {
+    if values.next_is("of") {
+        values.exactly("of")?;
+        values.exactly("the")?;
+        values.exactly("app")?;
+        return Ok(DefaultTextSize::TheApps);
+    }
+    Ok(DefaultTextSize::Pixels(
+        values.number("a whole number of pixels, or \"of the app\"")?,
+    ))
+}
+
+fn read_blocks_laid_out_in_a_frame(
+    values: &mut Values<'_>,
+) -> Result<BlocksLaidOutInAFrame, String> {
+    if values.next_is("of") {
+        values.exactly("of")?;
+        values.exactly("the")?;
+        values.exactly("app")?;
+        return Ok(BlocksLaidOutInAFrame::TheApps);
+    }
+    Ok(BlocksLaidOutInAFrame::Blocks(
+        values.number("a whole number of blocks, or \"of the app\"")?,
+    ))
+}
+
+fn set_once<T>(place: &mut Option<T>, value: T, what: &str) -> Result<(), String> {
+    if place.is_some() {
+        return Err(format!("the scene names {what} already"));
+    }
+    *place = Some(value);
+    Ok(())
+}

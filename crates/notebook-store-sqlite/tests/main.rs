@@ -3,6 +3,10 @@
 
 mod library_file;
 mod messages;
+mod reading_a_note;
 mod reading_and_writing;
+mod reading_around_a_place;
 mod rebuilding;
 mod support;
+mod text_size;
+mod window_place;

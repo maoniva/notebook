@@ -1,0 +1,31 @@
+[package]
+name = "notebook-script-driver"
+description = "Runs a script against the real Notebook Rust program, in a real window that it drives itself, and records and compares traces of scrolling on macOS."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[[bin]]
+name = "notebook-script-driver"
+path = "src/main.rs"
+test = false
+
+[[test]]
+name = "notebook-script-driver"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+drawing-vello = { path = "../../crates/drawing-vello" }
+geometry = { path = "../../crates/geometry" }
+host = { path = "../../crates/host" }
+host-contract = { path = "../../crates/host-contract" }
+host-test = { path = "../../crates/host-test" }
+notebook-app = { path = "../../crates/notebook-app" }
+notebook-model = { path = "../../crates/notebook-model" }
+notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
+notebook-test-support = { path = "../../crates/notebook-test-support" }

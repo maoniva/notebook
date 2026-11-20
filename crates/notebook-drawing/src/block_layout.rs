@@ -1,26 +1,77 @@
-use drawing::{Colour, DisplayList};
-use geometry::Point;
-use notebook_model::Block;
-use text_layout::{Fonts, ParagraphLayout, TextLayoutEnvironment};
+use std::ops::Range;
 
-/// How far each step of indent moves a block's text to the right, in pixels.
-pub const INDENT_STEP: u16 = 24;
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size, pixels_from_whole_u32};
+use notebook_model::{Block, Formats, Kind};
+use text_layout::{
+    Fonts, Paragraph, ParagraphLayout, StyledRange, TextLayoutEnvironment, TextStyle,
+};
 
-/// The space below each block's text, which is part of the block's height, in pixels.
-pub const BLOCK_SPACING: u32 = 8;
+use crate::theme::{KindTypography, Theme, Typography};
 
-/// A block laid out in a text layout environment.
+const BULLET: &str = "•";
+
+#[derive(Clone, Debug, PartialEq)]
+enum Look {
+    Text,
+    SectionBreak {
+        divider_width: u16,
+        divider_thickness: u16,
+    },
+    Bullet {
+        marker: ParagraphLayout,
+    },
+    Numbered {
+        number: u32,
+        marker: ParagraphLayout,
+    },
+    Checkbox {
+        checked: bool,
+    },
+}
+
+/// The part of a block's text a selection covers, as its block is drawn.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectedInBlock {
+    /// The selected text, as UTF-8 byte offsets into the block's text.
+    pub text: Range<usize>,
+    /// Whether the selection goes on past the block's end.
+    pub runs_on: bool,
+    /// Whether the selection is filled behind the text.
+    pub filled: bool,
+}
+
+/// Where a block is drawn, and what part of it is selected.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DrawnBlock {
+    /// The block's top left corner.
+    pub left_top: Point,
+    /// The part of its text a selection covers, if any.
+    pub selected: Option<SelectedInBlock>,
+}
+
+/// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
+/// is drawn beside it for its kind.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockLayout {
     paragraph: ParagraphLayout,
-    indent_width: u16,
+    look: Look,
+    text_left: u16,
+    text_top: u16,
+    text_width: u16,
+    height: u32,
+    line_height: u16,
+    marker_gap: u16,
+    checkbox_size: u16,
+    checkbox_border: f32,
+    caret_width: u16,
 }
 
 impl BlockLayout {
-    /// The block's height: its lines and the spacing below them, in whole pixels.
+    /// The block's height: the space above its text, its lines and the space below them, in whole pixels.
     #[must_use]
-    pub fn height(&self) -> u32 {
-        self.paragraph.height() + BLOCK_SPACING
+    pub const fn height(&self) -> u32 {
+        self.height
     }
 
     /// The block's text as laid out.
@@ -29,56 +80,290 @@ impl BlockLayout {
         &self.paragraph
     }
 
-    /// How far the block's text sits right of the text's left edge, for its indent.
+    /// How far the block's text sits right of the text's left edge, for its indent and its list marker.
     #[must_use]
-    pub const fn indent_width(&self) -> u16 {
-        self.indent_width
+    pub const fn text_left(&self) -> u16 {
+        self.text_left
     }
 
-    pub(crate) fn draw(&self, text_left: Point, colour: Colour, display_list: &mut DisplayList) {
-        let origin = Point::new(text_left.x + f32::from(self.indent_width), text_left.y);
-        self.paragraph.draw(origin, colour, display_list);
+    /// How far the block's text sits below the block's top: the space above it.
+    #[must_use]
+    pub const fn text_top(&self) -> u16 {
+        self.text_top
+    }
+
+    /// The number drawn before a numbered item, or `None` for a block of another kind.
+    #[must_use]
+    pub const fn list_number(&self) -> Option<u32> {
+        match self.look {
+            Look::Numbered { number, .. } => Some(number),
+            _ => None,
+        }
+    }
+
+    /// The rectangle of a checkbox list item's checkbox, from the block's top left corner, or `None` for a block of
+    /// another kind.
+    #[must_use]
+    pub fn checkbox_rect(&self) -> Option<Rect> {
+        matches!(self.look, Look::Checkbox { .. }).then(|| {
+            let size = f32::from(self.checkbox_size);
+            let left = f32::from(self.text_left) - f32::from(self.marker_gap) - size;
+            let top =
+                f32::from(self.text_top) + f32::from((self.line_height - self.checkbox_size) / 2);
+            Rect::new(Point::new(left, top), Size::new(size, size))
+        })
+    }
+
+    /// The rectangle of a list item's list marker, from the block's top left corner: its bullet or number on its first
+    /// line, or its checkbox. It is `None` for a block that is not a list item.
+    #[must_use]
+    pub fn list_marker_rect(&self) -> Option<Rect> {
+        match &self.look {
+            Look::Bullet { marker } | Look::Numbered { marker, .. } => {
+                let right = f32::from(self.text_left) - f32::from(self.marker_gap);
+                Some(Rect::new(
+                    Point::new(right - marker.width(), f32::from(self.text_top)),
+                    Size::new(marker.width(), f32::from(self.line_height)),
+                ))
+            }
+            Look::Checkbox { .. } => self.checkbox_rect(),
+            Look::Text | Look::SectionBreak { .. } => None,
+        }
+    }
+
+    /// The caret's rectangle at `text_offset`, a UTF-8 byte offset into the block's text, from the block's top left
+    /// corner: as tall as its line, as wide as the caret, and centred on a whole pixel.
+    #[must_use]
+    pub fn caret_rect(&self, text_offset: usize) -> Rect {
+        let place = self.paragraph.caret_place(text_offset);
+        let width = f32::from(self.caret_width);
+        let left = f32::from(self.text_left) + place.x.round() - (width / 2.0).floor();
+        let top = u32::from(self.text_top) + place.line_top;
+        Rect::new(
+            Point::new(left, pixels_from_whole_u32(top)),
+            Size::new(width, pixels_from_whole_u32(place.line_height)),
+        )
+    }
+
+    /// The text offset nearest to `point`, given from the block's top left corner, as a UTF-8 byte offset into the
+    /// block's text. A point in the space above or below the text hits its first or last line.
+    #[must_use]
+    pub fn text_offset_at(&self, point: Point) -> usize {
+        self.paragraph.text_offset_at(Point::new(
+            point.x - f32::from(self.text_left),
+            point.y - f32::from(self.text_top),
+        ))
+    }
+
+    /// The word under `point`, given from the block's top left corner, as a range of UTF-8 byte offsets into the
+    /// block's text. A point in the space above or below the text hits its first or last line.
+    #[must_use]
+    pub fn word_at(&self, point: Point) -> Range<usize> {
+        self.paragraph.word_at(Point::new(
+            point.x - f32::from(self.text_left),
+            point.y - f32::from(self.text_top),
+        ))
+    }
+
+    pub(crate) fn draw(&self, drawn: DrawnBlock, theme: Theme, display_list: &mut DisplayList) {
+        let (block_left_top, selected) = (drawn.left_top, drawn.selected);
+        let text_origin = Point::new(
+            block_left_top.x + f32::from(self.text_left),
+            block_left_top.y + f32::from(self.text_top),
+        );
+        let marker_right = text_origin.x - f32::from(self.marker_gap);
+        let touched = selected.is_some();
+        let selection_rects =
+            selected
+                .filter(|selected| selected.filled)
+                .map_or_else(Vec::new, |selected| {
+                    self.paragraph.selection_rects(
+                        selected.text,
+                        selected.runs_on,
+                        f32::from(self.text_width),
+                    )
+                });
+        match &self.look {
+            Look::Text => {}
+            Look::SectionBreak { .. } if touched => {}
+            Look::SectionBreak {
+                divider_width,
+                divider_thickness,
+            } => {
+                fill_selection(&selection_rects, text_origin, theme.selection, display_list);
+                display_list.push(DisplayItem::FillRect {
+                    rect: self.divider(text_origin, *divider_width, *divider_thickness),
+                    colour: theme.separator,
+                });
+                return;
+            }
+            Look::Bullet { marker } | Look::Numbered { marker, .. } => marker.draw(
+                Point::new(marker_right - marker.width(), text_origin.y),
+                theme.text_colours(false),
+                display_list,
+            ),
+            Look::Checkbox { checked } => {
+                let box_right_top = Point::new(marker_right, text_origin.y);
+                for rect in self.checkbox(box_right_top, *checked) {
+                    display_list.push(DisplayItem::FillRect {
+                        rect,
+                        colour: theme.ink,
+                    });
+                }
+            }
+        }
+        let checked = matches!(self.look, Look::Checkbox { checked: true });
+        let colours = theme.text_colours(checked);
+        self.paragraph
+            .draw_highlights(text_origin, colours, display_list);
+        fill_selection(&selection_rects, text_origin, theme.selection, display_list);
+        self.paragraph
+            .draw_over_highlights(text_origin, colours, display_list);
+    }
+
+    fn divider(&self, text_origin: Point, divider_width: u16, divider_thickness: u16) -> Rect {
+        let room = self.text_width;
+        let width = f32::from(divider_width.min(room));
+        let left = text_origin.x + ((f32::from(room) - width) / 2.0).floor();
+        let top = text_origin.y + f32::from(self.line_height / 2);
+        Rect::new(
+            Point::new(left, top),
+            Size::new(width, f32::from(divider_thickness)),
+        )
+    }
+
+    fn checkbox(&self, right_top: Point, checked: bool) -> Vec<Rect> {
+        let size = f32::from(self.checkbox_size);
+        let top = right_top.y + f32::from((self.line_height - self.checkbox_size) / 2);
+        let left = right_top.x - size;
+        let rect = |x: f32, y: f32, width: f32, height: f32| {
+            Rect::new(Point::new(x, y), Size::new(width, height))
+        };
+        if checked {
+            return vec![rect(left, top, size, size)];
+        }
+        let border = self.checkbox_border;
+        let inside = size - (border + border);
+        vec![
+            rect(left, top, size, border),
+            rect(left, top + size - border, size, border),
+            rect(left, top + border, border, inside),
+            rect(left + size - border, top + border, border, inside),
+        ]
     }
 }
 
-/// Lays out a block's text in `environment`, moved right and narrowed by its indent.
+/// Lays out a block in `environment`, with its type and spacing from the typography of the environment's text
+/// size.
 ///
-/// An indent never takes more than half the width given to text.
+/// The block is moved right and narrowed by its indent and, for a list item, by the step its list marker sits in.
+///
+/// A numbered item draws `list_number`; a block of another kind ignores it. An indent never takes more than half
+/// the width given to text.
 pub fn lay_out_block(
     fonts: &mut Fonts,
     block: &Block,
+    list_number: Option<u32>,
     environment: TextLayoutEnvironment,
 ) -> BlockLayout {
-    let indent_width =
-        (INDENT_STEP * u16::from(block.indent().get())).min(environment.text_width / 2);
+    let typography = Typography::at_text_size(environment.text_size);
+    let kind_typography = kind_typography(&typography, block.kind());
+    let steps = u16::from(block.indent().get()) + u16::from(block.kind().is_list_item());
+    let text_left = (typography.indent_step * steps).min(environment.text_width / 2);
+    let styled_ranges = styled_ranges(block);
     let paragraph = fonts.lay_out_paragraph(
-        block.text(),
-        TextLayoutEnvironment {
-            text_width: environment.text_width - indent_width,
-            ..environment
+        Paragraph {
+            text: block.text(),
+            styled_ranges: &styled_ranges,
+            style: kind_typography.paragraph,
         },
+        environment.text_width - text_left,
     );
+    let mut marker = |text: &str| {
+        fonts.lay_out_paragraph(
+            Paragraph::plain(text, typography.body.paragraph),
+            environment.text_width,
+        )
+    };
+    let look = match block.kind() {
+        Kind::Body if block.is_section_break() => Look::SectionBreak {
+            divider_width: typography.section_break_width,
+            divider_thickness: typography.section_break_thickness,
+        },
+        Kind::Body | Kind::LargeHeading | Kind::SmallHeading => Look::Text,
+        Kind::Bullet => Look::Bullet {
+            marker: marker(BULLET),
+        },
+        Kind::Numbered => {
+            let number = list_number.unwrap_or(1);
+            Look::Numbered {
+                number,
+                marker: marker(&format!("{number}.")),
+            }
+        }
+        Kind::Checkbox { checked } => Look::Checkbox { checked },
+    };
     BlockLayout {
+        height: u32::from(kind_typography.space_above)
+            + paragraph.height()
+            + u32::from(kind_typography.space_below),
         paragraph,
-        indent_width,
+        look,
+        text_left,
+        text_top: kind_typography.space_above,
+        text_width: environment.text_width - text_left,
+        line_height: kind_typography.paragraph.line_height,
+        marker_gap: typography.marker_gap,
+        checkbox_size: typography.checkbox_size,
+        checkbox_border: typography.checkbox_border(),
+        caret_width: typography.caret_width,
     }
 }
 
-/// An estimate of a note height from how many blocks the note holds and how many bytes their texts take, for a
-/// note none of whose blocks is laid out.
-///
-/// It counts a line for each block and a line for each width of text, taking a character to be half the text size
-/// wide.
-#[must_use]
-pub fn estimated_note_height(
-    block_count: u64,
-    text_bytes: u64,
-    environment: TextLayoutEnvironment,
-) -> u32 {
-    let bytes_per_line =
-        (u64::from(environment.text_width) * 2 / u64::from(environment.text_size.max(1))).max(1);
-    let lines = block_count + text_bytes / bytes_per_line;
-    let height =
-        lines * u64::from(environment.line_height()) + block_count * u64::from(BLOCK_SPACING);
-    u32::try_from(height).unwrap_or(u32::MAX)
+fn fill_selection(
+    selection_rects: &[Rect],
+    text_origin: Point,
+    colour: Colour,
+    display_list: &mut DisplayList,
+) {
+    for rect in selection_rects {
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(
+                Point::new(text_origin.x + rect.origin.x, text_origin.y + rect.origin.y),
+                rect.size,
+            ),
+            colour,
+        });
+    }
+}
+
+const fn kind_typography(typography: &Typography, kind: Kind) -> KindTypography {
+    match kind {
+        Kind::LargeHeading => typography.large_heading,
+        Kind::SmallHeading => typography.small_heading,
+        Kind::Body | Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. } => typography.body,
+    }
+}
+
+fn styled_ranges(block: &Block) -> Vec<StyledRange> {
+    const STYLES: [(Formats, TextStyle); 5] = [
+        (Formats::BOLD, TextStyle::BOLD),
+        (Formats::ITALIC, TextStyle::ITALIC),
+        (Formats::UNDERLINE, TextStyle::UNDERLINE),
+        (Formats::STRIKETHROUGH, TextStyle::STRIKETHROUGH),
+        (Formats::HIGHLIGHT, TextStyle::HIGHLIGHT),
+    ];
+    block
+        .spans()
+        .iter()
+        .map(|span| StyledRange {
+            range: span.start.get()..span.end.get(),
+            style: STYLES
+                .iter()
+                .filter(|(format, _)| span.formats.contains(*format))
+                .fold(TextStyle::PLAIN, |style, (_, text_style)| {
+                    style.with(*text_style)
+                }),
+        })
+        .collect()
 }

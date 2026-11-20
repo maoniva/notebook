@@ -1,0 +1,59 @@
+#!/bin/bash
+# One step of a scenario against the app in the simulator: install, launch, notify, dump or shot.
+set -euo pipefail
+source "$(dirname "$0")/env.sh"
+step="$1"
+shift
+data() {
+  xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data
+}
+case "$step" in
+  install)
+    xcrun simctl install "$SCENARIO_UDID" "$1"
+    ;;
+  uninstall)
+    xcrun simctl uninstall "$SCENARIO_UDID" "$SCENARIO_BUNDLE"
+    ;;
+  keyboards)
+    xcrun simctl spawn "$SCENARIO_UDID" defaults write -g AppleKeyboards -array "$@"
+    ;;
+  launch)
+    mode="$1"
+    idb connect "$SCENARIO_UDID" >/dev/null
+    xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
+    keyboard="$HOME/Library/Developer/CoreSimulator/Devices/$SCENARIO_UDID/data/Library/Keyboard"
+    xcrun simctl spawn "$SCENARIO_UDID" launchctl kill TERM system/com.apple.TextInput.kbd 2>/dev/null || true
+    rm -rf "$keyboard/AutocorrectionRejections.db" "$keyboard/en-dynamic.lm" "$keyboard/mul-dynamic.lm" "$keyboard/"user_model_database.sqlite*
+    xcrun simctl spawn "$SCENARIO_UDID" defaults write com.apple.keyboard.preferences HardwareKeyboardLastSeen -bool false
+    sleep 1
+    documents="$(data)/Documents"
+    mkdir -p "$documents"
+    rm -f "$documents/"*.json "$documents/"*.txt "$documents/scenario.sqlite"*
+    cp "$SCENARIO_NOTE" "$documents/note.txt"
+    cp "$SCENARIO_LIBRARY" "$documents/scenario.sqlite"
+    # The scenarios' offsets were worked out at a text size of 13, and on iOS the app opens at 17 when the library
+    # holds no text size of the person's, so the copy holds 13.
+    sqlite3 "$documents/scenario.sqlite" "INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, 13)"
+    environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1)
+    [ "$mode" = ref ] && environment+=("SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE=$documents/note.txt")
+    env "${environment[@]}" xcrun simctl launch ${SCENARIO_STDERR:+--stderr="$SCENARIO_STDERR-$mode.txt"} "$SCENARIO_UDID" "$SCENARIO_BUNDLE" "$documents/scenario.sqlite" >/dev/null
+    sleep 3
+    ;;
+  notify)
+    printf '%s' "${2:-}" > "$(data)/Documents/scenario-argument.txt"
+    xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p "com.avinoam.notebook-rust.scenario.$1"
+    ;;
+  dump)
+    rm -f "$(data)/Documents/state.json"
+    bash "$0" notify dump
+    sleep 0.6
+    cp "$(data)/Documents/state.json" "$1.json"
+    ;;
+  shot)
+    xcrun simctl io "$SCENARIO_UDID" screenshot "$1" >/dev/null 2>&1
+    ;;
+  *)
+    echo "unknown step $step" >&2
+    exit 2
+    ;;
+esac

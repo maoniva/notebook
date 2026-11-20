@@ -5,9 +5,13 @@ use crate::environments::use_environment;
 use crate::error::StoreError;
 use crate::library_file::{in_read_transaction, in_write_transaction};
 use crate::requests::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock, NoteSummary,
+    BlocksAround, BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook,
+    NoteBlock, NotePart, NoteRequest, NoteSummary,
 };
-use crate::rows::{id, id_value, integer, optional_integer, text, time, whole_number};
+use crate::rows::{
+    BLOCK_COLUMNS, block_from_row, id, id_value, integer, number_value, optional_integer, text,
+    time, whole_number,
+};
 use crate::walk::{WalkStart, walk, walk_start_from_row};
 
 /// The read at launch, in one transaction. `None` when the library holds no notebook.
@@ -28,14 +32,16 @@ pub fn read_at_launch(
         let notes = note_summaries(database, notebook_row, environment_row)?;
         let anchor = launch_anchor(database, notebook_row, environment_row)?;
         let blocks = match &anchor {
-            Some((_, start)) => blocks_around(database, start, request)?,
+            Some((_, start)) => {
+                blocks_around(database, start, request.blocks_before, request.blocks_after)?.blocks
+            }
             None => Vec::new(),
         };
         Ok(Some(LaunchedNotebook {
             id: NotebookId::new(id(notebook, 1)?),
             name: text(notebook, 2)?.to_owned(),
             notes,
-            anchor: anchor.map(|(anchor, _)| anchor),
+            viewport_anchor: anchor.map(|(anchor, _)| anchor),
             blocks,
         }))
     })
@@ -63,13 +69,58 @@ pub fn read_blocks(
     })
 }
 
+/// Blocks of one note, in notebook order, in one transaction.
+pub fn read_note(
+    database: &mut impl Database,
+    request: &NoteRequest,
+) -> Result<Vec<NoteBlock>, StoreError> {
+    in_read_transaction(database, |database| {
+        let rows = database.run(
+            "SELECT note_row FROM notes WHERE id = :note_id",
+            &[(":note_id", id_value(request.note.id()))],
+        )?;
+        let note_row = integer(rows.first().ok_or(StoreError::UnknownNote)?, 0)?;
+        let (order, limit) = match request.part {
+            NotePart::First(count) => ("ASC", Some(count)),
+            NotePart::Last(count) => ("DESC", Some(count)),
+            NotePart::Whole => ("ASC", None),
+        };
+        let mut values = vec![(":note_row", Value::Integer(note_row))];
+        let limit_clause = limit.map_or("", |count| {
+            values.push((":count", number_value(count)));
+            "LIMIT :count"
+        });
+        let rows = database.run(
+            &format!(
+                "SELECT {BLOCK_COLUMNS} FROM blocks WHERE note_row = :note_row \
+                 ORDER BY order_key {order} {limit_clause}"
+            ),
+            &values,
+        )?;
+        let mut blocks = rows
+            .iter()
+            .map(|row| {
+                Ok(NoteBlock {
+                    note: request.note,
+                    block: block_from_row(row, 0)?,
+                })
+            })
+            .collect::<Result<Vec<_>, StoreError>>()?;
+        if matches!(request.part, NotePart::Last(_)) {
+            blocks.reverse();
+        }
+        Ok(blocks)
+    })
+}
+
 fn note_summaries(
     database: &mut impl Database,
     notebook_row: i64,
     environment_row: i64,
 ) -> Result<Vec<NoteSummary>, StoreError> {
     let rows = database.run(
-        "SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, h.height \
+        "SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, n.large_heading_count, \
+         n.small_heading_count, h.height \
          FROM notes AS n \
          LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row \
          WHERE n.notebook_row = :notebook_row \
@@ -87,7 +138,9 @@ fn note_summaries(
                 modified: time(row, 2)?,
                 block_count: whole_number(row, 3)?,
                 text_bytes: whole_number(row, 4)?,
-                height: optional_integer(row, 5)?
+                large_heading_count: whole_number(row, 5)?,
+                small_heading_count: whole_number(row, 6)?,
+                height: optional_integer(row, 7)?
                     .map(u32::try_from)
                     .transpose()
                     .map_err(|error| {
@@ -175,21 +228,28 @@ fn anchor_from_row(
     Ok((anchor, start))
 }
 
-fn blocks_around(
+/// Up to `blocks_before` blocks before `start`'s block and up to `blocks_after` from it on, in notebook order, with
+/// where `start`'s block is among them.
+pub fn blocks_around(
     database: &mut impl Database,
     start: &WalkStart,
-    request: &LaunchRequest,
-) -> Result<Vec<NoteBlock>, StoreError> {
+    blocks_before: u32,
+    blocks_after: u32,
+) -> Result<BlocksAround, StoreError> {
     let before_start = WalkStart {
         with_start_block: false,
         ..start.clone()
     };
-    let before = whole_count(request.blocks_before);
-    let after = whole_count(request.blocks_after);
+    let before = whole_count(blocks_before);
+    let after = whole_count(blocks_after);
     let mut blocks = walk(database, &before_start, Direction::Backward, before)?;
     blocks.reverse();
+    let place_index = blocks.len();
     blocks.extend(walk(database, start, Direction::Forward, after)?);
-    Ok(blocks)
+    Ok(BlocksAround {
+        blocks,
+        place_index,
+    })
 }
 
 fn whole_count(count: u32) -> usize {

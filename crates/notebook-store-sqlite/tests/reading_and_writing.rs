@@ -1,8 +1,8 @@
-use notebook_model::{BlockId, OrderKey, Time};
+use notebook_model::{Block, BlockId, Kind, OrderKey, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, NoteBlock, NoteHeight, Save, StorageAnswer, StorageRequest, StoreError,
-    ViewportAnchorToSave,
+    LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save, StorageAnswer,
+    StorageRequest, StoreError, ViewportAnchorToSave,
 };
 
 use crate::support::{
@@ -44,6 +44,25 @@ fn texts(blocks: &[NoteBlock]) -> Vec<&str> {
         .collect()
 }
 
+type SummaryValues = (notebook_model::NoteId, u64, u64, u64, u64, Option<u32>);
+
+fn note_summaries(notebook: &LaunchedNotebook) -> Vec<SummaryValues> {
+    notebook
+        .notes
+        .iter()
+        .map(|note| {
+            (
+                note.id,
+                note.block_count,
+                note.text_bytes,
+                note.large_heading_count,
+                note.small_heading_count,
+                note.height,
+            )
+        })
+        .collect()
+}
+
 #[test]
 fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
     let path = new_library_path();
@@ -52,6 +71,11 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
     written
         .blocks
         .insert(4, formatted_block(1, 100, after_note_1));
+    for (index, kind) in [(0, Kind::LargeHeading), (5, Kind::SmallHeading)] {
+        let mut parts = written.blocks[index].block.clone().into_parts();
+        parts.kind = kind;
+        written.blocks[index].block = Block::new(parts).expect("a block");
+    }
     let mut asker = Asker::open(&path);
     save(&mut asker, written.clone());
     asker.close();
@@ -73,17 +97,13 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
         ]
     );
     assert_eq!(notebook.blocks, written.blocks);
-    let summaries: Vec<_> = notebook
-        .notes
-        .iter()
-        .map(|note| (note.id, note.block_count, note.text_bytes, note.height))
-        .collect();
+    let summaries = note_summaries(&notebook);
     assert_eq!(
         summaries,
         [
-            (note_id(0), 2, 28, None),
-            (note_id(1), 3, 40, None),
-            (note_id(2), 2, 28, None)
+            (note_id(0), 2, 28, 1, 0, None),
+            (note_id(1), 3, 40, 0, 0, None),
+            (note_id(2), 2, 28, 0, 1, None)
         ]
     );
     assert_eq!(
@@ -117,7 +137,7 @@ fn with_no_saved_anchor_a_notebook_opens_at_the_last_block_of_its_newest_note() 
     save(&mut asker, notebook_save(40, 5));
     let notebook = launch(&mut asker, 3, 4);
     assert_eq!(
-        notebook.anchor,
+        notebook.viewport_anchor,
         Some(LaunchAnchor {
             note: note_id(39),
             block: block_id(199),
@@ -145,7 +165,7 @@ fn launch_reads_one_screen_of_blocks_around_the_saved_anchor_across_notes() {
     save(&mut asker, written);
     let notebook = launch(&mut asker, 3, 6);
     assert_eq!(
-        notebook.anchor,
+        notebook.viewport_anchor,
         Some(LaunchAnchor {
             note: note_id(20),
             block: block_id(101),
@@ -238,6 +258,35 @@ fn a_save_changes_moves_and_removes_blocks_and_notes() {
 }
 
 #[test]
+fn a_save_can_put_a_block_where_another_block_it_puts_was() {
+    let mut asker = Asker::open(&new_library_path());
+    let written = notebook_save(1, 3);
+    save(&mut asker, written.clone());
+    let with_order_key = |index: usize, key_of: usize| {
+        let mut moved = written.blocks[index].clone();
+        moved.block = Block::new(notebook_model::BlockParts {
+            order_key: written.blocks[key_of].block.order_key().clone(),
+            ..moved.block.into_parts()
+        })
+        .expect("a block");
+        moved
+    };
+    save(
+        &mut asker,
+        Save {
+            blocks: vec![with_order_key(0, 2), with_order_key(2, 0)],
+            ..Save::default()
+        },
+    );
+    let notebook = launch(&mut asker, 100, 100);
+    assert_eq!(
+        texts(&notebook.blocks),
+        ["note 0 block 2", "note 0 block 1", "note 0 block 0"]
+    );
+    assert_eq!(notebook.notes[0].block_count, 3);
+}
+
+#[test]
 fn a_save_that_fails_writes_nothing() {
     let mut asker = Asker::open(&new_library_path());
     save(&mut asker, notebook_save(1, 1));
@@ -273,7 +322,10 @@ fn note_heights(notebook: &LaunchedNotebook) -> Vec<Option<u32>> {
 
 fn measured_save() -> Save {
     let mut written = notebook_save(2, 2);
-    written.environment = Some(ENVIRONMENT);
+    written.environment = Some(MeasuredEnvironment {
+        environment: ENVIRONMENT,
+        used_at: Time::from_unix_millis(CREATED + 6000),
+    });
     written.note_heights = vec![
         NoteHeight {
             note: note_id(0),
@@ -319,7 +371,9 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
     let notebook = launch(&mut asker, 0, 1);
     assert_eq!(note_heights(&notebook), [Some(44), Some(66)]);
     assert_eq!(
-        notebook.anchor.map(|anchor| anchor.height_above_in_note),
+        notebook
+            .viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(Some(22))
     );
 
@@ -330,7 +384,9 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
     let elsewhere = launch_in(&mut asker, other_environment, CREATED);
     assert_eq!(note_heights(&elsewhere), [None, None]);
     assert_eq!(
-        elsewhere.anchor.map(|anchor| anchor.height_above_in_note),
+        elsewhere
+            .viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(None)
     );
 
@@ -341,7 +397,7 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
     save(&mut asker, changed);
     let notebook = launch(&mut asker, 0, 1);
     assert_eq!(note_heights(&notebook), [Some(44), None]);
-    let anchor = notebook.anchor.expect("an anchor");
+    let anchor = notebook.viewport_anchor.expect("an anchor");
     assert_eq!(
         (
             anchor.distance_below_viewport_top,
@@ -352,15 +408,46 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
 }
 
 #[test]
-fn heights_without_a_known_environment_are_not_saved() {
+fn a_save_adds_its_environment_when_the_library_file_lacks_it() {
     let mut asker = Asker::open(&new_library_path());
     save(&mut asker, measured_save());
     let notebook = launch(&mut asker, 0, 1);
-    assert_eq!(note_heights(&notebook), [None, None]);
+    assert_eq!(note_heights(&notebook), [Some(44), Some(66)]);
     assert_eq!(
-        notebook.anchor.map(|anchor| anchor.height_above_in_note),
-        Some(None)
+        notebook
+            .viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
+        Some(Some(22))
     );
+}
+
+#[test]
+fn a_save_that_adds_a_fifth_environment_drops_the_one_used_longest_ago() {
+    let mut asker = Asker::open(&new_library_path());
+    save(&mut asker, notebook_save(0, 0));
+    launch_in(&mut asker, ENVIRONMENT, CREATED);
+    save(&mut asker, measured_save());
+    let width = |text_width| FingerprintedTextLayoutEnvironment {
+        text_width,
+        ..ENVIRONMENT
+    };
+    for text_width in 1..=3 {
+        launch_in(
+            &mut asker,
+            width(text_width),
+            CREATED + 7000 + i64::from(text_width),
+        );
+    }
+    let mut elsewhere = measured_save();
+    elsewhere.environment = Some(MeasuredEnvironment {
+        environment: width(4),
+        used_at: Time::from_unix_millis(CREATED + 8000),
+    });
+    save(&mut asker, elsewhere);
+    let dropped = launch_in(&mut asker, ENVIRONMENT, CREATED + 9000);
+    assert_eq!(note_heights(&dropped), [None, None]);
+    let kept = launch_in(&mut asker, width(4), CREATED + 9001);
+    assert_eq!(note_heights(&kept), [Some(44), Some(66)]);
 }
 
 #[test]
@@ -383,7 +470,8 @@ fn only_the_four_environments_used_last_are_kept_with_their_heights() {
     let kept = launch_in(&mut asker, ENVIRONMENT, CREATED + 4);
     assert_eq!(note_heights(&kept), [Some(44), Some(66)]);
     assert_eq!(
-        kept.anchor.map(|anchor| anchor.height_above_in_note),
+        kept.viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(Some(22))
     );
 
@@ -397,7 +485,9 @@ fn only_the_four_environments_used_last_are_kept_with_their_heights() {
     let dropped = launch_in(&mut asker, ENVIRONMENT, CREATED + 20);
     assert_eq!(note_heights(&dropped), [None, None]);
     assert_eq!(
-        dropped.anchor.map(|anchor| anchor.height_above_in_note),
+        dropped
+            .viewport_anchor
+            .map(|anchor| anchor.height_above_in_note),
         Some(None)
     );
 }

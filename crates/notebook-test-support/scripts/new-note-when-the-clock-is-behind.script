@@ -1,0 +1,20 @@
+# A new note is created later than the newest note even when the clock is behind it, one millisecond after it, so
+# that it sorts last among the notes, which appear in the order they were created.
+
+note
+  body "The oldest note."
+note
+  body "The newest note, made on a device whose clock was ahead."
+host linux desktop
+app area 800 by 600
+launched at 2025-06-01 12:00:00
+
+refresh
+press keys for new note
+expect handled
+expect note count 3
+expect note 3 blocks body ""
+expect note 3 created at 2026-01-01 01:00:00.001
+expect note 3 modified at 2025-06-01 12:00:00.000
+expect caret at note 3 block 1 offset 0
+refresh

@@ -1,6 +1,6 @@
 [package]
 name = "notebook-test-support"
-description = "Generated libraries, and the programs that make one and time reading it."
+description = "Generated libraries, the programs that make one, place its viewport anchor and time reading and saving it, and the script runner."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -24,15 +24,36 @@ path = "src/bin/measure_reading.rs"
 test = false
 doctest = false
 
+[[bin]]
+name = "save-viewport-anchor"
+path = "src/bin/save_viewport_anchor.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "measure-saving"
+path = "src/bin/measure_saving.rs"
+test = false
+doctest = false
+
 [[test]]
 name = "notebook-test-support"
 path = "tests/main.rs"
 
 [dependencies]
+drawing-vello = { path = "../drawing-vello" }
+geometry = { path = "../geometry" }
+host-contract = { path = "../host-contract" }
+host-test = { path = "../host-test" }
+notebook-app = { path = "../notebook-app" }
+notebook-editing = { path = "../notebook-editing" }
+notebook-editor = { path = "../notebook-editor" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
+notebook-toolbar = { path = "../notebook-toolbar" }
+png = "=0.18.1"
 
 [lints]
 workspace = true

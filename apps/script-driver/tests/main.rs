@@ -1,0 +1,104 @@
+//! Tests of the driver, run as a process with no display, so each one ends before a window would open.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const SCRIPTS_FOLDER: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../crates/notebook-test-support/scripts"
+);
+
+fn new_output_folder(name: &str) -> PathBuf {
+    let folder = PathBuf::from("/var/tmp/notebook-rust/tests/notebook-script-driver")
+        .join(format!("{}-{name}", std::process::id()));
+    if folder.exists() {
+        std::fs::remove_dir_all(&folder).expect("the old output folder is removed");
+    }
+    folder
+}
+
+fn run_driver(arguments: &[&Path]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_notebook-script-driver"))
+        .args(arguments)
+        .env_clear()
+        .output()
+        .expect("the driver runs")
+}
+
+#[test]
+fn a_script_for_another_host_is_not_run_and_says_so() {
+    let output_folder = new_output_folder("another-host");
+    let script = Path::new(SCRIPTS_FOLDER).join("no-caret-drawn-when-host-draws.script");
+
+    let output = run_driver(&[&script, &output_folder]);
+
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!(
+            "{}: not run: the script runs under the host abilities of ios, which this host does not have\n",
+            script.display()
+        )
+    );
+    assert!(!output_folder.exists());
+}
+
+#[test]
+fn the_driver_takes_one_script_and_an_output_folder() {
+    let output = run_driver(&[Path::new("one.script")]);
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "notebook-script-driver: usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
+         <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
+         <app-trace> <native-trace>, or type <library-file> <log-file>\n"
+    );
+}
+
+const SCROLL_TRACES_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scroll-traces");
+
+#[test]
+fn comparing_two_traces_of_a_drag_names_where_they_differ() {
+    let folder = Path::new(SCROLL_TRACES_FOLDER);
+
+    let output = run_driver(&[
+        Path::new("compare"),
+        &folder.join("app-drag-towards-the-end.txt"),
+        &folder.join("native-drag-towards-the-end.txt"),
+    ]);
+
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "app: 4 inputs, 3 frames, 1 of 2 frames after input late for a refresh every 16.67 ms (50.0 %), 1 refreshes \
+         missed; past the start 0.0 points, past the end 0.0 points; the length that scrolls changed 0 times\n\
+         native view: 4 inputs, 4 frames, 0 of 4 frames after input late for a refresh every 16.67 ms (0.0 %), 0 \
+         refreshes missed; past the start 0.0 points, past the end 6.0 points; the length that scrolls changed 0 \
+         times\n\
+         frames late after input: 1 in the app and 0 in the native view, within the Mac budget of 1 more\n\
+         - the scroll view's offset differs after 1 of 4 inputs, by up to 6.0 points; first after input 4, where the \
+         app had moved 30.0 points since the first input and the native view 36.0\n\
+         - no bounce at the end in the app: the native view went 6.0 points past it\n\
+         - 1 of 2 frames after input were late for the display's refresh (every 16.7 ms) in the app, missing 1 \
+         refreshes, and 0 of 4 in the native view\n"
+    );
+}
+
+#[test]
+fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() {
+    let output = run_driver(&[
+        Path::new("trace"),
+        Path::new("a-spin"),
+        Path::new("native"),
+        Path::new("large"),
+        Path::new("/var/tmp/notebook-rust/tests/notebook-script-driver/never-written.txt"),
+    ]);
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "notebook-script-driver: no scroll is called a-spin; the scrolls are trackpad-drag, wheel, past-the-start, \
+         past-the-end, scroll-bar-drag and by-hand\n"
+    );
+}

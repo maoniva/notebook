@@ -1,0 +1,286 @@
+# Blocks are read ahead of a scroll: one screen of blocks past the edge the viewport moves towards at a slow scroll
+# and at rest, as before, and two screens at a fast one, read as one read of two screens of blocks. The speed is the
+# distance scrolled over the last 100 ms of the host's clock. A screen here is 29 blocks: 720 pixels of 26-pixel
+# body lines, and one more.
+
+library large
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+expect block reads at launch
+
+# A slow scroll up, a click every 50 ms: 1,560 pixels a second, which reads 156 pixels ahead in 100 ms, less than
+# a screen.
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+expect block reads backward of 29 blocks
+
+# A fast scroll up, a click every 10 ms: 7,800 pixels a second, which reads 780 pixels ahead in 100 ms, more than
+# a screen, so the app wants two screens laid out past the top edge and reads two screens of blocks at once.
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+scroll 1 lines up
+wait 10 ms
+refresh
+expect block reads backward of 58 blocks
+
+# The scroll turns round, fast. Once the last 100 ms hold only the scroll down, the app reads two screens below.
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+scroll 1 lines down
+wait 10 ms
+refresh
+expect block reads 2 forward of 58 blocks
+
+# At rest the speed is 0, and the app keeps one screen laid out past each edge, as before, which it already has.
+wait 200 ms
+force frame
+expect block reads none

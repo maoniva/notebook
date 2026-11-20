@@ -5,13 +5,23 @@ tasks:
   test: cargo nextest run --locked --workspace
   check: cargo xtask check
   platforms: cargo xtask check platforms
+  verify: tools/verify.sh
   lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
   large-library: cargo run --locked --release -p notebook-test-support --bin generate-library -- large
   format:
     cmd: cargo fmt --all
     class: light
+  graphics-card-pixels: cargo nextest run --locked --profile graphics-card-pixels -p drawing-vello -p host
   screenshot: tools/screenshot-linux.sh
-  speed: cargo xtask speed
+  drive: tools/drive.sh
+  input-method: tools/input-method-linux.sh
+  window-place: tools/window-place-linux.sh
+  clipboard: tools/clipboard-linux.sh
+  end-to-end: tools/end-to-end-linux.sh
+  speed: tools/speed.sh
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling
   speed-reading: cargo xtask speed reading
+  speed-typing: cargo xtask speed typing
+  speed-toolbar: cargo xtask speed toolbar
+  speed-saving: cargo xtask speed saving

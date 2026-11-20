@@ -1,39 +1,13 @@
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, pixels_from_whole};
-use notebook_model::BlockId;
+use drawing::{DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size, Vector, pixels_from_whole, pixels_from_whole_u32};
+use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
 
-use crate::block_layout::BlockLayout;
-
-/// The colours a notebook view is drawn in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Theme {
-    /// The background behind everything.
-    pub paper: Colour,
-    /// The text.
-    pub ink: Colour,
-    /// The note separators.
-    pub separator: Colour,
-}
-
-impl Theme {
-    /// Dark ink on light paper.
-    pub const LIGHT: Self = Self {
-        paper: Colour::opaque(255, 254, 252),
-        ink: Colour::opaque(55, 52, 44),
-        separator: Colour::opaque(226, 223, 216),
-    };
-
-    /// Light ink on dark paper.
-    pub const DARK: Self = Self {
-        paper: Colour::opaque(18, 18, 18),
-        ink: Colour::opaque(237, 233, 223),
-        separator: Colour::opaque(60, 58, 54),
-    };
-}
+use crate::block_layout::{BlockLayout, DrawnBlock, SelectedInBlock};
+use crate::theme::{NOTE_VIEW_MARGINS, Theme};
 
 /// Where and how a viewport is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,6 +20,18 @@ pub struct ViewportPicture {
     pub text_width: u16,
     /// The colours.
     pub theme: Theme,
+    /// How far past an end of the notebook view the viewport is drawn while a host's scroller bounces there, in
+    /// whole pixels: below the end when positive, above the start when negative, and 0 otherwise.
+    pub bounce: i32,
+}
+
+/// The selection as a viewport is drawn with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ViewportSelection {
+    /// The selection.
+    pub selection: Selection,
+    /// Whether it is filled behind the text it covers: `false` where the host draws the selection.
+    pub filled: bool,
 }
 
 /// Draws the paper alone over the area of `picture`, as a viewport shows when there is no notebook view.
@@ -60,51 +46,233 @@ pub fn draw_paper(picture: ViewportPicture) -> DisplayList {
 }
 
 /// Draws what the viewport of `view` shows: the paper, the laid out blocks in it at their block tops, and the note
-/// separators in it.
+/// separators in it, with `selection` filled behind the text it covers when it is filled.
 ///
-/// A block in the viewport with no layout in `layouts` is left out.
+/// A section break is drawn as a divider, except while `selection` touches it, when its text is drawn so that it can
+/// be edited. A block in the viewport with no layout in `layouts` is left out. A selection is drawn, and touches a
+/// section break, only while both its ends are in laid out blocks, which give their order, and a caret is not drawn
+/// here.
 #[must_use]
 pub fn draw_viewport<S: BuildHasher>(
     view: &NotebookView,
     layouts: &HashMap<BlockId, BlockLayout, S>,
     picture: ViewportPicture,
+    selection: Option<ViewportSelection>,
 ) -> DisplayList {
+    let contents = ViewportContents {
+        selection,
+        moved: &[],
+    };
+    draw_viewport_with_moved_blocks(view, layouts, picture, contents).0
+}
+
+/// What a viewport is drawn with besides its blocks at their places.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ViewportContents<'a> {
+    /// The selection, if any.
+    pub selection: Option<ViewportSelection>,
+    /// The blocks drawn away from their block tops, each with how far right and down of its place it is drawn, in
+    /// whole pixels, in the order they are drawn, over every other block.
+    pub moved: &'a [(BlockId, Vector)],
+}
+
+/// Draws what the viewport of `view` shows as [`draw_viewport`] does, with the blocks `contents` moves drawn away
+/// from their places.
+///
+/// A moved block is drawn wherever its offset puts it in the viewport, over the others. Gives the display list, and
+/// the top left corner in the area of every block drawn, in notebook order.
+#[must_use]
+pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
+    view: &NotebookView,
+    layouts: &HashMap<BlockId, BlockLayout, S>,
+    picture: ViewportPicture,
+    contents: ViewportContents<'_>,
+) -> (DisplayList, Vec<(BlockId, Point)>) {
+    let selected_blocks = contents
+        .selection
+        .and_then(|selection| SelectedBlocks::of(view, selection));
     let mut display_list = draw_paper(picture);
     let text_left = f32::from(picture.text_left);
+    draw_separators(view, picture, &mut display_list);
+    let mut places = Vec::new();
+    let mut draw = |block: BlockId, left_top: Point, display_list: &mut DisplayList| {
+        if let Some(layout) = layouts.get(&block) {
+            let selected = selected_blocks
+                .as_ref()
+                .and_then(|selected| selected.in_block(view, block));
+            layout.draw(
+                DrawnBlock { left_top, selected },
+                picture.theme,
+                display_list,
+            );
+            places.push((block, left_top));
+        }
+    };
+    let is_moved = |block: BlockId| contents.moved.iter().any(|(moved, _)| *moved == block);
+    for placed in view.blocks_in_viewport() {
+        if let (false, Some(y)) = (
+            is_moved(placed.block),
+            screen_y(view, picture, placed.block_top),
+        ) {
+            draw(placed.block, Point::new(text_left, y), &mut display_list);
+        }
+    }
+    for (block, offset) in contents.moved {
+        let Some(home) = view
+            .laid_out_blocks()
+            .iter()
+            .find(|placed| placed.block == *block)
+        else {
+            continue;
+        };
+        let Some(y) = screen_y_anywhere(view, picture, home.block_top) else {
+            continue;
+        };
+        let left_top = Point::new(text_left + offset.x, y + offset.y);
+        let height = layouts
+            .get(block)
+            .map_or(0.0, |layout| pixels_from_whole_u32(layout.height()));
+        if left_top.y + height > 0.0 && left_top.y < picture.area.height {
+            draw(*block, left_top, &mut display_list);
+        }
+    }
+    let order: HashMap<BlockId, usize> = view
+        .laid_out_blocks()
+        .iter()
+        .enumerate()
+        .map(|(index, placed)| (placed.block, index))
+        .collect();
+    places.sort_by_key(|(block, _)| order.get(block).copied());
+    (display_list, places)
+}
+
+fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: &mut DisplayList) {
     let separators_in_viewport = view
         .note_separators()
         .iter()
         .filter(|separator_top| **separator_top >= view.viewport_offset());
     for separator_top in separators_in_viewport {
-        if let Some(y) = screen_y(view, *separator_top) {
+        if let Some(y) = screen_y(view, picture, *separator_top) {
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
-                    Point::new(text_left, y),
-                    Size::new(f32::from(picture.text_width), 1.0),
+                    Point::new(f32::from(picture.text_left), y),
+                    Size::new(
+                        f32::from(picture.text_width),
+                        pixels_from_whole_u32(NOTE_VIEW_MARGINS.separator_height),
+                    ),
                 ),
                 colour: picture.theme.separator,
             });
         }
     }
-    for placed in view.blocks_in_viewport() {
-        let layout = layouts.get(&placed.block);
-        let y = screen_y(view, placed.block_top);
-        if let (Some(layout), Some(y)) = (layout, y) {
-            layout.draw(
-                Point::new(text_left, y),
-                picture.theme.ink,
-                &mut display_list,
-            );
-        }
-    }
-    display_list
 }
 
-fn screen_y(view: &NotebookView, notebook_y: u64) -> Option<f32> {
-    let below_top = i64::try_from(notebook_y).ok()? - i64::try_from(view.viewport_offset()).ok()?;
-    if below_top >= i64::from(view.viewport_height()) {
-        return None;
+/// The caret's rectangle at `caret`, in the area `picture` fills, or `None` when its block is not laid out or the
+/// viewport of `view` does not show it.
+#[must_use]
+pub fn caret_rect_in_viewport<S: BuildHasher>(
+    view: &NotebookView,
+    layouts: &HashMap<BlockId, BlockLayout, S>,
+    caret: TextPosition,
+    picture: ViewportPicture,
+) -> Option<Rect> {
+    let placed = view
+        .blocks_in_viewport()
+        .into_iter()
+        .find(|placed| placed.block == caret.block)?;
+    let rect = layouts
+        .get(&caret.block)?
+        .caret_rect(caret.text_offset.get());
+    let block_y = screen_y(view, picture, placed.block_top)?;
+    let in_area = Rect::new(
+        Point::new(
+            rect.origin.x + f32::from(picture.text_left),
+            rect.origin.y + block_y,
+        ),
+        rect.size,
+    );
+    let shown =
+        in_area.origin.y + in_area.size.height > 0.0 && in_area.origin.y < picture.area.height;
+    shown.then_some(in_area)
+}
+
+/// Draws the caret as a fill of the ink over `rect`, a rectangle from [`caret_rect_in_viewport`].
+pub fn draw_caret(rect: Rect, picture: ViewportPicture, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect,
+        colour: picture.theme.ink,
+    });
+}
+
+struct SelectedBlocks {
+    start: (usize, TextPosition),
+    end: (usize, TextPosition),
+    filled: bool,
+}
+
+impl SelectedBlocks {
+    fn of(view: &NotebookView, drawn: ViewportSelection) -> Option<Self> {
+        let selection = drawn.selection;
+        let place = |position: TextPosition| {
+            let index = view
+                .laid_out_blocks()
+                .iter()
+                .position(|placed| placed.block == position.block)?;
+            Some((index, position))
+        };
+        let (anchor, head) = (place(selection.anchor)?, place(selection.head)?);
+        let key = |(index, position): (usize, TextPosition)| (index, position.text_offset.get());
+        let (start, end) = if key(head) < key(anchor) {
+            (head, anchor)
+        } else {
+            (anchor, head)
+        };
+        Some(Self {
+            start,
+            end,
+            filled: drawn.filled,
+        })
     }
+
+    fn in_block(&self, view: &NotebookView, block: BlockId) -> Option<SelectedInBlock> {
+        let index = view
+            .laid_out_blocks()
+            .iter()
+            .position(|placed| placed.block == block)?;
+        if index < self.start.0 || index > self.end.0 {
+            return None;
+        }
+        let from = if index == self.start.0 {
+            self.start.1.text_offset.get()
+        } else {
+            0
+        };
+        let to = if index == self.end.0 {
+            self.end.1.text_offset.get()
+        } else {
+            usize::MAX
+        };
+        Some(SelectedInBlock {
+            text: from..to,
+            runs_on: index < self.end.0,
+            filled: self.filled,
+        })
+    }
+}
+
+fn screen_y(view: &NotebookView, picture: ViewportPicture, notebook_y: u64) -> Option<f32> {
+    let y = screen_y_anywhere(view, picture, notebook_y)?;
+    (y < pixels_from_whole(i32::try_from(view.viewport_height()).ok()?)).then_some(y)
+}
+
+fn screen_y_anywhere(
+    view: &NotebookView,
+    picture: ViewportPicture,
+    notebook_y: u64,
+) -> Option<f32> {
+    let below_top = i64::try_from(notebook_y).ok()?
+        - i64::try_from(view.viewport_offset()).ok()?
+        - i64::from(picture.bounce);
     let whole = i32::try_from(below_top).ok()?;
     Some(pixels_from_whole(whole))
 }

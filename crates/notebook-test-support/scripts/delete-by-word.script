@@ -1,0 +1,30 @@
+# Deleting by word removes from the caret to the start of the word before or the end of the word after, over
+# punctuation and spaces, as moving by word goes. At a block's start or end it joins blocks as deleting a character
+# does.
+
+note
+  body "Eggs, milk and bread."
+  body "Then home"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 9
+press keys for delete word backward
+expect handled
+expect note 1 blocks body "Eggs, milk and bread.", body "Then "
+press keys for delete word backward
+expect note 1 blocks body "Eggs, milk and bread.", body ""
+press keys for delete word backward
+expect note 1 blocks body "Eggs, milk and bread."
+expect caret at note 1 block 1 offset 21
+
+press keys for move to line start
+press keys for delete word forward
+expect note 1 blocks body ", milk and bread."
+press keys for delete word forward
+expect note 1 blocks body " and bread."
+expect caret at note 1 block 1 offset 0
+refresh
+expect frame

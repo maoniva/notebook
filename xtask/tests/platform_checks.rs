@@ -58,15 +58,15 @@ fn cfg_macros_attributes_and_the_platform_constants_each_fail() {
 fn a_dependency_for_one_platform_outside_host_fails() {
     let outcome = small_workspace("platform_dependency")
         .file(
-            "crates/drawing-cpu/Cargo.toml",
-            "[package]\nname = \"drawing-cpu\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n\
+            "crates/drawing-vello/Cargo.toml",
+            "[package]\nname = \"drawing-vello\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n\
              [target.'cfg(target_os = \"linux\")'.dependencies]\n",
         )
         .check(&["platform-checks"]);
 
     assert_eq!(
         outcome.output,
-        "platform-checks | crates/drawing-cpu/Cargo.toml | rule 5: crates/drawing-cpu/Cargo.toml:6 \
+        "platform-checks | crates/drawing-vello/Cargo.toml | rule 5: crates/drawing-vello/Cargo.toml:6 \
          checks the platform; outside host, code asks about a host ability\n\
          platform-checks: 1 failure\n"
             .to_owned()

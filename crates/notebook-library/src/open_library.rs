@@ -1,12 +1,18 @@
+use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
-use notebook_model::NotebookId;
+use notebook_editing::{LoadedRun, Patch, UndoSteps};
+use notebook_model::{BlockId, NoteBlock, NotebookId, Selection, Time};
 use notebook_store::{
-    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook, NoteBlock,
-    NoteSummary, RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError,
+    BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
+    NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
+    StoreError,
 };
+
+use crate::saving::{Saving, ViewToSave};
+use crate::summaries::{AppliedPatch, change_summaries, mark_modified};
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,17 +51,32 @@ pub struct OpenNotebook {
     /// Its notes, in notebook order.
     pub notes: Vec<NoteSummary>,
     /// Where it opens. `None` when it holds no block.
-    pub anchor: Option<LaunchAnchor>,
+    pub viewport_anchor: Option<LaunchAnchor>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AwaitedAnswer {
+pub enum AwaitedAnswer {
     Opened,
+    WindowPlace,
+    TextSize,
     Launch {
         blocks_before: u32,
         blocks_after: u32,
+        environment: FingerprintedTextLayoutEnvironment,
     },
+    Saved,
     Blocks(BlocksRequest),
+    LoadedNote(NoteRequest),
+    Around(PlaceRequest),
+}
+
+impl AwaitedAnswer {
+    pub const fn brings_blocks(&self) -> bool {
+        match self {
+            Self::Opened | Self::WindowPlace | Self::TextSize | Self::Saved => false,
+            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(_) => true,
+        }
+    }
 }
 
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
@@ -63,16 +84,22 @@ enum AwaitedAnswer {
 pub struct OpenLibrary {
     storage: Storage,
     next_request_number: u64,
-    awaited: Vec<(RequestNumber, AwaitedAnswer)>,
-    notebook: Option<OpenNotebook>,
-    loaded_blocks: Vec<NoteBlock>,
-    reaches_start: bool,
-    reaches_end: bool,
+    pub(crate) awaited: Vec<(RequestNumber, AwaitedAnswer)>,
+    pub(crate) notebook: Option<OpenNotebook>,
+    pub(crate) loaded_blocks: Vec<NoteBlock>,
+    pub(crate) reaches_start: bool,
+    pub(crate) reaches_end: bool,
+    removed_notes: Vec<NoteSummary>,
+    pub(crate) block_at_place: Option<BlockId>,
+    pub(crate) found_no_notebook: bool,
     failure: Option<LibraryError>,
+    pub(crate) undo_steps: UndoSteps,
+    pub(crate) saving: Saving,
 }
 
 impl OpenLibrary {
-    /// Asks the storage thread at the end of `storage` to open the library file at `path`, without waiting.
+    /// Asks the storage thread at the end of `storage` to open the library file at `path` and read its text size,
+    /// without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -83,9 +110,16 @@ impl OpenLibrary {
             loaded_blocks: Vec::new(),
             reaches_start: false,
             reaches_end: false,
+            removed_notes: Vec::new(),
+            block_at_place: None,
+            found_no_notebook: false,
             failure: None,
+            undo_steps: UndoSteps::default(),
+            saving: Saving::default(),
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
+        library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
+        library.send(StorageRequest::ReadTextSize, AwaitedAnswer::TextSize);
         library
     }
 
@@ -94,6 +128,7 @@ impl OpenLibrary {
         let awaited = AwaitedAnswer::Launch {
             blocks_before: request.blocks_before,
             blocks_after: request.blocks_after,
+            environment: request.environment,
         };
         self.send(StorageRequest::ReadAtLaunch(request), awaited);
     }
@@ -101,9 +136,7 @@ impl OpenLibrary {
     /// Asks for up to `count` more blocks at one end of the loaded blocks. Does nothing when that end is the
     /// notebook's, when a read at that end is awaited, or when no block is loaded.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
-        let reading_there = self.awaited.iter().any(|(_, awaited)| {
-            matches!(awaited, AwaitedAnswer::Blocks(awaited) if awaited.direction == direction)
-        });
+        let reading_there = self.is_reading_more(direction);
         let edge = match direction {
             Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
             Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
@@ -125,11 +158,45 @@ impl OpenLibrary {
         );
     }
 
-    /// Drops `count` loaded blocks from one end of the loaded blocks.
-    pub fn unload(&mut self, direction: Direction, count: usize) {
-        let count = count.min(self.loaded_blocks.len());
+    /// Drops up to `count` loaded blocks from one end of the loaded blocks, and says how many it dropped.
+    ///
+    /// It keeps every block between the selection anchor and the selection head of `selection` loaded, unless the
+    /// selection is a caret: it stops before the first block it meets that holds either end. It also stops before an
+    /// unsaved block, so that an edit is never let go of and read back as it was stored. Since the loaded blocks
+    /// are next to each other, the blocks between the two stay loaded too, and so do those between the selection and
+    /// the other end. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
+    /// caret to wherever the viewport goes; the app reads its note back when it next acts on the caret.
+    pub fn unload(
+        &mut self,
+        direction: Direction,
+        count: usize,
+        selection: Option<Selection>,
+    ) -> usize {
+        let kept = selection.filter(|selection| !selection.is_caret());
+        let saving = &self.saving;
+        let holds_an_end = |note_block: &NoteBlock| {
+            saving.holds(note_block.block.id())
+                || kept.is_some_and(|selection| {
+                    note_block.block.id() == selection.anchor.block
+                        || note_block.block.id() == selection.head.block
+                })
+        };
+        let droppable = match direction {
+            Direction::Forward => self
+                .loaded_blocks
+                .iter()
+                .rev()
+                .take_while(|note_block| !holds_an_end(note_block))
+                .count(),
+            Direction::Backward => self
+                .loaded_blocks
+                .iter()
+                .take_while(|note_block| !holds_an_end(note_block))
+                .count(),
+        };
+        let count = count.min(droppable);
         if count == 0 {
-            return;
+            return 0;
         }
         match direction {
             Direction::Forward => {
@@ -142,6 +209,7 @@ impl OpenLibrary {
                 self.reaches_start = false;
             }
         }
+        count
     }
 
     /// Waits for the reply to every request sent, and takes each in.
@@ -151,19 +219,54 @@ impl OpenLibrary {
                 self.fail(LibraryError::StorageEnded);
                 return;
             };
-            let Some(place) = self
-                .awaited
-                .iter()
-                .position(|(number, _)| *number == reply.request_number)
-            else {
-                continue;
-            };
-            let (_, awaited) = self.awaited.remove(place);
-            match reply.answer {
-                Ok(answer) => self.take_in(awaited, answer),
-                Err(error) => self.fail(LibraryError::Store(error)),
-            }
+            self.take_in_reply(reply);
         }
+    }
+
+    /// Takes in every reply that has come, without waiting for any, and says whether one of them brought blocks.
+    pub fn take_in_ready_replies(&mut self) -> bool {
+        let mut brought_blocks = false;
+        while !self.awaited.is_empty() {
+            let Some(reply) = self.storage.try_reply() else {
+                break;
+            };
+            brought_blocks |= self.take_in_reply(reply);
+        }
+        brought_blocks
+    }
+
+    /// Calls `wake`, from the storage thread, each time a reply is ready, so that the caller can take it in without
+    /// waiting.
+    pub fn wake_on_reply(&self, wake: ReplyWake) {
+        self.storage.wake_on_reply(wake);
+    }
+
+    /// Whether the read at launch is taken in, or can no longer come.
+    #[must_use]
+    pub fn launch_read_is_in(&self) -> bool {
+        !self
+            .awaited
+            .iter()
+            .any(|(_, awaited)| matches!(awaited, AwaitedAnswer::Launch { .. }))
+    }
+
+    /// Whether a read of more blocks at the `direction` end of the loaded blocks is awaited.
+    #[must_use]
+    pub fn is_reading_more(&self, direction: Direction) -> bool {
+        self.awaited.iter().any(|(_, awaited)| {
+            matches!(awaited, AwaitedAnswer::Blocks(awaited) if awaited.direction == direction)
+        })
+    }
+
+    /// Whether a read whose blocks take the place of the loaded blocks is awaited: of a note, or around a place.
+    #[must_use]
+    pub fn is_loading_in_place(&self) -> bool {
+        self.awaited.iter().any(|(_, awaited)| {
+            matches!(
+                awaited,
+                AwaitedAnswer::LoadedNote(_) | AwaitedAnswer::Around(_)
+            )
+        })
     }
 
     /// Whether a request is waiting for its reply.
@@ -184,6 +287,102 @@ impl OpenLibrary {
         &self.loaded_blocks
     }
 
+    /// Where the loaded block `block` is among the loaded blocks, or `None` when it is not loaded.
+    #[must_use]
+    pub fn place_of(&self, block: BlockId) -> Option<usize> {
+        NoteBlock::place_in(&self.loaded_blocks, block)
+    }
+
+    /// The loaded block `block` with its note, or `None` when it is not loaded.
+    #[must_use]
+    pub fn loaded_note_block(&self, block: BlockId) -> Option<&NoteBlock> {
+        self.loaded_blocks
+            .iter()
+            .find(|note_block| note_block.block.id() == block)
+    }
+
+    /// The loaded blocks as an edit is planned on them.
+    #[must_use]
+    pub fn loaded_run(&self) -> LoadedRun<'_> {
+        LoadedRun {
+            blocks: &self.loaded_blocks,
+            reaches_start: self.reaches_start,
+            reaches_end: self.reaches_end,
+        }
+    }
+
+    /// Applies a planned patch made at `time` to the loaded blocks, and keeps the summaries of their notes in step
+    /// with them: the block count, the text bytes and the heading counts, no saved note height, since the one saved
+    /// is no longer the note's, and `time` as when the note was modified. The blocks and notes it changes, puts or
+    /// removes are unsaved until a save is answered.
+    ///
+    /// The summary of a note the patch removes is kept aside, so that a patch that puts the note back restores it to
+    /// its place among the notes.
+    pub fn apply(&mut self, patch: &Patch, time: Time) {
+        let removed_ids: HashSet<BlockId> = patch.remove.iter().copied().collect();
+        let put_ids: HashSet<BlockId> = patch.put.iter().map(|put| put.block.id()).collect();
+        let before: Vec<NoteBlock> = self
+            .loaded_blocks
+            .iter()
+            .filter(|note_block| {
+                let id = note_block.block.id();
+                removed_ids.contains(&id) || put_ids.contains(&id)
+            })
+            .cloned()
+            .collect();
+        notebook_editing::apply_patch(&mut self.loaded_blocks, patch);
+        let removed: Vec<NoteBlock> = before
+            .iter()
+            .filter(|old| removed_ids.contains(&old.block.id()))
+            .cloned()
+            .collect();
+        self.saving.note_edit(patch, &removed, time);
+        if let Some(notebook) = self.notebook.as_mut() {
+            let applied = AppliedPatch {
+                patch,
+                before: &before,
+                time,
+            };
+            change_summaries(&mut notebook.notes, &mut self.removed_notes, &applied);
+            mark_modified(&mut notebook.notes, patch, &before, time);
+        }
+    }
+
+    /// When the unsaved blocks and text size are next due to be saved: a short delay after the last edit or change of
+    /// the text size, or later when storage refused the last save and it waits to be tried again. `None` when nothing
+    /// is unsaved.
+    #[must_use]
+    pub fn save_due(&self) -> Option<Time> {
+        self.saving.due()
+    }
+
+    /// Saves at `now` what is unsaved, with what `view` holds that is not saved yet, and waits for storage to answer.
+    /// Says whether a save was sent. A save storage refuses leaves the blocks unsaved, to be tried again later.
+    pub fn save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
+        let Some(notebook) = self.notebook.as_ref() else {
+            return false;
+        };
+        let Some(save) = self.saving.save_to_send(notebook, view, now) else {
+            return false;
+        };
+        self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
+        self.wait_for_replies();
+        true
+    }
+
+    /// The text size the person chose on this device, in whole pixels: the one changed last, saved or not, or the
+    /// one read from the library file when it opened. `None` until that read is taken in, and when the person never
+    /// changed it.
+    #[must_use]
+    pub fn text_size(&self) -> Option<u32> {
+        self.saving.text_size()
+    }
+
+    /// Records that the person chose `text_size` at `time`, to be saved a short delay after, as an edit is.
+    pub const fn change_text_size(&mut self, text_size: u32, time: Time) {
+        self.saving.note_text_size(text_size, time);
+    }
+
     /// Whether the first loaded block is the first of the notebook.
     #[must_use]
     pub const fn reaches_start(&self) -> bool {
@@ -202,7 +401,7 @@ impl OpenLibrary {
         self.failure.as_ref()
     }
 
-    fn send(&mut self, request: StorageRequest, awaited: AwaitedAnswer) {
+    pub(crate) fn send(&mut self, request: StorageRequest, awaited: AwaitedAnswer) {
         if self.failure.is_some() {
             return;
         }
@@ -214,80 +413,12 @@ impl OpenLibrary {
         }
     }
 
-    fn fail(&mut self, error: LibraryError) {
+    pub(crate) fn fail(&mut self, error: LibraryError) {
         self.failure.get_or_insert(error);
         self.awaited.clear();
     }
-
-    fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
-        match (awaited, answer) {
-            (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
-            (
-                AwaitedAnswer::Launch {
-                    blocks_before,
-                    blocks_after,
-                },
-                StorageAnswer::ReadAtLaunch(launched),
-            ) => self.take_in_launch(
-                launched.map(|launched| *launched),
-                blocks_before,
-                blocks_after,
-            ),
-            (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(blocks)) => {
-                self.take_in_blocks(request, blocks);
-            }
-            (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
-        }
-    }
-
-    fn take_in_launch(
-        &mut self,
-        launched: Option<LaunchedNotebook>,
-        blocks_before: u32,
-        blocks_after: u32,
-    ) {
-        let Some(launched) = launched else {
-            return;
-        };
-        let anchor_place = launched.anchor.and_then(|anchor| {
-            launched
-                .blocks
-                .iter()
-                .position(|note_block| note_block.block.id() == anchor.block)
-        });
-        let read_before = anchor_place.unwrap_or(0);
-        let read_after = launched.blocks.len() - read_before;
-        self.reaches_start = read_before < whole(blocks_before);
-        self.reaches_end = read_after < whole(blocks_after);
-        self.loaded_blocks = launched.blocks;
-        self.notebook = Some(OpenNotebook {
-            id: launched.id,
-            name: launched.name,
-            notes: launched.notes,
-            anchor: launched.anchor,
-        });
-    }
-
-    fn take_in_blocks(&mut self, request: BlocksRequest, blocks: Vec<NoteBlock>) {
-        let reaches = blocks.len() < whole(request.count);
-        let from = Some(request.from);
-        match request.direction {
-            Direction::Forward => {
-                if self.loaded_blocks.last().map(|edge| edge.block.id()) == from {
-                    self.loaded_blocks.extend(blocks);
-                    self.reaches_end = reaches;
-                }
-            }
-            Direction::Backward => {
-                if self.loaded_blocks.first().map(|edge| edge.block.id()) == from {
-                    self.loaded_blocks.splice(..0, blocks);
-                    self.reaches_start = reaches;
-                }
-            }
-        }
-    }
 }
 
-fn whole(count: u32) -> usize {
+pub fn count_as_usize(count: u32) -> usize {
     usize::try_from(count).unwrap_or(usize::MAX)
 }

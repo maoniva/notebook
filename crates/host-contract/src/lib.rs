@@ -9,7 +9,9 @@ mod input;
 mod request;
 mod state;
 mod text_input;
+mod thread_waker;
 mod utf16;
+mod window_place;
 
 pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
@@ -18,16 +20,18 @@ pub use input::{
     PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand,
 };
 pub use request::{
-    AppData, Capitalize, ClipboardContent, HostRequest, InputChanges, InputContentType,
-    PointerShape, RequestId, ReturnKey, ScrollReason, ServiceFailure, ServiceRequest,
-    ServiceResult, TextInputRequest,
+    Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest, InputChanges,
+    InputContentType, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, ScrollReason,
+    ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
 };
 pub use state::{
-    AppArea, Appearance, HostAbilities, HostState, KeyConventions, PointerKind, Preferences,
-    Scrolling,
+    AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PasteControl,
+    PointerKind, Preferences, Scrolling,
 };
 pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,
     TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
+pub use thread_waker::ThreadWaker;
 pub use utf16::{input_offset_from_utf16, utf16_from_input_offset};
+pub use window_place::{ScreenPosition, WindowPlace};

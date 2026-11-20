@@ -4,7 +4,7 @@ use text_layout::Fonts;
 fn the_bundled_fonts_have_a_fixed_layout_fingerprint() {
     assert_eq!(
         Fonts::bundled().layout_fingerprint(),
-        [230, 126, 113, 2, 34, 163, 82, 49]
+        [63, 51, 248, 124, 35, 4, 53, 204]
     );
 }
 

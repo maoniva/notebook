@@ -1,18 +1,18 @@
 //! The Notebook Rust program for Linux and macOS.
 //!
 //! `notebook-desktop [library-file]` opens the library file named, or else the one in the app's own data folder,
-//! and shows its notebook in a window. It never opens a file inside another app's data folder. With
-//! `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of opening and for each frame it
-//! presents, with the times, for measuring.
+//! and shows its notebook in a window, on the Linux host or the native macOS host. It never opens a file inside
+//! another app's data folder. With `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of
+//! opening, for each key pressed and for each frame it presents, with the times, and for each frame how far a block
+//! drifted, for measuring.
 
 use std::error::Error;
 use std::process::ExitCode;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 use geometry::Size;
-use host::desktop::{WindowOptions, data_folder, run};
-use notebook_app::{APP_IDENTIFIER, NotebookApp, named_library_file, prepare_library_file};
-use notebook_model::Time;
+use host::window::{WindowOptions, cache_folder, data_folder, run};
+use notebook_app::{APP_IDENTIFIER, ProgramApp};
 use notebook_store_sqlite::start_storage_thread;
 
 const WINDOW_TITLE: &str = "Notebook Rust";
@@ -30,22 +30,17 @@ fn main() -> ExitCode {
 
 fn open_notebook() -> Result<(), Box<dyn Error>> {
     let program_started = Instant::now();
-    let launch_time = wall_clock();
-    let named = named_library_file(std::env::args_os())?;
-    let library_file =
-        prepare_library_file(data_folder(APP_IDENTIFIER).as_deref(), named.as_deref())?;
-    let app = NotebookApp::new(start_storage_thread()?, library_file, launch_time);
+    let opened = ProgramApp::open(
+        start_storage_thread()?,
+        std::env::args_os(),
+        data_folder(APP_IDENTIFIER).as_deref(),
+        program_started,
+    )?;
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,
-        frame_log: std::env::var_os("NOTEBOOK_FRAME_LOG").map(|_| program_started),
+        frame_log: opened.frame_log,
+        cache_folder: cache_folder(APP_IDENTIFIER),
     };
-    Ok(run(app, options)?)
-}
-
-fn wall_clock() -> Time {
-    let since_epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
+    Ok(run(opened.logging_drift(), options)?)
 }

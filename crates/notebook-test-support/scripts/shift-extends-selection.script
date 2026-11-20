@@ -1,0 +1,55 @@
+# Shift with a caret movement moves the selection head and keeps the selection anchor, across notes. A movement
+# without Shift makes the selection a caret: left and right at the selection's start and end, and the others from
+# the start when they go towards it and from the end otherwise.
+
+note
+  body "Eggs, milk and bread."
+note
+  body "Call the bank"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 2 block 1 offset 13
+
+press keys for extend selection left
+expect handled
+expect selection from note 2 block 1 offset 13 to note 2 block 1 offset 12
+press keys for extend selection left
+press keys for extend selection left
+press keys for extend selection left
+expect selection from note 2 block 1 offset 13 to note 2 block 1 offset 9
+press keys for extend selection word left
+expect selection from note 2 block 1 offset 13 to note 2 block 1 offset 5
+press keys for extend selection right
+expect selection from note 2 block 1 offset 13 to note 2 block 1 offset 6
+press keys for extend selection word right
+expect selection from note 2 block 1 offset 13 to note 2 block 1 offset 8
+press keys for move right
+expect caret at note 2 block 1 offset 13
+
+press keys for extend selection to line start
+expect selection from note 2 block 1 offset 13 to note 2 block 1 offset 0
+press keys for extend selection up
+expect selection from note 2 block 1 offset 13 to note 1 block 1 offset 0
+press keys for extend selection down
+expect selection from note 2 block 1 offset 13 to note 2 block 1 offset 0
+press keys for extend selection up
+press keys for move left
+expect caret at note 1 block 1 offset 0
+
+press keys for extend selection to line end
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 21
+press keys for extend selection right
+expect selection from note 1 block 1 offset 0 to note 2 block 1 offset 0
+press keys for move word left
+expect caret at note 1 block 1 offset 0
+press keys for extend selection down
+press keys for move down
+expect caret at note 2 block 1 offset 13
+press keys for extend selection word left
+press keys for move up
+expect caret at note 1 block 1 offset 7
+refresh
+expect frame

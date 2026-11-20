@@ -1,3 +1,5 @@
+use std::fmt;
+
 /// A moment, as whole milliseconds since the Unix epoch in UTC.
 ///
 /// Nothing in this crate reads the clock: a time always comes from outside.
@@ -16,6 +18,13 @@ impl Time {
     pub const fn unix_millis(self) -> i64 {
         self.0
     }
+
+    /// The time `duration` after this one, to the millisecond, kept within `i64` milliseconds.
+    #[must_use]
+    pub fn after(self, duration: std::time::Duration) -> Self {
+        let millis = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
+        Self(self.0.saturating_add(millis))
+    }
 }
 
 /// An id made on the device: 16 bytes laid out as a UUID of version 7.
@@ -23,6 +32,8 @@ impl Time {
 /// The first 48 bits are the milliseconds of the time it was made, so ids made one after another are close in
 /// value. The other bits are the version and variant and 74 random bits, which keep two devices from making the
 /// same id.
+///
+/// It is written as a UUID: 32 hexadecimal digits in groups of 8, 4, 4, 4 and 12.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Id([u8; 16]);
 
@@ -57,9 +68,27 @@ impl Id {
     }
 }
 
+impl fmt::Display for Id {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (place, byte) in self.0.iter().enumerate() {
+            if matches!(place, 4 | 6 | 8 | 10) {
+                f.write_str("-")?;
+            }
+            write!(f, "{byte:02x}")?;
+        }
+        Ok(())
+    }
+}
+
 /// The id of a notebook.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NotebookId(Id);
+
+impl fmt::Display for NotebookId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 impl NotebookId {
     /// Names a notebook by its id.
@@ -79,6 +108,12 @@ impl NotebookId {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NoteId(Id);
 
+impl fmt::Display for NoteId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 impl NoteId {
     /// Names a note by its id.
     #[must_use]
@@ -96,6 +131,12 @@ impl NoteId {
 /// The id of a block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BlockId(Id);
+
+impl fmt::Display for BlockId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 impl BlockId {
     /// Names a block by its id.

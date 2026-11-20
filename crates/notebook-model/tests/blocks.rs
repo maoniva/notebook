@@ -74,6 +74,29 @@ fn a_block_text_cannot_hold_a_nul_character() {
 }
 
 #[test]
+fn a_block_text_cannot_hold_a_line_break() {
+    for text in ["one\ntwo", "one\rtwo", "one\r\ntwo", "\n"] {
+        assert_eq!(
+            Block::new(parts(text, vec![])),
+            Err(BlockError::TextHoldsLineBreak),
+            "{text:?}"
+        );
+    }
+    assert_eq!(
+        Block::new(parts("one\ttwo", vec![])).map(|block| block.text().to_owned()),
+        Ok("one\ttwo".to_owned())
+    );
+}
+
+#[test]
+fn formats_without_others_drop_only_those() {
+    let bold_highlight = Formats::BOLD.with(Formats::HIGHLIGHT);
+    assert_eq!(bold_highlight.without(Formats::HIGHLIGHT), Formats::BOLD);
+    assert_eq!(Formats::BOLD.without(Formats::ITALIC), Formats::BOLD);
+    assert_eq!(Formats::NONE.without(Formats::BOLD), Formats::NONE);
+}
+
+#[test]
 fn spans_must_be_in_order_and_apart() {
     let text = "Hello world";
     let overlapping = vec![
@@ -143,12 +166,12 @@ fn a_span_must_lie_on_character_boundaries_of_its_own_text() {
 }
 
 #[test]
-fn a_task_keeps_whether_it_is_done() {
-    let mut task = parts("Buy milk", vec![]);
-    task.kind = Kind::Task { done: true };
+fn a_checkbox_list_item_keeps_whether_it_is_checked() {
+    let mut checkbox = parts("Buy milk", vec![]);
+    checkbox.kind = Kind::Checkbox { checked: true };
     assert_eq!(
-        Block::new(task).map(|block| block.kind()),
-        Ok(Kind::Task { done: true })
+        Block::new(checkbox).map(|block| block.kind()),
+        Ok(Kind::Checkbox { checked: true })
     );
 }
 
@@ -171,4 +194,24 @@ fn formats_combine_and_report_what_they_hold() {
         .map(Formats::bits),
         [1, 2, 4, 8, 16]
     );
+}
+
+#[test]
+fn a_body_block_whose_whole_text_is_one_of_the_four_marks_is_a_section_break() {
+    let section_break = |kind, text: &str| {
+        Block::new(BlockParts {
+            kind,
+            ..parts(text, Vec::new())
+        })
+        .expect("a valid block")
+        .is_section_break()
+    };
+    let marks = ["***", "...", "•••", "…"].map(|text| section_break(Kind::Body, text));
+    assert_eq!(marks, [true; 4]);
+    let others =
+        ["**", "****", " ***", "*** ", "..", "·", ""].map(|text| section_break(Kind::Body, text));
+    assert_eq!(others, [false; 7]);
+    let other_kinds =
+        [Kind::LargeHeading, Kind::Bullet, Kind::Numbered].map(|kind| section_break(kind, "***"));
+    assert_eq!(other_kinds, [false; 3]);
 }
