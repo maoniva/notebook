@@ -87,7 +87,7 @@ HostState
 | `size: Size` | The size given to the app: the window's inside on the desktop, the whole screen or the app's part of it on iOS. It may be fractional when the scale is. | winit's inner size divided by the scale | the window's content view's bounds, which reach the top of the window | the root view's bounds |
 | `scale: Scale` | The screen's density | winit's scale factor | the window's `backingScaleFactor` | `UIScreen` and trait collection scale |
 | `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero | the title bar's band at the top, where the window's buttons sit over the content: the content view's height less the height of the window's `contentLayoutRect` | the safe area insets |
-| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from the keyboard frame notifications |
+| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
 
 - **The keyboard while it moves.** While the platform animates the keyboard in or out, the host reports
   `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
@@ -105,11 +105,19 @@ HostState
 | `double_click_interval: Duration` | The longest gap between two clicks or taps that count as one double click | The platform's setting where it has one, 500 ms otherwise. macOS from `NSEvent.doubleClickInterval`. |
 | `caret_blink_interval: Option<Duration>` | How long the caret stays on, and then off. `None` means it does not blink. | The platform's setting where it has one, 500 ms otherwise |
 | `reduce_motion: bool` | The person asked for less animation | The platform's accessibility setting, `false` where there is none. macOS from `NSWorkspace.accessibilityDisplayShouldReduceMotion`. |
+| `body_text_size: u16` | The size, in points, the platform sets body text at: the text size the app opens at when the library holds none, and goes back to with the key for the default text size | 17 on iOS, the size of UIKit's body text at the default Dynamic Type setting, and the old app's default on the iPhone; 13 on macOS, `NSFont.systemFontSize`, and on Linux, the old app's default on the Mac (`docs/research/old-app-library.md`) |
 
 The Linux host cannot yet read the desktop's own settings through winit, so it reports the fallbacks. That is a
 row in `docs/not-yet.md`. macOS keeps its caret blink in user defaults that AppKit does not publish as an API, so
-the macOS host reports the fallback for it, which is a row too. The platform's preferred text size is not reported yet either, and is a row too: it would
-change the text layout environment.
+the macOS host reports the fallback for it, which is a row too. `body_text_size` is the platform's size, not yet the person's: the iOS host
+reports 17 whatever the Dynamic Type setting, which is a row too.
+
+- **Why a preference and not a `cfg`.** The phone and the desktop open at different text sizes, as the old app did
+  (17 on the iPhone, 13 on the Mac), and ADR 0006 sends such a difference through the host. The size is a setting of
+  the platform's, which Dynamic Type lets the person change on iOS, so it is a preference rather than an ability,
+  and reading Dynamic Type later changes only where the iOS host gets the number. A text size the library holds
+  wins over it, and a program or a script that names a default text size (`NotebookApp::with_default_text_size`)
+  wins over it too, so scripts keep the size their literals were worked out at.
 
 ### `HostAbilities`
 
@@ -260,14 +268,13 @@ the display list and the scale, and a target that knows its own size in device p
 target:
 
 - `drawing-vello`'s graphics card target (vello_gpu) draws onto a surface of the graphics card that the host made
-  from its window or layer, and presents it there. The macOS host makes it from a `CAMetalLayer` and draws in its
-  scroll view's layout pass, so the frame reaches the screen in the same commit as the scroll view's move. The Linux
-  host makes it from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is drawn;
-  where the graphics card cannot present to the window it draws with the software driver
+  from its window or layer, and presents it there. The macOS and iOS hosts make it from a `CAMetalLayer` and draw in
+  their scroll view's layout pass, so the frame reaches the screen in the same commit as the scroll view's move. The
+  Linux host makes it from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is
+  drawn; where the graphics card cannot present to the window it draws with the software driver
   (`docs/design/drawing-on-linux.md`).
-- `drawing-vello`'s processor target (vello_cpu) draws onto an `Image` in memory, on the calling thread, which the
-  host then presents itself: the iOS host gives it to its layer. The test host draws this way only when a test asks
-  for an image.
+- `drawing-vello`'s processor target (vello_cpu) draws onto an `Image` in memory, on the calling thread. No app
+  draws with it: the test host draws this way only when a test asks for an image.
 
 A host names its adapter in one place, where it makes the renderer and its target, and draws every frame through
 the seam. It keeps the renderer between frames, so whatever the renderer caches, such as glyph outlines or compiled
@@ -706,8 +713,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
 - The values in the iOS column are what the prototype did, and what the iOS host reports; ticket #54 settled them
   (below).
-- `haptics` is `Played` in the iOS column, and the test host's iOS state reports it, but the iOS host
-  reports `NotPlayed` until it plays them (ticket #55).
+- `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55.
 
 ## What the iOS experiment could change
 
@@ -728,8 +734,8 @@ contract (`docs/research/apple-skeleton.md` has the run):
   it was still decelerating after every one of them. Of the 305 moves larger than one step of the momentum, the
   next place the scroll view reported was one step on from the new offset 241 times and from the old one 11 times;
   the rest fit neither, mostly where a new swipe began. `Jump` uses `setContentOffset:animated:` with `NO`, which
-  stops the motion. Every move in the run came while the scroll view decelerated, so `KeepAnchor` during a drag is
-  not yet shown (below).
+  stops the motion. Every move in the run came while the scroll view decelerated, so `KeepAnchor` during a drag was
+  shown only by ticket #55 (below).
 - **Frames inside the platform's commit.** The host draws in the scroll view's `layoutSubviews`, which UIKit runs
   for every change of the offset, and sets the drawn image as a layer's contents there, so a frame reaches the
   screen in the same commit as the offset it was drawn for. The order inside one pass is: report the scroll view's
@@ -773,8 +779,9 @@ code units with the platforms' way of placing inserted and marked text, and the 
   text gestures begins, and the host lets one begin only where `hit_kind` answers `Text`. A touch that starts where
   it answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch;
   when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take from the view
-  arrives as `touchesCancelled:` and reaches the app as `Cancel`. How a lifted list item holds the scroll view
-  still is ticket #55's.
+  arrives as `touchesCancelled:` and reaches the app as `Cancel`. A lifted list item holds the scroll view still
+  with nothing more from the host: the touch the app took never begins the scroll view's pan (under "Settled by the
+  iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
   type, but does not make it first responder: the keyboard rises when the person taps the text and
   `UITextInteraction` makes the view first responder, as the old app did. The app may start text input at launch
@@ -784,20 +791,53 @@ code units with the platforms' way of placing inserted and marked text, and the 
   see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every
   other press, such as an arrow, Tab, Escape or a ⌘ shortcut, goes to the app as a `KeyEvent` first, and to UIKit
   when the app ignores it; its release follows it to the app. The app moves the caret with its own arrow keys, and
-  tells UIKit with `Changed`.
+  tells UIKit with `Changed`. An arrow with ⇧ and no other modifier is the exception, settled by ticket #55: it goes
+  to UIKit, which extends the selection through `positionFromPosition:inDirection:offset:` and
+  `setSelectedTextRange:`, as in `UITextView`. When the app extended a selection backwards itself, UIKit set it to a
+  caret straight after the app's `selectionDidChange:`, while ⇧ was held, as the frame log shows ("selection set by
+  the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept. ⌘V
+  is the other: it goes to UIKit, which sends `paste:`, so that reading the pasteboard asks the person nothing
+  (under "Settled by the iOS editor").
 
-### Still open
+### Settled by the iOS editor
 
-- **The keyboard**: whether reporting its rectangle each frame is enough to follow an interactive dismissal
-  (ticket #55).
-- **Paste.** Reading the clipboard without the system's permission prompt needs `UIPasteControl`, a control the
-  platform draws. That would bring a host ability, and perhaps a request to place the control (ticket #55).
+Ticket #55 built the rest of the iOS host to this contract and ran it in the simulator, with no change to the
+contract's types but `Preferences::body_text_size` (under "`Preferences`"):
 
-The skeleton also left two scrolling points open:
+- **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose `CAMetalLayer` is
+  a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit,
+  as the macOS host does. The graphics card is made ready on a thread of its own from the start of `run`, while
+  UIKit launches, and the scene's view draws once both are ready. The simulator's Metal device runs vello_gpu as it
+  is, with no patch. A frame equal to the last one presented is not drawn again. Between `Lifecycle(Background)` and
+  `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed, and drawn once at the
+  first layout pass after the scene is back, as is one the graphics card gave no drawable for.
+- **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with
+  `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the
+  moment the person starts to drag the scroll view, a `CADisplayLink` reads that view's presentation layer at each
+  refresh, and the host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed
+  still for two refreshes (and the drag has ended). The `Reveal` the app asks for in that frame is applied in the
+  same pass, so the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the keyboard
+  interactively (`UIScrollViewKeyboardDismissModeInteractive`), and reporting the rectangle at each refresh is
+  enough to follow that too: a drag of the keyboard down in the simulator brought 51 reports, one a refresh, down
+  to `None`.
+- **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes only through
+  UIKit's `paste:`, from the platform's edit menu, which `UITextInteraction` shows beside the caret or a selection,
+  and from ⌘V on a hardware keyboard, which the host hands to UIKit rather than to the app (below). `paste:` reaches
+  the app as `TextCommand::Paste`; the app asks `ReadClipboard`, and the host reads `UIPasteboard` when that layout
+  pass ends. iOS lets the app read then what another app copied without asking the person: in the simulator neither
+  way asked, with the pasteboard written by `simctl pbcopy` or by another app's `UITextView`. When the app took ⌘V
+  as a key and read the pasteboard for its own paste action, iOS asked "would like to paste from …" first, so that
+  path is closed. Whether a phone asks is the owner's check.
+- **Haptics** are played with `UIImpactFeedbackGenerator`s made for the scroll view, and written to the frame log.
+- **Wakes.** `ScrollerHost::wake_at` is followed with an `NSTimer` on the main run loop in its common modes
+  (`apple::WakeTimer`, shared with the macOS host), set after every call into the host and every layout pass.
 
-- **`KeepAnchor` during a drag.** The table says it works without stopping a drag; the run showed it only while
-  the scroll view decelerated. On macOS `NSScrollView` carries a drag on from a `KeepAnchor`
-  (`docs/research/apple-skeleton.md`, "The native macOS host"), which says nothing yet of `UIScrollView`.
+The skeleton also left two scrolling points open, one since settled:
+
+- **`KeepAnchor` during a drag** (settled by ticket #55). While the person dragged the keyboard down
+  interactively, the app moved the scroll view 11 times with `KeepAnchor` as the room below the last note shrank,
+  and each next place UIKit reported, still `Dragging`, was one step of the finger on from the new offset: a drag
+  carries on from a `KeepAnchor` on `UIScrollView` too.
 - **An animated `Reveal`.** `setContentOffset:animated:` with `YES` moves the scroll view through layout passes
   that the host cannot tell from the person's moves, so each would reach the app as a `ScrollerMoved`, breaking
   the rule that a `SetScroller` is not reported back, and none would say `Animating`. Until an animated reveal is

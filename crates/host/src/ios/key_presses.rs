@@ -14,7 +14,11 @@ pub enum KeyTaker {
 ///
 /// While text is composed, and for a key that types or deletes with no ⌘ or ⌃ held, UIKit takes the press, so that
 /// autocorrection, capitals and the input methods see it as they see the on-screen keyboard. Every other press,
-/// such as an arrow, Tab, Escape or a shortcut, goes to the app first, which maps keys to actions.
+/// such as an arrow, Tab, Escape or a shortcut, goes to the app first, which maps keys to actions. An arrow with ⇧
+/// and no other modifier goes to UIKit, which extends the selection itself and keeps one extended backwards, where it
+/// set a caret after the app extended it. ⌘V goes to UIKit, which sends `paste:` as its edit menu's Paste does: iOS
+/// lets the app read what another app copied then, and asks the person to allow a read that follows a ⌘V the app
+/// took as a key.
 pub fn key_event(key: &UIKey, state: KeyState, composing: bool) -> (KeyEvent, KeyTaker) {
     let flags = key.modifierFlags();
     let modifiers = modifiers(flags);
@@ -37,7 +41,21 @@ pub fn key_event(key: &UIKey, state: KeyState, composing: bool) -> (KeyEvent, Ke
         named,
         None | Some(NamedKey::Enter | NamedKey::Backspace | NamedKey::Delete)
     );
-    let taker = if composing || (!shortcut && edits_text) {
+    let extends_by_arrow = modifiers.contains(ModifierKey::Shift)
+        && !shortcut
+        && !modifiers.contains(ModifierKey::Alt)
+        && matches!(
+            named,
+            Some(
+                NamedKey::ArrowLeft
+                    | NamedKey::ArrowRight
+                    | NamedKey::ArrowUp
+                    | NamedKey::ArrowDown
+            )
+        );
+    let pastes = modifiers == Modifiers::NONE.with(ModifierKey::Command)
+        && key.keyCode() == UIKeyboardHIDUsage::KeyboardV;
+    let taker = if composing || (!shortcut && edits_text) || extends_by_arrow || pastes {
         KeyTaker::Platform
     } else {
         KeyTaker::App

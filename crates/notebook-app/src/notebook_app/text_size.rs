@@ -1,4 +1,4 @@
-use host_contract::{EventOutcome, HostRequest, HostTime};
+use host_contract::{EventOutcome, HostRequest, HostState, HostTime};
 use notebook_drawing::caret_rect_in_viewport;
 use notebook_editor::TextSizeChange;
 use notebook_view::ViewportAnchor;
@@ -17,15 +17,23 @@ impl NotebookApp {
     }
 
     /// The same app, opening at the text size of the steps nearest `default_text_size` when the library holds none
-    /// and going back to it with the key for the default text size, in place of the app's own default.
+    /// and going back to it with the key for the default text size, in place of the size the platform sets body
+    /// text at (`Preferences::body_text_size`).
     ///
-    /// A script is written at the text size its literals were worked out at, so this is how it keeps them when the
-    /// app's own default changes.
+    /// A script is written at the text size its literals were worked out at, so this is how it keeps them whatever
+    /// the platform's size.
     #[must_use]
     pub fn with_default_text_size(mut self, default_text_size: u16) -> Self {
-        self.default_text_size = nearest_text_size(u32::from(default_text_size));
-        self.text_size = self.default_text_size;
+        let nearest = nearest_text_size(u32::from(default_text_size));
+        self.chosen_default_text_size = Some(nearest);
+        self.default_text_size = nearest;
+        self.text_size = nearest;
         self
+    }
+
+    pub(super) fn default_text_size_on(&self, state: HostState) -> u16 {
+        self.chosen_default_text_size
+            .unwrap_or_else(|| nearest_text_size(u32::from(state.preferences.body_text_size)))
     }
 
     pub(super) fn text_size_at_start(&mut self) -> u16 {

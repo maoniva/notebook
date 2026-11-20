@@ -90,6 +90,9 @@ impl TextInputView {
     }
 
     fn tell_changes(&self, changes: InputChanges) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening("change told to the platform", &format!("{changes:?}"));
+        }
         let delegate = self.input_delegate();
         let me: Option<&ProtocolObject<dyn UITextInput>> = Some(ProtocolObject::from_ref(self));
         if let Some(delegate) = &delegate {

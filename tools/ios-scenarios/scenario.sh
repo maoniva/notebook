@@ -31,6 +31,9 @@ case "$step" in
     rm -f "$documents/"*.json "$documents/"*.txt "$documents/scenario.sqlite"*
     cp "$SCENARIO_NOTE" "$documents/note.txt"
     cp "$SCENARIO_LIBRARY" "$documents/scenario.sqlite"
+    # The scenarios' offsets were worked out at a text size of 13, and on iOS the app opens at 17 when the library
+    # holds no text size of the person's, so the copy holds 13.
+    sqlite3 "$documents/scenario.sqlite" "INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, 13)"
     environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1)
     [ "$mode" = ref ] && environment+=("SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE=$documents/note.txt")
     env "${environment[@]}" xcrun simctl launch ${SCENARIO_STDERR:+--stderr="$SCENARIO_STDERR-$mode.txt"} "$SCENARIO_UDID" "$SCENARIO_BUNDLE" "$documents/scenario.sqlite" >/dev/null

@@ -172,12 +172,14 @@ define_class!(
 
         #[unsafe(method(insertText:))]
         fn insert_text(&self, text: &NSString) {
+            self.note_typed();
             let text = text.to_string();
             self.with_document(|document| document.insert_text(&text, None));
         }
 
         #[unsafe(method(deleteBackward))]
         fn delete_backward(&self) {
+            self.note_typed();
             self.send_typed_command(TextCommand::Delete {
                 direction: TextDirection::Backward,
                 unit: TextUnit::Character,
@@ -207,6 +209,7 @@ define_class!(
         #[unsafe(method(setSelectedTextRange:))]
         fn set_selected_text_range(&self, range: Option<&UITextRange>) {
             if let Some(range) = range.and_then(TextRange::units_of) {
+                self.note_selection_set(range);
                 self.with_document(|document| document.set_selected_range(range));
             }
         }
@@ -449,6 +452,21 @@ impl TextInputView {
     pub(super) fn send_command(&self, command: TextCommand) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.with_host(|host, now| host.send_text_command(command, now));
+        }
+    }
+
+    fn note_selection_set(&self, range: Utf16Range) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening(
+                "selection set by the platform",
+                &format!("start={} end={}", range.start, range.end),
+            );
+        }
+    }
+
+    fn note_typed(&self) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening("text typed", "");
         }
     }
 

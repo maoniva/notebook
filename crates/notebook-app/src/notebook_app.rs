@@ -143,6 +143,7 @@ pub struct NotebookApp {
     host_state: Option<HostState>,
     text_size: u16,
     default_text_size: u16,
+    chosen_default_text_size: Option<u16>,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
@@ -205,6 +206,7 @@ impl NotebookApp {
             host_state: None,
             text_size: DEFAULT_TEXT_SIZE,
             default_text_size: DEFAULT_TEXT_SIZE,
+            chosen_default_text_size: None,
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
@@ -308,6 +310,7 @@ impl NotebookApp {
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
+        self.default_text_size = self.default_text_size_on(state);
         self.text_size = self.text_size_at_start();
         let environment = text_layout_environment(state, self.text_size);
         self.scrolling = scrolling_for(state, self.text_size);
