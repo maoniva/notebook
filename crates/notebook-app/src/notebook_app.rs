@@ -32,6 +32,7 @@ mod clipboard;
 mod editing;
 mod far_places;
 mod far_viewport;
+mod kept_frame;
 mod formatting;
 mod keys;
 mod kinds;
@@ -148,6 +149,7 @@ pub struct NotebookApp {
     scrolling: ViewportScrolling,
     scroll_speed: ScrollSpeed,
     far_read_top_in_note: Option<u64>,
+    last_frame: Option<Frame>,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
     drawn_blocks: Vec<PlacedBlock>,
@@ -209,6 +211,7 @@ impl NotebookApp {
             scrolling: ViewportScrolling::default(),
             scroll_speed: ScrollSpeed::default(),
             far_read_top_in_note: None,
+            last_frame: None,
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,
             drawn_blocks: Vec::new(),
@@ -420,6 +423,9 @@ impl App for NotebookApp {
         let state = self
             .host_state
             .expect("a host draws a frame only after it has started the app");
+        if let Some(kept) = self.frame_kept_while_far_place_is_read(state) {
+            return kept;
+        }
         let picture = self.bounced_picture(state);
         self.drawn_bounce = picture.bounce;
         let list_drag = self.list_drag_frame(request.time);
@@ -457,11 +463,13 @@ impl App for NotebookApp {
         self.draw_new_note_pull(state, &mut display_list);
         self.draw_toolbar(state, &mut display_list);
         self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
-        Frame {
+        let frame = Frame {
             size: state.area.size,
             scale: state.area.scale,
             display_list,
-        }
+        };
+        self.last_frame = Some(frame.clone());
+        frame
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
