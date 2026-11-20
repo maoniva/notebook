@@ -43,15 +43,24 @@ pub fn tell_input_method(
                 .with_hint_and_purpose()
                 .with_cursor_area()
                 .with_surrounding_text();
-            match ImeEnableRequest::new(capabilities, request_data(&state)) {
-                Some(enable) => ImeRequest::Enable(enable),
-                None => return,
-            }
+            let Some(enable) = ImeEnableRequest::new(capabilities, request_data(&state)) else {
+                note_refused(frame_log, "the enable request was not made");
+                return;
+            };
+            ImeRequest::Enable(enable)
         }
         InputMethodRequest::Update(state) => ImeRequest::Update(request_data(&state)),
         InputMethodRequest::Disable => ImeRequest::Disable,
     };
-    let _ = window.request_ime_update(request);
+    if let Err(why) = window.request_ime_update(request) {
+        note_refused(frame_log, &format!("{why:?}"));
+    }
+}
+
+fn note_refused(frame_log: Option<&FrameLog>, why: &str) {
+    if let Some(frame_log) = frame_log {
+        frame_log.write_line(&format!("input method request refused: {why}"));
+    }
 }
 
 fn told_line(request: &InputMethodRequest) -> String {
