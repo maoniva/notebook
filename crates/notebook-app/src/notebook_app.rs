@@ -150,6 +150,7 @@ pub struct NotebookApp {
     scroll_speed: ScrollSpeed,
     far_read_top_in_note: Option<u64>,
     last_frame: Option<Frame>,
+    bringing_in_far_place: bool,
     drawn_frame_kept: bool,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
@@ -213,6 +214,7 @@ impl NotebookApp {
             scroll_speed: ScrollSpeed::default(),
             far_read_top_in_note: None,
             last_frame: None,
+            bringing_in_far_place: false,
             drawn_frame_kept: false,
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,
@@ -425,11 +427,12 @@ impl App for NotebookApp {
         let state = self
             .host_state
             .expect("a host draws a frame only after it has started the app");
-        let kept = self.frame_kept_while_far_place_is_read(state);
+        let kept = self.frame_kept_while_far_place_is_brought_in(state);
         self.drawn_frame_kept = kept.is_some();
         if let Some(kept) = kept {
             return kept;
         }
+        self.bringing_in_far_place = false;
         let picture = self.bounced_picture(state);
         self.drawn_bounce = picture.bounce;
         let list_drag = self.list_drag_frame(request.time);

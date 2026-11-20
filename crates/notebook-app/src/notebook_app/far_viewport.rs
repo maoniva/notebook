@@ -29,6 +29,7 @@ impl NotebookApp {
             blocks_after: blocks_per_screen * 2,
         });
         self.far_read_top_in_note = Some(place.top_in_note);
+        self.bringing_in_far_place = true;
     }
 
     pub(super) fn far_read_has_come(&self) -> bool {
@@ -80,7 +81,8 @@ impl NotebookApp {
                 (false, true) => false,
                 (true, true) => above < below,
             };
-            if laid_out >= amount {
+            let reaches_viewport_bottom = below >= 0;
+            if laid_out >= amount && reaches_viewport_bottom {
                 break;
             }
             index = if upward {

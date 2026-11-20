@@ -1,10 +1,11 @@
 # Keep the last frame while a far place is read
 
-While the app waits for the blocks of a place far from those loaded, as after a move of the scroll bar's knob, a
-frame in which no laid out block reaches into the viewport is the last frame drawn, drawn again as it was. The screen
-keeps the text it showed until the blocks of the new place come, rather than showing the notes' paper alone. A frame
-that has any laid out block in the viewport is drawn as before, with paper where the blocks are not in. Ticket #75
-decided this on 19 November 2026, from the scroll traces of a drag of the scroll bar on the Mac.
+While the app brings in the blocks of a place far from those loaded, as after a move of the scroll bar's knob, a
+frame that would draw paper in place of blocks is the last frame drawn, drawn again as it was. The screen keeps the
+text it showed until the blocks of the new place cover the viewport, rather than showing the notes' paper. Bringing
+in a far place starts when the app sends the read around it and ends with the first frame drawn as usual. Elsewhere,
+as when a fast scroll outruns the reads ahead of it, a frame draws paper where blocks are not in, as before. Ticket
+#75 decided this on 19 November 2026, from the scroll traces of a drag of the scroll bar on the Mac.
 
 This changes one sentence of ADR 0012, which said that where blocks are not in yet the frame shows the note's paper.
 The rest of ADR 0012 stands: no frame waits for storage while the notebook scrolls.

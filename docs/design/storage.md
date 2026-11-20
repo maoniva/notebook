@@ -715,16 +715,18 @@ note heights put them, and the viewport offset moves by the whole scroll all the
 5. **A viewport far from the loaded blocks**, more than three viewport heights from the laid out blocks, as after a
    drag of the scroll bar, reads around the place the note heights estimate at the viewport top, one screen of blocks
    before it and two from it on, in place of the loaded blocks, as "Reading around a place" says, and does not wait
-   for it either. No other read is sent while it is awaited, and only one is awaited at a time. Until it comes, a
-   frame in which no laid out block reaches into the viewport is the last frame drawn, drawn again as it was, so the
-   screen keeps the text it showed rather than showing paper alone (ADR 0013); the scroll view and its knob go on
-   following the person. A frame that has a laid out block in the viewport draws as usual, with paper where blocks
-   are not in. The first frame the app draws, and one drawn for another size or scale of the app area, are drawn
-   as usual too, since there is no frame for them to keep.
+   for it either. No other read is sent while it is awaited, and only one is awaited at a time. From the moment it
+   is sent until a frame covers the viewport with blocks, a frame that would draw paper in place of blocks is the
+   last frame drawn, drawn again as it was, so the screen keeps the text it showed rather than a picture of paper
+   (ADR 0013); the scroll view and its knob go on following the person. Its blocks are laid out over the frames
+   after it, each asked for at once (step 6). The first frame the app draws, and one drawn for another size or
+   scale of the app area, are drawn as usual, since there is no frame for them to keep.
 6. **A bounded amount is laid out.** At most `BLOCKS_LAID_OUT_IN_A_FRAME` loaded blocks that are not laid out yet are
    laid out in one frame, nearest the viewport first: each in turn is the next block above or below the laid out
    blocks, on the side where they reach less far past the viewport's edge, and the first after a read around a place
-   is the block at the place. What is left is laid out in the frames after, each asked for at once.
+   is the block at the place. The frame that places a read around a place lays out more when that amount does not
+   reach from the place to the viewport's bottom, as many as do, so that a far place is shown whole in one frame.
+   What is left is laid out in the frames after, each asked for at once.
 7. **Steps 2 to 6 repeat** while a step 2 took in a reply, so that storage that has answered by then, as the test
    host's always has unless a script holds replies back, gives the frame everything the old waiting gave it.
 
