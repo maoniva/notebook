@@ -1,0 +1,319 @@
+#!/bin/sh
+# Shares an iPhone build of the current checkout by a link that only the tailnet can reach, for a phone that is not
+# connected to the Mac. Run on the Mac, from a checkout made by tools/sync-mac.sh, after `. tools/mac-env.sh`.
+#
+# It builds notebook-ios for a device (or takes the binary --binary names), signs it in the owner's login session
+# with tools/bundle-ios.sh --device and a build number of minutes since the Unix epoch, packages it, and serves the
+# install page, the manifest and the package under a new random token, through one Tailscale Serve entry of its own
+# on HTTPS port 47443 that proxies to tools/share-iphone-server.py on 127.0.0.1:47480. It then fetches the three
+# files through the link and prints the install page's link, to open in Safari on the iPhone.
+#
+# One build is shared at a time: a run replaces the earlier build, whose link then stops working. The link expires
+# after --expires (7d unless given; whole days with d or hours with h, at most 30d, never past the provisioning
+# profile), when the server takes it down itself. --stop takes it down at once and --status says what is shared.
+# Every Serve entry but its own is left as it was: the command compares them before and after each change, and
+# fails, changing nothing more, when they differ.
+#
+# Usage: tools/share-iphone.sh [--expires <n>d|<n>h] [--binary <notebook-ios binary>]
+#        tools/share-iphone.sh --stop
+#        tools/share-iphone.sh --status
+set -eu
+
+app_identifier=com.avinoam.notebook-rust
+share_folder=/var/tmp/notebook-rust/share-iphone
+serve_port=47443
+local_port=47480
+tailscale=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+repository_root=$(cd "$(dirname "$0")/.." && pwd)
+usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] | --stop | --status"
+
+serve_status() {
+    status_json=$("$tailscale" serve status --json) || {
+        echo "Could not read the Tailscale Serve configuration; nothing is changed" >&2
+        exit 1
+    }
+    printf '%s\n' "$status_json"
+}
+
+# Prints the Serve configuration without this command's own entry, to compare before and after a change.
+serve_entries_but_ours() {
+    serve_json=$(serve_status) || exit 1
+    printf '%s\n' "$serve_json" | python3 -c '
+import json, sys
+port = sys.argv[1]
+status = json.loads(sys.stdin.read() or "{}") or {}
+status.get("TCP", {}).pop(port, None)
+for key in [key for key in status.get("Web", {}) if key.rsplit(":", 1)[-1] == port]:
+    status["Web"].pop(key)
+print(json.dumps(status, indent=2, sort_keys=True))
+' "$serve_port"
+}
+
+# Says "ours" when the Serve entry on the share port is this command's, "none" when there is none, and "other"
+# when something else holds the port.
+serve_port_holder() {
+    serve_json=$(serve_status) || exit 1
+    printf '%s\n' "$serve_json" | python3 -c '
+import json, sys
+port, target = sys.argv[1], sys.argv[2]
+status = json.loads(sys.stdin.read() or "{}") or {}
+taken = port in status.get("TCP", {}) or any(
+    port in session.get("TCP", {}) for session in status.get("Foreground", {}).values())
+handlers = [web.get("Handlers", {}) for key, web in status.get("Web", {}).items() if key.rsplit(":", 1)[-1] == port]
+if not taken:
+    print("none")
+elif handlers and all(h == {"/": {"Proxy": target}} for h in handlers):
+    print("ours")
+else:
+    print("other")
+' "$serve_port" "http://127.0.0.1:$local_port"
+}
+
+check_serve_entries_kept() {
+    serve_entries_but_ours > "$share_folder/serve-after.json" || exit 1
+    if ! cmp -s "$share_folder/serve-before.json" "$share_folder/serve-after.json"; then
+        echo "The Tailscale Serve entries other than this command's changed; nothing more is changed:" >&2
+        diff "$share_folder/serve-before.json" "$share_folder/serve-after.json" >&2 || true
+        exit 1
+    fi
+}
+
+stop_server() {
+    if [ -f "$share_folder/server.pid" ]; then
+        server_pid=$(cat "$share_folder/server.pid")
+        if [ "${1:-}" != --expired ] && kill "$server_pid" 2>/dev/null; then
+            while kill -0 "$server_pid" 2>/dev/null; do
+                sleep 1
+            done
+        fi
+        rm -f "$share_folder/server.pid"
+    fi
+}
+
+take_down() {
+    mkdir -p "$share_folder"
+    serve_entries_but_ours > "$share_folder/serve-before.json" || exit 1
+    stop_server "${1:-}"
+    port_holder=$(serve_port_holder) || exit 1
+    case "$port_holder" in
+        ours) "$tailscale" serve --https="$serve_port" off >/dev/null ;;
+        other) echo "Left the Serve entry on port $serve_port alone: it is not this command's" >&2 ;;
+        none) ;;
+    esac
+    check_serve_entries_kept
+    rm -rf "$share_folder/build" "$share_folder/token" "$share_folder/published"
+}
+
+link() {
+    printf 'https://%s:%s/%s/\n' "$(cat "$share_folder/host")" "$serve_port" "$(cat "$share_folder/token")"
+}
+
+case "${1:-}" in
+    --stop)
+        take_down "${2:-}"
+        echo "Took the shared iPhone build down; its link no longer works."
+        exit 0
+        ;;
+    --status)
+        if [ -f "$share_folder/published" ] && [ -f "$share_folder/server.pid" ] \
+            && kill -0 "$(cat "$share_folder/server.pid")" 2>/dev/null; then
+            cat "$share_folder/published"
+            echo "The link: $(link)"
+        else
+            echo "No iPhone build is shared."
+        fi
+        exit 0
+        ;;
+esac
+
+expires=7d
+binary=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --expires) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; expires=$2; shift 2 ;;
+        --binary) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; binary=$2; shift 2 ;;
+        *) echo "$usage" >&2; exit 2 ;;
+    esac
+done
+case "$expires" in
+    *[!0-9]*d | *[!0-9]*h | d | h) echo "$usage" >&2; exit 2 ;;
+    *d) expires_seconds=$(( ${expires%d} * 86400 )) ;;
+    *h) expires_seconds=$(( ${expires%h} * 3600 )) ;;
+    *) echo "$usage" >&2; exit 2 ;;
+esac
+if [ "$expires_seconds" -lt 3600 ] || [ "$expires_seconds" -gt $((30 * 86400)) ]; then
+    echo "--expires must be from 1h to 30d" >&2
+    exit 2
+fi
+
+[ "$(uname -s)" = Darwin ] || { echo "Run this on the Mac, from a checkout made by tools/sync-mac.sh" >&2; exit 1; }
+[ -x "$tailscale" ] || { echo "Tailscale is not at $tailscale" >&2; exit 1; }
+host=$("$tailscale" status --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["CertDomains"][0])')
+port_holder=$(serve_port_holder) || exit 1
+if [ "$port_holder" = other ]; then
+    echo "Something other than this command serves HTTPS port $serve_port on the tailnet; it is left alone." >&2
+    exit 1
+fi
+
+cd "$repository_root"
+branch=$(git symbolic-ref --quiet --short HEAD || echo "(no branch)")
+commit=$(git rev-parse HEAD)
+short_commit=$(printf %.7s "$commit")
+commit_subject=$(git log -1 --format=%s)
+uncommitted=$(git status --porcelain | cut -c4- | tr '\n' ' ')
+library_file_version=$(sed -n 's/^pub const LIBRARY_FILE_VERSION: i64 = \([0-9]*\);$/\1/p' \
+    crates/notebook-store/src/library_file.rs)
+build_number=$(( $(date +%s) / 60 ))
+
+if [ -z "$binary" ]; then
+    echo "Building notebook-ios for an iPhone from $branch at $(git rev-parse --short HEAD)"
+    IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- \
+        cargo build --locked --release -j 2 -p notebook-ios --target aarch64-apple-ios
+    binary=target/aarch64-apple-ios/release/notebook-ios
+fi
+[ -f "$binary" ] || { echo "$binary is not a file" >&2; exit 1; }
+
+next=$share_folder/next
+rm -rf "$next"
+mkdir -p "$next/Payload" "$next/build"
+tools/in-login-session.sh tools/bundle-ios.sh --device --build-number "$build_number" "$binary" \
+    "$next/Payload/NotebookRust.app"
+bundle=$next/Payload/NotebookRust.app
+codesign --verify --strict "$bundle"
+[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$bundle/Info.plist")" = "$app_identifier" ] || {
+    echo "The bundle's identifier is not $app_identifier" >&2
+    exit 1
+}
+security cms -D -i "$bundle/embedded.mobileprovision" > "$next/profile.plist"
+profile_answer=$(python3 - "$next/profile.plist" <<'PYTHON'
+import plistlib, sys
+profile = plistlib.load(open(sys.argv[1], "rb"))
+print(int(profile["ExpirationDate"].timestamp()), len(profile.get("ProvisionedDevices", [])))
+PYTHON
+)
+profile_expiry=${profile_answer% *}
+provisioned_devices=${profile_answer#* }
+[ "$provisioned_devices" -gt 0 ] || { echo "The provisioning profile lists no device" >&2; exit 1; }
+expiry=$(( $(date +%s) + expires_seconds ))
+[ "$expiry" -le "$profile_expiry" ] || expiry=$profile_expiry
+(cd "$next" && ditto -c -k --sequesterRsrc --keepParent Payload build/app.ipa)
+
+token=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+python3 - "$next/build" "$host:$serve_port" "$token" "$app_identifier" "$build_number" "$branch" "$commit" \
+    "$commit_subject" "$uncommitted" "$library_file_version" "$expiry" <<'PYTHON'
+import html, pathlib, sys, time, urllib.parse
+(folder, address, token, identifier, build_number, branch, commit, subject, uncommitted, library_version,
+    expiry) = sys.argv[1:]
+folder = pathlib.Path(folder)
+base = f"https://{address}/{token}/"
+(folder / "manifest.plist").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>items</key>
+    <array>
+        <dict>
+            <key>assets</key>
+            <array>
+                <dict>
+                    <key>kind</key>
+                    <string>software-package</string>
+                    <key>url</key>
+                    <string>{base}app.ipa</string>
+                </dict>
+            </array>
+            <key>metadata</key>
+            <dict>
+                <key>bundle-identifier</key>
+                <string>{identifier}</string>
+                <key>bundle-version</key>
+                <string>{build_number}</string>
+                <key>kind</key>
+                <string>software</string>
+                <key>title</key>
+                <string>Notebook Rust</string>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>
+""")
+install = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(base + "manifest.plist", safe="")
+changes = (f"<p>Built with changes not committed in: <code>{html.escape(uncommitted.strip())}</code>.</p>"
+           if uncommitted.strip() else "")
+expires = time.strftime("%d %B %Y at %H:%M", time.localtime(int(expiry)))
+(folder / "index.html").write_text(f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook Rust</title>
+<style>
+body {{ font: 17px -apple-system, sans-serif; margin: 32px 20px; line-height: 1.4; }}
+a.install {{ display: block; text-align: center; background: #0a84ff; color: #fff; padding: 14px;
+            border-radius: 12px; text-decoration: none; font-weight: 600; margin: 24px 0; }}
+small {{ color: #666; }}
+</style>
+</head>
+<body>
+<h2>Notebook Rust</h2>
+<p>Branch <code>{html.escape(branch)}</code>, commit <code>{commit[:7]}</code>: {html.escape(subject)}</p>
+{changes}
+<p>Build {build_number}. It reads library files of version {library_version}.</p>
+<a class="install" href="{html.escape(install)}">Install on iPhone</a>
+<p>After tapping, confirm Install, then go to the Home Screen and wait for it to finish.</p>
+<p>The library on this phone stays as it is: an install from a link cannot put one there.</p>
+<ul>
+<li>No Notebook Rust on this phone yet: it opens a new library with one empty note to write in.</li>
+<li>A Notebook Rust whose library is of version {library_version}: it opens that library as it was.</li>
+<li>A Notebook Rust whose library is of an older version: it shows a blank page, refuses that library and leaves
+it untouched. To start again, touch and hold the app on the Home Screen, choose Remove App, then Delete App, which
+deletes its library, and install from this page again.</li>
+</ul>
+<small>Reachable only on the tailnet, until {expires}.</small>
+</body>
+</html>
+""")
+PYTHON
+
+take_down
+mv "$next/build" "$share_folder/build"
+rm -rf "$next"
+printf '%s\n' "$host" > "$share_folder/host"
+(umask 077 && printf '%s\n' "$token" > "$share_folder/token")
+mkdir -p "$share_folder/bin"
+cp tools/share-iphone.sh tools/share-iphone-server.py "$share_folder/bin/"
+nohup python3 "$share_folder/bin/share-iphone-server.py" "$share_folder" "$local_port" "$expiry" \
+    < /dev/null >> "$share_folder/server.log" 2>&1 &
+printf '%s\n' "$!" > "$share_folder/server.pid"
+"$tailscale" serve --bg --https="$serve_port" "http://127.0.0.1:$local_port" >/dev/null
+check_serve_entries_kept
+cat > "$share_folder/published" <<PUBLISHED
+Shared: Notebook Rust build $build_number, branch $branch, commit $commit
+Expires: $(date -r "$expiry" '+%d %B %Y at %H:%M')
+PUBLISHED
+
+checked=no
+for attempt in 1 2 3 4 5 6; do
+    if curl -fsS "$(link)" -o "$share_folder/check-page.html" \
+        && grep -q "commit <code>$short_commit</code>" "$share_folder/check-page.html"; then
+        if curl -fsS "$(link)manifest.plist" | cmp -s - "$share_folder/build/manifest.plist" \
+            && [ "$(curl -fsS "$(link)app.ipa" | shasum -a 256 | cut -d ' ' -f 1)" \
+                = "$(shasum -a 256 < "$share_folder/build/app.ipa" | cut -d ' ' -f 1)" ] \
+            && [ "$(curl -s -o /dev/null -w '%{http_code}' "https://$host:$serve_port/")" = 404 ]; then
+            checked=yes
+            break
+        fi
+    fi
+    echo "The link does not answer as it should yet (try $attempt of 6)" >&2
+    sleep 2
+done
+rm -f "$share_folder/check-page.html"
+if [ "$checked" != yes ]; then
+    echo "The link did not give back the page, the manifest and the package; take it down with $0 --stop" >&2
+    exit 1
+fi
+cat "$share_folder/published"
+echo "Checked through the tailnet: the page, the manifest and the package come back as stored."
+echo "Open this link in Safari on the iPhone; it is a secret, so keep it out of files, issues and commits:"
+link
