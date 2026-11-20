@@ -1,96 +1,106 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
+use host_contract::{
+    EditMenu, Haptics, HostAbilities, KeyConventions, Modifiers, PasteControl, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase, Scrolling,
+};
 use interface_kit::Theme;
 use notebook_editor::{Action, action_named};
 use notebook_model::{Formats, Kind};
-use notebook_toolbar::{TOOLBAR_CONTROLS, Toolbar, ToolbarState};
+use notebook_toolbar::{
+    FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, SelectionHolds, Toolbar, ToolbarResponse,
+    ToolbarState,
+};
 use text_layout::Fonts;
 
-fn toolbar_for(pointer: PointerKind, width: f32) -> Toolbar {
-    let mut toolbar = Toolbar::new(&mut Fonts::bundled(), Theme::LIGHT, pointer);
+const ROOM: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0));
+
+fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolbar, Fonts) {
+    let mut fonts = Fonts::bundled();
+    let abilities = HostAbilities {
+        primary_pointer: pointer,
+        draws_caret: false,
+        draws_selection: false,
+        handles_selection_gestures: false,
+        scrolling: Scrolling::AppMomentum,
+        key_conventions: KeyConventions::ControlKey,
+        haptics: Haptics::NotPlayed,
+        edit_menu,
+        paste_control: PasteControl::Drawn,
+    };
+    let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);
     toolbar.arrange_within(width);
-    toolbar.place_at(Point::new(10.0, 20.0));
-    toolbar
+    toolbar.place_at(Point::new(10.0, 20.0), ROOM);
+    (toolbar, fonts)
 }
 
-const fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
+const fn pressing(kind: PointerKind, phase: PointerPhase, point: Point) -> PointerEvent {
     PointerEvent {
         pointer: PointerId(0),
-        kind: PointerKind::Mouse,
+        kind,
         phase,
-        position: Point::new(x, y),
+        position: point,
         button: Some(PointerButton::Primary),
         modifiers: Modifiers::NONE,
     }
 }
 
-fn names(toolbar: &Toolbar) -> Vec<&'static str> {
-    toolbar
+fn press_control(toolbar: &mut Toolbar, kind: PointerKind, name: &str) -> ToolbarResponse {
+    let (_, rect) = toolbar
         .control_rects()
-        .iter()
-        .map(|(name, _)| *name)
+        .into_iter()
+        .find(|(each, _)| *each == name)
+        .unwrap_or_else(|| panic!("no control {name} in the bar"));
+    let middle = Point::new(
+        rect.origin.x + rect.size.width / 2.0,
+        rect.origin.y + rect.size.height / 2.0,
+    );
+    toolbar.handle_pointer(&pressing(kind, PointerPhase::Down, middle));
+    toolbar.handle_pointer(&pressing(kind, PointerPhase::Up, middle))
+}
+
+fn described(toolbar: &Toolbar) -> Vec<String> {
+    toolbar
+        .control_looks()
+        .into_iter()
+        .map(|(name, look)| {
+            let state = match (look.on, look.enabled) {
+                (true, _) => " on",
+                (false, false) => " disabled",
+                (false, true) => "",
+            };
+            format!("{name}{state}")
+        })
         .collect()
 }
 
 #[test]
-fn every_toolbar_control_names_an_action_from_the_table() {
-    let actions: Vec<(&str, Action)> = TOOLBAR_CONTROLS
-        .iter()
-        .map(|control| {
-            let row = action_named(control.action_name).unwrap_or_else(|| {
-                panic!("the toolbar control {:?} names no action", control.label)
-            });
-            (control.action_name, row.action)
-        })
-        .collect();
-    assert_eq!(
-        actions,
-        [
-            ("bold", Action::ToggleFormat(Formats::BOLD)),
-            ("italic", Action::ToggleFormat(Formats::ITALIC)),
-            ("underline", Action::ToggleFormat(Formats::UNDERLINE)),
-            (
-                "strikethrough",
-                Action::ToggleFormat(Formats::STRIKETHROUGH)
-            ),
-            ("highlight", Action::ToggleFormat(Formats::HIGHLIGHT)),
-            ("large heading", Action::SetKind(Kind::LargeHeading)),
-            ("small heading", Action::SetKind(Kind::SmallHeading)),
-            ("body", Action::SetKind(Kind::Body)),
-            ("bullet", Action::ToggleListKind(Kind::Bullet)),
-            ("numbered", Action::ToggleListKind(Kind::Numbered)),
-            (
-                "checkbox",
-                Action::ToggleListKind(Kind::Checkbox { checked: false })
-            ),
-            ("outdent", Action::Outdent),
-            ("indent", Action::Indent),
-            ("undo", Action::Undo),
-            ("redo", Action::Redo),
-        ]
-    );
+fn every_toolbar_control_names_an_action_from_the_table_or_is_the_list_or_more_control() {
+    for control in FINGER_CONTROLS.iter().chain(MOUSE_CONTROLS) {
+        assert!(
+            matches!(control.name, "list" | "more") || action_named(control.name).is_some(),
+            "{} names no action",
+            control.name
+        );
+    }
 }
 
 #[test]
-fn the_labels_are_letters_and_marks_the_bundled_fonts_hold() {
-    let labels: Vec<&str> = TOOLBAR_CONTROLS
-        .iter()
-        .map(|control| control.label)
-        .collect();
-    assert_eq!(
-        labels,
-        [
-            "B", "I", "U", "S", "A", "T1", "T2", "Aa", "•", "1.", "[ ]", "«", "»", "‹", "›"
-        ]
+fn a_mouse_has_the_list_control_indents_formats_and_headings_and_no_more_control_without_an_edit_menu()
+ {
+    let (mut toolbar, mut fonts) = toolbar_for(PointerKind::Mouse, EditMenu::None, 800.0);
+    toolbar.show_state(
+        &mut fonts,
+        ToolbarState {
+            kind: Some(Kind::Body),
+            ..ToolbarState::default()
+        },
     );
-}
-
-#[test]
-fn a_mouse_has_every_control_but_undo_and_redo_in_one_row() {
-    let toolbar = toolbar_for(PointerKind::Mouse, 800.0);
     assert_eq!(
-        names(&toolbar),
+        described(&toolbar),
         [
+            "list next bullet",
+            "outdent",
+            "indent",
             "bold",
             "italic",
             "underline",
@@ -98,102 +108,132 @@ fn a_mouse_has_every_control_but_undo_and_redo_in_one_row() {
             "highlight",
             "large heading",
             "small heading",
-            "body",
-            "bullet",
-            "numbered",
-            "checkbox",
+            "body on",
+        ]
+    );
+    assert_eq!(toolbar.size(), Size::new(354.0, 36.0));
+}
+
+#[test]
+fn a_finger_has_the_clipboard_words_while_they_apply_undo_redo_and_more() {
+    let (mut toolbar, mut fonts) = toolbar_for(
+        PointerKind::Finger,
+        EditMenu::OnRequest("Open iOS Menu"),
+        358.0,
+    );
+    toolbar.show_state(
+        &mut fonts,
+        ToolbarState {
+            kind: Some(Kind::Body),
+            formats: Formats::BOLD,
+            can_undo: true,
+            selection: SelectionHolds::Characters,
+            clipboard_holds_paste: true,
+            ..ToolbarState::default()
+        },
+    );
+    assert_eq!(
+        described(&toolbar),
+        [
+            "cut",
+            "copy",
+            "paste",
+            "bold on",
+            "italic",
+            "underline",
+            "strikethrough",
+            "highlight",
+            "list next bullet",
             "outdent",
-            "indent"
+            "indent",
+            "large heading",
+            "small heading",
+            "body on",
+            "select all",
+            "undo",
+            "redo disabled",
+            "more",
         ]
     );
-    assert_eq!(
-        toolbar.rect(),
-        Rect::new(Point::new(10.0, 20.0), Size::new(372.0, 36.0))
+    assert_eq!(toolbar.size(), Size::new(358.0, 50.0));
+    toolbar.show_state(
+        &mut fonts,
+        ToolbarState {
+            selection: SelectionHolds::WholeNote,
+            ..ToolbarState::default()
+        },
     );
+    assert_eq!(&described(&toolbar)[..3], ["cut", "copy", "bold"]);
+    assert!(!described(&toolbar).contains(&"select all".to_owned()));
 }
 
 #[test]
-fn a_finger_adds_undo_and_redo_and_a_narrow_app_area_takes_the_groups_onto_a_second_row() {
-    let toolbar = toolbar_for(PointerKind::Finger, 366.0);
-    assert_eq!(names(&toolbar)[13..], ["undo", "redo"]);
+fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
+    let (mut toolbar, mut fonts) = toolbar_for(PointerKind::Mouse, EditMenu::None, 800.0);
+    let mut given = Vec::new();
+    for kind in [
+        Some(Kind::Body),
+        Some(Kind::Bullet),
+        Some(Kind::Numbered),
+        Some(Kind::Checkbox { checked: true }),
+        None,
+    ] {
+        toolbar.show_state(
+            &mut fonts,
+            ToolbarState {
+                kind,
+                ..ToolbarState::default()
+            },
+        );
+        let shown = described(&toolbar)[0].clone();
+        given.push((
+            shown,
+            press_control(&mut toolbar, PointerKind::Mouse, "list").action,
+        ));
+    }
     assert_eq!(
-        toolbar.rect(),
-        Rect::new(Point::new(10.0, 20.0), Size::new(316.0, 76.0))
-    );
-    let rects = toolbar.control_rects();
-    assert_eq!(
-        [rects[0].1.origin, rects[10].1.origin, rects[11].1.origin],
+        given,
         [
-            Point::new(15.0, 25.0),
-            Point::new(295.0, 25.0),
-            Point::new(113.0, 65.0)
+            (
+                "list next bullet".to_owned(),
+                Some(Action::ToggleListKind(Kind::Bullet))
+            ),
+            (
+                "list next numbered".to_owned(),
+                Some(Action::ToggleListKind(Kind::Numbered))
+            ),
+            (
+                "list next checkbox".to_owned(),
+                Some(Action::ToggleListKind(Kind::Checkbox { checked: false }))
+            ),
+            (
+                "list next none".to_owned(),
+                Some(Action::SetKind(Kind::Body))
+            ),
+            (
+                "list next bullet".to_owned(),
+                Some(Action::ToggleListKind(Kind::Bullet))
+            ),
         ]
     );
 }
 
 #[test]
-fn pressing_a_control_names_its_action_on_the_release() {
-    let mut toolbar = toolbar_for(PointerKind::Mouse, 800.0);
-    let (name, rect) = toolbar.control_rects()[6];
-    assert_eq!(name, "small heading");
-    let middle = Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
+fn the_more_control_opens_a_menu_whose_item_asks_for_the_edit_menu_and_closes_it() {
+    let (mut toolbar, _) = toolbar_for(
+        PointerKind::Finger,
+        EditMenu::OnRequest("Open iOS Menu"),
+        700.0,
     );
-    let pressed = toolbar.handle_pointer(&mouse(PointerPhase::Down, middle.x, middle.y));
-    assert!(pressed.taken);
-    assert_eq!(pressed.action, None);
-    let released = toolbar.handle_pointer(&mouse(PointerPhase::Up, middle.x, middle.y));
-    assert_eq!(released.action, Some(Action::SetKind(Kind::SmallHeading)));
-}
-
-#[test]
-fn each_control_shows_the_state_of_the_selection() {
-    let mut toolbar = toolbar_for(PointerKind::Finger, 800.0);
-    let state = ToolbarState {
-        formats: Formats::BOLD.with(Formats::HIGHLIGHT),
-        kind: Some(Kind::Checkbox { checked: true }),
-        can_undo: true,
-        can_redo: false,
-    };
-    assert!(toolbar.show_state(state));
-    let looks: Vec<(&str, bool, bool)> = toolbar
-        .control_looks()
-        .into_iter()
-        .filter(|(_, look)| look.on || !look.enabled)
-        .map(|(name, look)| (name, look.on, look.enabled))
-        .collect();
-    assert_eq!(
-        looks,
-        [
-            ("bold", true, true),
-            ("highlight", true, true),
-            ("checkbox", true, true),
-            ("redo", false, false)
-        ]
+    let opened = press_control(&mut toolbar, PointerKind::Finger, "more");
+    assert_eq!(opened.action, None);
+    assert!(opened.redraw);
+    let menu_item = toolbar.control_rects().last().copied();
+    assert_eq!(menu_item.map(|(name, _)| name), Some(OPEN_EDIT_MENU));
+    let asked = press_control(&mut toolbar, PointerKind::Finger, OPEN_EDIT_MENU);
+    assert!(asked.edit_menu_asked && asked.taken);
+    assert_ne!(
+        toolbar.control_rects().last().map(|(name, _)| *name),
+        Some(OPEN_EDIT_MENU)
     );
-    assert!(!toolbar.show_state(state));
-}
-
-#[test]
-fn a_heading_control_is_on_only_while_every_block_the_selection_touches_has_its_kind() {
-    let mut toolbar = toolbar_for(PointerKind::Mouse, 800.0);
-    let on = |toolbar: &Toolbar| -> Vec<&str> {
-        toolbar
-            .control_looks()
-            .into_iter()
-            .filter(|(_, look)| look.on)
-            .map(|(name, _)| name)
-            .collect()
-    };
-    let state = |kind| ToolbarState {
-        formats: Formats::NONE,
-        kind,
-        can_undo: false,
-        can_redo: false,
-    };
-    toolbar.show_state(state(Some(Kind::LargeHeading)));
-    assert_eq!(on(&toolbar), ["large heading"]);
-    toolbar.show_state(state(None));
-    assert_eq!(on(&toolbar), Vec::<&str>::new());
 }

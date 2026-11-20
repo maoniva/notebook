@@ -1,0 +1,54 @@
+# On a host that shows the platform's edit menu only when asked, the toolbar ends with a more control, which opens a
+# small menu by it holding the host's name for that menu. Its item asks the host to show the edit menu and hides the
+# toolbar, which shows again with the next selection. A press anywhere else closes the menu.
+#
+# Before the clipboard answers, the row is 857 wide, so it scrolls at most 857 - 358 = 499, which two drags of 280
+# reach: the more control then ends 6 inside the bar's right end, at 368. The menu floats 8 below the bar,
+# 278 + 50 + 8 = 336, its right end at the more control's, and its one item is 133 wide.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+refresh
+expect toolbar at 16 278 358 by 50
+finger down at 350 303
+finger moves to 70 303
+finger up at 70 303
+finger down at 350 303
+finger moves to 70 303
+finger up at 70 303
+refresh
+expect control for more at 330 284, 38 by 38
+expect no control for open edit menu
+
+click control for more
+refresh
+expect control for open edit menu at 229 342, 133 by 38
+expect hit kind at 300 361 toolbar
+
+# A press on the paper closes the menu and goes on to the notebook view.
+tap at 100 600
+refresh
+expect no control for open edit menu
+expect toolbar at 16 278 358 by 50
+
+click control for more
+refresh
+click control for open edit menu
+expect handled
+expect edit menus shown 1
+refresh
+expect no toolbar
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+
+platform selects 0 to 5
+refresh
+expect toolbar at 16 278 358 by 50
+expect no control for open edit menu
+expect edit menus shown 1
+refresh

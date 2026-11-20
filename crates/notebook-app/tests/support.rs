@@ -69,7 +69,9 @@ pub fn glyph_run_tops(frame: &Frame) -> Vec<f32> {
         .filter_map(|item| match item {
             drawing::DisplayItem::GlyphRun(run) => Some(run.origin.y),
             drawing::DisplayItem::FillRect { .. }
-            | drawing::DisplayItem::FillRoundedRect { .. } => None,
+            | drawing::DisplayItem::FillRoundedRect { .. }
+            | drawing::DisplayItem::StrokePath { .. }
+            | drawing::DisplayItem::Clip { .. } => None,
         })
         .collect();
     tops.dedup();

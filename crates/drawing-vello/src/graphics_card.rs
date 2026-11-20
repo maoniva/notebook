@@ -186,6 +186,23 @@ impl VelloCanvas for GraphicsCardCanvas<'_> {
         self.scene.fill_path(path);
     }
 
+    fn stroke_path(&mut self, path: &kurbo::BezPath, width: f64) {
+        self.scene.set_stroke(
+            kurbo::Stroke::new(width)
+                .with_caps(kurbo::Cap::Round)
+                .with_join(kurbo::Join::Round),
+        );
+        self.scene.stroke_path(path);
+    }
+
+    fn push_clip(&mut self, path: &kurbo::BezPath) {
+        self.scene.push_clip_layer(path);
+    }
+
+    fn pop_clip(&mut self) {
+        self.scene.pop_layer();
+    }
+
     fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize {
         self.scene
             .glyph_run(self.resources, font)

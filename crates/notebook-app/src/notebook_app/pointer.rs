@@ -49,8 +49,10 @@ impl NotebookApp {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        if self.toolbar_contains(point)
-            || self.new_note_control_contains(point)
+        if self.toolbar_contains(point) {
+            return HitKind::Toolbar;
+        }
+        if self.new_note_control_contains(point)
             || self.list_marker_at(point, self.primary_pointer()).is_some()
         {
             return HitKind::Control;
@@ -82,7 +84,7 @@ impl NotebookApp {
     fn show_pointer_shape(&mut self, point: Point) {
         let shape = match self.hit_kind(point) {
             HitKind::Text => PointerShape::Text,
-            HitKind::Control | HitKind::Background => PointerShape::Arrow,
+            HitKind::Control | HitKind::Toolbar | HitKind::Background => PointerShape::Arrow,
         };
         if self.pointer_shape.replace(shape) != Some(shape) {
             self.requests.push(HostRequest::PointerShape(shape));

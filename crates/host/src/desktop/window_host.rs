@@ -436,7 +436,9 @@ impl<A: App> WindowHost<A> {
                     self.input_method.stale = true;
                 }
                 HostRequest::TextInput(TextInputRequest::EndComposing) => end_composing = true,
-                HostRequest::Service { .. } | HostRequest::SetScroller { .. } => {}
+                HostRequest::Service { .. }
+                | HostRequest::SetScroller { .. }
+                | HostRequest::ShowEditMenu => {}
             }
         }
         if end_composing {

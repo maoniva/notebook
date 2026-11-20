@@ -33,12 +33,12 @@ impl ScriptRun {
     fn point_of(&self, place: PointerPlace) -> Result<Point, String> {
         match place {
             PointerPlace::At(point) => Ok(point),
-            PointerPlace::OnControlFor(row) => self
+            PointerPlace::OnControlFor(name) => self
                 .host
                 .app()
                 .drawn_controls()
                 .into_iter()
-                .find(|(action_name, _)| *action_name == row.name)
+                .find(|(action_name, _)| *action_name == name)
                 .map(|(_, rect)| {
                     Point::new(
                         rect.origin.x + rect.size.width / 2.0,
@@ -46,10 +46,7 @@ impl ScriptRun {
                     )
                 })
                 .ok_or_else(|| {
-                    format!(
-                        "expected a control for \"{}\" in the last frame, but it drew none",
-                        row.name
-                    )
+                    format!("expected a control for \"{name}\" in the last frame, but it drew none")
                 }),
         }
     }

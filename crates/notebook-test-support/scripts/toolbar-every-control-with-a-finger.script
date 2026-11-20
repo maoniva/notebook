@@ -1,8 +1,12 @@
-# With a finger the toolbar adds undo and redo, which a phone has no keys for, after outdent and indent. Each is
-# enabled only while there is a step for it, and runs Undo or Redo as their keys do.
+# With a finger the toolbar is one bar across the app area, 16 in from each side, 390 - 32 = 358 wide and 50 tall,
+# floating 8 above the selection of "Lunch", on a line from 336 to 362: 336 - 8 - 50 = 278. Its one row starts with
+# Cut and Copy, since the selection holds characters, and Select All, since it is not the whole note; Paste joins
+# them once the clipboard says it holds something to paste. Undo and redo, which a phone has no keys for, are
+# enabled only while there is a step for them, and run Undo or Redo as their keys do.
 #
-# The app area is 390 wide, so the toolbar takes two rows, as in `toolbar-avoids-keyboard`; below the selection of
-# "Lunch", on a line from 336 to 362, its top is 362 + 24 + 8 = 394.
+# The row is wider than the bar, so it scrolls sideways inside it: a drag along the bar moves the row with the
+# finger once it has moved 10, and a press after the drag reaches the control now under it. A press on a control does
+# not scroll it. Undo starts at 811 along the row, so two drags of 280 bring it to 251.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -13,23 +17,47 @@ launched at 2026-11-19 09:00:00
 refresh
 platform selects 0 to 5
 refresh
-expect toolbar at 12 394 316 by 76
-expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo disabled, redo disabled
+expect toolbar at 16 278 358 by 50
+expect no control for paste
+expect control for cut at 22 284, 46 by 38
+expect no control for undo
+
+clipboard holds plain text "Dinner"
+clipboard answers
+refresh
+expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 
 click control for bold
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
 refresh
-expect toolbar controls bold on, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo, redo disabled
+expect toolbar at 16 278 358 by 50
+expect control for cut at 22 284, 46 by 38
+expect toolbar controls cut, copy, paste, bold on, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo, redo disabled, more
+
+finger down at 350 303
+finger moves to 345 303
+refresh
+expect control for cut at 22 284, 46 by 38
+finger moves to 70 303
+finger up at 70 303
+finger down at 350 303
+finger moves to 70 303
+finger up at 70 303
+refresh
+expect toolbar at 16 278 358 by 50
+expect control for undo at 251 284, 38 by 38
+expect no control for cut
 
 click control for undo
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
 refresh
-expect toolbar at 12 394 316 by 76
-expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo disabled, redo
+expect toolbar at 16 278 358 by 50
+expect control for undo at 251 284, 38 by 38
+expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo, more
 
 click control for redo
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
 refresh
-expect toolbar controls bold on, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo, redo disabled
+expect toolbar controls cut, copy, paste, bold on, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo, redo disabled, more
 refresh

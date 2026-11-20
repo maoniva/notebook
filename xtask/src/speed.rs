@@ -6,6 +6,7 @@ mod reading;
 mod saving;
 mod scrolling;
 mod statistics;
+mod toolbar;
 mod typing;
 mod virtual_screen;
 
@@ -32,6 +33,7 @@ pub const ALL: &[Measurement] = &[
     scrolling::MEASUREMENT,
     reading::MEASUREMENT,
     typing::MEASUREMENT,
+    toolbar::MEASUREMENT,
     saving::MEASUREMENT,
 ];
 

@@ -84,6 +84,8 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 scrolling: Scrolling::HostScroller,
                 key_conventions: KeyConventions::CommandKey,
                 haptics: Haptics::NotPlayed,
+                edit_menu: host_contract::EditMenu::None,
+                paste_control: host_contract::PasteControl::Drawn,
             },
             preferences: PREFERENCES,
         })]

@@ -91,6 +91,23 @@ impl VelloCanvas for ProcessorCanvas<'_> {
         self.context.fill_path(path);
     }
 
+    fn stroke_path(&mut self, path: &kurbo::BezPath, width: f64) {
+        self.context.set_stroke(
+            kurbo::Stroke::new(width)
+                .with_caps(kurbo::Cap::Round)
+                .with_join(kurbo::Join::Round),
+        );
+        self.context.stroke_path(path);
+    }
+
+    fn push_clip(&mut self, path: &kurbo::BezPath) {
+        self.context.push_clip_layer(path);
+    }
+
+    fn pop_clip(&mut self) {
+        self.context.pop_layer();
+    }
+
     fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize {
         self.context
             .glyph_run(self.resources, font)

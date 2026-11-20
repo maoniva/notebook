@@ -23,4 +23,5 @@ tasks:
   speed-scrolling: cargo xtask speed scrolling
   speed-reading: cargo xtask speed reading
   speed-typing: cargo xtask speed typing
+  speed-toolbar: cargo xtask speed toolbar
   speed-saving: cargo xtask speed saving

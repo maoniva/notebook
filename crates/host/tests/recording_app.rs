@@ -66,6 +66,7 @@ impl App for RecordingApp {
             size: area.size,
             scale: area.scale,
             display_list,
+            paste_control: None,
         }
     }
 

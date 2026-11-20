@@ -1,0 +1,96 @@
+# With a finger the toolbar's row starts with Cut, Copy and Paste as words, and holds Select All after the headings,
+# each only while it applies: Cut and Copy while the selection holds characters, Paste while the clipboard holds
+# something the app can paste, and Select All while the selection holds characters and is not the whole note. Each
+# does what its keys do.
+#
+# Whether the clipboard holds something to paste the app asks the host as the toolbar is offered, without reading
+# the clipboard, and it counts its own cut and copy as filling it.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+refresh
+expect unanswered clipboard requests 1
+expect toolbar controls cut, copy, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+clipboard answers
+refresh
+expect toolbar controls cut, copy, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+
+# Copy writes the selection to the clipboard, and Paste joins the row.
+click control for copy
+expect handled
+expect unanswered clipboard requests 1
+clipboard answers
+expect clipboard plain text "Lunch"
+refresh
+expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+
+# At a caret only Paste is left of the four.
+platform selects 6 to 6
+refresh
+expect toolbar controls paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo disabled, redo disabled, more
+clipboard answers
+refresh
+expect toolbar controls paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo disabled, redo disabled, more
+
+# On iOS the Paste control is the platform's own, so that iOS does not ask the person to allow the paste: the
+# toolbar keeps its place, after Cut, 46 wide, and Copy, 58, each with a divider of 7 and gaps of 2, and each frame
+# names it while it lies wholly inside the bar. A press on the platform's control is the platform's paste, which
+# reads the clipboard and puts what it holds in place of the selection.
+platform selects 11 to 14
+refresh
+clipboard answers
+refresh
+expect paste control at 148 284 60 by 38
+platform paste control pressed
+expect handled
+clipboard answers
+expect note 1 blocks body "Lunch with Lunch on March 14 at noon."
+
+# Scrolled so that Paste is partly out of the bar, the frame names no paste control, and a press on what shows of
+# Paste scrolls the row back to its leading end, where the platform's control lies over it again.
+platform selects 11 to 14
+refresh
+clipboard answers
+finger down at 300 303
+finger moves to 150 303
+finger up at 150 303
+refresh
+expect no paste control
+click control for paste
+expect note 1 blocks body "Lunch with Lunch on March 14 at noon."
+refresh
+expect paste control at 148 284 60 by 38
+
+# Cut writes the selection and deletes it.
+platform selects 32 to 36
+refresh
+clipboard answers
+click control for cut
+expect note 1 blocks body "Lunch with Lunch on March 14 at ."
+clipboard answers
+expect clipboard plain text "noon"
+
+# Select All, scrolled into the bar by two drags, selects the whole note, and then leaves the row, since there is
+# nothing more to select.
+platform selects 0 to 5
+refresh
+clipboard answers
+finger down at 350 303
+finger moves to 70 303
+finger up at 70 303
+finger down at 350 303
+finger moves to 230 303
+finger up at 230 303
+refresh
+expect control for select all at 312 284, 88 by 38
+click control for select all
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 33
+refresh
+expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo, redo disabled, more
+refresh

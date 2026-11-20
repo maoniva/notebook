@@ -47,6 +47,32 @@ pub struct HostAbilities {
     pub key_conventions: KeyConventions,
     /// Whether the host plays haptics, so the app asks it for one as a gesture arms and disarms.
     pub haptics: Haptics,
+    /// Whether the host shows the platform's edit menu when the app asks, and under what name the app offers it.
+    pub edit_menu: EditMenu,
+    /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
+    pub paste_control: PasteControl,
+}
+
+/// Who draws and takes the press of the toolbar's Paste control.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PasteControl {
+    /// The app draws it, and a press on it reads the clipboard through the app.
+    Drawn,
+    /// The host lays the platform's own paste control over the place [`Frame::paste_control`](crate::Frame) names,
+    /// and sends a press on it as [`TextCommand::Paste`](crate::TextCommand::Paste), since the platform asks the
+    /// person before an app reads the clipboard for a paste of its own.
+    Platform,
+}
+
+/// Whether a host shows the platform's edit menu, the menu of editing commands beside a selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EditMenu {
+    /// The host has no edit menu of the platform's to show.
+    None,
+    /// The host shows the platform's edit menu only when the app sends
+    /// [`HostRequest::ShowEditMenu`](crate::HostRequest::ShowEditMenu), never by itself, and the app offers it under
+    /// this name, such as "Open iOS Menu".
+    OnRequest(&'static str),
 }
 
 /// Whether a host plays haptics.

@@ -1,6 +1,7 @@
 # The toolbar's controls show the state of the selection: a format control is on while every character of the
-# selection has its format, and a kind control while every block the selection touches has its kind, a checked
-# checkbox list item counting as the kind checkbox. Pressing a control shows its new state at once.
+# selection has its format, a heading segment while every block the selection touches has its kind, and the list
+# control shows the list kind a press gives next, a checked checkbox list item counting as the kind checkbox, after
+# which a press ends the list. Pressing a control shows its new state at once.
 
 note
   large heading "Groceries"
@@ -15,39 +16,39 @@ click at 95 273
 click at 95 273
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
 refresh
-expect toolbar controls bold on, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent
+expect toolbar controls list next bullet, outdent, indent, bold on, italic, underline, strikethrough, highlight, large heading, small heading, body on
 
 wait 1000 ms
 click at 165 273
 click at 165 273
 expect selection from note 1 block 2 offset 9 to note 1 block 2 offset 14
 refresh
-expect toolbar controls bold on, italic, underline, strikethrough, highlight on, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent
+expect toolbar controls list next bullet, outdent, indent, bold on, italic, underline, strikethrough, highlight on, large heading, small heading, body on
 click control for italic
 refresh
-expect toolbar controls bold on, italic on, underline, strikethrough, highlight on, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent
+expect toolbar controls list next bullet, outdent, indent, bold on, italic on, underline, strikethrough, highlight on, large heading, small heading, body on
 
 # Grown into the heading, the selection holds a character without bold and blocks of two kinds.
 shift click at 600 237
 expect selection from note 1 block 2 offset 9 to note 1 block 1 offset 9
 refresh
-expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body, bullet, numbered, checkbox, outdent, indent
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body
 
 wait 1000 ms
 click at 120 237
 click at 120 237
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 9
 refresh
-expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading on, small heading, body, bullet, numbered, checkbox, outdent, indent
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading on, small heading, body
 
 wait 1000 ms
 click at 120 307
 click at 120 307
 expect selection from note 1 block 3 offset 0 to note 1 block 3 offset 4
 refresh
-expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body, bullet, numbered, checkbox on, outdent, indent
-click control for numbered
+expect toolbar controls list next none, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body
+click control for list
 refresh
-expect note 1 blocks large heading "Groceries", body "Milk and bread" bold 0 to 4 bold italic highlight 9 to 14, numbered "Eggs"
-expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body, bullet, numbered on, checkbox, outdent, indent
+expect note 1 blocks large heading "Groceries", body "Milk and bread" bold 0 to 4 bold italic highlight 9 to 14, body "Eggs"
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body on
 refresh

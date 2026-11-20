@@ -1,10 +1,9 @@
-# With a finger the toolbar floats below the selection handles, and above the selection, past the room the
-# platform's edit menu takes, when the on-screen keyboard covers the room below. It never sits under the keyboard or
-# in the parts of the app area the platform covers: when neither side has room, it is not shown.
+# With a finger the toolbar floats 8 above the selection when that clears the covered top, and 8 below it when it
+# does not. It never sits under the keyboard or in the parts of the app area the platform covers: when there is no
+# room between them, it is not shown.
 #
-# The note's one block has its top at 336 and a line 26 tall. The app area is 390 wide, so the toolbar's 15
-# controls, undo and redo among them, take two rows: bold to checkbox in one, 11 * 28 + 8 = 316 wide, and outdent to
-# redo in the next, 4 * 28 + 8 = 120 wide and centred under it, 4 below. It is 36 + 4 + 36 = 76 tall.
+# The note's one block has its top at 336 and a line 26 tall. The app area is 390 wide, so the toolbar is one bar
+# 16 in from each side, 358 wide and 50 tall.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -18,42 +17,40 @@ keyboard shows 400 pixels tall
 refresh
 expect no toolbar
 
-# The keyboard rising reveals the caret 108 above its top, at 26, and the person scrolls the line back under it.
-expect viewport offset 26
+# The keyboard rising leaves the caret's line, which ends at 362, more than 58 above its top at 444.
+expect viewport offset 0
 move scroller to 0 settled
 refresh
 expect viewport offset 0
 
-# The platform selects "Lunch" as its selection gestures do. Below, 362 + 24 + 8 = 394, it would reach past the
-# keyboard's top at 444, so it floats above: 336 - 8 - 76 - 66 = 186.
+# The platform selects "Lunch" as its selection gestures do, and the toolbar floats above it: 336 - 8 - 50 = 278.
 platform selects 0 to 5
 expect handled
 refresh
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
-expect toolbar at 12 186 316 by 76
-expect toolbar controls bold, italic, underline, strikethrough, highlight, large heading, small heading, body on, bullet, numbered, checkbox, outdent, indent, undo disabled, redo disabled
+expect toolbar at 16 278 358 by 50
+expect toolbar controls cut, copy, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 
 # The keyboard going down and coming back leaves the toolbar where it is, since its place still fits.
 keyboard hides
 refresh
-expect toolbar at 12 186 316 by 76
+expect toolbar at 16 278 358 by 50
 keyboard shows 300 pixels tall
 refresh
-expect toolbar at 12 186 316 by 76
+expect toolbar at 16 278 358 by 50
 
-# Once the covered top reaches past the toolbar's top, it moves below the selection handles. With no room for the
-# edit menu above the selection, the platform puts the menu below it, so the toolbar leaves 66 for it too:
-# 362 + 24 + 8 + 66 = 460, which fits above the keyboard's top at 544.
+# Once the covered top reaches past the toolbar's top, it moves 8 below the selection, 362 + 8 = 370, which fits
+# above the keyboard's top at 544.
 covered insets 300 0 34 0
 refresh
-expect toolbar at 12 460 316 by 76
+expect toolbar at 16 370 358 by 50
 
-# A keyboard whose top is at 344 reveals the selection head above it, and the person scrolls the line back under it.
-# Then it leaves no room on either side between it and the covered top, so the toolbar is not shown. It keeps the place it was given below the selection, 300, and shows again once there is room, moved
-# down only to clear the selection handles: 362 + 24 = 386.
+# A keyboard whose top is at 344 reveals the selection head 58 above it, and the person scrolls the line back under
+# it. Then it leaves no room between it and the covered top, so the toolbar is not shown. It keeps the place it was
+# given below the selection, 300, and shows again once there is room, moved down only to clear the selection: 362.
 keyboard shows 500 pixels tall
 refresh
-expect viewport offset 126
+expect viewport offset 76
 move scroller to 0 settled
 refresh
 expect no toolbar
@@ -61,5 +58,5 @@ expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
 keyboard hides
 covered insets 47 0 34 0
 refresh
-expect toolbar at 12 386 316 by 76
+expect toolbar at 16 362 358 by 50
 refresh

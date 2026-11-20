@@ -24,6 +24,7 @@ mod platform_following;
 use super::IOS_ABILITIES;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
+use super::paste_control::PlatformPasteControl;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
 use crate::apple::{
@@ -54,12 +55,14 @@ pub struct Running {
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
+    paste_control: OnceCell<PlatformPasteControl>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
 }
 
 struct AfterLayout {
     text_input: Vec<TextInputRequest>,
+    edit_menu_wanted: bool,
     content_moved: bool,
     wake_at: Option<HostTime>,
     now: HostTime,
@@ -73,6 +76,11 @@ define_class!(
     pub struct HostScrollView;
 
     impl HostScrollView {
+        #[unsafe(method(touchesShouldCancelInContentView:))]
+        fn touches_should_cancel_in_content_view(&self, view: &UIView) -> bool {
+            self.lets_pan_take_touches(view)
+        }
+
         #[unsafe(method(layoutSubviews))]
         fn layout_subviews(&self) {
             // SAFETY: `layoutSubviews` takes no arguments and returns nothing, on UIScrollView as here.
@@ -145,6 +153,7 @@ impl HostScrollView {
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
             text_input_view: OnceCell::new(),
+            paste_control: OnceCell::new(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
         });
@@ -153,6 +162,7 @@ impl HostScrollView {
         scroll_view.setAutoresizingMask(filling);
         scroll_view.setBackgroundColor(Some(&UIColor::clearColor()));
         scroll_view.setAlwaysBounceVertical(true);
+        scroll_view.setDelaysContentTouches(false);
         scroll_view.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::Interactive);
         scroll_view
             .setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
@@ -161,9 +171,11 @@ impl HostScrollView {
         unsafe { scroll_view.setDelegate(Some(ProtocolObject::from_ref(&*scroll_view))) };
         let text_input_view = TextInputView::new(mtm, &scroll_view);
         scroll_view.addSubview(&text_input_view);
-        let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
+        let paste_control = PlatformPasteControl::on(&root, &text_input_view, mtm);
+        let _ = scroll_view.ivars().paste_control.set(paste_control);
+        let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         let center = NSNotificationCenter::defaultCenter();
         let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
         // SAFETY: the name is a constant string that UIKit defines and never frees.
@@ -308,6 +320,9 @@ impl HostScrollView {
                 view.redraw_selection();
             }
             view.follow(after.text_input);
+            if after.edit_menu_wanted {
+                view.show_edit_menu();
+            }
         }
     }
 
@@ -344,8 +359,12 @@ impl HostScrollView {
             self.setNeedsLayout();
         }
         self.cover_content_with_text_input_view();
+        if let Some(paste_control) = self.ivars().paste_control.get() {
+            paste_control.place(host.paste_control());
+        }
         Some(AfterLayout {
             text_input,
+            edit_menu_wanted: host.take_edit_menu_wanted(),
             content_moved: change.is_some(),
             wake_at: host.wake_at(),
             now,
@@ -433,7 +452,7 @@ impl HostScrollView {
     fn motion(&self) -> ScrollerMotion {
         if self.isDecelerating() {
             ScrollerMotion::Decelerating
-        } else if self.isDragging() || self.isTracking() {
+        } else if self.isDragging() || (self.isTracking() && !self.toolbar_holds_finger()) {
             ScrollerMotion::Dragging
         } else {
             ScrollerMotion::Settled

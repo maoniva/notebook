@@ -1,0 +1,222 @@
+use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep};
+use geometry::{Point, Rect, Size};
+
+use super::{PointerLook, Row, RowItem};
+use crate::button::Face;
+use crate::{Button, ButtonShape, Theme};
+
+const HAIRLINE_WIDTH: f32 = 1.0;
+
+impl Row {
+    pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
+        let rect = self.rect();
+        let radius = rect.size.height / 2.0;
+        let shadow = Rect::new(
+            Point::new(rect.origin.x - 1.0, rect.origin.y + 1.0),
+            Size::new(rect.size.width + 2.0, rect.size.height + 2.0),
+        );
+        rounded(display_list, shadow, radius + 1.0, theme.row_shadow);
+        rounded(display_list, rect, radius, theme.row_fill);
+        display_list.push(DisplayItem::StrokePath {
+            path: capsule_path(inset(rect, HAIRLINE_WIDTH / 2.0)),
+            width: HAIRLINE_WIDTH,
+            colour: theme.row_edge,
+        });
+        let mut inside = DisplayList::new();
+        self.draw_segment_tracks(theme, &mut inside);
+        for (index, item) in self.items.iter().enumerate() {
+            if *item == RowItem::Divider {
+                self.draw_divider(theme, index, &mut inside);
+            }
+        }
+        for index in 0..self.control_count() {
+            self.draw_control(theme, index, &mut inside);
+        }
+        display_list.push(DisplayItem::Clip {
+            rect,
+            corner_radius: radius,
+            items: inside,
+        });
+    }
+
+    fn draw_divider(&self, theme: &Theme, item: usize, display_list: &mut DisplayList) {
+        let sizes = &theme.sizes;
+        let (start, _) = self.item_spans()[item];
+        let height = f32::from(sizes.divider_height);
+        let middle = self.rect().origin.y + self.rect().size.height / 2.0;
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(
+                Point::new(
+                    self.content_left() + start + f32::from(sizes.divider_side_room),
+                    middle - height / 2.0,
+                ),
+                Size::new(1.0, height),
+            ),
+            colour: theme.divider,
+        });
+    }
+
+    fn draw_segment_tracks(&self, theme: &Theme, display_list: &mut DisplayList) {
+        let mut run: Option<(Rect, Rect)> = None;
+        for index in 0..=self.control_count() {
+            let segment = self
+                .button(index)
+                .filter(|button| button.shape == ButtonShape::Segment)
+                .and_then(|_| self.segment_rect(theme, index));
+            run = match (run, segment) {
+                (Some((first, _)), Some(rect)) => Some((first, rect)),
+                (None, Some(rect)) => Some((rect, rect)),
+                (Some((first, last)), None) => {
+                    let track = Rect::new(
+                        first.origin,
+                        Size::new(
+                            last.origin.x + last.size.width - first.origin.x,
+                            first.size.height,
+                        ),
+                    );
+                    rounded(
+                        display_list,
+                        track,
+                        track.size.height / 2.0,
+                        theme.segment_track,
+                    );
+                    None
+                }
+                (None, None) => None,
+            };
+        }
+    }
+
+    fn segment_rect(&self, theme: &Theme, index: usize) -> Option<Rect> {
+        let rect = self.control_rect(index)?;
+        let height = f32::from(theme.sizes.segment_track_height);
+        Some(Rect::new(
+            Point::new(
+                rect.origin.x,
+                rect.origin.y + (rect.size.height - height) / 2.0,
+            ),
+            Size::new(rect.size.width, height),
+        ))
+    }
+
+    fn draw_control(&self, theme: &Theme, index: usize, display_list: &mut DisplayList) {
+        let (Some(button), Some(rect), Some(look)) = (
+            self.button(index),
+            self.control_rect(index),
+            self.control_look(index),
+        ) else {
+            return;
+        };
+        let fill_rect = if button.shape == ButtonShape::Segment {
+            self.segment_rect(theme, index)
+                .map_or(rect, |segment| inset(segment, 2.0))
+        } else {
+            rect
+        };
+        let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
+        let fill = match (look.pointer, look.on, button.shape) {
+            (PointerLook::Held, _, _) => Some(theme.held_fill),
+            (_, true, ButtonShape::Segment) => Some(theme.segment_on_fill),
+            (_, true, _) => Some(theme.on_fill),
+            (PointerLook::Hovered, false, _) => Some(theme.hovered_fill),
+            (PointerLook::Away, false, _) => None,
+        };
+        if look.on && look.pointer == PointerLook::Held && button.shape == ButtonShape::Segment {
+            rounded(display_list, fill_rect, radius, theme.segment_on_fill);
+        }
+        if let Some(fill) = fill {
+            rounded(display_list, fill_rect, radius, fill);
+        }
+        if look.focused {
+            let ring = f32::from(theme.sizes.focus_ring_width);
+            display_list.push(DisplayItem::StrokePath {
+                path: capsule_path(inset(rect, ring / 2.0)),
+                width: ring,
+                colour: theme.focus_ring,
+            });
+        }
+        draw_face(theme, button, rect, display_list);
+    }
+}
+
+fn draw_face(theme: &Theme, button: &Button, rect: Rect, display_list: &mut DisplayList) {
+    match &button.face {
+        Face::Text(label) => {
+            let left = ((rect.size.width - label.width()) / 2.0).round();
+            let top =
+                (rect.size.height - f32::from(u16::try_from(label.height()).unwrap_or(0))) / 2.0;
+            label.draw(
+                Point::new(rect.origin.x + left, rect.origin.y + top.round()),
+                theme.label_colours(button.enabled),
+                display_list,
+            );
+        }
+        Face::Room(_) => {}
+        Face::Picture(picture) => {
+            let size = f32::from(theme.sizes.picture_size);
+            let picture_rect = Rect::new(
+                Point::new(
+                    rect.origin.x + (rect.size.width - size) / 2.0,
+                    rect.origin.y + (rect.size.height - size) / 2.0,
+                ),
+                Size::new(size, size),
+            );
+            picture.draw(picture_rect, theme.ink_for(button.enabled), display_list);
+        }
+    }
+}
+
+fn inset(rect: Rect, by: f32) -> Rect {
+    Rect::new(
+        Point::new(rect.origin.x + by, rect.origin.y + by),
+        Size::new(
+            by.mul_add(-2.0, rect.size.width),
+            by.mul_add(-2.0, rect.size.height),
+        ),
+    )
+}
+
+fn rounded(display_list: &mut DisplayList, rect: Rect, corner_radius: f32, colour: Colour) {
+    display_list.push(DisplayItem::FillRoundedRect {
+        rect,
+        corner_radius,
+        colour,
+    });
+}
+
+const QUARTER_CIRCLE_PULL: f32 = 0.552_284_8;
+
+fn capsule_path(rect: Rect) -> Path {
+    let radius = rect.size.width.min(rect.size.height) / 2.0;
+    let pull = radius * QUARTER_CIRCLE_PULL;
+    let (left, top) = (rect.origin.x, rect.origin.y);
+    let (right, bottom) = (left + rect.size.width, top + rect.size.height);
+    let point = Point::new;
+    Path::new(vec![
+        PathStep::MoveTo(point(left + radius, top)),
+        PathStep::LineTo(point(right - radius, top)),
+        PathStep::CubicTo(
+            point(right - radius + pull, top),
+            point(right, top + radius - pull),
+            point(right, top + radius),
+        ),
+        PathStep::LineTo(point(right, bottom - radius)),
+        PathStep::CubicTo(
+            point(right, bottom - radius + pull),
+            point(right - radius + pull, bottom),
+            point(right - radius, bottom),
+        ),
+        PathStep::LineTo(point(left + radius, bottom)),
+        PathStep::CubicTo(
+            point(left + radius - pull, bottom),
+            point(left, bottom - radius + pull),
+            point(left, bottom - radius),
+        ),
+        PathStep::LineTo(point(left, top + radius)),
+        PathStep::CubicTo(
+            point(left, top + radius - pull),
+            point(left + radius - pull, top),
+            point(left + radius, top),
+        ),
+    ])
+}

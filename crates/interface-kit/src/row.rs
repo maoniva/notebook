@@ -1,21 +1,44 @@
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, whole_pixels_at_most};
+use drawing::DisplayList;
+use geometry::{Point, Rect, Size};
 use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
-use crate::{Button, Theme};
+use crate::{Button, ButtonShape, Theme};
 
-/// Buttons laid out side by side on a rounded backing, which follows the pointer over them.
+mod bar_drawing;
+
+/// Controls and dividers laid out side by side in one row on a rounded bar of glass, which follows the pointer over
+/// them and scrolls sideways inside the bar when the row is wider than the bar.
 ///
-/// The row is placed by its top left corner, and its size follows from its theme and how many buttons it holds.
-/// A control is found by its index, counted from the left from 0.
+/// The row is placed by its top left corner. Its height follows from its theme, and its width is its controls'
+/// width unless it is given a width of its own. A control is found by its index among the row's controls, counted
+/// from the leading end from 0; dividers are not counted.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
-    buttons: Vec<Button>,
+    items: Vec<RowItem>,
     theme: Theme,
     top_left: Point,
+    width: Option<f32>,
+    scrolled: f32,
     hovered: Option<usize>,
-    held: Option<Held>,
+    press: Option<Press>,
     focused: Option<usize>,
+}
+
+/// One item of a row.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RowItem {
+    /// A control.
+    Control(Button),
+    /// A line between two groups of controls.
+    Divider,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Press {
+    held: Option<Held>,
+    pressed_x: f32,
+    scrolled_before: f32,
+    dragging: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,28 +83,63 @@ pub struct RowResponse {
 }
 
 impl Row {
-    /// A row of `buttons`, from left to right, with its top left corner at the origin until it is placed.
+    /// A row of `buttons`, from the leading end, with its top left corner at the origin until it is placed.
     #[must_use]
-    pub const fn new(buttons: Vec<Button>, theme: Theme) -> Self {
+    pub fn new(buttons: Vec<Button>, theme: Theme) -> Self {
+        Self::of_items(buttons.into_iter().map(RowItem::Control).collect(), theme)
+    }
+
+    /// A row of `items`, from the leading end, with its top left corner at the origin until it is placed.
+    #[must_use]
+    pub const fn of_items(items: Vec<RowItem>, theme: Theme) -> Self {
         Self {
-            buttons,
+            items,
             theme,
             top_left: Point::new(0.0, 0.0),
+            width: None,
+            scrolled: 0.0,
             hovered: None,
-            held: None,
+            press: None,
             focused: None,
         }
+    }
+
+    /// Puts `items` in place of the row's, keeping how far it is scrolled as far as the new items allow, and letting
+    /// go of what the pointer held.
+    pub fn set_items(&mut self, items: Vec<RowItem>) {
+        self.items = items;
+        self.hovered = None;
+        self.press = None;
+        self.keep_scroll_within_ends();
+    }
+
+    /// The width of the row's items and its padding: how wide it is unless it is given a width.
+    #[must_use]
+    pub fn content_width(&self) -> f32 {
+        let sizes = &self.theme.sizes;
+        let (_, end) = self.item_spans().last().copied().unwrap_or((0.0, 0.0));
+        end + f32::from(sizes.row_side_padding * 2)
+    }
+
+    /// Gives the row a width of its own, or with `None` makes it as wide as its items. A row narrower than its items
+    /// scrolls them sideways.
+    pub fn set_width(&mut self, width: Option<f32>) {
+        self.width = width;
+        self.keep_scroll_within_ends();
+    }
+
+    /// Scrolls the row back to its leading end.
+    pub const fn scroll_to_leading_end(&mut self) {
+        self.scrolled = 0.0;
     }
 
     /// The row's width and height.
     #[must_use]
     pub fn size(&self) -> Size {
-        let theme = &self.theme;
-        let count = u16::try_from(self.buttons.len()).unwrap_or(u16::MAX);
-        let controls = count * theme.control_size + count.saturating_sub(1) * theme.control_gap;
+        let sizes = &self.theme.sizes;
         Size::new(
-            f32::from(controls + theme.row_side_padding * 2),
-            f32::from(theme.control_size + theme.row_end_padding * 2),
+            self.width.unwrap_or_else(|| self.content_width()),
+            f32::from(sizes.control_size + sizes.row_end_padding * 2),
         )
     }
 
@@ -91,8 +149,9 @@ impl Row {
     }
 
     /// Gives the row another theme, such as on a change of appearance. The sizes it lays out with change too.
-    pub const fn set_theme(&mut self, theme: Theme) {
+    pub fn set_theme(&mut self, theme: Theme) {
         self.theme = theme;
+        self.keep_scroll_within_ends();
     }
 
     /// Where the row is.
@@ -101,22 +160,19 @@ impl Row {
         Rect::new(self.top_left, self.size())
     }
 
-    /// Where the control at `index` is, or `None` when the row has no such control.
+    /// Where the control at `index` is, scrolled with the row and perhaps outside it, or `None` when the row has no
+    /// such control.
     #[must_use]
     pub fn control_rect(&self, index: usize) -> Option<Rect> {
-        if index >= self.buttons.len() {
-            return None;
-        }
-        let theme = &self.theme;
-        let step = f32::from(theme.control_size + theme.control_gap);
-        let index = u16::try_from(index).ok()?;
-        let size = f32::from(theme.control_size);
+        let item = self.item_of_control(index)?;
+        let (start, end) = self.item_spans()[item];
+        let sizes = &self.theme.sizes;
         Some(Rect::new(
             Point::new(
-                f32::from(index).mul_add(step, self.top_left.x + f32::from(theme.row_side_padding)),
-                self.top_left.y + f32::from(theme.row_end_padding),
+                self.content_left() + start,
+                self.top_left.y + f32::from(sizes.row_end_padding),
             ),
-            Size::new(size, size),
+            Size::new(end - start, f32::from(sizes.control_size)),
         ))
     }
 
@@ -126,10 +182,13 @@ impl Row {
         holds(self.rect(), point)
     }
 
-    /// The control `point` is over, or `None` when it is over none.
+    /// The control `point` is over, inside the row, or `None` when it is over none.
     #[must_use]
     pub fn control_at(&self, point: Point) -> Option<usize> {
-        (0..self.buttons.len()).find(|&index| {
+        if !self.contains(point) {
+            return None;
+        }
+        (0..self.control_count()).find(|&index| {
             self.control_rect(index)
                 .is_some_and(|rect| holds(rect, point))
         })
@@ -138,13 +197,13 @@ impl Row {
     /// How the control at `index` looks now, or `None` when the row has no such control.
     #[must_use]
     pub fn control_look(&self, index: usize) -> Option<ControlLook> {
-        let button = self.buttons.get(index)?;
-        let held = self.held
+        let button = self.button(index)?;
+        let held = self.held()
             == Some(Held {
                 control: index,
                 pointer_over: true,
             });
-        let hovered = button.enabled && self.held.is_none() && self.hovered == Some(index);
+        let hovered = button.enabled && self.press.is_none() && self.hovered == Some(index);
         Some(ControlLook {
             enabled: button.enabled,
             on: button.on,
@@ -161,20 +220,31 @@ impl Row {
 
     /// Shows the control at `index` on or off, and says whether that changed how it looks.
     pub fn set_on(&mut self, index: usize, on: bool) -> bool {
-        self.buttons
-            .get_mut(index)
+        self.button_mut(index)
             .is_some_and(|button| std::mem::replace(&mut button.on, on) != on)
     }
 
     /// Enables or disables the control at `index`, and says whether that changed how it looks. Disabling the
     /// control the pointer holds lets go of it.
     pub fn set_enabled(&mut self, index: usize, enabled: bool) -> bool {
-        if !enabled && self.held.is_some_and(|held| held.control == index) {
-            self.held = None;
+        if !enabled
+            && let Some(press) = self.press.as_mut()
+            && press.held.is_some_and(|held| held.control == index)
+        {
+            press.held = None;
         }
-        self.buttons
-            .get_mut(index)
+        self.button_mut(index)
             .is_some_and(|button| std::mem::replace(&mut button.enabled, enabled) != enabled)
+    }
+
+    /// Gives the control at `index` another button, such as one with another picture, keeping whether it is on and
+    /// enabled, and says whether that changed how it looks.
+    pub fn set_button(&mut self, index: usize, mut button: Button) -> bool {
+        self.button_mut(index).is_some_and(|kept| {
+            button.on = kept.on;
+            button.enabled = kept.enabled;
+            std::mem::replace(kept, button.clone()) != button
+        })
     }
 
     /// Gives the keyboard's focus to the control at `index`, or takes it from the row with `None`.
@@ -184,96 +254,87 @@ impl Row {
 
     /// Follows a pointer event: the mouse hovers the control it is over, a primary press over a control holds it,
     /// and a release over the control held activates it. A press over the row is the row's even between controls,
-    /// and so is everything the pointer does until its release while it holds a control.
+    /// and so is everything the pointer does until its release. Once a press moves along the row by the theme's drag
+    /// distance it drags the row instead: the held control lets go, and the row scrolls with the pointer, kept
+    /// between its ends.
     pub fn handle_pointer(&mut self, event: &PointerEvent) -> RowResponse {
-        let before = self.looks();
+        let before = (self.looks(), self.scrolled);
         let primary = event.button == Some(PointerButton::Primary);
         let mut response = RowResponse::default();
         match event.phase {
             PointerPhase::Enter | PointerPhase::Move => {
-                response.taken = self.follow_held(event.position, event.kind);
+                response.taken = self.follow_press(event.position, event.kind);
                 self.hovered = (event.kind == PointerKind::Mouse)
                     .then(|| self.control_at(event.position))
                     .flatten();
             }
             PointerPhase::Down if primary => response.taken = self.hold(event.position, event.kind),
             PointerPhase::Up if primary => {
-                if let Some(held) = self.held.take() {
+                if let Some(press) = self.press.take() {
                     response.taken = true;
-                    response.activated = held.pointer_over.then_some(held.control);
+                    response.activated = press
+                        .held
+                        .filter(|held| held.pointer_over && !press.dragging)
+                        .map(|held| held.control);
                 }
             }
-            PointerPhase::Cancel => response.taken = self.held.take().is_some(),
+            PointerPhase::Cancel => response.taken = self.press.take().is_some(),
             PointerPhase::Leave => self.hovered = None,
             _ => {}
         }
-        response.redraw = self.looks() != before;
+        response.redraw = (self.looks(), self.scrolled) != before;
         response
     }
 
-    /// Adds the row to a display list: its edge and backing, then each control's fill for how it looks, a ring if
-    /// it is focused, and its label in the middle.
+    /// Adds the row to a display list: its shadow, see-through fill and hairline edge, then, clipped to the bar, its
+    /// dividers, the tracks of its segments, and each control's fill for how it looks, a ring if it is focused, and
+    /// its label or picture in the middle.
     pub fn draw(&self, display_list: &mut DisplayList) {
         self.draw_in(&self.theme, display_list);
     }
 
-    /// Adds the row to a display list as [`Self::draw`] does, part way through a fade over `backdrop`: every
-    /// colour keeps `opacity` 255ths of its own and takes the rest from the backdrop.
-    pub fn draw_faded(&self, backdrop: Colour, opacity: u8, display_list: &mut DisplayList) {
-        self.draw_in(&self.theme.faded_toward(backdrop, opacity), display_list);
+    /// Adds the row to a display list as [`Self::draw`] does, part way through a fade: every colour keeps `opacity`
+    /// 255ths of how opaque it is, from 0 for not drawn to 255 for drawn whole.
+    pub fn draw_faded(&self, opacity: u8, display_list: &mut DisplayList) {
+        self.draw_in(&self.theme.faded(opacity), display_list);
     }
 
-    fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
-        let rect = self.rect();
-        rounded(display_list, rect, theme.row_corner_radius, theme.row_edge);
-        rounded(
-            display_list,
-            inset(rect, theme.row_edge_width),
-            theme.row_corner_radius - theme.row_edge_width,
-            theme.row_fill,
-        );
-        for (index, button) in self.buttons.iter().enumerate() {
-            let (Some(rect), Some(look)) = (self.control_rect(index), self.control_look(index))
-            else {
-                continue;
-            };
-            draw_control_fill(theme, rect, look, display_list);
-            let label = &button.label;
-            let left = ((rect.size.width - label.width()) / 2.0).round();
-            let top =
-                (rect.size.height - f32::from(u16::try_from(label.height()).unwrap_or(0))) / 2.0;
-            label.draw(
-                Point::new(rect.origin.x + left, rect.origin.y + top.round()),
-                theme.label_colours(button.enabled),
-                display_list,
-            );
+    fn follow_press(&mut self, position: Point, kind: PointerKind) -> bool {
+        let Some(mut press) = self.press else {
+            return false;
+        };
+        let moved = position.x - press.pressed_x;
+        if !press.dragging && moved.abs() >= f32::from(self.theme.sizes.drag_distance) {
+            press.dragging = true;
+            press.held = None;
         }
-    }
-
-    fn follow_held(&mut self, position: Point, kind: PointerKind) -> bool {
-        let over = self
-            .held
-            .map(|held| self.control_under(position, kind) == Some(held.control));
-        match (self.held.as_mut(), over) {
-            (Some(held), Some(over)) => {
-                held.pointer_over = over;
-                true
-            }
-            _ => false,
+        if press.dragging {
+            self.scrolled = press.scrolled_before - moved;
+            self.keep_scroll_within_ends();
+        } else if let Some(held) = press.held.as_mut() {
+            held.pointer_over = self.control_under(position, kind) == Some(held.control);
         }
+        self.press = Some(press);
+        true
     }
 
     fn hold(&mut self, position: Point, kind: PointerKind) -> bool {
         if !self.contains(position) {
             return false;
         }
-        self.held = self
+        let held = self
             .control_under(position, kind)
-            .filter(|&index| self.buttons[index].enabled)
+            .filter(|&index| self.button(index).is_some_and(|button| button.enabled))
             .map(|control| Held {
                 control,
                 pointer_over: true,
             });
+        self.press = Some(Press {
+            held,
+            pressed_x: position.x,
+            scrolled_before: self.scrolled,
+            dragging: false,
+        });
         true
     }
 
@@ -281,67 +342,106 @@ impl Row {
         if kind != PointerKind::Finger {
             return self.control_at(point);
         }
-        if !self.contains(point) || self.buttons.is_empty() {
+        if !self.contains(point) {
             return None;
         }
-        let theme = &self.theme;
-        let step = f32::from(theme.control_size + theme.control_gap);
-        let first_column_start = self.top_left.x + f32::from(theme.row_side_padding)
-            - f32::from(theme.control_gap) / 2.0;
-        let column = whole_pixels_at_most((point.x - first_column_start) / step);
-        let last = self.buttons.len() - 1;
-        Some(usize::try_from(column).unwrap_or(0).min(last))
+        let rects: Vec<Rect> = (0..self.control_count())
+            .filter_map(|index| self.control_rect(index))
+            .collect();
+        let last = rects.len().checked_sub(1)?;
+        Some(
+            rects
+                .windows(2)
+                .position(|pair| {
+                    let between =
+                        f32::midpoint(pair[0].origin.x + pair[0].size.width, pair[1].origin.x);
+                    point.x < between
+                })
+                .unwrap_or(last),
+        )
+    }
+
+    fn held(&self) -> Option<Held> {
+        self.press.and_then(|press| press.held)
     }
 
     fn looks(&self) -> Vec<Option<ControlLook>> {
-        (0..self.buttons.len())
+        (0..self.control_count())
             .map(|index| self.control_look(index))
             .collect()
     }
-}
 
-fn draw_control_fill(theme: &Theme, rect: Rect, look: ControlLook, display_list: &mut DisplayList) {
-    let fill = match (look.pointer, look.on) {
-        (PointerLook::Held, _) => Some(theme.held_fill),
-        (_, true) => Some(theme.on_fill),
-        (PointerLook::Hovered, false) => Some(theme.hovered_fill),
-        (PointerLook::Away, false) => None,
-    };
-    let radius = theme.control_corner_radius;
-    if look.focused {
-        rounded(display_list, rect, radius, theme.focus_ring);
-        let ring = theme.focus_ring_width;
-        rounded(
-            display_list,
-            inset(rect, ring),
-            radius - ring,
-            fill.unwrap_or(theme.row_fill),
-        );
-    } else if let Some(fill) = fill {
-        rounded(display_list, rect, radius, fill);
+    fn content_left(&self) -> f32 {
+        self.top_left.x + f32::from(self.theme.sizes.row_side_padding) - self.scrolled
+    }
+
+    fn keep_scroll_within_ends(&mut self) {
+        let farthest = (self.content_width() - self.size().width).max(0.0);
+        self.scrolled = self.scrolled.clamp(0.0, farthest);
+    }
+
+    fn item_spans(&self) -> Vec<(f32, f32)> {
+        let sizes = &self.theme.sizes;
+        let gap = f32::from(sizes.control_gap);
+        let mut spans = Vec::with_capacity(self.items.len());
+        let mut next = 0.0;
+        let mut after_segment = false;
+        for item in &self.items {
+            let (width, segment) = match item {
+                RowItem::Divider => (f32::from(1 + sizes.divider_side_room * 2), false),
+                RowItem::Control(button) => (
+                    button.width(&self.theme),
+                    button.shape == ButtonShape::Segment,
+                ),
+            };
+            if segment && !after_segment {
+                next += f32::from(sizes.segment_lead);
+            }
+            let start = if segment && after_segment {
+                next - gap
+            } else {
+                next
+            };
+            spans.push((start, start + width));
+            next = start + width + gap;
+            after_segment = segment;
+        }
+        spans
+    }
+
+    fn control_count(&self) -> usize {
+        self.items
+            .iter()
+            .filter(|item| matches!(item, RowItem::Control(_)))
+            .count()
+    }
+
+    fn item_of_control(&self, index: usize) -> Option<usize> {
+        self.items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| matches!(item, RowItem::Control(_)))
+            .nth(index)
+            .map(|(item, _)| item)
+    }
+
+    fn button(&self, index: usize) -> Option<&Button> {
+        match self.items.get(self.item_of_control(index)?)? {
+            RowItem::Control(button) => Some(button),
+            RowItem::Divider => None,
+        }
+    }
+
+    fn button_mut(&mut self, index: usize) -> Option<&mut Button> {
+        let item = self.item_of_control(index)?;
+        match self.items.get_mut(item)? {
+            RowItem::Control(button) => Some(button),
+            RowItem::Divider => None,
+        }
     }
 }
 
 fn holds(rect: Rect, point: Point) -> bool {
     (rect.origin.x..rect.origin.x + rect.size.width).contains(&point.x)
         && (rect.origin.y..rect.origin.y + rect.size.height).contains(&point.y)
-}
-
-fn inset(rect: Rect, by: u16) -> Rect {
-    let by = f32::from(by);
-    Rect::new(
-        Point::new(rect.origin.x + by, rect.origin.y + by),
-        Size::new(
-            by.mul_add(-2.0, rect.size.width),
-            by.mul_add(-2.0, rect.size.height),
-        ),
-    )
-}
-
-fn rounded(display_list: &mut DisplayList, rect: Rect, corner_radius: u16, colour: Colour) {
-    display_list.push(DisplayItem::FillRoundedRect {
-        rect,
-        corner_radius: f32::from(corner_radius),
-        colour,
-    });
 }

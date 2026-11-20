@@ -93,7 +93,7 @@ HostState
   `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
   frame. The app therefore follows the keyboard by ordinary state, frame by frame, as the prototype's caret did
   (it stayed exactly 76 points above the keyboard). Here the caret stays as far above the keyboard as the toolbar
-  reaches below a caret, 108 pixels on a phone, and the notebook view keeps that much room below the last note.
+  reaches below a caret, 58 pixels on a phone, and the notebook view keeps that much room below the last note.
   There is no animation curve in the contract.
 - **One app area per host.** A second window is a row in `docs/not-yet.md`.
 
@@ -250,9 +250,11 @@ and scale it was drawn for:
 App::draw_frame(&mut self, request: FrameRequest) -> Frame
 
 FrameRequest { time: HostTime }
-Frame        { size: Size, scale: Scale, display_list: DisplayList }
+Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<Rect> }
 ```
 
+- `Frame::paste_control` is where a host whose `paste_control` is `Platform` lays the platform's own paste control
+  over the toolbar's Paste control, in the app area, or `None` when there is none to lay; other hosts ignore it.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -626,6 +628,7 @@ Phase 1 needs two services, the clipboard and haptics:
 | `WriteClipboard(ClipboardContent)` | `ClipboardWritten` | What cut and copy carry |
 | `ReadClipboard { formats: Vec<String> }` | `ClipboardRead(ClipboardContent)` | What paste reads |
 | `PlayHaptic(Haptic)` | `HapticPlayed` | Sent only to a host whose `haptics` is `Played` (below). The app waits for nothing in the reply. |
+| `CheckClipboard { formats: Vec<String> }` | `ClipboardChecked(bool)` | Whether the clipboard holds any of the formats, without reading it, so the platform does not ask the person to allow a paste. Asked for a finger's toolbar, which shows Paste only while it is `true` (`docs/design/toolbar.md`). A host that cannot tell answers `Failed(Unavailable)`. |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -676,20 +679,23 @@ and the primary selection on Linux, each a row.
 | `TextInput(TextInputRequest)` | As under "Text input" |
 | `SetScroller { … }` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
+| `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
 
 None of these has a reply. Their effect shows in later events.
 
 ## What lies under a point
 
 ```
-App::hit_kind(&self, point: Point) -> HitKind    // Text, Control or Background
+App::hit_kind(&self, point: Point) -> HitKind    // Text, Control, Toolbar or Background
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
 
-The app answers `Control` over the toolbar and over a list marker, which a finger holds for 400 ms to drag its list
+The app answers `Toolbar` over the toolbar and its menu, where the person drags the row sideways, so a host lets
+no scroll gesture of the platform begin there (on iOS the scroll view's pan does not begin over it), and `Control`
+over the new note control and over a list marker, which a finger holds for 400 ms to drag its list
 item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
 first holds a list item puts the item back, as a `Cancel` of the first does.
@@ -707,6 +713,8 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
+| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `TextCommand::Paste` (`docs/design/toolbar.md`) |
+| `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.

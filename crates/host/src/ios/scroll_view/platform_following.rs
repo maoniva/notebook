@@ -1,15 +1,30 @@
 use host_contract::{Appearance, HostTime, Preferences};
 use objc2::runtime::AnyObject;
-use objc2::{DefinedClass, sel};
+use objc2::{DefinedClass, msg_send, sel};
+use objc2_ui_kit::UIView;
 
 use super::HostScrollView;
 use crate::apple::ScrollerHost;
 use crate::fallback_preferences::fallback_preferences;
 use crate::ios::keyboard_following::KeyboardMove;
+use crate::ios::text_input_view::TextInputView;
 
 const IOS_BODY_TEXT_SIZE: u16 = 17;
 
 impl HostScrollView {
+    pub(super) fn toolbar_holds_finger(&self) -> bool {
+        self.text_input_view()
+            .is_some_and(TextInputView::holds_toolbar_touch)
+    }
+
+    pub(super) fn lets_pan_take_touches(&self, view: &UIView) -> bool {
+        if self.toolbar_holds_finger() {
+            return false;
+        }
+        // SAFETY: the superclass's method, with the content view UIKit passed.
+        unsafe { msg_send![super(self), touchesShouldCancelInContentView: view] }
+    }
+
     pub(super) fn start_following_keyboard(&self) {
         let target: &AnyObject = self.as_ref();
         self.ivars().keyboard.start(target, sel!(followKeyboard:));

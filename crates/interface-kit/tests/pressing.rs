@@ -206,7 +206,7 @@ fn a_finger_takes_the_control_whose_column_of_the_row_it_presses_padding_and_gap
     let released = row.handle_pointer(&finger(PointerPhase::Up, 103.0, 84.0));
     assert_eq!(released.activated, Some(0));
     row.handle_pointer(&finger(PointerPhase::Down, 160.5, 85.0));
-    let released = row.handle_pointer(&finger(PointerPhase::Up, 191.0, 52.0));
+    let released = row.handle_pointer(&finger(PointerPhase::Up, 160.5, 52.0));
     assert_eq!(released.activated, Some(2));
     row.handle_pointer(&finger(PointerPhase::Down, 159.5, 60.0));
     let released = row.handle_pointer(&finger(PointerPhase::Up, 159.5, 60.0));

@@ -43,6 +43,10 @@ INK_DISTANCE = 8
 DARK_DISTANCE = 100
 GLYPH_INSIDE = 2
 TOOLBAR_SEARCH_HEIGHT = 120
+BAR_EDGE_DISTANCE = 16
+# Bold's middle from the toolbar's left edge with a mouse (docs/design/toolbar.md): the padding of 5, the list
+# control, outdent and indent of 26 with gaps of 2, two dividers of 7 with a gap of 2 after each, and half of bold.
+BOLD_MIDDLE_FROM_TOOLBAR_LEFT = 5 + 3 * 28 + 2 * 9 + 13
 INPUT_METHOD_LINE = re.compile(
     r'^input method (enabled|updated): surrounding text (".*"), cursor (\d+), anchor (\d+), '
     r"caret area (-?[\d.]+) (-?[\d.]+), ([\d.]+) by ([\d.]+)$"
@@ -376,8 +380,8 @@ def read_saved_text_size(library):
 
 def bold_control_place(image, caret):
     # The toolbar sits above the line the selection's press was on, with paper between them: its rows are the first
-    # run of rows above the caret's line that hold anything but paper. Bold is its first control, the first dark
-    # pixel along the toolbar's middle row.
+    # run of rows above the caret's line that hold anything but paper. Its left edge is the first pixel along its
+    # middle row as dark as its hairline, past the fainter shadow, and bold is a fixed way along from it.
     paper = image.getpixel((PAPER_SAMPLE, PAPER_SAMPLE))
     rows_with_ink = [
         y
@@ -392,9 +396,9 @@ def bold_control_place(image, caret):
         top -= 1
     middle = (top + bottom) // 2
     for x in range(image.width):
-        if colour_distance(image.getpixel((x, middle)), paper) > DARK_DISTANCE:
-            return (x + GLYPH_INSIDE, middle)
-    raise CheckFailed("the toolbar has no control")
+        if colour_distance(image.getpixel((x, middle)), paper) > BAR_EDGE_DISTANCE:
+            return (x + BOLD_MIDDLE_FROM_TOOLBAR_LEFT, middle)
+    raise CheckFailed("the toolbar has no edge")
 
 
 def list_marker_place(image, caret):

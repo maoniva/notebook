@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize};
+use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep};
 use drawing_vello::{
     GRAPHICS_CARD_CHANNEL_DIFFERENCE, Image, ImageSize, PreparationSettings, ProcessorRenderer,
     RendererPreparation,
@@ -51,7 +51,44 @@ fn page_with_a_paragraph() -> DisplayList {
         },
         &mut display_list,
     );
+    display_list.push(toolbar_picture_in_a_clip());
     display_list
+}
+
+fn toolbar_picture_in_a_clip() -> DisplayItem {
+    let ink = Colour::opaque(55, 52, 44);
+    let mut clipped = DisplayList::new();
+    clipped.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(150.0, 66.0), Size::new(120.0, 40.0)),
+        colour: Colour {
+            red: 55,
+            green: 52,
+            blue: 44,
+            alpha: 33,
+        },
+    });
+    clipped.push(DisplayItem::StrokePath {
+        path: Path::new(vec![
+            PathStep::MoveTo(Point::new(162.0, 80.5)),
+            PathStep::LineTo(Point::new(176.5, 80.5)),
+            PathStep::CubicTo(
+                Point::new(186.0, 80.5),
+                Point::new(186.0, 95.5),
+                Point::new(176.5, 95.5),
+            ),
+            PathStep::LineTo(Point::new(169.0, 95.5)),
+            PathStep::MoveTo(Point::new(168.0, 74.5)),
+            PathStep::LineTo(Point::new(162.0, 80.5)),
+            PathStep::LineTo(Point::new(168.0, 86.5)),
+        ]),
+        width: 1.1,
+        colour: ink,
+    });
+    DisplayItem::Clip {
+        rect: Rect::new(Point::new(155.0, 70.0), Size::new(100.0, 32.0)),
+        corner_radius: 16.0,
+        items: clipped,
+    }
 }
 
 fn difference(processor: &Image, graphics_card: &Image) -> Difference {

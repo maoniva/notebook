@@ -13,6 +13,9 @@ pub enum ToolbarStep {
     PlatformSelects(InputSelection),
     ExpectToolbar(Option<Rect>),
     ExpectControls(Vec<ExpectedControl>),
+    ExpectEditMenusShown(usize),
+    ExpectPasteControl(Option<Rect>),
+    PressPlatformPasteControl,
 }
 
 /// A toolbar control as a script expects it: the name of its action, and whether it is on and enabled.
@@ -61,6 +64,24 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::ExpectToolbar(None)))
     }),
     ("expect toolbar controls", read_expect_controls),
+    ("expect paste control at", |values| {
+        let x = values.number("an x in pixels")?;
+        let y = values.number("a y in pixels")?;
+        let size: Size = app_area_size(values)?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(Some(
+            Rect::new(Point::new(x, y), size),
+        ))))
+    }),
+    ("expect no paste control", |_| {
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(None)))
+    }),
+    ("platform paste control pressed", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PressPlatformPasteControl))
+    }),
+    ("expect edit menus shown", |values| {
+        let count = values.number("a count")?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectEditMenusShown(count)))
+    }),
 ];
 
 fn read_expect_controls(values: &mut Values) -> Result<Step, String> {

@@ -44,6 +44,7 @@ pub struct TestHost<A: App> {
     scroller: ScrollerPlace,
     window_place_at_open: Option<WindowPlace>,
     woken_by_thread: Arc<AtomicBool>,
+    edit_menus_shown: usize,
 }
 
 /// Where the scroller of a host that owns one is, as the platform's scroller holds it.
@@ -86,6 +87,7 @@ impl<A: App> TestHost<A> {
             scroller: ScrollerPlace::default(),
             window_place_at_open,
             woken_by_thread,
+            edit_menus_shown: 0,
         };
         host.deliver(HostEventKind::Started(state));
         host
@@ -99,6 +101,11 @@ impl<A: App> TestHost<A> {
     /// The time on the host's clock.
     pub const fn time(&self) -> HostTime {
         self.time
+    }
+
+    /// How many times the app asked to show the platform's edit menu.
+    pub const fn edit_menus_shown(&self) -> usize {
+        self.edit_menus_shown
     }
 
     /// The state last sent to the app.
@@ -392,6 +399,16 @@ impl<A: App> TestHost<A> {
                 "the app reported a change made through the text input document back with Changed({changes:?})"
             ),
             HostRequest::PointerShape(_) => {}
+            HostRequest::ShowEditMenu => {
+                assert!(
+                    matches!(
+                        self.state.abilities.edit_menu,
+                        host_contract::EditMenu::OnRequest(_)
+                    ),
+                    "the app asked for the platform's edit menu of a host that has none"
+                );
+                self.edit_menus_shown += 1;
+            }
         }
     }
 }

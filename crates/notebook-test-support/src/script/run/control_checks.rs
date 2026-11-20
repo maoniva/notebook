@@ -1,17 +1,12 @@
 use geometry::Rect;
-use notebook_editor::ActionRow;
 
 use super::ScriptRun;
 
 impl ScriptRun {
-    pub(super) fn check_control(
-        &self,
-        row: &ActionRow,
-        expected: Option<Rect>,
-    ) -> Result<(), String> {
+    pub(super) fn check_control(&self, name: &str, expected: Option<Rect>) -> Result<(), String> {
         let expected_text = expected.map_or_else(
-            || format!("no control for \"{}\"", row.name),
-            |rect| format!("the control for \"{}\" at {}", row.name, rect_words(rect)),
+            || format!("no control for \"{name}\""),
+            |rect| format!("the control for \"{name}\" at {}", rect_words(rect)),
         );
         if !self.host.has_drawn_frame() {
             return Err(format!(
@@ -23,7 +18,7 @@ impl ScriptRun {
             .app()
             .drawn_controls()
             .into_iter()
-            .find(|(action_name, _)| *action_name == row.name)
+            .find(|(action_name, _)| *action_name == name)
             .map(|(_, rect)| rect);
         match (drawn, expected) {
             (None, None) => Ok(()),

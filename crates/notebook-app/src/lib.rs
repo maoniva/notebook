@@ -34,3 +34,4 @@ pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, named_library_file, prepare_library_file,
 };
 pub use notebook_app::{DrawnToolbarControl, NotebookApp};
+pub use notebook_toolbar::OWN_CONTROL_NAMES;

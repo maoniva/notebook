@@ -4,7 +4,7 @@ use winit::error::EventLoopError;
 use winit::event_loop::EventLoop;
 
 use crate::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
-use host_contract::{Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
+use host_contract::{EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
 pub const ABILITIES: HostAbilities = HostAbilities {
     primary_pointer: PointerKind::Mouse,
@@ -14,6 +14,8 @@ pub const ABILITIES: HostAbilities = HostAbilities {
     scrolling: Scrolling::AppMomentum,
     key_conventions: KeyConventions::ControlKey,
     haptics: Haptics::NotPlayed,
+    edit_menu: EditMenu::None,
+    paste_control: host_contract::PasteControl::Drawn,
 };
 
 /// The data folder of the app named `identifier`, such as `com.example.app`, as [`linux_data_folder`] finds it in

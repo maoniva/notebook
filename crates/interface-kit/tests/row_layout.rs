@@ -74,3 +74,75 @@ fn a_point_outside_the_row_hits_nothing() {
         assert!(!row.contains(point), "{point:?}");
     }
 }
+
+const fn row_of_items(items: Vec<interface_kit::RowItem>) -> interface_kit::Row {
+    let mut row = interface_kit::Row::of_items(items, interface_kit::Theme::LIGHT);
+    row.place_at(Point::new(100.0, 50.0));
+    row
+}
+
+#[test]
+fn a_divider_takes_a_line_and_room_on_each_side_and_segments_sit_side_by_side_after_a_lead() {
+    use interface_kit::{Button, RowItem, Theme};
+    let mut fonts = text_layout::Fonts::bundled();
+    let theme = Theme::LIGHT;
+    let row = row_of_items(vec![
+        RowItem::Control(Button::labelled(
+            &mut fonts,
+            "B",
+            text_layout::TextStyle::BOLD,
+            &theme,
+        )),
+        RowItem::Divider,
+        RowItem::Control(Button::segment(&mut fonts, "T1", &theme)),
+        RowItem::Control(Button::segment(&mut fonts, "T2", &theme)),
+        RowItem::Control(Button::segment(&mut fonts, "Aa", &theme)),
+        RowItem::Divider,
+    ]);
+    assert_eq!(row.content_width(), 149.0);
+    let rects: Vec<Rect> = (0..4).filter_map(|index| row.control_rect(index)).collect();
+    assert_eq!(
+        rects,
+        [
+            Rect::new(Point::new(105.0, 55.0), Size::new(26.0, 26.0)),
+            Rect::new(Point::new(145.0, 55.0), Size::new(30.0, 26.0)),
+            Rect::new(Point::new(175.0, 55.0), Size::new(30.0, 26.0)),
+            Rect::new(Point::new(205.0, 55.0), Size::new(30.0, 26.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_worded_control_is_as_wide_as_its_word_and_ten_on_each_side() {
+    use interface_kit::{Button, RowItem, Theme};
+    let mut fonts = text_layout::Fonts::bundled();
+    let row = row_of_items(vec![RowItem::Control(Button::worded(
+        &mut fonts,
+        "Select All",
+        &Theme::LIGHT.sized_for(host_contract::PointerKind::Finger),
+    ))]);
+    assert_eq!(row.control_rect(0).map(|rect| rect.size.width), Some(88.0));
+}
+
+#[test]
+fn a_finger_s_row_is_fifty_tall_with_controls_of_thirty_eight() {
+    let mut fonts = text_layout::Fonts::bundled();
+    let theme = interface_kit::Theme::LIGHT.sized_for(host_contract::PointerKind::Finger);
+    let buttons = ["B", "I"]
+        .iter()
+        .map(|label| {
+            interface_kit::Button::labelled(
+                &mut fonts,
+                label,
+                text_layout::TextStyle::PLAIN,
+                &theme,
+            )
+        })
+        .collect();
+    let row = interface_kit::Row::new(buttons, theme);
+    assert_eq!(row.size(), Size::new(90.0, 50.0));
+    assert_eq!(
+        row.control_rect(1),
+        Some(Rect::new(Point::new(46.0, 6.0), Size::new(38.0, 38.0)))
+    );
+}

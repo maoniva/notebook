@@ -7,3 +7,4 @@ mod image_from_pixels;
 mod paragraph;
 mod rounded_rect;
 mod stored_image;
+mod stroke_and_clip;

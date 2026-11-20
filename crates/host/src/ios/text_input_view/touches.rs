@@ -19,14 +19,26 @@ impl TextInputView {
         on_text && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
 
+    /// Whether a finger the app took holds the toolbar, whose row it drags sideways, so the scroll view must not
+    /// take the touch to scroll.
+    pub fn holds_toolbar_touch(&self) -> bool {
+        !self.ivars().toolbar_touches.borrow().is_empty()
+    }
+
     pub(super) fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         let mut passed_on = Vec::new();
         for touch in touches {
             let place = self.app_point_of(touch.locationInView(Some(self.as_ref())));
-            let on_control =
-                place.and_then(|point| self.hit_kind_at(point)) == Some(HitKind::Control);
+            let kind = place.and_then(|point| self.hit_kind_at(point));
+            let on_control = matches!(kind, Some(HitKind::Control | HitKind::Toolbar));
             if on_control && self.send_touch(&touch, PointerPhase::Down) == EventOutcome::Handled {
                 self.ivars().app_touches.borrow_mut().push(touch_id(&touch));
+                if kind == Some(HitKind::Toolbar) {
+                    self.ivars()
+                        .toolbar_touches
+                        .borrow_mut()
+                        .push(touch_id(&touch));
+                }
             } else {
                 passed_on.push(touch);
             }
@@ -162,6 +174,10 @@ impl TextInputView {
                 if ending {
                     self.ivars()
                         .app_touches
+                        .borrow_mut()
+                        .retain(|kept| *kept != id);
+                    self.ivars()
+                        .toolbar_touches
                         .borrow_mut()
                         .retain(|kept| *kept != id);
                 }

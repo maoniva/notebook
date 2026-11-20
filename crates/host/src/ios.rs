@@ -9,6 +9,8 @@ mod keyboard_following;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
 #[cfg(target_os = "ios")]
+mod paste_control;
+#[cfg(target_os = "ios")]
 mod platform_services;
 #[cfg(target_os = "ios")]
 mod scenario_hooks;
@@ -25,7 +27,9 @@ mod text_view_reference;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use host_contract::{App, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
+use host_contract::{
+    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,
+};
 
 /// What the iOS host does itself: the platform draws the caret and the selection and runs the selection gestures,
 /// and the host owns a scroll view.
@@ -37,6 +41,8 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::Played,
+    edit_menu: EditMenu::OnRequest("Open iOS Menu"),
+    paste_control: host_contract::PasteControl::Platform,
 };
 
 /// How [`run`] starts the app.

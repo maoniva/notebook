@@ -11,7 +11,6 @@ use text_layout::TextStyle;
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
-use crate::environment::picture;
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
 
@@ -111,7 +110,6 @@ impl NotebookApp {
         display_list: &mut DisplayList,
     ) {
         self.fade_new_note_control(time);
-        let backdrop = picture(state).theme.paper;
         let Some(control) = self.new_note_control.shown.as_mut() else {
             return;
         };
@@ -120,7 +118,7 @@ impl NotebookApp {
         let opacity = control.fade.opacity(time, &theme);
         control.drawn = (opacity > 0).then(|| control.row.control_rect(0)).flatten();
         if opacity > 0 {
-            control.row.draw_faded(backdrop, opacity, display_list);
+            control.row.draw_faded(opacity, display_list);
         }
         if !control.fade.is_still(time, &theme) {
             self.requests.push(HostRequest::Frame);
