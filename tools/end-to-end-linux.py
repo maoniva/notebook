@@ -25,6 +25,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageGrab
 REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "notebook-desktop")
 STORED_FRAMES = os.path.join(REPOSITORY_ROOT, "tools", "end-to-end-frames")
+# The program draws on the graphics card target; the stored frames may be the processor target's, which may differ
+# by drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE in any channel of any pixel.
+GRAPHICS_CARD_CHANNEL_DIFFERENCE = 2
 CLOSE_WINDOW = os.path.join(REPOSITORY_ROOT, "tools", "close-x11-window.py")
 SCREEN_SIZE = (1200, 900)
 WINDOW_TITLE = "Notebook Rust"
@@ -245,7 +248,7 @@ class Session:
         deadline = time.monotonic() + SETTLE_TIMEOUT
         while True:
             image = self.screen()
-            if same_outside(image, stored, mask):
+            if same_outside(image, stored, mask, GRAPHICS_CARD_CHANNEL_DIFFERENCE):
                 image.save(path)
                 print("ok: frame %s" % name)
                 return
@@ -292,10 +295,11 @@ def masked(image, mask):
     return image
 
 
-def same_outside(image, other, mask):
+def same_outside(image, other, mask, channel_difference=0):
     if image.size != other.size:
         return False
-    return ImageChops.difference(masked(image, mask), masked(other, mask)).getbbox() is None
+    difference = ImageChops.difference(masked(image, mask), masked(other, mask))
+    return difference.point(lambda value: 255 if value > channel_difference else 0).getbbox() is None
 
 
 def difference_image(image, stored, mask):

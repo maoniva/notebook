@@ -1,14 +1,16 @@
+mod driver;
 mod platform_surface;
+mod preparation;
 mod surface;
-
-use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize, GlyphRun};
 use geometry::Scale;
 use vello_cpu::kurbo::{self, Affine};
 use vello_cpu::peniko;
 
+pub use preparation::{
+    Adapter, KeptPipelines, PreparationSettings, PreparationTimes, RendererPreparation,
+};
 pub use surface::GraphicsCardSurface;
 
 use crate::display_list_drawing::{PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs};
@@ -62,34 +64,6 @@ impl NotPresented {
     }
 }
 
-/// The graphics card being made ready on a thread of its own: the device, and the renderer with its shaders
-/// compiled, while the program does what it must before its first frame.
-#[derive(Debug)]
-pub struct RendererPreparation {
-    thread: JoinHandle<Result<GraphicsCardRenderer, GraphicsCardUnavailable>>,
-}
-
-impl RendererPreparation {
-    /// Starts making the graphics card ready.
-    #[must_use]
-    pub fn start() -> Self {
-        Self {
-            thread: std::thread::spawn(GraphicsCardRenderer::prepare),
-        }
-    }
-
-    /// Waits for the graphics card to be ready, and gives the renderer.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when no graphics card can draw.
-    pub fn finish(self) -> Result<GraphicsCardRenderer, GraphicsCardUnavailable> {
-        self.thread
-            .join()
-            .unwrap_or_else(|_| Err(unavailable("making the graphics card ready panicked")))
-    }
-}
-
 /// Draws display lists onto surfaces of the graphics card with `vello_gpu`, and presents them there, keeping its
 /// compiled shaders and what it prepared for each font between frames.
 ///
@@ -97,6 +71,8 @@ impl RendererPreparation {
 /// layer presents with the platform's transaction, the frame reaches the screen with the commit that follows.
 pub struct GraphicsCardRenderer {
     instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
+    adapter_description: Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: vello_gpu::Renderer,
@@ -104,70 +80,19 @@ pub struct GraphicsCardRenderer {
     scene: vello_gpu::Scene,
     fonts: PreparedFonts,
     preparation_times: PreparationTimes,
-}
-
-/// How long making the graphics card ready took, on its own thread.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PreparationTimes {
-    /// Finding the graphics card and making a device of it.
-    pub device: Duration,
-    /// Making the renderer, which compiles its shaders, or finds them in the platform's cache.
-    pub shaders: Duration,
+    kept_pipelines: KeptPipelines,
 }
 
 impl std::fmt::Debug for GraphicsCardRenderer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GraphicsCardRenderer")
-            .field("adapter", &self.device)
+            .field("adapter", &self.adapter_description)
             .field("font_count", &self.fonts.len())
             .finish_non_exhaustive()
     }
 }
 
 impl GraphicsCardRenderer {
-    fn prepare() -> Result<Self, GraphicsCardUnavailable> {
-        let started = Instant::now();
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::PRIMARY,
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        });
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: None,
-            force_fallback_adapter: false,
-            apply_limit_buckets: false,
-        }))
-        .map_err(unavailable)?;
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            required_limits: adapter.limits(),
-            ..wgpu::DeviceDescriptor::default()
-        }))
-        .map_err(unavailable)?;
-        let device_made = Instant::now();
-        let (renderer, resources) = vello_gpu::Renderer::new(
-            &device,
-            &queue,
-            &vello_gpu::RenderTargetConfig {
-                format: SURFACE_FORMAT,
-                width: FIRST_SIZE.width,
-                height: FIRST_SIZE.height,
-            },
-        );
-        Ok(Self {
-            instance,
-            device,
-            queue,
-            renderer,
-            resources,
-            scene: vello_gpu::Scene::new(FIRST_SIZE.width, FIRST_SIZE.height),
-            fonts: PreparedFonts::default(),
-            preparation_times: PreparationTimes {
-                device: device_made - started,
-                shaders: device_made.elapsed(),
-            },
-        })
-    }
-
     /// A surface off the screen of `size` device pixels, whose frames are kept to be read back with
     /// [`GraphicsCardSurface::read_last_frame`], for a check of the pixels the graphics card draws.
     #[must_use]
@@ -179,6 +104,18 @@ impl GraphicsCardRenderer {
     #[must_use]
     pub const fn preparation_times(&self) -> PreparationTimes {
         self.preparation_times
+    }
+
+    /// The adapter frames are drawn with.
+    #[must_use]
+    pub const fn adapter(&self) -> &Adapter {
+        &self.adapter_description
+    }
+
+    /// Whether the pipelines were found compiled from an earlier launch, or kept for the next one.
+    #[must_use]
+    pub const fn kept_pipelines(&self) -> &KeptPipelines {
+        &self.kept_pipelines
     }
 }
 

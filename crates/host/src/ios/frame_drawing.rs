@@ -118,10 +118,9 @@ impl FrameDrawing {
         let frame_drawn = Instant::now();
         fit_layer(layer_drawing, bounds);
         let presented = layer_drawing.draw(&frame, host.frame_size());
-        let image_drawn = Instant::now();
         if let Some(frame_log) = frame_log {
             match &presented {
-                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn, image_drawn),
+                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", &not_presented.reason());
                 }

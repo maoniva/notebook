@@ -7,6 +7,7 @@ mod saving;
 mod scrolling;
 mod statistics;
 mod typing;
+mod virtual_screen;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -38,7 +39,7 @@ pub const ALL: &[Measurement] = &[
 pub fn usage() -> String {
     let mut usage = "usage: cargo xtask speed [measurement...] [--logs <folder>]\n\n\
                      Without --logs, it builds the programs, measures and keeps the logs under \
-                     /var/tmp/notebook-rust/speed/<measurement>.\n\
+                     target/speed/<measurement> in the worktree.\n\
                      With --logs, it reports the logs already in <folder>/<measurement>.\n\nmeasurements:\n"
         .to_owned();
     for measurement in ALL {
@@ -97,7 +98,7 @@ fn measure_and_report(
 ) -> Result<bool, String> {
     let measuring = logs_folder.is_none();
     let logs_folder = logs_folder.map_or_else(
-        || PathBuf::from(measuring::LOGS_FOLDER),
+        || root.join(measuring::LOGS_FOLDER),
         |folder| root.join(folder),
     );
     if measuring {

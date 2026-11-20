@@ -19,7 +19,7 @@ fn a_rounded_rectangle_leaves_its_corners_clear_and_fills_its_middle() {
         corner_radius: 10.0,
         colour: RED,
     });
-    let image = ProcessorRenderer::new(0).draw(&display_list, 60, 40);
+    let image = ProcessorRenderer::new().draw(&display_list, 60, 40);
     assert_eq!(pixel(&image, 10, 10), [0, 0, 0, 0]);
     assert_eq!(pixel(&image, 49, 29), [0, 0, 0, 0]);
     assert_eq!(pixel(&image, 30, 20), [200, 0, 0, 255]);

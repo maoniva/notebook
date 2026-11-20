@@ -11,6 +11,7 @@
 #   path from the root and must exist.
 
 unsafe-folders = [
+    "crates/drawing-vello/src/graphics_card/driver",
     "crates/drawing-vello/src/graphics_card/platform_surface",
     "crates/host/src/apple",
     "crates/host/src/ios",
@@ -42,7 +43,7 @@ kit = [
 
 [[heavy]]
 kind = "graphics and windowing"
-libraries = ["wgpu", "wgpu-*", "naga", "winit", "softbuffer", "tiny-skia", "ash", "metal"]
+libraries = ["wgpu", "wgpu-*", "naga", "winit", "tiny-skia", "ash", "metal"]
 crates = ["host", "drawing-vello"]
 
 [[heavy]]

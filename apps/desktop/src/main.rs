@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use geometry::Size;
-use host::window::{WindowOptions, data_folder, run};
+use host::window::{WindowOptions, cache_folder, data_folder, run};
 use host_contract::App;
 use notebook_app::{
     APP_IDENTIFIER, DriftLog, NotebookApp, named_library_file, prepare_library_file,
@@ -56,6 +56,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,
         frame_log,
+        cache_folder: cache_folder(APP_IDENTIFIER),
     };
     Ok(run(app, options)?)
 }

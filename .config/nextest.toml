@@ -1,2 +1,9 @@
 [profile.default]
 fail-fast = false
+# The tests need no graphics card and no driver: the check of the graphics card's pixels runs only in its own
+# profile, through `livetree task graphics-card-pixels` (docs/design/drawing-on-linux.md).
+default-filter = "not test(/graphics_card_pixels::/)"
+
+[profile.graphics-card-pixels]
+fail-fast = false
+default-filter = "test(/graphics_card_pixels::/)"

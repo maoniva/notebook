@@ -20,9 +20,11 @@ processor in the apps too (below, under "Considered options").
   window or layer, and presents it there. Only where it makes that surface does the adapter hold anything one
   platform's graphics library alone allows: its drawing is the same on Metal and on Vulkan. On Apple platforms the
   surface is a `CAMetalLayer` with `presentsWithTransaction` set, drawn in the scroll view's layout pass.
-- **Which hosts.** Ticket #78 built the adapter, the seam and the macOS host. The Linux host follows in ticket #79,
-  and the iOS host in ticket #55. Until then each draws on the processor through the same seam
-  (`docs/not-yet.md`).
+- **Which hosts.** Ticket #78 built the adapter, the seam and the macOS host, and ticket #79 the Linux host, on
+  Vulkan, on X11 and Wayland (`docs/design/drawing-on-linux.md`). The iOS host follows in ticket #55; until then it
+  draws on the processor through the same seam (`docs/not-yet.md`).
+- **With no usable graphics card** the Linux host draws with the software driver, the same adapter on the processor
+  through Vulkan, and says so in its frame log. That is what it does under Xvfb, where the real-program tasks run.
 - **The contract does not change.** A frame crosses it as a display list, so a renderer is chosen inside the host
   (`docs/design/host-contract.md`).
 
@@ -52,6 +54,38 @@ Measured on the Mac on 19 November 2026, on the built-in display at 60 Hz and a 
   thread only from 6.4 ms to 5.2 ms at the median, and costs about 1.1 s on a first launch after an install, while
   it compiles shaders; the processor-drawn image's first launch is 224 ms.
 
+## Measured on Linux
+
+Measured on 19 November 2026 by ticket #79 on the Linux machine's Intel UHD 630 (Mesa 26.0.8, `anv`), in a headless
+GNOME Shell 50.1 on Wayland at 60 Hz and a scale of 1, the program in a 1200 × 900 window on the large generated
+library at 13 px, three runs of `livetree task speed` against the processor renderer's numbers from tickets #52 and
+#77 (under Xvfb, four worker threads). The graphics card is slower on this machine on every count; the owner accepted
+that, and the budgets in `docs/architecture.md` were set again from these runs.
+
+| What | Processor (before) | Graphics card (after) |
+|---|---|---|
+| Cold open, a first launch after an install (shader caches empty) | no shaders: as a later launch | 282 to 292 ms |
+| Cold open, after a reboot | 68.8 ms | 192 to 195 ms |
+| Cold open, the first launch on a library file | 57.2 to 57.6 ms | 116 to 119 ms |
+| Cold open, a later launch | 46.8 ms | 117 to 119 ms |
+| A key press to its frame, 99 in 100 within | 14.5 ms | 25.5 to 29.6 ms |
+| Scrolling fast, frames over 16.7 ms | 0.00 in 100 | 3.9 to 8.0 in 100 |
+| The app's part of a scrolled frame, the longest | 7.2 to 7.4 ms | 14.0 to 17.7 ms |
+| A scrolled frame, the median | not recorded | 8.0 to 8.3 ms |
+
+- **Where the cold open goes.** The device takes about 45 to 50 ms and is made on a thread of its own while the
+  window opens. Compiling the shaders takes 156 ms on a first launch after an install and 10 ms once the pipelines
+  kept in the app's cache folder are found: wgpu keeps a pipeline cache on Vulkan, unlike on Metal. The first frame's
+  drawing takes about 43 ms on every launch, nearly all of it the kernel making graphics memory ready, as Phase 0
+  found (`docs/research/renderer-cold-open.md`).
+- **Where a frame goes.** Drawing is mostly the processor's work of building vello_gpu's scene and preparing every
+  glyph again: about 20 ms for a key's frame of a full screen of the large library, against about 6 ms for the
+  processor renderer with four worker threads. Keeping glyph outlines between frames is the way to cut it
+  (`docs/not-yet.md`). Presenting with `Fifo` added up to a refresh more inside each frame on Wayland, so the host
+  presents with `Mailbox` where the window offers it.
+- **Scrolling** presents about 5,400 frames where Xvfb took about 15,700, because the compositor paces them at
+  60 Hz; each frame takes in more, so the app's part of the longest doubled.
+
 ## Considered options
 
 - **Draw on the processor in the apps too, with vello_cpu.** This record chose it first, from Phase 0's measurements
@@ -73,10 +107,11 @@ Measured on the Mac on 19 November 2026, on the built-in display at 60 Hz and a 
 
 ## Consequences
 
-- `drawing-vello`'s graphics card libraries (wgpu, naga, vello_gpu) are built only for the hosts that ask for them: on Apple targets
-  after ticket #78. The daily loop of tests never links them.
-- Tests no longer see the apps' own pixels. A script's frame on the test host comes from the processor target; on the Mac a
-  driven window's frame is read back from the graphics card, and the two renderers' pixels may differ by the amount
-  `docs/design/scripts.md` records.
-- The speed budgets in `docs/architecture.md` were set for the processor renderer on Linux; ticket #79 sets them
-  again on the graphics card.
+- `drawing-vello`'s graphics card libraries (wgpu, naga, vello_gpu) are built for the hosts that ask for them: Apple
+  targets after ticket #78, and Linux after ticket #79, so a build of the workspace on Linux compiles them. No test
+  makes a device; the one check of the graphics card's pixels is its own task, `graphics-card-pixels`.
+- Tests no longer see the apps' own pixels. A script's frame on the test host comes from the processor target; a driven
+  window's frame is read back from the graphics card, on Linux under Xvfb from the software driver, and the two
+  renderers' pixels may differ by the amount `docs/design/scripts.md` records, 2 in any channel.
+- The speed budgets in `docs/architecture.md` were set for the processor renderer on Linux; ticket #79 set them
+  again on the graphics card, above.
