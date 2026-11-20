@@ -259,12 +259,15 @@ Frame        { size: Size, scale: Scale, display_list: DisplayList }
 the display list and the scale, and a target that knows its own size in device pixels. Each adapter has its own
 target:
 
-- `drawing-vello`'s graphics card target (vello_gpu) draws onto a surface of the graphics card that the host made from its window or layer, and presents
-  it there. The macOS host makes it from a `CAMetalLayer` and draws in its scroll view's layout pass, so the frame
-  reaches the screen in the same commit as the scroll view's move.
-- `drawing-vello`'s processor target (vello_cpu) draws onto an `Image` in memory, which the host then presents itself: on Linux it copies the pixels
-  into the softbuffer buffer, on iOS it gives them to its layer. The test host draws this way only when a test asks
-  for an image, single threaded.
+- `drawing-vello`'s graphics card target (vello_gpu) draws onto a surface of the graphics card that the host made
+  from its window or layer, and presents it there. The macOS host makes it from a `CAMetalLayer` and draws in its
+  scroll view's layout pass, so the frame reaches the screen in the same commit as the scroll view's move. The Linux
+  host makes it from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is drawn;
+  where the graphics card cannot present to the window it draws with the software driver
+  (`docs/design/drawing-on-linux.md`).
+- `drawing-vello`'s processor target (vello_cpu) draws onto an `Image` in memory, on the calling thread, which the
+  host then presents itself: the iOS host gives it to its layer. The test host draws this way only when a test asks
+  for an image.
 
 A host names its adapter in one place, where it makes the renderer and its target, and draws every frame through
 the seam. It keeps the renderer between frames, so whatever the renderer caches, such as glyph outlines or compiled
