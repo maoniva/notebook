@@ -42,3 +42,6 @@ messages, and no async runtime.
 - A reply can come in any frame, so taking one in must never move what is on screen: the rule of
   `docs/architecture.md`, "Geometry", already promises that, and the drift budget checks it.
 - Laying out what a reply brings is spread over frames, at most a stated number of blocks in one frame.
+
+ADR 0013 changes what a frame draws while a place far from the loaded blocks is read: the last frame, kept, in
+place of paper alone.
