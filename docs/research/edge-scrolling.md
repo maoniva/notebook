@@ -65,7 +65,7 @@ comparison works out the speed in each hold, from the drag to the next one, or f
 
 ## Who scrolls on the iPhone
 
-Ticket #105's scenario `tools/ios-scenarios/s12-handle-at-the-edge.sh`, run in the simulator (an iPhone 17 Pro,
+Ticket #105's scenario `tools/ios-scenarios/s13-handle-at-the-edge.sh`, run in the simulator (an iPhone 17 Pro,
 402 × 874 points, iOS 26.5) on a library of one note of 600 lines, against `UITextView` and then the app. A double
 tap selects the first word; its handle is dragged straight down in half a second to a height on the screen and held
 there six seconds, and where the view is scrolled to is recorded at each refresh of the screen (`record`, which
@@ -109,5 +109,5 @@ there six seconds, and where the view is scrolled to is recorded at each refresh
    identifier as `docs/research/ios-text-input.md` says, make the library with `generate-library --text
    tools/ios-scenarios/long-note.txt --path <library>`, then inside `livetree simulator run --wait`, with
    `SCENARIO_NOTE` set to `tools/ios-scenarios/long-note.txt` and `SCENARIO_LIBRARY` to the library, install the
-   bundle with `tools/ios-scenarios/scenario.sh install` and run `S12_RUN=<y> S12_TO_Y=<y>
-   tools/ios-scenarios/s12-handle-at-the-edge.sh` for each height.
+   bundle with `tools/ios-scenarios/scenario.sh install` and run `S13_RUN=<y> S13_TO_Y=<y>
+   tools/ios-scenarios/s13-handle-at-the-edge.sh` for each height.
