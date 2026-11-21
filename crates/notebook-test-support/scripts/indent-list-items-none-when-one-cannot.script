@@ -1,0 +1,22 @@
+# A selection of list items indents as one: when any of them cannot go one deeper, because one of its child blocks
+# is already at the deepest indent, none does, though the first may.
+
+note
+  body "Plan"
+  bullet "One"
+  bullet "Two"
+  bullet indent 8 "Two, at the deepest"
+  bullet "Three"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move up
+press keys for move up
+press keys for extend selection up
+expect selection from note 1 block 3 offset 3 to note 1 block 2 offset 3
+press keys for indent
+expect handled
+expect note 1 blocks body "Plan", bullet "One", bullet "Two", bullet indent 8 "Two, at the deepest", bullet "Three"
+refresh
