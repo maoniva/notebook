@@ -1,0 +1,2 @@
+A second note, below the first.
+It has two lines.
