@@ -5,7 +5,8 @@ use notebook_toolbar::OWN_CONTROL_NAMES;
 use crate::script::steps::{Expectation, InputStep, ReadStep, Step};
 use crate::script::words::Values;
 
-/// What a mouse's primary button does in a step, at a point of the app area.
+/// What a mouse does in a step, at a point of the app area: moves, or presses or releases its primary button, or
+/// clicks one of its buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerStep {
     Move,
@@ -13,6 +14,7 @@ pub enum PointerStep {
     Release,
     Click,
     ShiftClick,
+    RightClick,
 }
 
 /// Where a pointer step puts the pointer: a point of the app area, or the middle of the control the last frame

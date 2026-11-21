@@ -51,7 +51,7 @@ impl InterfaceModel {
             | NamedAction::Outdent
             | NamedAction::MoveBlocks(_) => self.change_blocks(action, applying),
             NamedAction::NewNote => self.new_note(applying),
-            NamedAction::Cancel => Ok(false),
+            NamedAction::Cancel => Ok(self.hide_toolbar_on_cancel()),
             NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change)),
             NamedAction::ShowEditMenu => {
                 self.toolbar = ToolbarShowing::Hidden;
@@ -59,6 +59,12 @@ impl InterfaceModel {
                 Ok(true)
             }
         }
+    }
+
+    fn hide_toolbar_on_cancel(&mut self) -> bool {
+        let shown = self.toolbar == ToolbarShowing::Shown;
+        self.toolbar = ToolbarShowing::Hidden;
+        shown
     }
 
     fn selection_is_loaded(&self, run: LoadedRun<'_>) -> bool {

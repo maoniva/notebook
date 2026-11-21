@@ -5,9 +5,19 @@ which the owner asked to match on 20 November 2026 ("as similar to the swift ver
 toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built is ours: our own controls, drawn by
 our own code, the same on every platform (ADR 0009). The Swift sources are listed in issue #82.
 
-When the toolbar shows and hides is not part of this note: it floats beside the selection while a selection made with
-the pointer or a finger is shown. Whether it shows is a field of the interface model, which only applying an action
-changes (`docs/design/interface-model.md`); that is where its rules live.
+Whether the toolbar shows is a field of the interface model, which only applying an action changes
+(`docs/design/interface-model.md`); that is where its rules live. With a mouse, as the owner set them on 20 November
+2026 (spec #87):
+
+- A click that only places the caret shows nothing, and hides a toolbar that showed.
+- A right-click shows it. Outside the selection it first puts the caret where it was clicked; inside a selection that
+  holds characters it keeps the selection.
+- It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
+  double or triple click, and on the next move of the mouse after selecting with keys. A press with Shift that grows
+  the selection keeps a shown toolbar where it is.
+- It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once hidden
+  over a selection, moving the mouse does not show it again until the selection changes. Escape puts a lifted list
+  item back first, and hides the toolbar only when no list item is lifted.
 
 ## One bar, one row
 
