@@ -4,7 +4,7 @@
 # before and selects on to its start.
 
 library large
-host linux desktop, macos desktop
+host linux desktop
 app area 480 by 720
 launched at 2026-09-21 14:13:20
 

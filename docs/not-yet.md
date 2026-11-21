@@ -186,6 +186,13 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Gathering every real-app check into `livetree task end-to-end`. It goes through a person's steps on X11 only, and leaves to their own tasks composing on Wayland (`input-method`), resizing and moving the window (`window-place`), the large library and the count of frames presented while nothing happens (`screenshot`), and every script against the real program (`drive`). Its stored frames are compared only on the Linux machine's Xvfb, and only the end-to-end steps on Linux are built. On macOS the same steps are the scripts the driver runs through the real host (`livetree task drive` on the Mac) and a check by hand, since the agent can post no event to the program there (the row above). | `tools/end-to-end-linux.py`, and a macOS harness once an agent may post events |
 | Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. The platforms check leaves the programs out. | `xtask/src/checks/platforms.rs` |
 
+## Building
+
+| Missing | Where it plugs in |
+|---|---|
+| Warm copies and trimming of build folders on the Mac. `tools/warm-worktree.sh` and `tools/trim-build-folders.py` run on Linux; the Mac's checkouts under `/var/tmp/notebook-rust/` keep their own `target` and compile cold the first time. APFS clones files with `cp -c`. | `tools/` |
+| A warm copy of the release and cross-target builds. `tools/warm-worktree.sh` copies `target/debug` alone, so `livetree task speed`, `large-library` and `tools/build-apple-linux.sh` compile from cold in a new worktree. | `tools/warm-worktree.sh` |
+
 ## Later phases
 
 Everything under "After Phase 1" in `docs/roadmap.md`.
