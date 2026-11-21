@@ -22,7 +22,11 @@ at 20 pixels a second for each pixel past the edge, up to 6,000, numbers chosen 
 - **On the Mac, the app's trace matches `NSTextView`'s within a tenth of its speed** at every distance past the
   bottom, by 4.5 % at the most, and past the top from 4 to 128 points. The tolerance is a tenth because a hold of a
   second and a half can end one of `NSTextView`'s steps either side of a smooth scroll at the same speed.
-- **On the iPhone, UIKit scrolls**, not the app: see below.
+- **On the iPhone, the app must scroll, and does not yet.** UIKit's text interaction drags the app's selection
+  handles to the bottom of the screen and extends the selection, but leaves the app's scroll view where it is;
+  `UITextView` scrolls itself. It scrolls only while the finger is within about 10 points of its edge, at a speed that
+  grows with time and not with depth: about 14 points a second at first, 40 after a second, 1,300 after two and
+  13,000 and more from 2.2 seconds. The app does not follow it on the iPhone (`docs/not-yet.md`).
 
 ## How it was measured on the Mac
 
@@ -61,7 +65,32 @@ comparison works out the speed in each hold, from the drag to the next one, or f
 
 ## Who scrolls on the iPhone
 
-ISSUE_IOS
+Ticket #105's scenario `tools/ios-scenarios/s12-handle-at-the-edge.sh`, run in the simulator (an iPhone 17 Pro,
+402 × 874 points, iOS 26.5) on a library of one note of 600 lines, against `UITextView` and then the app. A double
+tap selects the first word; its handle is dragged straight down in half a second to a height on the screen and held
+there six seconds, and where the view is scrolled to is recorded at each refresh of the screen (`record`, which
+`crates/host/src/ios/scenario_recording.rs` keeps for the scenarios).
+
+- **Who scrolls.** In both, the selection followed the handle down, to line 12 at 560 points. `UITextView` scrolled
+  itself near its edge. The app never moved at any height, 560 to 873: UIKit's text interaction moves the handle and
+  sets the selection through the app's `UITextInput`, and does not scroll the scroll view the app's text input view
+  sits in. So on the iPhone, as on the Mac and Linux, edge scrolling is the app's to do.
+- **Where.** The scenario's `UITextView` reaches the bottom of the screen, under the keyboard, and the edge it scrolls
+  at is its own bottom, at 874 points. Held at 858 or 862 points it did not scroll; at 866, 870 and 873 it did,
+  alike. The band is somewhere from 8 to 12 points deep. How a text view inset for the keyboard behaves, and the top
+  edge, were not measured.
+- **How fast.** The same at every height that scrolled, so the speed depends on the time held and not on how deep
+  in the band the finger is. Its speed over each tenth of a second, from the refresh it first moved, at 870 points:
+
+| Time held | 0 s | 0.5 s | 1.0 s | 1.5 s | 1.8 s | 2.0 s | 2.1 s | 2.2 s to 3.1 s |
+|---|---|---|---|---|---|---|---|---|
+| Speed, points a second | 14 | 20 | 40 | 123 | 380 | 1,320 | 3,933 | 11,900 to 23,700 |
+
+  It moved a fraction of a point on some frames and none on others at first (0.3 to 1.3 points), and reached the end
+  of the 23,569 points that scroll 3.5 s after it started. The simulator refreshed every 17.1 ms.
+- The app on the iPhone keeps scrolling nothing at an edge while a handle is dragged; making it scroll as
+  `UITextView` does needs the iOS host to see the finger during UIKit's handle drag, scroll its scroll view and move
+  the selection with it, which is left to a ticket of its own (`docs/not-yet.md`).
 
 ## Versions
 
@@ -70,3 +99,15 @@ ISSUE_IOS
 | macOS | 26.6.2 (25G83), on an M1 with a 2560 × 1600 built-in display at 60 Hz |
 | Rust | 1.99.0, the pinned toolchain |
 | objc2, objc2-app-kit, objc2-ui-kit | 0.6.5, 0.3.2 |
+| Simulator | `alizarin`, an iPhone 17 Pro, iOS 26.5 |
+
+## Steps to repeat
+
+1. The Mac: `tools/compare-scrolling-mac.sh selection-past-the-end selection-past-the-start
+   selection-held-past-the-end`, with the agent display free.
+2. The iPhone: on the Mac, build `notebook-ios` for `aarch64-apple-ios-sim` and bundle it with the scenarios'
+   identifier as `docs/research/ios-text-input.md` says, make the library with `generate-library --text
+   tools/ios-scenarios/long-note.txt --path <library>`, then inside `livetree simulator run --wait`, with
+   `SCENARIO_NOTE` set to `tools/ios-scenarios/long-note.txt` and `SCENARIO_LIBRARY` to the library, install the
+   bundle with `tools/ios-scenarios/scenario.sh install` and run `S12_RUN=<y> S12_TO_Y=<y>
+   tools/ios-scenarios/s12-handle-at-the-edge.sh` for each height.
