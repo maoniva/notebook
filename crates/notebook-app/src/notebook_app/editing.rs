@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 
 use host_contract::{HostRequest, InputChanges, TextInputRequest};
-use notebook_editing::{Edit, Patch, PlannedEdit, Refusal, StepJoining, plan_edit};
-use notebook_editor::UnmovedChange;
+use notebook_editing::Patch;
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Selection, Time};
+use notebook_model::{BlockId, NoteId, Time};
 
 use super::NotebookApp;
 use crate::block_layouts::LayingOut;
@@ -25,57 +24,12 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn apply_edit_joining(&mut self, edit: &Edit, joining: StepJoining) -> bool {
-        let Some(selection) = self.model.selection() else {
-            return false;
-        };
-        let Ok(planned) = self.planned_reading_what_it_needs(edit, selection) else {
-            return false;
-        };
-        let patch = planned.patch.clone();
-        self.apply_with_layout_and_selection(&patch, |library, time| {
-            library.apply_edit(planned, joining, time);
-        });
-        true
-    }
-
-    fn planned_reading_what_it_needs(
-        &mut self,
-        edit: &Edit,
-        selection: Selection,
-    ) -> Result<PlannedEdit, Refusal> {
-        let planned = plan_edit(edit, self.library.loaded_run(), selection);
-        if planned != Err(Refusal::NeighbourNotLoaded) {
-            return planned;
-        }
-        self.wait_for_storage();
-        let notes: Vec<NoteId> = [selection.anchor.block, selection.head.block]
-            .iter()
-            .filter_map(|block| self.library.loaded_note_block(*block))
-            .map(|note_block| note_block.note)
-            .collect();
-        if self.library.read_rest_of_notes(&notes) {
-            self.wait_for_storage();
-        }
-        plan_edit(edit, self.library.loaded_run(), selection)
-    }
-
     pub(super) fn apply_with_layout(
         &mut self,
         patch: &Patch,
         apply: impl FnOnce(&mut OpenLibrary, Time),
     ) {
         self.lay_out_patch(patch, apply);
-        self.bring_view_up_to_date();
-    }
-
-    pub(super) fn apply_with_layout_and_selection(
-        &mut self,
-        patch: &Patch,
-        apply: impl FnOnce(&mut OpenLibrary, Time),
-    ) {
-        self.lay_out_patch(patch, apply);
-        self.apply_unmoved(UnmovedChange::SetSelection(patch.selection));
         self.bring_view_up_to_date();
     }
 

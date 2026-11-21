@@ -329,7 +329,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | `end_composing()` | `EndComposing` |
 | `set_selection(selection)` | `SelectFromPlatform`, turned the same way |
 | The text input document's questions (`text_in_range`, `selection`, `composing_range`, the rectangles, `offset_at_point`, `unit_boundary`) | Nothing: they read the model, the loaded blocks and the layouts |
-| A primary press of the mouse on text | `Press` with a caret, after `ClickCounting` counts it as the first click |
+| A primary press of the mouse on text | `Press` with a caret, after `PointerSelecting` counts it as the first click |
 | A double click, a triple click | `Press` with the word or the block under the pointer, `by` word or block |
 | A press with Shift | `Press` with the selection extended from its anchor, `by` character |
 | A drag after a press | `DragSelection` at each move that changes it; at an edge, the step before drawing scrolls and sends the same |
@@ -396,7 +396,7 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 |---|---|---|
 | Hover, a pressed control, the row's scroll offset, the more menu, where the toolbar was placed, whether the clipboard holds a paste | `Toolbar` in `notebook-toolbar`, held by the shell's `ShownToolbar` | Private to a control: no rule outside the toolbar reads it |
 | The new note control's fade | `NewNoteControl` | Private to a control |
-| A press being dragged, its first unit, the click count | `PointerSelecting`, `ClickCounting` | Raw gestures; what they mean reaches the model as `Press` and `DragSelection` |
+| A press being dragged, its first unit, the click count | `PointerSelecting`, which holds a `ClickCounting` | Raw gestures; what they mean reaches the model as `Press` and `DragSelection` |
 | A list marker pressed or held, the pointer, the slides and the settling | `ListDragging` | A gesture and its animation; the model holds only which item is lifted |
 | A pull past the end | `NewNotePull` | A gesture; letting go armed sends `NewNote` |
 | The viewport offset, the viewport anchor, held margins, the room below the last note | `NotebookView` | The scrolled place, which the notebook view and later the kit's scroll view own (#102, #104) |
@@ -479,12 +479,14 @@ what it depends on:
 - **The text size.** The model is made with the text size and `TextSizeSteps`, the sizes and the default, since the
   theme's sizes live in `notebook-drawing`. `ChangeTextSize` asks nothing; the shell follows the new size, laying out
   anew and telling text input then.
-- **The toolbar with a mouse (#99).** A press, a drag's release and a mouse move are not actions yet, so the shell
-  applies `ShowToolbar` and `HideToolbar` for them: a primary press that leaves a caret hides the toolbar, a release
-  that ends a selection holding characters shows it, a mouse move shows it while a selection holds characters and is
-  not the one the toolbar last hid over, and a secondary press puts a caret there unless it is inside the selection
-  and shows it. The shell keeps the selection the toolbar last hid over. Escape puts a dragged list item back when
-  there is one, and otherwise applies `Cancel`, which hides the toolbar. These rules move into `Press` with #96.
+- **The toolbar with a mouse (#99).** `Press` holds the rules for a press: a primary press that leaves a caret hides
+  the toolbar and one that selects characters leaves it as it was, and a secondary press puts a caret there and
+  shows it. `PointerSelecting` gives `ShowToolbar` for a secondary press inside a selection that holds characters,
+  which keeps the selection. `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
+  toolbar when the selection holds characters. A mouse move with no button held is not an action yet, so the shell
+  applies `ShowToolbar` for it while a selection holds characters and is not the one the toolbar last hid over,
+  which the shell keeps. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
+  which hides the toolbar.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
   shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did.
@@ -513,11 +515,36 @@ what it depends on:
 - **Reading the rest of the notes.** Every edit that typing, `SplitBlock`, `Delete`, `PasteArrived`, `CutWritten` and
   ending a composition plan asks `ReadFirst::RestOfNotes` when it needs a block of the notes it is in that is not
   loaded, as the app's own planning did before #94.
-- **The door** has two variants left, `SetSelection` and `LetGoOfTypingFormat`, for presses and drags.
+- **The door** has two variants left, `SetSelection` and `LetGoOfTypingFormat`, for presses and drags, until #96
+  deletes it.
 
 #98 wrote the toolbar's rules with a finger: `EditMenuWanted` holds the toggle of a tap on the caret in place, and a
 text input document's `set_selection` that changes the selection hides the toolbar through `HideToolbar` until #95
 moves it into `SelectFromPlatform`.
+
+### Where the third stage departs from this note
+
+#96 built the third stage with these differences:
+
+- **The gestures.** `PointerSelecting` holds the click counting and the press being dragged. It reads the text under
+  the pointer through a `TextUnitsAt` trait, which the app's `PlacingCaret` implements, and gives back `Press` and
+  `DragSelection`. `ListDragging` gives back `LiftListItem` when an item lifts, `PutBackListItem` when a press is
+  cancelled, and on release `ToggleCheckedAt` for a checkbox list item's marker or `DropListItem`; a click on
+  another list item's marker is `ListDragRelease::ClickedMarker`, which the app turns into a press there. When a
+  lifted drag stops because its blocks are no longer laid out, the app sends `PutBackListItem`.
+- **`Press`** has a `button` and no `pointer`, which no rule reads. The shell follows a shown toolbar after a
+  secondary press and after `ReleasePress` as after `ShowToolbar`, and a cancelled press gives no action.
+- **`DragSelection` asks nothing.** A drag tells text input of the change and asks for a frame from the shell, and
+  the edge scroll's `DragSelection` while drawing tells it nothing, as before, so that the caret's blink does not
+  restart as the selection is dragged.
+- **`ToggleCheckedAt`** plans the edit `kind_edit` makes for the key's `ToggleChecked` over that one item, and is not
+  taken for a block that is not a loaded checkbox list item. It and `DropListItem` ask `EndUndoStep` before their
+  `Alone` edit, as the handlers ended the step even when no edit was made; both read the rest of the notes when a
+  neighbouring block is not loaded. `DropListItem` is taken only when the item lands somewhere new, which tells the
+  shell to keep the viewport anchor the drag held.
+- **The door is gone.** #96 merged after #95 and deleted `Action::Unmoved`. Its last senders were presses, drags and
+  giving an empty library its first note, whose caret is now `PlaceCaretAtLaunch`, applied after the shell puts the
+  note in. Every write of the selection is an action's.
 
 The rules that come after are written into `apply`: when the toolbar shows and hides on the iPhone (#98) and with a
 mouse (#99), the keys for a note's ends (#100) and the hidden caret in an unfocused window (#101), which reads window

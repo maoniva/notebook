@@ -2,12 +2,16 @@ use std::time::Duration;
 
 use geometry::{Point, Vector, pixels_from_whole, pixels_from_whole_i64, whole_pixels_toward_zero};
 use host_contract::HostTime;
-use notebook_editing::{Edit, LiftedListItem, LoadedRun, lift_list_item};
-use notebook_model::BlockId;
+use notebook_editing::{LiftedListItem, LoadedRun, lift_list_item};
+use notebook_model::{BlockId, Kind, NoteBlock};
 use notebook_view::{NotebookView, ViewportAnchor};
 
 use crate::drag_scrolling::DragScrolling;
+use crate::interface_model::Action;
 use crate::list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
+use crate::list_drag_outcomes::{
+    ListDragFrame, ListDragMove, ListDragRelease, ListDragScene, MovedBlock,
+};
 use crate::list_drag_place::{DragPointer, ListDragPlace, list_drag_place};
 use crate::list_drag_slides::{
     Slide, block_tops, distance_into_edge, extents, notebook_y, remaining,
@@ -28,49 +32,6 @@ pub const LIST_DRAG_SLIDE: Duration = Duration::from_millis(200);
 /// The band is at most a quarter of the viewport's height. The viewport moves as [`DragScrolling`] moves it for a
 /// pointer that far past the band's inner edge.
 pub const LIST_DRAG_SCROLL_EDGE: f32 = 44.0;
-
-/// A block a frame draws away from the place layout gives it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct MovedBlock {
-    /// The block.
-    pub block: BlockId,
-    /// How far right and down of its place it is drawn, in whole pixels.
-    pub moved_by: Vector,
-}
-
-/// What a frame draws of a list drag.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ListDragFrame {
-    /// The blocks drawn away from their places, in the order they are drawn: the other blocks of the list, then the
-    /// lifted blocks over them.
-    pub moved: Vec<MovedBlock>,
-    /// The list item lifted, while one is.
-    pub lifted_item: Option<BlockId>,
-    /// Whether a later frame would draw anything else, so that another frame is wanted.
-    pub goes_on: bool,
-}
-
-/// What releasing the pointer does to a list drag.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ListDragRelease {
-    /// No list marker was pressed.
-    NotPressed,
-    /// The list marker of the item was pressed and released without lifting it.
-    Clicked(BlockId),
-    /// The lifted item dropped: the edit that moves it, or `None` where it lands where it started.
-    Dropped(Option<Edit>),
-}
-
-/// The blocks and the view a list drag follows the pointer over.
-#[derive(Debug)]
-pub struct ListDragScene<'a> {
-    /// The loaded blocks, which the list item lifts from.
-    pub run: LoadedRun<'a>,
-    /// The notebook view, which places the blocks and scrolls near its edges.
-    pub view: &'a mut NotebookView,
-    /// How far right one indent puts a block, in pixels.
-    pub indent_step: u16,
-}
 
 /// A list item dragged with its child blocks, from a press on its list marker until its blocks have slid to their
 /// places.
@@ -170,8 +131,12 @@ impl ListDragging {
     }
 
     /// Lifts the item of a press held on its list marker once [`LIST_DRAG_HOLD`] is up at `time`, where it was
-    /// pressed. Gives whether it lifted now.
-    pub fn lift_when_held(&mut self, scene: &mut ListDragScene<'_>, time: HostTime) -> bool {
+    /// pressed. Gives [`Action::LiftListItem`] when it lifted now.
+    pub fn lift_when_held(
+        &mut self,
+        scene: &mut ListDragScene<'_>,
+        time: HostTime,
+    ) -> Option<Action> {
         let State::Pressed {
             item,
             at,
@@ -179,15 +144,24 @@ impl ListDragging {
             ..
         } = self.state
         else {
-            return false;
+            return None;
         };
         if self.hold_ends_at().is_none_or(|ends_at| time < ends_at) {
-            return false;
+            return None;
         }
         self.state = lifted(item, (at.x, notebook_y), scene, self.slide_time())
             .map_or(State::Idle, |lifted| State::Lifted(Box::new(lifted)));
         self.follow(at, scene.view, time);
-        self.is_lifted()
+        self.lifted_item().map(Action::LiftListItem)
+    }
+
+    /// The list item lifted, while one is.
+    #[must_use]
+    pub fn lifted_item(&self) -> Option<BlockId> {
+        match &self.state {
+            State::Lifted(lifted) => lifted.item.lifted().first().copied(),
+            _ => None,
+        }
     }
 
     /// Whether a press on a list marker is down, lifted or not, so that the drag takes the pointer's moves and its
@@ -212,13 +186,13 @@ impl ListDragging {
 
     /// Follows the pointer moved to `point` of the viewport at `time`, lifting the pressed item once a press that
     /// lifts by moving is [`LIST_DRAG_THRESHOLD`] from where it pressed. A hold that moves [`LIST_DRAG_HOLD_SLOP`]
-    /// before it is up lets go of the press. Gives whether the drag takes the move: while a press is down.
+    /// before it is up lets go of the press. The drag takes the move while a press is down.
     pub fn move_pointer(
         &mut self,
         point: Point,
         scene: &mut ListDragScene<'_>,
         time: HostTime,
-    ) -> bool {
+    ) -> ListDragMove {
         match &mut self.state {
             State::Pressed {
                 item,
@@ -230,21 +204,24 @@ impl ListDragging {
                 if matches!(lift, ListDragLift::ByHolding(_)) {
                     if moved >= LIST_DRAG_HOLD_SLOP {
                         self.state = State::Idle;
-                        return false;
+                        return ListDragMove::NotTaken;
                     }
                 } else if moved >= LIST_DRAG_THRESHOLD {
                     let (item, press_x, press_y) = (*item, at.x, *notebook_y);
                     self.state = lifted(item, (press_x, press_y), scene, self.slide_time())
                         .map_or(State::Idle, |lifted| State::Lifted(Box::new(lifted)));
                     self.follow(point, scene.view, time);
+                    if let Some(item) = self.lifted_item() {
+                        return ListDragMove::Lifted(Action::LiftListItem(item));
+                    }
                 }
-                true
+                ListDragMove::Taken
             }
             State::Lifted(_) => {
                 self.follow(point, scene.view, time);
-                true
+                ListDragMove::Taken
             }
-            State::Idle | State::Settling(_) => false,
+            State::Idle | State::Settling(_) => ListDragMove::NotTaken,
         }
     }
 
@@ -270,17 +247,36 @@ impl ListDragging {
         view.viewport_anchor_on(steady.block)
     }
 
-    /// Ends the press at `time`, with the blocks where `view` places them: a press that never lifted is a click on its list marker, and a lifted item drops
-    /// where it would land, its blocks sliding from where they were drawn to their places once the edit is made.
-    pub fn release(&mut self, view: &NotebookView, time: HostTime) -> ListDragRelease {
+    /// Ends the press at `time`, with the blocks of `run` where `view` places them: a press that never lifted is a
+    /// click on its list marker, and a lifted item drops where it would land, its blocks sliding from where they were
+    /// drawn to their places once the edit is made.
+    pub fn release(
+        &mut self,
+        view: &NotebookView,
+        run: LoadedRun<'_>,
+        time: HostTime,
+    ) -> ListDragRelease {
         match std::mem::take(&mut self.state) {
-            State::Pressed { item, .. } => ListDragRelease::Clicked(item),
+            State::Pressed { item, .. } => {
+                let is_checkbox = NoteBlock::place_in(run.blocks, item).is_some_and(|place| {
+                    matches!(run.blocks[place].block.kind(), Kind::Checkbox { .. })
+                });
+                if is_checkbox {
+                    ListDragRelease::Acts(Action::ToggleCheckedAt(item))
+                } else {
+                    ListDragRelease::ClickedMarker(item)
+                }
+            }
             State::Lifted(lifted) => {
-                let edit = lifted
+                let lands_where_it_started = lifted
                     .item
-                    .landing_edit(lifted.place.gap, lifted.place.indent);
-                self.state = State::Settling(settling(&lifted, view, edit.is_none(), time));
-                ListDragRelease::Dropped(edit)
+                    .landing_edit(lifted.place.gap, lifted.place.indent)
+                    .is_none();
+                self.state = State::Settling(settling(&lifted, view, lands_where_it_started, time));
+                ListDragRelease::Acts(Action::DropListItem {
+                    gap: lifted.place.gap,
+                    indent: lifted.place.indent,
+                })
             }
             idle_or_settling => {
                 self.state = idle_or_settling;
@@ -290,17 +286,17 @@ impl ListDragging {
     }
 
     /// Cancels the drag at `time`, with the blocks where `view` places them, as Escape does: a lifted item goes back, sliding to its place with the blocks of
-    /// its list. Gives whether there was a press to cancel.
-    pub fn cancel(&mut self, view: &NotebookView, time: HostTime) -> bool {
+    /// its list. Gives [`Action::PutBackListItem`] when there was a press to cancel.
+    pub fn cancel(&mut self, view: &NotebookView, time: HostTime) -> Option<Action> {
         match std::mem::take(&mut self.state) {
-            State::Pressed { .. } => true,
+            State::Pressed { .. } => Some(Action::PutBackListItem),
             State::Lifted(lifted) => {
                 self.state = State::Settling(settling(&lifted, view, true, time));
-                true
+                Some(Action::PutBackListItem)
             }
             idle_or_settling => {
                 self.state = idle_or_settling;
-                false
+                None
             }
         }
     }

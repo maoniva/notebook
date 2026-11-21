@@ -7,6 +7,39 @@ use super::{ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange,
 use crate::typing::{TypedPiece, typed_pieces};
 
 impl InterfaceModel {
+    pub(super) fn keep_typing_format_at(&mut self, typed_at: Selection) {
+        if let (Some(held), Some(selection)) = (self.typing_format.as_mut(), self.selection)
+            && held.caret == typed_at
+        {
+            held.caret = selection.selection();
+        }
+    }
+
+    fn let_go_of_typing_format_unless(&mut self, selection: Selection) {
+        if self
+            .typing_format
+            .is_some_and(|held| held.caret != selection)
+        {
+            self.typing_format = None;
+        }
+    }
+
+    pub(super) fn select_from_platform(&mut self, selection: Selection) {
+        let selection = self.selection().map_or(selection, |kept| {
+            let keep =
+                |set: TextPosition, kept: TextPosition| if set.is_at(kept) { kept } else { set };
+            Selection {
+                anchor: keep(selection.anchor, kept.anchor),
+                head: keep(selection.head, kept.head),
+            }
+        });
+        if self.selection() != Some(selection) {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
+        self.let_go_of_typing_format_unless(selection);
+        self.set_selection(selection);
+    }
+
     pub(super) fn type_text(
         &mut self,
         over: TextRange,

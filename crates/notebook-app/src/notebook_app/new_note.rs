@@ -1,4 +1,5 @@
 use notebook_editing::{Edit, plan_edit};
+use notebook_editor::Action;
 use notebook_model::{NoteId, Selection, TextOffset, TextPosition};
 
 use super::NotebookApp;
@@ -48,9 +49,10 @@ impl NotebookApp {
         )
         .ok()?;
         self.library.end_undo_step();
-        self.apply_with_layout_and_selection(&planned.patch, |library, time| {
+        self.apply_with_layout(&planned.patch, |library, time| {
             library.apply(&planned.patch, time);
         });
+        self.apply_action(Action::PlaceCaretAtLaunch(caret), self.last_event_time);
         Some((note, caret))
     }
 }

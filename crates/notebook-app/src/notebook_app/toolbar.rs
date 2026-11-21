@@ -6,7 +6,7 @@ use host_contract::{
 };
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
-use notebook_editor::{Action, NamedAction, ToolbarShowing, formats_throughout};
+use notebook_editor::{Action, NamedAction, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
@@ -47,10 +47,6 @@ impl NotebookApp {
             theme_for(state),
             state.abilities,
         ));
-    }
-
-    pub(super) fn show_toolbar(&mut self) {
-        self.apply_action(Action::ShowToolbar, self.last_event_time);
     }
 
     pub(super) fn follow_toolbar_shown(&mut self) {
@@ -129,12 +125,12 @@ impl NotebookApp {
             .is_some_and(|selection| !selection.is_caret())
     }
 
-    pub(super) fn show_toolbar_for_mouse_move(&mut self) {
+    pub(super) fn show_toolbar_for_mouse_move(&mut self, time: HostTime) {
         if self.model.toolbar() == ToolbarShowing::Hidden
             && self.selection_holds_characters()
             && self.model.selection() != self.toolbar.hidden_over
         {
-            self.show_toolbar();
+            self.apply_action(Action::ShowToolbar, time);
         }
     }
 

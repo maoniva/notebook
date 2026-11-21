@@ -12,7 +12,7 @@ use notebook_drawing::{
     draw_composing_underlines, draw_paper, draw_viewport_with_moved_blocks,
 };
 use notebook_editor::{
-    CaretBlink, ClickCounting, InterfaceModel, PointerSelecting, TextSizeSteps, ViewportScrolling,
+    CaretBlink, InterfaceModel, PointerSelecting, TextSizeSteps, ViewportScrolling,
 };
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
@@ -164,8 +164,7 @@ pub struct NotebookApp {
     drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
     selection_head_note: Option<SelectionHeadNote>,
-    pointer_selecting: Option<PointerSelecting>,
-    click_counting: ClickCounting,
+    pointer_selecting: PointerSelecting,
     scroller_move_reason: Option<ScrollReason>,
     drawn_bounce: i32,
     caret_blink: CaretBlink,
@@ -224,8 +223,7 @@ impl NotebookApp {
             drawn_scrolled_distance: 0,
             scroller: None,
             selection_head_note: None,
-            pointer_selecting: None,
-            click_counting: ClickCounting::default(),
+            pointer_selecting: PointerSelecting::default(),
             scroller_move_reason: None,
             drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),
@@ -385,7 +383,7 @@ impl NotebookApp {
         self.follow_momentum(request.time);
         self.scroll_while_selecting(request.time);
         self.load_around_viewport(request.time);
-        let _ = self.follow_pointer_with_selection_head();
+        let _ = self.follow_pointer_with_selection_head(request.time);
         self.keep_scrolling_while_selecting();
         self.tell_scroller();
         let state = self

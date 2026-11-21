@@ -4,12 +4,11 @@ use host_contract::{
     PointerKind, PointerPhase, PointerShape, ScrollReason,
 };
 use notebook_drawing::Typography;
-use notebook_editing::StepJoining;
 use notebook_editor::{
-    LIST_MARKER_REACH, ListDragFrame, ListDragLift, ListDragPress, ListDragRelease, ListDragScene,
-    ListDragging, list_marker_hit_area,
+    Action, LIST_MARKER_REACH, ListDragFrame, ListDragLift, ListDragMove, ListDragPress,
+    ListDragRelease, ListDragScene, ListDragging, list_marker_hit_area,
 };
-use notebook_model::{Block, BlockId, Kind};
+use notebook_model::BlockId;
 
 use super::NotebookApp;
 
@@ -47,7 +46,7 @@ impl NotebookApp {
             }
             PointerPhase::Enter | PointerPhase::Move
                 if pointer.kind == PointerKind::Mouse
-                    && self.pointer_selecting.is_none()
+                    && !self.pointer_selecting.is_pressed()
                     && self
                         .list_marker_at(pointer.position, pointer.kind)
                         .is_some() =>
@@ -94,11 +93,12 @@ impl NotebookApp {
             view,
             indent_step,
         };
-        let lifted = self.list_drag.dragging.lift_when_held(&mut scene, time);
-        if lifted {
-            self.requests.push(HostRequest::Frame);
-        }
-        lifted
+        let Some(lifted) = self.list_drag.dragging.lift_when_held(&mut scene, time) else {
+            return false;
+        };
+        self.apply_action(lifted, time);
+        self.requests.push(HostRequest::Frame);
+        true
     }
 
     pub(super) fn cancel_list_drag(&mut self, time: HostTime) -> EventOutcome {
@@ -106,9 +106,10 @@ impl NotebookApp {
         let Some(view) = self.view.as_ref() else {
             return EventOutcome::Ignored;
         };
-        if !self.list_drag.dragging.cancel(view, time) {
+        let Some(put_back) = self.list_drag.dragging.cancel(view, time) else {
             return EventOutcome::Ignored;
-        }
+        };
+        self.apply_action(put_back, time);
         self.ask_for_pointer_shape(PointerShape::Arrow);
         self.requests.push(HostRequest::Frame);
         EventOutcome::Handled
@@ -132,6 +133,7 @@ impl NotebookApp {
         if view.viewport_offset() != viewport_offset {
             self.scroller_move_reason = Some(ScrollReason::Reveal);
         }
+        self.put_back_list_item_the_drag_let_go_of(time);
         if frame.goes_on {
             self.requests.push(HostRequest::Frame);
         }
@@ -209,10 +211,15 @@ impl NotebookApp {
             view,
             indent_step,
         };
-        let taken = self
+        let moved = self
             .list_drag
             .dragging
             .move_pointer(point, &mut scene, time);
+        let taken = moved != ListDragMove::NotTaken;
+        if let ListDragMove::Lifted(lifted) = moved {
+            self.apply_action(lifted, time);
+        }
+        self.put_back_list_item_the_drag_let_go_of(time);
         if self.list_drag.dragging.is_lifted() {
             if !was_lifted {
                 self.ask_for_pointer_shape(PointerShape::Grabbing);
@@ -222,37 +229,35 @@ impl NotebookApp {
         taken
     }
 
+    fn put_back_list_item_the_drag_let_go_of(&mut self, time: HostTime) {
+        if self.model.dragged_list_item().is_some() && !self.list_drag.dragging.is_lifted() {
+            self.apply_action(Action::PutBackListItem, time);
+        }
+    }
+
     fn release_list_drag(&mut self, point: Point, time: HostTime) {
         let Some(view) = self.view.as_mut() else {
             return;
         };
         let steady_anchor = self.list_drag.dragging.steady_viewport_anchor(view);
-        match self.list_drag.dragging.release(view, time) {
+        let run = self.library.loaded_run();
+        match self.list_drag.dragging.release(view, run, time) {
             ListDragRelease::NotPressed => {}
-            ListDragRelease::Clicked(item) => self.click_list_marker(item, point, time),
-            ListDragRelease::Dropped(edit) => {
-                self.library.end_undo_step();
-                if edit.is_some_and(|edit| self.apply_edit_joining(&edit, StepJoining::Alone)) {
-                    if let (Some(view), Some(anchor)) = (self.view.as_mut(), steady_anchor) {
-                        view.set_viewport_anchor(anchor);
-                    }
-                    self.report_own_change(true);
+            ListDragRelease::ClickedMarker(_) => {
+                self.start_selecting(point, Modifiers::NONE, time);
+                self.stop_selecting(time);
+            }
+            ListDragRelease::Acts(checked @ Action::ToggleCheckedAt(_)) => {
+                self.apply_action(checked, time);
+            }
+            ListDragRelease::Acts(dropped) => {
+                let moved = self.apply_action(dropped, time) == EventOutcome::Handled;
+                if moved && let (Some(view), Some(anchor)) = (self.view.as_mut(), steady_anchor) {
+                    view.set_viewport_anchor(anchor);
                 }
                 self.ask_for_pointer_shape(PointerShape::Grab);
                 self.requests.push(HostRequest::Frame);
             }
-        }
-    }
-
-    fn click_list_marker(&mut self, item: BlockId, point: Point, time: HostTime) {
-        if matches!(
-            self.loaded_block(item).map(Block::kind),
-            Some(Kind::Checkbox { .. })
-        ) {
-            self.check_by_press(item, time);
-        } else {
-            self.start_selecting(point, Modifiers::NONE, time);
-            self.stop_selecting();
         }
     }
 }

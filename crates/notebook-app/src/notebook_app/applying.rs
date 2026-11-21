@@ -1,12 +1,14 @@
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
-use host_contract::{EventOutcome, HostRequest, HostTime, ScrollReason, ServiceRequest};
+use host_contract::{
+    EventOutcome, HostRequest, HostTime, PointerButton, ScrollReason, ServiceRequest,
+};
 use notebook_drawing::BlockLayout;
 use notebook_editing::LoadedRun;
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, ContentChange, InterfaceModel, LoadedNotebook, NamedAction,
-    NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, ToolbarShowing, UnmovedChange,
+    NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, Time};
@@ -146,10 +148,6 @@ impl NotebookApp {
                 Ok(applied) => return self.carry_out(applied, &before, time),
             }
         }
-    }
-
-    pub(super) fn apply_unmoved(&mut self, change: UnmovedChange) {
-        let _ = self.apply_over_loaded_notebook(Action::Unmoved(change), &[]);
     }
 
     fn apply_over_loaded_notebook(
@@ -314,7 +312,16 @@ impl NotebookApp {
         let toolbar_before = before.model.toolbar();
         if toolbar == ToolbarShowing::Shown
             && (toolbar_before == ToolbarShowing::Hidden
-                || matches!(action, Action::ShowToolbar | Action::EditMenuWanted { .. }))
+                || matches!(
+                    action,
+                    Action::ShowToolbar
+                        | Action::Press {
+                            button: PointerButton::Secondary,
+                            ..
+                        }
+                        | Action::ReleasePress
+                        | Action::EditMenuWanted { .. }
+                ))
         {
             self.follow_toolbar_shown();
         }

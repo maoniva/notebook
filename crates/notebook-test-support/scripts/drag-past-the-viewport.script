@@ -66,3 +66,7 @@ expect no frame
 release at 240 -100
 expect selection from note 4 block 12 offset 518 to note 1 block 1 offset 0
 expect blocks loaded from note 1 block 1 to note 4 block 12
+
+# The release shows the toolbar over the selection.
+refresh
+expect toolbar at 63 32 354 by 36

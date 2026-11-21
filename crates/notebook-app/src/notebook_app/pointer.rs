@@ -29,7 +29,7 @@ impl NotebookApp {
             PointerPhase::Enter | PointerPhase::Move => {
                 if !self.drag_selection(pointer.position, time) {
                     self.show_pointer_shape(pointer.position);
-                    self.show_toolbar_for_mouse_move();
+                    self.show_toolbar_for_mouse_move(time);
                 }
                 EventOutcome::Handled
             }
@@ -42,7 +42,7 @@ impl NotebookApp {
                 }
             }
             PointerPhase::Up if primary => {
-                self.stop_selecting();
+                self.stop_selecting(time);
                 EventOutcome::Handled
             }
             PointerPhase::Down if secondary => {
