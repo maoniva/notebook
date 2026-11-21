@@ -559,6 +559,54 @@ it reads no block row; in the middle of the 8,200-block note that is about 4,000
 millisecond. The answer is the blocks in notebook order, each tagged with its note's id, and which of them is the block
 at the place, so that the caller knows whether either walk stopped at an end of the notebook.
 
+## Counting the list numbers above a read
+
+A numbered item's number counts the numbered items at its indent back to the nearest block that is shallower, or
+that is at its indent and is not a list item, or to the start of its note (`GLOSSARY.md`, "List"; `notebook-model`'s `ListNumbering`).
+When the loaded blocks start inside a list, the items it counts are partly above them, so a read whose first block
+becomes the first loaded block also gives the list numbering in force there: for each indent, how many numbered
+items count at it just before the read's first block, and that block's note. Those reads are the launch read, a read
+around a place, a read of a note's last blocks and a read backward from a block. A read forward joins the loaded
+blocks at their end and leaves their first block as it was, so it gives none, and a read of a note's first blocks or
+of the whole note starts at the note's start, where every count is 0.
+
+The app numbers the loaded blocks from that numbering instead of from nothing, so an item shows its number in the
+first frame that draws it and keeps it as the blocks above load. Neither the blocks above nor their layouts are
+needed, and the library file does not change: the count is worked out from each row's `kind` and `indent`, inside
+the read's own transaction, so it agrees with the blocks read.
+
+It walks back through the note from the read's first block, a page of rows at a time: 16 rows, then each page
+four times the one before, up to 4,096:
+
+```sql
+SELECT order_key, kind, checkbox_checked, indent FROM blocks
+WHERE note_row = (SELECT note_row FROM notes WHERE id = :note_id) AND order_key < :order_key
+ORDER BY order_key DESC LIMIT :page;
+```
+
+Every indent starts open. Going back, a block at indent `i` closes every indent deeper than `i`; at `i` itself, a
+numbered item adds one to the count while `i` is open, a bullet or checkbox list item leaves it, and any other block
+closes it. The walk stops as soon as every indent is closed, or at the note's start, and the next page starts at
+the last order key of the one before. A body block or a heading at indent 0 closes them all, so in most notes the
+walk reads a handful of rows; it reads back to the list's start only through a list, and only as far as the start
+of the outermost list the read's first block is in.
+
+Each page is one seek in `blocks_in_order` and reads the rows it returns. The first page is small because most walks
+stop within it, and a page costs the rows it returns whether or not the walk needs them all; pages of 256 rows from
+the start made the count cost 0.33 ms a read, where 16 rows cost under 0.1 ms. A list of a few thousand items costs
+a few thousand rows of three small values.
+
+Measured on 20 November 2026 on the Linux machine, in the middle of the 8,200-block note of the large generated
+library (block 4,100, whose walk back reads 33 rows to a body block at indent 0), 200 reads of 46 blocks each, with
+other builds running: a read around the place took 0.65 ms at the median with the count and 0.47 ms without it; a
+read backward 0.37 ms with it and 0.30 ms without. At blocks 2,000 and 6,000 the count added 0.06 to 0.08 ms. The
+budget for reading one screen of blocks, 95 in 100 within 4 ms (`docs/architecture.md`), holds.
+
+The app keeps the numbering in force before its first loaded block. A read that takes the place of the loaded
+blocks, or a read backward, brings a new one. When blocks are let go of at the start, the app runs the numbering on
+over the blocks it lets go of, so it needs nothing from storage. An edit touches only loaded blocks, so it never
+changes the numbering above them.
+
 ## Knowing the notebook height
 
 The notebook height is every note view and note separator (`GLOSSARY.md`). Step 3 of the launch read gives

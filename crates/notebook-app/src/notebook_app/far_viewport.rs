@@ -48,7 +48,7 @@ impl NotebookApp {
         let environment = text_layout_environment(state, self.model.text_size());
         let viewport_height = i64::from(self.viewport_height());
         let loaded = self.library.loaded_blocks();
-        let numbers = list_numbers(loaded);
+        let numbers = list_numbers(self.library.list_numbering_before_loaded(), loaded);
         let Some(place) = self.library.place_of(block) else {
             return 0;
         };

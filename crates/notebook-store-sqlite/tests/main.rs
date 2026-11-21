@@ -2,6 +2,7 @@
 //! SQLite.
 
 mod library_file;
+mod list_numbering_above;
 mod messages;
 mod reading_a_note;
 mod reading_and_writing;

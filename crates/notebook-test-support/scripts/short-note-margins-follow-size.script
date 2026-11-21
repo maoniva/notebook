@@ -1,6 +1,7 @@
-# A short note's note view is as tall as the viewport, with the room its blocks leave split between its margins.
-# While the person writes in it, its margins are held, so the text above the caret stays where it is on screen
-# whichever block keeps the viewport anchor, and only the blocks after a new line move.
+# A short note's note view is as tall as the viewport, with the room its blocks leave split between its margins: 40
+# parts in 100 above them and the rest below. The margins follow the note's size on every edit, so each line added
+# moves the text up by 40 parts in 100 of the line's height, and a line deleted moves it back down. Only an
+# on-screen keyboard holds them (`short-note-margins-hold-while-keyboard-up`).
 #
 # The first note is longer than the viewport, so its note view ends 64 pixels below its last block, at 808, with
 # the note separator there. The second note's view starts at 809; its blocks are 44 and 34 tall, so 157 of the 394
@@ -40,30 +41,30 @@ expect viewport offset 809
 expect block tops 1030 1074
 expect caret at note 2 block 2 offset 43
 
-# Return makes a block 34 pixels tall. Without the hold, the top margin would lose 13 of those pixels and the viewport
-# anchor would move the viewport up by as much, bringing the note separator into view.
+# Return makes a block 34 pixels tall, which leaves 360 pixels of room: 144 go above, so the text moves up by 13
+# and the viewport and the note separator stay.
 press keys for split block
 refresh
 expect frame
 expect viewport offset 809
-expect block tops 1030 1074 1108
+expect block tops 1017 1061 1095
 type "Milk"
 refresh
 expect frame
 expect viewport offset 809
-expect block tops 1030 1074 1108
+expect block tops 1017 1061 1095
 press keys for split block
 refresh
 expect frame
 expect viewport offset 809
-expect block tops 1030 1074 1108 1142
+expect block tops 1003 1047 1081 1115
 
-# Deleting the lines again shrinks the note, and its text still stays where it is.
+# Deleting the lines again moves the text back down as far.
 press keys for delete backward
 refresh
 expect frame
 expect viewport offset 809
-expect block tops 1030 1074 1108
+expect block tops 1017 1061 1095
 press keys for delete backward
 press keys for delete backward
 press keys for delete backward
@@ -74,8 +75,8 @@ expect frame
 expect viewport offset 809
 expect block tops 1030 1074
 
-# Scrolled up so that the first note's last block holds the viewport anchor, a new line in the second note would
-# move its text up by the 13 pixels its top margin lost. Held, the heading and the block the caret is in stay.
+# Scrolled up so that the first note's last block holds the viewport anchor, a new line in the second note moves
+# its text up just the same, and the first note's block stays.
 scroll 89 pixels up
 refresh
 expect frame
@@ -88,9 +89,9 @@ press keys for split block
 refresh
 expect frame
 expect viewport offset 720
-expect block tops 710 1030 1074 1108
+expect block tops 710 1017 1061 1095
 type "Bread"
 refresh
 expect frame
-expect block tops 710 1030 1074 1108
+expect block tops 710 1017 1061 1095
 expect no drift

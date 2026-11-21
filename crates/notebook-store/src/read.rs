@@ -1,12 +1,13 @@
-use notebook_model::{BlockId, NoteId, NotebookId};
+use notebook_model::{BlockId, ListNumbering, NoteId, NotebookId};
 
 use crate::database::{Database, Row, Value};
 use crate::environments::use_environment;
 use crate::error::StoreError;
 use crate::library_file::{in_read_transaction, in_write_transaction};
+use crate::list_numbering_above::list_numbering_above;
 use crate::requests::{
-    BlocksAround, BlocksRequest, Direction, LaunchAnchor, LaunchRequest, LaunchedNotebook,
-    NoteBlock, NotePart, NoteRequest, NoteSummary,
+    BlocksAround, BlocksRead, BlocksRequest, Direction, LaunchAnchor, LaunchRequest,
+    LaunchedNotebook, NoteBlock, NotePart, NoteRequest, NoteSummary,
 };
 use crate::rows::{
     BLOCK_COLUMNS, block_from_row, id, id_value, integer, number_value, optional_integer, text,
@@ -31,11 +32,13 @@ pub fn read_at_launch(
         let environment_row = use_environment(database, &request.environment, request.now)?;
         let notes = note_summaries(database, notebook_row, environment_row)?;
         let anchor = launch_anchor(database, notebook_row, environment_row)?;
-        let blocks = match &anchor {
+        let (blocks, list_numbering) = match &anchor {
             Some((_, start)) => {
-                blocks_around(database, start, request.blocks_before, request.blocks_after)?.blocks
+                let around =
+                    blocks_around(database, start, request.blocks_before, request.blocks_after)?;
+                (around.blocks, around.list_numbering)
             }
-            None => Vec::new(),
+            None => (Vec::new(), ListNumbering::default()),
         };
         Ok(Some(LaunchedNotebook {
             id: NotebookId::new(id(notebook, 1)?),
@@ -43,6 +46,7 @@ pub fn read_at_launch(
             notes,
             viewport_anchor: anchor.map(|(anchor, _)| anchor),
             blocks,
+            list_numbering,
         }))
     })
 }
@@ -51,7 +55,7 @@ pub fn read_at_launch(
 pub fn read_blocks(
     database: &mut impl Database,
     request: &BlocksRequest,
-) -> Result<Vec<NoteBlock>, StoreError> {
+) -> Result<BlocksRead, StoreError> {
     in_read_transaction(database, |database| {
         let rows = database.run(
             "SELECT n.notebook_row, n.note_row, n.id, n.created, b.order_key \
@@ -62,10 +66,17 @@ pub fn read_blocks(
         let start = walk_start_from_row(row, 0, false)?;
         let limit = whole_count(request.count);
         let mut blocks = walk(database, &start, request.direction, limit)?;
-        if request.direction == Direction::Backward {
-            blocks.reverse();
-        }
-        Ok(blocks)
+        let list_numbering = match request.direction {
+            Direction::Forward => None,
+            Direction::Backward => {
+                blocks.reverse();
+                Some(list_numbering_before(database, &blocks)?)
+            }
+        };
+        Ok(BlocksRead {
+            blocks,
+            list_numbering,
+        })
     })
 }
 
@@ -73,7 +84,7 @@ pub fn read_blocks(
 pub fn read_note(
     database: &mut impl Database,
     request: &NoteRequest,
-) -> Result<Vec<NoteBlock>, StoreError> {
+) -> Result<BlocksRead, StoreError> {
     in_read_transaction(database, |database| {
         let rows = database.run(
             "SELECT note_row FROM notes WHERE id = :note_id",
@@ -109,7 +120,11 @@ pub fn read_note(
         if matches!(request.part, NotePart::Last(_)) {
             blocks.reverse();
         }
-        Ok(blocks)
+        let list_numbering = Some(list_numbering_before(database, &blocks)?);
+        Ok(BlocksRead {
+            blocks,
+            list_numbering,
+        })
     })
 }
 
@@ -246,10 +261,22 @@ pub fn blocks_around(
     blocks.reverse();
     let place_index = blocks.len();
     blocks.extend(walk(database, start, Direction::Forward, after)?);
+    let list_numbering = list_numbering_before(database, &blocks)?;
     Ok(BlocksAround {
         blocks,
         place_index,
+        list_numbering,
     })
+}
+
+fn list_numbering_before(
+    database: &mut impl Database,
+    blocks: &[NoteBlock],
+) -> Result<ListNumbering, StoreError> {
+    blocks.first().map_or_else(
+        || Ok(ListNumbering::default()),
+        |first| list_numbering_above(database, first),
+    )
 }
 
 fn whole_count(count: u32) -> usize {

@@ -1,4 +1,6 @@
-use notebook_editing::{Edit, LoadedRun, PlannedEdit, StepJoining, apply_patch, plan_edit};
+use notebook_editing::{
+    Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, apply_patch, plan_edit,
+};
 use notebook_model::{NoteBlock, Selection, TextPosition};
 
 use super::{Applied, Ask, ContentChange, LoadedNotebook, NoteBlockCount, ReadFirst, StepPatch};
@@ -124,6 +126,25 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     ) -> Option<Selection> {
         let planned = self.plan(edit, selection)?;
         Some(self.make_edit(planned, Some(joining)))
+    }
+
+    /// Plans `edit` and records it as `edit` does, asking first for the rest of the notes `selection` is in when
+    /// the edit needs blocks of them that are not loaded.
+    pub fn edit_reading_notes(
+        &mut self,
+        edit: &Edit,
+        selection: Selection,
+        joining: StepJoining,
+    ) -> Result<Option<Selection>, ReadFirst> {
+        self.copy_blocks_once_edited();
+        match plan_edit(edit, self.run(), selection) {
+            Ok(planned) => Ok(Some(self.make_edit(planned, Some(joining)))),
+            Err(Refusal::NeighbourNotLoaded) => {
+                self.read(ReadFirst::RestOfNotes(selection))?;
+                Ok(None)
+            }
+            Err(_) => Ok(None),
+        }
     }
 
     pub fn change(&mut self, change: ContentChange) {
