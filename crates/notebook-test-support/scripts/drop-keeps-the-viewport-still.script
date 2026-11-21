@@ -1,7 +1,7 @@
 # A drop moves nothing on screen but the blocks of its list, even when the item dropped was the block at the top of
 # the viewport, which the viewport anchor keeps in its place as heights change: the anchor moves to a block the drop
 # leaves where it is. Here the new note's view starts at the top of the viewport, with its first item, the anchor,
-# 40 in 100 of the room left below its top margin.
+# 40 in 100 of the room left below its top margin: 64 + 268 of the 670 its three lines leave.
 
 library small
 host linux desktop
@@ -19,20 +19,20 @@ press keys for select all
 press keys for bullet
 refresh
 expect viewport offset 4372
-expect blocks drawn at 359 393 427
+expect blocks drawn at 332 366 400
 
-press at 296 372
-move pointer to 296 452
-release at 296 452
+press at 296 345
+move pointer to 296 425
+release at 296 425
 expect note 5 blocks bullet "Two", bullet "Three", bullet "One"
 expect viewport offset 4372
 
 # Released at once, before Two and Three slid up, every block slides from where it was drawn.
 refresh
-expect blocks drawn at 393 427 439
+expect blocks drawn at 366 400 412
 wait 100 ms
 refresh
-expect blocks drawn at 376 410 433
+expect blocks drawn at 349 383 406
 wait 100 ms
 refresh
-expect blocks drawn at 359 393 427
+expect blocks drawn at 332 366 400
