@@ -74,7 +74,7 @@ impl NotebookApp {
         let (mut above, mut below) = laid_out_reach(view);
         let environment = text_layout_environment(state, self.model.text_size());
         let loaded = self.library.loaded_blocks();
-        let numbers = list_numbers(loaded);
+        let numbers = list_numbers(self.library.list_numbering_before_loaded(), loaded);
         let mut laid_out = 0;
         while laid_out < amount {
             let upward = match (stretch.blocks_left_above(), stretch.blocks_left_below()) {

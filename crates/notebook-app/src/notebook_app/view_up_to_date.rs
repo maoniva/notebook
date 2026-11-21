@@ -1,7 +1,7 @@
 use super::NotebookApp;
 use std::collections::hash_map::Entry;
 
-use notebook_drawing::{ListNumbering, lay_out_block};
+use notebook_drawing::lay_out_block;
 use text_layout::TextLayoutEnvironment;
 
 use crate::block_layouts::LayingOut;
@@ -72,7 +72,7 @@ impl NotebookApp {
         environment: TextLayoutEnvironment,
         laying_out: LayingOut,
     ) {
-        let mut numbering = ListNumbering::default();
+        let mut numbering = self.library.list_numbering_before_loaded().clone();
         for note_block in self.library.loaded_blocks() {
             let block = &note_block.block;
             let list_number = numbering.number(note_block.note, block);
