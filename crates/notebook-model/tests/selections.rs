@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, Id, Selection, TextOffset, TextPosition, Time};
+use notebook_model::{Affinity, BlockId, Id, Selection, TextOffset, TextPosition, Time};
 
 fn block(random: u8) -> BlockId {
     BlockId::new(Id::new(
@@ -8,10 +8,10 @@ fn block(random: u8) -> BlockId {
 }
 
 fn position(block: BlockId, text: &str, byte: usize) -> TextPosition {
-    TextPosition {
+    TextPosition::new(
         block,
-        text_offset: TextOffset::new(text, byte).expect("a character boundary"),
-    }
+        TextOffset::new(text, byte).expect("a character boundary"),
+    )
 }
 
 #[test]
@@ -47,4 +47,16 @@ fn a_selection_can_end_in_another_block() {
     let selection = Selection { anchor, head };
     assert!(!selection.is_caret());
     assert_eq!(selection.head.block, block(2));
+}
+
+#[test]
+fn a_selection_between_the_two_sides_of_one_text_offset_is_a_caret_at_its_head() {
+    let anchor = position(block(1), "Eggs", 2);
+    let head = TextPosition {
+        affinity: Affinity::Before,
+        ..anchor
+    };
+    let selection = Selection { anchor, head };
+    assert!(selection.is_caret());
+    assert_eq!(selection.caret_position(), Some(head));
 }

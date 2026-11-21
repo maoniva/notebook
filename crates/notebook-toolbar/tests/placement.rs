@@ -22,10 +22,10 @@ fn first() -> BlockId {
 }
 
 fn at(block: BlockId, offset: usize) -> TextPosition {
-    TextPosition {
+    TextPosition::new(
         block,
-        text_offset: TextOffset::new(&"x".repeat(40), offset).expect("an offset in the text"),
-    }
+        TextOffset::new(&"x".repeat(40), offset).expect("an offset in the text"),
+    )
 }
 
 fn span(block: BlockId, from: usize, to: usize) -> Selection {

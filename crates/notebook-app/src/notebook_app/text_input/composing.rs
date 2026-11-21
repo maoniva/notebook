@@ -162,10 +162,7 @@ impl NotebookApp {
             let byte = start.text_offset.get() + offset.0.min(text.len());
             TextOffset::new(shown_block.text(), byte)
                 .ok()
-                .map(|offset| TextPosition {
-                    block: start.block,
-                    text_offset: offset,
-                })
+                .map(|offset| TextPosition::new(start.block, offset))
         };
         let anchor = at_text(selection_in_text.start).unwrap_or(start);
         let head = at_text(selection_in_text.end).unwrap_or(anchor);
@@ -233,10 +230,7 @@ impl NotebookApp {
         ) else {
             return;
         };
-        let at = |offset| TextPosition {
-            block: block_id,
-            text_offset: offset,
-        };
+        let at = |offset| TextPosition::new(block_id, offset);
         self.select_from_to(at(start), at(end));
         let edit = Edit::ReplaceText {
             block: block_id,

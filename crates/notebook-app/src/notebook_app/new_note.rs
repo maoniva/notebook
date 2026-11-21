@@ -105,10 +105,7 @@ impl NotebookApp {
         let created = self.wall_time(self.last_event_time);
         let note = self.new_ids.note_id(created);
         let block = self.new_ids.block_id(created);
-        let caret = TextPosition {
-            block,
-            text_offset: TextOffset::START,
-        };
+        let caret = TextPosition::new(block, TextOffset::START);
         let before = self.selection.unwrap_or_else(|| Selection::caret(caret));
         let planned = plan_edit(
             &Edit::AddNote { note, block },

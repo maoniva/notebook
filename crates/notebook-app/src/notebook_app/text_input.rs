@@ -235,6 +235,7 @@ impl TextInputDocument for NotebookApp {
     fn caret_rect(&self, offset: InputOffset) -> Rect {
         self.input_text()
             .text_position(offset)
+            .map(|position| self.with_head_affinity(position))
             .and_then(|position| self.rect_at(position))
             .unwrap_or_default()
     }
@@ -368,6 +369,11 @@ impl NotebookApp {
         ) else {
             return;
         };
+        let (anchor, head) = self.selection.map_or((anchor, head), |kept| {
+            let keep =
+                |set: TextPosition, kept: TextPosition| if set.is_at(kept) { kept } else { set };
+            (keep(anchor, kept.anchor), keep(head, kept.head))
+        });
         self.let_go_of_typing_format_unless(Selection { anchor, head });
         self.selection = Some(Selection { anchor, head });
         self.caret_goal = None;
@@ -377,6 +383,13 @@ impl NotebookApp {
 }
 
 impl NotebookApp {
+    fn with_head_affinity(&self, position: TextPosition) -> TextPosition {
+        self.selection
+            .map(|selection| selection.head)
+            .filter(|head| head.is_at(position))
+            .unwrap_or(position)
+    }
+
     fn is_one_line_break(&self, start: TextPosition, end: TextPosition) -> bool {
         let input = self.input_text();
         let next_after_start = input

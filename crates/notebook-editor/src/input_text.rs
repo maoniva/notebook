@@ -84,9 +84,9 @@ impl InputText {
         let range = self.block_range(block)?;
         let text = &self.text[start..range.end.0];
         let in_block = (byte - start).min(text.len());
-        Some(TextPosition {
+        Some(TextPosition::new(
             block,
-            text_offset: TextOffset::new(text, in_block).ok()?,
-        })
+            TextOffset::new(text, in_block).ok()?,
+        ))
     }
 }

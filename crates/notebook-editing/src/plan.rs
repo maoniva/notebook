@@ -248,8 +248,5 @@ pub fn caret_in(block: BlockId, text: &str, byte: usize) -> Selection {
     } else {
         TextOffset::new(text, byte).expect("an edit puts the caret on a character boundary")
     };
-    Selection::caret(TextPosition {
-        block,
-        text_offset: offset,
-    })
+    Selection::caret(TextPosition::new(block, offset))
 }
