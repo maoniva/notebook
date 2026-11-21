@@ -178,6 +178,10 @@ impl VelloCanvas for GraphicsCardCanvas<'_> {
         self.scene.set_paint(colour);
     }
 
+    fn set_gradient(&mut self, gradient: peniko::Gradient) {
+        self.scene.set_paint(gradient);
+    }
+
     fn fill_rect(&mut self, rect: &kurbo::Rect) {
         self.scene.fill_rect(rect);
     }

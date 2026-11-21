@@ -29,8 +29,8 @@ pub use request::{
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use state::{
-    AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PasteControl,
-    PointerKind, Preferences, Scrolling,
+    AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
+    PasteControl, PointerKind, Preferences, Scrolling,
 };
 pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,

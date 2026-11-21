@@ -4,13 +4,13 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly, sel};
 use objc2_core_foundation::{CGPoint, CGRect};
-use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use super::TextInputView;
 use super::tap_watch::FingerPlaces;
 use crate::apple::Utf16Range;
 use crate::ios::handle_edge_scrolling::HandleEdgeScrolling;
+use crate::ios::refresh_rate::moving_display_link;
 use crate::ios::text_positions::TextPosition;
 
 #[derive(Clone, Copy, Debug)]
@@ -147,14 +147,7 @@ impl TextInputView {
         // SAFETY: the display link calls `scrollAtHandleEdge:` on the text input view, which defines it taking the
         // display link as its one argument; the link holds the view strongly until `stop_edge_refreshes` invalidates
         // it.
-        let display_link = unsafe {
-            CADisplayLink::displayLinkWithTarget_selector(target, sel!(scrollAtHandleEdge:))
-        };
-        // SAFETY: `NSRunLoopCommonModes` is a constant string that Foundation defines and never frees, and the link
-        // is added to the main run loop, on whose thread it then calls the view.
-        unsafe {
-            display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes);
-        };
+        let display_link = unsafe { moving_display_link(target, sel!(scrollAtHandleEdge:)) };
         drag.display_link.replace(Some(display_link));
     }
 

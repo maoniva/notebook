@@ -51,6 +51,18 @@ pub struct HostAbilities {
     pub edit_menu: EditMenu,
     /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
     pub paste_control: PasteControl,
+    /// What the platform shows in the band it covers at the top of the app area.
+    pub covered_top: CoveredTop,
+}
+
+/// What the platform shows in the band it covers at the top of the app area, `AppArea::covered`'s top.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CoveredTop {
+    /// A background of its own behind anything it shows there, or no band at all: the app draws as anywhere else.
+    Backed,
+    /// Only its own text over what the app draws, as a phone's status bar does: the app fades the notes out into the
+    /// paper there, so that both stay readable.
+    TextOnly,
 }
 
 /// Who draws and takes the press of the toolbar's Paste control.

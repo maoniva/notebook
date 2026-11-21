@@ -10,6 +10,8 @@ pub trait VelloCanvas {
     fn set_transform(&mut self, transform: Affine);
     /// Fills what follows with one colour.
     fn set_paint(&mut self, colour: peniko::Color);
+    /// Fills what follows with a gradient, placed in the coordinates of the transform.
+    fn set_gradient(&mut self, gradient: peniko::Gradient);
     /// Fills a rectangle.
     fn fill_rect(&mut self, rect: &kurbo::Rect);
     /// Fills a closed path.
@@ -80,6 +82,9 @@ fn draw_items(
                 canvas.set_transform(scaling);
                 canvas.set_paint(paint_of(*colour));
                 canvas.fill_rect(&kurbo_rect(*rect));
+            }
+            DisplayItem::FillRectFadingDown { rect, colour } => {
+                fill_rect_fading_down(canvas, *rect, *colour, scaling);
             }
             DisplayItem::FillRoundedRect {
                 rect,
@@ -167,6 +172,24 @@ fn kurbo_rect(rect: Rect) -> kurbo::Rect {
         f64::from(rect.origin.x + rect.size.width),
         f64::from(rect.origin.y + rect.size.height),
     )
+}
+
+fn fill_rect_fading_down(
+    canvas: &mut impl VelloCanvas,
+    rect: Rect,
+    colour: Colour,
+    scaling: Affine,
+) {
+    let x = f64::from(rect.origin.x);
+    let top = f64::from(rect.origin.y);
+    let bottom = top + f64::from(rect.size.height);
+    let clear = Colour { alpha: 0, ..colour };
+    canvas.set_transform(scaling);
+    canvas.set_gradient(
+        peniko::Gradient::new_linear((x, top), (x, bottom))
+            .with_stops([paint_of(colour), paint_of(clear)].as_slice()),
+    );
+    canvas.fill_rect(&kurbo_rect(rect));
 }
 
 const ROUNDED_CORNER_TOLERANCE: f64 = 0.01;

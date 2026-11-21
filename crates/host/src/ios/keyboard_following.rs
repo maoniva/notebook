@@ -4,9 +4,11 @@ use geometry::{Point, Rect, Size, pixels_from_f64};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{MainThreadOnly, Message};
-use objc2_foundation::{NSArray, NSRunLoop, NSRunLoopCommonModes};
+use objc2_foundation::NSArray;
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::UIView;
+
+use super::refresh_rate::moving_display_link;
 
 const STILL_REFRESHES_TO_STOP: u8 = 2;
 
@@ -76,12 +78,7 @@ impl KeyboardFollowing {
         // SAFETY: the display link calls `tick` on `target` with itself as the one argument, and `target` is the
         // scroll view, which defines that method taking a display link; the link holds the scroll view strongly
         // until `stop` invalidates it.
-        let display_link = unsafe { CADisplayLink::displayLinkWithTarget_selector(target, tick) };
-        // SAFETY: `NSRunLoopCommonModes` is a constant string that Foundation defines and never frees, and the link
-        // is added to the main run loop, on whose thread it then calls `tick`.
-        unsafe {
-            display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes);
-        };
+        let display_link = unsafe { moving_display_link(target, tick) };
         self.display_link.replace(Some(display_link));
     }
 

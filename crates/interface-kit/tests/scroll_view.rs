@@ -34,6 +34,7 @@ fn state(scrolling: Scrolling) -> HostState {
             haptics: Haptics::NotPlayed,
             edit_menu: EditMenu::None,
             paste_control: PasteControl::Drawn,
+            covered_top: host_contract::CoveredTop::Backed,
         },
         preferences: Preferences {
             appearance: Appearance::Light,
