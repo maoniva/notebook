@@ -8,6 +8,7 @@ use objc2_ui_kit::{UIScrollViewDelegate, UIView};
 use super::HostScrollView;
 use crate::apple::ScrollerHost;
 use crate::fallback_preferences::fallback_preferences;
+use crate::ios::handle_edge_scrolling::SeenSpan;
 use crate::ios::keyboard_following::KeyboardMove;
 use crate::ios::text_input_view::TextInputView;
 
@@ -36,6 +37,17 @@ impl HostScrollView {
     pub(super) fn toolbar_holds_finger(&self) -> bool {
         self.text_input_view()
             .is_some_and(TextInputView::holds_toolbar_touch)
+    }
+
+    /// The part of the scroll view `UITextView` would show text in: below the status bar, and above the home
+    /// indicator or the keyboard, whichever is higher.
+    pub fn seen_span(&self) -> SeenSpan {
+        let insets = self.safeAreaInsets();
+        let above_home_indicator = self.bounds().size.height - insets.bottom;
+        SeenSpan {
+            top: insets.top,
+            bottom: above_home_indicator.min(self.ivars().keyboard.top_on_screen()),
+        }
     }
 
     pub(super) fn start_following_keyboard(&self) {

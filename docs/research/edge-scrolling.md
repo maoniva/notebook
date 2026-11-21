@@ -1,7 +1,8 @@
 # Scrolling while a selection is dragged past an edge
 
 How fast the platforms' own text views scroll while a selection is dragged past the top or bottom of what they show,
-measured for ticket #105 on 21 November 2026, and how the app's edge scrolling compares. Before it, the app scrolled
+measured for ticket #105 on 21 November 2026 and again on the iPhone the same day after the owner found the app too
+fast there, and how the app's edge scrolling compares. Before it, the app scrolled
 at 20 pixels a second for each pixel past the edge, up to 6,000, numbers chosen without a comparison.
 
 ## Verdict
@@ -31,6 +32,14 @@ at 20 pixels a second for each pixel past the edge, up to 6,000, numbers chosen 
   `crates/host/src/ios/handle_edge_scrolling.rs`), and moves the dragged end of the selection with the text under
   the finger. From 100 points scrolled to 10,000 it reaches each distance within a twentieth of a second of
   `UITextView`, and the first 100 points within 3 points of it (below).
+- **On the iPhone the edges are those of what `UITextView` shows, and a moving finger at the top keeps it slow**
+  (below, "Finger depths at both edges"). It scrolls up from 2 points below the status bar, not from the top of the
+  screen, and down from 23 points past the top of the home indicator, or of the keyboard when its view ends there.
+  Held still, it speeds up sooner at the top than at the bottom. At the top a finger that moves a point every tenth
+  of a second makes it stop at about 1,600 points a second and start again from its slowest, so that it scrolls
+  about 50 to 200 points a second; at the bottom such a finger changes nothing. The app was alike only at the
+  bottom: at the top it scrolled only over the status bar, on the bottom's curve, and with a moving finger it reached
+  thousands of points a second where `UITextView` stays under 200. The iOS host now follows each of these.
 
 ## How it was measured on the Mac
 
@@ -95,9 +104,10 @@ there six seconds, and where the view is scrolled to is recorded at each refresh
 
 ## The app on the iPhone
 
-The iOS host scrolls its own scroll view while a finger that drives one of UIKit's gestures over the text, such as
-`UITextRangeAdjustmentGestureRecognizer`, the handle's drag, is within `HANDLE_EDGE_BAND`, 10 points, of the top or
-the bottom of the scroll view. At each refresh of the screen it moves on by the distance the curve gives for the
+Before the measurements below, the iOS host scrolled its own scroll view while a finger that drives one of UIKit's
+gestures over the text, such as `UITextRangeAdjustmentGestureRecognizer`, the handle's drag, was within 10 points of
+the top or the bottom of the scroll view, on one curve. The edges and the top's curve have since changed (below,
+"Finger depths at both edges"); the rest holds. At each refresh of the screen it moves on by the distance the curve gives for the
 time held since the finger came into the band; a finger that leaves the band and comes back starts slow again.
 
 - **The curve.** A speed against the time held, linear between ten points and kept at the last after three seconds:
@@ -120,9 +130,84 @@ time held since the finger came into the band; a finger that leaves the band and
   22, 53, 195 and 4,581; at 2 s the curve climbs 700 points a second each tenth of a second, so a shift of
   30 ms makes a quarter's difference there. After 3 s `UITextView` jumped to the end of its text, 7,000 points in
   0.2 s, and the comparison stops.
-- **Not measured.** `UITextView` at the top edge: the host scrolls up there on the same curve and band. A text view
-  inset for the keyboard: the host's scroll view reaches the bottom of the screen under the keyboard, as the
-  scenario's `UITextView` does, and scrolls at that edge.
+- **Not measured then.** `UITextView` at the top edge, and a text view inset for the keyboard: both are measured
+  below.
+
+## Finger depths at both edges
+
+Measured on 21 November 2026 with `tools/ios-scenarios/s14-edge-scrolling.sh`, in the same simulator on the same
+library, after the owner found the app's edge scrolling on a real iPhone clearly too fast. The scenario records each
+refresh's offset with the selection and, for `UITextView`, the line of the note shown 120 points down, so that a jump
+in its offset can be told from a correction of estimated heights: every jump below moved as many lines as points.
+The keyboard is up in every run, since the double tap that selects the word raises it; the status bar's bottom is
+at 62 points, the home indicator's top at 840 and the keyboard's top at 540. The top edge drags the start handle of
+a word shown 450 points down; the bottom edge drags the end handle of the first word.
+
+Each cell gives how far the view had scrolled 0.5, 1, 1.5 and 2 seconds after it first moved, in points, or "none"
+when it did not move in five seconds. "Moving" is a finger that moves 1 point away from the edge and back every
+tenth of a second, as a finger at rest is never still, and its cell gives the distance after five seconds. "Before"
+is the app as the owner had it, at `a3213c5`; "after" is the app now.
+
+| Finger | `UITextView` | App before | App after |
+|---|---|---|---|
+| Top, 5 points (over the status bar) | 9, 33, 295, 3,317 | 11, 25, 57, 243 | not run still; the same as 62 by `HANDLE_TOP_BAND` |
+| Top, 62 (the status bar's bottom) | 9, 33, 295, 3,317 | none | 11, 37, 482, 3,575 |
+| Top, 63 and 64 | 9, 33, 295, 3,317 | none | 11, 38, 497, 3,577 (at 64) |
+| Top, 66, 68, 70 and 100 | none | none | none |
+| Top, 62, moving | 231 and 270 in two runs | none | 746 |
+| Top, 5, moving | 779 and 1,011 in two runs | about 33,000, to the start | 864 |
+| Bottom, 800 and 845 | none | none | none |
+| Bottom, 862 | none | none | scrolls: the keyboard is up, so 862 is past 563 |
+| Bottom, 864 | 8, 22, 53, 195 | none | 11, 25, 59, 242 |
+| Bottom, 866 and 870 | 8, 22, 53, 195 | 11, 25, 60, 246 | 11, 26, 64, 310 (at 870) |
+| Bottom, 870, moving 1 or 2 points down or up | 8, 22, 53, 195, then as still | as still | as still |
+| Above the keyboard, 555 | none | — | none |
+| Above the keyboard, 565 to 600 | 9, 25, 61, 237 | — | 11, 25, 59, 211 |
+| Above the keyboard, 600, moving | 9, 25, 59, 224, then as still | — | 11, 25, 60, 248 |
+
+"Above the keyboard" is `UITextView` ending at the keyboard's top, as an app's text view does that keeps its text
+clear of the keyboard (`SCENARIO_REFERENCE_ABOVE_KEYBOARD`); the app's own runs there are the same as at the bottom
+of the screen, with the keyboard up.
+
+- **The edges.** `UITextView` scrolls up while the finger is less than about 3 points below the bottom of the status
+  bar, over it included, and down once the finger is more than about 23 points past the bottom of what it shows:
+  the top of the home indicator when it reaches under the keyboard (864 scrolled, 862 did not), the keyboard's top
+  when it ends there (565 scrolled, 555 did not). The end handle hangs below the text it drags, which may be why the
+  bottom reaches further. How deep the finger is past the edge changes nothing. The iOS host now scrolls between
+  `HANDLE_TOP_BAND` below the status bar and `HANDLE_BOTTOM_REACH` past the home indicator or the keyboard, whichever
+  is higher (`SeenSpan`), so with the keyboard up it scrolls as a text view inset for the keyboard does, where the
+  scenario's full-screen `UITextView` waits for the bottom of the screen.
+- **s13 again.** Run against the `UITextView` above the keyboard, s13's last line gives the app between 46 ms earlier
+  and 15 ms later than it from 50 points to 10,000, inside the twentieth of a second. Against the one under the
+  keyboard the app is now 46 to 74 ms earlier, because the finger passes the keyboard's edge on its way to 870
+  points and starts the app's scrolling there, as it starts that of a text view inset for the keyboard.
+- **The top's curve.** Held still at the top, `UITextView` reached 133 points at 1.4 s and 3,317 at 2 s, where the
+  bottom's curve reaches 53 and 195. `HANDLE_TOP_EDGE_SCROLL_SPEEDS` is fitted to it: its distances at 0.5, 1, 1.2,
+  1.4, 1.5, 1.6, 1.8, 2, 2.2, 2.5 and 2.6 s are within 5 % of `UITextView`'s. In the simulator the app's moves lag
+  the curve by about one refresh at the start, so the run at 1.5 s, where the curve climbs 1,000 points a second
+  each tenth of a second, reads 482 against 295.
+- **A moving finger at the top.** With the finger moving a point every tenth of a second, `UITextView` followed its
+  still curve to about 1.45 s, 1,300 to 1,600 points a second, then stopped for a tenth of a second and started again
+  at 13 points a second, every 1.5 to 1.7 s, gaining 70 to 290 points each time. Moves before that did not restart
+  it, and at the bottom, under the keyboard or above it, the same moves never did. The host restarts the time held
+  when a finger at the top moves while the curve gives `HANDLE_TOP_RESTART_SPEED`, 1,000 points a second, or more.
+  Over five seconds the app scrolled 746 and 864 points where `UITextView` scrolled 231 to 1,011: within a few times
+  of it, where before the change the app ran to the start of a long note. What sets the restart off was not found;
+  a move of any size, at any time after the curve passes that speed, is the host's guess.
+- **Where the earlier comparison went wrong.** It held the finger perfectly still at the bottom of the screen with
+  the keyboard up, and there the app matched and still matches. It never moved the finger, never measured the top,
+  and compared only with a `UITextView` that reaches under the keyboard. The simulator's refresh, 17 ms, and the
+  recording at each refresh did not skew it: the app's speed is taken from the clock, not counted in refreshes, and
+  a hold of five seconds in each mode gave the same distances run after run within a few points.
+- **Why a real iPhone may still feel faster than the Mac.** At the bottom the app and `UITextView` agree, still or
+  moving, and both ramp to thousands of points a second after two seconds: that is the platform's own behaviour, and
+  the Mac's `NSTextView` instead scrolls at a speed set by how far past the edge the pointer is. The app scrolls from
+  one source only: UIKit scrolls none of the app's views (above, "Who scrolls on the iPhone"), and the editor's
+  `SELECTION_DRAG_SCROLL_SPEED` drives only the pointer's own selection gestures, which the iOS host leaves to UIKit.
+  The device was not measured: its 120 Hz screen changes nothing in the app's speed, which follows the clock, and
+  points are the same on the device as in the simulator, so a difference there would be in `UITextView`'s own
+  timing or in how a real finger moves. The owner can compare by selecting in Notes, holding a handle at the
+  keyboard's top for three seconds, and doing the same in the app.
 
 ## Versions
 
@@ -131,7 +216,7 @@ time held since the finger came into the band; a finger that leaves the band and
 | macOS | 26.6.2 (25G83), on an M1 with a 2560 × 1600 built-in display at 60 Hz |
 | Rust | 1.99.0, the pinned toolchain |
 | objc2, objc2-app-kit, objc2-ui-kit | 0.6.5, 0.3.2 |
-| Simulator | `alizarin`, an iPhone 17 Pro, iOS 26.5 |
+| Simulator | `alizarin`, an iPhone 17 Pro, iOS 26.5, 60 Hz |
 
 ## Steps to repeat
 
@@ -144,3 +229,7 @@ time held since the finger came into the band; a finger that leaves the band and
    bundle with `tools/ios-scenarios/scenario.sh install` and run `S13_RUN=<y> S13_TO_Y=<y>
    tools/ios-scenarios/s13-handle-at-the-edge.sh` for each height. Its last line gives both modes' distances each
    half second and how much later than `UITextView` the app reached each distance.
+3. The depths at both edges: with the same bundle and library, run `S14_EDGE=<top|bottom> S14_Y=<y>
+   [S14_JITTER=<points>] tools/ios-scenarios/s14-edge-scrolling.sh` for each row of the table, and with
+   `SCENARIO_REFERENCE_ABOVE_KEYBOARD=1` for the rows above the keyboard. Its last line gives each mode's distances
+   each half second.
