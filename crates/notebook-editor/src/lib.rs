@@ -7,9 +7,9 @@
 //! loaded blocks.
 //!
 //! [`InterfaceModel`] is the interface model: the selection with its caret goal, the typing format, whether the
-//! toolbar shows, the text size and window focus. [`InterfaceModel::apply`] is the one way to change it: it applies an
-//! [`Action`] over a [`LoadedNotebook`], planning the edits the action makes, and gives back the changes to the
-//! content and what to ask of the host, or the blocks to read first.
+//! toolbar shows, the text size, window focus and an input method's [`Composition`]. [`InterfaceModel::apply`] is
+//! the one way to change it: it applies an [`Action`] over a [`LoadedNotebook`], planning the edits the action makes,
+//! and gives back the changes to the content and what to ask of the host, or the blocks to read first.
 //!
 //! Typing has its meaning here too: [`InputText`] is the input text the platform's text input queries, the blocks
 //! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text
@@ -61,8 +61,9 @@ pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, Dra
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
-    Action, Applied, Ask, ContentChange, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst,
-    StepPatch, TextSizeSteps, ToolbarShowing, TypingFormat, UnmovedChange,
+    Action, Applied, Ask, Composition, ContentChange, InterfaceModel, LoadedNotebook,
+    NoteBlockCount, ReadFirst, StepPatch, TextRange, TextSizeSteps, ToolbarShowing, TypingFormat,
+    UnmovedChange,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};

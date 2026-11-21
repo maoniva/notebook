@@ -1,12 +1,12 @@
 use std::cell::OnceCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use host_contract::{EventOutcome, HostRequest, HostTime, ScrollReason, ServiceRequest};
 use notebook_drawing::BlockLayout;
 use notebook_editing::LoadedRun;
 use notebook_editor::{
-    Action, Applied, Ask, CaretBlock, ContentChange, LoadedNotebook, NamedAction, NoteBlockCount,
-    NotebookEnd, ReadFirst, StepPatch, ToolbarShowing, UnmovedChange,
+    Action, Applied, Ask, CaretBlock, ContentChange, InterfaceModel, LoadedNotebook, NamedAction,
+    NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, ToolbarShowing, UnmovedChange,
 };
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, Time};
@@ -112,11 +112,10 @@ const fn step_patch(has_step: bool, patch: Option<&notebook_editing::Patch>) -> 
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 struct Watched {
     action: Action,
-    toolbar: ToolbarShowing,
-    text_size: u16,
+    model: InterfaceModel,
     place_to_keep: Option<ViewportAnchor>,
 }
 
@@ -132,20 +131,19 @@ impl NotebookApp {
         time: HostTime,
     ) -> EventOutcome {
         let before = Watched {
-            action,
-            toolbar: self.model.toolbar(),
-            text_size: self.model.text_size(),
             place_to_keep: matches!(action, Action::Named(NamedAction::ChangeTextSize(_)))
                 .then(|| self.place_to_keep())
                 .flatten(),
+            action,
+            model: self.model.clone(),
         };
         loop {
-            match self.apply_over_loaded_notebook(action, &reads_made) {
+            match self.apply_over_loaded_notebook(before.action.clone(), &reads_made) {
                 Err(read) => {
                     self.read_first(read);
                     reads_made.push(read);
                 }
-                Ok(applied) => return self.carry_out(applied, before, time),
+                Ok(applied) => return self.carry_out(applied, &before, time),
             }
         }
     }
@@ -244,11 +242,31 @@ impl NotebookApp {
         self.let_go_of_layouts_not_loaded();
     }
 
-    fn carry_out(&mut self, applied: Applied, before: Watched, time: HostTime) -> EventOutcome {
+    fn carry_out(&mut self, applied: Applied, before: &Watched, time: HostTime) -> EventOutcome {
+        let put: HashSet<BlockId> = applied
+            .changes
+            .iter()
+            .filter_map(|change| match change {
+                ContentChange::Edit { planned, .. } | ContentChange::EditWithoutUndo(planned) => {
+                    Some(planned.patch.put.iter().map(|put| put.block.id()))
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
+        let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
             self.make_change(change);
         }
+        self.follow_composition(before.model.composition(), &put);
         self.follow_model(before, time);
+        if from_text_input(&before.action) {
+            self.follow_text_input(before, reveals, time);
+            if asked_anything || self.model != before.model {
+                self.requests.push(HostRequest::Frame);
+            }
+        }
         for ask in applied.asks {
             self.carry_out_ask(ask, time);
         }
@@ -273,6 +291,7 @@ impl NotebookApp {
                 });
             }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
+            ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
                 if let Some(patch) = self.library.patch_to_undo().cloned() {
                     self.apply_with_layout(&patch, OpenLibrary::undo);
@@ -286,19 +305,20 @@ impl NotebookApp {
         }
     }
 
-    fn follow_model(&mut self, before: Watched, time: HostTime) {
-        let action = before.action;
-        if self.model.text_size() != before.text_size {
+    fn follow_model(&mut self, before: &Watched, time: HostTime) {
+        let action = &before.action;
+        if self.model.text_size() != before.model.text_size() {
             self.follow_text_size(before.place_to_keep, time);
         }
         let toolbar = self.model.toolbar();
+        let toolbar_before = before.model.toolbar();
         if toolbar == ToolbarShowing::Shown
-            && (before.toolbar == ToolbarShowing::Hidden
+            && (toolbar_before == ToolbarShowing::Hidden
                 || matches!(action, Action::ShowToolbar | Action::EditMenuWanted { .. }))
         {
             self.follow_toolbar_shown();
         }
-        if before.toolbar == ToolbarShowing::Shown && toolbar == ToolbarShowing::Hidden {
+        if toolbar_before == ToolbarShowing::Shown && toolbar == ToolbarShowing::Hidden {
             self.follow_toolbar_hidden();
         }
         if matches!(action, Action::FocusWindow(_)) {
@@ -332,11 +352,22 @@ impl NotebookApp {
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),
             Ask::ReadClipboard => self.read_clipboard(),
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
+            Ask::EndPlatformComposing => self.end_platform_composing(),
             Ask::TellTextInput { text } => {
                 self.caret_blink.restart(time);
                 self.requests.push(HostRequest::Frame);
                 self.report_own_change(text);
             }
+        }
+    }
+
+    fn follow_text_input(&mut self, before: &Watched, reveals: bool, time: HostTime) {
+        if matches!(before.action, Action::Type { .. } | Action::Compose { .. }) {
+            self.keep_input_stretch_after_typing();
+        }
+        let selection_moved = self.model.selection() != before.model.selection();
+        if reveals || selection_moved || matches!(before.action, Action::SelectFromPlatform(_)) {
+            self.caret_blink.restart(time);
         }
     }
 
@@ -356,4 +387,17 @@ impl NotebookApp {
         self.requests.push(HostRequest::Service { id, service });
         id
     }
+}
+
+const fn from_text_input(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::SelectFromPlatform(_)
+            | Action::Type { .. }
+            | Action::Compose { .. }
+            | Action::EndComposing
+            | Action::FinishComposing
+            | Action::PasteArrived(_)
+            | Action::CutWritten(_)
+    )
 }

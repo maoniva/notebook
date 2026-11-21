@@ -489,6 +489,32 @@ what it depends on:
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
   shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did.
 
+### Where the second stage departs from this note
+
+#95 built the second stage with these differences:
+
+- **Ending the composition first.** The shell applies `FinishComposing` as an action of its own before a named
+  action, a press, a list marker press, `PasteArrived` and `CutWritten`, and before leaving the screen and closing,
+  rather than `apply` ending it inside those actions. The composing block's layout is of the shown block until the
+  edit that ends the composition is carried out, so a move or a deletion in the same call would read the wrong text
+  beside that layout. It has a row in `docs/not-yet.md`.
+- **Their data.** `Type` and `Compose` name the text they replace as a `TextRange`, a start and an end in notebook
+  order; `Compose` carries the selection in the composing text and the clauses as the host contract gives them.
+- **The shown block** is `Composition::shown_block`, which is `notebook-editing`'s `block_with_text_replaced`, the
+  block that `ReplaceText` leaves. The shell lays it out again whenever the composition changes, and lays a
+  composition's block out as the library holds it when the composition goes and no edit put that block.
+- **The shell's follow-ups.** After an action from the text input document or the clipboard, the caret's blink
+  restarts when the selection moved, the platform set it or the action asks `Reveal`, and a frame is asked for when
+  the model changed or the action made or asked anything. The input stretch takes in the blocks `Type` and `Compose`
+  made. The shell waits for storage before `Type` and `PasteArrived`, and before `Compose` when it deletes, as
+  reading beside the text positions did.
+- **The toolbar.** `SelectFromPlatform` hides the toolbar when it changes the selection, which #98 did from the text
+  input document's `set_selection`.
+- **Reading the rest of the notes.** Every edit that typing, `SplitBlock`, `Delete`, `PasteArrived`, `CutWritten` and
+  ending a composition plan asks `ReadFirst::RestOfNotes` when it needs a block of the notes it is in that is not
+  loaded, as the app's own planning did before #94.
+- **The door** has two variants left, `SetSelection` and `LetGoOfTypingFormat`, for presses and drags.
+
 #98 wrote the toolbar's rules with a finger: `EditMenuWanted` holds the toggle of a tap on the caret in place, and a
 text input document's `set_selection` that changes the selection hides the toolbar through `HideToolbar` until #95
 moves it into `SelectFromPlatform`.

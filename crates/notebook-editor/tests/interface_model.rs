@@ -12,6 +12,8 @@ use notebook_model::{
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
+mod text_input;
+
 const STEPS: TextSizeSteps = TextSizeSteps {
     sizes: &[11, 13, 15],
     default: 13,

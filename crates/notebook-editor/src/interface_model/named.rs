@@ -1,7 +1,6 @@
 use host_contract::{ClipboardContent, ClipboardRepresentation};
 use notebook_editing::{
-    Edit, FRAGMENT_FORMAT, LoadedRun, StepJoining, fragment_bytes, fragment_plain_text,
-    lift_fragment,
+    FRAGMENT_FORMAT, LoadedRun, StepJoining, fragment_bytes, fragment_plain_text, lift_fragment,
 };
 use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
@@ -156,26 +155,15 @@ impl InterfaceModel {
             return Ok(false);
         };
         applying.read_beside(selection)?;
-        let mut before_split = selection;
-        if !selection.is_caret()
-            && let Some(after) = self.replace_selection(selection, "", applying)
-        {
-            before_split = after;
-            self.set_selection(after);
+        if !selection.is_caret() {
+            self.type_over_selection(selection, "", applying)?;
         }
-        let Some(caret) = before_split.caret_position() else {
+        if !self.split_at_caret(applying)? {
             return Ok(false);
-        };
-        let new_block = applying.new_ids().new_block_id();
-        let split = Edit::SplitBlock {
-            at: caret,
-            new_block,
-        };
-        let Some(after) = applying.edit(&split, before_split, StepJoining::Typing) else {
-            return Ok(false);
-        };
-        self.set_selection(after);
-        applying.show_selection(after, true);
+        }
+        if let Some(after) = self.selection() {
+            applying.show_selection(after, true);
+        }
         Ok(true)
     }
 
@@ -188,7 +176,7 @@ impl InterfaceModel {
             return Ok(false);
         };
         applying.read_beside(selection)?;
-        let after = if selection.anchor.block == selection.head.block {
+        if selection.anchor.block == selection.head.block {
             let edit = loaded_block(applying.run(), selection.head.block).and_then(|note_block| {
                 deletion(
                     &applying.caret_blocks(),
@@ -197,41 +185,21 @@ impl InterfaceModel {
                     note_block.block.kind(),
                 )
             });
-            edit.and_then(|edit| applying.edit(&edit, selection, StepJoining::Typing))
-        } else {
-            self.replace_selection(selection, "", applying)
-        };
-        let Some(after) = after else {
+            let Some(edit) = edit else {
+                return Ok(false);
+            };
+            let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Typing)?
+            else {
+                return Ok(false);
+            };
+            self.set_selection(after);
+        } else if !self.type_over_selection(selection, "", applying)? {
             return Ok(false);
-        };
-        self.set_selection(after);
-        applying.show_selection(after, true);
-        Ok(true)
-    }
-
-    fn replace_selection(
-        &self,
-        selection: Selection,
-        text: &str,
-        applying: &mut Applying<'_, impl LoadedNotebook>,
-    ) -> Option<Selection> {
-        let run = applying.run();
-        let place = |position: TextPosition| {
-            NoteBlock::place_in(run.blocks, position.block)
-                .map(|place| (place, position.text_offset))
-        };
-        let (start, end) = if place(selection.anchor) <= place(selection.head) {
-            (selection.anchor, selection.head)
-        } else {
-            (selection.head, selection.anchor)
-        };
-        if selection.is_caret() && text.is_empty() {
-            return Some(selection);
         }
-        let block = &loaded_block(run, start.block)?.block;
-        let formats = self.typing_formats_at(selection, block, start.text_offset);
-        let edit = replacement(start, end, text, formats);
-        applying.edit(&edit, selection, StepJoining::Typing)
+        if let Some(after) = self.selection() {
+            applying.show_selection(after, true);
+        }
+        Ok(true)
     }
 
     fn copy(&self, cut: bool, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
@@ -370,24 +338,5 @@ fn blocks_touched_by(run: LoadedRun<'_>, selection: Selection) -> Vec<NoteBlock>
     match (place(selection.anchor.block), place(selection.head.block)) {
         (Some(anchor), Some(head)) => run.blocks[anchor.min(head)..=anchor.max(head)].to_vec(),
         _ => Vec::new(),
-    }
-}
-
-fn replacement(start: TextPosition, end: TextPosition, text: &str, formats: Formats) -> Edit {
-    if start.block == end.block {
-        Edit::ReplaceText {
-            block: start.block,
-            start: start.text_offset,
-            end: end.text_offset,
-            text: text.to_owned(),
-            formats,
-        }
-    } else {
-        Edit::ReplaceAcross {
-            start,
-            end,
-            text: text.to_owned(),
-            formats,
-        }
     }
 }

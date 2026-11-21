@@ -52,7 +52,13 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     /// Asks for a screen of blocks past the loaded ones beside the selection head and then its anchor, where either
     /// is in the first or the last loaded block and the loaded blocks do not reach that end of the notebook.
     pub fn read_beside(&self, selection: Selection) -> Result<(), ReadFirst> {
-        for position in [selection.head, selection.anchor] {
+        self.read_beside_positions(&[selection.head, selection.anchor])
+    }
+
+    /// Asks for a screen of blocks past the loaded ones beside each of `positions` in turn, as
+    /// [`Applying::read_beside`] does.
+    pub fn read_beside_positions(&self, positions: &[TextPosition]) -> Result<(), ReadFirst> {
+        for &position in positions {
             if self.needs_blocks_beside(position) {
                 self.read(ReadFirst::BlocksBeside(position))?;
             }
