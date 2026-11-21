@@ -35,15 +35,15 @@ impl OpenLibrary {
     /// The patch Undo applies: the inverse of the latest undo step, with the selection from before it. `None` when
     /// there is no step to undo, or when the blocks it changes are not loaded.
     #[must_use]
-    pub fn patch_to_undo(&self) -> Option<Patch> {
-        self.patch_for(Way::Undo).cloned()
+    pub fn patch_to_undo(&self) -> Option<&Patch> {
+        self.patch_for(Way::Undo)
     }
 
     /// The patch Redo applies: the latest step undone, with the selection after it. `None` when there is none, or
     /// when the blocks it changes are not loaded.
     #[must_use]
-    pub fn patch_to_redo(&self) -> Option<Patch> {
-        self.patch_for(Way::Redo).cloned()
+    pub fn patch_to_redo(&self) -> Option<&Patch> {
+        self.patch_for(Way::Redo)
     }
 
     /// Whether there is an undo step to undo, loaded or not.
@@ -85,7 +85,7 @@ impl OpenLibrary {
     /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
     /// nothing when that is `None`.
     pub fn undo(&mut self, time: Time) {
-        if let Some(patch) = self.patch_to_undo() {
+        if let Some(patch) = self.patch_to_undo().cloned() {
             self.apply(&patch, time);
             self.undo_steps.undone();
         }
@@ -94,7 +94,7 @@ impl OpenLibrary {
     /// Applies [`OpenLibrary::patch_to_redo`] at `time`, as an edit made then, and keeps the step for Undo. Does
     /// nothing when that is `None`.
     pub fn redo(&mut self, time: Time) {
-        if let Some(patch) = self.patch_to_redo() {
+        if let Some(patch) = self.patch_to_redo().cloned() {
             self.apply(&patch, time);
             self.undo_steps.redone();
         }

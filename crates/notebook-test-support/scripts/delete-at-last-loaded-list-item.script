@@ -1,0 +1,50 @@
+# Backspace and Delete at a note's last loaded list item join the blocks, with more of the note not loaded. The
+# list item after the join keeps its indent, though it is now two deeper than the block before it, so the edit
+# needs none of the blocks that are not loaded.
+
+note
+  body "Shopping"
+  body "Today"
+  bullet "Fruit"
+  body indent 1 "Ripe ones"
+  bullet indent 2 "Pears"
+  bullet indent 2 "Plums"
+  bullet indent 2 "Figs"
+  bullet indent 2 "Dates"
+  bullet indent 2 "Limes"
+  bullet indent 2 "Kiwis"
+  bullet indent 2 "Mangoes"
+  bullet indent 2 "Melons"
+host linux desktop, macos desktop
+app area 800 by 100
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+expect blocks loaded from note 1 block 1 to note 1 block 5 and no others
+press keys for move down
+press keys for move down
+press keys for move down
+expect caret at note 1 block 4 offset 0
+press keys for delete backward
+expect handled
+expect caret at note 1 block 3 offset 5
+expect blocks loaded from note 1 block 1 to note 1 block 5 and no others
+press keys for select all
+expect note 1 blocks body "Shopping", body "Today", bullet "FruitRipe ones", bullet indent 2 "Pears", bullet indent 2 "Plums", bullet indent 2 "Figs", bullet indent 2 "Dates", bullet indent 2 "Limes", bullet indent 2 "Kiwis", bullet indent 2 "Mangoes", bullet indent 2 "Melons"
+press keys for undo
+expect note 1 blocks body "Shopping", body "Today", bullet "Fruit", body indent 1 "Ripe ones", bullet indent 2 "Pears", bullet indent 2 "Plums", bullet indent 2 "Figs", bullet indent 2 "Dates", bullet indent 2 "Limes", bullet indent 2 "Kiwis", bullet indent 2 "Mangoes", bullet indent 2 "Melons"
+
+press keys for move to notebook start
+expect blocks loaded from note 1 block 1 to note 1 block 5 and no others
+press keys for move down
+press keys for move down
+press keys for move to line end
+expect caret at note 1 block 3 offset 5
+press keys for delete forward
+expect handled
+expect caret at note 1 block 3 offset 5
+press keys for select all
+expect note 1 blocks body "Shopping", body "Today", bullet "FruitRipe ones", bullet indent 2 "Pears", bullet indent 2 "Plums", bullet indent 2 "Figs", bullet indent 2 "Dates", bullet indent 2 "Limes", bullet indent 2 "Kiwis", bullet indent 2 "Mangoes", bullet indent 2 "Melons"
+refresh
+expect frame

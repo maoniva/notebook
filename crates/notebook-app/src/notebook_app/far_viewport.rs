@@ -10,7 +10,8 @@ use crate::settings::SCREENS_KEPT_AROUND_VIEWPORT;
 impl NotebookApp {
     pub(super) fn read_far_viewport(&mut self) {
         let holds_a_selection = self
-            .selection
+            .model
+            .selection()
             .is_some_and(|selection| !selection.is_caret());
         if holds_a_selection || self.library.is_loading_in_place() {
             return;
@@ -44,7 +45,7 @@ impl NotebookApp {
         let (Some(state), Some(block)) = (self.host_state, self.library.block_at_place()) else {
             return 0;
         };
-        let environment = text_layout_environment(state, self.text_size);
+        let environment = text_layout_environment(state, self.model.text_size());
         let viewport_height = i64::from(self.viewport_height());
         let loaded = self.library.loaded_blocks();
         let numbers = list_numbers(loaded);

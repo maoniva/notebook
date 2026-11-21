@@ -1,9 +1,15 @@
-//! What input means: the table of actions, typing, selection gestures, caret movement and blink, scrolling, list drag
-//! and the new note pull.
+//! What input means and what it changes: the interface model and applying an action, the table of actions, typing,
+//! selection gestures, caret movement and blink, scrolling, list drag and the new note pull.
 //!
 //! [`ACTIONS`] is the table of actions: every action's name and the keys that name it under each key convention,
 //! which [`action_for_key`] looks up, and which the platform's text commands name through
-//! [`action_for_text_command`]. [`move_selection`] moves the caret or the selection head over the loaded blocks.
+//! [`action_for_text_command`]. [`SelectionWithCaretGoal::moved`] moves the caret or the selection head over the
+//! loaded blocks.
+//!
+//! [`InterfaceModel`] is the interface model: the selection with its caret goal, the typing format, whether the
+//! toolbar shows, the text size and window focus. [`InterfaceModel::apply`] is the one way to change it: it applies an
+//! [`Action`] over a [`LoadedNotebook`], planning the edits the action makes, and gives back the changes to the
+//! content and what to ask of the host, or the blocks to read first.
 //!
 //! Typing has its meaning here too: [`InputText`] is the input text the platform's text input queries, the blocks
 //! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text
@@ -28,6 +34,7 @@ mod click_counting;
 mod drag_scrolling;
 mod formatting;
 mod input_text;
+mod interface_model;
 mod key_chords;
 mod kinds;
 mod list_drag_lift;
@@ -43,15 +50,19 @@ mod unit_boundaries;
 mod viewport_scrolling;
 
 pub use actions::{
-    ACTIONS, Action, ActionRow, CaretMovement, NotebookEnd, TextSizeChange, action_for_key,
+    ACTIONS, ActionRow, CaretMovement, NamedAction, NotebookEnd, TextSizeChange, action_for_key,
     action_named,
 };
 pub use caret_blink::CaretBlink;
-pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
+pub use caret_movement::{CaretBlock, SelectionWithCaretGoal};
 pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
 pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, DragScrolling};
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
+pub use interface_model::{
+    Action, Applied, Ask, ContentChange, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst,
+    StepPatch, TextSizeSteps, ToolbarShowing, TypingFormat, UnmovedChange,
+};
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
 pub use list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};

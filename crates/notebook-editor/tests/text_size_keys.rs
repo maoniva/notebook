@@ -1,5 +1,5 @@
 use host_contract::{Key, KeyConventions, KeyEvent, KeyState, ModifierKey, Modifiers};
-use notebook_editor::{Action, TextSizeChange, action_for_key};
+use notebook_editor::{NamedAction, TextSizeChange, action_for_key};
 
 fn pressed(character: &str, held: &[ModifierKey]) -> KeyEvent {
     KeyEvent {
@@ -15,7 +15,7 @@ fn pressed(character: &str, held: &[ModifierKey]) -> KeyEvent {
 
 fn text_size_change(key: &KeyEvent, conventions: KeyConventions) -> Option<TextSizeChange> {
     match action_for_key(key, conventions) {
-        Some(Action::ChangeTextSize(change)) => Some(change),
+        Some(NamedAction::ChangeTextSize(change)) => Some(change),
         _ => None,
     }
 }

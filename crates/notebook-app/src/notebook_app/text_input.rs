@@ -6,7 +6,7 @@ use host_contract::{
 };
 use notebook_drawing::caret_rect_where_laid_out;
 use notebook_editing::Edit;
-use notebook_editor::{InputText, TypedPiece, UnitBoundaries, typed_pieces};
+use notebook_editor::{InputText, TypedPiece, UnitBoundaries, UnmovedChange, typed_pieces};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
@@ -32,7 +32,7 @@ pub struct InputStretch {
 
 impl NotebookApp {
     pub(super) fn start_text_input(&mut self) {
-        if self.selection.is_some() && !self.text_input_started {
+        if self.model.selection().is_some() && !self.text_input_started {
             self.text_input_started = true;
             self.follow_selection_with_input_text();
             self.requests
@@ -90,7 +90,7 @@ impl NotebookApp {
     fn stretch_over_screen_and_selection(&self) -> Option<InputStretch> {
         let loaded = self.library.loaded_blocks();
         let place = |block: BlockId| self.library.place_of(block);
-        let selection = self.selection?;
+        let selection = self.model.selection()?;
         let places: Vec<usize> = self
             .drawn_blocks
             .iter()
@@ -121,7 +121,7 @@ impl NotebookApp {
     }
 
     fn keep_input_stretch_after_typing(&mut self) {
-        let Some(head) = self.selection.map(|selection| selection.head.block) else {
+        let Some(head) = self.model.selection().map(|selection| selection.head.block) else {
             return;
         };
         let place = |block: BlockId| self.library.place_of(block);
@@ -282,7 +282,7 @@ impl TextInputDocument for NotebookApp {
         let Some(range) = self.input_range_after_reading_selection(range) else {
             return;
         };
-        self.withdraw_toolbar();
+        self.hide_toolbar();
         if self.composition.is_some() {
             if let Some(range) = self.range_without_composition(range) {
                 let finishes_deletion = self
@@ -308,7 +308,7 @@ impl TextInputDocument for NotebookApp {
             return;
         };
         composition.range = range;
-        self.withdraw_toolbar();
+        self.hide_toolbar();
         self.compose(composition);
     }
 
@@ -318,7 +318,7 @@ impl TextInputDocument for NotebookApp {
 
     fn set_selection(&mut self, selection: InputSelection) {
         self.set_input_selection(selection);
-        self.offer_toolbar_for_platform_selection();
+        self.show_toolbar_for_platform_selection();
     }
 }
 
@@ -329,11 +329,13 @@ impl NotebookApp {
         };
         self.load_blocks_beside(start);
         self.load_blocks_beside(end);
-        let before = self.selection;
+        let before = self.model.selection();
         self.select_from_to(start, end);
         let joined = self.is_one_line_break(start, end);
         if joined && !self.apply_edit(&Edit::JoinBlock { block: end.block }) {
-            self.selection = before;
+            if let Some(before) = before {
+                self.apply_unmoved(UnmovedChange::SetSelection(before));
+            }
             return false;
         }
         let mut pieces = typed_pieces(text);
@@ -343,7 +345,7 @@ impl NotebookApp {
         let typed = self.type_pieces(&pieces);
         self.keep_input_stretch_after_typing();
         self.caret_blink.restart(self.last_event_time);
-        if let Some(selection) = self.selection {
+        if let Some(selection) = self.model.selection() {
             self.reveal(selection.head);
         }
         self.requests.push(HostRequest::Frame);
@@ -353,7 +355,8 @@ impl NotebookApp {
     pub(super) fn selection_in_input(&self) -> InputSelection {
         let input = self.input_text();
         let offset_of = |position| input.input_offset(position).unwrap_or_default();
-        self.selection
+        self.model
+            .selection()
             .map_or_else(InputSelection::default, |selection| InputSelection {
                 anchor: offset_of(selection.anchor),
                 head: offset_of(selection.head),
@@ -368,9 +371,11 @@ impl NotebookApp {
         ) else {
             return;
         };
-        self.let_go_of_typing_format_unless(Selection { anchor, head });
-        self.selection = Some(Selection { anchor, head });
-        self.caret_goal = None;
+        self.apply_unmoved(UnmovedChange::LetGoOfTypingFormatUnless(Selection {
+            anchor,
+            head,
+        }));
+        self.apply_unmoved(UnmovedChange::SetSelection(Selection { anchor, head }));
         self.caret_blink.restart(self.last_event_time);
         self.requests.push(HostRequest::Frame);
     }

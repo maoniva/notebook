@@ -136,7 +136,7 @@ pub fn plan_replace_text(
         parts.text.clone_from(&new_text);
         parts.spans = spans;
     });
-    note.finish(replaced(&note, changed), selection, caret)
+    Ok(note.finish(&replaced(&note, changed), selection, caret))
 }
 
 fn plan_split(
@@ -154,7 +154,7 @@ fn plan_split(
     }
     if text.is_empty() && old.kind().is_list_item() {
         let body = rebuilt(old, |parts| parts.kind = Kind::Body);
-        return note.finish(replaced(&note, body), selection, Selection::caret(at));
+        return Ok(note.finish(&replaced(&note, body), selection, Selection::caret(at)));
     }
     let new_kind = kind_after_split(old.kind());
     let mut edited = note.blocks.to_vec();
@@ -176,7 +176,7 @@ fn plan_split(
                 block: empty,
             },
         );
-        return note.finish(edited, selection, Selection::caret(at));
+        return Ok(note.finish(&edited, selection, Selection::caret(at)));
     }
     let order_key = OrderKey::between(Some(old.order_key()), note.key_after()?);
     let (head_text, tail_text) = text.split_at(split_at);
@@ -197,7 +197,7 @@ fn plan_split(
             block: tail,
         },
     );
-    note.finish(edited, selection, caret_in(new_block, "", 0))
+    Ok(note.finish(&edited, selection, caret_in(new_block, "", 0)))
 }
 
 fn plan_join(
@@ -211,7 +211,7 @@ fn plan_join(
     let mut edited = note.blocks.to_vec();
     if before.text().is_empty() {
         edited.remove(note.index - 1);
-        return note.finish(edited, selection, caret_in(block, "", 0));
+        return Ok(note.finish(&edited, selection, caret_in(block, "", 0)));
     }
     let text = [before.text(), joined.text()].concat();
     let spans = spans_joined(before.spans(), before.text().len(), joined.spans(), &text);
@@ -221,7 +221,7 @@ fn plan_join(
         parts.spans = spans;
     });
     edited.remove(note.index);
-    note.finish(edited, selection, caret)
+    Ok(note.finish(&edited, selection, caret))
 }
 
 const fn kind_after_split(kind: Kind) -> Kind {

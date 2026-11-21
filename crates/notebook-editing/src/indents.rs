@@ -24,6 +24,7 @@ fn indented_note(
     let blocks = note.blocks;
     let mut edited = blocks.to_vec();
     let mut moved_with_parent_until = 0;
+    let mut list_items_move = None;
     for index in changed.clone() {
         if index < moved_with_parent_until {
             continue;
@@ -36,18 +37,36 @@ fn indented_note(
             continue;
         }
         let with_child_blocks = index..note.child_blocks_end(index)?;
-        let Some(moved) = moved_indents(blocks, with_child_blocks.clone(), step) else {
+        let moved = moved_indents(blocks, with_child_blocks.clone(), step);
+        let first_moves = match list_items_move {
+            Some(first_moves) => first_moves,
+            None => {
+                step == IndentStep::Shallower
+                    || may_go_deeper(note, &edited, index, moved.as_deref())?
+            }
+        };
+        list_items_move = Some(first_moves);
+        let Some(moved) = moved.filter(|_| first_moves) else {
             continue;
         };
-        if step == IndentStep::Deeper && moved[0].get() > deepest_list_item(note, &edited, index)? {
-            continue;
-        }
-        for (place, indent) in with_child_blocks.clone().zip(moved) {
+        moved_with_parent_until = with_child_blocks.end;
+        for (place, indent) in with_child_blocks.zip(moved) {
             set_indent(&mut edited[place], indent);
         }
-        moved_with_parent_until = with_child_blocks.end;
     }
     Ok(edited)
+}
+
+fn may_go_deeper(
+    note: &NoteBlocks<'_>,
+    edited: &[NoteBlock],
+    index: usize,
+    moved: Option<&[Indent]>,
+) -> Result<bool, Refusal> {
+    let Some(moved) = moved else {
+        return Ok(false);
+    };
+    Ok(moved[0].get() <= deepest_list_item(note, edited, index)?)
 }
 
 fn moved_indents(
