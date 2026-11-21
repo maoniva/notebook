@@ -20,10 +20,17 @@ ibus-libpinyin
 gnome-shell
 python3-gi
 python3-pil
+clang
+llvm
+zip
+openssl
+curl
 "
 
 nextest_version=0.9.152
 nextest_sha256=d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
+rcodesign_version=0.29.0
+rcodesign_sha256=dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
 
 missing_packages=""
 for package in $system_packages; do
@@ -59,6 +66,22 @@ else
     echo "$nextest_sha256  $download_folder/$archive_name" | sha256sum --check --quiet
     tar -xzf "$download_folder/$archive_name" -C "$download_folder"
     install -m 0755 "$download_folder/cargo-nextest" "$cargo_bin/cargo-nextest"
+fi
+
+installed_rcodesign=$(rcodesign --version 2>/dev/null | sed -n "s/^apple-codesign //p" || true)
+if [ "$installed_rcodesign" = "$rcodesign_version" ]; then
+    echo "rcodesign $rcodesign_version: present"
+else
+    echo "Installing rcodesign $rcodesign_version, which signs the iPhone app on Linux"
+    archive_folder="apple-codesign-$rcodesign_version-x86_64-unknown-linux-musl"
+    releases=https://github.com/indygreg/apple-platform-rs/releases/download
+    rcodesign_download_folder=$(mktemp -d)
+    trap 'rm -rf "${download_folder:-}" "$rcodesign_download_folder"' EXIT
+    curl -sSfL -o "$rcodesign_download_folder/$archive_folder.tar.gz" \
+        "$releases/apple-codesign%2F$rcodesign_version/$archive_folder.tar.gz"
+    echo "$rcodesign_sha256  $rcodesign_download_folder/$archive_folder.tar.gz" | sha256sum --check --quiet
+    tar -xzf "$rcodesign_download_folder/$archive_folder.tar.gz" -C "$rcodesign_download_folder"
+    install -m 0755 "$rcodesign_download_folder/$archive_folder/rcodesign" "$cargo_bin/rcodesign"
 fi
 
 git -C "$repository_root" config core.hooksPath .githooks

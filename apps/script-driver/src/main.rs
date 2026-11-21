@@ -5,8 +5,9 @@
 //! opens a window through the platform's host and takes the script's steps, as `docs/design/driving-a-host.md`
 //! describes. Each step's input is given to the host where the platform's events arrive, and each frame the host
 //! presents is saved as `frame-<n>.png` in the output folder (of a script that presents more than 100, only the
-//! first 100 and the last 10), beside the frame log `frame-log.txt` and the report `report.txt`. Nothing is posted
-//! to the system and nothing is read back from the screen.
+//! first 100 and the last 10), beside the frame log `frame-log.txt` and the report `report.txt`. The frames of a
+//! script that passes are removed when it ends, and a script that fails says where its library is kept. Nothing is
+//! posted to the system and nothing is read back from the screen.
 //!
 //! `notebook-script-driver trace <scroll> app <library-file> <trace-file>` runs the program on the library file on
 //! macOS and records a scroll trace while it plays the scroll named, inside the program; `trace <scroll> native
@@ -94,19 +95,41 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         return ExitCode::from(NOT_RUN);
     }
     let (said, code) = match result {
-        Ok(()) => (
-            format!(
-                "{}: passed; its frames, frame log and report are in {}",
-                script.display(),
-                output_folder.display()
-            ),
-            ExitCode::SUCCESS,
-        ),
-        Err(failure) => (failure.to_string(), ExitCode::FAILURE),
+        Ok(()) => {
+            remove_frames(output_folder);
+            (
+                format!(
+                    "{}: passed; its frames are removed, and its frame log and report are in {}",
+                    script.display(),
+                    output_folder.display()
+                ),
+                ExitCode::SUCCESS,
+            )
+        }
+        Err(failure) => (failure.report(), ExitCode::FAILURE),
     };
     append_to_report(output_folder, &said);
     println!("{said}");
     code
+}
+
+fn remove_frames(output_folder: &Path) {
+    let Ok(entries) = std::fs::read_dir(output_folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("frame-")
+            && name.ends_with(".png")
+            && let Err(error) = std::fs::remove_file(entry.path())
+        {
+            eprintln!(
+                "notebook-script-driver: {} cannot be removed: {error}",
+                entry.path().display()
+            );
+        }
+    }
 }
 
 fn append_to_report(output_folder: &Path, said: &str) {

@@ -1,0 +1,3 @@
+The first line of a short note.
+A second line with a few words in it.
+And a third, which ends the note.

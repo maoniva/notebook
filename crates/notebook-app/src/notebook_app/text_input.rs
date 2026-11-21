@@ -4,13 +4,12 @@ use host_contract::{
     InputSelection, RangeRect, ReturnKey, TextDirection, TextInputDocument, TextInputRequest,
     TextUnit, WritingDirection,
 };
-use notebook_drawing::caret_rect_in_viewport;
+use notebook_drawing::caret_rect_where_laid_out;
 use notebook_editing::Edit;
 use notebook_editor::{InputText, TypedPiece, UnitBoundaries, UnmovedChange, typed_pieces};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
-use crate::environment::picture;
 
 mod composing;
 
@@ -62,6 +61,19 @@ impl NotebookApp {
                     InputChanges {
                         text: text_moved,
                         selection: text_moved,
+                        geometry: true,
+                    },
+                )));
+        }
+    }
+
+    pub(super) fn place_input_again_after_a_move_within_a_pixel(&mut self) {
+        if self.text_input_started {
+            self.requests
+                .push(HostRequest::TextInput(TextInputRequest::Changed(
+                    InputChanges {
+                        text: false,
+                        selection: false,
                         geometry: true,
                     },
                 )));
@@ -137,7 +149,8 @@ impl NotebookApp {
 
     fn rect_at(&self, position: TextPosition) -> Option<Rect> {
         let view = self.view.as_ref()?;
-        caret_rect_in_viewport(view, &self.layouts, position, picture(self.host_state?))
+        let picture = self.bounced_picture(self.host_state?);
+        caret_rect_where_laid_out(view, &self.layouts, position, picture)
     }
 
     fn character_rects_in(&self, input: &InputText, range: InputRange) -> Vec<RangeRect> {
