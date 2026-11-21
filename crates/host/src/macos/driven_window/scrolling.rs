@@ -27,7 +27,7 @@ impl<A: App> DrivenWindow<A> {
         let scroll_view = if self.views.scroll_view_scroller == Some(name) {
             &*self.views.scroll_view
         } else if let Some(child) = self.views.children.scroll_view(name) {
-            child
+            child.scroll_view()
         } else {
             return EventOutcome::Ignored;
         };
@@ -50,7 +50,10 @@ impl<A: App> DrivenWindow<A> {
                 let scroll_view = if self.views.scroll_view_scroller == Some(scroller.name) {
                     &*self.views.scroll_view
                 } else {
-                    self.views.children.scroll_view(scroller.name)?
+                    self.views
+                        .children
+                        .scroll_view(scroller.name)?
+                        .scroll_view()
                 };
                 Some(Scroller {
                     scroller_offset: scroll_view.scroller_offset(),
@@ -82,7 +85,7 @@ impl<A: App> DrivenWindow<A> {
             .views
             .children
             .scroll_view_at(self.taking.pointer)
-            .unwrap_or(&self.views.scroll_view);
+            .map_or(&*self.views.scroll_view, |child| child.scroll_view());
         send_scroll_event(scroll_view, unit, delta, gesture);
         self.turn_event_loop_until_scrollers_rest();
         EventOutcome::Ignored

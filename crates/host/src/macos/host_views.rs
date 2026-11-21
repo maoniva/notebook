@@ -10,7 +10,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSRect};
 
-use super::child_scroll_views::ChildScrollViews;
+use super::child_scroll_views::{ChildScrollViews, set_child};
 use super::covered_by_title_bar;
 use super::scroll_tracing;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
@@ -94,9 +94,12 @@ impl HostViews {
             ScrollerChange::Set {
                 scroller,
                 offset_moved,
-            } => self
-                .children
-                .set(&self.scroll_view, (scroller, offset_moved), frame_log),
+            } => set_child(
+                &mut self.children,
+                &self.scroll_view,
+                (scroller, offset_moved),
+                frame_log,
+            ),
             ScrollerChange::Removed(name) => self.children.remove(name),
         }
     }
