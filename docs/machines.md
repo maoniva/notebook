@@ -30,7 +30,6 @@ when written; check it still holds before relying on it, and fix this file when 
   under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
   `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place`, `clipboard`, `end-to-end` and `speed`
   tasks do this already.
-- Each worktree has its own `target` folder of several GB, so the first build in a new worktree is slow.
 - `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
   worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
   run only your scripts with `livetree task drive -- <script-name> ...`.
@@ -57,6 +56,30 @@ when written; check it still holds before relying on it, and fix this file when 
   `/var/tmp/notebook-rust/generated-libraries/version-<n>/`, so a branch that raises the version makes its own.
 - systemd-tmpfiles deletes a file under `/var/tmp` 30 days after it was last used, file by file. What must last, such
   as the iOS SDK copied from the Mac, lives in the home folder instead (`~/.local/share/notebook-rust-apple/`).
+
+### Build folders
+
+- Each worktree has its own `target` folder. Built cold, the test programs take about five minutes (294 s, 278
+  crates, 6.7 GB). Run `tools/warm-worktree.sh` first in a new worktree: it makes a reflink copy of the primary
+  checkout's `target/debug` in about 20 s, which owns no disk of its own until it builds, then trims from the copy
+  every build the latest builds of the workspace's crates do not reach. Its first build then compiles only the
+  workspace's own 22 crates, whose paths differ from the primary checkout's: about 20 to 50 s, and 4 GB of its own.
+  Every crate from the registry stays fresh. A branch whose `Cargo.lock` differs from the primary checkout's
+  compiles what changed on top. Run again, it keeps the `target/debug` that is there; it holds cargo's locks in the
+  source while it copies, so a build there waits about 20 s; and where no reflink copy can be made it refuses rather
+  than copy for real.
+- `.ltconf` runs it as `livetree init`'s script for each new worktree. T3 Code runs `livetree init` when it makes a
+  worktree only for a project whose settings hold a script with "run on worktree create", which notebook-rust's do
+  not; until the owner adds one, a brief tells the implementer to run `tools/warm-worktree.sh` first.
+- The disk is btrfs, mounted `noatime`, so a file's access time says nothing about its use, and tools that trim by
+  it, such as `cargo sweep`, would remove builds still in use. Cargo keeps every build of a crate it ever made, one
+  for each set of dependencies, so a `target` grows without end: the primary checkout's reached 42 GB in two days,
+  32 GB of it builds nothing reaches. `tools/trim-build-folders.py` removes those, from cargo's fingerprints, and
+  the systemd user timer `notebook-rust-trim-build-folders.timer` runs it every day at 04:00 on every worktree.
+  `systemctl --user list-timers` shows it, and `journalctl --user -u notebook-rust-trim-build-folders` its reports.
+  `tools/trim-build-folders.py --dry-run` reports what it would remove now. Files a reflink copy shares with another
+  `target` free no space until the other copy lets them go too.
+- There is no shared compile cache: sccache was measured and left off (`docs/open-questions/0002-shared-compile-cache.md`).
 
 ### Building the iPhone app and the Mac app on Linux
 
