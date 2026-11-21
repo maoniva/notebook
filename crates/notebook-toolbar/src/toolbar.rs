@@ -2,7 +2,7 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{EditMenu, HostAbilities, PasteControl, PointerEvent, PointerKind};
 use interface_kit::{Button, ControlLook, Row, RowItem, Theme};
-use notebook_editor::{Action, action_named};
+use notebook_editor::{NamedAction, action_named};
 use notebook_model::{Formats, Kind};
 use text_layout::Fonts;
 
@@ -43,7 +43,7 @@ pub enum SelectionHolds {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Press {
-    Run(Action),
+    Run(NamedAction),
     List,
     More,
     PlatformPaste,
@@ -72,7 +72,7 @@ pub struct ToolbarResponse {
     /// The event was the toolbar's, so the notebook view under it does not take it.
     pub taken: bool,
     /// The action of the control the event activated.
-    pub action: Option<Action>,
+    pub action: Option<NamedAction>,
     /// The event asked for the platform's edit menu.
     pub edit_menu_asked: bool,
     /// The toolbar looks different, so it needs drawing again.
@@ -421,13 +421,13 @@ const fn shows_in_row(group: ControlGroup, state: ToolbarState) -> bool {
 
 fn look_for(press: Press, state: ToolbarState) -> (bool, bool) {
     match press {
-        Press::Run(Action::ToggleFormat(format)) => (state.formats.contains(format), true),
-        Press::Run(Action::SetKind(kind)) => (
+        Press::Run(NamedAction::ToggleFormat(format)) => (state.formats.contains(format), true),
+        Press::Run(NamedAction::SetKind(kind)) => (
             state.kind.map(Kind::unchecked) == Some(kind.unchecked()),
             true,
         ),
-        Press::Run(Action::Undo) => (false, state.can_undo),
-        Press::Run(Action::Redo) => (false, state.can_redo),
+        Press::Run(NamedAction::Undo) => (false, state.can_undo),
+        Press::Run(NamedAction::Redo) => (false, state.can_redo),
         Press::Run(_) | Press::List | Press::More | Press::PlatformPaste => (false, true),
     }
 }

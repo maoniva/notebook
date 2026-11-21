@@ -7,7 +7,7 @@ use crate::key_chords::KeyChord;
 /// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
 /// all name actions from [`ACTIONS`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Action {
+pub enum NamedAction {
     /// Moves the caret, making the selection a caret wherever it was.
     Move(CaretMovement),
     /// Moves the selection head, keeping the selection anchor where it is.
@@ -56,9 +56,11 @@ pub enum Action {
     /// Steps the text size, keeping the caret's block where it is on screen when the caret is in view, and the
     /// viewport anchor otherwise.
     ChangeTextSize(TextSizeChange),
+    /// Hides the toolbar and shows the platform's edit menu, as the toolbar's more control does.
+    ShowEditMenu,
 }
 
-impl Action {
+impl NamedAction {
     /// Whether the action moves the caret or the selection to another place, as moving, extending, selecting all,
     /// splitting a block, deleting and making a new note do.
     #[must_use]
@@ -72,6 +74,23 @@ impl Action {
                 | Self::SplitBlock
                 | Self::Delete(_)
                 | Self::NewNote
+        )
+    }
+
+    /// Whether the action acts on the selection, so that the blocks the selection is in are read back first when they
+    /// were let go of. Moving to the notebook's ends, new note, undo, redo, the text size, cancel and showing the edit
+    /// menu do not.
+    #[must_use]
+    pub const fn acts_on_selection(self) -> bool {
+        !matches!(
+            self,
+            Self::ShowEditMenu
+                | Self::MoveToNotebookEnd(_)
+                | Self::NewNote
+                | Self::Undo
+                | Self::Redo
+                | Self::ChangeTextSize(_)
+                | Self::Cancel
         )
     }
 }
@@ -121,7 +140,7 @@ pub enum CaretMovement {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActionRow {
     /// The action.
-    pub action: Action,
+    pub action: NamedAction,
     /// Its name, in plain words, which scripts use.
     pub name: &'static str,
     /// The keys that name it under [`KeyConventions::ControlKey`].
@@ -142,7 +161,7 @@ impl ActionRow {
 }
 
 const fn row(
-    action: Action,
+    action: NamedAction,
     name: &'static str,
     control_key: &'static [KeyChord],
     command_key: &'static [KeyChord],
@@ -207,12 +226,12 @@ const PLUS: KeyChord = KeyChord::letter('+');
 const MINUS: KeyChord = KeyChord::letter('-');
 const UNDERSCORE: KeyChord = KeyChord::letter('_');
 
-use Action::{
+use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
+use NamedAction::{
     Cancel, ChangeTextSize, Delete, Extend, Indent, Move, MoveBlocks, MoveToNotebookEnd, NewNote,
     Outdent, Redo, SelectAll, SetKind, SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind,
     Undo,
 };
-use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
 pub const ACTIONS: &[ActionRow] = &[
@@ -315,9 +334,9 @@ pub const ACTIONS: &[ActionRow] = &[
         &[control(DELETE)],
         &[alt(DELETE)],
     ),
-    row(Action::Cut, "cut", &[control(X)], &[command(X)]),
-    row(Action::Copy, "copy", &[control(C)], &[command(C)]),
-    row(Action::Paste, "paste", &[control(V)], &[command(V)]),
+    row(NamedAction::Cut, "cut", &[control(X)], &[command(X)]),
+    row(NamedAction::Copy, "copy", &[control(C)], &[command(C)]),
+    row(NamedAction::Paste, "paste", &[control(V)], &[command(V)]),
     row(Undo, "undo", &[control(Z)], &[command(Z)]),
     row(
         Redo,
@@ -441,6 +460,7 @@ pub const ACTIONS: &[ActionRow] = &[
         &[control(ZERO)],
         &[command(ZERO)],
     ),
+    row(NamedAction::ShowEditMenu, "show edit menu", &[], &[]),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.
@@ -452,7 +472,7 @@ pub fn action_named(name: &str) -> Option<&'static ActionRow> {
 /// The action a pressed key names under `conventions`: the one whose chord is its key with exactly its modifiers
 /// held. A released key names none.
 #[must_use]
-pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Action> {
+pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<NamedAction> {
     if key.state != KeyState::Pressed {
         return None;
     }

@@ -4,7 +4,7 @@ use host_contract::{
     PointerEvent, PointerId, PointerKind, PointerPhase, Scrolling,
 };
 use interface_kit::Theme;
-use notebook_editor::{Action, action_named};
+use notebook_editor::{NamedAction, action_named};
 use notebook_model::{Formats, Kind};
 use notebook_toolbar::{
     FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, SelectionHolds, Toolbar, ToolbarResponse,
@@ -196,23 +196,25 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
         [
             (
                 "list next bullet".to_owned(),
-                Some(Action::ToggleListKind(Kind::Bullet))
+                Some(NamedAction::ToggleListKind(Kind::Bullet))
             ),
             (
                 "list next numbered".to_owned(),
-                Some(Action::ToggleListKind(Kind::Numbered))
+                Some(NamedAction::ToggleListKind(Kind::Numbered))
             ),
             (
                 "list next checkbox".to_owned(),
-                Some(Action::ToggleListKind(Kind::Checkbox { checked: false }))
+                Some(NamedAction::ToggleListKind(Kind::Checkbox {
+                    checked: false
+                }))
             ),
             (
                 "list next none".to_owned(),
-                Some(Action::SetKind(Kind::Body))
+                Some(NamedAction::SetKind(Kind::Body))
             ),
             (
                 "list next bullet".to_owned(),
-                Some(Action::ToggleListKind(Kind::Bullet))
+                Some(NamedAction::ToggleListKind(Kind::Bullet))
             ),
         ]
     );

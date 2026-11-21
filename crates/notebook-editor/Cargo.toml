@@ -1,6 +1,6 @@
 [package]
 name = "notebook-editor"
-description = "What input means: the table of actions, typing, selection gestures, caret movement and blink, scrolling, list drag and the new note pull."
+description = "What input means and what it changes: the interface model and applying an action, the table of actions, typing, selection gestures, caret movement and blink, scrolling, list drag and the new note pull."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

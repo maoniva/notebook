@@ -14,7 +14,7 @@ pub struct SelectionHeadNote {
 
 impl NotebookApp {
     pub(super) fn remember_selection_head_note(&mut self) {
-        let Some(head) = self.selection.map(|selection| selection.head.block) else {
+        let Some(head) = self.model.selection().map(|selection| selection.head.block) else {
             return;
         };
         if let Some(note_block) = self.library.loaded_note_block(head) {
@@ -29,7 +29,7 @@ impl NotebookApp {
         if self.selection_is_loaded() {
             return true;
         }
-        let Some(selection) = self.selection else {
+        let Some(selection) = self.model.selection() else {
             return false;
         };
         let Some(known) = self
@@ -62,7 +62,7 @@ impl NotebookApp {
     }
 
     pub(super) fn selection_is_loaded(&self) -> bool {
-        self.selection.is_none_or(|selection| {
+        self.model.selection().is_none_or(|selection| {
             [selection.anchor.block, selection.head.block]
                 .into_iter()
                 .all(|block| self.library.loaded_note_block(block).is_some())
