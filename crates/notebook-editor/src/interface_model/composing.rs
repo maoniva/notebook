@@ -5,7 +5,6 @@ use notebook_editing::{Edit, LoadedRun, StepJoining, block_with_text_replaced};
 use notebook_model::{Block, BlockId, Formats, NoteBlock, Selection, TextOffset, TextPosition};
 
 use super::applying::Applying;
-use super::named::loaded_block;
 use super::{
     Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange, ToolbarShowing,
 };
@@ -75,7 +74,7 @@ impl Composition {
             .text_offset
             .get()
             .saturating_add_signed(-self.growth());
-        loaded_block(run, self.block)
+        run.block(self.block)
             .and_then(|stored| TextOffset::new(stored.block.text(), byte).ok())
             .map_or(position, |text_offset| {
                 TextPosition::new(self.block, text_offset)
@@ -190,7 +189,7 @@ impl InterfaceModel {
         } = composing;
         let (start, end) = (range.start, range.end);
         let selection_before = self.selection();
-        let Some(stored) = loaded_block(applying.run(), start.block) else {
+        let Some(stored) = applying.run().block(start.block) else {
             return;
         };
         let replaced_selection = Selection {
@@ -261,7 +260,7 @@ impl InterfaceModel {
         };
         let moved = |byte: usize| byte.saturating_add_signed(replaced_moves_by);
         let replaced = moved(composition.replaced.start)..moved(composition.replaced.end);
-        let positions = loaded_block(applying.run(), composition.block).and_then(|stored| {
+        let positions = applying.run().block(composition.block).and_then(|stored| {
             let at = |byte: usize| {
                 TextOffset::new(stored.block.text(), byte)
                     .ok()
@@ -312,7 +311,7 @@ impl InterfaceModel {
         let Some(composition) = self.let_go_of_composition() else {
             return Ok(false);
         };
-        let Some(stored) = loaded_block(applying.run(), composition.block) else {
+        let Some(stored) = applying.run().block(composition.block) else {
             return Ok(true);
         };
         let text = stored.block.text();

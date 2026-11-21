@@ -2,7 +2,6 @@ use notebook_editing::{Edit, FragmentPut, LoadedRun, StepJoining, selection_in_o
 use notebook_model::{Formats, Fragment, NoteBlock, Selection, TextPosition};
 
 use super::applying::Applying;
-use super::named::loaded_block;
 use super::{ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange, ToolbarShowing};
 use crate::typing::{TypedPiece, typed_pieces};
 
@@ -141,20 +140,14 @@ impl InterfaceModel {
         text: &str,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let run = applying.run();
-        let place = |position: TextPosition| {
-            NoteBlock::place_in(run.blocks, position.block)
-                .map(|place| (place, position.text_offset))
-        };
-        let (start, end) = if place(selection.anchor) <= place(selection.head) {
-            (selection.anchor, selection.head)
-        } else {
-            (selection.head, selection.anchor)
-        };
         if selection.is_caret() && text.is_empty() {
             return Ok(true);
         }
-        let Some(block) = loaded_block(run, start.block) else {
+        let run = applying.run();
+        let Ok((start, end)) = selection_in_order(run, selection) else {
+            return Ok(false);
+        };
+        let Some(block) = run.block(start.block) else {
             return Ok(false);
         };
         let formats = self.typing_formats_at(selection, &block.block, start.text_offset);

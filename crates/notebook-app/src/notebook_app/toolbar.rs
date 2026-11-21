@@ -371,16 +371,13 @@ impl NotebookApp {
         } else {
             (selection.anchor, selection.head)
         };
-        let loaded = self.library.loaded_blocks();
-        let Some(note) = self
-            .library
-            .loaded_note_block(start.block)
-            .map(|note_block| note_block.note)
-        else {
+        let run = self.library.loaded_run();
+        let Some(note) = run.note_of(start.block) else {
             return false;
         };
-        let in_note = || loaded.iter().filter(|note_block| note_block.note == note);
-        let (Some(first), Some(last)) = (in_note().next(), in_note().next_back()) else {
+        let (Some(first), Some(last)) =
+            (run.blocks_of(note).next(), run.blocks_of(note).next_back())
+        else {
             return false;
         };
         start == TextPosition::start_of(first.block.id())

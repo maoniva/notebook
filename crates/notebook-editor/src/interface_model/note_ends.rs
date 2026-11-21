@@ -1,5 +1,4 @@
-use notebook_editing::LoadedRun;
-use notebook_model::{NoteId, Selection, TextPosition};
+use notebook_model::{NoteBlock, Selection, TextPosition};
 
 use super::applying::Applying;
 use super::{InterfaceModel, LoadedNotebook, ReadFirst};
@@ -44,30 +43,20 @@ struct LoadedNoteEnd {
     neighbour: Option<TextPosition>,
 }
 
-fn note_of(run: LoadedRun<'_>, position: TextPosition) -> Option<NoteId> {
-    run.blocks
-        .iter()
-        .find(|note_block| note_block.block.id() == position.block)
-        .map(|note_block| note_block.note)
-}
-
 fn read_note_end(
     in_note: TextPosition,
     end: NoteEnd,
     applying: &Applying<'_, impl LoadedNotebook>,
 ) -> Result<Option<LoadedNoteEnd>, ReadFirst> {
     let run = applying.run();
-    let Some(note) = note_of(run, in_note) else {
+    let Some(note) = run.note_of(in_note.block) else {
         return Ok(None);
     };
-    let in_note_places = || {
-        run.blocks
-            .iter()
-            .enumerate()
-            .filter(|(_, note_block)| note_block.note == note)
-            .map(|(place, _)| place)
-    };
-    let (Some(first), Some(last)) = (in_note_places().next(), in_note_places().next_back()) else {
+    let place = |note_block: &NoteBlock| NoteBlock::place_in(run.blocks, note_block.block.id());
+    let (Some(first), Some(last)) = (
+        run.blocks_of(note).next().and_then(place),
+        run.blocks_of(note).next_back().and_then(place),
+    ) else {
         return Ok(None);
     };
     let (place, neighbour_place, reaches_that_end) = match end {

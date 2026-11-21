@@ -3,7 +3,6 @@ use notebook_editing::{Edit, StepJoining, lift_list_item};
 use notebook_model::{BlockId, Indent, Kind, Selection};
 
 use super::applying::Applying;
-use super::named::loaded_block;
 use super::{Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing};
 use crate::actions::NamedAction;
 use crate::kinds::kind_edit;
@@ -52,7 +51,9 @@ impl InterfaceModel {
         item: BlockId,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let Some(note_block) = loaded_block(applying.run(), item)
+        let Some(note_block) = applying
+            .run()
+            .block(item)
             .filter(|note_block| matches!(note_block.block.kind(), Kind::Checkbox { .. }))
             .cloned()
         else {

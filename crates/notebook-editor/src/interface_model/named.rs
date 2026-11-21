@@ -135,14 +135,14 @@ impl InterfaceModel {
         let Some(head) = self.selection().map(|selection| selection.head) else {
             return Ok(false);
         };
-        let Some(note) = loaded_block(applying.run(), head.block).map(|note_block| note_block.note)
-        else {
+        let Some(note) = applying.run().note_of(head.block) else {
             return Ok(false);
         };
         applying.read(ReadFirst::WholeNote(note))?;
-        let blocks = applying.run().blocks;
-        let in_note = || blocks.iter().filter(|note_block| note_block.note == note);
-        let (Some(first), Some(last)) = (in_note().next(), in_note().next_back()) else {
+        let run = applying.run();
+        let (Some(first), Some(last)) =
+            (run.blocks_of(note).next(), run.blocks_of(note).next_back())
+        else {
             return Ok(false);
         };
         self.set_selection(Selection {
@@ -181,14 +181,17 @@ impl InterfaceModel {
             return Ok(false);
         };
         if selection.anchor.block == selection.head.block {
-            let edit = loaded_block(applying.run(), selection.head.block).and_then(|note_block| {
-                deletion(
-                    &applying.caret_blocks(),
-                    selection,
-                    movement,
-                    note_block.block.kind(),
-                )
-            });
+            let edit = applying
+                .run()
+                .block(selection.head.block)
+                .and_then(|note_block| {
+                    deletion(
+                        &applying.caret_blocks(),
+                        selection,
+                        movement,
+                        note_block.block.kind(),
+                    )
+                });
             let Some(edit) = edit else {
                 return Ok(false);
             };
@@ -271,7 +274,7 @@ impl InterfaceModel {
             return false;
         };
         if let Some(caret) = selection.caret_position() {
-            let Some(block) = loaded_block(applying.run(), caret.block) else {
+            let Some(block) = applying.run().block(caret.block) else {
                 return false;
             };
             let formats = self.typing_formats_at(selection, &block.block, caret.text_offset);
@@ -328,12 +331,6 @@ impl InterfaceModel {
         }
         true
     }
-}
-
-pub(super) fn loaded_block(run: LoadedRun<'_>, block: BlockId) -> Option<&NoteBlock> {
-    run.blocks
-        .iter()
-        .find(|note_block| note_block.block.id() == block)
 }
 
 fn blocks_touched_by(run: LoadedRun<'_>, selection: Selection) -> Vec<NoteBlock> {
