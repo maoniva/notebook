@@ -180,7 +180,7 @@ pub fn plan_list_item_move(
         .chain(landed)
         .chain(rest[at..].iter().map(|note_block| (*note_block).clone()))
         .collect();
-    let planned = note.finish(edited, selection, selection)?;
+    let planned = note.finish(&edited, selection, selection);
     if planned.patch.put.is_empty() {
         return Err(Refusal::ChangesNothing);
     }

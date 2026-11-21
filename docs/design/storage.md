@@ -140,7 +140,7 @@ own (`GLOSSARY.md`), so a row holds the whole block and nothing about any other 
 | `order_key` | The block's place among the blocks of its note. See "Order keys". |
 | `kind` | See "How a block is stored". |
 | `checkbox_checked` | Whether a checkbox list item is checked. It can be 1 only on a checkbox list item, so a block that stops being one cannot carry a stale state. |
-| `indent` | From 0 to 8, as `GLOSSARY.md` defines. The rule that a list item is at most one deeper than the block before it belongs to the edits (ADR 0002) and is not checked here. |
+| `indent` | From 0 to 8, as `GLOSSARY.md` defines. The list item rule, which limits how deep indenting a list item can put it, belongs to the edits (ADR 0002) and is not checked here: a stored list item can be any number deeper than the block before it. |
 | `text` | The block's text, UTF-8. |
 | `spans` | The block's formats. See "How a block is stored". |
 

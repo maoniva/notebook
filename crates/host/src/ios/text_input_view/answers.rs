@@ -1,8 +1,10 @@
+use std::ptr::NonNull;
+
 use geometry::{Point, Rect, pixels_from_f64};
 use host_contract::{Capitalize, InputContentType, ReturnKey, TextDirection, TextUnit};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSComparisonResult, NSInteger, NSString};
 use objc2_ui_kit::{
@@ -48,6 +50,13 @@ pub fn farthest(
             range.end
         };
     Some(TextPosition::at(mtm, units))
+}
+
+fn string_of_code_units(units: &[u16]) -> Retained<NSString> {
+    let first = NonNull::from(units).cast::<u16>();
+    // SAFETY: `first` points at `units.len()` code units that live through the call, and `initWithCharacters:length:`
+    // copies them into the new string without writing through the pointer.
+    unsafe { NSString::initWithCharacters_length(NSString::alloc(), first, units.len()) }
 }
 
 fn signed(units: usize) -> NSInteger {
@@ -274,8 +283,8 @@ fn step(document: &Utf16Document<'_>, units: usize, direction: UITextLayoutDirec
 impl TextInputView {
     pub(super) fn text_in(&self, range: &UITextRange) -> Option<Retained<NSString>> {
         let range = TextRange::units_of(range)?;
-        let text = self.with_document(|document| document.text(range))?;
-        Some(NSString::from_str(&text))
+        let units = self.with_document(|document| document.code_units(range))?;
+        Some(string_of_code_units(&units))
     }
 
     pub(super) fn selected(&self) -> Option<Retained<UITextRange>> {

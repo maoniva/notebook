@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use notebook_model::{Block, BlockId, Indent, NoteBlock, OrderKey, Selection};
+use notebook_model::{Block, BlockId, NoteBlock, OrderKey, Selection};
 
 use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
 
@@ -84,24 +84,7 @@ impl<'a> NoteBlocks<'a> {
         }
     }
 
-    pub fn keeping_list_item_rule(
-        &self,
-        mut edited: Vec<NoteBlock>,
-    ) -> Result<Vec<NoteBlock>, Refusal> {
-        let last_lowered = keep_list_item_rule(&mut edited, self.starts_note);
-        if last_lowered && !self.ends_note {
-            return Err(Refusal::NeighbourNotLoaded);
-        }
-        Ok(edited)
-    }
-
-    pub fn finish(
-        &self,
-        edited: Vec<NoteBlock>,
-        before: Selection,
-        after: Selection,
-    ) -> Result<PlannedEdit, Refusal> {
-        let edited = self.keeping_list_item_rule(edited)?;
+    pub fn finish(&self, edited: &[NoteBlock], before: Selection, after: Selection) -> PlannedEdit {
         let is_in = |blocks: &[NoteBlock], id: BlockId| {
             blocks
                 .iter()
@@ -117,12 +100,12 @@ impl<'a> NoteBlocks<'a> {
             .blocks
             .iter()
             .map(|old| old.block.id())
-            .filter(|old| is_in(&edited, *old).is_none())
+            .filter(|old| is_in(edited, *old).is_none())
             .collect();
         let restored: Vec<NoteBlock> = self
             .blocks
             .iter()
-            .filter(|old| is_in(&edited, old.block.id()).as_ref() != Some(*old))
+            .filter(|old| is_in(edited, old.block.id()).as_ref() != Some(*old))
             .cloned()
             .collect();
         let added: Vec<BlockId> = edited
@@ -130,7 +113,7 @@ impl<'a> NoteBlocks<'a> {
             .map(|new| new.block.id())
             .filter(|new| is_in(self.blocks, *new).is_none())
             .collect();
-        Ok(PlannedEdit {
+        PlannedEdit {
             patch: Patch {
                 put_notes: Vec::new(),
                 put,
@@ -145,26 +128,8 @@ impl<'a> NoteBlocks<'a> {
                 remove_notes: Vec::new(),
                 selection: before,
             },
-        })
-    }
-}
-
-fn keep_list_item_rule(blocks: &mut [NoteBlock], starts_note: bool) -> bool {
-    let mut last_lowered = false;
-    for index in 0..blocks.len() {
-        let deepest = match index.checked_sub(1) {
-            Some(before) => blocks[before].block.indent().get() + 1,
-            None if starts_note => 0,
-            None => continue,
-        };
-        let block = &blocks[index].block;
-        last_lowered = block.kind().is_list_item() && block.indent().get() > deepest;
-        if last_lowered {
-            let indent = Indent::new(deepest).expect("an indent one deeper than another fits");
-            blocks[index].block = rebuilt(block, |parts| parts.indent = indent);
         }
     }
-    last_lowered
 }
 
 pub fn rebuilt(block: &Block, change: impl FnOnce(&mut notebook_model::BlockParts)) -> Block {
@@ -174,8 +139,7 @@ pub fn rebuilt(block: &Block, change: impl FnOnce(&mut notebook_model::BlockPart
 }
 
 /// Plans an edit of every block from `first` to `last` across notes, note by note: `edit_note` gives a note's blocks
-/// afterwards from its loaded blocks and the range of them the edit names, and each note keeps the list item rule.
-/// The selection stays as it was.
+/// afterwards from its loaded blocks and the range of them the edit names. The selection stays as it was.
 pub fn plan_in_each_note(
     run: LoadedRun<'_>,
     (first, last): (BlockId, BlockId),
@@ -200,7 +164,7 @@ pub fn plan_in_each_note(
         let changed_in_note =
             (place_in_run - note_start)..((*changed.end() + 1).min(note_end) - note_start);
         let edited = edit_note(&note, changed_in_note)?;
-        let in_note = note.finish(edited, selection, selection)?;
+        let in_note = note.finish(&edited, selection, selection);
         planned.patch.put.extend(in_note.patch.put);
         planned.inverse.put.extend(in_note.inverse.put);
         place_in_run = note_end;

@@ -4,7 +4,8 @@ use notebook_model::NoteBlock;
 use proptest::prelude::*;
 
 use crate::patches::{
-    dropped, generated_block, generated_edit, keeps_list_item_rule, moved, notebook_blocks,
+    changes_only_the_indents_it_names, dropped, generated_block, generated_edit, moved,
+    notebook_blocks,
 };
 
 fn shown(blocks: &[NoteBlock]) -> Vec<String> {
@@ -31,7 +32,7 @@ fn order_keys_rise_in_each_note(blocks: &[NoteBlock]) -> bool {
 
 proptest! {
     #[test]
-    fn any_run_of_block_moves_and_drops_keeps_the_list_item_rule_and_undoing_it_restores_the_blocks_exactly(
+    fn any_run_of_block_moves_and_drops_changes_only_the_indents_it_names_and_undoing_it_restores_the_blocks_exactly(
         notes in prop::collection::vec(prop::collection::vec(generated_block(), 1..6), 1..4),
         moves in prop::collection::vec(generated_edit(), 1..16),
     ) {
@@ -47,8 +48,9 @@ proptest! {
             let run = LoadedRun { blocks: &edited, reaches_start: true, reaches_end: true };
             if let Ok(planned) = plan_edit(&edit, run, selection) {
                 let ids_before: Vec<_> = edited.iter().map(|note_block| note_block.block.id()).collect();
+                let before = edited.clone();
                 apply_patch(&mut edited, &planned.patch);
-                prop_assert!(keeps_list_item_rule(&edited), "{:#?}", shown(&edited));
+                prop_assert!(changes_only_the_indents_it_names(&before, &edited, &edit), "{:#?}", shown(&edited));
                 prop_assert!(order_keys_rise_in_each_note(&edited), "{:#?}", shown(&edited));
                 let mut ids_after: Vec<_> = edited.iter().map(|note_block| note_block.block.id()).collect();
                 let mut ids_sorted = ids_before.clone();

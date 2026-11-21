@@ -61,7 +61,7 @@ pub fn plan_replace_across(
         formats,
     };
     if notes.len() == 1 {
-        return within_note(&notes[0], at_end.index, &range, selection);
+        return Ok(within_note(&notes[0], at_end.index, &range, selection));
     }
     across_notes(&notes, &at_end, &range, selection)
 }
@@ -78,7 +78,7 @@ fn within_note(
     end_index: usize,
     range: &Replaced<'_>,
     selection: Selection,
-) -> Result<PlannedEdit, Refusal> {
+) -> PlannedEdit {
     let start_block = note.block();
     let end_block = &note.blocks[end_index].block;
     let (kept, caret) = joined(
@@ -90,7 +90,7 @@ fn within_note(
     let mut edited = note.blocks.to_vec();
     edited[note.index].block = kept;
     edited.drain(note.index + 1..=end_index);
-    note.finish(edited, selection, caret)
+    note.finish(&edited, selection, caret)
 }
 
 fn across_notes(
@@ -129,7 +129,7 @@ fn across_notes(
         if edited.is_none() {
             removed.push(note_of(note));
         }
-        planned.push(note.finish(edited.unwrap_or_default(), selection, selection)?);
+        planned.push(note.finish(&edited.unwrap_or_default(), selection, selection));
     }
     let put_notes = removed
         .iter()
