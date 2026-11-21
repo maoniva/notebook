@@ -4,6 +4,9 @@ use host_contract::{
     PointerPhase, PointerShape,
 };
 
+use notebook_editor::Action;
+use notebook_model::Selection;
+
 use super::NotebookApp;
 
 impl NotebookApp {
@@ -18,6 +21,9 @@ impl NotebookApp {
             return outcome;
         }
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
+            return outcome;
+        }
+        if let Some(outcome) = self.tap_in_margin_takes_pointer(&pointer, time) {
             return outcome;
         }
         if pointer.kind != PointerKind::Mouse {
@@ -59,6 +65,51 @@ impl NotebookApp {
             }
             _ => EventOutcome::Ignored,
         }
+    }
+
+    fn tap_in_margin_takes_pointer(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) -> Option<EventOutcome> {
+        if pointer.kind != PointerKind::Finger || !self.platform_runs_selection_gestures() {
+            return None;
+        }
+        match pointer.phase {
+            PointerPhase::Down => {
+                self.finger_in_margin = (self.kind_of_hit(pointer.position) == HitKind::Background)
+                    .then_some(pointer.pointer);
+                None
+            }
+            PointerPhase::Up if self.finger_in_margin == Some(pointer.pointer) => {
+                self.finger_in_margin = None;
+                self.place_caret_after_tap_in_margin(pointer.position, time);
+                Some(EventOutcome::Handled)
+            }
+            PointerPhase::Cancel if self.finger_in_margin == Some(pointer.pointer) => {
+                self.finger_in_margin = None;
+                Some(EventOutcome::Handled)
+            }
+            _ => None,
+        }
+    }
+
+    fn place_caret_after_tap_in_margin(&mut self, point: Point, time: HostTime) {
+        let near = self
+            .placing_caret()
+            .and_then(|placing| placing.text_position_at(point));
+        let Some(caret) = near.or_else(|| self.model.selection().map(|selection| selection.head))
+        else {
+            return;
+        };
+        self.end_composition_for_own_change();
+        self.apply_action(
+            Action::Press {
+                selection: Selection::caret(caret),
+                button: PointerButton::Primary,
+            },
+            time,
+        );
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {

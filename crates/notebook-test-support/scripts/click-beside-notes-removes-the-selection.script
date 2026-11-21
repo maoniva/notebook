@@ -1,0 +1,41 @@
+# A click on the paper above a note's first block or below its last, in its note view's margins, removes the
+# selection and puts the caret at the note's start or its end, as a click on a block puts it at the text nearest.
+#
+# Each note is short, so its note view is as tall as the viewport, 360, with 40 % of the room the blocks leave above
+# them: the first note's blocks lie at 136 and 170, each 34 tall, and the second note's view starts below the note
+# separator at 360.
+
+note
+  body "First note."
+  body "Its second paragraph."
+note
+  body "Second note."
+host linux desktop, macos desktop
+app area 480 by 360
+launched at 2026-11-19 09:00:00
+
+refresh
+scroll 40 lines up
+refresh
+expect viewport offset 0
+expect block tops 136 170
+expect notebook height 721
+
+# "second", double clicked, then a click in the margin above the first block.
+click at 100 183
+click at 100 183
+expect selection from note 1 block 2 offset 4 to note 1 block 2 offset 10
+wait 1000 ms
+click at 240 40
+expect handled
+expect caret at note 1 block 1 offset 0
+
+# Selected again, then a click in the margin below the last block.
+wait 1000 ms
+click at 100 183
+click at 100 183
+expect selection from note 1 block 2 offset 4 to note 1 block 2 offset 10
+wait 1000 ms
+click at 240 300
+expect handled
+expect caret at note 1 block 2 offset 21

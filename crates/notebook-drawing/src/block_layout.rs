@@ -66,6 +66,7 @@ pub struct BlockLayout {
     checkbox_size: u16,
     checkbox_border: f32,
     caret_width: u16,
+    line_break_width: u16,
 }
 
 impl BlockLayout {
@@ -193,7 +194,7 @@ impl BlockLayout {
                 .map_or_else(Vec::new, |selected| {
                     self.paragraph.selection_rects(
                         selected.text,
-                        selected.runs_on,
+                        selected.runs_on.then_some(f32::from(self.line_break_width)),
                         f32::from(self.text_width),
                     )
                 });
@@ -331,6 +332,7 @@ pub fn lay_out_block(
         checkbox_size: typography.checkbox_size,
         checkbox_border: typography.checkbox_border(),
         caret_width: typography.caret_width,
+        line_break_width: typography.line_break_width,
     }
 }
 

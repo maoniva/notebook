@@ -1,0 +1,44 @@
+# On the iPhone a tap on the paper above a note's first block or below its last, in its note view's margins, removes
+# the selection and puts the caret at the note's start or its end, as a click there does on a desktop
+# (click-in-note-margins). The platform's own text gestures do not begin there (hit-kind-text-and-controls), so the
+# app takes the tap itself. A finger that touches down there and is then taken away, because the platform's pan
+# began, leaves the selection as it was.
+
+note
+  body "The first note ends here."
+note
+  small heading "Second"
+  body "The second note starts above and ends here."
+host ios
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect viewport offset 601
+expect block tops 829 873
+expect text input requests start, changed text and selection and geometry
+expect input text "Second\nThe second note starts above and ends here."
+
+# "The" selected by the platform, then a tap in the margin above the heading.
+platform selects 7 to 10
+expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 3
+tap at 400 20
+expect caret at note 2 block 1 offset 0
+expect text input requests changed selection
+
+# Selected again, then a tap in the margin below the last block.
+platform selects 7 to 10
+tap at 400 580
+expect caret at note 2 block 2 offset 43
+expect text input requests changed selection
+
+# Selected again, then a finger that touches the margin and is taken away by the platform's pan.
+platform selects 7 to 10
+finger down at 400 20
+finger cancelled at 400 20
+expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 3
+
+# A tap on text is the platform's, which moves the selection itself through the text input document.
+tap at 400 240
+expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 3

@@ -53,6 +53,31 @@ impl ScriptRun {
         ))
     }
 
+    pub(super) fn check_selection_drawn(&self, expected: &[Rect]) -> Result<(), String> {
+        if !self.host.has_drawn_frame() {
+            return Err("expected a selection drawn, but no frame has been drawn".to_owned());
+        }
+        let drawn = self.host.app().selection_rects_drawn();
+        if drawn == expected {
+            return Ok(());
+        }
+        let said = |rects: &[Rect]| {
+            if rects.is_empty() {
+                return "none".to_owned();
+            }
+            rects
+                .iter()
+                .map(|rect| said_rect(*rect))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        Err(format!(
+            "expected the selection drawn {}, but the last frame drew {}",
+            said(expected),
+            said(drawn)
+        ))
+    }
+
     pub(super) fn check_selection_rects_answered(&self, expected: &[Rect]) -> Result<(), String> {
         let app = self.host.app();
         let selection = TextInputDocument::selection(app);

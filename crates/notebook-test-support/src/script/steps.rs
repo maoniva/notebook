@@ -14,7 +14,8 @@ use crate::script::drawn_frames::DRAWN_STEPS;
 use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_caret_rect_answered,
-    read_expect_composing_range, read_expect_selection_rects_answered, read_replaces,
+    read_expect_composing_range, read_expect_selection_drawn, read_expect_selection_rects_answered,
+    read_replaces,
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
@@ -211,6 +212,10 @@ const STEPS: &[(&str, ReadStep)] = &[
         "expect selection rects answered",
         read_expect_selection_rects_answered,
     ),
+    ("expect selection drawn", read_expect_selection_drawn),
+    ("expect no selection drawn", |_| {
+        Ok(Step::Expect(Expectation::SelectionDrawn(Vec::new())))
+    }),
     ("expect note", read_expect_note),
     ("expect note count", |values| {
         Ok(Step::Expect(Expectation::NoteCount(

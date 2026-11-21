@@ -4,7 +4,7 @@ use host_contract::{
     InputSelection, RangeRect, ReturnKey, TextDirection, TextInputDocument, TextInputRequest,
     TextUnit, WritingDirection,
 };
-use notebook_drawing::caret_rect_where_laid_out;
+use notebook_drawing::{Typography, caret_rect_where_laid_out};
 use notebook_editor::{Action, InputText, TextRange, UnitBoundaries};
 use notebook_model::{BlockId, Selection, TextPosition};
 
@@ -167,18 +167,19 @@ impl NotebookApp {
         let text = input.text();
         let start = range.start.0.min(text.len());
         let end = range.end.0.min(text.len());
+        let line_break_width = Typography::at_text_size(self.model.text_size()).line_break_width;
         text[start..end]
             .char_indices()
             .filter_map(|(byte, character)| {
                 let from = InputOffset(start + byte);
                 let to = InputOffset(start + byte + character.len_utf8());
                 let left = self.rect_at(input.text_position(from)?)?;
-                let right = if character == '\n' {
-                    left
+                let width = if character == '\n' {
+                    f32::from(line_break_width)
                 } else {
-                    self.rect_at(input.text_position(to)?)?
+                    let right = self.rect_at(input.text_position(to)?)?;
+                    (right.origin.x - left.origin.x).max(0.0)
                 };
-                let width = (right.origin.x - left.origin.x).max(0.0);
                 Some(RangeRect {
                     range: InputRange {
                         start: from,
