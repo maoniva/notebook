@@ -88,7 +88,8 @@ impl NotebookApp {
             self.wakes.close_retry = None;
             self.requests.push(HostRequest::Close);
         } else {
-            self.wakes.close_retry = Some(HostTime(time.0 + CLOSE_SAVE_RETRY_INTERVAL).min(deadline));
+            self.wakes.close_retry =
+                Some(HostTime(time.0 + CLOSE_SAVE_RETRY_INTERVAL).min(deadline));
         }
     }
 
