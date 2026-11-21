@@ -22,11 +22,15 @@ at 20 pixels a second for each pixel past the edge, up to 6,000, numbers chosen 
 - **On the Mac, the app's trace matches `NSTextView`'s within a tenth of its speed** at every distance past the
   bottom, by 4.5 % at the most, and past the top from 4 to 128 points. The tolerance is a tenth because a hold of a
   second and a half can end one of `NSTextView`'s steps either side of a smooth scroll at the same speed.
-- **On the iPhone, the app must scroll, and does not yet.** UIKit's text interaction drags the app's selection
-  handles to the bottom of the screen and extends the selection, but leaves the app's scroll view where it is;
-  `UITextView` scrolls itself. It scrolls only while the finger is within about 10 points of its edge, at a speed that
-  grows with time and not with depth: about 14 points a second at first, 40 after a second, 1,300 after two and
-  13,000 and more from 2.2 seconds. The app does not follow it on the iPhone (`docs/not-yet.md`).
+- **On the iPhone, the app must scroll, and now does, on `UITextView`'s curve.** UIKit's text interaction drags the
+  app's selection handles to the bottom of the screen but leaves the app's scroll view where it is; `UITextView`
+  scrolls itself. It scrolls only while the finger is within about 10 points of its edge, at a speed that grows
+  with time and not with depth: about 14 points a second at first, 40 after a second, 1,300 after two and 13,000
+  and more from 2.2 seconds. The iOS host now does the same while the finger holds a handle within 10 points of the
+  top or the bottom of its scroll view, on a curve fitted to those measurements (`HANDLE_EDGE_SCROLL_SPEEDS` in
+  `crates/host/src/ios/handle_edge_scrolling.rs`), and moves the dragged end of the selection with the text under
+  the finger. From 100 points scrolled to 10,000 it reaches each distance within a twentieth of a second of
+  `UITextView`, and the first 100 points within 3 points of it (below).
 
 ## How it was measured on the Mac
 
@@ -88,9 +92,37 @@ there six seconds, and where the view is scrolled to is recorded at each refresh
 
   It moved a fraction of a point on some frames and none on others at first (0.3 to 1.3 points), and reached the end
   of the 23,569 points that scroll 3.5 s after it started. The simulator refreshed every 17.1 ms.
-- The app on the iPhone keeps scrolling nothing at an edge while a handle is dragged; making it scroll as
-  `UITextView` does needs the iOS host to see the finger during UIKit's handle drag, scroll its scroll view and move
-  the selection with it, which is left to a ticket of its own (`docs/not-yet.md`).
+
+## The app on the iPhone
+
+The iOS host scrolls its own scroll view while a finger that drives one of UIKit's gestures over the text, such as
+`UITextRangeAdjustmentGestureRecognizer`, the handle's drag, is within `HANDLE_EDGE_BAND`, 10 points, of the top or
+the bottom of the scroll view. At each refresh of the screen it moves on by the distance the curve gives for the
+time held since the finger came into the band; a finger that leaves the band and comes back starts slow again.
+
+- **The curve.** A speed against the time held, linear between ten points and kept at the last after three seconds:
+  13 points a second at once, 18 at 0.5 s, 36 at 1 s, 87 at 1.5 s, 240 at 1.8 s, 710 at 2 s, 1,400 at 2.1 s, 8,600
+  at 2.2 s, 12,200 at 2.3 s and 17,000 from 3 s. It was fitted to the mean of `UITextView`'s three runs at 866, 870
+  and 873 points, which differed by under 6 points at every tenth of a second, so that the distance it gives is
+  within 6 % of `UITextView`'s at each half second and within 13 % at each tenth.
+- **The selection.** UIKit sets the selection only when the finger lifts, and once the scroll view moves under its
+  handle drag it sets nothing at all, so the host takes the drag over as it first scrolls: the end of the selection
+  whose caret is nearer where the finger touched down is the one dragged, and from then until the finger lifts the
+  host moves that end to the text under the finger, offset as the handle was from the finger at touch down. Held at
+  870 points, the selection ran from the start to line 588 when the finger lifted, where the app's text ended under
+  the finger; `UITextView`'s ran to line 405 although it had scrolled to its end.
+- **The match.** Run against `UITextView` at 870 points, the scenario's last line gives how much later than
+  `UITextView` the app first scrolled each distance: by 10 and 20 points, 88 and 71 ms earlier, from the first
+  refresh at which each moved; from 50 to 10,000 points, between 38 ms earlier and 34 ms later. The tolerance is a
+  twentieth of a second from 100 points on, where a refresh is a third of it, and 3 points before that, where
+  `UITextView` moves a third of a point at a time and the first refresh at which each moved is uncertain by a frame
+  or two. Its distances each half second to 2.5 s were 11, 25, 58, 246 and 4,907 points against `UITextView`'s 8,
+  22, 53, 195 and 4,581; at 2 s the curve climbs 700 points a second each tenth of a second, so a shift of
+  30 ms makes a quarter's difference there. After 3 s `UITextView` jumped to the end of its text, 7,000 points in
+  0.2 s, and the comparison stops.
+- **Not measured.** `UITextView` at the top edge: the host scrolls up there on the same curve and band. A text view
+  inset for the keyboard: the host's scroll view reaches the bottom of the screen under the keyboard, as the
+  scenario's `UITextView` does, and scrolls at that edge.
 
 ## Versions
 
@@ -110,4 +142,5 @@ there six seconds, and where the view is scrolled to is recorded at each refresh
    tools/ios-scenarios/long-note.txt --path <library>`, then inside `livetree simulator run --wait`, with
    `SCENARIO_NOTE` set to `tools/ios-scenarios/long-note.txt` and `SCENARIO_LIBRARY` to the library, install the
    bundle with `tools/ios-scenarios/scenario.sh install` and run `S13_RUN=<y> S13_TO_Y=<y>
-   tools/ios-scenarios/s13-handle-at-the-edge.sh` for each height.
+   tools/ios-scenarios/s13-handle-at-the-edge.sh` for each height. Its last line gives both modes' distances each
+   half second and how much later than `UITextView` the app reached each distance.

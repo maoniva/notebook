@@ -6,6 +6,7 @@ mod clipboard;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod data_folder;
 mod document_app;
+mod handle_edge_scrolling;
 #[cfg(target_os = "linux")]
 mod input_method;
 mod macos_host;
