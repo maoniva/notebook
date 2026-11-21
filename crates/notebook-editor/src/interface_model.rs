@@ -13,6 +13,7 @@ mod applying;
 mod gestures;
 mod named;
 mod new_note;
+mod note_ends;
 
 use applying::Applying;
 

@@ -66,3 +66,15 @@ fn on_ios_an_arrow_with_shift_alone_and_command_v_go_to_the_input_system() {
         ]
     );
 }
+
+#[test]
+fn on_ios_the_keys_to_extend_to_a_note_end_go_to_the_app() {
+    let command_shift = held(&[ModifierKey::Command, ModifierKey::Shift]);
+    assert_eq!(
+        [
+            facts(Some(NamedKey::ArrowUp), command_shift, false).taker_on_ios(false),
+            facts(Some(NamedKey::ArrowDown), command_shift, false).taker_on_ios(false),
+        ],
+        [KeyTaker::App, KeyTaker::App]
+    );
+}

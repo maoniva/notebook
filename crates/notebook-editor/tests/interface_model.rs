@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use notebook_editing::{LoadedRun, Patch};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, CaretMovement, ContentChange, InterfaceModel, LoadedNotebook,
-    NamedAction, NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextSizeChange, TextSizeSteps,
-    ToolbarShowing, UnmovedChange,
+    NamedAction, NoteBlockCount, NoteEnd, NotebookEnd, ReadFirst, StepPatch, TextSizeChange,
+    TextSizeSteps, ToolbarShowing, UnmovedChange,
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
@@ -437,6 +437,132 @@ fn moving_to_the_notebook_end_reads_it_and_asks_to_jump_there() {
         ])
     );
     assert_eq!(model.selection(), Some(caret(2, "cd", 2)));
+}
+
+fn three_notes() -> FixedNotebook {
+    FixedNotebook::of(&[(1, "ab"), (2, "cd"), (2, "ef"), (3, "gh")])
+}
+
+#[test]
+fn moving_to_the_note_start_goes_to_its_first_block_and_on_to_the_note_before_once_there() {
+    let mut notebook = three_notes();
+    let mut model = model_with(caret(3, "ef", 1));
+    let to_start = NamedAction::MoveToNoteEnd(NoteEnd::Start);
+
+    let applied = apply(&mut model, to_start, &mut notebook);
+
+    assert_eq!(
+        applied,
+        Ok(Applied {
+            taken: true,
+            changes: Vec::new(),
+            asks: vec![
+                Ask::Reveal(at(2, "cd", 0)),
+                Ask::TellTextInput { text: false }
+            ],
+        })
+    );
+    assert_eq!(model.selection(), Some(caret(2, "cd", 0)));
+
+    apply(&mut model, to_start, &mut notebook).expect("the notes are loaded");
+    assert_eq!(model.selection(), Some(caret(1, "ab", 0)));
+
+    let at_first_note = apply(&mut model, to_start, &mut notebook);
+    assert_eq!(at_first_note.map(|applied| applied.taken), Ok(true));
+    assert_eq!(model.selection(), Some(caret(1, "ab", 0)));
+}
+
+#[test]
+fn moving_to_the_note_end_makes_a_selection_a_caret_at_the_end_and_stays_at_the_last_note_end() {
+    let mut notebook = three_notes();
+    let mut model = model_with(Selection {
+        anchor: at(1, "ab", 1),
+        head: at(2, "cd", 1),
+    });
+    let to_end = NamedAction::MoveToNoteEnd(NoteEnd::End);
+
+    apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
+    assert_eq!(model.selection(), Some(caret(3, "ef", 2)));
+
+    apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
+    assert_eq!(model.selection(), Some(caret(4, "gh", 2)));
+
+    apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
+    assert_eq!(model.selection(), Some(caret(4, "gh", 2)));
+}
+
+#[test]
+fn extending_to_the_note_end_keeps_the_anchor_and_goes_on_to_the_note_after_once_there() {
+    let mut notebook = three_notes();
+    let mut model = model_with(caret(2, "cd", 1));
+    let to_end = NamedAction::ExtendToNoteEnd(NoteEnd::End);
+
+    apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
+    assert_eq!(
+        model.selection(),
+        Some(Selection {
+            anchor: at(2, "cd", 1),
+            head: at(3, "ef", 2),
+        })
+    );
+
+    apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
+    assert_eq!(
+        model.selection(),
+        Some(Selection {
+            anchor: at(2, "cd", 1),
+            head: at(4, "gh", 2),
+        })
+    );
+
+    let to_start = NamedAction::ExtendToNoteEnd(NoteEnd::Start);
+    apply(&mut model, to_start, &mut notebook).expect("the notes are loaded");
+    assert_eq!(
+        model.selection(),
+        Some(Selection {
+            anchor: at(2, "cd", 1),
+            head: at(4, "gh", 0),
+        })
+    );
+}
+
+#[test]
+fn a_note_start_that_is_not_loaded_is_read_with_the_rest_of_the_note_first() {
+    let mut notebook = FixedNotebook::of(&[(2, "cd"), (2, "ef"), (3, "gh")]);
+    notebook.reaches_start = false;
+    let mut model = model_with(caret(2, "ef", 1));
+    let before = model.clone();
+    let to_start = NamedAction::ExtendToNoteEnd(NoteEnd::Start);
+
+    let refused = apply(&mut model, to_start, &mut notebook);
+
+    assert_eq!(refused, Err(ReadFirst::RestOfNotes(caret(2, "ef", 1))));
+    assert_eq!(model, before);
+}
+
+#[test]
+fn going_on_to_a_note_before_that_is_not_loaded_in_full_reads_the_rest_of_it_first() {
+    let mut notebook = FixedNotebook::of(&[(1, "ab"), (2, "cd"), (2, "ef")]);
+    notebook.reaches_start = false;
+    let mut model = model_with(caret(2, "cd", 0));
+
+    let refused = apply(
+        &mut model,
+        NamedAction::MoveToNoteEnd(NoteEnd::Start),
+        &mut notebook,
+    );
+
+    assert_eq!(refused, Err(ReadFirst::RestOfNotes(caret(1, "ab", 0))));
+    notebook
+        .reads_made
+        .push(ReadFirst::RestOfNotes(caret(1, "ab", 0)));
+    apply(
+        &mut model,
+        NamedAction::MoveToNoteEnd(NoteEnd::Start),
+        &mut notebook,
+    )
+    .expect("the read was made");
+    assert_eq!(model.selection(), Some(caret(1, "ab", 0)));
 }
 
 #[test]

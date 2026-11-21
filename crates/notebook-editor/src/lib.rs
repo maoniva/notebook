@@ -27,6 +27,7 @@
 //! [`NewNotePull`] follows a finger's pull of the notebook view past its end, from the moves of the
 //! scroller a host owns, which arms the new note action and runs it when the finger lets go.
 
+mod action_targets;
 mod actions;
 mod caret_blink;
 mod caret_movement;
@@ -51,8 +52,8 @@ mod unit_boundaries;
 mod viewport_scrolling;
 
 pub use actions::{
-    ACTIONS, ActionRow, CaretMovement, NamedAction, NotebookEnd, TextSizeChange, action_for_key,
-    action_named,
+    ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, TextSizeChange,
+    action_for_key, action_named,
 };
 pub use caret_blink::CaretBlink;
 pub use caret_movement::{CaretBlock, SelectionWithCaretGoal};
