@@ -42,12 +42,42 @@ tools/install-iphone.sh /var/tmp/notebook-rust/bundles/NotebookRust-device.app \
 |---|---|---|
 | The app | `/Applications/Notebook Rust.app`, or `~/Applications` when `/Applications` is not writable | installed by `xcrun devicectl device install app` |
 | The library | `~/Library/Application Support/com.avinoam.notebook-rust/library.sqlite` | `Library/Application Support/com.avinoam.notebook-rust/library.sqlite` in the app's own data container, copied by `xcrun devicectl device copy to --domain-type appDataContainer --domain-identifier com.avinoam.notebook-rust` |
-| Signing | ad hoc | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.avinoam.notebook-rust` (the team's wildcard profile if there is no exact one) and lists the phone |
+| Signing | ad hoc, by `codesign` on the Mac or `rcodesign` on Linux | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.avinoam.notebook-rust` (the team's wildcard profile if there is no exact one) and lists the phone |
 | The icon | `assets/icon/AppIcon.icon`, compiled by `actool` | the same |
 
 Each script keeps a library already in place, so a later install keeps what the app wrote there. `--replace-library`
 copies the library in again; on the iPhone it does so by removing `com.avinoam.notebook-rust` and its container
 first, since `devicectl` cannot delete a file in a container.
+
+## The Mac app, built on Linux
+
+Linux builds the Mac app and installs it on the Mac over `ssh`; the Mac builds nothing for it. On Linux, from the
+checkout of the branch to install:
+
+```sh
+tools/mac-app-linux.sh build
+tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/version-<n>/large.sqlite
+```
+
+- **`build`** needs no connection to the Mac. It builds `notebook-desktop` for `aarch64-apple-darwin` with
+  `tools/build-apple-linux.sh macos`, as a heavy `livetree` task, into this checkout's `target` folder, recording the
+  SDK's version in the binary as a build on the Mac does. `tools/bundle-mac-linux.sh` then makes
+  `target/aarch64-apple-darwin/release/Notebook Rust.app` as `tools/bundle-mac.sh` does, with the same `Info.plist`
+  (both write it with `tools/mac-info-plist.py`) and the icon compiled on the Mac, and signs it ad hoc with
+  `rcodesign`. Linux checks that the signature is ad hoc, names `com.avinoam.notebook-rust` and seals the
+  `Info.plist` and the resources; `rcodesign verify` itself fails on any ad hoc signature, so the full check is the
+  Mac's. A first build takes a few minutes, and one after a small change a few seconds.
+- **`install <library>`** copies the bundle, with the library file and the tools it runs there, into
+  `/var/tmp/notebook-rust/mac-app-from-linux/` on the Mac, replacing an earlier copy, and runs `tools/install-mac.sh`
+  on it. That refuses while the installed app is running and keeps a library already in place; `--replace-library`
+  replaces it. Then the Mac's `codesign --verify --strict` must accept the installed bundle, and its binary's
+  checksum must be the one Linux built.
+- **`copy`** only copies the bundle into that folder and checks it there, and **`first-frame <library>`** copies it
+  and opens its program once on a copy of the library on the display marked for agents, queueing for the lease. It
+  fails unless the window is on that display and the frame log, kept in that folder, says a frame was presented.
+- **Once, and again when Xcode's SDK or the icon changes:** `tools/setup-apple-linux.sh macos` copies the macOS SDK
+  (673 MB) and the icon as `actool` compiles it for the Mac, as for the iPhone below.
+- Tests that run on the Mac are still built there, in a checkout made by `tools/sync-mac.sh`.
 
 ## From a link, when the iPhone is not connected
 
