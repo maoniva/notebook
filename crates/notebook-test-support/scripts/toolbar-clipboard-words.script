@@ -14,6 +14,7 @@ launched at 2026-11-19 09:00:00
 
 refresh
 platform selects 0 to 5
+platform asks for edit menu
 refresh
 expect unanswered clipboard requests 1
 expect toolbar controls cut, copy, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
@@ -32,6 +33,7 @@ expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough
 
 # At a caret only Paste is left of the four.
 platform selects 6 to 6
+platform asks for edit menu
 refresh
 expect toolbar controls paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo disabled, redo disabled, more
 clipboard answers
@@ -43,6 +45,7 @@ expect toolbar controls paste, bold, italic, underline, strikethrough, highlight
 # names it while it lies wholly inside the bar. A press on the platform's control is the platform's paste, which
 # reads the clipboard and puts what it holds in place of the selection.
 platform selects 11 to 14
+platform asks for edit menu
 refresh
 clipboard answers
 refresh
@@ -55,6 +58,7 @@ expect note 1 blocks body "Lunch with Lunch on March 14 at noon."
 # Scrolled so that Paste is partly out of the bar, the frame names no paste control, and a press on what shows of
 # Paste scrolls the row back to its leading end, where the platform's control lies over it again.
 platform selects 11 to 14
+platform asks for edit menu
 refresh
 clipboard answers
 finger down at 300 303
@@ -69,6 +73,7 @@ expect paste control at 148 284 60 by 38
 
 # Cut writes the selection and deletes it once the clipboard holds it.
 platform selects 32 to 36
+platform asks for edit menu
 refresh
 clipboard answers
 click control for cut
@@ -79,6 +84,7 @@ expect clipboard plain text "noon"
 # Select All, scrolled into the bar by two drags, selects the whole note, and then leaves the row, since there is
 # nothing more to select.
 platform selects 0 to 5
+platform asks for edit menu
 refresh
 clipboard answers
 finger down at 350 303

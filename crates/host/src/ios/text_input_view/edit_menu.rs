@@ -59,6 +59,21 @@ impl TextInputView {
         interaction.presentEditMenuWithConfiguration(&configuration);
     }
 
+    pub(super) fn tell_edit_menu_wanted(&self) {
+        let after_tap_in_place = self
+            .ivars()
+            .tap_watch
+            .get()
+            .is_some_and(|watch| watch.after_tap_in_place());
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening(
+                "edit menu wanted",
+                &format!("after_tap_in_place={after_tap_in_place}"),
+            );
+            scroll_view.with_host(|host, now| host.send_edit_menu_wanted(after_tap_in_place, now));
+        }
+    }
+
     pub(super) fn menu_shown_by_itself(&self) -> Retained<UIMenu> {
         UIMenu::menuWithChildren(&NSArray::new(), self.mtm())
     }
