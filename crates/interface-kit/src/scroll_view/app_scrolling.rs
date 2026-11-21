@@ -1,9 +1,10 @@
 use geometry::Vector;
 use host_contract::{
-    HostTime, PointerEvent, PointerKind, PointerPhase, ScrollAxis, ScrollDelta, ScrollEvent,
-    ScrollPhase, ScrollerMotion,
+    HostTime, PointerEvent, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
+    ScrollerMotion,
 };
 
+use super::axis::AlongAxis;
 use super::momentum::{Momentum, SpeedTrack};
 use super::{FINGER_DRAG_DISTANCE, FingerDrag, Gesture, ScrollView};
 
@@ -14,7 +15,7 @@ impl ScrollView {
             ScrollDelta::Lines(lines) => Vector::new(lines.x * line_length, lines.y * line_length),
             ScrollDelta::Pixels(pixels) => pixels,
         };
-        let (along, across) = self.along(delta);
+        let (along, across) = self.axis.along_and_across(delta);
         match scroll.phase {
             ScrollPhase::Wheel => {
                 let mine = self.in_region(scroll.position) && along.abs() > across.abs();
@@ -70,10 +71,7 @@ impl ScrollView {
         if pointer.kind != PointerKind::Finger {
             return false;
         }
-        let at = match self.axis {
-            ScrollAxis::Horizontal => pointer.position.x,
-            ScrollAxis::Vertical => pointer.position.y,
-        };
+        let at = self.axis.of_point(pointer.position);
         match pointer.phase {
             PointerPhase::Down => {
                 self.finger = self.in_region(pointer.position).then_some(FingerDrag {
