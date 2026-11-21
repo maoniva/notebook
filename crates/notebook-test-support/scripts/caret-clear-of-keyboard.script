@@ -44,6 +44,7 @@ expect scroller moves 100 of 944 for jump
 # the caret's line ends at 508 - 58 = 450 and the viewport goes to 736 - 450. The toolbar floats 8 above Line 19, the
 # line over the caret's, from 390 to 416 on screen: 390 - 8 - 50 = 332.
 platform selects 143 to 143
+platform asks for edit menu
 expect caret at note 1 block 20 offset 7
 refresh
 expect scroller moves none

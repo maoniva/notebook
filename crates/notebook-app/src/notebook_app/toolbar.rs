@@ -97,10 +97,12 @@ impl NotebookApp {
         true
     }
 
-    pub(super) fn show_toolbar_for_platform_selection(&mut self) {
-        if self.platform_runs_selection_gestures() {
-            self.show_toolbar();
-        }
+    pub(super) fn take_edit_menu_wanted(
+        &mut self,
+        after_tap_in_place: bool,
+        time: HostTime,
+    ) -> EventOutcome {
+        self.apply_action(Action::EditMenuWanted { after_tap_in_place }, time)
     }
 
     pub(super) fn hide_toolbar(&mut self) {

@@ -45,8 +45,8 @@ press keys for move right
 refresh
 expect frame like toolbar-hidden-at-a-caret
 
-# Once the toolbar hides, the mouse moved over the room at the end of the notebook view fades the new note control
-# in.
+# Once the toolbar hides, the mouse moved over the end of the last note view's bottom margin fades the new note
+# control in.
 move pointer to 400 568
 wait 150 ms
 refresh
