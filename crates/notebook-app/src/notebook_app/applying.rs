@@ -133,7 +133,7 @@ impl NotebookApp {
         time: HostTime,
     ) -> EventOutcome {
         let before = Watched {
-            place_to_keep: matches!(action, Action::Named(NamedAction::ChangeTextSize(_)))
+            place_to_keep: matches!(action.named(), Some(NamedAction::ChangeTextSize(_)))
                 .then(|| self.place_to_keep())
                 .flatten(),
             action,
@@ -330,7 +330,7 @@ impl NotebookApp {
             self.follow_toolbar_shown();
         }
         if toolbar_before == ToolbarShowing::Shown && toolbar == ToolbarShowing::Hidden {
-            self.follow_toolbar_hidden();
+            self.follow_toolbar_hidden(action.named() == Some(NamedAction::Cancel));
         }
         if matches!(action, Action::FocusWindow(_)) {
             self.caret_blink.restart(time);

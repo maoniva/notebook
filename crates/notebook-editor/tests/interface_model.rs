@@ -13,6 +13,7 @@ use notebook_model::{
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
 mod text_input;
+mod toolbar;
 
 const STEPS: TextSizeSteps = TextSizeSteps {
     sizes: &[11, 13, 15],

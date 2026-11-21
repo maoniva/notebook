@@ -109,8 +109,8 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn follow_toolbar_hidden(&mut self) {
-        self.toolbar.hidden_over = self.model.selection();
+    pub(super) fn follow_toolbar_hidden(&mut self, by_cancel: bool) {
+        self.toolbar.hidden_over = self.model.selection().filter(|_| by_cancel);
         self.toolbar.placement.forget();
         if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
             toolbar.hide();
@@ -132,12 +132,6 @@ impl NotebookApp {
             && self.model.selection() != self.toolbar.hidden_over
         {
             self.apply_action(Action::ShowToolbar, time);
-        }
-    }
-
-    pub(super) fn hide_toolbar_for_key(&mut self, action: NamedAction) {
-        if action.moves_caret() {
-            self.hide_toolbar();
         }
     }
 

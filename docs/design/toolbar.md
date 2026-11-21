@@ -44,8 +44,9 @@ The owner's rule (spec #87, ticket #99):
 - It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
   double or triple click, and on the next move of the mouse after selecting with keys. A press with Shift that grows
   the selection keeps a shown toolbar where it is.
-- It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once hidden
-  over a selection, moving the mouse does not show it again until the selection changes. Escape puts a lifted list
+- It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once Escape
+  hid it over a selection, moving the mouse does not show it again until the selection changes; hidden any other
+  way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
   item back first, and hides the toolbar only when no list item is lifted.
 
 ## One bar, one row

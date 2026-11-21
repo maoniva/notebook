@@ -16,10 +16,7 @@ impl NotebookApp {
         };
         action_for_key(key, state.abilities.key_conventions).map_or(
             EventOutcome::Ignored,
-            |action| {
-                self.hide_toolbar_for_key(action);
-                self.run_action(action, time)
-            },
+            |action| self.run_named_action(action, Action::NamedByKey(action), time),
         )
     }
 
@@ -29,12 +26,20 @@ impl NotebookApp {
         time: HostTime,
     ) -> EventOutcome {
         action_for_text_command(command).map_or(EventOutcome::Ignored, |action| {
-            self.hide_toolbar_for_key(action);
-            self.run_action(action, time)
+            self.run_named_action(action, Action::NamedByKey(action), time)
         })
     }
 
     pub(super) fn run_action(&mut self, action: NamedAction, time: HostTime) -> EventOutcome {
+        self.run_named_action(action, Action::Named(action), time)
+    }
+
+    fn run_named_action(
+        &mut self,
+        action: NamedAction,
+        applied: Action,
+        time: HostTime,
+    ) -> EventOutcome {
         if action == NamedAction::Cancel && self.cancel_list_drag(time) == EventOutcome::Handled {
             return EventOutcome::Handled;
         }
@@ -50,7 +55,7 @@ impl NotebookApp {
         if reads_beside_selection(action) && self.model.selection().is_some() {
             self.wait_for_storage();
         }
-        self.apply_action_after(Action::Named(action), reads_made, time)
+        self.apply_action_after(applied, reads_made, time)
     }
 
     pub(super) fn load_blocks_beside(&mut self, position: TextPosition) {
