@@ -153,7 +153,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Putting a dragged list item back as part of `Cancel`. The shell asks the list drag first, which sends `PutBackListItem` and settles the item back, and applies `Cancel` only when no list item is dragged, since the list drag's slide back is the shell's. | `notebook-editor`, `notebook-app`, once the list drag's animation is read from the model |
 | Ending the composition inside applying a named action, a press, a paste arriving and a cut written. `NotebookApp` applies `FinishComposing` first, as its own action, so that the named action reads the composing block's text and layout as the finished edit leaves them. | `notebook-editor`, once `LoadedNotebook` gives the layouts of the blocks as an action's earlier edits leave them |
 | The typing format as formats alone. The typing format keeps the caret it was set at (`TypingFormat::caret`), to notice that the caret moved outside an action. Every move of the selection is an action now, so the caret can go; it waits for a change of its own, since letting go of it changes where the typing format is let go of. | `notebook-editor` |
-| Drawing a frame that only reads. `NotebookApp::draw_frame` still advances momentum, edge scrolling, reads and the toolbar's place as it draws, and the edge scroll applies `DragSelection` while drawing. | `notebook-app` (`advance_to` and a drawing function), `notebook-editor` |
 
 ## Checks
 

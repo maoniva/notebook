@@ -9,6 +9,7 @@ use notebook_editor::{Action, InputText, TextRange, UnitBoundaries};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
+use notebook_view::{NotebookView, PlacedBlock};
 
 mod composing;
 
@@ -37,17 +38,22 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn follow_drawn_blocks_with_input_text(&mut self) {
+    pub(super) fn follow_shown_blocks_with_input_text(&mut self, bounce: i32) {
         let viewport_place = self
             .view
             .as_ref()
-            .map(|view| (view.viewport_offset(), self.drawn_bounce));
+            .map(|view| (view.viewport_offset(), bounce));
         let moved_on_screen = viewport_place != self.input_viewport_place;
         self.input_viewport_place = viewport_place;
         if !self.text_input_started {
             return;
         }
-        let stretch = self.stretch_over_screen_and_selection();
+        let shown = self
+            .view
+            .as_ref()
+            .map(NotebookView::blocks_in_viewport)
+            .unwrap_or_default();
+        let stretch = self.stretch_over_screen_and_selection(&shown);
         let text_moved = stretch != self.input_stretch && self.model.composition().is_none();
         if text_moved {
             self.input_stretch = stretch;
@@ -81,15 +87,14 @@ impl NotebookApp {
         if self.model.composition().is_some() {
             return;
         }
-        self.input_stretch = self.stretch_over_screen_and_selection();
+        self.input_stretch = self.stretch_over_screen_and_selection(&self.last_frame.blocks);
     }
 
-    fn stretch_over_screen_and_selection(&self) -> Option<InputStretch> {
+    fn stretch_over_screen_and_selection(&self, shown: &[PlacedBlock]) -> Option<InputStretch> {
         let loaded = self.library.loaded_blocks();
         let place = |block: BlockId| self.library.place_of(block);
         let selection = self.model.selection()?;
-        let places: Vec<usize> = self
-            .drawn_blocks
+        let places: Vec<usize> = shown
             .iter()
             .map(|placed| placed.block)
             .chain([selection.anchor.block, selection.head.block])

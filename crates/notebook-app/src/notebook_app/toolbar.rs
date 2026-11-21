@@ -179,14 +179,17 @@ impl NotebookApp {
                 .is_some_and(|toolbar| toolbar.contains(point))
     }
 
-    pub(super) fn draw_toolbar(&mut self, state: HostState, display_list: &mut DisplayList) {
+    pub(super) fn place_toolbar_for_frame(&mut self, state: HostState, bounce: i32) {
         let mut shown = std::mem::take(&mut self.toolbar);
         shown.drawn = self.model.toolbar() == ToolbarShowing::Shown
-            && self.place_toolbar(state, &mut shown).is_some();
-        if let (true, Some(toolbar)) = (shown.drawn, shown.toolbar.as_ref()) {
+            && self.place_toolbar(state, &mut shown, bounce).is_some();
+        self.toolbar = shown;
+    }
+
+    pub(super) fn draw_toolbar(&self, display_list: &mut DisplayList) {
+        if let (true, Some(toolbar)) = (self.toolbar.drawn, self.toolbar.toolbar.as_ref()) {
             toolbar.draw(display_list);
         }
-        self.toolbar = shown;
     }
 
     /// The toolbar the last frame drew, with where it was and each control of its row, from the leading end, or
@@ -247,7 +250,12 @@ impl NotebookApp {
         self.model.toolbar() == ToolbarShowing::Shown && self.model.selection().is_some()
     }
 
-    fn place_toolbar(&mut self, state: HostState, shown: &mut ShownToolbar) -> Option<()> {
+    fn place_toolbar(
+        &mut self,
+        state: HostState,
+        shown: &mut ShownToolbar,
+        bounce: i32,
+    ) -> Option<()> {
         let selection = self.model.selection()?;
         let toolbar_state = ToolbarState {
             clipboard_holds_paste: shown.clipboard_holds_paste,
@@ -258,9 +266,9 @@ impl NotebookApp {
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));
-        let placing = self.placing_caret()?;
+        let placing = self.placing_caret_at_bounce(bounce)?;
         let rect = self.selection_rect(selection)?;
-        let line_above_top = self.line_above_top(selection);
+        let line_above_top = self.line_above_top(selection, bounce);
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before =
             |one: TextPosition, other: TextPosition| placing.comes_before(one, other);
@@ -333,8 +341,8 @@ impl NotebookApp {
             && Some(end) == placing.end_of(last.block.id())
     }
 
-    fn line_above_top(&self, selection: Selection) -> Option<f32> {
-        let placing = self.placing_caret()?;
+    fn line_above_top(&self, selection: Selection, bounce: i32) -> Option<f32> {
+        let placing = self.placing_caret_at_bounce(bounce)?;
         let start = if placing.comes_before(selection.head, selection.anchor) {
             selection.head
         } else {

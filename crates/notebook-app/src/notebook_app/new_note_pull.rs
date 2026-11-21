@@ -17,6 +17,7 @@ pub struct PulledNewNoteControl {
     row: Option<Row>,
     pull: NewNotePull,
     drawn: Option<Rect>,
+    opacity: u8,
 }
 
 impl NotebookApp {
@@ -52,7 +53,7 @@ impl NotebookApp {
         EventOutcome::Handled
     }
 
-    pub(super) fn draw_new_note_pull(&mut self, state: HostState, display_list: &mut DisplayList) {
+    pub(super) fn place_new_note_pull(&mut self, state: HostState) {
         let toolbar_shown = self.toolbar_shown();
         let viewport_height = i32::try_from(self.viewport_height()).unwrap_or(i32::MAX);
         let control = &mut self.new_note_pull;
@@ -81,8 +82,15 @@ impl NotebookApp {
                 / NEW_NOTE_PULL.arming_distance.max(1);
             u8::try_from(faint).unwrap_or(NEW_NOTE_PULL.opacity_before_armed)
         };
-        row.draw_faded(opacity, display_list);
+        control.opacity = opacity;
         control.drawn = row.control_rect(0);
+    }
+
+    pub(super) fn draw_new_note_pull(&self, display_list: &mut DisplayList) {
+        let control = &self.new_note_pull;
+        if let (Some(row), Some(_)) = (control.row.as_ref(), control.drawn) {
+            row.draw_faded(control.opacity, display_list);
+        }
     }
 
     pub(super) const fn drawn_new_note_pull(&self) -> Option<Rect> {

@@ -16,8 +16,7 @@ use super::NotebookApp;
 pub(super) struct ListDrag {
     pub(super) dragging: ListDragging,
     pointer: Option<PointerId>,
-    drawn_lifted_item: Option<Point>,
-    blocks_drawn_at: Vec<(BlockId, Point)>,
+    pub(super) frame: ListDragFrame,
 }
 
 impl NotebookApp {
@@ -115,7 +114,7 @@ impl NotebookApp {
         EventOutcome::Handled
     }
 
-    pub(super) fn list_drag_frame(&mut self, time: HostTime) -> ListDragFrame {
+    pub(super) fn advance_list_drag(&mut self, time: HostTime) {
         self.list_drag.dragging.reduce_motion(
             self.host_state
                 .is_some_and(|state| state.preferences.reduce_motion),
@@ -126,7 +125,8 @@ impl NotebookApp {
             .map(|keyboard| u32::try_from(whole_pixels_at_most(keyboard.origin.y)).unwrap_or(0));
         self.list_drag.dragging.see_viewport_down_to(keyboard_top);
         let Some(view) = self.view.as_mut() else {
-            return ListDragFrame::default();
+            self.list_drag.frame = ListDragFrame::default();
+            return;
         };
         let viewport_offset = view.viewport_offset();
         let frame = self.list_drag.dragging.frame(view, time);
@@ -137,7 +137,7 @@ impl NotebookApp {
         if frame.goes_on {
             self.requests.push(HostRequest::Frame);
         }
-        frame
+        self.list_drag.frame = frame;
     }
 
     /// Where the frame drew the list item lifted by a list drag, as the top left corner of its first block in the app
@@ -146,7 +146,7 @@ impl NotebookApp {
     /// A frame holds the lifted blocks as glyphs, so this is how a script sees where the lifted item is drawn.
     #[must_use]
     pub const fn lifted_item_drawn_at(&self) -> Option<Point> {
-        self.list_drag.drawn_lifted_item
+        self.last_frame.lifted_item
     }
 
     /// Where the last frame drew each block it drew, as its top left corner in the app area, in notebook order.
@@ -154,22 +154,7 @@ impl NotebookApp {
     /// A list drag draws blocks away from their block tops, so this is how a script sees where they were drawn.
     #[must_use]
     pub fn blocks_drawn_at(&self) -> &[(BlockId, Point)] {
-        &self.list_drag.blocks_drawn_at
-    }
-
-    pub(super) fn note_list_drag_drawn(
-        &mut self,
-        frame: &ListDragFrame,
-        places: Vec<(BlockId, Point)>,
-    ) {
-        let lifted = frame.lifted_item.and_then(|item| {
-            places
-                .iter()
-                .find(|(block, _)| *block == item)
-                .map(|(_, at)| *at)
-        });
-        self.list_drag.drawn_lifted_item = lifted;
-        self.list_drag.blocks_drawn_at = places;
+        &self.last_frame.blocks_at
     }
 
     pub(super) fn list_marker_at(&self, point: Point, pointer: PointerKind) -> Option<BlockId> {

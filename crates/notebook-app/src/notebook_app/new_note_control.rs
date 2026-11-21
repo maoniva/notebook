@@ -67,7 +67,7 @@ impl NotebookApp {
             let mouse_at = (pointer.phase != PointerPhase::Leave).then_some(pointer.position);
             self.new_note_control.shown.as_mut()?.mouse_at = mouse_at;
         }
-        let faded = self.fade_new_note_control(time);
+        let faded = self.fade_new_note_control(time, self.last_frame.bounce);
         let control = self.new_note_control.shown.as_mut()?;
         if pointer.phase == PointerPhase::Down && control.drawn.is_none() {
             return None;
@@ -91,13 +91,13 @@ impl NotebookApp {
             .is_some_and(|rect| rect.contains(point))
     }
 
-    pub(super) fn draw_new_note_control(
+    pub(super) fn advance_new_note_control(
         &mut self,
         state: HostState,
         time: HostTime,
-        display_list: &mut DisplayList,
+        bounce: i32,
     ) {
-        self.fade_new_note_control(time);
+        self.fade_new_note_control(time, bounce);
         let Some(control) = self.new_note_control.shown.as_mut() else {
             return;
         };
@@ -105,11 +105,23 @@ impl NotebookApp {
         control.row.set_theme(theme);
         let opacity = control.fade.opacity(time, &theme);
         control.drawn = (opacity > 0).then(|| control.row.control_rect(0)).flatten();
-        if opacity > 0 {
-            control.row.draw_faded(opacity, display_list);
-        }
         if !control.fade.is_still(time, &theme) {
             self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    pub(super) fn draw_new_note_control(
+        &self,
+        state: HostState,
+        time: HostTime,
+        display_list: &mut DisplayList,
+    ) {
+        let Some(control) = self.new_note_control.shown.as_ref() else {
+            return;
+        };
+        let opacity = control.fade.opacity(time, &theme_for(state));
+        if opacity > 0 {
+            control.row.draw_faded(opacity, display_list);
         }
     }
 
@@ -123,9 +135,9 @@ impl NotebookApp {
         Some((NEW_NOTE_ACTION_NAME, rect))
     }
 
-    fn fade_new_note_control(&mut self, time: HostTime) -> bool {
+    fn fade_new_note_control(&mut self, time: HostTime, bounce: i32) -> bool {
         let place = self
-            .control_place_on_screen()
+            .control_place_on_screen(bounce)
             .filter(|_| !self.toolbar_shown());
         let Some(state) = self.host_state else {
             return false;
@@ -145,13 +157,13 @@ impl NotebookApp {
         control.fade.show(over_place, time, &theme_for(state))
     }
 
-    fn control_place_on_screen(&self) -> Option<Rect> {
+    fn control_place_on_screen(&self, bounce: i32) -> Option<Rect> {
         let view = self.view.as_ref()?;
         let state = self.host_state?;
         let place_top = view
             .last_note_view_bottom()
             .checked_sub(u64::from(NEW_NOTE_CONTROL_HEIGHT))?;
-        let screen_top = view.distance_below_viewport_top(place_top) - i64::from(self.drawn_bounce);
+        let screen_top = view.distance_below_viewport_top(place_top) - i64::from(bounce);
         let height = i32::try_from(NEW_NOTE_CONTROL_HEIGHT).ok()?;
         let viewport_height = i64::from(view.viewport_height());
         if screen_top >= viewport_height || screen_top + i64::from(height) <= 0 {
