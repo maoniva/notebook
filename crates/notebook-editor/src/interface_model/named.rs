@@ -21,8 +21,12 @@ impl InterfaceModel {
         action: NamedAction,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        if action.acts_on_selection() && !self.selection_is_loaded(applying.run()) {
+        let reads = self.reads_before_named(action, applying.run());
+        if reads.selection_back {
             applying.read(ReadFirst::Selection)?;
+        }
+        if let Some(selection) = reads.beside_selection {
+            applying.read_beside(selection)?;
         }
         if !matches!(
             action,
@@ -31,8 +35,8 @@ impl InterfaceModel {
             self.typing_format = None;
         }
         match action {
-            NamedAction::Move(movement) => self.move_selection(movement, false, applying),
-            NamedAction::Extend(movement) => self.move_selection(movement, true, applying),
+            NamedAction::Move(movement) => Ok(self.move_selection(movement, false, applying)),
+            NamedAction::Extend(movement) => Ok(self.move_selection(movement, true, applying)),
             NamedAction::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, applying),
             NamedAction::MoveToNoteEnd(end) => self.move_to_note_end(end, false, applying),
             NamedAction::ExtendToNoteEnd(end) => self.move_to_note_end(end, true, applying),
@@ -79,30 +83,21 @@ impl InterfaceModel {
         shown
     }
 
-    fn selection_is_loaded(&self, run: LoadedRun<'_>) -> bool {
-        self.selection().is_none_or(|selection| {
-            [selection.anchor.block, selection.head.block]
-                .into_iter()
-                .all(|block| NoteBlock::place_in(run.blocks, block).is_some())
-        })
-    }
-
     fn move_selection(
         &mut self,
         movement: CaretMovement,
         extend: bool,
         applying: &mut Applying<'_, impl LoadedNotebook>,
-    ) -> Result<bool, ReadFirst> {
+    ) -> bool {
         let Some(selection) = self.selection else {
-            return Ok(false);
+            return false;
         };
-        applying.read_beside(selection.selection())?;
         let Some(moved) = selection.moved(&applying.caret_blocks(), movement, extend) else {
-            return Ok(false);
+            return false;
         };
         self.selection = Some(moved);
         applying.show_selection(moved.selection(), false);
-        Ok(true)
+        true
     }
 
     fn move_to_notebook_end(
@@ -165,7 +160,6 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return Ok(false);
         };
-        applying.read_beside(selection)?;
         if !selection.is_caret() {
             self.type_over_selection(selection, "", applying)?;
         }
@@ -186,7 +180,6 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return Ok(false);
         };
-        applying.read_beside(selection)?;
         if selection.anchor.block == selection.head.block {
             let edit = loaded_block(applying.run(), selection.head.block).and_then(|note_block| {
                 deletion(
@@ -311,7 +304,6 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return Ok(false);
         };
-        applying.read_beside(selection)?;
         let touched = blocks_touched_by(applying.run(), selection);
         let edit = kind_edit(action, &touched)
             .or_else(|| indent_edit(action, &touched))
@@ -350,4 +342,23 @@ fn blocks_touched_by(run: LoadedRun<'_>, selection: Selection) -> Vec<NoteBlock>
         (Some(anchor), Some(head)) => run.blocks[anchor.min(head)..=anchor.max(head)].to_vec(),
         _ => Vec::new(),
     }
+}
+
+/// Whether applying the action reads a screen of blocks past the loaded ones beside the selection first, as moving and
+/// extending the selection, splitting a block, deleting and the changes to blocks do, since each may reach past the
+/// first or the last loaded block.
+pub(super) const fn reads_beside_selection(action: NamedAction) -> bool {
+    matches!(
+        action,
+        NamedAction::Move(_)
+            | NamedAction::Extend(_)
+            | NamedAction::SplitBlock
+            | NamedAction::Delete(_)
+            | NamedAction::SetKind(_)
+            | NamedAction::ToggleListKind(_)
+            | NamedAction::ToggleChecked
+            | NamedAction::Indent
+            | NamedAction::Outdent
+            | NamedAction::MoveBlocks(_)
+    )
 }

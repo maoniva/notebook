@@ -1,0 +1,69 @@
+use host_contract::PointerButton;
+
+use super::Action;
+
+impl Action {
+    /// Whether the action comes from the platform's text input or from the clipboard's reply, after which the caret's
+    /// blink restarts when the selection moved, the platform set it or the action reveals a text position, and a
+    /// frame is asked for when the model changed or the action made or asked anything.
+    #[must_use]
+    pub const fn comes_from_text_input(&self) -> bool {
+        match self {
+            Self::SelectFromPlatform(_)
+            | Self::Type { .. }
+            | Self::Compose { .. }
+            | Self::EndComposing
+            | Self::FinishComposing
+            | Self::PasteArrived(_)
+            | Self::CutWritten(_) => true,
+            Self::Named(_)
+            | Self::NamedByKey(_)
+            | Self::PlaceCaretAtLaunch(_)
+            | Self::FocusWindow(_)
+            | Self::ShowToolbar
+            | Self::HideToolbar
+            | Self::Press { .. }
+            | Self::ReleasePress
+            | Self::DragSelection(_)
+            | Self::ToggleCheckedAt(_)
+            | Self::LiftListItem(_)
+            | Self::DropListItem { .. }
+            | Self::PutBackListItem
+            | Self::EditMenuWanted { .. } => false,
+        }
+    }
+
+    /// Whether the action shows the toolbar by a rule of its own, so that a toolbar that shows afterwards is followed
+    /// as newly shown even when it showed before: showing it, a secondary press, the release of a press over
+    /// characters and the moment the platform would show its edit menu.
+    #[must_use]
+    pub const fn shows_toolbar(&self) -> bool {
+        match self {
+            Self::ShowToolbar
+            | Self::Press {
+                button: PointerButton::Secondary,
+                ..
+            }
+            | Self::ReleasePress
+            | Self::EditMenuWanted { .. } => true,
+            Self::Press { .. }
+            | Self::Named(_)
+            | Self::NamedByKey(_)
+            | Self::PlaceCaretAtLaunch(_)
+            | Self::FocusWindow(_)
+            | Self::HideToolbar
+            | Self::DragSelection(_)
+            | Self::ToggleCheckedAt(_)
+            | Self::LiftListItem(_)
+            | Self::DropListItem { .. }
+            | Self::PutBackListItem
+            | Self::SelectFromPlatform(_)
+            | Self::Type { .. }
+            | Self::Compose { .. }
+            | Self::EndComposing
+            | Self::FinishComposing
+            | Self::PasteArrived(_)
+            | Self::CutWritten(_) => false,
+        }
+    }
+}

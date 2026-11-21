@@ -496,7 +496,9 @@ what it depends on:
   which hides the toolbar.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
-  shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did.
+  shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did. Since
+  the review of spec #87 the model says what a named action reads first, through
+  `InterfaceModel::reads_before_named`, which applying the action uses too, so the shell keeps no list of its own.
 
 ### Where the second stage departs from this note
 
@@ -512,7 +514,8 @@ what it depends on:
 - **The shown block** is `Composition::shown_block`, which is `notebook-editing`'s `block_with_text_replaced`, the
   block that `ReplaceText` leaves. The shell lays it out again whenever the composition changes, and lays a
   composition's block out as the library holds it when the composition goes and no edit put that block.
-- **The shell's follow-ups.** After an action from the text input document or the clipboard, the caret's blink
+- **The shell's follow-ups.** After an action from the text input document or the clipboard
+  (`Action::comes_from_text_input`), the caret's blink
   restarts when the selection moved, the platform set it or the action asks `Reveal`, and a frame is asked for when
   the model changed or the action made or asked anything. The input stretch takes in the blocks `Type` and `Compose`
   made. The shell waits for storage before `Type` and `PasteArrived`, and before `Compose` when it deletes, as
@@ -540,7 +543,7 @@ moves it into `SelectFromPlatform`.
   another list item's marker is `ListDragRelease::ClickedMarker`, which the app turns into a press there. When a
   lifted drag stops because its blocks are no longer laid out, the app sends `PutBackListItem`.
 - **`Press`** has a `button` and no `pointer`, which no rule reads; `by` went too, in the review of spec #87, for the same reason. The shell follows a shown toolbar after a
-  secondary press and after `ReleasePress` as after `ShowToolbar`, and a cancelled press gives no action.
+  secondary press and after `ReleasePress` as after `ShowToolbar`, which `Action::shows_toolbar` says, and a cancelled press gives no action.
 - **`DragSelection` asks nothing.** A drag tells text input of the change and asks for a frame from the shell, and
   the edge scroll's `DragSelection` while drawing tells it nothing, as before, so that the caret's blink does not
   restart as the selection is dragged.

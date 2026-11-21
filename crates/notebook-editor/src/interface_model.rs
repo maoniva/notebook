@@ -1,7 +1,8 @@
 use host_contract::{ClipboardContent, ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, Patch, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteId, Selection, TextOffset, TextPosition,
+    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, Selection, TextOffset,
+    TextPosition,
 };
 
 use crate::actions::{NamedAction, NotebookEnd};
@@ -11,6 +12,7 @@ use crate::typing::typing_formats;
 
 mod applying;
 mod composing;
+mod following;
 mod gestures;
 mod named;
 mod new_note;
@@ -159,6 +161,16 @@ pub struct TextRange {
     pub start: TextPosition,
     /// Where it ends.
     pub end: TextPosition,
+}
+
+/// The reads applying a named action starts with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NamedActionReads {
+    /// The selection's blocks are read back first, as [`ReadFirst::Selection`], since they were let go of.
+    pub selection_back: bool,
+    /// A screen of blocks past the loaded ones is read beside this selection, as [`ReadFirst::BlocksBeside`] of its
+    /// head and then its anchor, where either is in the first or the last loaded block.
+    pub beside_selection: Option<Selection>,
 }
 
 /// What applying an action reads, and the ids it is given for what it makes.
@@ -350,6 +362,28 @@ impl InterfaceModel {
     #[must_use]
     pub const fn window_focused(&self) -> bool {
         self.window_focused
+    }
+
+    /// Whether every block the selection is in is loaded, as it is until the person scrolls far from it.
+    #[must_use]
+    pub fn selection_is_loaded(&self, run: LoadedRun<'_>) -> bool {
+        self.selection().is_none_or(|selection| {
+            [selection.anchor.block, selection.head.block]
+                .into_iter()
+                .all(|block| NoteBlock::place_in(run.blocks, block).is_some())
+        })
+    }
+
+    /// The reads applying `action` over `run` starts with, before it changes anything. The app makes the first
+    /// before it ends a composition, which needs the selection's block, and waits for storage before the second.
+    #[must_use]
+    pub fn reads_before_named(&self, action: NamedAction, run: LoadedRun<'_>) -> NamedActionReads {
+        NamedActionReads {
+            selection_back: action.acts_on_selection() && !self.selection_is_loaded(run),
+            beside_selection: self
+                .selection()
+                .filter(|_| named::reads_beside_selection(action)),
+        }
     }
 
     /// Applies `action` over `notebook`: changes the model, plans the edits it makes, and gives back the changes to
