@@ -288,7 +288,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | Action | Sent by | What applying it does |
 |---|---|---|
 | `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there. |
-| `Press { selection, by, pointer, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block by `SelectingBy`, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. Shows the toolbar today; #98 and #99 write their rules here, from the selection before, `by`, `pointer` and `button`. |
+| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). |
 | `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. |
 | `SelectFromPlatform(Selection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. Hides the toolbar when the selection changed (#98). |
 | `Type { over, text }` | `replace_range`, with the range as text positions; `SplitBlock` too | Below. |
@@ -336,8 +336,8 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | `set_selection(selection)` | `SelectFromPlatform`, turned the same way |
 | The text input document's questions (`text_in_range`, `selection`, `composing_range`, the rectangles, `offset_at_point`, `unit_boundary`) | Nothing: they read the model, the loaded blocks and the layouts |
 | A primary press of the mouse on text | `Press` with a caret, after `PointerSelecting` counts it as the first click |
-| A double click, a triple click | `Press` with the word or the block under the pointer, `by` word or block |
-| A press with Shift | `Press` with the selection extended from its anchor, `by` character |
+| A double click, a triple click | `Press` with the word or the block under the pointer |
+| A press with Shift | `Press` with the selection extended from its anchor |
 | A drag after a press | `DragSelection` at each move that changes it; at an edge, the step before drawing scrolls and sends the same |
 | A release, a cancelled press | Nothing to the model: the gesture ends |
 | A secondary press (#99) | `Press` with `button` secondary |
@@ -539,7 +539,7 @@ moves it into `SelectFromPlatform`.
   cancelled, and on release `ToggleCheckedAt` for a checkbox list item's marker or `DropListItem`; a click on
   another list item's marker is `ListDragRelease::ClickedMarker`, which the app turns into a press there. When a
   lifted drag stops because its blocks are no longer laid out, the app sends `PutBackListItem`.
-- **`Press`** has a `button` and no `pointer`, which no rule reads. The shell follows a shown toolbar after a
+- **`Press`** has a `button` and no `pointer`, which no rule reads; `by` went too, in the review of spec #87, for the same reason. The shell follows a shown toolbar after a
   secondary press and after `ReleasePress` as after `ShowToolbar`, and a cancelled press gives no action.
 - **`DragSelection` asks nothing.** A drag tells text input of the change and asks for a frame from the shell, and
   the edge scroll's `DragSelection` while drawing tells it nothing, as before, so that the caret's blink does not

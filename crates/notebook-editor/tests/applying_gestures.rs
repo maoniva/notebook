@@ -1,6 +1,6 @@
 use host_contract::PointerButton;
 use notebook_editor::{
-    Action, Applied, Ask, ContentChange, InterfaceModel, NamedAction, SelectingBy, ToolbarShowing,
+    Action, Applied, Ask, ContentChange, InterfaceModel, NamedAction, ToolbarShowing,
 };
 use notebook_model::{Formats, Indent, Kind, Selection, TextPosition};
 
@@ -42,7 +42,6 @@ fn a_press_over_characters_sets_the_selection_ends_the_undo_step_and_shows_no_to
     let applied = model.apply(
         Action::Press {
             selection: from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)),
-            by: SelectingBy::Word,
             button: PointerButton::Primary,
         },
         &mut notebook,
@@ -84,7 +83,6 @@ fn a_press_that_leaves_a_caret_hides_the_toolbar() {
     let _ = model.apply(
         Action::Press {
             selection: caret(1, "ab cd", 4),
-            by: SelectingBy::Character,
             button: PointerButton::Primary,
         },
         &mut notebook,
@@ -103,7 +101,6 @@ fn a_press_with_shift_that_grows_the_selection_keeps_a_shown_toolbar() {
     let _ = model.apply(
         Action::Press {
             selection: from_to(at(1, "ab cd", 0), at(1, "ab cd", 4)),
-            by: SelectingBy::Character,
             button: PointerButton::Primary,
         },
         &mut notebook,
@@ -120,7 +117,6 @@ fn a_right_click_press_puts_the_caret_there_and_shows_the_toolbar() {
     let applied = model.apply(
         Action::Press {
             selection: caret(1, "ab cd", 4),
-            by: SelectingBy::Character,
             button: PointerButton::Secondary,
         },
         &mut notebook,

@@ -6,7 +6,6 @@ use notebook_model::{
 
 use crate::actions::{NamedAction, NotebookEnd, TextSizeChange};
 use crate::caret_movement::{CaretBlock, SelectionWithCaretGoal};
-use crate::click_counting::SelectingBy;
 use crate::typing::typing_formats;
 
 mod applying;
@@ -105,15 +104,13 @@ pub enum Action {
     ShowToolbar,
     /// Hides the toolbar.
     HideToolbar,
-    /// A press of the pointer on text, with the selection it makes: a caret, a word or a block, as `by` says, or the
-    /// selection extended from its anchor with Shift. A press of the primary button that leaves a caret hides the
+    /// A press of the pointer on text, with the selection it makes: a caret, or a word or a block for a double or a
+    /// triple click, or the selection extended from its anchor with Shift. A press of the primary button that leaves a caret hides the
     /// toolbar, and one that selects characters leaves it as it was; a press of the secondary button, a right-click,
     /// puts a caret there and shows the toolbar.
     Press {
         /// The selection the press makes.
         selection: Selection,
-        /// What the press selects by, from the clicks counted.
-        by: SelectingBy,
         /// The button pressed.
         button: PointerButton,
     },

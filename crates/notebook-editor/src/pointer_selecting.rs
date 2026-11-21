@@ -92,7 +92,6 @@ impl PointerSelecting {
         });
         Some(Action::Press {
             selection,
-            by,
             button: PointerButton::Primary,
         })
     }
@@ -174,7 +173,6 @@ impl PointerSelecting {
         }
         Some(Action::Press {
             selection: Selection::caret(position),
-            by: SelectingBy::Character,
             button: PointerButton::Secondary,
         })
     }
