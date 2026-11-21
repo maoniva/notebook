@@ -50,7 +50,7 @@ pub use crate::script::script_host::{MousePhase, ScriptHost};
 pub type OpenScriptHost<'a> =
     dyn FnMut(NotebookApp, HostState, &str) -> Result<Option<Box<dyn ScriptHost>>, String> + 'a;
 
-/// A script that did not pass: its file, the line that failed, and what differed.
+/// A script that did not pass: its file, the line that failed, what differed, and the library it left.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScriptFailure {
     /// The script's file.
@@ -59,6 +59,25 @@ pub struct ScriptFailure {
     pub line: usize,
     /// What differed from what the line expects, or why the line could not be taken.
     pub message: String,
+    /// The library file the app had open when a step failed, kept on disk to be looked at. A script that fails
+    /// before the app is launched leaves none.
+    pub kept_library: Option<PathBuf>,
+}
+
+impl ScriptFailure {
+    /// The failure as [`fmt::Display`] gives it, with a second line saying where the library is kept, if it is.
+    #[must_use]
+    pub fn report(&self) -> String {
+        self.kept_library.as_ref().map_or_else(
+            || self.to_string(),
+            |library| {
+                format!(
+                    "{self}\nthe script's library is kept at {}",
+                    library.display()
+                )
+            },
+        )
+    }
 }
 
 impl fmt::Display for ScriptFailure {
@@ -97,6 +116,7 @@ pub fn run_script_file_on(
         file: path.to_path_buf(),
         line: 0,
         message: format!("the script cannot be read: {error}"),
+        kept_library: None,
     })?;
     run_script_on(path, &text, open_host)
 }
@@ -130,10 +150,11 @@ pub fn run_script_on(
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join("stored-images");
-    run_lines(text, &stored_images, open_host).map_err(|failure| ScriptFailure {
+    run_lines(text, &stored_images, open_host).map_err(|failed| ScriptFailure {
         file: path.to_path_buf(),
-        line: failure.line,
-        message: failure.message,
+        line: failed.failure.line,
+        message: failed.failure.message,
+        kept_library: failed.kept_library,
     })
 }
 
@@ -141,10 +162,11 @@ pub fn run_script_on(
 ///
 /// # Panics
 ///
-/// Panics with the script's failure, naming its file and line, when it does not pass.
+/// Panics with the script's failure, naming its file, its line and where its library is kept, when it does not
+/// pass.
 pub fn assert_script_file_passes(path: &Path) {
     if let Err(failure) = run_script_file(path) {
-        panic!("{failure}");
+        panic!("{}", failure.report());
     }
 }
 
@@ -182,11 +204,26 @@ fn test_host(app: NotebookApp, state: HostState) -> Box<dyn ScriptHost> {
     Box::new(TestHost::new(app, state))
 }
 
+#[derive(Debug)]
+struct FailedRun {
+    failure: Failure,
+    kept_library: Option<PathBuf>,
+}
+
+impl From<Failure> for FailedRun {
+    fn from(failure: Failure) -> Self {
+        Self {
+            failure,
+            kept_library: None,
+        }
+    }
+}
+
 fn run_lines(
     text: &str,
     stored_images: &Path,
     open_host: &mut OpenScriptHost<'_>,
-) -> Result<(), Failure> {
+) -> Result<(), FailedRun> {
     let mut scene = Some(SceneLines::default());
     let mut steps = Vec::new();
     let mut last_line = 0;
@@ -207,9 +244,10 @@ fn run_lines(
             None if is_scene_line(&words) => {
                 return Err(failure(format!(
                     "\"{line_text}\" sets the scene, which ends at the first step"
-                )));
+                ))
+                .into());
             }
-            None => return Err(failure(format!("\"{line_text}\" is not a step"))),
+            None => return Err(failure(format!("\"{line_text}\" is not a step")).into()),
         };
         if let Some(scene_lines) = scene.take() {
             steps.push((line, StepOrStart::Start(scene_lines)));
@@ -221,7 +259,8 @@ fn run_lines(
         return Err(Failure {
             line: last_line,
             message: "the script has no steps".to_owned(),
-        });
+        }
+        .into());
     }
     take_steps(steps, stored_images, open_host)
 }
@@ -236,30 +275,35 @@ fn take_steps(
     mut steps: Vec<(usize, StepOrStart)>,
     stored_images: &Path,
     open_host: &mut OpenScriptHost<'_>,
-) -> Result<(), Failure> {
+) -> Result<(), FailedRun> {
     let (line, StepOrStart::Start(scene_lines)) = steps.remove(0) else {
         unreachable!("the scene comes before the first step");
     };
     let scene = scene_lines.complete(line)?;
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
-        let Some(run) = ScriptRun::start(&scene, *host, stored_images, open_host)? else {
+        let Some(mut run) = ScriptRun::start(&scene, *host, stored_images, open_host)? else {
             continue;
         };
-        take_every_step(run, line, &steps).map_err(|failure| Failure {
-            line: failure.line,
-            message: if several_hosts {
-                format!("on {}: {}", host.words(), failure.message)
-            } else {
-                failure.message
-            },
-        })?;
+        if let Err(failure) = take_every_step(&mut run, line, &steps) {
+            return Err(FailedRun {
+                failure: Failure {
+                    line: failure.line,
+                    message: if several_hosts {
+                        format!("on {}: {}", host.words(), failure.message)
+                    } else {
+                        failure.message
+                    },
+                },
+                kept_library: Some(run.keep_library()),
+            });
+        }
     }
     Ok(())
 }
 
 fn take_every_step(
-    mut run: ScriptRun,
+    run: &mut ScriptRun,
     first_line: usize,
     steps: &[(usize, StepOrStart)],
 ) -> Result<(), Failure> {

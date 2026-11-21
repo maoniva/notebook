@@ -1,29 +1,44 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
 
 use notebook_store::{RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError};
 use notebook_store_sqlite::start_storage_thread;
+use notebook_test_support::ScratchFolder;
 
-static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
+/// The path of a library file in a new folder for one test, which goes when the test passes.
+pub struct ScratchLibrary {
+    path: PathBuf,
+    _folder: ScratchFolder,
+}
 
-/// A new folder under `/var/tmp/notebook-rust/` for one test's library file.
-pub fn new_library_path() -> PathBuf {
-    let folder = PathBuf::from("/var/tmp/notebook-rust/tests/notebook-store-sqlite").join(format!(
-        "{}-{}",
-        std::process::id(),
-        NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)
-    ));
-    if folder.exists() {
-        std::fs::remove_dir_all(&folder).expect("the old test folder is removed");
+impl Deref for ScratchLibrary {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.path
     }
-    std::fs::create_dir_all(&folder).expect("the test folder is made");
-    folder.join("library.sqlite")
+}
+
+impl AsRef<Path> for ScratchLibrary {
+    fn as_ref(&self) -> &Path {
+        &self.path
+    }
+}
+
+pub fn new_library() -> ScratchLibrary {
+    let folder =
+        ScratchFolder::new("tests/notebook-store-sqlite").expect("the test folder is made");
+    ScratchLibrary {
+        path: folder.path().join("library.sqlite"),
+        _folder: folder,
+    }
 }
 
 /// A storage thread, asked one request at a time.
 pub struct Asker {
     storage: Storage,
     next_number: u64,
+    _library: Option<ScratchLibrary>,
 }
 
 impl Asker {
@@ -31,6 +46,17 @@ impl Asker {
         Self {
             storage: start_storage_thread().expect("the storage thread starts"),
             next_number: 1,
+            _library: None,
+        }
+    }
+
+    /// A storage thread with a new library open, which goes when the asker does and the test passes.
+    pub fn open_new() -> Self {
+        let library = new_library();
+        let asker = Self::open(&library);
+        Self {
+            _library: Some(library),
+            ..asker
         }
     }
 
