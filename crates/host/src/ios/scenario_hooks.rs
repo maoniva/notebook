@@ -203,11 +203,14 @@ fn act_on_app_scrolling(
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
         "scrolled" => {
-            let scrolled = format!(
+            let mut scrolled = format!(
                 "{:.1},{:.1}",
                 scroll_view.contentOffset().y,
                 scroll_view.contentSize().height
             );
+            for (name, offset) in scroll_view.child_offsets() {
+                let _ = write!(scrolled, ",{}={offset:.1}", name.0);
+            }
             let _ = std::fs::write(
                 documents().join(format!("scrolled-{argument}.txt")),
                 scrolled,

@@ -12,6 +12,11 @@ use crate::ios::keyboard_following::KeyboardMove;
 use crate::ios::text_input_view::TextInputView;
 
 impl HostScrollView {
+    /// Each child scroll view's scroller, with how far it is moved from its start, as a scenario reads it.
+    pub fn child_offsets(&self) -> Vec<(host_contract::ScrollerName, f64)> {
+        self.ivars().children.borrow().offsets()
+    }
+
     pub(super) fn root(&self) -> Option<Retained<UIView>> {
         self.superview()
     }

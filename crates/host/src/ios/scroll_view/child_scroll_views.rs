@@ -150,6 +150,14 @@ impl ChildScrollViews {
         }
     }
 
+    /// Each child scroll view's scroller, with how far it is moved from its start.
+    pub fn offsets(&self) -> Vec<(ScrollerName, f64)> {
+        self.views
+            .iter()
+            .map(|child| (child.name, offset_of(&child.view, child.axis)))
+            .collect()
+    }
+
     /// Whether a finger is on one of them, or one of them moves.
     pub fn any_held_or_moving(&self) -> bool {
         self.views.iter().any(|child| {
