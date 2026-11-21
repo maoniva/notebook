@@ -6,7 +6,7 @@ use host_contract::{
 };
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
-use notebook_editor::{Action, NamedAction, ToolbarShowing, formats_throughout};
+use notebook_editor::{Action, NamedAction, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,

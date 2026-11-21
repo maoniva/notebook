@@ -1,15 +1,47 @@
 use std::ops::Range;
+use std::time::Duration;
 
 use geometry::{Point, pixels_from_whole_u32};
-use host_contract::{ModifierKey, Modifiers};
+use host_contract::{HostTime, ModifierKey, Modifiers};
 use notebook_model::{Selection, TextPosition};
+use notebook_view::NotebookView;
 
-use crate::{DragScrolling, SelectingBy};
+use crate::{Action, ClickCounting, DragScrolling, SelectingBy};
 
-/// A selection a pointer makes by pressing and dragging: by characters, words or blocks from the unit it first
-/// pressed on, or on from a selection it extends with Shift.
-#[derive(Clone, Debug, PartialEq)]
+/// The text under the pointer, which selecting with the pointer asks of the laid out blocks.
+pub trait TextUnitsAt {
+    /// The stretch of text a press or a drag at `point` of the viewport selects, `by` character, word or block.
+    fn text_unit_at(&self, point: Point, by: SelectingBy) -> Option<Range<TextPosition>>;
+    /// Whether `one` comes before `other` in the notebook.
+    fn comes_before(&self, one: TextPosition, other: TextPosition) -> bool;
+}
+
+/// A press of the pointer on text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SelectingPress {
+    /// Where it pressed, in the viewport.
+    pub point: Point,
+    /// The modifier keys held.
+    pub modifiers: Modifiers,
+    /// When it pressed, on the host's clock.
+    pub time: HostTime,
+    /// The platform's double click interval.
+    pub double_click_interval: Duration,
+}
+
+/// Selecting with the pointer, from a press and the drag after it.
+///
+/// It counts presses into single, double and triple clicks, and drags by characters, words or blocks from the unit
+/// it first pressed on, or on from a selection it extends with Shift. It keeps what is private to the gesture and gives back the actions that change the selection: [`Action::Press`]
+/// for a press and [`Action::DragSelection`] as the drag moves the selection head.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PointerSelecting {
+    click_counting: ClickCounting,
+    pressed: Option<Pressed>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Pressed {
     first_unit: Range<TextPosition>,
     by: SelectingBy,
     pointer: Point,
@@ -17,22 +49,24 @@ pub struct PointerSelecting {
 }
 
 impl PointerSelecting {
-    /// The selection a press with `modifiers` extends: `selection` while Shift is held, and otherwise none, so the
-    /// press starts a new one.
-    #[must_use]
-    pub fn extended(selection: Option<Selection>, modifiers: Modifiers) -> Option<Selection> {
-        selection.filter(|_| modifiers.contains(ModifierKey::Shift))
-    }
-
-    /// Starts selecting with a press at `point` on `unit`, the unit selected `by` there, and gives the selection
-    /// the press makes: the unit, or `extended` with its selection head moved to the unit's start.
-    #[must_use]
-    pub fn start(
-        point: Point,
-        unit: Range<TextPosition>,
-        by: SelectingBy,
-        extended: Option<Selection>,
-    ) -> (Self, Selection) {
+    /// Starts selecting with `press` while the selection is `selection`, and gives the press's action: the caret,
+    /// the word or the block under the pointer, as the clicks counted so far say, or `selection` extended to the
+    /// pointer while Shift is held. It gives `None` where there is no text under the pointer.
+    pub fn press(
+        &mut self,
+        press: SelectingPress,
+        selection: Option<Selection>,
+        units: &impl TextUnitsAt,
+    ) -> Option<Action> {
+        let extended = selection.filter(|_| press.modifiers.contains(ModifierKey::Shift));
+        let by = if extended.is_some() {
+            self.click_counting.forget();
+            SelectingBy::Character
+        } else {
+            self.click_counting
+                .press(press.point, press.time, press.double_click_interval)
+        };
+        let unit = units.text_unit_at(press.point, by)?;
         let (selection, first_unit) = match extended {
             Some(extended) => (
                 Selection {
@@ -49,73 +83,88 @@ impl PointerSelecting {
                 unit,
             ),
         };
-        let selecting = Self {
+        self.pressed = Some(Pressed {
             first_unit,
             by,
-            pointer: point,
+            pointer: press.point,
             scrolling: DragScrolling::default(),
-        };
-        (selecting, selection)
+        });
+        Some(Action::Press { selection, by })
     }
 
-    /// The pointer moves to `point`, in the viewport.
+    /// Whether a press is down.
+    #[must_use]
+    pub const fn is_pressed(&self) -> bool {
+        self.pressed.is_some()
+    }
+
+    /// The pointer moves to `point`, in the viewport, while a press is down.
     pub const fn follow(&mut self, point: Point) {
-        self.pointer = point;
+        if let Some(pressed) = self.pressed.as_mut() {
+            pressed.pointer = point;
+        }
     }
 
-    /// Where the pointer is, in the viewport.
+    /// The action that puts the selection head under the pointer, held within the viewport of `viewport_height`,
+    /// while a press is down: from the first unit's end to the unit under the pointer when it comes before the first
+    /// unit, and from the first unit's start to its end otherwise. It gives `None` when that is `selection`.
     #[must_use]
-    pub const fn pointer(&self) -> Point {
-        self.pointer
-    }
-
-    /// The unit it selects by.
-    #[must_use]
-    pub const fn by(&self) -> SelectingBy {
-        self.by
-    }
-
-    /// The selection with the pointer over `unit`: from the first unit's end to the unit's start when the unit
-    /// comes before the first unit, as `before_first` says, and from the first unit's start to the unit's end
-    /// otherwise.
-    #[must_use]
-    pub const fn selection_to(&self, unit: Range<TextPosition>, before_first: bool) -> Selection {
-        if before_first {
+    pub fn selection_under_pointer(
+        &self,
+        selection: Option<Selection>,
+        units: &impl TextUnitsAt,
+        viewport_height: u32,
+    ) -> Option<Action> {
+        let pressed = self.pressed.as_ref()?;
+        let bottom = pixels_from_whole_u32(viewport_height.saturating_sub(1));
+        let point = Point::new(pressed.pointer.x, pressed.pointer.y.clamp(0.0, bottom));
+        let unit = units.text_unit_at(point, pressed.by)?;
+        let under_pointer = if units.comes_before(unit.start, pressed.first_unit.start) {
             Selection {
-                anchor: self.first_unit.end,
+                anchor: pressed.first_unit.end,
                 head: unit.start,
             }
         } else {
             Selection {
-                anchor: self.first_unit.start,
+                anchor: pressed.first_unit.start,
                 head: unit.end,
             }
+        };
+        (selection != Some(under_pointer)).then_some(Action::DragSelection(under_pointer))
+    }
+
+    /// Scrolls the viewport of `view` toward the pointer at `time` while it is past an edge with a press down.
+    pub fn scroll_past_edge(&mut self, view: &mut NotebookView, time: HostTime) {
+        if let Some(pressed) = self.pressed.as_mut() {
+            let distance_past = distance_past_viewport(pressed.pointer, view.viewport_height());
+            pressed.scrolling.follow(view, distance_past, time);
         }
     }
 
-    /// Where the first unit starts, which a unit the pointer is over is compared with.
+    /// Whether scrolling past an edge goes on, so that another frame is wanted.
     #[must_use]
-    pub const fn first_unit_start(&self) -> TextPosition {
-        self.first_unit.start
+    pub fn scrolls_past_edge(&self, view: &NotebookView) -> bool {
+        self.pressed.as_ref().is_some_and(|pressed| {
+            DragScrolling::goes_on(
+                view,
+                distance_past_viewport(pressed.pointer, view.viewport_height()),
+            )
+        })
     }
 
-    /// How far the pointer is past the viewport of `viewport_height`, above it when negative, which scrolls while
-    /// selecting.
-    #[must_use]
-    pub fn distance_past_viewport(&self, viewport_height: u32) -> f32 {
-        let y = self.pointer.y;
-        let bottom = pixels_from_whole_u32(viewport_height);
-        if y < 0.0 {
-            y
-        } else if y > bottom {
-            y - bottom
-        } else {
-            0.0
-        }
+    /// The press ends, released or cancelled.
+    pub const fn release(&mut self) {
+        self.pressed = None;
     }
+}
 
-    /// The scrolling the selection's drag keeps going while the pointer is past the viewport.
-    pub const fn scrolling(&mut self) -> &mut DragScrolling {
-        &mut self.scrolling
+fn distance_past_viewport(pointer: Point, viewport_height: u32) -> f32 {
+    let bottom = pixels_from_whole_u32(viewport_height);
+    if pointer.y < 0.0 {
+        pointer.y
+    } else if pointer.y > bottom {
+        pointer.y - bottom
+    } else {
+        0.0
     }
 }

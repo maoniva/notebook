@@ -1,12 +1,16 @@
 use host_contract::ClipboardContent;
 use notebook_editing::{LoadedRun, Patch, PlannedEdit, StepJoining};
-use notebook_model::{Block, BlockId, Formats, NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{
+    Block, BlockId, Formats, Indent, NoteId, Selection, TextOffset, TextPosition,
+};
 
 use crate::actions::{NamedAction, NotebookEnd, TextSizeChange};
 use crate::caret_movement::{CaretBlock, SelectionWithCaretGoal};
+use crate::click_counting::SelectingBy;
 use crate::typing::typing_formats;
 
 mod applying;
+mod gestures;
 mod named;
 mod new_note;
 
@@ -14,13 +18,14 @@ use applying::Applying;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
-/// It holds the selection with its caret goal, the typing format, whether the toolbar shows, the text size and
-/// whether the window has the keyboard's focus. It changes only when an action is applied, through [`InterfaceModel::apply`].
+/// It holds the selection with its caret goal, the typing format, whether the toolbar shows, the list item a list
+/// drag lifted, the text size and whether the window has the keyboard's focus. It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
     selection: Option<SelectionWithCaretGoal>,
     typing_format: Option<TypingFormat>,
     toolbar: ToolbarShowing,
+    dragged_list_item: Option<BlockId>,
     text_size: u16,
     text_size_steps: TextSizeSteps,
     window_focused: bool,
@@ -88,14 +93,38 @@ pub enum Action {
     ShowToolbar,
     /// Hides the toolbar.
     HideToolbar,
+    /// A press of the pointer on text, with the selection it makes: a caret, a word or a block, as `by` says, or the
+    /// selection extended from its anchor with Shift.
+    Press {
+        /// The selection the press makes.
+        selection: Selection,
+        /// What the press selects by, from the clicks counted.
+        by: SelectingBy,
+    },
+    /// Moves the selection head as a drag after a press moves the pointer, or scrolls the text under it.
+    DragSelection(Selection),
+    /// Checks or unchecks the checkbox list item, as a click or a tap on its list marker does.
+    ToggleCheckedAt(BlockId),
+    /// Notes the list item a list drag lifted.
+    LiftListItem(BlockId),
+    /// Drops the list item a list drag lifted into the gap among the other blocks of its list, at the indent. It is
+    /// taken when the item lands somewhere new.
+    DropListItem {
+        /// How many of the other blocks of its list come before it.
+        gap: usize,
+        /// The indent it lands at.
+        indent: Indent,
+    },
+    /// Lets go of the list item a list drag lifted, which goes back where it was.
+    PutBackListItem,
     /// A change made by input that does not send its own actions yet.
     Unmoved(UnmovedChange),
 }
 
 /// A change to the interface model from input that does not send its own actions yet.
 ///
-/// Typing, the platform's text input calls, composing, pointer gestures, checkbox clicks, list drag and the edits the
-/// app still plans itself make their changes through it.
+/// Typing, the platform's text input calls, composing and the edits the app still plans itself make their changes
+/// through it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnmovedChange {
     /// Sets the selection, with no caret goal.
@@ -236,6 +265,7 @@ impl InterfaceModel {
             selection: None,
             typing_format: None,
             toolbar: ToolbarShowing::Hidden,
+            dragged_list_item: None,
             text_size,
             text_size_steps,
             window_focused: false,
@@ -273,6 +303,12 @@ impl InterfaceModel {
     #[must_use]
     pub const fn toolbar(&self) -> ToolbarShowing {
         self.toolbar
+    }
+
+    /// The list item a list drag lifted, until it drops or goes back.
+    #[must_use]
+    pub const fn dragged_list_item(&self) -> Option<BlockId> {
+        self.dragged_list_item
     }
 
     /// The text size, in whole pixels.
@@ -316,6 +352,20 @@ impl InterfaceModel {
                 changed.toolbar = ToolbarShowing::Hidden;
                 true
             }
+            Action::Press { selection, .. } => changed.press(selection, &mut applying),
+            Action::DragSelection(selection) => {
+                changed.set_selection(selection);
+                true
+            }
+            Action::ToggleCheckedAt(item) => changed.toggle_checked_at(item, &mut applying)?,
+            Action::LiftListItem(item) => {
+                changed.dragged_list_item = Some(item);
+                true
+            }
+            Action::DropListItem { gap, indent } => {
+                changed.drop_list_item(gap, indent, &mut applying)?
+            }
+            Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
             Action::Unmoved(change) => {
                 changed.apply_unmoved(change);
                 true

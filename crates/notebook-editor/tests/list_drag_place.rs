@@ -16,6 +16,10 @@ fn indent(depth: u8) -> Indent {
 }
 
 pub fn bullets(indents: &[u8]) -> Vec<NoteBlock> {
+    list_items(Kind::Bullet, indents)
+}
+
+pub fn list_items(kind: Kind, indents: &[u8]) -> Vec<NoteBlock> {
     let mut order_key = None;
     indents
         .iter()
@@ -28,7 +32,7 @@ pub fn bullets(indents: &[u8]) -> Vec<NoteBlock> {
                 block: Block::new(BlockParts {
                     id: id(number),
                     order_key: key,
-                    kind: Kind::Bullet,
+                    kind,
                     indent: indent(*depth),
                     text: String::new(),
                     spans: Vec::new(),

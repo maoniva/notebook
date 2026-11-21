@@ -6,6 +6,7 @@ mod interface_model;
 mod kinds;
 mod list_drag_place;
 mod list_dragging;
+mod pointer_selecting;
 mod scrolling;
 mod text_size_keys;
 mod typing;
