@@ -1,18 +1,19 @@
 use host_contract::{TextCommand, TextDirection, TextUnit};
 use notebook_model::Formats;
 
-use crate::actions::{CaretMovement, NamedAction, NotebookEnd};
+use crate::actions::{CaretMovement, NamedAction, NoteEnd};
 
 use CaretMovement::{Down, Left, Right, Up, WordLeft, WordRight};
 use NamedAction::{
-    Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SplitBlock, ToggleFormat, Undo,
+    Delete, Extend, ExtendToNoteEnd, Move, MoveToNoteEnd, Redo, SelectAll, SplitBlock,
+    ToggleFormat, Undo,
 };
 
 /// The action a command from the platform's input system names, or `None` for the commands that name none yet.
 ///
 /// A line break splits the block. A move or a deletion by a character or a word, and a move by a line, name theirs,
-/// where a line backward is up and forward is down. A move to either end of the document names the move to that end
-/// of the notebook, selecting all names Select All, cut, copy and paste name theirs, undo and redo name Undo and Redo, and bold, italic and underline
+/// where a line backward is up and forward is down. A move to either end of the document, which the platform binds to
+/// the keys for a note's ends, names the move or the extension to that end of the note, selecting all names Select All, cut, copy and paste name theirs, undo and redo name Undo and Redo, and bold, italic and underline
 /// name their format actions.
 #[must_use]
 pub const fn action_for_text_command(command: TextCommand) -> Option<NamedAction> {
@@ -57,11 +58,16 @@ const fn action_for_move(
         (TextUnit::Word, TextDirection::Forward) => WordRight,
         (TextUnit::Line, TextDirection::Backward) => Up,
         (TextUnit::Line, TextDirection::Forward) => Down,
-        (TextUnit::Document, TextDirection::Backward) if !extend => {
-            return Some(MoveToNotebookEnd(NotebookEnd::Start));
-        }
-        (TextUnit::Document, TextDirection::Forward) if !extend => {
-            return Some(MoveToNotebookEnd(NotebookEnd::End));
+        (TextUnit::Document, direction) => {
+            let end = match direction {
+                TextDirection::Backward => NoteEnd::Start,
+                TextDirection::Forward => NoteEnd::End,
+            };
+            return Some(if extend {
+                ExtendToNoteEnd(end)
+            } else {
+                MoveToNoteEnd(end)
+            });
         }
         _ => return None,
     };

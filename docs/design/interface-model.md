@@ -259,8 +259,8 @@ action table, keys, text commands, toolbar controls, the new note control and sc
 | Action | Name | What applying it does |
 |---|---|---|
 | `Move(movement)`, `Extend(movement)` | "move left", "extend selection up" and so on | Reads `BlocksBeside` the head and the anchor. Sets the selection to `moved`; asks `Reveal` of the head and `TellTextInput`. Hides the toolbar. |
-| `MoveToNotebookEnd(end)` | "move to notebook start", "move to notebook end" | Reads `NotebookStart` or `NotebookEnd`. A caret at the first block's start or the last block's end; asks `JumpToNotebookEnd`, `TellTextInput`. Hides the toolbar. |
-| `MoveToNoteEnd(end)`, `ExtendToNoteEnd(end)` | "move to note start", "move to note end", "extend selection to note start", "extend selection to note end" | Added by #100: reads `WholeNote` of the caret's note when its first or last block is not loaded, then as `Move`, going on to the note before or after when the caret is already at that end. |
+| `MoveToNotebookEnd(end)` | "move to notebook start", "move to notebook end" | Named by Cmd+Home and Cmd+End, Ctrl+Home and Ctrl+End on Linux. Reads `NotebookStart` or `NotebookEnd`. A caret at the first block's start or the last block's end; asks `JumpToNotebookEnd`, `TellTextInput`. Hides the toolbar. |
+| `MoveToNoteEnd(end)`, `ExtendToNoteEnd(end)` | "move to note start", "move to note end", "extend selection to note start", "extend selection to note end" | Reads `RestOfNotes` of a caret at the head when that end of the head's note is not loaded, and so keeps the selection's blocks loaded as it grows. Sets the head to the start of the note's first block or the end of its last, or, when the head is already there, of the note before or after, reading `RestOfNotes` of a caret in that note's loaded block when its end is not loaded; at the first note's start and the last note's end it stays. `MoveToNoteEnd` makes the selection a caret there, `ExtendToNoteEnd` keeps the selection anchor. Asks `Reveal` of the head and `TellTextInput`. Hides the toolbar. Its keys are Cmd+Up and Cmd+Down, Ctrl+Up and Ctrl+Down on Linux, with Shift to extend; the platform's moves to the document's ends name it too. |
 | `SelectAll` | "select all" | Reads `WholeNote` of the head's note. Selects all of it; asks `TellTextInput`. Hides the toolbar. |
 | `SplitBlock` | "split block" | Types a line break over the selection, as `Type` does. |
 | `Delete(movement)` | "delete backward" and so on | Reads `BlocksBeside`. A `Typing` edit of `deletion`, or of the selection's text across blocks; asks `Reveal`, `TellTextInput { text: true }`. Hides the toolbar. |
@@ -284,7 +284,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there. |
 | `Press { selection, by, pointer, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block by `SelectingBy`, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. Shows the toolbar today; #98 and #99 write their rules here, from the selection before, `by`, `pointer` and `button`. |
 | `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. |
-| `SelectFromPlatform(Selection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. On a host that runs the selection gestures, shows the toolbar. |
+| `SelectFromPlatform(Selection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. Hides the toolbar when the selection changed (#98). |
 | `Type { over, text }` | `replace_range`, with the range as text positions; `SplitBlock` too | Below. |
 | `Compose { over, text, selection_in_text, clauses }` | `set_composing` | Below. |
 | `EndComposing` | `end_composing` | Puts the composition in as one `Alone` edit, joined to the step before with `JoinLatestUndoSteps` when it finishes a deletion, and keeps the selection the input method left. |
@@ -295,9 +295,10 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `PutBackListItem` | The list drag gesture, when the platform cancels the touch or a second finger lands; `Cancel` too | Lets go of the dragged list item. |
 | `PasteArrived(Fragment)` | The shell, when the clipboard's reply holds a fragment or plain text | Reads `BlocksBeside`. An `Alone` edit of `PutFragment` over the selection, with ids from `new_block_id`; asks `Reveal`, `TellTextInput { text: true }`. Lets go of the typing format. |
 | `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput { text: true }`. |
-| `FocusWindow(bool)` | The shell, on the host's `WindowFocus` | Sets window focus. #101 hides the caret while it is `false`. |
+| `FocusWindow(bool)` | The shell, on the host's `WindowFocus` | Sets window focus. Drawing leaves out the caret while it is `false` (#101). |
 | `ShowToolbar` | The shell, for #99's mouse move while the selection holds characters | Shows the toolbar. |
-| `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and #98's tap outside the toolbar | Hides the toolbar. |
+| `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and a finger touching down outside the toolbar | Hides the toolbar. |
+| `EditMenuWanted { after_tap_in_place }` | The host's `EditMenuWanted`, at each moment the platform would show its own edit menu | Shows the toolbar, but hides it when `after_tap_in_place`, the selection is a caret and the toolbar shows (#98, `docs/design/toolbar.md`). |
 
 **`Type { over, text }`** replaces `over` with `text`. With no composition open, it selects `over` first, the way
 `select_from_to` does today; a range that is exactly one line break between two blocks is a `Typing` edit of
@@ -347,6 +348,8 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | The clipboard's reply to a cut's write | `CutWritten` with the selection the cut held |
 | The clipboard's reply to a check for Paste | Nothing to the model: the toolbar's control learns whether Paste shows |
 | A scroll event, a scroller dragged or decelerating | `HideToolbar`, and the scroll itself to the notebook view |
+| The host's `EditMenuWanted` | `EditMenuWanted` |
+| A finger touching down anywhere but the toolbar | `HideToolbar`, and the touch goes on to whatever takes it |
 | Window focus gained or lost | `FocusWindow` |
 | The notebook view opening with no selection | `PlaceCaretAtLaunch`, at the caret `caret_at_launch` finds |
 | An empty notebook after the read at launch | `NewNote`, as `give_empty_library_its_first_note` adds a note today |
@@ -499,12 +502,16 @@ what it depends on:
   the model changed or the action made or asked anything. The input stretch takes in the blocks `Type` and `Compose`
   made. The shell waits for storage before `Type` and `PasteArrived`, and before `Compose` when it deletes, as
   reading beside the text positions did.
-- **The toolbar.** `SelectFromPlatform` leaves the toolbar as it is; the shell shows it afterwards on a host that
-  runs the selection gestures, until #98 writes that rule into `apply`.
+- **The toolbar.** `SelectFromPlatform` hides the toolbar when it changes the selection, which #98 did from the text
+  input document's `set_selection`.
 - **Reading the rest of the notes.** Every edit that typing, `SplitBlock`, `Delete`, `PasteArrived`, `CutWritten` and
   ending a composition plan asks `ReadFirst::RestOfNotes` when it needs a block of the notes it is in that is not
   loaded, as the app's own planning did before #94.
 - **The door** has two variants left, `SetSelection` and `LetGoOfTypingFormat`, for presses and drags.
+
+#98 wrote the toolbar's rules with a finger: `EditMenuWanted` holds the toggle of a tap on the caret in place, and a
+text input document's `set_selection` that changes the selection hides the toolbar through `HideToolbar` until #95
+moves it into `SelectFromPlatform`.
 
 The rules that come after are written into `apply`: when the toolbar shows and hides on the iPhone (#98) and with a
 mouse (#99), the keys for a note's ends (#100) and the hidden caret in an unfocused window (#101), which reads window

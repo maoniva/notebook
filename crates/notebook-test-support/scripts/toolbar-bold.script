@@ -13,6 +13,7 @@ host linux desktop, macos desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 
+window gains focus
 refresh
 expect caret at note 1 block 1 offset 35
 
@@ -45,8 +46,8 @@ press keys for move right
 refresh
 expect frame like toolbar-hidden-at-a-caret
 
-# Once the toolbar hides, the mouse moved over the room at the end of the notebook view fades the new note control
-# in.
+# Once the toolbar hides, the mouse moved over the end of the last note view's bottom margin fades the new note
+# control in.
 move pointer to 400 568
 wait 150 ms
 refresh

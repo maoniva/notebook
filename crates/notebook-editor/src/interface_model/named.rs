@@ -34,6 +34,8 @@ impl InterfaceModel {
             NamedAction::Move(movement) => self.move_selection(movement, false, applying),
             NamedAction::Extend(movement) => self.move_selection(movement, true, applying),
             NamedAction::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, applying),
+            NamedAction::MoveToNoteEnd(end) => self.move_to_note_end(end, false, applying),
+            NamedAction::ExtendToNoteEnd(end) => self.move_to_note_end(end, true, applying),
             NamedAction::SelectAll => self.select_note(applying),
             NamedAction::SplitBlock => self.split_block(applying),
             NamedAction::Delete(movement) => self.delete(movement, applying),

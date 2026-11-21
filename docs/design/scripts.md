@@ -111,12 +111,13 @@ A step the app panics on is reported the same way, with the panic's message.
 | `input method deletes <n> bytes before and <n> bytes after` | An input method deletes text before and after the selection, measured from the composing text's ends while there is any, as Wayland's do |
 | `input method replaces <start> to <end> with "<text>"` | An input method replaces that range of the input text, in bytes, wherever the selection is, as macOS's and iOS's may |
 | `platform selects <anchor> to <head>` | The platform moves the selection to that selection anchor and head, in bytes of the input text, through the text input document, as its selection gestures do |
+| `platform asks for edit menu`, `platform asks for edit menu after a tap in place` | The platform would show its own edit menu now, as iOS does when the person selects text or taps the caret where it already is: an `EditMenuWanted` event, with `after_tap_in_place` when a short tap left the selection as it was |
 | `covered insets <top> <right> <bottom> <left>` | The platform covers the app area that far in from each edge, as a phone's status bar and home indicator do |
 | `finger down at <x> <y>`, `finger moves to <x> <y>`, `finger up at <x> <y>` | A finger touches the app area at the point, moves there or lifts there: a pointer of its own, with `PointerKind::Finger`, as a host whose platform runs its own gestures passes a touch it leaves to the app. `finger cancelled at <x> <y>` is the platform taking the finger away (`Cancel`). |
 | `second finger down at <x> <y>`, `second finger up at <x> <y>` | A second finger, with a pointer of its own, touches or lifts while the first is down |
 | `tap at <x> <y>` | The finger touches the point and lifts there at once; `expect handled` and `expect ignored` look at the touch |
 | `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
-| `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
+| `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it, and draws no caret without it: a script that expects a caret drawn gains the focus first. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
 | `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would, for a script that wants an anchor it did not scroll to |
 | `window placed <w> by <h>`, `window placed <w> by <h> at <x> <y>` | The host reports the window's place: a `WindowPlaced` with its inside `w` by `h` pixels and its frame's top left corner at `x`, `y` of the screen, or with no position, as on Wayland. The app area takes the size first, as a resize does. With `maximised` after it, the place is one the window returns to and the app area is left as it is. |
@@ -189,6 +190,21 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
+### A script's window starts without focus
+
+A script's window has no keyboard focus until a `window gains focus` step, and the app draws the caret only in a
+focused window, so each script that expects a caret drawn, or stores an image of one, gains the focus itself. The
+app a `launch again` starts has not been told of any focus either, so the script gains it again after one. The
+window does not start with focus, for three reasons:
+
+- A focused window blinks its caret and asks for a wake every interval, so starting with focus would add frames to
+  every script that waits, and an `expect no frame` after a wait would fail in scripts that have nothing to do with
+  the caret.
+- Whether a caret shows at a step would depend on how long the script had waited since the caret last moved, in
+  every script; with the focus gained by name, only the scripts about the caret meet the blink.
+- The script driver's window passes on none of the platform's focus (`docs/design/driving-a-host.md`), so a window
+  that starts without it is the same on the test host and on the real program.
+
 ## On the script driver
 
 Every step means what it means on the test host, with these differences:
@@ -222,7 +238,7 @@ Every step means what it means on the test host, with these differences:
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
   leaves the window where it is, since it is the same window.
 - The finger steps and `tap at` fail the step: the Linux host passes no touches.
-- `platform selects`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
+- `platform selects`, `platform asks for edit menu`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1. The driven window
   on the Mac draws at the scale the scene names, 1, in place of its screen's 2, so its frames compare with the stored

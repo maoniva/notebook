@@ -16,6 +16,7 @@ launched at 2026-11-19 09:00:00
 
 refresh
 platform selects 0 to 5
+platform asks for edit menu
 refresh
 expect toolbar at 16 278 358 by 50
 expect no control for paste

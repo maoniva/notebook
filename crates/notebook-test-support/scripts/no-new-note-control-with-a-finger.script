@@ -1,6 +1,6 @@
-# When the pointer is a finger, the new note control is not in the notebook view and no room is kept for it: the
-# notebook view is its note views and note separators alone, and nothing is drawn below the last note at the end,
-# even with a mouse over the place where the control would be.
+# When the pointer is a finger, the new note control is not in the notebook view. The notebook view is its note views
+# and note separators alone, as with a mouse, and nothing is drawn below the last note at the end, even with a mouse
+# over the place where the control would be.
 #
 # Both notes are shorter than the viewport, so the notebook view is 800 + 1 + 800 pixels tall, as in
 # `new-note-on-ios`.

@@ -12,6 +12,7 @@ mod applying;
 mod composing;
 mod named;
 mod new_note;
+mod note_ends;
 mod typing;
 
 use applying::Applying;
@@ -125,6 +126,13 @@ pub enum Action {
     PasteArrived(Fragment),
     /// The clipboard says the content of a cut of `Selection` is written, so the selection can be deleted.
     CutWritten(Selection),
+    /// The platform would show its own edit menu, as when the person selects text or taps the caret where it
+    /// already is. It shows the toolbar, but hides it when `after_tap_in_place` and the selection is a caret with the
+    /// toolbar shown: tapping the caret in place again hides the toolbar.
+    EditMenuWanted {
+        /// It follows a short tap that left the selection as it was.
+        after_tap_in_place: bool,
+    },
     /// A change made by input that does not send its own actions yet.
     Unmoved(UnmovedChange),
 }
@@ -393,6 +401,10 @@ impl InterfaceModel {
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
             Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
             Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
+            Action::EditMenuWanted { after_tap_in_place } => {
+                changed.toolbar = self.toolbar_when_edit_menu_wanted(after_tap_in_place);
+                true
+            }
             Action::Unmoved(change) => {
                 changed.apply_unmoved(change);
                 true
@@ -401,6 +413,18 @@ impl InterfaceModel {
         let applied = applying.finish(taken);
         *self = changed;
         Ok(applied)
+    }
+
+    fn toolbar_when_edit_menu_wanted(&self, after_tap_in_place: bool) -> ToolbarShowing {
+        let caret_tapped_in_place = after_tap_in_place
+            && self
+                .selection
+                .is_some_and(|selection| selection.selection().is_caret());
+        if caret_tapped_in_place && self.toolbar == ToolbarShowing::Shown {
+            ToolbarShowing::Hidden
+        } else {
+            ToolbarShowing::Shown
+        }
     }
 
     const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {
@@ -444,6 +468,9 @@ impl InterfaceModel {
                 head: keep(selection.head, kept.head),
             }
         });
+        if self.selection() != Some(selection) {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
         self.let_go_of_typing_format_unless(selection);
         self.set_selection(selection);
     }

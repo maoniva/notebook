@@ -6,7 +6,7 @@ use notebook_view::NotebookView;
 
 use super::NotebookApp;
 use crate::block_layouts::{LayingOut, list_numbers};
-use crate::environment::text_layout_environment;
+use crate::environment::{body_line_height, text_layout_environment};
 use crate::settings::SCREENS_KEPT_AROUND_VIEWPORT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +27,12 @@ impl LaidOutStretch {
 }
 
 impl NotebookApp {
+    pub(super) fn blocks_per_screen(&self) -> u32 {
+        self.viewport_height()
+            .div_ceil(u32::from(body_line_height(self.model.text_size()).max(1)))
+            + 1
+    }
+
     pub(super) fn load_around_viewport(&mut self, time: HostTime) {
         if let Some(view) = self.view.as_ref() {
             self.scroll_speed.follow(time, view.scrolled_distance());

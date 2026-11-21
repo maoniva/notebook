@@ -5,9 +5,36 @@ which the owner asked to match on 20 November 2026 ("as similar to the swift ver
 toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built is ours: our own controls, drawn by
 our own code, the same on every platform (ADR 0009). The Swift sources are listed in issue #82.
 
-When the toolbar shows and hides is not part of this note: it floats beside the selection while a selection made with
-the pointer or a finger is shown. Whether it shows is a field of the interface model, which only applying an action
-changes (`docs/design/interface-model.md`); that is where its rules live.
+Whether the toolbar shows is a field of the interface model, which only applying an action changes
+(`docs/design/interface-model.md`); the rules below are written there and in the input that sends the actions.
+
+## When it shows with a finger
+
+The owner's rule (spec #87, ticket #98): the toolbar shows at the moments iOS would show its own edit menu.
+
+- It shows when the person selects text, or taps the caret where it already is.
+- A first tap that only places the caret shows nothing.
+- Tapping the caret in place again while the toolbar shows hides it.
+- A tap anywhere outside the toolbar hides it: on the text, where the platform moves the selection, and on the paper
+  or a control, where the touch comes to the app. Starting to type or compose hides it, and so does a scroll by the
+  person, as before.
+
+A host whose `edit_menu` is `OnRequest` never shows the platform's edit menu by itself, and sends
+`HostEventKind::EditMenuWanted` in its place, which the app applies as `Action::EditMenuWanted`. It says whether a
+short tap that left the selection as it was came just before (`after_tap_in_place`). Applying it shows the toolbar,
+except that it hides the toolbar when it came after a tap in place, the selection is a caret and the toolbar shows.
+The platform moving the selection somewhere new hides the toolbar, and a finger touching down anywhere but the
+toolbar does too; the platform asks for its edit menu after it selects, so selecting a word hides the toolbar and
+shows it again.
+
+On iOS, UIKit asks for the edit menu through `editMenuForTextRange:suggestedActions:`, and the host answers an empty
+menu, so UIKit shows nothing and asks again at the next tap on the caret. It tells a tap in place as the Swift app
+did: a gesture recognizer that recognizes nothing watches every touch on the text input view, and a tap is in place
+when no touch is down, the last ended less than 0.5 s before the ask, it was held under 0.35 s, and the platform has
+not changed the selection since it began. A touch on the paper, which UIKit's gestures do not take, is passed to the
+app as a finger going down, and on to UIKit as before.
+
+With a mouse the rules are ticket #99's.
 
 ## One bar, one row
 
@@ -127,7 +154,7 @@ room the app keeps between the caret and the keyboard is the bar's reach below a
   tap: the toolbar is what shows. On iOS that means the edit menu `UITextInteraction` would present is not presented.
 - `HostRequest::ShowEditMenu` asks the host to show the platform's edit menu at the selection, **without cut, copy,
   paste and select all**, which the toolbar holds. The app hides its toolbar as it sends it; the toolbar shows again
-  with the next selection the person makes.
+  at the next moment the platform would show its edit menu.
 - `ServiceRequest::CheckClipboard { formats }` asks whether the clipboard holds any of the formats, without reading
   it, so that the platform does not ask the person to allow a paste; it is answered with
   `ServiceResult::ClipboardChecked(bool)`. The app asks it when a finger's toolbar is offered and when the app comes

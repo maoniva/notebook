@@ -443,3 +443,25 @@ fn a_platform_selection_at_the_caret_s_own_offset_keeps_the_caret_s_affinity() {
 
     assert_eq!(model.selection(), Some(Selection::caret(line_end)));
 }
+
+#[test]
+fn a_platform_selection_hides_the_toolbar_only_when_it_moves_the_selection() {
+    let mut notebook = FixedNotebook::of(&[(1, "abc")]);
+    let mut model = model_with(caret(1, "abc", 1));
+    applied(&mut model, Action::ShowToolbar, &mut notebook);
+
+    applied(
+        &mut model,
+        Action::SelectFromPlatform(caret(1, "abc", 1)),
+        &mut notebook,
+    );
+    let in_place = model.toolbar();
+    applied(
+        &mut model,
+        Action::SelectFromPlatform(caret(1, "abc", 2)),
+        &mut notebook,
+    );
+
+    assert_eq!(in_place, ToolbarShowing::Shown);
+    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
+}

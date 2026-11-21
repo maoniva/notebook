@@ -3,7 +3,7 @@ use host_contract::{
     TextDirection, TextUnit,
 };
 use notebook_editor::{
-    ACTIONS, CaretMovement, NamedAction, NotebookEnd, action_for_key, action_for_text_command,
+    ACTIONS, CaretMovement, NamedAction, NoteEnd, action_for_key, action_for_text_command,
 };
 use notebook_model::{Formats, Kind};
 
@@ -47,6 +47,10 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("extend selection to line end", &["Shift+End"]),
     ("move to notebook start", &["Control+Home"]),
     ("move to notebook end", &["Control+End"]),
+    ("move to note start", &["Control+ArrowUp"]),
+    ("move to note end", &["Control+ArrowDown"]),
+    ("extend selection to note start", &["Shift+Control+ArrowUp"]),
+    ("extend selection to note end", &["Shift+Control+ArrowDown"]),
     ("select all", &["Control+A"]),
     ("split block", &["Enter"]),
     ("delete backward", &["Backspace"]),
@@ -72,8 +76,8 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("check or uncheck", &["Control+Enter"]),
     ("indent", &["Tab", "Control+]"]),
     ("outdent", &["Shift+Tab", "Control+["]),
-    ("move blocks up", &["Control+Alt+ArrowUp"]),
-    ("move blocks down", &["Control+Alt+ArrowDown"]),
+    ("move blocks up", &["Shift+Alt+ArrowUp"]),
+    ("move blocks down", &["Shift+Alt+ArrowDown"]),
     ("new note", &["Control+N"]),
     ("cancel", &["Escape"]),
     (
@@ -116,14 +120,12 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
         "extend selection to line end",
         &["Shift+Command+ArrowRight"],
     ),
-    (
-        "move to notebook start",
-        &["Command+ArrowUp", "Command+Home"],
-    ),
-    (
-        "move to notebook end",
-        &["Command+ArrowDown", "Command+End"],
-    ),
+    ("move to notebook start", &["Command+Home"]),
+    ("move to notebook end", &["Command+End"]),
+    ("move to note start", &["Command+ArrowUp"]),
+    ("move to note end", &["Command+ArrowDown"]),
+    ("extend selection to note start", &["Shift+Command+ArrowUp"]),
+    ("extend selection to note end", &["Shift+Command+ArrowDown"]),
     ("select all", &["Command+A"]),
     ("split block", &["Enter"]),
     ("delete backward", &["Backspace"]),
@@ -222,15 +224,15 @@ fn the_other_conventions_modifier_cancels_the_chord() {
 }
 
 #[test]
-fn control_with_alt_away_from_macos_runs_no_move_since_it_may_be_alt_gr() {
-    let alt_gr_arrow = pressed(
-        NamedKey::ArrowRight,
-        &[ModifierKey::Control, ModifierKey::Alt],
-    );
-    assert_eq!(
-        action_for_key(&alt_gr_arrow, KeyConventions::ControlKey),
-        None
-    );
+fn control_with_alt_and_an_arrow_away_from_macos_runs_nothing_as_alt_gr_or_gnome_may_mean_it() {
+    use NamedKey::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp};
+    let actions = [ArrowLeft, ArrowRight, ArrowUp, ArrowDown].map(|arrow| {
+        action_for_key(
+            &pressed(arrow, &[ModifierKey::Control, ModifierKey::Alt]),
+            KeyConventions::ControlKey,
+        )
+    });
+    assert_eq!(actions, [None, None, None, None]);
 }
 
 #[test]
@@ -380,6 +382,7 @@ fn a_move_from_the_platform_names_the_same_actions() {
             action_for_text_command(command(Forward, TextUnit::Line, true)),
             action_for_text_command(command(Backward, TextUnit::Document, false)),
             action_for_text_command(command(Forward, TextUnit::Document, false)),
+            action_for_text_command(command(Backward, TextUnit::Document, true)),
             action_for_text_command(command(Forward, TextUnit::Document, true)),
             action_for_text_command(TextCommand::SelectAll),
             action_for_text_command(TextCommand::Cut),
@@ -391,9 +394,10 @@ fn a_move_from_the_platform_names_the_same_actions() {
             Some(NamedAction::Extend(CaretMovement::WordRight)),
             Some(NamedAction::Move(CaretMovement::Up)),
             Some(NamedAction::Extend(CaretMovement::Down)),
-            Some(NamedAction::MoveToNotebookEnd(NotebookEnd::Start)),
-            Some(NamedAction::MoveToNotebookEnd(NotebookEnd::End)),
-            None,
+            Some(NamedAction::MoveToNoteEnd(NoteEnd::Start)),
+            Some(NamedAction::MoveToNoteEnd(NoteEnd::End)),
+            Some(NamedAction::ExtendToNoteEnd(NoteEnd::Start)),
+            Some(NamedAction::ExtendToNoteEnd(NoteEnd::End)),
             Some(NamedAction::SelectAll),
             Some(NamedAction::Cut),
             Some(NamedAction::Copy),

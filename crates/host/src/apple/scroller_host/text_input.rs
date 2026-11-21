@@ -63,6 +63,16 @@ impl<A: App> ScrollerHost<A> {
         self.deliver(now, HostEventKind::TextCommand(command))
     }
 
+    /// Tells the app the platform would show its own edit menu now, after a short tap that left the selection as it
+    /// was when `after_tap_in_place`.
+    pub fn send_edit_menu_wanted(
+        &mut self,
+        after_tap_in_place: bool,
+        now: HostTime,
+    ) -> EventOutcome {
+        self.deliver(now, HostEventKind::EditMenuWanted { after_tap_in_place })
+    }
+
     /// Sends the app a key going down or up.
     pub fn send_key(&mut self, key: KeyEvent, now: HostTime) -> EventOutcome {
         self.deliver(now, HostEventKind::Key(key))

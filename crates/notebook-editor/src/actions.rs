@@ -2,6 +2,7 @@ use host_contract::{KeyConventions, KeyEvent, KeyState, ModifierKey, NamedKey};
 use notebook_editing::MoveDirection;
 use notebook_model::{Formats, Kind};
 
+pub use crate::action_targets::{NoteEnd, NotebookEnd, TextSizeChange};
 use crate::key_chords::KeyChord;
 
 /// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
@@ -14,6 +15,11 @@ pub enum NamedAction {
     Extend(CaretMovement),
     /// Moves the caret to the start or the end of the notebook, reading its blocks there when they are not loaded.
     MoveToNotebookEnd(NotebookEnd),
+    /// Moves the caret to the start or the end of the note the selection head is in, or of the note before or after
+    /// when the head is already there, reading the rest of the note when that end is not loaded.
+    MoveToNoteEnd(NoteEnd),
+    /// Moves the selection head as [`Self::MoveToNoteEnd`] moves the caret, keeping the selection anchor where it is.
+    ExtendToNoteEnd(NoteEnd),
     /// Selects the note the caret is in, from the start of its first block to the end of its last.
     SelectAll,
     /// Splits the block at the caret, as Return does, after deleting the selection if there is one.
@@ -70,6 +76,8 @@ impl NamedAction {
             Self::Move(_)
                 | Self::Extend(_)
                 | Self::MoveToNotebookEnd(_)
+                | Self::MoveToNoteEnd(_)
+                | Self::ExtendToNoteEnd(_)
                 | Self::SelectAll
                 | Self::SplitBlock
                 | Self::Delete(_)
@@ -93,26 +101,6 @@ impl NamedAction {
                 | Self::Cancel
         )
     }
-}
-
-/// Which way a change of the text size steps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum TextSizeChange {
-    /// To the next larger size.
-    Larger,
-    /// To the next smaller size.
-    Smaller,
-    /// To the size the app starts at.
-    Default,
-}
-
-/// The start or the end of the notebook.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum NotebookEnd {
-    /// The start of the first block of the first note.
-    Start,
-    /// The end of the last block of the last note.
-    End,
 }
 
 /// Where a move of the caret or of the selection head goes, in left to right text.
@@ -228,9 +216,9 @@ const UNDERSCORE: KeyChord = KeyChord::letter('_');
 
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
 use NamedAction::{
-    Cancel, ChangeTextSize, Delete, Extend, Indent, Move, MoveBlocks, MoveToNotebookEnd, NewNote,
-    Outdent, Redo, SelectAll, SetKind, SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind,
-    Undo,
+    Cancel, ChangeTextSize, Delete, Extend, ExtendToNoteEnd, Indent, Move, MoveBlocks,
+    MoveToNoteEnd, MoveToNotebookEnd, NewNote, Outdent, Redo, SelectAll, SetKind, SplitBlock,
+    ToggleChecked, ToggleFormat, ToggleListKind, Undo,
 };
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
@@ -310,13 +298,37 @@ pub const ACTIONS: &[ActionRow] = &[
         MoveToNotebookEnd(NotebookEnd::Start),
         "move to notebook start",
         &[control(HOME)],
-        &[command(UP), command(HOME)],
+        &[command(HOME)],
     ),
     row(
         MoveToNotebookEnd(NotebookEnd::End),
         "move to notebook end",
         &[control(END)],
-        &[command(DOWN), command(END)],
+        &[command(END)],
+    ),
+    row(
+        MoveToNoteEnd(NoteEnd::Start),
+        "move to note start",
+        &[control(UP)],
+        &[command(UP)],
+    ),
+    row(
+        MoveToNoteEnd(NoteEnd::End),
+        "move to note end",
+        &[control(DOWN)],
+        &[command(DOWN)],
+    ),
+    row(
+        ExtendToNoteEnd(NoteEnd::Start),
+        "extend selection to note start",
+        &[shift(control(UP))],
+        &[shift(command(UP))],
+    ),
+    row(
+        ExtendToNoteEnd(NoteEnd::End),
+        "extend selection to note end",
+        &[shift(control(DOWN))],
+        &[shift(command(DOWN))],
     ),
     row(SelectAll, "select all", &[control(A)], &[command(A)]),
     row(SplitBlock, "split block", &[ENTER], &[ENTER]),
@@ -431,13 +443,13 @@ pub const ACTIONS: &[ActionRow] = &[
     row(
         MoveBlocks(MoveDirection::Up),
         "move blocks up",
-        &[alt(control(UP))],
+        &[shift(alt(UP))],
         &[alt(command(UP))],
     ),
     row(
         MoveBlocks(MoveDirection::Down),
         "move blocks down",
-        &[alt(control(DOWN))],
+        &[shift(alt(DOWN))],
         &[alt(command(DOWN))],
     ),
     row(NewNote, "new note", &[control(N)], &[command(N)]),

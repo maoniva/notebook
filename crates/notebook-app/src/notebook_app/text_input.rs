@@ -338,7 +338,6 @@ impl TextInputDocument for NotebookApp {
                 self.last_event_time,
             );
         }
-        self.show_toolbar_for_platform_selection();
     }
 }
 

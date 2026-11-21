@@ -11,6 +11,9 @@ impl NotebookApp {
         if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
             return outcome;
         }
+        if pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down {
+            self.hide_toolbar();
+        }
         if let Some(outcome) = self.new_note_control_takes_pointer(&pointer, time) {
             return outcome;
         }
