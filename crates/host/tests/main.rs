@@ -15,6 +15,7 @@ mod macos_keys;
 #[cfg(target_os = "macos")]
 mod macos_pasteboard;
 mod recording_app;
+mod refresh_rates;
 mod scroll_comparison;
 mod scroller_host;
 mod scroller_host_keyboard;

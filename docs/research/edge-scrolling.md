@@ -2,7 +2,9 @@
 
 How fast the platforms' own text views scroll while a selection is dragged past the top or bottom of what they show,
 measured for ticket #105 on 21 November 2026 and again on the iPhone the same day after the owner found the app too
-fast there, and how the app's edge scrolling compares. Before it, the app scrolled
+fast there, and how the app's edge scrolling compares. On the iPhone the app no longer follows `UITextView`: at the
+owner's request it scrolls on a steadier curve of its own (below, "A steady curve on the iPhone, at the owner's
+request"). Before it, the app scrolled
 at 20 pixels a second for each pixel past the edge, up to 6,000, numbers chosen without a comparison.
 
 ## Verdict
@@ -23,7 +25,14 @@ at 20 pixels a second for each pixel past the edge, up to 6,000, numbers chosen 
 - **On the Mac, the app's trace matches `NSTextView`'s within a tenth of its speed** at every distance past the
   bottom, by 4.5 % at the most, and past the top from 4 to 128 points. The tolerance is a tenth because a hold of a
   second and a half can end one of `NSTextView`'s steps either side of a smooth scroll at the same speed.
-- **On the iPhone, the app must scroll, and now does, on `UITextView`'s curve.** UIKit's text interaction drags the
+- **On the iPhone the app now scrolls on a steady curve, not on `UITextView`'s.** The owner found the curve fitted
+  to `UITextView` wrong on a real iPhone, starting too slow and then speeding up very rapidly, while the Mac's feels
+  good. Measured again with a finger that jitters as a real one does and at depths from the edge to the screen's
+  limit, the simulator's `UITextView` does exactly that, and the app matched it: the simulator cannot show the feel
+  the owner describes. The app now starts at 120 points a second, grows to 240 at 1 s and 480 at 2 s, and keeps 600
+  from 2.5 s, at both edges (below). The rest of this bullet and the next are the earlier fit, kept as the record of
+  `UITextView` in the simulator.
+- **On the iPhone, the app must scroll, and did, on `UITextView`'s curve.** UIKit's text interaction drags the
   app's selection handles to the bottom of the screen but leaves the app's scroll view where it is; `UITextView`
   scrolls itself. It scrolls only while the finger is within about 10 points of its edge, at a speed that grows
   with time and not with depth: about 14 points a second at first, 40 after a second, 1,300 after two and 13,000
@@ -199,7 +208,7 @@ of the screen, with the keyboard up.
   and compared only with a `UITextView` that reaches under the keyboard. The simulator's refresh, 17 ms, and the
   recording at each refresh did not skew it: the app's speed is taken from the clock, not counted in refreshes, and
   a hold of five seconds in each mode gave the same distances run after run within a few points.
-- **Why a real iPhone may still feel faster than the Mac.** At the bottom the app and `UITextView` agree, still or
+- **Why a real iPhone may still feel faster than the Mac** (written before the steady curve, which replaces it). At the bottom the app and `UITextView` agree, still or
   moving, and both ramp to thousands of points a second after two seconds: that is the platform's own behaviour, and
   the Mac's `NSTextView` instead scrolls at a speed set by how far past the edge the pointer is. The app scrolls from
   one source only: UIKit scrolls none of the app's views (above, "Who scrolls on the iPhone"), and the editor's
@@ -208,6 +217,88 @@ of the screen, with the keyboard up.
   points are the same on the device as in the simulator, so a difference there would be in `UITextView`'s own
   timing or in how a real finger moves. The owner can compare by selecting in Notes, holding a handle at the
   keyboard's top for three seconds, and doing the same in the app.
+
+## A steady curve on the iPhone, at the owner's request
+
+On 21 November 2026 the owner, on a real iPhone with the curve above, said the selection's edge scrolling "starts
+too slow and then speeds up very rapidly", then that it "doesn't feel like it does on the native app at all. It
+speeds up too rapidly", while on the Mac "it feels good". The earlier fit was checked again the same day for what
+could have inflated it, with `tools/ios-scenarios/s14-edge-scrolling.sh` in the same simulator on the same library of
+600 lines, the keyboard up, a hold of four seconds, and the app at `35e9ef3`, the curve above.
+
+**What was checked.**
+
+- **A finger that is never still.** A real finger at rest moves by fractions of a point at every touch event, and
+  the earlier runs held a synthetic finger perfectly still or moved it a point every tenth of a second. These runs
+  moved it 0.3 points down and back at every refresh (`S14_JITTER=0.3 S14_PERIOD=0.0167`).
+- **The depth.** Native speed might grow with how far past the edge the finger is, as `NSTextView`'s does. The
+  bottom was held at the band's start above the keyboard (570 points), over the keyboard (650 and 760), near the
+  screen's bottom (860), and at 870 with `UITextView` reaching under the keyboard; the top at the status bar's
+  bottom (62), inside it (30) and at the screen's top (5).
+- **Jumps and the note's length.** Each run counted the lines of the note that passed, and every distance below
+  moved as many lines as its points give; no run reached the note's start or end before 3 s, except the fastest
+  bottom runs, from 3.5 s.
+
+**What it showed.** Speeds over the 0.2 s around each time held, in points a second, from the first refresh at which
+the view moved, `UITextView` then the app at `35e9ef3`:
+
+| Finger | 0.25 s | 0.5 s | 1 s | 2 s | 3 s |
+|---|---|---|---|---|---|
+| Bottom 570, still | 15 / 20 | 18 / 20 | 37 / 42 | 947 / 1,162 | 17,892 / 14,718 |
+| Bottom 570, jittering | 13 / 20 | 18 / 20 | 37 / 40 | 1,212 / 1,158 | 15,062 / 20,088 |
+| Bottom 650, jittering | 15 / 20 | 18 / 20 | 37 / 42 | 947 / 1,110 | 11,160 / 13,895 |
+| Bottom 760, jittering | 17 / 18 | 18 / 20 | 42 / 42 | 947 / 848 | 7,927 / 15,842 |
+| Bottom 860, jittering | 17 / 22 | 23 / 20 | 48 / 42 | 1,207 / 737 | 7,920 / 15,793 |
+| Bottom 870, under the keyboard, jittering | 15 / 20 | 18 / 20 | 37 / 42 | 935 / 767 | 11,708 / 9,263 |
+| Top 62, still | 17 / 20 | 27 / 25 | 87 / 107 | 6,968 / 6,825 | 0 (at the start) / 18,417 |
+| Top 62, jittering | 17 / 20 | 27 / 25 | 87 / 112 | 28 / 28 | 15 / 20 |
+| Top 30, jittering | 17 / 20 | 27 / 27 | 87 / 112 | 30 / 28 | 725 / 18 |
+| Top 5, jittering | 17 / 20 | 27 / 28 | 87 / 113 | 20 / 23 | 1,412 / 382 |
+
+- **The bottom races away whatever the finger does.** At every depth, still or jittering, `UITextView` scrolled
+  about 15 points a second at first, 40 at 1 s, about 1,000 at 2 s and 8,000 to 18,000 at 3 s. The depth changes
+  nothing, from the band's start to the screen's bottom. The app followed it within the spread of `UITextView`'s own
+  runs.
+- **The top ramps and falls back with a jittering finger.** Refresh by refresh, `UITextView` at 62 climbed from 13
+  points a second to 467 at 1.4 s, dropped to 10, climbed to 320 by 2.8 s and dropped again; at 5 points it
+  climbed to 1,620 at 1.4 s before each drop. Over four seconds it scrolled 305 points at 62 and 949 at 5. The app
+  did the same, from `HANDLE_TOP_RESTART_SPEED`, and scrolled 396 and 420.
+- **So the earlier fit was right about the simulator, and the simulator is not the phone.** Every way a finger was
+  held gave the slow start and the steep climb the owner dislikes, at the bottom always and at the top in each
+  ramp. What the owner feels in native apps on the phone could not be reproduced: the phone's own `UITextView`, the
+  Notes app, which may not scroll as a plain `UITextView` does, or a real finger's touches may differ. None of them
+  can be measured from the simulator.
+
+**The curve now.** Since native's feel cannot be pinned down in the simulator, the iOS host uses a curve chosen for
+the feel the owner asked for, with the Mac as the reference: `NSTextView` scrolls 70 to 700 points a second with the
+pointer 1 to 64 points past the edge, set by depth, never by time. A finger on the phone has no depth to give, since
+the bands are a few points deep, so the curve grows with time instead, gently, and stops in the same range.
+`HANDLE_EDGE_SCROLL_SPEEDS` in `crates/host/src/ios/handle_edge_scrolling.rs`, the same at both edges, linear
+between its points:
+
+| Time held | 0 s | 0.25 s | 0.5 s | 1 s | 2 s | 2.5 s on |
+|---|---|---|---|---|---|---|
+| Speed, points a second | 120 | 150 | 180 | 240 | 480 | 600 |
+| Distance, points | 0 | 34 | 75 | 180 | 540 | 810, then 600 a second |
+
+- 120 points a second at once is about six lines of the phone's body text a second: lines can be read as they pass
+  from the first half second. 600 at the most is about a screen's height a second above the keyboard, where a
+  person can still stop on the paragraph they want.
+- A finger that moves within an edge's band keeps its time held, at both edges: with no climb to thousands, there is
+  no ramp to restart, so `HANDLE_TOP_RESTART_SPEED` is gone. A finger that leaves the band and comes back starts at
+  120 again.
+- Against the curve it replaces, in points a second:
+
+| Time held | 0.25 s | 0.5 s | 1 s | 2 s | 3 s |
+|---|---|---|---|---|---|
+| Before, bottom | 15.5 | 18 | 36 | 710 | 17,000 |
+| Before, top, held still | 18.5 | 24 | 85 | 6,900 | 17,000 |
+| Now, both edges | 150 | 180 | 240 | 480 | 600 |
+
+- The edges themselves, `HANDLE_TOP_BAND` and `HANDLE_BOTTOM_REACH`, are still `UITextView`'s, from "Finger depths at
+  both edges".
+- For the owner: whether the speeds feel right on the phone. Each is one number in `HANDLE_EDGE_SCROLL_SPEEDS`.
+- The runs are kept on the Mac under `/var/tmp/notebook-rust/iphone-feel/` (`results/`, `results2/`, `analyse.py`).
 
 ## Versions
 

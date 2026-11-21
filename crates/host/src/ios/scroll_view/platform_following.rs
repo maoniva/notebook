@@ -1,12 +1,15 @@
+use geometry::{Insets, pixels_from_f64};
 use host_contract::{Appearance, HostTime, Preferences};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, sel};
 
-use objc2_ui_kit::{UIScrollViewDelegate, UIView};
+use objc2_ui_kit::{
+    UIEdgeInsets, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle, UIView,
+};
 
 use super::HostScrollView;
-use crate::apple::ScrollerHost;
+use crate::apple::{ScrollerHost, ViewSize};
 use crate::fallback_preferences::fallback_preferences;
 use crate::ios::handle_edge_scrolling::SeenSpan;
 use crate::ios::keyboard_following::KeyboardMove;
@@ -89,5 +92,40 @@ pub const fn ios_preferences(appearance: Appearance) -> Preferences {
     Preferences {
         body_text_size: crate::ios::IOS_BODY_TEXT_SIZE,
         ..fallback_preferences(appearance)
+    }
+}
+
+impl HostScrollView {
+    pub(super) fn view_size(&self) -> ViewSize {
+        let bounds = self.bounds();
+        // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
+        // a valid view, and returns a valid trait collection whose `displayScale` is a plain number.
+        let scale = unsafe { self.traitCollection().displayScale() };
+        ViewSize {
+            width: bounds.size.width,
+            height: bounds.size.height,
+            scale: if scale > 0.0 { scale } else { 1.0 },
+            covered: insets(self.safeAreaInsets()),
+        }
+    }
+
+    pub(super) fn appearance(&self) -> Appearance {
+        // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
+        // a valid view, and returns a valid trait collection whose `userInterfaceStyle` is a plain enumeration.
+        let style = unsafe { self.traitCollection().userInterfaceStyle() };
+        if style == UIUserInterfaceStyle::Dark {
+            Appearance::Dark
+        } else {
+            Appearance::Light
+        }
+    }
+}
+
+fn insets(edges: UIEdgeInsets) -> Insets {
+    Insets {
+        top: pixels_from_f64(edges.top),
+        right: pixels_from_f64(edges.right),
+        bottom: pixels_from_f64(edges.bottom),
+        left: pixels_from_f64(edges.left),
     }
 }

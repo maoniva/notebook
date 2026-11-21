@@ -26,6 +26,7 @@ def main():
         "UIDeviceFamily": [1, 2],
         "UIRequiredDeviceCapabilities": ["arm64"],
         "UILaunchScreen": {},
+        "CADisableMinimumFrameDurationOnPhone": True,
         "UIApplicationSceneManifest": {
             "UIApplicationSupportsMultipleScenes": False,
             "UISceneConfigurations": {

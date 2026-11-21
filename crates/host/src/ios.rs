@@ -13,6 +13,7 @@ mod line_tokenizer;
 mod paste_control;
 #[cfg(target_os = "ios")]
 mod platform_services;
+mod refresh_rate;
 #[cfg(target_os = "ios")]
 mod scenario_hooks;
 #[cfg(target_os = "ios")]
@@ -30,9 +31,9 @@ mod text_positions;
 mod text_view_reference;
 
 pub use handle_edge_scrolling::{
-    HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HANDLE_TOP_EDGE_SCROLL_SPEEDS,
-    HANDLE_TOP_RESTART_SPEED, HandleEdgeScrolling, SeenSpan,
+    HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HandleEdgeScrolling, SeenSpan,
 };
+pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 use std::path::PathBuf;
 use std::time::Instant;
 
