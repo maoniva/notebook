@@ -107,7 +107,7 @@ fn a_named_library_file_is_opened_and_the_starter_library_is_not_copied() {
 
     let opened = ProgramApp::open(
         storage,
-        [OsString::from("/opt/notebook-ios"), named.clone().into()],
+        [OsString::from("/opt/notebook-ios"), named.into()],
         LibraryPlaces {
             data_folder: Some(&data_folder),
             starter_library: Some(&starter),
@@ -115,6 +115,6 @@ fn a_named_library_file_is_opened_and_the_starter_library_is_not_copied() {
         Instant::now(),
     );
 
-    assert!(opened.is_ok());
+    opened.expect("the named library opens");
     assert!(!data_folder.join("library.sqlite").exists());
 }
