@@ -35,6 +35,25 @@ impl NotebookApp {
         EventOutcome::Handled
     }
 
+    pub(super) fn show_toolbar_on_right_click(
+        &mut self,
+        point: Point,
+        time: HostTime,
+    ) -> EventOutcome {
+        let selection = self.model.selection();
+        let mut selecting = std::mem::take(&mut self.pointer_selecting);
+        let action = self
+            .placing_caret()
+            .and_then(|placing| selecting.press_secondary(point, selection, &placing));
+        self.pointer_selecting = selecting;
+        let Some(action) = action else {
+            return EventOutcome::Ignored;
+        };
+        self.end_composition_for_own_change();
+        self.apply_action(action, time);
+        EventOutcome::Handled
+    }
+
     pub(super) fn drag_selection(&mut self, point: Point, time: HostTime) -> bool {
         if !self.pointer_selecting.is_pressed() {
             return false;
@@ -88,7 +107,13 @@ impl NotebookApp {
         true
     }
 
-    pub(super) const fn stop_selecting(&mut self) {
-        self.pointer_selecting.release();
+    pub(super) fn stop_selecting(&mut self, time: HostTime) {
+        if let Some(released) = self.pointer_selecting.release() {
+            self.apply_action(released, time);
+        }
+    }
+
+    pub(super) const fn cancel_selecting(&mut self) {
+        self.pointer_selecting.cancel();
     }
 }

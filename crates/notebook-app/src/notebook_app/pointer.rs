@@ -24,10 +24,12 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         }
         let primary = pointer.button == Some(PointerButton::Primary);
+        let secondary = pointer.button == Some(PointerButton::Secondary);
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
                 if !self.drag_selection(pointer.position, time) {
                     self.show_pointer_shape(pointer.position);
+                    self.show_toolbar_for_mouse_move(time);
                 }
                 EventOutcome::Handled
             }
@@ -40,11 +42,19 @@ impl NotebookApp {
                 }
             }
             PointerPhase::Up if primary => {
-                self.stop_selecting();
+                self.stop_selecting(time);
                 EventOutcome::Handled
             }
+            PointerPhase::Down if secondary => {
+                if self.platform_runs_selection_gestures() {
+                    EventOutcome::Ignored
+                } else {
+                    self.show_toolbar_on_right_click(pointer.position, time)
+                }
+            }
+            PointerPhase::Up if secondary => EventOutcome::Handled,
             PointerPhase::Cancel => {
-                self.stop_selecting();
+                self.cancel_selecting();
                 EventOutcome::Handled
             }
             _ => EventOutcome::Ignored,

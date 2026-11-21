@@ -270,7 +270,7 @@ action table, keys, text commands, toolbar controls, the new note control and sc
 | `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput { text: true }`. The toolbar stays. |
 | `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput { text: true }`. Taken even when it makes no edit. |
 | `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `EndUndoStep` and an `EditWithoutUndo` of `AddNote`; a caret in its first block; asks `JumpToNoteView`, `TellTextInput`. Hides the toolbar. |
-| `Cancel` | "cancel" | Puts the dragged list item back. #99 adds: hides the toolbar, keeping the selection. |
+| `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Steps the text size, and makes the selection's caret goal none; asks `TellTextInput`. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today it is the toolbar's `edit_menu_asked`. |
 
@@ -479,6 +479,14 @@ what it depends on:
 - **The text size.** The model is made with the text size and `TextSizeSteps`, the sizes and the default, since the
   theme's sizes live in `notebook-drawing`. `ChangeTextSize` asks nothing; the shell follows the new size, laying out
   anew and telling text input then.
+- **The toolbar with a mouse (#99).** `Press` holds the rules for a press: a primary press that leaves a caret hides
+  the toolbar and one that selects characters leaves it as it was, and a secondary press puts a caret there and
+  shows it. `PointerSelecting` gives `ShowToolbar` for a secondary press inside a selection that holds characters,
+  which keeps the selection. `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
+  toolbar when the selection holds characters. A mouse move with no button held is not an action yet, so the shell
+  applies `ShowToolbar` for it while a selection holds characters and is not the one the toolbar last hid over,
+  which the shell keeps. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
+  which hides the toolbar.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
   shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did.
@@ -497,8 +505,8 @@ moves it into `SelectFromPlatform`.
   cancelled, and on release `ToggleCheckedAt` for a checkbox list item's marker or `DropListItem`; a click on
   another list item's marker is `ListDragRelease::ClickedMarker`, which the app turns into a press there. When a
   lifted drag stops because its blocks are no longer laid out, the app sends `PutBackListItem`.
-- **`Press`** has no `pointer` or `button` yet: #98 and #99 add what their rules need. It shows the toolbar, as a
-  press did, and the shell follows a shown toolbar after a press as after `ShowToolbar`.
+- **`Press`** has a `button` and no `pointer`, which no rule reads. The shell follows a shown toolbar after a
+  secondary press and after `ReleasePress` as after `ShowToolbar`, and a cancelled press gives no action.
 - **`DragSelection` asks nothing.** A drag tells text input of the change and asks for a frame from the shell, and
   the edge scroll's `DragSelection` while drawing tells it nothing, as before, so that the caret's blink does not
   restart as the selection is dragged.

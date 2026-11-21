@@ -2,7 +2,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use geometry::{Point, pixels_from_whole_u32};
-use host_contract::{HostTime, ModifierKey, Modifiers};
+use host_contract::{HostTime, ModifierKey, Modifiers, PointerButton};
 use notebook_model::{Selection, TextPosition};
 use notebook_view::NotebookView;
 
@@ -33,7 +33,8 @@ pub struct SelectingPress {
 ///
 /// It counts presses into single, double and triple clicks, and drags by characters, words or blocks from the unit
 /// it first pressed on, or on from a selection it extends with Shift. It keeps what is private to the gesture and gives back the actions that change the selection: [`Action::Press`]
-/// for a press and [`Action::DragSelection`] as the drag moves the selection head.
+/// for a press, [`Action::DragSelection`] as the drag moves the selection head and [`Action::ReleasePress`] as it is
+/// released.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PointerSelecting {
     click_counting: ClickCounting,
@@ -89,7 +90,11 @@ impl PointerSelecting {
             pointer: press.point,
             scrolling: DragScrolling::default(),
         });
-        Some(Action::Press { selection, by })
+        Some(Action::Press {
+            selection,
+            by,
+            button: PointerButton::Primary,
+        })
     }
 
     /// Whether a press is down.
@@ -152,10 +157,52 @@ impl PointerSelecting {
         })
     }
 
-    /// The press ends, released or cancelled.
-    pub const fn release(&mut self) {
+    /// A press of the secondary button, a right-click, at `point` while the selection is `selection`. Inside a
+    /// selection that holds characters it gives [`Action::ShowToolbar`], keeping the selection; elsewhere a
+    /// secondary [`Action::Press`] of a caret there. It forgets the clicks counted, and gives `None` where there is
+    /// no text under the pointer.
+    pub fn press_secondary(
+        &mut self,
+        point: Point,
+        selection: Option<Selection>,
+        units: &impl TextUnitsAt,
+    ) -> Option<Action> {
+        let position = units.text_unit_at(point, SelectingBy::Character)?.start;
+        self.click_counting.forget();
+        if selection.is_some_and(|selection| holds_position(selection, position, units)) {
+            return Some(Action::ShowToolbar);
+        }
+        Some(Action::Press {
+            selection: Selection::caret(position),
+            by: SelectingBy::Character,
+            button: PointerButton::Secondary,
+        })
+    }
+
+    /// The press is released, and gives [`Action::ReleasePress`] when one was down.
+    pub const fn release(&mut self) -> Option<Action> {
+        match self.pressed.take() {
+            Some(_) => Some(Action::ReleasePress),
+            None => None,
+        }
+    }
+
+    /// The press is cancelled, and gives no action.
+    pub const fn cancel(&mut self) {
         self.pressed = None;
     }
+}
+
+fn holds_position(selection: Selection, position: TextPosition, units: &impl TextUnitsAt) -> bool {
+    if selection.is_caret() {
+        return false;
+    }
+    let (start, end) = if units.comes_before(selection.head, selection.anchor) {
+        (selection.head, selection.anchor)
+    } else {
+        (selection.anchor, selection.head)
+    };
+    !units.comes_before(position, start) && !units.comes_before(end, position)
 }
 
 fn distance_past_viewport(pointer: Point, viewport_height: u32) -> f32 {

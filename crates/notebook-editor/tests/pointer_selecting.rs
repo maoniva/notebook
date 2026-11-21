@@ -2,7 +2,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use geometry::Point;
-use host_contract::{HostTime, ModifierKey, Modifiers};
+use host_contract::{HostTime, ModifierKey, Modifiers, PointerButton};
 use notebook_editor::{Action, PointerSelecting, SelectingBy, SelectingPress, TextUnitsAt};
 use notebook_model::{BlockId, Id, Selection, TextOffset, TextPosition, Time};
 
@@ -81,6 +81,7 @@ fn a_press_places_the_caret_under_the_pointer() {
         Some(Action::Press {
             selection: from_to(5, 5),
             by: SelectingBy::Character,
+            button: PointerButton::Primary,
         })
     );
 }
@@ -93,14 +94,14 @@ fn a_double_click_selects_the_word_and_a_triple_click_the_block() {
         None,
         &LineOfTenPixelCharacters,
     );
-    selecting.release();
+    let _ = selecting.release();
 
     let double = selecting.press(
         press_at(53.0, 200, Modifiers::NONE),
         Some(from_to(5, 5)),
         &LineOfTenPixelCharacters,
     );
-    selecting.release();
+    let _ = selecting.release();
     let triple = selecting.press(
         press_at(53.0, 400, Modifiers::NONE),
         Some(from_to(4, 7)),
@@ -113,10 +114,12 @@ fn a_double_click_selects_the_word_and_a_triple_click_the_block() {
             Some(Action::Press {
                 selection: from_to(4, 7),
                 by: SelectingBy::Word,
+                button: PointerButton::Primary,
             }),
             Some(Action::Press {
                 selection: from_to(0, 13),
                 by: SelectingBy::Block,
+                button: PointerButton::Primary,
             }),
         ]
     );
@@ -137,6 +140,7 @@ fn a_press_with_shift_extends_the_selection_from_its_anchor() {
         Some(Action::Press {
             selection: from_to(2, 11),
             by: SelectingBy::Character,
+            button: PointerButton::Primary,
         })
     );
 }
@@ -186,7 +190,7 @@ fn a_drag_after_a_double_click_selects_whole_words() {
         None,
         &LineOfTenPixelCharacters,
     );
-    selecting.release();
+    let _ = selecting.release();
     let _ = selecting.press(
         press_at(52.0, 100, Modifiers::NONE),
         None,
@@ -223,7 +227,7 @@ fn a_move_after_the_release_gives_nothing() {
         None,
         &LineOfTenPixelCharacters,
     );
-    selecting.release();
+    let _ = selecting.release();
 
     selecting.follow(Point::new(88.0, 10.0));
 
@@ -235,4 +239,118 @@ fn a_move_after_the_release_gives_nothing() {
         ),
         None
     );
+}
+
+#[test]
+fn a_right_click_outside_the_selection_presses_a_caret_there_with_the_secondary_button() {
+    let mut selecting = PointerSelecting::default();
+
+    let action = selecting.press_secondary(
+        Point::new(92.0, 10.0),
+        Some(from_to(4, 7)),
+        &LineOfTenPixelCharacters,
+    );
+
+    assert_eq!(
+        action,
+        Some(Action::Press {
+            selection: from_to(9, 9),
+            by: SelectingBy::Character,
+            button: PointerButton::Secondary,
+        })
+    );
+}
+
+#[test]
+fn a_right_click_inside_a_selection_of_characters_only_shows_the_toolbar() {
+    let mut selecting = PointerSelecting::default();
+
+    let inside = selecting.press_secondary(
+        Point::new(52.0, 10.0),
+        Some(from_to(7, 4)),
+        &LineOfTenPixelCharacters,
+    );
+    let at_its_end = selecting.press_secondary(
+        Point::new(70.0, 10.0),
+        Some(from_to(4, 7)),
+        &LineOfTenPixelCharacters,
+    );
+    let at_a_caret = selecting.press_secondary(
+        Point::new(52.0, 10.0),
+        Some(from_to(5, 5)),
+        &LineOfTenPixelCharacters,
+    );
+
+    assert_eq!(inside, Some(Action::ShowToolbar));
+    assert_eq!(at_its_end, Some(Action::ShowToolbar));
+    assert_eq!(
+        at_a_caret,
+        Some(Action::Press {
+            selection: from_to(5, 5),
+            by: SelectingBy::Character,
+            button: PointerButton::Secondary,
+        })
+    );
+}
+
+#[test]
+fn a_right_click_between_two_clicks_keeps_them_from_counting_as_a_double_click() {
+    let mut selecting = PointerSelecting::default();
+    let _ = selecting.press(
+        press_at(52.0, 0, Modifiers::NONE),
+        None,
+        &LineOfTenPixelCharacters,
+    );
+    let _ = selecting.release();
+    let _ = selecting.press_secondary(
+        Point::new(52.0, 10.0),
+        Some(from_to(5, 5)),
+        &LineOfTenPixelCharacters,
+    );
+
+    let after = selecting.press(
+        press_at(52.0, 200, Modifiers::NONE),
+        Some(from_to(5, 5)),
+        &LineOfTenPixelCharacters,
+    );
+
+    assert_eq!(
+        after,
+        Some(Action::Press {
+            selection: from_to(5, 5),
+            by: SelectingBy::Character,
+            button: PointerButton::Primary,
+        })
+    );
+}
+
+#[test]
+fn releasing_a_press_gives_the_release_and_releasing_none_gives_nothing() {
+    let mut selecting = PointerSelecting::default();
+    let _ = selecting.press(
+        press_at(52.0, 0, Modifiers::NONE),
+        None,
+        &LineOfTenPixelCharacters,
+    );
+
+    let released = selecting.release();
+    let released_again = selecting.release();
+
+    assert_eq!(released, Some(Action::ReleasePress));
+    assert_eq!(released_again, None);
+}
+
+#[test]
+fn a_cancelled_press_gives_no_release() {
+    let mut selecting = PointerSelecting::default();
+    let _ = selecting.press(
+        press_at(52.0, 0, Modifiers::NONE),
+        None,
+        &LineOfTenPixelCharacters,
+    );
+
+    selecting.cancel();
+
+    assert!(!selecting.is_pressed());
+    assert_eq!(selecting.release(), None);
 }

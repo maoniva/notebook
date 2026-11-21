@@ -1,3 +1,4 @@
+use host_contract::PointerButton;
 use notebook_editing::{Edit, StepJoining, lift_list_item};
 use notebook_model::{BlockId, Indent, Kind, Selection};
 
@@ -11,14 +12,29 @@ impl InterfaceModel {
     pub(super) fn press(
         &mut self,
         selection: Selection,
+        button: PointerButton,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
         self.set_selection(selection);
         self.typing_format = None;
-        self.toolbar = ToolbarShowing::Shown;
+        if button == PointerButton::Secondary {
+            self.toolbar = ToolbarShowing::Shown;
+        } else if selection.is_caret() {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
         applying.change(ContentChange::EndUndoStep);
         applying.ask(Ask::TellTextInput { text: false });
         true
+    }
+
+    pub(super) fn release_press(&mut self) -> bool {
+        let holds_characters = self
+            .selection()
+            .is_some_and(|selection| !selection.is_caret());
+        if holds_characters {
+            self.toolbar = ToolbarShowing::Shown;
+        }
+        holds_characters
     }
 
     pub(super) fn toggle_checked_at(

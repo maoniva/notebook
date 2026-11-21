@@ -1,4 +1,4 @@
-use host_contract::ClipboardContent;
+use host_contract::{ClipboardContent, PointerButton};
 use notebook_editing::{LoadedRun, Patch, PlannedEdit, StepJoining};
 use notebook_model::{
     Block, BlockId, Formats, Indent, NoteId, Selection, TextOffset, TextPosition,
@@ -95,13 +95,20 @@ pub enum Action {
     /// Hides the toolbar.
     HideToolbar,
     /// A press of the pointer on text, with the selection it makes: a caret, a word or a block, as `by` says, or the
-    /// selection extended from its anchor with Shift.
+    /// selection extended from its anchor with Shift. A press of the primary button that leaves a caret hides the
+    /// toolbar, and one that selects characters leaves it as it was; a press of the secondary button, a right-click,
+    /// puts a caret there and shows the toolbar.
     Press {
         /// The selection the press makes.
         selection: Selection,
         /// What the press selects by, from the clicks counted.
         by: SelectingBy,
+        /// The button pressed.
+        button: PointerButton,
     },
+    /// The press that began selecting is released. It shows the toolbar when the selection holds characters, and is
+    /// taken only then.
+    ReleasePress,
     /// Moves the selection head as a drag after a press moves the pointer, or scrolls the text under it.
     DragSelection(Selection),
     /// Checks or unchecks the checkbox list item, as a click or a tap on its list marker does.
@@ -360,7 +367,10 @@ impl InterfaceModel {
                 changed.toolbar = ToolbarShowing::Hidden;
                 true
             }
-            Action::Press { selection, .. } => changed.press(selection, &mut applying),
+            Action::Press {
+                selection, button, ..
+            } => changed.press(selection, button, &mut applying),
+            Action::ReleasePress => changed.release_press(),
             Action::DragSelection(selection) => {
                 changed.set_selection(selection);
                 true

@@ -34,7 +34,19 @@ when no touch is down, the last ended less than 0.5 s before the ask, it was hel
 not changed the selection since it began. A touch on the paper, which UIKit's gestures do not take, is passed to the
 app as a finger going down, and on to UIKit as before.
 
-With a mouse the rules are ticket #99's.
+## When it shows with a mouse
+
+The owner's rule (spec #87, ticket #99):
+
+- A click that only places the caret shows nothing, and hides a toolbar that showed.
+- A right-click shows it. Outside the selection it first puts the caret where it was clicked; inside a selection that
+  holds characters it keeps the selection.
+- It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
+  double or triple click, and on the next move of the mouse after selecting with keys. A press with Shift that grows
+  the selection keeps a shown toolbar where it is.
+- It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once hidden
+  over a selection, moving the mouse does not show it again until the selection changes. Escape puts a lifted list
+  item back first, and hides the toolbar only when no list item is lifted.
 
 ## One bar, one row
 

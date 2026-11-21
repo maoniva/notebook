@@ -12,7 +12,7 @@ use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
 
-/// What a script's mouse does: moves, or presses or releases its primary button.
+/// What a script's mouse does: moves, or presses or releases its primary or its secondary button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MousePhase {
     /// The mouse moves.
@@ -21,6 +21,10 @@ pub enum MousePhase {
     Press,
     /// The primary button goes up.
     Release,
+    /// The secondary button goes down, as a right-click's does.
+    SecondaryPress,
+    /// The secondary button goes up.
+    SecondaryRelease,
 }
 
 /// A host a script runs against: the test host, or a real host's window driven by a program.
@@ -307,6 +311,8 @@ impl ScriptHost for TestHost<NotebookApp> {
             MousePhase::Move => (PointerPhase::Move, None),
             MousePhase::Press => (PointerPhase::Down, Some(PointerButton::Primary)),
             MousePhase::Release => (PointerPhase::Up, Some(PointerButton::Primary)),
+            MousePhase::SecondaryPress => (PointerPhase::Down, Some(PointerButton::Secondary)),
+            MousePhase::SecondaryRelease => (PointerPhase::Up, Some(PointerButton::Secondary)),
         };
         self.send_pointer(PointerEvent {
             pointer: PointerId(0),

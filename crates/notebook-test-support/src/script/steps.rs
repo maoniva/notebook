@@ -187,6 +187,12 @@ const STEPS: &[(&str, ReadStep)] = &[
             PointerPlace::At(point(values)?),
         )))
     }),
+    ("right click at", |values| {
+        Ok(Step::Input(InputStep::Pointer(
+            PointerStep::RightClick,
+            PointerPlace::At(point(values)?),
+        )))
+    }),
     ("window gains focus", |_| {
         Ok(Step::Input(InputStep::WindowFocus(true)))
     }),

@@ -244,7 +244,7 @@ impl NotebookApp {
             ListDragRelease::NotPressed => {}
             ListDragRelease::ClickedMarker(_) => {
                 self.start_selecting(point, Modifiers::NONE, time);
-                self.stop_selecting();
+                self.stop_selecting(time);
             }
             ListDragRelease::Acts(checked @ Action::ToggleCheckedAt(_)) => {
                 self.apply_action(checked, time);

@@ -1,0 +1,43 @@
+# Escape puts a lifted list item back before it hides the toolbar: while an item is lifted, Escape only puts it back,
+# and the next Escape hides the toolbar and keeps the selection.
+#
+# The list's items are placed as in `drag-cancelled-by-escape`: "Apples" at 212, "Bread" at 246 and "Cheese" at 280.
+# A double click selects "Cheese", and the 36 tall toolbar floats 8 above it, its top at 280 - 8 - 36 = 236, kept 12
+# from the left edge.
+
+note
+  checkbox unchecked "Apples"
+  checkbox unchecked "Bread"
+  checkbox unchecked "Cheese"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 140 292
+click at 140 292
+refresh
+expect selection from note 1 block 3 offset 0 to note 1 block 3 offset 6
+expect toolbar at 12 236 354 by 36
+
+press at 92 224
+move pointer to 92 272
+wait 200 ms
+refresh
+expect blocks drawn at 260 212 280
+
+press keys for cancel
+expect handled
+wait 200 ms
+refresh
+expect no lifted item
+expect blocks drawn at 212 246 280
+release at 92 272
+refresh
+expect toolbar at 12 236 354 by 36
+
+press keys for cancel
+expect handled
+refresh
+expect no toolbar
+expect selection from note 1 block 3 offset 0 to note 1 block 3 offset 6

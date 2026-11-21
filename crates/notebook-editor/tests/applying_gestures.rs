@@ -1,5 +1,6 @@
+use host_contract::PointerButton;
 use notebook_editor::{
-    Action, Applied, Ask, ContentChange, NamedAction, SelectingBy, ToolbarShowing,
+    Action, Applied, Ask, ContentChange, InterfaceModel, NamedAction, SelectingBy, ToolbarShowing,
 };
 use notebook_model::{Formats, Indent, Kind, Selection, TextPosition};
 
@@ -27,7 +28,7 @@ fn put_kinds(changes: &[ContentChange]) -> Vec<Vec<Kind>> {
 }
 
 #[test]
-fn a_press_sets_the_selection_ends_the_undo_step_and_shows_the_toolbar() {
+fn a_press_over_characters_sets_the_selection_ends_the_undo_step_and_shows_no_toolbar() {
     let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
     let mut model = model_with(caret(1, "ab cd", 0));
     let _ = apply(
@@ -40,6 +41,7 @@ fn a_press_sets_the_selection_ends_the_undo_step_and_shows_the_toolbar() {
         Action::Press {
             selection: from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)),
             by: SelectingBy::Word,
+            button: PointerButton::Primary,
         },
         &mut notebook,
     );
@@ -57,7 +59,106 @@ fn a_press_sets_the_selection_ends_the_undo_step_and_shows_the_toolbar() {
         Some(from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)))
     );
     assert_eq!(model.typing_format(), None);
+    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
+}
+
+fn model_with_toolbar_shown(selection: Selection, notebook: &mut FixedNotebook) -> InterfaceModel {
+    let mut model = model_with(selection);
+    model
+        .apply(Action::ShowToolbar, notebook)
+        .expect("showing the toolbar reads nothing");
+    model
+}
+
+#[test]
+fn a_press_that_leaves_a_caret_hides_the_toolbar() {
+    let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
+    let mut model =
+        model_with_toolbar_shown(from_to(at(1, "ab cd", 0), at(1, "ab cd", 2)), &mut notebook);
+
+    let _ = model.apply(
+        Action::Press {
+            selection: caret(1, "ab cd", 4),
+            by: SelectingBy::Character,
+            button: PointerButton::Primary,
+        },
+        &mut notebook,
+    );
+
+    assert_eq!(model.selection(), Some(caret(1, "ab cd", 4)));
+    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
+}
+
+#[test]
+fn a_press_with_shift_that_grows_the_selection_keeps_a_shown_toolbar() {
+    let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
+    let mut model =
+        model_with_toolbar_shown(from_to(at(1, "ab cd", 0), at(1, "ab cd", 2)), &mut notebook);
+
+    let _ = model.apply(
+        Action::Press {
+            selection: from_to(at(1, "ab cd", 0), at(1, "ab cd", 4)),
+            by: SelectingBy::Character,
+            button: PointerButton::Primary,
+        },
+        &mut notebook,
+    );
+
     assert_eq!(model.toolbar(), ToolbarShowing::Shown);
+}
+
+#[test]
+fn a_right_click_press_puts_the_caret_there_and_shows_the_toolbar() {
+    let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
+    let mut model = model_with(from_to(at(1, "ab cd", 0), at(1, "ab cd", 2)));
+
+    let applied = model.apply(
+        Action::Press {
+            selection: caret(1, "ab cd", 4),
+            by: SelectingBy::Character,
+            button: PointerButton::Secondary,
+        },
+        &mut notebook,
+    );
+
+    assert_eq!(
+        applied,
+        Ok(Applied {
+            taken: true,
+            changes: vec![ContentChange::EndUndoStep],
+            asks: vec![Ask::TellTextInput { text: false }],
+        })
+    );
+    assert_eq!(model.selection(), Some(caret(1, "ab cd", 4)));
+    assert_eq!(model.toolbar(), ToolbarShowing::Shown);
+}
+
+#[test]
+fn releasing_a_press_over_characters_shows_the_toolbar() {
+    let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
+    let mut model = model_with(from_to(at(1, "ab cd", 0), at(1, "ab cd", 2)));
+
+    let applied = model.apply(Action::ReleasePress, &mut notebook);
+
+    assert_eq!(
+        applied,
+        Ok(Applied {
+            taken: true,
+            ..Applied::default()
+        })
+    );
+    assert_eq!(model.toolbar(), ToolbarShowing::Shown);
+}
+
+#[test]
+fn releasing_a_press_at_a_caret_shows_nothing_and_is_not_taken() {
+    let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
+    let mut model = model_with(caret(1, "ab cd", 2));
+
+    let applied = model.apply(Action::ReleasePress, &mut notebook);
+
+    assert_eq!(applied, Ok(Applied::default()));
+    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
 }
 
 #[test]

@@ -1,7 +1,9 @@
 use std::cell::OnceCell;
 use std::collections::HashMap;
 
-use host_contract::{EventOutcome, HostRequest, HostTime, ScrollReason, ServiceRequest};
+use host_contract::{
+    EventOutcome, HostRequest, HostTime, PointerButton, ScrollReason, ServiceRequest,
+};
 use notebook_drawing::BlockLayout;
 use notebook_editing::LoadedRun;
 use notebook_editor::{
@@ -296,7 +298,13 @@ impl NotebookApp {
             && (before.toolbar == ToolbarShowing::Hidden
                 || matches!(
                     action,
-                    Action::ShowToolbar | Action::Press { .. } | Action::EditMenuWanted { .. }
+                    Action::ShowToolbar
+                        | Action::Press {
+                            button: PointerButton::Secondary,
+                            ..
+                        }
+                        | Action::ReleasePress
+                        | Action::EditMenuWanted { .. }
                 ))
         {
             self.follow_toolbar_shown();
