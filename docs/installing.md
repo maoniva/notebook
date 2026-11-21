@@ -52,17 +52,24 @@ first, since `devicectl` cannot delete a file in a container.
 ## From a link, when the iPhone is not connected
 
 `tools/install-iphone.sh` needs the phone reachable by `devicectl`. When it is not, `tools/share-iphone.sh` puts a
-build on it from a link that only the tailnet reaches. Run it on the Mac from a checkout of the branch to share, or
-from Linux over `ssh`:
+build on it from a link that only the tailnet reaches. It runs on Linux, which needs the Mac only for a setup done
+once, or on the Mac. On Linux, from the checkout of the branch to share:
+
+```sh
+tools/share-iphone.sh
+```
+
+On the Mac, from a checkout of the branch made from Linux:
 
 ```sh
 tools/sync-mac.sh /var/tmp/notebook-rust/share-iphone-checkout
 ssh avinoam.local 'cd /var/tmp/notebook-rust/share-iphone-checkout && . tools/mac-env.sh && tools/share-iphone.sh'
 ```
 
-It builds `notebook-ios` for a device (`--binary <file>` takes one already built), signs it in the owner's session
-as `tools/bundle-ios.sh --device` does, with the build number set to the minutes since the Unix epoch, packages it,
-and serves the install page, the manifest and the package under a new random token of 256 bits. It then fetches all
+It builds `notebook-ios` for a device (`--binary <file>` takes one already built) and signs it with the build number
+set to the minutes since the Unix epoch: on Linux with `tools/build-apple-linux.sh` and `tools/bundle-ios-linux.sh`,
+on the Mac in the owner's session as `tools/bundle-ios.sh --device` does. It packages it, and serves the install
+page, the manifest and the package under a new random token of 256 bits. It then fetches all
 three through the link and prints the link: open it in Safari on the iPhone and tap Install on iPhone. The page names
 the branch, the commit, any files with changes not committed, the build number and the library file version the
 build reads.
@@ -77,12 +84,37 @@ build reads.
 - **Only the tailnet.** The command adds one Tailscale Serve entry of its own, HTTPS port 47443 to
   `127.0.0.1:47480`, never Funnel. It compares every other Serve entry before and after each change and stops when
   one differs. It refuses to start when something else holds port 47443.
-- **The Mac must be awake** and on the tailnet while the phone downloads. The server does not come back after the
-  Mac restarts; run the command again, or `--stop` to remove the Serve entry left behind.
+- **The machine must be awake** and on the tailnet while the phone downloads. The server does not come back after
+  the machine restarts; run the command again, or `--stop` to remove the Serve entry left behind. On Linux the
+  server runs as the systemd user unit `notebook-rust-share-iphone`, which outlives the shell and a logout, since
+  linger is on; on the Mac it runs under `nohup`.
+- **Each machine shares its own build**, under its own name on the tailnet: a share from Linux leaves the Mac's
+  alone, and the other way round.
 - **An update.** Each build has a higher build number than the one before and is signed by the same team for
   `com.avinoam.notebook-rust`, so iOS installs it over the app already there and keeps the app's data container.
-- What it keeps on the Mac is in `/var/tmp/notebook-rust/share-iphone/`: the package, the token, the server's log
-  and its process id.
+- What it keeps is in `/var/tmp/notebook-rust/share-iphone/` on the machine that shares, readable only by its owner:
+  the package, the token, the server's log and its process id. Both machines run the same server,
+  `tools/share-iphone-server.py`.
+
+### Building and signing on Linux
+
+Linux builds, bundles and signs the same app as the Mac. The owner allowed Apple's SDK and the signing key on the
+Linux machine, outside the repository (`docs/research/iphone-builds-without-the-mac.md`).
+
+- **Once, and again when Xcode's SDK or the icon changes:** `tools/setup-linux.sh` installs `clang`, `llvm`, `zip`
+  and `rcodesign`, and `tools/setup-apple-linux.sh ios` copies the iOS SDK and the icon compiled by `actool` from the
+  Mac into `~/.local/share/notebook-rust-apple/`. Nothing on Linux compiles the icon, so it is kept for each hash of
+  `assets/icon`; a bundle made with a changed icon fails and names the setup to run again.
+- **The signing folder** is `~/.config/notebook-rust-signing/`, at mode 700: the key and certificate exported from
+  the Mac's keychain as `signing.p12`, its password in `p12-password`, and the team's provisioning profiles as
+  `*.mobileprovision`. The profile is chosen by `tools/bundle-ios.sh`'s rules: for iOS, in date, listing the
+  certificate in `signing.p12`, and covering `com.avinoam.notebook-rust` exactly, or else by the team's wildcard.
+  When the profile expires, Xcode on the Mac makes a new one (below): copy it from
+  `~/Library/Developer/Xcode/UserData/Provisioning Profiles` into the signing folder.
+- **Nothing secret leaves it.** `rcodesign` names the certificate in its output, so its output goes only to
+  `signing.log` in the signing folder. The password is read only from its file.
+- **Each checkout builds into its own `target` folder**: two source trees sharing one can give a binary of the wrong
+  tree.
 
 ### Why the command serves the package itself
 
