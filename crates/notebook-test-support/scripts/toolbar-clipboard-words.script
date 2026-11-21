@@ -41,43 +41,80 @@ refresh
 expect toolbar controls paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo disabled, redo disabled, more
 
 # On iOS the Paste control is the platform's own, so that iOS does not ask the person to allow the paste: the
-# toolbar keeps its place, after Cut, 46 wide, and Copy, 58, each with a divider of 7 and gaps of 2, and each frame
-# names it while it lies wholly inside the bar. A press on the platform's control is the platform's paste, which
-# reads the clipboard and puts what it holds in place of the selection.
+# toolbar keeps its place, after Cut, 46 wide, and Copy, 58, each with a divider of 7 and gaps of 2. Each frame
+# names that place with the bar, 16 286 358 by 50, as the capsule that clips it, as it clips the toolbar's own
+# controls, and the word's colours: the toolbar's ink, on the colour the bar shows over its shadow and the paper,
+# opaque, since UIKit draws a see-through fill behind the word as black. A press on the
+# platform's control is the platform's paste, which reads the clipboard and puts what it holds in place of the
+# selection.
 platform selects 11 to 14
 platform asks for edit menu
 refresh
 clipboard answers
 refresh
-expect paste control at 148 292 60 by 38
+expect paste control at 148 292 60 by 38 clipped to 16 286 358 by 50 rounded 25
+expect paste control ink 55 52 44 255 on 253 252 250 255
 platform paste control pressed
 expect handled
 clipboard answers
 expect note 1 blocks body "Lunch with Lunch on March 14 at noon."
 
-# Scrolled so that Paste is partly out of the bar, the frame names no paste control, and a press on what shows of
-# Paste scrolls the row back to its leading end, where the platform's control lies over it again.
+# Scrolled 150 along, Paste lies from -2 to 58, so the bar shows its last 42 pixels, which the frame names with
+# the clip, as the toolbar's own controls show their part inside. Scrolled 200, none of it lies in the bar, and the
+# frame names none.
 platform selects 11 to 14
 platform asks for edit menu
 refresh
 clipboard answers
 move scroller "toolbar row" to 150 settled
 refresh
-expect no paste control
-click control for paste
-expect note 1 blocks body "Lunch with Lunch on March 14 at noon."
+expect paste control at -2 292 60 by 38 clipped to 16 286 358 by 50 rounded 25
+move scroller "toolbar row" to 200 settled
 refresh
-expect paste control at 148 292 60 by 38
+expect no paste control
+
+# A press on what shows of the platform's control is the platform's paste, as on the whole control.
+platform selects 6 to 10
+platform asks for edit menu
+refresh
+clipboard answers
+move scroller "toolbar row" to 150 settled
+refresh
+expect paste control at -2 292 60 by 38 clipped to 16 286 358 by 50 rounded 25
+platform paste control pressed
+expect handled
+clipboard answers
+expect note 1 blocks body "Lunch Lunch Lunch on March 14 at noon."
+
+# A finger's tap beside what shows of it, nearer Paste than the next control, reaches the drawn Paste control under
+# the platform's, which scrolls the row back to its leading end, where the platform's control lies wholly in the bar.
+platform selects 11 to 16
+platform asks for edit menu
+refresh
+clipboard answers
+move scroller "toolbar row" to 150 settled
+refresh
+tap at 61 311
+expect note 1 blocks body "Lunch Lunch Lunch on March 14 at noon."
+refresh
+expect paste control at 148 292 60 by 38 clipped to 16 286 358 by 50 rounded 25
 expect scroller "toolbar row" at 0 of 928
 
+# In the dark appearance the word takes the dark toolbar's ink and fill, from the next frame.
+appearance changes to dark
+refresh
+expect paste control ink 237 233 223 255 on 27 26 23 255
+appearance changes to light
+refresh
+
 # Cut writes the selection and deletes it once the clipboard holds it.
-platform selects 32 to 36
+platform selects 33 to 37
 platform asks for edit menu
 refresh
 clipboard answers
 click control for cut
 clipboard answers
-expect note 1 blocks body "Lunch with Lunch on March 14 at ."
+expect note 1 blocks body "Lunch Lunch Lunch on March 14 at ."
 expect clipboard plain text "noon"
 
 # Select All, scrolled 400 into the bar, selects the whole note, and then leaves the row, since there is
@@ -90,7 +127,7 @@ move scroller "toolbar row" to 400 settled
 refresh
 expect control for select all at 312 292, 88 by 38
 click control for select all
-expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 33
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
 refresh
 expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo, redo disabled, more
 refresh

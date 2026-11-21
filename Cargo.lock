@@ -1569,6 +1569,7 @@ dependencies = [
 name = "notebook-test-support"
 version = "0.0.0"
 dependencies = [
+ "drawing",
  "drawing-vello",
  "geometry",
  "host-contract",
