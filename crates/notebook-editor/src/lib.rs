@@ -19,8 +19,6 @@
 //! kind action makes on the blocks the selection touches, [`indent_edit`] the edit indent and outdent make on them,
 //! and [`move_edit`] the edit moving them up or down makes.
 //!
-//! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
-//! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
 //! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
 //! viewport, and [`ListDragging`] drags a list item with its child blocks to another place in its list.
@@ -49,7 +47,6 @@ mod pointer_selecting;
 mod text_commands;
 mod typing;
 mod unit_boundaries;
-mod viewport_scrolling;
 
 pub use actions::{
     ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, TextSizeChange,
@@ -81,8 +78,3 @@ pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};
 pub use text_commands::action_for_text_command;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 pub use unit_boundaries::UnitBoundaries;
-
-pub use viewport_scrolling::{
-    FINGERS_STILL_BEFORE_LIFT, MOMENTUM_KEPT_PER_MILLISECOND, MOMENTUM_REFRESH_INTERVAL,
-    MOMENTUM_STOP_SPEED, SCROLL_LINE_IN_TEXT_LINES, ViewportScrolling,
-};

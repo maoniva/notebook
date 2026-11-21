@@ -8,16 +8,14 @@ use host_contract::{
     WindowPlace,
 };
 use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
-use notebook_editor::{
-    CaretBlink, InterfaceModel, PointerSelecting, TextSizeSteps, ViewportScrolling,
-};
+use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting, TextSizeSteps};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
 use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
-use crate::environment::{body_line_height, text_layout_environment};
+use crate::environment::text_layout_environment;
 use crate::new_ids::NewIds;
 use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
@@ -40,10 +38,10 @@ mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
+mod notebook_scroll;
 mod pointer;
 mod revealing;
 mod saving;
-mod scroller;
 mod selecting;
 mod selection_reading;
 mod text_input;
@@ -59,7 +57,7 @@ use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
-use scroller::KnownScroller;
+use notebook_scroll::NotebookScroll;
 use selection_reading::SelectionHeadNote;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
@@ -153,14 +151,13 @@ pub struct NotebookApp {
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
-    scrolling: ViewportScrolling,
+    notebook_scroll: NotebookScroll,
     scroll_speed: ScrollSpeed,
     far_read_top_in_note: Option<u64>,
     kept_frame: KeptFrame,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
     last_frame: LastFrame,
-    scroller: Option<KnownScroller>,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
     scroller_move: Option<ScrollerMove>,
@@ -208,14 +205,13 @@ impl NotebookApp {
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
-            scrolling: ViewportScrolling::default(),
+            notebook_scroll: NotebookScroll::default(),
             scroll_speed: ScrollSpeed::default(),
             far_read_top_in_note: None,
             kept_frame: KeptFrame::default(),
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,
             last_frame: LastFrame::default(),
-            scroller: None,
             selection_head_note: None,
             pointer_selecting: PointerSelecting::default(),
             scroller_move: None,
@@ -300,7 +296,6 @@ impl NotebookApp {
         let text_size = self.text_size_at_start(default_text_size);
         self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
         let environment = text_layout_environment(state, text_size);
-        self.scrolling = scrolling_for(state, text_size);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);
@@ -319,10 +314,6 @@ impl NotebookApp {
         let before = self.host_state.replace(state);
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
-        let scrolling = |state| scrolling_for(state, self.model.text_size());
-        if before.map(scrolling) != Some(scrolling(state)) {
-            self.scrolling = scrolling(state);
-        }
         if before.map(|before| before.area.size) != Some(state.area.size) {
             let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.lay_out_anew(viewport_anchor);
@@ -340,6 +331,13 @@ impl NotebookApp {
 impl NotebookApp {
     fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
+        if !matches!(
+            event.kind,
+            HostEventKind::Scroll(_) | HostEventKind::Pointer(_)
+        ) && let Some(outcome) = self.take_scroller_move(&event)
+        {
+            return outcome;
+        }
         match event.kind {
             HostEventKind::Started(state) => self.start(state),
             HostEventKind::StateChanged(state) => self.change_state(state),
@@ -358,17 +356,13 @@ impl NotebookApp {
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
             }
-            HostEventKind::ScrollerMoved {
-                scroller,
-                scroller_offset,
-                motion,
-            } => return self.take_scroller_move(scroller, scroller_offset, motion),
             HostEventKind::Lifecycle(Lifecycle::Foreground) => self.come_to_foreground(),
             HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);
             }
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
+            _ => return EventOutcome::Ignored,
         }
         EventOutcome::Handled
     }
@@ -401,7 +395,7 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.drain_toolbar_requests();
+        self.drain_scroll_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
     }
@@ -421,8 +415,4 @@ const fn text_size_steps(default: u16) -> TextSizeSteps {
         sizes: &TEXT_SIZES,
         default,
     }
-}
-
-fn scrolling_for(state: HostState, text_size: u16) -> ViewportScrolling {
-    ViewportScrolling::new(state.abilities.scrolling, body_line_height(text_size))
 }

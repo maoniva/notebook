@@ -11,6 +11,10 @@ pub const MOMENTUM_STOP_SPEED: f64 = 20.0;
 /// How long the fingers may rest before they lift and still start the momentum.
 pub const FINGERS_STILL_BEFORE_LIFT: Duration = Duration::from_millis(50);
 
+/// The longest wait for the momentum's next whole pixel that is drawn at the next screen refresh. A longer one is
+/// waited for with a wake.
+pub const MOMENTUM_REFRESH_INTERVAL: Duration = Duration::from_micros(16_667);
+
 const SPEED_KEPT_FROM_EARLIER_MOVES: f64 = 0.4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -66,22 +70,39 @@ impl Momentum {
         }
     }
 
-    pub fn offset_at(self, time: HostTime) -> f64 {
-        let seconds = time
-            .0
-            .saturating_sub(self.start.0)
-            .min(self.duration())
-            .as_secs_f64();
-        let slowing = slowing_per_second();
-        (self.start_speed / slowing).mul_add(1.0 - (-slowing * seconds).exp(), self.start_offset)
+    pub fn carry_by(&mut self, distance: f64) {
+        self.start_offset += distance;
     }
 
-    pub fn has_stopped_at(self, time: HostTime) -> bool {
-        time.0.saturating_sub(self.start.0) >= self.duration()
+    pub fn offset_at(self, time: HostTime) -> f64 {
+        self.start_offset + self.whole_pixels_at(time.0.saturating_sub(self.start.0))
+    }
+
+    pub fn next_whole_pixel_after(self, time: HostTime) -> Option<HostTime> {
+        let duration = self.duration();
+        let moved = self
+            .whole_pixels_at(time.0.saturating_sub(self.start.0))
+            .abs();
+        if self.whole_pixels_at(duration).abs() <= moved {
+            return None;
+        }
+        let slowing = slowing_per_second();
+        let left = 1.0 - (moved + 1.0) * slowing / self.start_speed.abs();
+        let seconds = -left.ln() / slowing;
+        Some(HostTime(
+            self.start.0 + Duration::from_secs_f64(seconds).min(duration),
+        ))
     }
 
     pub const fn moves_forward(self) -> bool {
         self.start_speed > 0.0
+    }
+
+    fn whole_pixels_at(self, since_start: Duration) -> f64 {
+        let seconds = since_start.min(self.duration()).as_secs_f64();
+        let slowing = slowing_per_second();
+        let distance = self.start_speed / slowing * (1.0 - (-slowing * seconds).exp());
+        f64::from(geometry::pixels_from_f64(distance).trunc())
     }
 
     fn duration(self) -> Duration {

@@ -8,8 +8,8 @@ it would otherwise make. A prototype answered the questions about the platforms 
 (`docs/research/scroll-view-prototype.md`).
 
 The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches this note. Ticket
-#103 built the named scrollers, the scroll view and the row on it; the notebook view still scrolls the old way until
-ticket #104 (`docs/not-yet.md`).
+#103 built the named scrollers, the scroll view and the row on it, and ticket #104 moved the notebook view onto it and
+deleted the old path. The section "What is wrong with one scroller" describes the code before them.
 
 ## What is wrong with one scroller
 
@@ -145,7 +145,8 @@ impl ScrollView {
     pub fn place(&mut self, place: ScrollPlace);
     /// It stops taking input and the host's scroller is removed, until the next `place`.
     pub fn hide(&mut self);
-    /// The app moves it, saying how the move is applied.
+    /// The app moves it, saying how the move is applied. `KeepMotion` carries a drag or a momentum under way along
+    /// by the same distance and keeps how far past an end it lies.
     pub fn move_to(&mut self, offset: f64, moved: ScrollerMove);
 
     /// Takes the events that are its own: the host's state, which says whether the host has scrollers; moves of its
@@ -161,8 +162,11 @@ impl ScrollView {
     pub fn content_origin(&self) -> Point;
     /// Whether it is dragged, decelerating, animating or settled, whoever moves it.
     pub fn motion(&self) -> ScrollerMotion;
-    /// The requests it has for the host: its scroller, set or removed, and a frame or a wake for its momentum.
+    /// The requests it has for the host: its scroller, set or removed, and a frame for its momentum.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
+    /// When its momentum next moves it a whole pixel, while that is more than a refresh away. The user asks the
+    /// host for the earliest of its wakes, since a `WakeAt` replaces the one before, and hands the `Wake` back.
+    pub fn wake_at(&self) -> Option<HostTime>;
 }
 
 pub struct ScrollPlace { pub region: Rect, pub content_length: f64, pub line_length: f32 }
@@ -171,9 +175,10 @@ pub struct ScrollResponse { pub taken: bool, pub moved: bool }
 
 - **With `HostScroller`** it sends `SetScroller` from what `place` and `move_to` gave it, only when something
   changed, and follows `ScrollerMoved` for its own name. The offset it gives is the host's, bounce included.
-- **With `AppMomentum`** it is today's `ViewportScrolling`, made general and moved into the kit: it turns lines
-  into pixels, carries the fraction of a pixel, tracks the fingers' speed and makes the momentum after they lift,
-  at frames and wakes, stopping at either end. It reads the delta along its own axis, so the row scrolls sideways
+- **With `AppMomentum`** it is the notebook view's old `ViewportScrolling`, made general and moved into the kit: it
+  turns lines into pixels, moves in whole pixels and carries the fraction of a pixel to the next scroll, tracks the fingers' speed and makes the momentum after they lift,
+  at frames while its next whole pixel is within a refresh and at a wake for that pixel otherwise, so that no frame
+  is drawn in which it did not move, stopping at either end and after its last whole pixel. It reads the delta along its own axis, so the row scrolls sideways
   as the notebook does up and down. A finger's drag (a `PointerEvent` of `PointerKind::Finger`) that starts in its
   region scrolls it too, with momentum after it lifts, as a touch screen needs; a mouse's drag never scrolls a
   scroll view, as on the Mac. There is no bounce on this side, as now (`docs/not-yet.md`).
@@ -199,7 +204,9 @@ tests in `interface-kit`'s test program feed it events and read its requests.
 area and whose content length is the notebook height with its margins. On top of it, the notebook's own:
 
 - **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns
-  the scroll view's offset into the viewport offset and back, as `scroller.rs` does now.
+  the scroll view's offset into the viewport offset and back (`notebook_scroll.rs`): a change of the viewport
+  offset since it last followed the scroll view, such as keeping the anchor, moves the scroll view by as much, and a
+  move of the scroll view puts the viewport there, floored to a whole pixel.
 - **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
   reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
 - **Reading ahead by scroll speed** (`scroll_speed.rs`) and **a far place** (`far_viewport.rs`, ADR 0013) read the
@@ -244,6 +251,10 @@ when the row's scroll view takes a finger's drag with `AppMomentum`. A mouse's p
    speed budgets, with every scroll script passing.
 3. **Then the old path is deleted**: `KnownScroller`, `ViewportScrolling` in `notebook-editor`, and anything of the
    one scroller left in the hosts, in the change that makes it unused.
+
+Ticket #104 did the second and third steps together. `cargo xtask check scroller-requests` keeps it so: no crate but
+the kit crates, the adapters, the test-only crate and the tools names a host's scroller (rule 11 of
+`docs/architecture.md`).
 
 ## Options weighed
 

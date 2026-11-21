@@ -1,8 +1,9 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size, pixels_from_whole_i64, whole_pixels_covering};
 use host_contract::{
-    Appearance, EventOutcome, HostEvent, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT,
-    PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
+    Appearance, EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime,
+    PLAIN_TEXT_FORMAT, PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest,
+    ServiceResult,
 };
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
@@ -203,10 +204,33 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn drain_toolbar_requests(&mut self) {
-        if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
+    pub(super) fn drain_scroll_requests(&mut self) {
+        self.notebook_scroll
+            .scroll_view_mut()
+            .drain_requests(&mut self.requests);
+        let toolbar = self.toolbar.toolbar.as_mut();
+        let toolbar_wake = toolbar.as_ref().and_then(|toolbar| toolbar.wake_at());
+        if let Some(toolbar) = toolbar {
             toolbar.drain_requests(&mut self.requests);
         }
+        self.wakes.momentum = [self.notebook_scroll.scroll_view().wake_at(), toolbar_wake]
+            .into_iter()
+            .flatten()
+            .min();
+    }
+
+    pub(super) fn wake_scroll_views(&mut self, time: HostTime) -> bool {
+        let wake = HostEvent {
+            time,
+            kind: HostEventKind::Wake,
+        };
+        let toolbar_woken = self.toolbar_takes_scroll(&wake);
+        let notebook_woken = self
+            .notebook_scroll
+            .scroll_view_mut()
+            .handle_event(&wake)
+            .taken;
+        toolbar_woken || notebook_woken
     }
 
     pub(super) fn toolbar_takes_scroll(&mut self, event: &HostEvent) -> bool {

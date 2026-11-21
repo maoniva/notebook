@@ -399,8 +399,8 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 | A press being dragged, its first unit, the click count | `PointerSelecting`, which holds a `ClickCounting` | Raw gestures; what they mean reaches the model as `Press` and `DragSelection` |
 | A list marker pressed or held, the pointer, the slides and the settling | `ListDragging` | A gesture and its animation; the model holds only which item is lifted |
 | A pull past the end | `NewNotePull` | A gesture; letting go armed sends `NewNote` |
-| The viewport offset, the viewport anchor, held margins, the room below the last note | `NotebookView` | The scrolled place, which the notebook view and later the kit's scroll view own (#102, #104) |
-| Momentum, bounce, the host's scroller, why the viewport last moved, how fast it scrolls | `ViewportScrolling`, `KnownScroller`, `ScrollSpeed` | Animation state and what the scroller reported |
+| The viewport offset, the viewport anchor, held margins, the room below the last note | `NotebookView` | The scrolled place, which the notebook view and the kit's scroll view own (`docs/design/scroll-view.md`) |
+| Momentum, bounce, the host's scroller, why the viewport last moved, how fast it scrolls | The notebook's `ScrollView`, the shell's `NotebookScroll` around it, `ScrollSpeed` | Animation state and what the scroller reported |
 | When the caret was last shown from | `CaretBlink` | Its phase is worked out when drawing from the time; the shell restarts it as the model's selection or focus changes |
 | Layouts, the kept frame, what the last frame drew, the far read, the frame's layout amount | The shell | Caches |
 | The input stretch, where the viewport was when the platform last heard, whether text input started | The shell's text input document | What the platform has been told, which the document keeps in step with the model |

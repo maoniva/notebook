@@ -13,6 +13,7 @@ mod layers_file;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
+mod scroller_requests;
 mod source_size;
 mod speed;
 mod unsafe_folders;

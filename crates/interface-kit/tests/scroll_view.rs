@@ -426,3 +426,127 @@ fn placed_with_less_content_it_keeps_its_offset_within_its_ends() {
 
     assert_eq!(row.offset(), 242.0);
 }
+
+fn flick_at_100_pixels_a_second(row: &mut ScrollView) {
+    row.handle_event(&scroll(
+        0,
+        ScrollPhase::FingerStart,
+        Vector::default(),
+        IN_BAR,
+    ));
+    for step in 1..=5 {
+        row.handle_event(&scroll(
+            step * 10,
+            ScrollPhase::FingerMove,
+            Vector::new(1.0, 0.0),
+            IN_BAR,
+        ));
+    }
+    row.handle_event(&scroll(
+        55,
+        ScrollPhase::FingerEnd,
+        Vector::default(),
+        IN_BAR,
+    ));
+}
+
+#[test]
+fn with_app_momentum_it_moves_in_whole_pixels_and_carries_the_fraction_to_the_next_scroll() {
+    let mut row = row_on(Scrolling::AppMomentum);
+    let wheel = |x: f32| scroll(0, ScrollPhase::Wheel, Vector::new(x, 0.0), IN_BAR);
+
+    row.handle_event(&wheel(0.6));
+    let after_one = row.offset();
+    row.handle_event(&wheel(0.6));
+    let after_two = row.offset();
+    row.handle_event(&wheel(-0.6));
+
+    assert_eq!((after_one, after_two), (0.0, 1.0));
+    assert_eq!(row.offset(), 1.0);
+}
+
+#[test]
+fn with_app_momentum_its_momentum_waits_with_a_wake_for_a_whole_pixel_a_refresh_away_and_stops_after_its_last()
+ {
+    let mut row = row_on(Scrolling::AppMomentum);
+    flick_at_100_pixels_a_second(&mut row);
+    let lifted = drained(&mut row);
+
+    row.advance(HostTime(Duration::from_millis(770)));
+    let offset_before_its_last_pixel = row.offset();
+    let asked_before_its_last_pixel = drained(&mut row);
+    let wake = row.wake_at();
+    let woken = row.handle_event(&at(814, HostEventKind::Wake));
+    let asked_at_the_wake = drained(&mut row);
+    row.advance(HostTime(Duration::from_millis(814)));
+
+    assert_eq!(lifted, [HostRequest::Frame]);
+    assert_eq!(offset_before_its_last_pixel, 43.0);
+    assert_eq!(asked_before_its_last_pixel, []);
+    assert_eq!(wake.map(|wake| wake.0.as_millis()), Some(813));
+    assert!(woken.taken);
+    assert_eq!(asked_at_the_wake, [HostRequest::Frame]);
+    assert_eq!(row.offset(), 44.0);
+    assert_eq!(row.motion(), ScrollerMotion::Settled);
+    assert_eq!(row.wake_at(), None);
+    assert_eq!(drained(&mut row), []);
+}
+
+#[test]
+fn with_app_momentum_a_move_that_keeps_its_motion_carries_the_momentum_along() {
+    let mut kept = row_on(Scrolling::AppMomentum);
+    let mut moved = row_on(Scrolling::AppMomentum);
+    flick_at_100_pixels_a_second(&mut kept);
+    flick_at_100_pixels_a_second(&mut moved);
+    kept.advance(HostTime(Duration::from_millis(100)));
+    moved.advance(HostTime(Duration::from_millis(100)));
+
+    moved.move_to(moved.offset() + 100.0, ScrollerMove::KeepMotion);
+    kept.advance(HostTime(Duration::from_millis(400)));
+    moved.advance(HostTime(Duration::from_millis(400)));
+
+    assert_eq!(moved.motion(), ScrollerMotion::Decelerating);
+    assert_eq!(moved.offset() - kept.offset(), 100.0);
+}
+
+#[test]
+fn with_host_scrollers_a_move_that_keeps_its_motion_keeps_how_far_it_bounces_past_an_end() {
+    let mut row = row_on(Scrolling::HostScroller);
+    drained(&mut row);
+    row.handle_event(&moved_by(-30.0, ScrollerMotion::Decelerating));
+
+    row.move_to(-20.0, ScrollerMove::KeepMotion);
+
+    assert_eq!(row.offset(), -20.0);
+    assert_eq!(
+        drained(&mut row),
+        [HostRequest::SetScroller(row_scroller(
+            BAR,
+            -20.0,
+            ScrollerMove::KeepMotion
+        ))]
+    );
+}
+
+#[test]
+fn with_host_scrollers_a_move_after_placing_it_with_less_content_is_applied_as_that_move_says() {
+    let mut row = row_on(Scrolling::HostScroller);
+    drained(&mut row);
+    row.handle_event(&moved_by(500.0, ScrollerMotion::Settled));
+    let shorter = ScrollPlace {
+        region: BAR,
+        content_length: 600.0,
+        line_length: 20.0,
+    };
+
+    row.place(shorter);
+    row.move_to(200.0, ScrollerMove::KeepMotion);
+
+    assert_eq!(
+        drained(&mut row),
+        [HostRequest::SetScroller(Scroller {
+            extent: 600.0,
+            ..row_scroller(BAR, 200.0, ScrollerMove::KeepMotion)
+        })]
+    );
+}
