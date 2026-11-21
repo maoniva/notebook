@@ -14,13 +14,14 @@ use objc2_quartz_core::CACurrentMediaTime;
 use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView};
 
 use super::Scenario;
+use super::scenario_recording::record_scrolling;
 use super::scroll_view::HostScrollView;
 use super::text_input_view::TextInputView;
 use crate::apple::Utf16Range;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
-const VERBS: [&str; 9] = [
-    "dump", "focus", "select", "locate", "show", "kinds", "scrolled", "undo", "redo",
+const VERBS: [&str; 10] = [
+    "dump", "focus", "select", "locate", "show", "kinds", "scrolled", "record", "undo", "redo",
 ];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -204,6 +205,7 @@ fn act_on_app_scrolling(
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
         "scrolled" => write_scrolled(scroll_view, argument),
+        "record" => record(scroll_view, argument),
         _ => {}
     }
 }
@@ -212,6 +214,7 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
     let units = argument.parse::<usize>().unwrap_or(0);
     match verb {
         "scrolled" => write_scrolled(text_view, argument),
+        "record" => record(text_view, argument),
         "dump" => write_state(&reference_state(text_view)),
         "focus" => {
             text_view.becomeFirstResponder();
@@ -258,6 +261,13 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str) {
         CACurrentMediaTime()
     );
     let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
+}
+
+/// Records where `scroll_view` is scrolled to at each refresh for the seconds `argument` gives, into
+/// `Documents/scrolled-recording.txt`.
+fn record(scroll_view: &UIScrollView, argument: &str) {
+    let seconds = argument.parse().unwrap_or(0.0);
+    record_scrolling(scroll_view, seconds, documents().join("scrolled-recording.txt"));
 }
 
 fn reference_state(text_view: &UITextView) -> InputState {

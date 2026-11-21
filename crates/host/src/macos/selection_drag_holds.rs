@@ -3,8 +3,10 @@ use super::scroll_trace::ScrollTraceEntry;
 const MILLISECONDS_IN_A_SECOND: f64 = 1000.0;
 
 /// How far apart the app's and the native view's speeds during a hold of a selection drag may be, as a share of the
-/// native view's: `NSTextView` moves a step a tenth of a second, so a hold of a second and a half may end a step
-/// either side of a smooth scroll at the same speed.
+/// native view's.
+///
+/// `NSTextView` moves a step a tenth of a second, so a hold of a second and a half may end a step either side of a
+/// smooth scroll at the same speed.
 pub const SAME_SELECTION_DRAG_WITHIN: f64 = 0.1;
 
 /// A selection dragged to one place past the end of the scroll view and held there, from that drag until the next

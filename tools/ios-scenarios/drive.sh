@@ -83,6 +83,7 @@ for step in "$@"; do
       pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
     show) flush; bash "$scenario" notify show "$argument"; sleep 0.6 ;;
     scrolled) flush; bash "$scenario" notify scrolled "$argument"; sleep 0.4 ;;
+    record) flush; bash "$scenario" notify record "$argument" ;;
     bgscrolled)
       flush
       IFS=, read -r delay name <<<"$argument"
