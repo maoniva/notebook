@@ -111,7 +111,7 @@ impl NotebookApp {
         let Some(view) = self.view.as_ref() else {
             return;
         };
-        let reason = self
+        let moved = self
             .scroller_move
             .take()
             .unwrap_or(ScrollerMove::KeepMotion);
@@ -131,19 +131,19 @@ impl NotebookApp {
         let offset = scroll.scroll_view.offset();
         let moved_to = match scroll.followed_viewport_offset {
             None => Some((at_viewport, ScrollerMove::Jump)),
-            Some(_) if reason == ScrollerMove::Jump => (place_changed
+            Some(_) if moved == ScrollerMove::Jump => (place_changed
                 || offset.total_cmp(&at_viewport).is_ne())
-            .then_some((at_viewport, reason)),
+            .then_some((at_viewport, moved)),
             Some(followed) => {
                 let change = at_viewport - whole_pixels_as_f64(followed);
-                (change != 0.0 || (place_changed && reason != ScrollerMove::KeepMotion))
-                    .then_some((offset + change, reason))
+                (change != 0.0 || (place_changed && moved != ScrollerMove::KeepMotion))
+                    .then_some((offset + change, moved))
             }
         };
         scroll.place = Some(place);
         scroll.scroll_view.place(place);
-        if let Some((offset, reason)) = moved_to {
-            scroll.scroll_view.move_to(offset, reason);
+        if let Some((offset, moved)) = moved_to {
+            scroll.scroll_view.move_to(offset, moved);
         }
         scroll.followed_viewport_offset = Some(viewport_offset);
     }
