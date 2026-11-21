@@ -126,16 +126,36 @@ which on the Mac waits without end while the owner's apps hold its memory (`docs
 needs one small server and one Serve entry, and the signing and the profile stay where `tools/install-iphone.sh`
 already has them.
 
+### A starter library, such as the large generated library
+
+`--library <file>` puts that library file in the bundle as `starter-library.sqlite`, and `--library large` puts the
+large generated library there (240 notes, 20,152 blocks, one note of 8,200), made by this checkout's
+`generate-library`, so it is always of the version the build reads:
+
+```sh
+tools/share-iphone.sh --library large
+```
+
+It takes the option on Linux and on the Mac alike; on the Mac, `generate-library` is built there for the Mac.
+
+When the app starts and its data folder holds no library, it copies the starter library there and opens it. A
+library already in place is never touched, so **the phone gets the starter only when Notebook Rust is not installed
+yet**: to try it on a phone that has the app, touch and hold the app on the Home Screen, Remove App, Delete App
+(which deletes its library), and then install from the link. The install page says so, and names the starter library
+with its counts of notes and blocks. The command refuses a file that is not a library or is of another version than
+the build reads. A build made without `--library` carries no starter, and a fresh install opens a new library with a
+first note. `tools/bundle-ios.sh` and `tools/bundle-ios-linux.sh` take the same file as `--starter-library <file>`.
+
 ### What the phone shows, by the library on it
 
-An install from a link cannot copy a library file into the app's container, as `tools/install-iphone.sh` does. What
-the app opens is the file already in its own data folder, `Library/Application Support/com.avinoam.notebook-rust/
-library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
+An install from a link cannot copy a library file into the app's container, as `tools/install-iphone.sh` does, but
+it can carry a starter library (above). What the app opens is the file already in its own data folder,
+`Library/Application Support/com.avinoam.notebook-rust/library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
 version table). The three cases, as the code behaves on every host and as tried with the Linux program:
 
 | On the phone before installing | What the app shows | What the owner does |
 |---|---|---|
-| No Notebook Rust | A new library is made in the app's data folder, with a notebook and one empty note to write in | Nothing: write |
+| No Notebook Rust | The build's starter library, copied into the app's data folder; without one, a new library is made there, with a notebook and one empty note to write in | Nothing: read and write |
 | Notebook Rust with a library of the version the build reads | That library, as it was | Nothing: read and write |
 | Notebook Rust with a library of another version, such as the large generated library of Phase 0 | A blank page. Storage refuses the file, the app shows no notebook and says nothing, and the file is left untouched | Touch and hold the app on the Home Screen, Remove App, Delete App (which deletes its library), and install from the link again; or, with the phone connected, `tools/install-iphone.sh --replace-library` with a library of the right version |
 
