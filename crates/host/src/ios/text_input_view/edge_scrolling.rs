@@ -3,26 +3,22 @@ use std::cell::{Cell, RefCell};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly, sel};
-use objc2_core_foundation::CGPoint;
+use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use super::TextInputView;
+use super::tap_watch::FingerPlaces;
 use crate::apple::Utf16Range;
 use crate::ios::handle_edge_scrolling::HandleEdgeScrolling;
 use crate::ios::text_positions::TextPosition;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SelectionEnd {
-    Start,
-    End,
-}
-
-/// The end of the selection the platform's handle drag moves, and where it is aimed at in the text input view.
+/// The selection the host moves itself once it scrolls under a handle drag: UIKit stops following the finger then.
 #[derive(Clone, Copy, Debug)]
-struct DraggedEnd {
-    end: SelectionEnd,
-    aimed_at: CGPoint,
+struct TakenOverDrag {
+    kept_end: usize,
+    is_caret: bool,
+    from_finger_to_dragged_end: CGPoint,
 }
 
 /// What the text input view keeps to scroll while a selection handle is held at an edge of the scroll view.
@@ -30,62 +26,34 @@ struct DraggedEnd {
 pub struct HandleDrag {
     scrolling: RefCell<HandleEdgeScrolling>,
     display_link: RefCell<Option<Retained<CADisplayLink>>>,
-    dragged_end: Cell<Option<DraggedEnd>>,
+    taken_over: Cell<Option<TakenOverDrag>>,
 }
 
 impl TextInputView {
-    /// Notes which end of the selection the platform moves to `range`, and where that end now is, so that scrolling
-    /// at an edge carries it on.
-    pub(super) fn note_dragged_end(&self, range: Utf16Range) {
-        let Some(before) = self.with_document(|document| document.selected_range()) else {
-            return;
-        };
-        let end = if range.start == range.end
-            || (range.start == before.start && range.end != before.end)
-        {
-            Some(SelectionEnd::End)
-        } else if range.end == before.end && range.start != before.start {
-            Some(SelectionEnd::Start)
-        } else {
-            self.ivars()
-                .handle_drag
-                .dragged_end
-                .get()
-                .map(|dragged| dragged.end)
-        };
-        let dragged = end.map(|end| {
-            let units = match end {
-                SelectionEnd::Start => range.start,
-                SelectionEnd::End => range.end,
-            };
-            let caret = self.caret_rect(&TextPosition::at(self.mtm(), units));
-            DraggedEnd {
-                end,
-                aimed_at: CGPoint::new(caret.origin.x, caret.origin.y + caret.size.height / 2.0),
-            }
-        });
-        self.ivars().handle_drag.dragged_end.set(dragged);
-    }
-
-    /// Starts or stops scrolling at an edge as the finger that drags the selection moves, lifts or comes to an edge.
+    /// Starts or stops scrolling at an edge as the finger that drags the selection moves, lifts or comes to an edge,
+    /// and moves the selection with the finger once the host has taken the drag over.
     pub fn follow_handle_drag(&self) {
         let drag = &self.ivars().handle_drag;
         let finger = self
             .ivars()
             .tap_watch
             .get()
-            .and_then(|watch| watch.finger_dragging_selection());
+            .and_then(|watch| watch.finger_in_text_gesture());
         let scroll_view = self.ivars().scroll_view.load();
         match (finger, scroll_view) {
             (Some(finger), Some(scroll_view)) if !scroll_view.isDragging() => {
-                let in_content = scroll_view.convertPoint_fromView(finger, None);
+                let in_content = scroll_view.convertPoint_fromView(finger.now, None);
                 let finger_y = in_content.y - scroll_view.contentOffset().y;
                 let height = scroll_view.bounds().size.height;
                 drag.scrolling
                     .borrow_mut()
                     .finger_at(finger_y, height, CACurrentMediaTime());
+                self.move_taken_over_selection(finger.now);
             }
-            _ => drag.scrolling.borrow_mut().finger_lifted(),
+            _ => {
+                drag.scrolling.borrow_mut().finger_lifted();
+                drag.taken_over.set(None);
+            }
         }
         if drag.scrolling.borrow().is_scrolling() {
             self.start_edge_refreshes();
@@ -98,10 +66,15 @@ impl TextInputView {
     /// the text that came under the finger.
     pub(super) fn scroll_at_edge(&self, at_s: f64) {
         let drag = &self.ivars().handle_drag;
-        let distance = drag.scrolling.borrow_mut().advance(at_s);
-        let Some(scroll_view) = self.ivars().scroll_view.load() else {
+        let finger = self
+            .ivars()
+            .tap_watch
+            .get()
+            .and_then(|watch| watch.finger_in_text_gesture());
+        let (Some(finger), Some(scroll_view)) = (finger, self.ivars().scroll_view.load()) else {
             return;
         };
+        let distance = drag.scrolling.borrow_mut().advance(at_s);
         let offset = scroll_view.contentOffset();
         let furthest =
             (scroll_view.contentSize().height - scroll_view.bounds().size.height).max(0.0);
@@ -109,42 +82,60 @@ impl TextInputView {
         if (scrolled_to - offset.y).abs() < f64::EPSILON {
             return;
         }
-        scroll_view.setContentOffset_animated(CGPoint::new(offset.x, scrolled_to), false);
-        if let Some(dragged) = drag.dragged_end.get() {
-            let aimed_at = CGPoint::new(
-                dragged.aimed_at.x,
-                dragged.aimed_at.y + scrolled_to - offset.y,
-            );
-            self.move_dragged_end(dragged.end, aimed_at);
+        if drag.taken_over.get().is_none() {
+            drag.taken_over.set(self.take_drag_over(finger));
         }
+        scroll_view.setContentOffset_animated(CGPoint::new(offset.x, scrolled_to), false);
+        self.move_taken_over_selection(finger.now);
     }
 
-    fn move_dragged_end(&self, end: SelectionEnd, aimed_at: CGPoint) {
-        let drag = &self.ivars().handle_drag;
+    fn take_drag_over(&self, finger: FingerPlaces) -> Option<TakenOverDrag> {
+        let selected = self.with_document(|document| document.selected_range())?;
+        let down = self.convertPoint_fromView(finger.down, None);
+        let start = caret_middle(self.caret_rect(&TextPosition::at(self.mtm(), selected.start)));
+        let end = caret_middle(self.caret_rect(&TextPosition::at(self.mtm(), selected.end)));
+        let end_is_dragged = squared_distance(down, end) <= squared_distance(down, start);
+        let (kept_end, dragged) = if end_is_dragged {
+            (selected.start, end)
+        } else {
+            (selected.end, start)
+        };
+        Some(TakenOverDrag {
+            kept_end,
+            is_caret: selected.start == selected.end,
+            from_finger_to_dragged_end: CGPoint::new(dragged.x - down.x, dragged.y - down.y),
+        })
+    }
+
+    fn move_taken_over_selection(&self, finger_in_window: CGPoint) {
+        let Some(taken_over) = self.ivars().handle_drag.taken_over.get() else {
+            return;
+        };
+        let finger = self.convertPoint_fromView(finger_in_window, None);
+        let aimed_at = CGPoint::new(
+            finger.x + taken_over.from_finger_to_dragged_end.x,
+            finger.y + taken_over.from_finger_to_dragged_end.y,
+        );
         let Some(units) = self
             .closest(aimed_at, None)
             .and_then(|position| TextPosition::units_of(&position))
         else {
             return;
         };
-        let Some(before) = self.with_document(|document| document.selected_range()) else {
+        let range = if taken_over.is_caret {
+            Utf16Range {
+                start: units,
+                end: units,
+            }
+        } else if units == taken_over.kept_end {
             return;
-        };
-        let kept = match end {
-            SelectionEnd::Start => before.end,
-            SelectionEnd::End => before.start,
-        };
-        let range = Utf16Range {
-            start: units.min(kept),
-            end: units.max(kept),
-        };
-        let end = if units < kept {
-            SelectionEnd::Start
         } else {
-            SelectionEnd::End
+            Utf16Range {
+                start: units.min(taken_over.kept_end),
+                end: units.max(taken_over.kept_end),
+            }
         };
-        drag.dragged_end.set(Some(DraggedEnd { end, aimed_at }));
-        if range != before && range.start != range.end {
+        if self.with_document(|document| document.selected_range()) != Some(range) {
             self.select_and_tell(range);
         }
     }
@@ -174,4 +165,16 @@ impl TextInputView {
             display_link.invalidate();
         }
     }
+}
+
+fn caret_middle(caret: CGRect) -> CGPoint {
+    CGPoint::new(
+        caret.origin.x + caret.size.width / 2.0,
+        caret.origin.y + caret.size.height / 2.0,
+    )
+}
+
+fn squared_distance(from: CGPoint, to: CGPoint) -> f64 {
+    let (across, down) = (to.x - from.x, to.y - from.y);
+    across.mul_add(across, down * down)
 }

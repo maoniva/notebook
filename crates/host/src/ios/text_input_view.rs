@@ -262,7 +262,6 @@ define_class!(
         fn set_selected_text_range(&self, range: Option<&UITextRange>) {
             if let Some(range) = range.and_then(TextRange::units_of) {
                 self.note_selection_set(range);
-                self.note_dragged_end(range);
                 self.note_selection_changed_unless(range);
                 self.select_and_tell(range);
             }
