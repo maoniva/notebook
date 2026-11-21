@@ -381,6 +381,7 @@ impl<A: App> TestHost<A> {
                 self.apply(request);
             }
             self.requests.append(&mut drained);
+            self.check_scrollers_nest();
             if !std::mem::take(&mut self.end_composing_wanted) {
                 return;
             }
@@ -444,25 +445,29 @@ impl<A: App> TestHost<A> {
             Scrolling::HostScroller,
             "the app set a scroller on a host that owns none"
         );
-        let place = self
+        match self
             .scrollers
-            .iter()
-            .position(|kept| kept.name == scroller.name);
-        let set_before = place.map_or(self.scrollers.as_slice(), |place| &self.scrollers[..place]);
-        let set_after = place.map_or(&[][..], |place| &self.scrollers[place + 1..]);
-        let nests = set_before.iter().all(|other| {
-            !overlap(other.region, scroller.region) || holds(other.region, scroller.region)
-        }) && set_after.iter().all(|other| {
-            !overlap(other.region, scroller.region) || holds(scroller.region, other.region)
-        });
-        assert!(
-            nests,
-            "the app set the scroller {:?} at {:?}, overlapping another it does not nest in or around",
-            scroller.name.0, scroller.region
-        );
-        match place {
-            Some(place) => self.scrollers[place] = scroller,
+            .iter_mut()
+            .find(|kept| kept.name == scroller.name)
+        {
+            Some(kept) => *kept = scroller,
             None => self.scrollers.push(scroller),
+        }
+    }
+
+    fn check_scrollers_nest(&self) {
+        for (place, later) in self.scrollers.iter().enumerate() {
+            for earlier in &self.scrollers[..place] {
+                assert!(
+                    !overlap(earlier.region, later.region) || holds(earlier.region, later.region),
+                    "the app set the scroller {:?} at {:?}, overlapping the scroller {:?} at {:?}, which it does not \
+                     nest in",
+                    later.name.0,
+                    later.region,
+                    earlier.name.0,
+                    earlier.region
+                );
+            }
         }
     }
 }

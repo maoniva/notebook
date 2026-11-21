@@ -196,7 +196,7 @@ fn a_move_of_a_scroller_that_does_not_live_is_a_broken_promise() {
 }
 
 #[test]
-#[should_panic(expected = "overlapping another it does not nest in or around")]
+#[should_panic(expected = "which it does not nest in")]
 fn two_scrollers_that_overlap_without_nesting_are_a_broken_promise() {
     let half_way_out = Rect::new(Point::new(300.0, 278.0), Size::new(358.0, 50.0));
     TestHost::new(

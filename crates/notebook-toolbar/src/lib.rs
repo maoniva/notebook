@@ -2,7 +2,8 @@
 //!
 //! [`FINGER_CONTROLS`] and [`MOUSE_CONTROLS`] list the toolbar's controls for each pointer, each naming an action
 //! from the action table or being the list control or the more control. [`Toolbar`] lays them out in one row on a
-//! bar floating over the notebook view, which scrolls sideways when the row is wider than the bar, shows the
+//! bar floating over the notebook view, whose row scrolls sideways in a scroll view of the kit's, named
+//! [`TOOLBAR_ROW_SCROLLER`], when it is wider than the bar, shows the
 //! selection's state on them and which of them apply, follows the pointer over them and says which action a press
 //! names. [`ToolbarPlacement`] decides where the toolbar floats beside the selection, and keeps it still while the
 //! person formats.
@@ -10,6 +11,7 @@
 mod controls;
 mod pictures;
 mod placement;
+mod row_scrolling;
 mod toolbar;
 
 pub use controls::{
@@ -20,4 +22,5 @@ pub use placement::{
     PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
     selection_keeps_toolbar_place, toolbar_reach_below_caret, width_for_toolbar,
 };
+pub use row_scrolling::TOOLBAR_ROW_SCROLLER;
 pub use toolbar::{SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};

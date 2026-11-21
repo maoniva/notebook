@@ -7,7 +7,9 @@ use crate::{Button, ButtonShape, Theme};
 mod bar_drawing;
 
 /// Controls and dividers laid out side by side in one row on a rounded bar of glass, which follows the pointer over
-/// them and scrolls sideways inside the bar when the row is wider than the bar.
+/// them, scrolled sideways inside the bar.
+///
+/// How far it is scrolled is its user's to give, as a [`crate::ScrollView`] holds it.
 ///
 /// The row is placed by its top left corner. Its height follows from its theme, and its width is its controls'
 /// width unless it is given a width of its own. A control is found by its index among the row's controls, counted
@@ -18,7 +20,7 @@ pub struct Row {
     theme: Theme,
     top_left: Point,
     width: Option<f32>,
-    scrolled: f32,
+    scroll_offset: f32,
     hovered: Option<usize>,
     press: Option<Press>,
     focused: Option<usize>,
@@ -36,9 +38,6 @@ pub enum RowItem {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Press {
     held: Option<Held>,
-    pressed_x: f32,
-    scrolled_before: f32,
-    dragging: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,20 +96,18 @@ impl Row {
             theme,
             top_left: Point::new(0.0, 0.0),
             width: None,
-            scrolled: 0.0,
+            scroll_offset: 0.0,
             hovered: None,
             press: None,
             focused: None,
         }
     }
 
-    /// Puts `items` in place of the row's, keeping how far it is scrolled as far as the new items allow, and letting
-    /// go of what the pointer held.
+    /// Puts `items` in place of the row's, letting go of what the pointer held.
     pub fn set_items(&mut self, items: Vec<RowItem>) {
         self.items = items;
         self.hovered = None;
         self.press = None;
-        self.keep_scroll_within_ends();
     }
 
     /// The width of the row's items and its padding: how wide it is unless it is given a width.
@@ -122,15 +119,21 @@ impl Row {
     }
 
     /// Gives the row a width of its own, or with `None` makes it as wide as its items. A row narrower than its items
-    /// scrolls them sideways.
-    pub fn set_width(&mut self, width: Option<f32>) {
+    /// shows them scrolled sideways.
+    pub const fn set_width(&mut self, width: Option<f32>) {
         self.width = width;
-        self.keep_scroll_within_ends();
     }
 
-    /// Scrolls the row back to its leading end.
-    pub const fn scroll_to_leading_end(&mut self) {
-        self.scrolled = 0.0;
+    /// Draws and hits its items `offset` pixels along from its leading end, past either end while a scroller
+    /// bounces.
+    pub const fn set_scroll_offset(&mut self, offset: f32) {
+        self.scroll_offset = offset;
+    }
+
+    /// How far along from its leading end its items are drawn.
+    #[must_use]
+    pub const fn scroll_offset(&self) -> f32 {
+        self.scroll_offset
     }
 
     /// The row's width and height.
@@ -149,9 +152,8 @@ impl Row {
     }
 
     /// Gives the row another theme, such as on a change of appearance. The sizes it lays out with change too.
-    pub fn set_theme(&mut self, theme: Theme) {
+    pub const fn set_theme(&mut self, theme: Theme) {
         self.theme = theme;
-        self.keep_scroll_within_ends();
     }
 
     /// Where the row is.
@@ -254,11 +256,10 @@ impl Row {
 
     /// Follows a pointer event: the mouse hovers the control it is over, a primary press over a control holds it,
     /// and a release over the control held activates it. A press over the row is the row's even between controls,
-    /// and so is everything the pointer does until its release. Once a press moves along the row by the theme's drag
-    /// distance it drags the row instead: the held control lets go, and the row scrolls with the pointer, kept
-    /// between its ends.
+    /// and so is everything the pointer does until its release, or until the press is cancelled, as when a scroller
+    /// takes the touch for a scroll, which activates nothing.
     pub fn handle_pointer(&mut self, event: &PointerEvent) -> RowResponse {
-        let before = (self.looks(), self.scrolled);
+        let before = self.looks();
         let primary = event.button == Some(PointerButton::Primary);
         let mut response = RowResponse::default();
         match event.phase {
@@ -274,7 +275,7 @@ impl Row {
                     response.taken = true;
                     response.activated = press
                         .held
-                        .filter(|held| held.pointer_over && !press.dragging)
+                        .filter(|held| held.pointer_over)
                         .map(|held| held.control);
                 }
             }
@@ -282,7 +283,7 @@ impl Row {
             PointerPhase::Leave => self.hovered = None,
             _ => {}
         }
-        response.redraw = (self.looks(), self.scrolled) != before;
+        response.redraw = self.looks() != before;
         response
     }
 
@@ -309,15 +310,7 @@ impl Row {
         let Some(mut press) = self.press else {
             return false;
         };
-        let moved = position.x - press.pressed_x;
-        if !press.dragging && moved.abs() >= f32::from(self.theme.sizes.drag_distance) {
-            press.dragging = true;
-            press.held = None;
-        }
-        if press.dragging {
-            self.scrolled = press.scrolled_before - moved;
-            self.keep_scroll_within_ends();
-        } else if let Some(held) = press.held.as_mut() {
+        if let Some(held) = press.held.as_mut() {
             held.pointer_over = self.control_under(position, kind) == Some(held.control);
         }
         self.press = Some(press);
@@ -335,12 +328,7 @@ impl Row {
                 control,
                 pointer_over: true,
             });
-        self.press = Some(Press {
-            held,
-            pressed_x: position.x,
-            scrolled_before: self.scrolled,
-            dragging: false,
-        });
+        self.press = Some(Press { held });
         true
     }
 
@@ -378,12 +366,7 @@ impl Row {
     }
 
     fn content_left(&self) -> f32 {
-        self.top_left.x + f32::from(self.theme.sizes.row_side_padding) - self.scrolled
-    }
-
-    fn keep_scroll_within_ends(&mut self) {
-        let farthest = (self.content_width() - self.size().width).max(0.0);
-        self.scrolled = self.scrolled.clamp(0.0, farthest);
+        self.top_left.x + f32::from(self.theme.sizes.row_side_padding) - self.scroll_offset
     }
 
     fn item_spans(&self) -> Vec<(f32, f32)> {

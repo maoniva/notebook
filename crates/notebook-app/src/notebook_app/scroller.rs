@@ -1,7 +1,8 @@
 use geometry::{Point, Rect, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, HostTime, ScrollAxis, ScrollBar, ScrollEvent, Scroller,
-    ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
+    ScrollBar, ScrollEvent, ScrollPhase, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
+    Scrolling,
 };
 use notebook_drawing::ViewportPicture;
 use notebook_view::NotebookView;
@@ -127,7 +128,19 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         }
         if scroller != NOTEBOOK_SCROLLER {
-            return EventOutcome::Ignored;
+            let moved = HostEvent {
+                time,
+                kind: HostEventKind::ScrollerMoved {
+                    scroller,
+                    scroller_offset,
+                    motion,
+                },
+            };
+            return if self.toolbar_takes_scroll(&moved) {
+                EventOutcome::Handled
+            } else {
+                EventOutcome::Ignored
+            };
         }
         self.hide_toolbar_for_scroller(motion);
         self.follow_scroller(scroller_offset);
@@ -167,7 +180,16 @@ impl NotebookApp {
 
 impl NotebookApp {
     pub(super) fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
-        self.hide_toolbar();
+        let event = HostEvent {
+            time,
+            kind: HostEventKind::Scroll(scroll),
+        };
+        if self.toolbar_takes_scroll(&event) {
+            return;
+        }
+        if scroll.phase != ScrollPhase::FingerStart {
+            self.hide_toolbar();
+        }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let Some(view) = self.view.as_mut() else {
             return;

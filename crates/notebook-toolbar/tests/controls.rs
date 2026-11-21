@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EditMenu, Haptics, HostAbilities, KeyConventions, Modifiers, PasteControl, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, Scrolling,
+    EditMenu, Haptics, HostAbilities, HostTime, KeyConventions, Modifiers, PasteControl,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, Scrolling,
 };
 use interface_kit::Theme;
 use notebook_editor::{NamedAction, action_named};
@@ -54,8 +54,14 @@ fn press_control(toolbar: &mut Toolbar, kind: PointerKind, name: &str) -> Toolba
         rect.origin.x + rect.size.width / 2.0,
         rect.origin.y + rect.size.height / 2.0,
     );
-    toolbar.handle_pointer(&pressing(kind, PointerPhase::Down, middle));
-    toolbar.handle_pointer(&pressing(kind, PointerPhase::Up, middle))
+    toolbar.handle_pointer(
+        &pressing(kind, PointerPhase::Down, middle),
+        HostTime::default(),
+    );
+    toolbar.handle_pointer(
+        &pressing(kind, PointerPhase::Up, middle),
+        HostTime::default(),
+    )
 }
 
 fn described(toolbar: &Toolbar) -> Vec<String> {

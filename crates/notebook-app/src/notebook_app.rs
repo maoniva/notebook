@@ -432,7 +432,7 @@ impl NotebookApp {
         }
         self.draw_new_note_control(state, request.time, &mut display_list);
         self.draw_new_note_pull(state, &mut display_list);
-        self.draw_toolbar(state, &mut display_list);
+        self.draw_toolbar(state, request.time, &mut display_list);
         self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
         self.kept_frame.drawn(Frame {
             size: state.area.size,
@@ -470,6 +470,7 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.drain_toolbar_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
     }

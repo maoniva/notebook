@@ -1,0 +1,45 @@
+# On a host that owns its scrollers, the toolbar's row scrolls in a scroller of its own named "toolbar row", sideways,
+# with no scroll bar, over the bar and inside the notebook's scroller, so the platform gives it the sideways gestures
+# that start on the bar and the notebook the up-and-down ones. The app tells the host the row's region and length,
+# and follows the moves the person and the platform's momentum make, bounce included. At 320 wide the bar of a mouse
+# is 296 wide at 12 184 (`toolbar-one-bar-sideways`), and its row of 354 scrolls inside it by at most 58. Bold starts
+# 107 along the row, at 119, and moves left by as far as the row is scrolled. Scrolling the row leaves the toolbar
+# shown; scrolling the notebook view hides it, and with it the row's scroller.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host macos desktop
+app area 320 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect no scroller "toolbar row"
+click at 60 240
+click at 60 240
+refresh
+expect toolbar at 12 184 296 by 36
+expect scroller region "toolbar row" 12 184 296 36
+expect scroller "toolbar row" at 0 of 354
+expect scroller moves "toolbar row" 0 of 354 for jump
+
+move scroller "toolbar row" to 30 dragging
+expect handled
+refresh
+expect toolbar at 12 184 296 by 36
+expect control for bold at 89 189, 26 by 26
+
+# Past the leading end while the platform bounces, the row is drawn past it too.
+move scroller "toolbar row" to -10 dragging
+refresh
+expect control for bold at 129 189, 26 by 26
+move scroller "toolbar row" to 58 decelerating
+move scroller "toolbar row" to 58 settled
+refresh
+expect control for bold at 61 189, 26 by 26
+expect scroller moves "toolbar row" none
+
+# A move of the notebook's scroller by the person hides the toolbar and removes the row's scroller.
+move scroller notebook by 10 dragging
+refresh
+expect no toolbar
+expect no scroller "toolbar row"

@@ -1,8 +1,8 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size, pixels_from_whole_i64, whole_pixels_covering};
 use host_contract::{
-    Appearance, EventOutcome, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT, PointerEvent,
-    PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
+    Appearance, EventOutcome, HostEvent, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT,
+    PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
 };
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
@@ -161,7 +161,7 @@ impl NotebookApp {
         if !self.toolbar.drawn {
             return None;
         }
-        let response = self.toolbar.toolbar.as_mut()?.handle_pointer(pointer);
+        let response = self.toolbar.toolbar.as_mut()?.handle_pointer(pointer, time);
         if response.redraw {
             self.requests.push(HostRequest::Frame);
         }
@@ -183,14 +183,41 @@ impl NotebookApp {
                 .is_some_and(|toolbar| toolbar.contains(point))
     }
 
-    pub(super) fn draw_toolbar(&mut self, state: HostState, display_list: &mut DisplayList) {
+    pub(super) fn draw_toolbar(
+        &mut self,
+        state: HostState,
+        time: HostTime,
+        display_list: &mut DisplayList,
+    ) {
         let mut shown = std::mem::take(&mut self.toolbar);
+        if let Some(toolbar) = shown.toolbar.as_mut() {
+            toolbar.advance(time);
+        }
         shown.drawn = self.model.toolbar() == ToolbarShowing::Shown
             && self.place_toolbar(state, &mut shown).is_some();
-        if let (true, Some(toolbar)) = (shown.drawn, shown.toolbar.as_ref()) {
-            toolbar.draw(display_list);
+        match (shown.drawn, shown.toolbar.as_mut()) {
+            (true, Some(toolbar)) => toolbar.draw(display_list),
+            (false, Some(toolbar)) => toolbar.stop_scrolling(),
+            (_, None) => {}
         }
         self.toolbar = shown;
+    }
+
+    pub(super) fn drain_toolbar_requests(&mut self) {
+        if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
+            toolbar.drain_requests(&mut self.requests);
+        }
+    }
+
+    pub(super) fn toolbar_takes_scroll(&mut self, event: &HostEvent) -> bool {
+        let Some(toolbar) = self.toolbar.toolbar.as_mut().filter(|_| self.toolbar.drawn) else {
+            return false;
+        };
+        let response = toolbar.handle_scroll_event(event);
+        if response.moved {
+            self.requests.push(HostRequest::Frame);
+        }
+        response.taken
     }
 
     /// The toolbar the last frame drew, with where it was and each control of its row, from the leading end, or
