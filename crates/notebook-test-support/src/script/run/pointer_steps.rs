@@ -28,6 +28,14 @@ impl ScriptRun {
                 self.host.send_mouse(MousePhase::Release, point, held);
                 pressed
             }
+            PointerStep::RightClick => {
+                let pressed = self
+                    .host
+                    .send_mouse(MousePhase::SecondaryPress, point, none);
+                self.host
+                    .send_mouse(MousePhase::SecondaryRelease, point, none);
+                pressed
+            }
         })
     }
 
