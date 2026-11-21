@@ -12,7 +12,7 @@ use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting, TextSizeStep
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
-use notebook_view::{NotebookView, PlacedBlock};
+use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::environment::text_layout_environment;
@@ -153,7 +153,7 @@ pub struct NotebookApp {
     layouts: HashMap<BlockId, BlockLayout>,
     notebook_view_scrolling: NotebookViewScrolling,
     scroll_speed: ScrollSpeed,
-    far_read_top_in_note: Option<u64>,
+    far_read_place: Option<EstimatedPlace>,
     kept_frame: KeptFrame,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
@@ -207,7 +207,7 @@ impl NotebookApp {
             layouts: HashMap::new(),
             notebook_view_scrolling: NotebookViewScrolling::default(),
             scroll_speed: ScrollSpeed::default(),
-            far_read_top_in_note: None,
+            far_read_place: None,
             kept_frame: KeptFrame::default(),
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,

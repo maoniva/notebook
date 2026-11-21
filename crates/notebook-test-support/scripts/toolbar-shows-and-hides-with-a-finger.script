@@ -6,8 +6,8 @@
 # does the person dragging the platform's scroller or the scroller moving on after the finger lifts; a move of the
 # scroller the app asked for keeps it shown.
 #
-# The block's top is 336, and it has no line over it. The toolbar floats 8 above the caret's line, or the selection,
-# 50 tall: 336 - 8 - 50 = 278.
+# The block's top is 344, and it has no line over it. The toolbar floats 8 above the caret's line, or the selection,
+# 50 tall: 344 - 8 - 50 = 286.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -26,7 +26,7 @@ expect no toolbar
 platform selects 6 to 6
 platform asks for edit menu after a tap in place
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 
 platform selects 6 to 6
 platform asks for edit menu after a tap in place
@@ -36,10 +36,10 @@ expect caret at note 1 block 1 offset 6
 
 platform asks for edit menu after a tap in place
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 platform asks for edit menu
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 
 platform selects 11 to 11
 refresh
@@ -50,20 +50,20 @@ platform selects 6 to 10
 platform asks for edit menu
 refresh
 expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 10
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 platform asks for edit menu after a tap in place
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 
-expect hit kind at 195 700 background
-tap at 195 700
+expect hit kind at 195 708 background
+tap at 195 708
 refresh
 expect no toolbar
 expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 10
 
 platform asks for edit menu
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 type "x"
 refresh
 expect no toolbar
@@ -72,13 +72,13 @@ expect note 1 blocks body "Lunch x Sam on March 14 at noon."
 platform selects 0 to 5
 platform asks for edit menu
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 move scroller notebook to 0 animating
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 move scroller notebook to 0 settled
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 move scroller notebook to 0 dragging
 refresh
 expect no toolbar
@@ -86,7 +86,7 @@ expect no toolbar
 platform selects 0 to 5
 platform asks for edit menu
 refresh
-expect toolbar at 16 278 358 by 50
+expect toolbar at 16 286 358 by 50
 move scroller notebook to 0 decelerating
 refresh
 expect no toolbar

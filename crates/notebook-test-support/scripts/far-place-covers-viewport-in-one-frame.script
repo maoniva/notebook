@@ -10,7 +10,7 @@ blocks laid out in a frame 1
 
 refresh
 expect block reads at launch
-expect block tops 2706973 2707099 2707341 2707505 2707539 2707639
+expect block tops 2723211 2723337 2723579 2723743 2723777 2723877
 
 move scroller notebook to 1353000 dragging
 refresh
@@ -18,4 +18,4 @@ expect frame
 expect block reads around a place
 expect viewport offset 1353000
 expect paper in place of blocks 0 pixels
-expect block tops 1352916 1353002 1353088 1353512
+expect block tops 1352929 1353041 1353101 1353213 1353299 1353359 1353393 1353427 1353591 1353677

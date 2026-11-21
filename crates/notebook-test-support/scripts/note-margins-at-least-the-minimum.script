@@ -1,0 +1,73 @@
+# Every note view has a top margin and a bottom margin of at least 100 pixels. A note whose blocks leave the
+# viewport more room than the two minimums shares what is over them, 40 parts in 100 above its blocks and the rest
+# below; a note that leaves less, or is longer than the viewport, has exactly the minimums.
+#
+# The long note's 20 blocks are 34 tall: they start at 100 and end at 780, and its note view ends 100 below, at
+# 880, where the note separator is. The note that almost fills the viewport has 12 blocks, 408 pixels, which leave
+# 192 of the 600, less than the two minimums: its note view starts at 881, its blocks at 981, they end at 1389, and
+# the note view ends at 1489. The short note's view starts at 1490; its one block leaves 600 - 200 - 34 = 366
+# pixels over the minimums, of which 146 go above: it starts at 1490 + 100 + 146 = 1736, with 100 + 220 = 320
+# below it. Each block holds only its number, so that the notes' estimated heights are their note heights.
+
+note
+  body "1"
+  body "2"
+  body "3"
+  body "4"
+  body "5"
+  body "6"
+  body "7"
+  body "8"
+  body "9"
+  body "10"
+  body "11"
+  body "12"
+  body "13"
+  body "14"
+  body "15"
+  body "16"
+  body "17"
+  body "18"
+  body "19"
+  body "20"
+note
+  body "1"
+  body "2"
+  body "3"
+  body "4"
+  body "5"
+  body "6"
+  body "7"
+  body "8"
+  body "9"
+  body "10"
+  body "11"
+  body "12"
+note
+  body "A short note."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect viewport offset 1490
+expect block tops 1736
+
+scroll 1490 pixels up
+refresh
+expect frame
+expect viewport offset 0
+expect block tops 100 134 168 202 236 270 304 338 372 406 440 474 508 542 576
+
+scroll 700 pixels down
+refresh
+expect frame
+expect viewport offset 700
+expect block tops 678 712 746 981 1015 1049 1083 1117 1151 1185 1219 1253 1287
+
+scroll 500 pixels down
+refresh
+expect frame
+expect viewport offset 1200
+expect block tops 1185 1219 1253 1287 1321 1355 1736

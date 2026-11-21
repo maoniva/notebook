@@ -12,7 +12,7 @@ launched at 2026-09-21 14:13:20
 
 window gains focus
 refresh
-expect scroller moves notebook 4761 of 5121 for jump
+expect scroller moves notebook 5049 of 5409 for jump
 expect caret at note 4 block 12 offset 518
 move scroller notebook to 4400 settled
 refresh
@@ -22,14 +22,14 @@ expect no caret drawn
 press keys for move left
 expect handled
 expect caret at note 4 block 12 offset 517
-expect viewport offset 4689
+expect viewport offset 4941
 refresh
 expect frame
 expect caret drawn at 396 334
-expect scroller moves notebook 4689 of 5121 for animate
+expect scroller moves notebook 4941 of 5409 for animate
 
 press keys for move up
 expect handled
-expect viewport offset 4689
+expect viewport offset 4941
 refresh
 expect scroller moves notebook none

@@ -4,7 +4,7 @@
 # platforms' own text views hide theirs, and the app asks for no frames. Gaining the focus, or a press, shows the caret
 # at once and starts the blink from there.
 #
-# The note's one block sits 64 + 175 pixels down, and its text ends at 150 pixels right of the text's left edge,
+# The note's one block sits 100 + 146 pixels down, and its text ends at 150 pixels right of the text's left edge,
 # which is 80 from the area's left: the caret, 2 pixels wide, is centred on 230.
 
 note
@@ -26,7 +26,7 @@ window gains focus
 expect handled
 refresh
 expect frame
-expect caret drawn at 229 239
+expect caret drawn at 229 246
 wait 499 ms
 refresh
 expect no frame
@@ -40,15 +40,15 @@ expect no frame
 wait 1 ms
 refresh
 expect frame
-expect caret drawn at 229 239
+expect caret drawn at 229 246
 
 # At 3250 ms, while the caret is shown, a press at the text's start shows it there and starts the blink again.
 wait 250 ms
-click at 60 250
+click at 60 257
 expect caret at note 1 block 1 offset 0
 refresh
 expect frame
-expect caret drawn at 79 239
+expect caret drawn at 79 246
 wait 499 ms
 refresh
 expect no frame
@@ -62,7 +62,7 @@ expect no frame
 wait 1 ms
 refresh
 expect frame
-expect caret drawn at 79 239
+expect caret drawn at 79 246
 
 # At 4250 ms, while the caret is shown, the window loses the focus, and the caret is hidden and stays hidden.
 window loses focus

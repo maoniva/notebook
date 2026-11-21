@@ -11,14 +11,15 @@ pub use crate::view_places::{PlacedBlock, ViewportAnchor};
 /// The margins of a note view and the note separator between two note views, in whole pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NoteViewMargins {
-    /// The top margin of a note view at least as tall as the viewport.
+    /// The least top margin of any note view, which a note whose blocks leave no room over the two least margins has.
     pub top_margin: u32,
-    /// The bottom margin of a note view at least as tall as the viewport.
+    /// The least bottom margin of any note view, which a note whose blocks leave no room over the two least margins
+    /// has.
     pub bottom_margin: u32,
     /// The height of the note separator between two note views.
     pub separator_height: u32,
-    /// The share of the room a note view shorter than the viewport has left, in percent, that goes into its top
-    /// margin. The rest goes into its bottom margin.
+    /// The share of the room a note's blocks and the two least margins leave in the viewport, in percent, that goes
+    /// into its top margin. The rest goes into its bottom margin.
     pub room_above_short_note_percent: u32,
 }
 

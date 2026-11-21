@@ -2,7 +2,7 @@
 # bullet, numbered, checkbox and none in turn. With a mouse the toolbar holds the list control, outdent and indent,
 # the five formats, and the headings as one segmented control, in one row: 8 square controls of 26, 3 dividers of
 # 7, 11 gaps of 2, the 3 before the headings, 3 segments of 30 and 5 at each end make it 354 wide. It floats above the
-# selection: the second block's top is 259, so its top is 259 - 8 - 36 = 215, and centred on "Eggs" it would pass the
+# selection: the second block's top is 266, so its top is 266 - 8 - 36 = 222, and centred on "Eggs" it would pass the
 # left edge, so it keeps 12 from it.
 
 note
@@ -13,11 +13,11 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 95 272
-click at 95 272
+click at 95 279
+click at 95 279
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
 refresh
-expect toolbar at 12 215 354 by 36
+expect toolbar at 12 222 354 by 36
 expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body on
 
 click control for bold
@@ -68,4 +68,4 @@ click control for list
 expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
 refresh
-expect toolbar at 12 215 354 by 36
+expect toolbar at 12 222 354 by 36

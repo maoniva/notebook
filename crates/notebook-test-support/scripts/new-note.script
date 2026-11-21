@@ -28,7 +28,7 @@ expect caret at note 3 block 1 offset 0
 refresh
 expect frame
 expect viewport offset 1202
-expect block tops 1441
+expect block tops 1448
 
 type "Eggs"
 expect note 3 blocks body "Eggs"

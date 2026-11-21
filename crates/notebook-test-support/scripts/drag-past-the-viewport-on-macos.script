@@ -9,7 +9,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect scroller moves notebook 4761 of 5121 for jump
+expect scroller moves notebook 5049 of 5409 for jump
 press at 240 300
 expect caret at note 4 block 12 offset 518
 
@@ -19,15 +19,15 @@ refresh
 expect scroller moves notebook none
 wait 100 ms
 refresh
-expect viewport offset 4715
-expect scroller moves notebook 4715 of 5121 for animate
+expect viewport offset 5003
+expect scroller moves notebook 5003 of 5409 for animate
 
 # Back inside, the scrolling stops, and nothing more is asked of the scroller.
 move pointer to 240 100
 refresh
 wait 100 ms
 refresh
-expect viewport offset 4715
+expect viewport offset 5003
 expect scroller moves notebook none
 release at 240 100
 refresh

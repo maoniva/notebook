@@ -39,6 +39,7 @@ fn a_place_far_from_the_laid_out_blocks_is_estimated_from_the_note_heights() {
             note: note(2),
             order: 50,
             top_in_note: 1300,
+            block_top: 2421,
         })
     );
     assert_eq!(
@@ -47,6 +48,7 @@ fn a_place_far_from_the_laid_out_blocks_is_estimated_from_the_note_heights() {
             note: note(1),
             order: 0,
             top_in_note: 0,
+            block_top: 40,
         })
     );
     assert_eq!(
@@ -55,6 +57,7 @@ fn a_place_far_from_the_laid_out_blocks_is_estimated_from_the_note_heights() {
             note: note(2),
             order: 99,
             top_in_note: 2574,
+            block_top: 3695,
         })
     );
 }
