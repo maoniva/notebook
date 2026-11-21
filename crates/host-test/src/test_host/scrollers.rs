@@ -109,23 +109,21 @@ impl<A: App> TestHost<A> {
             Scrolling::HostScroller,
             "only a host that owns its scrollers pans them with a finger"
         );
-        let hands_on = self.app.hit_kind(start) != HitKind::Toolbar;
+        let hands_on_to_parent = self.app.hit_kind(start) != HitKind::Toolbar;
         let content_moves = Vector::new(-movement.x, -movement.y);
-        let Some((name, offset)) = self.scroller_taking(start, content_moves, hands_on) else {
+        let Some((name, offset)) = self.scroller_taking(start, content_moves, hands_on_to_parent)
+        else {
             return EventOutcome::Ignored;
         };
         self.move_scroller(name, offset, ScrollerMotion::Dragging);
         self.move_scroller(name, offset, ScrollerMotion::Settled)
     }
 
-    /// The scroller that takes a move of `delta` starting at `position`, and the offset it moves to: the last set of
-    /// those under it when the move is mostly along its axis, and otherwise its parent, if `hands_on`. A scroller with
-    /// no parent never takes a move that does not hand on, as the notebook's takes no pan from the toolbar.
     fn scroller_taking(
         &self,
         position: Point,
         delta: Vector,
-        hands_on: bool,
+        hands_on_to_parent: bool,
     ) -> Option<(ScrollerName, f64)> {
         let mut under = self
             .scrollers
@@ -136,7 +134,7 @@ impl<A: App> TestHost<A> {
         while let Some(name) = under {
             let scroller = self.scroller(name)?;
             let parent = self.parent_of(name);
-            if !hands_on && parent.is_none() {
+            if !hands_on_to_parent && parent.is_none() {
                 return None;
             }
             let (along, across, length) = match scroller.axis {
@@ -151,7 +149,7 @@ impl<A: App> TestHost<A> {
                     .is_ne()
                     .then_some((name, offset));
             }
-            under = hands_on.then_some(parent).flatten();
+            under = hands_on_to_parent.then_some(parent).flatten();
         }
         None
     }

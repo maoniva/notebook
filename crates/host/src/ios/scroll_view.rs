@@ -20,6 +20,7 @@ use objc2_ui_kit::{
 };
 
 mod child_scroll_views;
+mod notebook_pan;
 mod platform_following;
 mod root_view;
 mod scroller_applying;
@@ -86,7 +87,7 @@ define_class!(
     impl HostScrollView {
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            self.lets_gesture_begin(recognizer)
+            self.lets_pan_begin_off_the_toolbar(recognizer)
         }
 
         #[unsafe(method(traitCollectionDidChange:))]
@@ -295,22 +296,6 @@ impl HostScrollView {
         if let Some(root) = self.root() {
             root.layoutIfNeeded();
         }
-    }
-
-    /// Whether `recognizer` may begin: the scroll view's own pan never begins where the app answers
-    /// `HitKind::Toolbar`, so a finger's pan that starts on the toolbar, on its row's scroll view as on the rest of
-    /// it, leaves the notebook where it is.
-    fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-        let pan = self.panGestureRecognizer();
-        let pan: &UIGestureRecognizer = &pan;
-        let toolbar_holds_notebook = std::ptr::eq(pan, recognizer)
-            && self
-                .text_input_view()
-                .is_some_and(|view| view.gesture_starts_on_toolbar(recognizer));
-        // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIScrollView as
-        // here, and is called with the argument UIKit passed.
-        !toolbar_holds_notebook
-            && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
 
     /// The text input view, in the scroll view's content.

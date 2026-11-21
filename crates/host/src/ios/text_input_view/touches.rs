@@ -32,9 +32,17 @@ impl TextInputView {
         allowed && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
 
-    /// Whether `recognizer` started where the app answers `HitKind::Toolbar`.
-    pub fn gesture_starts_on_toolbar(&self, recognizer: &UIGestureRecognizer) -> bool {
-        self.kind_where_gesture_started(recognizer) == Some(HitKind::Toolbar)
+    /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting where the app answers
+    /// `HitKind::Toolbar`, which it must not begin: a finger's pan that starts on the toolbar, on its row's scroll view
+    /// as on the rest of it, leaves the notebook where it is.
+    pub fn toolbar_holds_notebook_pan(
+        &self,
+        notebook_pan: &UIPanGestureRecognizer,
+        recognizer: &UIGestureRecognizer,
+    ) -> bool {
+        let notebook_pan: &UIGestureRecognizer = notebook_pan;
+        std::ptr::eq(notebook_pan, recognizer)
+            && self.kind_where_gesture_started(recognizer) == Some(HitKind::Toolbar)
     }
 
     fn kind_where_gesture_started(&self, recognizer: &UIGestureRecognizer) -> Option<HitKind> {
