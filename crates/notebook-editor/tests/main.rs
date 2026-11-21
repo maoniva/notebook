@@ -1,6 +1,7 @@
 //! Tests of `notebook-editor` through its public interface.
 
 mod actions;
+mod applying_gestures;
 mod formatting;
 mod interface_model;
 mod kinds;

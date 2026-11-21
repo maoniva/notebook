@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use notebook_editing::{LoadedRun, Patch};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, CaretMovement, ContentChange, InterfaceModel, LoadedNotebook,
-    NamedAction, NoteBlockCount, NotebookEnd, ReadFirst, SelectingBy, StepPatch, TextSizeChange,
-    TextSizeSteps, ToolbarShowing, UnmovedChange,
+    NamedAction, NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextSizeChange, TextSizeSteps,
+    ToolbarShowing, UnmovedChange,
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
@@ -28,7 +28,7 @@ fn id(number: u8) -> Id {
     Id::new(Time::from_unix_millis(1_700_000_000_000), [number; 10])
 }
 
-fn block_id(number: u8) -> BlockId {
+pub fn block_id(number: u8) -> BlockId {
     BlockId::new(id(number))
 }
 
@@ -36,14 +36,14 @@ fn note_id(number: u8) -> NoteId {
     NoteId::new(id(100 + number))
 }
 
-fn at(block: u8, text: &str, byte: usize) -> TextPosition {
+pub fn at(block: u8, text: &str, byte: usize) -> TextPosition {
     TextPosition::new(
         block_id(block),
         TextOffset::new(text, byte).expect("a character boundary"),
     )
 }
 
-fn caret(block: u8, text: &str, byte: usize) -> Selection {
+pub fn caret(block: u8, text: &str, byte: usize) -> Selection {
     Selection::caret(at(block, text, byte))
 }
 
@@ -53,7 +53,7 @@ enum UndoStep {
     Ready(Patch),
 }
 
-struct FixedNotebook {
+pub struct FixedNotebook {
     blocks: Vec<NoteBlock>,
     reaches_start: bool,
     reaches_end: bool,
@@ -65,7 +65,7 @@ struct FixedNotebook {
 }
 
 impl FixedNotebook {
-    fn of(blocks: &[(u8, &str)]) -> Self {
+    pub fn of(blocks: &[(u8, &str)]) -> Self {
         let mut fonts = Fonts::bundled();
         let mut order_key: Option<OrderKey> = None;
         let mut notes: Vec<NoteBlockCount> = Vec::new();
@@ -111,7 +111,7 @@ impl FixedNotebook {
 }
 
 impl FixedNotebook {
-    fn with_kind(mut self, block: u8, kind: Kind) -> Self {
+    pub fn with_kind(mut self, block: u8, kind: Kind) -> Self {
         for note_block in &mut self.blocks {
             if note_block.block.id() == block_id(block) {
                 let parts = note_block.block.clone().into_parts();
@@ -186,7 +186,7 @@ impl LoadedNotebook for FixedNotebook {
     }
 }
 
-fn model_with(selection: Selection) -> InterfaceModel {
+pub fn model_with(selection: Selection) -> InterfaceModel {
     let mut model = InterfaceModel::new(13, STEPS);
     let mut notebook = FixedNotebook::of(&[]);
     model
@@ -198,7 +198,7 @@ fn model_with(selection: Selection) -> InterfaceModel {
     model
 }
 
-fn apply(
+pub fn apply(
     model: &mut InterfaceModel,
     action: NamedAction,
     notebook: &mut FixedNotebook,
@@ -206,7 +206,7 @@ fn apply(
     model.apply(Action::Named(action), notebook)
 }
 
-fn described(changes: &[ContentChange]) -> Vec<String> {
+pub fn described(changes: &[ContentChange]) -> Vec<String> {
     let texts = |patch: &Patch| {
         patch
             .put
@@ -577,197 +577,6 @@ fn window_focus_is_held_as_the_host_last_said() {
 
     assert!(!unfocused_at_first);
     assert!(model.window_focused());
-}
-
-const fn from_to(anchor: TextPosition, head: TextPosition) -> Selection {
-    Selection { anchor, head }
-}
-
-fn put_kinds(changes: &[ContentChange]) -> Vec<Vec<Kind>> {
-    changes
-        .iter()
-        .filter_map(|change| match change {
-            ContentChange::Edit { planned, .. } => Some(
-                planned
-                    .patch
-                    .put
-                    .iter()
-                    .map(|put| put.block.kind())
-                    .collect(),
-            ),
-            _ => None,
-        })
-        .collect()
-}
-
-#[test]
-fn a_press_sets_the_selection_ends_the_undo_step_and_shows_the_toolbar() {
-    let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
-    let mut model = model_with(caret(1, "ab cd", 0));
-    let _ = apply(
-        &mut model,
-        NamedAction::ToggleFormat(Formats::BOLD),
-        &mut notebook,
-    );
-
-    let applied = model.apply(
-        Action::Press {
-            selection: from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)),
-            by: SelectingBy::Word,
-        },
-        &mut notebook,
-    );
-
-    assert_eq!(
-        applied,
-        Ok(Applied {
-            taken: true,
-            changes: vec![ContentChange::EndUndoStep],
-            asks: vec![Ask::TellTextInput { text: false }],
-        })
-    );
-    assert_eq!(
-        model.selection(),
-        Some(from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)))
-    );
-    assert_eq!(model.typing_format(), None);
-    assert_eq!(model.toolbar(), ToolbarShowing::Shown);
-}
-
-#[test]
-fn a_drag_moves_the_selection_and_asks_nothing() {
-    let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
-    let mut model = model_with(caret(1, "ab cd", 0));
-
-    let applied = model.apply(
-        Action::DragSelection(from_to(at(1, "ab cd", 0), at(1, "ab cd", 4))),
-        &mut notebook,
-    );
-
-    assert_eq!(
-        applied,
-        Ok(Applied {
-            taken: true,
-            ..Applied::default()
-        })
-    );
-    assert_eq!(
-        model.selection(),
-        Some(from_to(at(1, "ab cd", 0), at(1, "ab cd", 4)))
-    );
-}
-
-#[test]
-fn a_checkbox_click_checks_its_item_as_the_key_does_and_keeps_the_selection() {
-    let unchecked = Kind::Checkbox { checked: false };
-    let mut notebook = FixedNotebook::of(&[(1, "ab"), (1, "cd")]).with_kind(1, unchecked);
-    let mut clicked = model_with(caret(2, "cd", 1));
-    let mut keyed = model_with(caret(1, "ab", 1));
-
-    let click = clicked
-        .apply(Action::ToggleCheckedAt(block_id(1)), &mut notebook)
-        .expect("the item is loaded");
-    let key =
-        apply(&mut keyed, NamedAction::ToggleChecked, &mut notebook).expect("the item is loaded");
-
-    assert_eq!(click.changes[0], ContentChange::EndUndoStep);
-    assert_eq!(
-        described(&click.changes[1..]),
-        ["Alone edit putting \"ab\""]
-    );
-    assert_eq!(
-        put_kinds(&click.changes),
-        [[Kind::Checkbox { checked: true }]]
-    );
-    assert_eq!(put_kinds(&click.changes), put_kinds(&key.changes));
-    assert_eq!(click.asks, [Ask::TellTextInput { text: true }]);
-    assert_eq!(clicked.selection(), Some(caret(2, "cd", 1)));
-}
-
-#[test]
-fn a_click_on_a_block_that_is_not_a_checkbox_list_item_is_not_taken() {
-    let mut notebook = FixedNotebook::of(&[(1, "ab")]);
-    let mut model = model_with(caret(1, "ab", 1));
-
-    let applied = model.apply(Action::ToggleCheckedAt(block_id(1)), &mut notebook);
-
-    assert_eq!(applied, Ok(Applied::default()));
-}
-
-fn bullet_list() -> FixedNotebook {
-    FixedNotebook::of(&[(1, "a"), (1, "b"), (1, "c")])
-        .with_kind(1, Kind::Bullet)
-        .with_kind(2, Kind::Bullet)
-        .with_kind(3, Kind::Bullet)
-}
-
-#[test]
-fn dropping_a_lifted_list_item_moves_it_as_one_edit_and_lets_go_of_it() {
-    let mut notebook = bullet_list();
-    let mut model = model_with(caret(3, "c", 1));
-    let _ = model.apply(Action::LiftListItem(block_id(1)), &mut notebook);
-    let lifted = model.dragged_list_item();
-
-    let applied = model
-        .apply(
-            Action::DropListItem {
-                gap: 2,
-                indent: Indent::new(0).expect("an indent"),
-            },
-            &mut notebook,
-        )
-        .expect("the list is loaded");
-
-    assert_eq!(lifted, Some(block_id(1)));
-    assert_eq!(
-        described(&applied.changes),
-        ["EndUndoStep", "Alone edit putting \"a\""]
-    );
-    assert_eq!(applied.asks, [Ask::TellTextInput { text: true }]);
-    assert_eq!(model.dragged_list_item(), None);
-}
-
-#[test]
-fn a_list_item_dropped_where_it_started_only_ends_the_undo_step_and_is_not_taken() {
-    let mut notebook = bullet_list();
-    let mut model = model_with(caret(3, "c", 1));
-    let _ = model.apply(Action::LiftListItem(block_id(1)), &mut notebook);
-
-    let applied = model.apply(
-        Action::DropListItem {
-            gap: 0,
-            indent: Indent::new(0).expect("an indent"),
-        },
-        &mut notebook,
-    );
-
-    assert_eq!(
-        applied,
-        Ok(Applied {
-            taken: false,
-            changes: vec![ContentChange::EndUndoStep],
-            asks: Vec::new(),
-        })
-    );
-    assert_eq!(model.dragged_list_item(), None);
-}
-
-#[test]
-fn a_list_item_put_back_is_let_go_of() {
-    let mut notebook = bullet_list();
-    let mut model = model_with(caret(3, "c", 1));
-    let _ = model.apply(Action::LiftListItem(block_id(2)), &mut notebook);
-
-    let applied = model.apply(Action::PutBackListItem, &mut notebook);
-
-    assert_eq!(
-        applied,
-        Ok(Applied {
-            taken: true,
-            ..Applied::default()
-        })
-    );
-    assert_eq!(model.dragged_list_item(), None);
 }
 
 fn toolbar_after_edit_menu_asks(
