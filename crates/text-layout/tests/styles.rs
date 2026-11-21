@@ -285,7 +285,7 @@ fn a_selection_drawn_between_the_highlights_and_the_glyphs_covers_the_line_it_se
     }];
     let paragraph = lay_out(text, &ranges, BODY);
     let selection_colour = Colour::opaque(200, 220, 250);
-    let rects = paragraph.selection_rects(0..15, false, 360.0, 4.0);
+    let rects = paragraph.selection_rects(0..15, None, 360.0);
 
     let mut display_list = DisplayList::new();
     let origin = Point::new(10.0, 20.0);

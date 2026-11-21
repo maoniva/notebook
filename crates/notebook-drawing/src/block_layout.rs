@@ -194,9 +194,8 @@ impl BlockLayout {
                 .map_or_else(Vec::new, |selected| {
                     self.paragraph.selection_rects(
                         selected.text,
-                        selected.runs_on,
+                        selected.runs_on.then_some(f32::from(self.line_break_width)),
                         f32::from(self.text_width),
-                        f32::from(self.line_break_width),
                     )
                 });
         match &self.look {

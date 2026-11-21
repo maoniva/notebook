@@ -9,17 +9,16 @@ impl ParagraphLayout {
     /// paragraph's top left corner: one for each line the range touches, as tall as the line.
     ///
     /// A line the selection runs on from within the paragraph is filled to `right_edge`, so that a selection across
-    /// the lines of a paragraph reads as one stretch. When `runs_on` says the selection goes on past the paragraph's
-    /// end, its last line is filled `line_break_width` past the end of its text, for the line break, and no further:
-    /// the blank space after a paragraph stays unfilled, and an empty paragraph shows a mark that wide. An empty range
-    /// that does not run on gives no rectangle.
+    /// the lines of a paragraph reads as one stretch. `line_break_when_run_on` is the width of the paragraph's line
+    /// break when the selection goes on past the paragraph's end, and `None` when it stops in it: the last line is then
+    /// filled that far past the end of its text and no further, so the blank space after a paragraph stays unfilled
+    /// and an empty paragraph shows a mark that wide. An empty range that does not run on gives no rectangle.
     #[must_use]
     pub fn selection_rects(
         &self,
         selected: Range<usize>,
-        runs_on: bool,
+        line_break_when_run_on: Option<f32>,
         right_edge: f32,
-        line_break_width: f32,
     ) -> Vec<Rect> {
         let lines = self.lines();
         let mut rects = Vec::new();
@@ -36,7 +35,7 @@ impl ParagraphLayout {
                 continue;
             }
             let runs_on_from_line = if is_last {
-                runs_on
+                line_break_when_run_on.is_some()
             } else {
                 selected.end > line_end
             };
@@ -47,7 +46,7 @@ impl ParagraphLayout {
             let right = match (runs_on_from_line, is_last) {
                 (false, _) => self.x_on_line(index, end),
                 (true, false) => right_edge.max(left),
-                (true, true) => self.x_on_line(index, end) + line_break_width,
+                (true, true) => self.x_on_line(index, end) + line_break_when_run_on.unwrap_or(0.0),
             };
             rects.push(Rect::new(
                 Point::new(left, pixels_from_whole_u32(line.top)),
