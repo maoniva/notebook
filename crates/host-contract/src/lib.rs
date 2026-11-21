@@ -14,7 +14,9 @@ mod thread_waker;
 mod utf16;
 mod window_place;
 
-pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
+pub use app::{
+    App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, PlatformPasteControl,
+};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
 pub use input::{
     Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,
@@ -27,8 +29,8 @@ pub use request::{
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use state::{
-    AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PasteControl,
-    PointerKind, Preferences, Scrolling,
+    AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
+    PasteControl, PointerKind, Preferences, Scrolling,
 };
 pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,

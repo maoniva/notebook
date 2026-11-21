@@ -2,24 +2,21 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
 use drawing_vello::GraphicsCardRenderer;
-use geometry::{Insets, pixels_from_f64};
-use host_contract::{
-    App, Appearance, HostTime, Lifecycle, ScrollerMotion, ScrollerName, TextInputRequest,
-};
+use host_contract::{App, HostTime, Lifecycle, ScrollerMotion, ScrollerName, TextInputRequest};
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::ProtocolObject;
+use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    UIColor, UIEdgeInsets, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder,
-    UIScrollView, UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UITraitEnvironment, UIUserInterfaceStyle, UIView,
-    UIViewAutoresizing,
+    UIColor, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
+    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UIView, UIViewAutoresizing,
 };
 
 mod child_scroll_views;
+mod moving_refreshes;
 mod notebook_pan;
 mod platform_following;
 mod root_view;
@@ -28,7 +25,7 @@ mod scroller_applying;
 use super::IOS_ABILITIES;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
-use super::paste_control::PlatformPasteControl;
+use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
 use crate::apple::{
@@ -36,6 +33,7 @@ use crate::apple::{
 };
 use crate::frame_log::FrameLog;
 use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
+use moving_refreshes::MovingRefreshes;
 use platform_following::ios_preferences;
 use root_view::HostRootView;
 
@@ -61,11 +59,12 @@ pub struct Running {
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
-    paste_control: OnceCell<PlatformPasteControl>,
+    paste_control: OnceCell<PasteControlView>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
     children: RefCell<ChildScrollViews>,
+    moving_refreshes: MovingRefreshes,
 }
 
 struct AfterLayout {
@@ -109,6 +108,9 @@ define_class!(
         fn follow_keyboard(&self, _display_link: &CADisplayLink) {
             self.report_keyboard();
         }
+
+        #[unsafe(method(keepMovingRefreshRate:))]
+        fn keep_moving_refresh_rate(&self, _display_link: &CADisplayLink) {}
     }
 
     unsafe impl NSObjectProtocol for HostScrollView {}
@@ -122,15 +124,20 @@ define_class!(
         #[unsafe(method(scrollViewWillBeginDragging:))]
         fn will_begin_dragging(&self, _scroll_view: &UIScrollView) {
             self.start_following_keyboard();
+            self.start_moving_refreshes();
         }
 
         #[unsafe(method(scrollViewDidEndDecelerating:))]
         fn did_end_decelerating(&self, _scroll_view: &UIScrollView) {
+            self.ivars().moving_refreshes.stop();
             self.need_layout();
         }
 
         #[unsafe(method(scrollViewDidEndDragging:willDecelerate:))]
-        fn did_end_dragging(&self, _scroll_view: &UIScrollView, _will_decelerate: bool) {
+        fn did_end_dragging(&self, _scroll_view: &UIScrollView, will_decelerate: bool) {
+            if !will_decelerate {
+                self.ivars().moving_refreshes.stop();
+            }
             self.need_layout();
         }
     }
@@ -165,6 +172,7 @@ impl HostScrollView {
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
             children: RefCell::new(ChildScrollViews::default()),
+            moving_refreshes: MovingRefreshes::default(),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -183,7 +191,7 @@ impl HostScrollView {
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
         root.lay_out_with(&scroll_view);
-        let paste_control = PlatformPasteControl::on(&root, &text_input_view, mtm);
+        let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         let center = NSNotificationCenter::defaultCenter();
@@ -280,6 +288,12 @@ impl HostScrollView {
                 self.need_layout();
             }
         }
+    }
+
+    fn start_moving_refreshes(&self) {
+        let target: &AnyObject = self.as_ref();
+        // SAFETY: the scroll view defines `keepMovingRefreshRate:` taking the display link as its one argument.
+        unsafe { (self.ivars().moving_refreshes).start(target, sel!(keepMovingRefreshRate:)) };
     }
 
     /// Shows the start of the scroll view's content, at once, and lays it out.
@@ -461,38 +475,5 @@ impl HostScrollView {
         } else {
             ScrollerMotion::Settled
         }
-    }
-
-    fn view_size(&self) -> ViewSize {
-        let bounds = self.bounds();
-        // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
-        // a valid view, and returns a valid trait collection whose `displayScale` is a plain number.
-        let scale = unsafe { self.traitCollection().displayScale() };
-        ViewSize {
-            width: bounds.size.width,
-            height: bounds.size.height,
-            scale: if scale > 0.0 { scale } else { 1.0 },
-            covered: insets(self.safeAreaInsets()),
-        }
-    }
-
-    fn appearance(&self) -> Appearance {
-        // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
-        // a valid view, and returns a valid trait collection whose `userInterfaceStyle` is a plain enumeration.
-        let style = unsafe { self.traitCollection().userInterfaceStyle() };
-        if style == UIUserInterfaceStyle::Dark {
-            Appearance::Dark
-        } else {
-            Appearance::Light
-        }
-    }
-}
-
-fn insets(edges: UIEdgeInsets) -> Insets {
-    Insets {
-        top: pixels_from_f64(edges.top),
-        right: pixels_from_f64(edges.right),
-        bottom: pixels_from_f64(edges.bottom),
-        left: pixels_from_f64(edges.left),
     }
 }

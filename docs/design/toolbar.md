@@ -174,16 +174,19 @@ room the app keeps between the caret and the keyboard is the bar's reach below a
   `ServiceResult::ClipboardChecked(bool)`. The app asks it when a finger's toolbar is offered and when the app comes
   back to the foreground with the toolbar offered, and counts its own cut and copy as filling the clipboard. A host
   that cannot tell answers `Failed(Unavailable)`, and Paste then stays out of the row.
-- **Paste must be the platform's own paste where the platform asks before an app reads the clipboard.** On iOS an
-  app that reads the pasteboard for a paste of its own makes iOS ask "Notebook Rust would like to paste from ...";
-  a paste the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a
-  `UIPasteControl`) asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and
-  `Drawn` elsewhere. With `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word,
-  and each frame names that place in `Frame::paste_control` while the control lies wholly inside the bar (`None`
-  otherwise). The host lays the platform's paste control over it, and a press on that control reaches the app as
-  `TextCommand::Paste`, as the edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own
-  paste. A press on the drawn Paste control, which only a control partly scrolled out of the bar takes, scrolls the
-  row back to its leading end, where the platform's control shows over it.
+- **Paste must be the platform's own paste where the platform asks before an app reads the clipboard.** On iOS an app
+  that reads the pasteboard for a paste of its own makes iOS ask "Notebook Rust would like to paste from ..."; a paste
+  the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a `UIPasteControl`)
+  asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and `Drawn` elsewhere.
+  With `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word, and each frame names
+  that place in `Frame::paste_control`, clipped to the bar as the toolbar clips its own controls, with the toolbar's
+  ink on the colour the bar shows over its shadow and the paper, opaque (`UIPasteControl` draws a see-through fill as
+  black), while any of it lies inside the bar (`None` otherwise). The host lays the platform's paste control over it,
+  showing only its part inside the clip, and a press on that control reaches the app as `TextCommand::Paste`, as the
+  edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own paste. A tap on the part that shows
+  of a partly clipped control is the platform's paste too, and iOS asks nothing (checked in the simulator, iOS 26.5,
+  on 21 November 2026). A press on the drawn Paste control, which only a finger's tap beside the platform's control
+  takes, scrolls the row back to its leading end, where the platform's control lies wholly in the bar.
 - A finger's pan that starts on the toolbar scrolls the notebook nothing, whatever its direction, which the owner
   set on 21 November 2026: a sideways one on the row scrolls the row, and the toolbar stays shown. The app answers
   `HitKind::Toolbar` over the bar and its menu. On iOS the host delivers touches to its content at once

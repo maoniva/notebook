@@ -71,6 +71,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     haptics: Haptics::NotPlayed,
     edit_menu: EditMenu::None,
     paste_control: host_contract::PasteControl::Drawn,
+    covered_top: host_contract::CoveredTop::Backed,
 };
 
 /// How [`run`] opens its window.

@@ -1,8 +1,8 @@
-use drawing::DisplayList;
+use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EditMenu, HostAbilities, HostTime, PasteControl, PointerEvent, PointerKind, ScrollAxis,
-    ScrollBar,
+    ClippedPlace, EditMenu, HostAbilities, HostTime, PasteControl, PlatformPasteControl,
+    PointerEvent, PointerKind, ScrollAxis, ScrollBar,
 };
 use interface_kit::{Button, ControlLook, Row, RowItem, ScrollView, Theme};
 use notebook_editor::{NamedAction, action_named};
@@ -241,19 +241,28 @@ impl Toolbar {
             .collect()
     }
 
-    /// Where the platform's paste control goes over the Paste control, when the platform draws it and the control
-    /// lies wholly inside the bar; `None` otherwise.
+    /// Where and how the platform's paste control goes over the Paste control, when the platform draws it, with the
+    /// toolbar over `paper`: the control's whole place, clipped to the bar as the toolbar's own controls are, in the
+    /// toolbar's ink on the bar's fill as it shows over its shadow and the paper, opaque, since the platform draws a
+    /// see-through fill as black; `None` when none of it lies inside the bar.
     #[must_use]
-    pub fn platform_paste_rect(&self) -> Option<Rect> {
+    pub fn platform_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
         let index = self
             .in_row
             .iter()
             .position(|&control| self.presses[control] == Press::PlatformPaste)?;
         let rect = self.row.control_rect(index)?;
         let bar = self.row.rect();
-        let inside = rect.origin.x >= bar.origin.x
-            && rect.origin.x + rect.size.width <= bar.origin.x + bar.size.width;
-        inside.then_some(rect)
+        bar.overlap(rect)?;
+        Some(PlatformPasteControl {
+            place: ClippedPlace {
+                rect,
+                clip: bar,
+                clip_corner_radius: bar.size.height / 2.0,
+            },
+            ink: self.theme.ink,
+            fill: self.theme.row_fill.over(self.theme.row_shadow.over(paper)),
+        })
     }
 
     /// Shows the state of the selection on the controls and in which of them the row holds, keeping how far the row

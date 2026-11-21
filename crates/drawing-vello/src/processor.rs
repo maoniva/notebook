@@ -83,6 +83,10 @@ impl VelloCanvas for ProcessorCanvas<'_> {
         self.context.set_paint(colour);
     }
 
+    fn set_gradient(&mut self, gradient: peniko::Gradient) {
+        self.context.set_paint(gradient);
+    }
+
     fn fill_rect(&mut self, rect: &kurbo::Rect) {
         self.context.fill_rect(rect);
     }

@@ -250,11 +250,19 @@ and scale it was drawn for:
 App::draw_frame(&mut self, request: FrameRequest) -> Frame
 
 FrameRequest { time: HostTime }
-Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<Rect> }
+Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<PlatformPasteControl> }
+PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour }
+ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 ```
 
-- `Frame::paste_control` is where a host whose `paste_control` is `Platform` lays the platform's own paste control
-  over the toolbar's Paste control, in the app area, or `None` when there is none to lay; other hosts ignore it.
+- `Frame::paste_control` is where and how a host whose `paste_control` is `Platform` lays the platform's own paste
+  control over the toolbar's Paste control, or `None` when there is none to lay or none of it would show; other
+  hosts ignore it. Its `ClippedPlace` is the control's whole rectangle in the app area and the rounded rectangle
+  that clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as
+  the toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the
+  platform's control follows the app's appearance rather than resolving the platform's colours itself.
+  `ClippedPlace` says nothing about paste, so that another view of the platform's laid over the app's drawing could
+  take one; there is no general ability for such views while this is the only one.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -757,6 +765,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `TextCommand::Paste` (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
+| `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
@@ -894,11 +903,16 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   as a key and read the pasteboard for its own paste action, iOS asked "would like to paste from …" first, so that
   path is closed. Whether a phone asks is the owner's check.
 - **Haptics** are played with `UIImpactFeedbackGenerator`s made for the scroll view, and written to the frame log.
-- **The status bar.** The root view lays a `UIVisualEffectView` of the system's material for bars
-  (`UIBlurEffectStyleSystemChromeMaterial`, light or dark with the appearance) over the band `covered.top` reports,
-  above the scroll view, so that the notebook scrolls under a blur and the clock and icons stay readable. It takes no
-  touches, and the root view places it again in each layout pass, which follows a rotation or a change of the safe
-  area. The app knows nothing of it: it draws the notebook under the band as before.
+- **The status bar.** The host draws nothing behind the status bar, and says so with `HostAbilities::covered_top`,
+  `TextOnly`: the app fades the notes out into the paper over the band `covered.top` reports, evenly from fully shown
+  half its depth below it to the paper alone at the top of the app area, as Apple's apps fade theirs, so that the clock
+  and icons stay readable. A `UIVisualEffectView` of the system's material there showed a flat band: UIKit's materials
+  do not sample the app's Metal layer, in the simulator with `framebufferOnly` on or off, while a UIKit view under one
+  showed through blurred (the screenshots are under `/var/tmp/notebook-rust/implement-spec/status-bar-blur/`).
+- **Frame rate.** The bundle sets `CADisableMinimumFrameDurationOnPhone`, and from the start of a drag of the scroll
+  view until its momentum ends, as while the keyboard moves or a selection handle scrolls the view at an edge, a
+  display link asks for `MOVING_REFRESH_RATES`, 80 to 120 refreshes a second, so that UIKit runs the layout pass that
+  draws each frame at the display's own rate on an iPhone with a display of 120 hertz.
 - **Edge scrolling under the status bar and over the keyboard.** While a finger drags a selection handle, the host
   scrolls where `UITextView` would: from the status bar's bottom down, and from 23 points past the top of the home
   indicator or of the keyboard, whichever is higher (`HandleEdgeScrolling`, `docs/research/edge-scrolling.md`).
@@ -1095,6 +1109,7 @@ pub struct HostAbilities {
     pub scrolling: Scrolling,                   // AppMomentum, HostScroller
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
     pub haptics: Haptics,                       // Played, NotPlayed
+    pub covered_top: CoveredTop,                // Backed, TextOnly
 }
 pub struct Preferences {
     pub appearance: Appearance,                 // Light, Dark

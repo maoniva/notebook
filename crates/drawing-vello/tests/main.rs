@@ -1,5 +1,6 @@
 //! Tests of `drawing-vello` through its public interface.
 
+mod fading_rect;
 mod frame_renderer;
 #[cfg(feature = "graphics-card")]
 mod graphics_card_pixels;

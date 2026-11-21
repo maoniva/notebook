@@ -78,7 +78,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Following the clipboard while the toolbar shows. The app asks whether the clipboard holds something to paste when the toolbar is offered and when the app comes back to the foreground, and counts its own cut and copy; a copy in another app beside it, as on an iPad, shows in Paste only with the next selection. | `host-contract`, `notebook-app` |
 | Redrawing only the part of a frame that changed. Every frame is drawn whole; the renderer can compare a display list with the last one, so the contract needs no change. Typing does not need it yet (see the row on glyph outlines). | `drawing-vello`, `host` |
 | The platform's edit and context menus beyond iOS's, the macOS menu bar beyond its one item, Quit, and platform undo gestures, which need the app's undo state. On iOS the edit menu shows only from the toolbar's "Open iOS Menu" (`ShowEditMenu`); on macOS there is no "Open macOS Menu", so a mouse's toolbar has no more control. | `host-contract`, `host` |
-| The toolbar's Paste word in the app's font on iOS. The word on the Paste control is UIKit's `UIPasteControl` in the system font and the label colour, laid over the toolbar's room for it, since a paste from a control the app draws would make iOS ask the person to allow it; the other words are Inter. | `host` (iOS), with a paste that iOS takes as the person's own from a drawn control |
+| The toolbar's Paste word in the app's font on iOS. The word on the Paste control is UIKit's `UIPasteControl` in the system font, in the toolbar's ink, laid over the toolbar's room for it, since a paste from a control the app draws would make iOS ask the person to allow it; the other words are Inter. | `host` (iOS), with a paste that iOS takes as the person's own from a drawn control |
 | Host services beyond the clipboard and haptics: opening a link, and the primary selection on Linux | `host-contract`, `host` |
 | Haptics on the Mac. The macOS host could play the trackpad's (`NSHapticFeedbackManager`) and plays none; the iOS host plays them since ticket #55. | `host` (macOS) |
 | Pulling past the end to make a note on a host that leaves momentum to the app, such as a touch screen on Linux or Android. The pull is read only from the moves of a scroller the host owns. | `notebook-app`, `notebook-editor` |
@@ -191,7 +191,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | Warm copies and trimming of build folders on the Mac. `tools/warm-worktree.sh` and `tools/trim-build-folders.py` run on Linux; the Mac's checkouts under `/var/tmp/notebook-rust/` keep their own `target` and compile cold the first time. APFS clones files with `cp -c`. | `tools/` |
-| A warm copy of the release and cross-target builds. `tools/warm-worktree.sh` copies `target/debug` alone, so `livetree task speed`, `large-library` and `tools/build-apple-linux.sh` compile from cold in a new worktree. | `tools/warm-worktree.sh` |
 
 ## Later phases
 

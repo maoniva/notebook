@@ -19,7 +19,9 @@ found and fixed on this branch; this note keeps the evidence and the before and 
 2. **Not the cause in the simulator, and unknown on the phone: the frame rate.** The app's `Info.plist` does not set
    `CADisableMinimumFrameDurationOnPhone`. Whether that holds a `CAMetalLayer` drawn in `UIScrollView`'s own layout
    pass to 60 Hz while `UITextView` moves at 120 is not settled by Apple's documentation and cannot be seen in the
-   simulator, which refreshes at 60 Hz. Its cost and the check are below; it is not changed here.
+   simulator, which refreshes at 60 Hz. Its cost and the check are below. Since then the bundle sets the key, and
+   the host asks for 80 to 120 refreshes a second while the scroll view moves (`MOVING_REFRESH_RATES`); whether the
+   phone then draws at 120 is the owner's check.
 3. **Not the cause: late or missed frames.** Each frame is drawn in the layout pass that `scrollViewDidScroll:` asks
    for, from the offset `UIScrollView` has at that moment, and presented with that commit. In the simulator the
    frame took a median of 3.4 ms to draw while decelerating, 95 in 100 within 3.7 ms. Before the fix 22 of 148

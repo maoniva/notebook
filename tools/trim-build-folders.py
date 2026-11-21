@@ -2,11 +2,14 @@
 """Trims the build folders (`target`) of this repository's checkouts on Linux.
 
 Cargo keeps every build of a crate it ever made, one for each set of settings and dependencies, so a `target` grows
-without end. For the primary checkout and every worktree `git worktree list` names, in each profile folder of
-`target` (one that holds `.fingerprint`, such as `target/debug` or `target/aarch64-apple-ios/release`), this keeps:
+without end. For the primary checkout and every worktree `git worktree list` names, across the profile folders
+of `target` (each folder that holds `.fingerprint`, such as `target/debug` or `target/aarch64-apple-ios/release`),
+this keeps:
 
 - the latest build of each of the checkout's own crates for each set of settings (profile, features, target), and
-  every build those reach through their dependencies, from cargo's fingerprints;
+  every build those reach through their dependencies, from cargo's fingerprints, in any profile folder of the same
+  `target`: a build for another target, such as `target/aarch64-apple-ios/debug`, reaches the build scripts and
+  procedural macros it ran from `target/debug` or `target/release`;
 - every build written in the last few days (`--days`, 3).
 
 It removes every other build, and each incremental compilation folder rustc has not written for as many days. A
@@ -133,9 +136,10 @@ def trim_target(checkout: Path, oldest_kept: float, dry_run: bool, report: TrimR
             return
         if dry_run:
             locks.close()
-        for profile_folder in find_profile_folders(target):
-            for path in unreached_crate_builds(profile_folder, own_crate_names, oldest_kept):
-                remove_path(path, dry_run, report)
+        profile_folders = find_profile_folders(target)
+        for path in unreached_crate_builds(profile_folders, own_crate_names, oldest_kept):
+            remove_path(path, dry_run, report)
+        for profile_folder in profile_folders:
             for path in unused_incremental_folders(profile_folder, oldest_kept):
                 remove_path(path, dry_run, report)
     verb = "would remove" if dry_run else "removed"
@@ -178,8 +182,8 @@ def find_profile_folders(target: Path) -> list[Path]:
     return sorted(fingerprints.parent for fingerprints in target.glob("**/.fingerprint") if fingerprints.is_dir())
 
 
-def unreached_crate_builds(profile_folder: Path, own_crate_names: set[str], oldest_kept: float) -> list[Path]:
-    builds = read_crate_builds(profile_folder)
+def unreached_crate_builds(profile_folders: list[Path], own_crate_names: set[str], oldest_kept: float) -> list[Path]:
+    builds = [build for profile_folder in profile_folders for build in read_crate_builds(profile_folder)]
     kept = [build for build in builds if build.last_written >= oldest_kept]
     latest_own_builds: dict[tuple, CrateBuild] = {}
     for build in builds:
@@ -197,15 +201,18 @@ def unreached_crate_builds(profile_folder: Path, own_crate_names: set[str], olde
 
 
 def reach_dependencies(builds: list[CrateBuild], starts: list[CrateBuild]) -> set[int]:
-    builds_by_value = {value: build for build in builds for value in build.fingerprint_values}
+    builds_by_value: dict[str, list[CrateBuild]] = {}
+    for build in builds:
+        for value in build.fingerprint_values:
+            builds_by_value.setdefault(value, []).append(build)
     reached = {id(build) for build in starts}
     waiting = list(starts)
     while waiting:
         for value in waiting.pop().dependency_values:
-            dependency = builds_by_value.get(value)
-            if dependency is not None and id(dependency) not in reached:
-                reached.add(id(dependency))
-                waiting.append(dependency)
+            for dependency in builds_by_value.get(value, []):
+                if id(dependency) not in reached:
+                    reached.add(id(dependency))
+                    waiting.append(dependency)
     return reached
 
 

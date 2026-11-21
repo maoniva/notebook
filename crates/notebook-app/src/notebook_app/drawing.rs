@@ -1,8 +1,8 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect};
-use host_contract::{Frame, FrameRequest, HostState, HostTime};
+use geometry::{Point, Rect, Size};
+use host_contract::{CoveredTop, Frame, FrameRequest, HostState, HostTime};
 use notebook_drawing::{
-    ViewportContents, draw_caret, draw_composing_underlines, draw_paper,
+    ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines, draw_paper,
     draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
@@ -100,12 +100,13 @@ impl NotebookApp {
         self.draw_new_note_control(state, time, &mut display_list);
         self.draw_new_note_pull(&mut display_list);
         self.draw_toolbar(&mut display_list);
+        draw_fade_under_covered_top(state, picture, &mut display_list);
         Drawing::Drawn {
             frame: Frame {
                 size: state.area.size,
                 scale: state.area.scale,
                 display_list,
-                paste_control: self.drawn_paste_control(),
+                paste_control: self.drawn_paste_control(picture.theme.paper),
             },
             last_frame: LastFrame {
                 blocks,
@@ -146,4 +147,24 @@ fn filled_with(display_list: &DisplayList, colour: Colour) -> Vec<Rect> {
             _ => None,
         })
         .collect()
+}
+
+const FADE_DEPTH_IN_COVERED_TOPS: f32 = 1.5;
+
+fn draw_fade_under_covered_top(
+    state: HostState,
+    picture: ViewportPicture,
+    display_list: &mut DisplayList,
+) {
+    let covered_top = state.area.covered.top;
+    if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
+        return;
+    }
+    display_list.push(DisplayItem::FillRectFadingDown {
+        rect: Rect::new(
+            Point::default(),
+            Size::new(picture.area.width, covered_top * FADE_DEPTH_IN_COVERED_TOPS),
+        ),
+        colour: picture.theme.paper,
+    });
 }
