@@ -27,7 +27,7 @@ pub struct ListDragFrame {
 }
 
 /// What releasing the pointer does to a list drag.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ListDragRelease {
     /// No list marker was pressed.
     NotPressed,
@@ -40,7 +40,7 @@ pub enum ListDragRelease {
 }
 
 /// What moving the pointer does to a list drag.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ListDragMove {
     /// No press on a list marker is down, so the move goes on to other gestures.
     NotTaken,

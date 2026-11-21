@@ -61,7 +61,7 @@ use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use scroller::KnownScroller;
 use selection_reading::SelectionHeadNote;
-use text_input::{InputStretch, OpenComposition};
+use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
@@ -177,7 +177,6 @@ pub struct NotebookApp {
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
     keyboard_room: u32,
-    composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
     close_deadline: Option<HostTime>,
@@ -237,7 +236,6 @@ impl NotebookApp {
             new_note_control: NewNoteControl::default(),
             new_note_pull: PulledNewNoteControl::default(),
             keyboard_room: 0,
-            composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
             close_deadline: None,

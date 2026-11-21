@@ -4,13 +4,15 @@ use notebook_editing::{LoadedRun, Patch};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, CaretMovement, ContentChange, InterfaceModel, LoadedNotebook,
     NamedAction, NoteBlockCount, NoteEnd, NotebookEnd, ReadFirst, StepPatch, TextSizeChange,
-    TextSizeSteps, ToolbarShowing, UnmovedChange,
+    TextSizeSteps, ToolbarShowing,
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
     TextOffset, TextPosition, Time,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
+
+mod text_input;
 
 const STEPS: TextSizeSteps = TextSizeSteps {
     sizes: &[11, 13, 15],
@@ -190,10 +192,7 @@ pub fn model_with(selection: Selection) -> InterfaceModel {
     let mut model = InterfaceModel::new(13, STEPS);
     let mut notebook = FixedNotebook::of(&[]);
     model
-        .apply(
-            Action::Unmoved(UnmovedChange::SetSelection(selection)),
-            &mut notebook,
-        )
+        .apply(Action::DragSelection(selection), &mut notebook)
         .expect("setting the selection reads nothing");
     model
 }

@@ -215,6 +215,7 @@ impl NotebookApp {
             .list_drag
             .dragging
             .move_pointer(point, &mut scene, time);
+        let taken = moved != ListDragMove::NotTaken;
         if let ListDragMove::Lifted(lifted) = moved {
             self.apply_action(lifted, time);
         }
@@ -225,7 +226,7 @@ impl NotebookApp {
             }
             self.requests.push(HostRequest::Frame);
         }
-        moved != ListDragMove::NotTaken
+        taken
     }
 
     fn put_back_list_item_the_drag_let_go_of(&mut self, time: HostTime) {
