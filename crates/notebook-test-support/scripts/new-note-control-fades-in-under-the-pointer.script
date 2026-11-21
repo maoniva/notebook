@@ -1,5 +1,5 @@
-# The new note control fades in over 150 ms while the mouse is over its place, the room at the end of the notebook
-# view, and fades out over 200 ms once the mouse leaves it. It moves no block as it shows or hides.
+# The new note control fades in over 150 ms while the mouse is over its place, the end of the last note view's
+# bottom margin, and fades out over 200 ms once the mouse leaves it. It moves no block as it shows or hides.
 #
 # The place is 536 to 600 on screen at the end, as in `new-note-control-press`; 600, 570 is in it but beside the
 # control, so the control is drawn without the mouse's hover. Halfway through a fade the control's colours are
