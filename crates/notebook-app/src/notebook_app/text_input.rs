@@ -67,10 +67,7 @@ impl NotebookApp {
         }
     }
 
-    /// The host places the platform's caret and selection by adding the scroller offset, fraction included, to the
-    /// rectangles answered, while a frame is drawn for a viewport offset in whole pixels: a move within a pixel must
-    /// have them placed again, or they slide against the text by that fraction.
-    pub(super) fn follow_moved_fraction_with_input_text(&mut self) {
+    pub(super) fn place_input_again_after_a_move_within_a_pixel(&mut self) {
         if self.text_input_started {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(

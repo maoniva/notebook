@@ -137,7 +137,7 @@ impl NotebookApp {
         {
             self.requests.push(HostRequest::Frame);
         } else if scroller_offset_before != Some(scroller_offset) {
-            self.follow_moved_fraction_with_input_text();
+            self.place_input_again_after_a_move_within_a_pixel();
         }
     }
 }
