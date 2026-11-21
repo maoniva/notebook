@@ -1,14 +1,12 @@
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
-use host_contract::{
-    EventOutcome, HostRequest, HostTime, PointerButton, ScrollerMove, ServiceRequest,
-};
+use host_contract::{EventOutcome, HostRequest, HostTime, ScrollerMove, ServiceRequest};
 use notebook_drawing::BlockLayout;
 use notebook_editing::LoadedRun;
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, ContentChange, InterfaceModel, LoadedNotebook, NamedAction,
-    NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, ToolbarShowing,
+    NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, Time};
@@ -209,8 +207,11 @@ impl NotebookApp {
         let read = self.library.read_rest_of_notes(&notes);
         if !read.is_empty() {
             self.wait_for_storage();
-            self.library
-                .let_go_beyond_rest_of_notes(&notes, &read, self.model.selection());
+            self.library.let_go_beyond_rest_of_notes(
+                &notes,
+                &read,
+                &self.model.blocks_kept_loaded(),
+            );
             self.let_go_of_layouts_not_loaded();
         }
     }
@@ -263,7 +264,7 @@ impl NotebookApp {
         }
         self.follow_composition(before.model.composition(), &put);
         self.follow_model(before, time);
-        if from_text_input(&before.action) {
+        if before.action.comes_from_text_input() {
             self.follow_text_input(before, reveals, time);
             if asked_anything || self.model != before.model {
                 self.requests.push(HostRequest::Frame);
@@ -315,17 +316,7 @@ impl NotebookApp {
         let toolbar = self.model.toolbar();
         let toolbar_before = before.model.toolbar();
         if toolbar == ToolbarShowing::Shown
-            && (toolbar_before == ToolbarShowing::Hidden
-                || matches!(
-                    action,
-                    Action::ShowToolbar
-                        | Action::Press {
-                            button: PointerButton::Secondary,
-                            ..
-                        }
-                        | Action::ReleasePress
-                        | Action::EditMenuWanted { .. }
-                ))
+            && (toolbar_before == ToolbarShowing::Hidden || action.shows_toolbar())
         {
             self.follow_toolbar_shown();
         }
@@ -363,10 +354,10 @@ impl NotebookApp {
             Ask::ReadClipboard => self.read_clipboard(),
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
-            Ask::TellTextInput { text } => {
+            Ask::TellTextInput(change) => {
                 self.caret_blink.restart(time);
                 self.requests.push(HostRequest::Frame);
-                self.report_own_change(text);
+                self.report_own_change(change == TextInputChange::TextAndSelection);
             }
         }
     }
@@ -390,17 +381,4 @@ impl NotebookApp {
         self.requests.push(HostRequest::Service { id, service });
         id
     }
-}
-
-const fn from_text_input(action: &Action) -> bool {
-    matches!(
-        action,
-        Action::SelectFromPlatform(_)
-            | Action::Type { .. }
-            | Action::Compose { .. }
-            | Action::EndComposing
-            | Action::FinishComposing
-            | Action::PasteArrived(_)
-            | Action::CutWritten(_)
-    )
 }

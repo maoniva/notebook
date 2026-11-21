@@ -38,7 +38,7 @@ mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
-mod notebook_scroll;
+mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
 mod saving;
@@ -57,7 +57,7 @@ use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
-use notebook_scroll::NotebookScroll;
+use notebook_view_scrolling::NotebookViewScrolling;
 use selection_reading::SelectionHeadNote;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
@@ -151,7 +151,7 @@ pub struct NotebookApp {
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
-    notebook_scroll: NotebookScroll,
+    notebook_view_scrolling: NotebookViewScrolling,
     scroll_speed: ScrollSpeed,
     far_read_place: Option<EstimatedPlace>,
     kept_frame: KeptFrame,
@@ -205,7 +205,7 @@ impl NotebookApp {
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
-            notebook_scroll: NotebookScroll::default(),
+            notebook_view_scrolling: NotebookViewScrolling::default(),
             scroll_speed: ScrollSpeed::default(),
             far_read_place: None,
             kept_frame: KeptFrame::default(),

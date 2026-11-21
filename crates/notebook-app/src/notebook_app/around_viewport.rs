@@ -180,12 +180,9 @@ impl NotebookApp {
             .iter()
             .map(|note_block| note_block.block.id())
             .collect();
-        let dropped_above =
-            self.library
-                .unload(Direction::Backward, drop_above, self.model.selection());
-        let dropped_below =
-            self.library
-                .unload(Direction::Forward, drop_below, self.model.selection());
+        let kept = self.model.blocks_kept_loaded();
+        let dropped_above = self.library.unload(Direction::Backward, drop_above, &kept);
+        let dropped_below = self.library.unload(Direction::Forward, drop_below, &kept);
         let far_blocks = blocks[..dropped_above]
             .iter()
             .chain(&blocks[blocks.len() - dropped_below..]);

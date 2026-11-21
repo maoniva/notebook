@@ -3,6 +3,7 @@ use objc2::DefinedClass;
 use objc2_core_foundation::{CGPoint, CGSize};
 
 use super::HostScrollView;
+use super::child_scroll_views::UiKitChildScrollViews;
 use crate::apple::ScrollerChange;
 use crate::frame_log::FrameLog;
 
@@ -29,7 +30,7 @@ impl HostScrollView {
                 self.ivars()
                     .children
                     .borrow_mut()
-                    .set(self, scroller, offset_moved);
+                    .apply_scroller(self, scroller, offset_moved);
                 false
             }
             ScrollerChange::Removed(name) => {
