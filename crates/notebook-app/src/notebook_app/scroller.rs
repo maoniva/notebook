@@ -109,7 +109,7 @@ impl NotebookApp {
         if !self.owns_scroller() {
             return EventOutcome::Ignored;
         }
-        self.withdraw_toolbar_for_scroller(motion);
+        self.hide_toolbar_for_scroller(motion);
         self.follow_scroller(scroller_offset);
         self.follow_new_note_pull(motion, time)
     }
@@ -122,6 +122,7 @@ impl NotebookApp {
         let scrolled_before = view.scrolled_distance();
         let bounce_before = self.scroller.map(|scroller| scroller.bounce(view));
         let paper_before = view.paper_above_first_note();
+        let scroller_offset_before = self.scroller.map(|scroller| scroller.scroller_offset);
         let offset_in_whole_pixels =
             u64::try_from(whole_pixels_at_most(pixels_from_f64(scroller_offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
@@ -135,13 +136,15 @@ impl NotebookApp {
             || bounce_before != Some(scroller.bounce(view))
         {
             self.requests.push(HostRequest::Frame);
+        } else if scroller_offset_before != Some(scroller_offset) {
+            self.place_input_again_after_a_move_within_a_pixel();
         }
     }
 }
 
 impl NotebookApp {
     pub(super) fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
-        self.withdraw_toolbar();
+        self.hide_toolbar();
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let Some(view) = self.view.as_mut() else {
             return;

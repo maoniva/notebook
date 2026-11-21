@@ -60,7 +60,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
 | `host-test` | The test host | A window |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them | Notebook types |
-| `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments. Pure values. | Input or output, time, randomness |
+| `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
 | `notebook-store-sqlite` | SQLite, on the storage thread | Queries of its own |

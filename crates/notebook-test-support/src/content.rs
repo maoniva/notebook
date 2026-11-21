@@ -63,31 +63,53 @@ impl Recipe {
     }
 }
 
-/// A library of one notebook holding one note, with a body block for each line of `text`.
+/// A library of one notebook holding a note for each of `texts`, in order, with a body block for each line.
 ///
 /// It is for a library whose text a test chooses, such as the note a text input scenario compares with the
 /// platform's own text view.
 ///
 /// # Panics
 ///
-/// Panics when `text` holds 2^32 lines or more.
+/// Panics when a text holds 2^32 lines or more, or there are 2^32 texts or more.
 #[must_use]
-pub fn note_of_lines(text: &str) -> Save {
+pub fn notes_of_lines(texts: &[&str]) -> Save {
     let mut numbers = SeededNumbers::new(TEXT_NOTE_SEED);
     let notebook = NotebookId::new(Id::new(NOTEBOOK_CREATED, numbers.bytes()));
-    let note = NoteToPut {
-        id: NoteId::new(Id::new(NOTEBOOK_CREATED, numbers.bytes())),
-        notebook,
-        created: NOTEBOOK_CREATED,
-        modified: NOTEBOOK_CREATED,
-    };
+    let mut notes = Vec::new();
+    let mut blocks = Vec::new();
+    for (note_index, text) in (0..).zip(texts) {
+        let created = Time::from_unix_millis(
+            NOTEBOOK_CREATED.unix_millis() + i64::from(note_index) * HOUR_MILLIS,
+        );
+        let note = NoteToPut {
+            id: NoteId::new(Id::new(created, numbers.bytes())),
+            notebook,
+            created,
+            modified: created,
+        };
+        blocks.extend(blocks_of_lines(&mut numbers, note, text));
+        notes.push(note);
+    }
+    Save {
+        notebooks: vec![NotebookToPut {
+            id: notebook,
+            name: TEXT_NOTEBOOK_NAME.to_owned(),
+            created: NOTEBOOK_CREATED,
+        }],
+        notes,
+        blocks,
+        ..Save::default()
+    }
+}
+
+fn blocks_of_lines(numbers: &mut SeededNumbers, note: NoteToPut, text: &str) -> Vec<NoteBlock> {
     let lines: Vec<&str> = text.lines().collect();
     let block_count = u32::try_from(lines.len()).expect("fewer than 2^32 lines");
-    let blocks = (0..)
+    (0..)
         .zip(&lines)
         .map(|(block_index, line)| {
             let created =
-                Time::from_unix_millis(NOTEBOOK_CREATED.unix_millis() + i64::from(block_index));
+                Time::from_unix_millis(note.created.unix_millis() + i64::from(block_index));
             let block = Block::new(BlockParts {
                 id: BlockId::new(Id::new(created, numbers.bytes())),
                 order_key: evenly_spread_order_key(block_index, block_count),
@@ -102,17 +124,7 @@ pub fn note_of_lines(text: &str) -> Save {
                 block,
             }
         })
-        .collect();
-    Save {
-        notebooks: vec![NotebookToPut {
-            id: notebook,
-            name: TEXT_NOTEBOOK_NAME.to_owned(),
-            created: NOTEBOOK_CREATED,
-        }],
-        notes: vec![note],
-        blocks,
-        ..Save::default()
-    }
+        .collect()
 }
 
 fn made_up_note(numbers: &mut SeededNumbers, notebook: NotebookId, note_index: u32) -> NoteToPut {

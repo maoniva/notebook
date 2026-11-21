@@ -2,7 +2,7 @@
 
 mod block_tops;
 mod far_places;
-mod held_margins;
+mod note_view_margins;
 mod paper_above_first_note;
 mod room_below_last_note;
 mod scrolling;

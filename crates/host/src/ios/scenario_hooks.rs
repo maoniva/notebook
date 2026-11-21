@@ -14,10 +14,13 @@ use objc2_ui_kit::{UITextInput, UITextPosition, UITextRange, UITextView, UIView}
 
 use super::Scenario;
 use super::scroll_view::HostScrollView;
+use super::text_input_view::TextInputView;
 use crate::apple::Utf16Range;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
-const VERBS: [&str; 6] = ["dump", "focus", "select", "locate", "undo", "redo"];
+const VERBS: [&str; 9] = [
+    "dump", "focus", "select", "locate", "show", "kinds", "scrolled", "undo", "redo",
+];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
 /// compares it with.
@@ -112,18 +115,17 @@ fn argument() -> String {
 }
 
 fn act(verb: &str, argument: &str) {
-    let units = argument.parse::<usize>().unwrap_or(0);
     TARGET.with(|target| {
         let target = target.borrow();
         match target.as_ref() {
             Some(HookTarget::App(scroll_view)) => {
                 if let Some(scroll_view) = scroll_view.load() {
-                    act_on_app(&scroll_view, verb, units);
+                    act_on_app(&scroll_view, verb, argument);
                 }
             }
             Some(HookTarget::Reference(text_view)) => {
                 if let Some(text_view) = text_view.load() {
-                    act_on_reference(&text_view, verb, units);
+                    act_on_reference(&text_view, verb, argument.parse().unwrap_or(0));
                 }
             }
             None => {}
@@ -131,7 +133,8 @@ fn act(verb: &str, argument: &str) {
     });
 }
 
-fn act_on_app(scroll_view: &HostScrollView, verb: &str, units: usize) {
+fn act_on_app(scroll_view: &HostScrollView, verb: &str, argument: &str) {
+    let units = argument.parse::<usize>().unwrap_or(0);
     let Some(view) = scroll_view.text_input_view() else {
         return;
     };
@@ -154,7 +157,7 @@ fn act_on_app(scroll_view: &HostScrollView, verb: &str, units: usize) {
         }
         "select" => {
             scroll_view.show_start();
-            view.select_from_outside(Utf16Range {
+            view.select_and_tell(Utf16Range {
                 start: units,
                 end: units,
             });
@@ -167,6 +170,49 @@ fn act_on_app(scroll_view: &HostScrollView, verb: &str, units: usize) {
         }
         "undo" => view.undo_or_redo(true),
         "redo" => view.undo_or_redo(false),
+        _ => act_on_app_scrolling(scroll_view, view, verb, argument),
+    }
+}
+
+fn act_on_app_scrolling(
+    scroll_view: &HostScrollView,
+    view: &TextInputView,
+    verb: &str,
+    argument: &str,
+) {
+    match verb {
+        "show" => {
+            let furthest = scroll_view.contentSize().height - scroll_view.bounds().size.height;
+            let wanted = match argument {
+                "middle" => furthest / 2.0,
+                "end" => furthest,
+                _ => 0.0,
+            };
+            scroll_view.show_content_at(wanted - scroll_view.contentOffset().y);
+            let middle = view
+                .window()
+                .map_or_else(CGRect::default, |window| window.bounds());
+            write_point(middle);
+        }
+        "kinds" => {
+            let mut kinds = String::new();
+            let (middle, runs) = view.hit_kinds_down_the_middle();
+            for (kind, top, bottom) in runs {
+                let _ = writeln!(kinds, "{kind:?},{middle:.1},{top:.1},{bottom:.1}");
+            }
+            let _ = std::fs::write(documents().join("kinds.txt"), kinds);
+        }
+        "scrolled" => {
+            let scrolled = format!(
+                "{:.1},{:.1}",
+                scroll_view.contentOffset().y,
+                scroll_view.contentSize().height
+            );
+            let _ = std::fs::write(
+                documents().join(format!("scrolled-{argument}.txt")),
+                scrolled,
+            );
+        }
         _ => {}
     }
 }

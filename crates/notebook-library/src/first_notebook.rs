@@ -1,4 +1,4 @@
-use notebook_model::{NotebookId, Time};
+use notebook_model::{ListNumbering, NotebookId, Time};
 use notebook_store::NotebookToPut;
 
 use crate::{OpenLibrary, OpenNotebook};
@@ -31,6 +31,7 @@ impl OpenLibrary {
             viewport_anchor: None,
         });
         self.loaded_blocks.clear();
+        self.list_numbering_before_loaded = ListNumbering::default();
         self.reaches_start = true;
         self.reaches_end = true;
     }

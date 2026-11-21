@@ -802,7 +802,12 @@ code units with the platforms' way of placing inserted and marked text, and the 
   host turns a rectangle of the app area into the view's coordinates by adding the offset the app's viewport has
   the scroll view at (the `SetScroller` it asked for when one is not yet applied, else the place last reported),
   and a point of the view into the app area by taking it away. While the scroll view bounces, the offset lies
-  outside `0..extent` and the app draws the notes moved by the bounce, so the two agree.
+  outside `0..extent` and the app draws the notes moved by the bounce, and answers the rectangles from the same
+  picture, so the two agree. A caret or a selection the viewport does not show is answered where its laid out
+  block lies, above or below the app area. The app draws a frame for a viewport offset in whole pixels while the
+  host adds the offset with its fraction, so the app asks for `Changed { geometry }` on every move of the scroller,
+  including one within a pixel that draws no frame: the platform's caret then steps with the drawn text and does
+  not slide against it by the fraction.
 - **Telling UIKit about the app's own changes.** The host tells UIKit after the change, never before:
   `Changed { text }` becomes `textWillChange:` and `textDidChange:` sent together around `selectionWillChange:` and
   `selectionDidChange:` sent together; `Changed { selection }` becomes the selection pair alone; and every `Changed`
@@ -811,7 +816,10 @@ code units with the platforms' way of placing inserted and marked text, and the 
   requests at the end of the scroll view's layout pass, once the app is free to be asked again. A command that
   UIKit's typing sends, `deleteBackward`, reaches the app as a `TextCommand`, and the `Changed` the app reports for
   it is not passed on: UIKit made the change and reads the document again itself. A command from a menu, such as
-  `selectAll:`, is passed on as usual. No scenario in the simulator showed UIKit needing the "will" earlier
+  `selectAll:`, is passed on as usual. A selection UIKit sets itself through `setSelectedTextRange:` is the one
+  change of UIKit's own that is told back, with `selectionWillChange:` and `selectionDidChange:` around it: the
+  keyboard works out whether to offer a capital only when told, and without them typed over a paragraph that a
+  triple tap selected in lowercase. No scenario in the simulator showed UIKit needing the "will" earlier
   (`docs/research/ios-text-input.md`).
 - **`UITextPosition` over a moving stretch.** A position holds a count of UTF-16 code units from the start of the
   input text and nothing else. The app moves the stretch only between compositions, and reports each move as a
@@ -821,13 +829,17 @@ code units with the platforms' way of placing inserted and marked text, and the 
 - **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
   `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
   leave the gestures to the app.
-- **`hit_kind` and `Cancel`.** UIKit asks the text input view's `gestureRecognizerShouldBegin:` before any of its
-  text gestures begins, and the host lets one begin only where `hit_kind` answers `Text`. A touch that starts where
-  it answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch;
-  when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take from the view
-  arrives as `touchesCancelled:` and reaches the app as `Cancel`. A lifted list item holds the scroll view still
-  with nothing more from the host: the touch the app took never begins the scroll view's pan (under "Settled by the
-  iOS editor").
+- **`hit_kind` and `Cancel`.** UIKit asks the text input view's `gestureRecognizerShouldBegin:` before any gesture over
+  it begins: its own text gestures, which `UITextInteraction` adds to it, and the gestures of the views it lies in, such
+  as the scroll view's pan. The gate covers the text gestures only: the host lets one begin only where `hit_kind`
+  answers `Text`. The scroll view's pan begins anywhere, on text as on a note's margin, a note separator or the paper
+  below the last note, except where `hit_kind` answers `Toolbar` at the place the finger went down and while the app
+  holds a touch it took. UIKit asks about a pan once the finger has moved, so the host looks where it started. A touch
+  that starts where `hit_kind` answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a
+  `PointerId` per touch; when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take
+  from the view arrives as `touchesCancelled:` and reaches the app as `Cancel`. A lifted list item holds the scroll view
+  still with nothing more from the host: the touch the app took never begins the scroll view's pan (under "Settled by
+  the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
   type, but does not make it first responder: the keyboard rises when the person taps the text and
   `UITextInteraction` makes the view first responder, as the old app did. The app may start text input at launch

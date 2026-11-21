@@ -40,9 +40,10 @@ impl NotebookApp {
         let Some(view) = self.view.as_mut() else {
             return;
         };
+        view.set_margins_held(state.area.keyboard.is_some());
         view.set_room_below_last_note(room);
         let viewport = view.viewport_offset()..view.viewport_bottom();
-        let Some(head) = self.selection.map(|selection| selection.head) else {
+        let Some(head) = self.model.selection().map(|selection| selection.head) else {
             return;
         };
         if self

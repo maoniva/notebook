@@ -5,7 +5,7 @@ use host_contract::{
 };
 use interface_kit::{Button, Fade, Row};
 use notebook_drawing::NEW_NOTE_CONTROL_ROOM;
-use notebook_editor::{Action, action_named};
+use notebook_editor::{NamedAction, action_named};
 use notebook_view::NotebookView;
 use text_layout::TextStyle;
 
@@ -22,7 +22,7 @@ pub struct NewNoteControl {
 #[derive(Debug)]
 struct ShownControl {
     row: Row,
-    action: Action,
+    action: NamedAction,
     fade: Fade,
     mouse_at: Option<Point>,
     drawn: Option<Rect>,
@@ -170,7 +170,7 @@ impl NotebookApp {
     }
 }
 
-pub(super) fn new_note_action() -> Action {
+pub(super) fn new_note_action() -> NamedAction {
     action_named(NEW_NOTE_ACTION_NAME)
         .expect("the action table names the new note action")
         .action

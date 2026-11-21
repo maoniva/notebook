@@ -1,0 +1,39 @@
+# A selection of list items indents as one: when the first may go one deeper, as the list item rule allows, every
+# one goes one deeper with its child blocks; otherwise none does, so a list never ends up as a staircase. Tab on a
+# list item already one deeper than the block before it does nothing.
+
+note
+  body "Plan"
+  bullet "One"
+  bullet "Two"
+  bullet indent 1 "Two, a"
+  bullet "Three"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 5 offset 5
+press keys for extend selection up
+press keys for extend selection up
+expect selection from note 1 block 5 offset 5 to note 1 block 3 offset 3
+press keys for indent
+expect handled
+expect note 1 blocks body "Plan", bullet "One", bullet indent 1 "Two", bullet indent 2 "Two, a", bullet indent 1 "Three"
+
+# Two is now one deeper than One before it, so none of the selection goes deeper, Three included.
+press keys for indent
+expect handled
+expect note 1 blocks body "Plan", bullet "One", bullet indent 1 "Two", bullet indent 2 "Two, a", bullet indent 1 "Three"
+
+press keys for move to line start
+expect caret at note 1 block 3 offset 0
+press keys for indent
+expect handled
+expect note 1 blocks body "Plan", bullet "One", bullet indent 1 "Two", bullet indent 2 "Two, a", bullet indent 1 "Three"
+
+# Undo reverses the one indent that changed something.
+press keys for undo
+expect note 1 blocks body "Plan", bullet "One", bullet "Two", bullet indent 1 "Two, a", bullet "Three"
+refresh
+expect frame

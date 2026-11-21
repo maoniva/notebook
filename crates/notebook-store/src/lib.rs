@@ -10,6 +10,7 @@ mod database;
 mod environments;
 mod error;
 mod library_file;
+mod list_numbering_above;
 mod read;
 mod read_around;
 mod requests;
@@ -25,10 +26,10 @@ pub use database::{Database, DatabaseError, Row, Value};
 pub use error::StoreError;
 pub use library_file::LIBRARY_FILE_VERSION;
 pub use requests::{
-    BlocksAround, BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor,
-    LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, NotePart,
-    NoteRequest, NoteSummary, NoteToPut, NotebookToPut, PlaceRequest, Save, SavedWindowPlace,
-    StorageAnswer, StorageRequest, ViewportAnchorToSave,
+    BlocksAround, BlocksRead, BlocksRequest, Direction, FingerprintedTextLayoutEnvironment,
+    LaunchAnchor, LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight,
+    NotePart, NoteRequest, NoteSummary, NoteToPut, NotebookToPut, PlaceRequest, Save,
+    SavedWindowPlace, StorageAnswer, StorageRequest, ViewportAnchorToSave,
 };
 pub use storage::{
     ReplyWake, RequestNumber, Storage, StorageEnded, StorageLink, StorageReply, StorageServer,

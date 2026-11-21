@@ -1,0 +1,28 @@
+# On the iPhone with a hardware keyboard no on-screen keyboard is up, so a short note's margins follow its size at
+# once, as on the Mac: each line of 34 added moves the text up by 40 parts in 100 of it.
+#
+# The viewport is 844 tall and the margins 64 each, so the note's one line leaves 682 of room, 272 of which go above
+# it. With two lines 648 are left and 259 go above, and with three 614 and 245.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect block tops 336
+expect caret at note 1 block 1 offset 4
+
+press keys for split block
+type "Eggs"
+refresh
+expect frame
+expect block tops 323 357
+press keys for split block
+type "Bread"
+refresh
+expect frame
+expect block tops 309 343 377
+expect viewport offset 0

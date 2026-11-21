@@ -17,7 +17,25 @@ data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)
 point() {
   bash "$scenario" notify locate "$1"
   sleep 0.4
+  echo "$1: $(cat "$data/Documents/point.txt")" >> "$out/$mode-points.txt"
   cut -d, -f1,2 "$data/Documents/point.txt"
+}
+place_of_kind() {
+  if [ "$1" = Middle ]; then
+    cut -d, -f1,2 "$data/Documents/point.txt"
+    return
+  fi
+  bash "$scenario" notify kinds
+  sleep 0.6
+  cat "$data/Documents/kinds.txt" >> "$out/$mode-kinds.txt"
+  python3 -I -c '
+import sys
+runs = [line.split(",") for line in open(sys.argv[1]).read().split()]
+chosen = [run for run in runs if run[0] == sys.argv[2]]
+if not chosen:
+    raise SystemExit(f"nothing of kind {sys.argv[2]} down the middle: {runs}")
+_, x, top, bottom = chosen[int(sys.argv[3])]
+print(f"{float(x):.1f},{(float(top) + float(bottom)) / 2:.1f}")' "$data/Documents/kinds.txt" "$1" "$2"
 }
 shifted() {
   python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x:.1f},{y + float(sys.argv[2]):.1f}')" "$1" "${2:-0}"
@@ -44,11 +62,35 @@ for step in "$@"; do
       flush
       IFS=: read -r from to timing dy <<<"$argument"
       pending+=("drag:$timing,$(shifted "$(point "$from")" "${dy:-0}"),$(shifted "$(point "$to")" "${dy:-0}")") ;;
+    pan)
+      flush
+      IFS=: read -r from dy timing <<<"$argument"
+      start="$(point "$from")"
+      pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    on)
+      flush
+      IFS=: read -r kind index gesture extra <<<"$argument"
+      pending+=("$gesture:$(place_of_kind "$kind" "$index")${extra:+,$extra}") ;;
+    panon)
+      flush
+      IFS=: read -r kind index dy timing <<<"$argument"
+      start="$(place_of_kind "$kind" "$index")"
+      pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    show) flush; bash "$scenario" notify show "$argument"; sleep 0.6 ;;
+    scrolled) flush; bash "$scenario" notify scrolled "$argument"; sleep 0.4 ;;
+    bgscrolled)
+      flush
+      IFS=, read -r delay name <<<"$argument"
+      (sleep "$delay"; bash "$scenario" notify scrolled "$name") & ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;
     *) pending+=("$step") ;;
   esac
 done
 flush
+wait
 bash "$scenario" dump "$out/$mode-final"
+for reading in "$data/Documents/"scrolled-*.txt; do
+  [ -e "$reading" ] && cp "$reading" "$out/$mode-$(basename "$reading")"
+done
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true

@@ -1,5 +1,5 @@
 use interface_kit::Picture;
-use notebook_editor::Action;
+use notebook_editor::NamedAction;
 use notebook_model::Kind;
 use text_layout::TextStyle;
 
@@ -163,12 +163,12 @@ impl NextList {
         }
     }
 
-    pub const fn action(self) -> Action {
+    pub const fn action(self) -> NamedAction {
         match self {
-            Self::Bullet => Action::ToggleListKind(Kind::Bullet),
-            Self::Numbered => Action::ToggleListKind(Kind::Numbered),
-            Self::Checkbox => Action::ToggleListKind(Kind::Checkbox { checked: false }),
-            Self::None => Action::SetKind(Kind::Body),
+            Self::Bullet => NamedAction::ToggleListKind(Kind::Bullet),
+            Self::Numbered => NamedAction::ToggleListKind(Kind::Numbered),
+            Self::Checkbox => NamedAction::ToggleListKind(Kind::Checkbox { checked: false }),
+            Self::None => NamedAction::SetKind(Kind::Body),
         }
     }
 

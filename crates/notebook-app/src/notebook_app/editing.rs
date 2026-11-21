@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use host_contract::{HostRequest, InputChanges, TextInputRequest};
-use notebook_editing::{Edit, Patch, StepJoining, plan_edit};
-use notebook_editor::{CaretMovement, TypedPiece, deletion};
+use host_contract::{HostRequest, HostTime, InputChanges, TextInputRequest};
+use notebook_editing::{Edit, Patch, PlannedEdit, Refusal, StepJoining, plan_edit};
+use notebook_editor::{TypedPiece, UnmovedChange};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
 
@@ -14,7 +14,7 @@ impl NotebookApp {
     pub(super) fn type_pieces(&mut self, pieces: &[TypedPiece]) -> bool {
         let mut edited = false;
         for piece in pieces {
-            let Some(selection) = self.selection else {
+            let Some(selection) = self.model.selection() else {
                 break;
             };
             let applied = match piece {
@@ -34,28 +34,16 @@ impl NotebookApp {
         edited
     }
 
-    pub(super) fn delete_towards(&mut self, movement: CaretMovement) -> bool {
-        let Some(selection) = self.selection else {
-            return false;
-        };
-        if selection.anchor.block != selection.head.block {
-            return self.replace_selection(selection, "");
+    pub(super) fn show_selection_moved(&mut self, time: HostTime, text_changed: bool) {
+        self.caret_blink.restart(time);
+        if let Some(selection) = self.model.selection() {
+            self.reveal(selection.head);
         }
-        let Some(kind) = self
-            .loaded_block(selection.head.block)
-            .map(notebook_model::Block::kind)
-        else {
-            return false;
-        };
-        self.with_caret_blocks(|blocks| deletion(blocks, selection, movement, kind))
-            .flatten()
-            .is_some_and(|edit| self.apply_edit(&edit))
+        self.requests.push(HostRequest::Frame);
+        self.report_own_change(text_changed);
     }
 
     pub(super) fn report_own_change(&mut self, text: bool) {
-        if let Some(view) = self.view.as_mut() {
-            view.give_up_margins_that_move_nothing();
-        }
         self.follow_selection_with_input_text();
         if self.text_input_started {
             self.requests
@@ -74,11 +62,11 @@ impl NotebookApp {
             anchor: end,
             head: start,
         };
-        if self.selection != Some(backward) {
-            self.selection = Some(Selection {
+        if self.model.selection() != Some(backward) {
+            self.apply_unmoved(UnmovedChange::SetSelection(Selection {
                 anchor: start,
                 head: end,
-            });
+            }));
         }
     }
 
@@ -87,17 +75,38 @@ impl NotebookApp {
     }
 
     pub(super) fn apply_edit_joining(&mut self, edit: &Edit, joining: StepJoining) -> bool {
-        let Some(selection) = self.selection else {
+        let Some(selection) = self.model.selection() else {
             return false;
         };
-        let Ok(planned) = plan_edit(edit, self.library.loaded_run(), selection) else {
+        let Ok(planned) = self.planned_reading_what_it_needs(edit, selection) else {
             return false;
         };
         let patch = planned.patch.clone();
-        self.apply_with_layout(&patch, |library, time| {
+        self.apply_with_layout_and_selection(&patch, |library, time| {
             library.apply_edit(planned, joining, time);
         });
         true
+    }
+
+    fn planned_reading_what_it_needs(
+        &mut self,
+        edit: &Edit,
+        selection: Selection,
+    ) -> Result<PlannedEdit, Refusal> {
+        let planned = plan_edit(edit, self.library.loaded_run(), selection);
+        if planned != Err(Refusal::NeighbourNotLoaded) {
+            return planned;
+        }
+        self.wait_for_storage();
+        let notes: Vec<NoteId> = [selection.anchor.block, selection.head.block]
+            .iter()
+            .filter_map(|block| self.library.loaded_note_block(*block))
+            .map(|note_block| note_block.note)
+            .collect();
+        if self.library.read_rest_of_notes(&notes) {
+            self.wait_for_storage();
+        }
+        plan_edit(edit, self.library.loaded_run(), selection)
     }
 
     fn replace_selection(&mut self, selection: Selection, text: &str) -> bool {
@@ -117,7 +126,9 @@ impl NotebookApp {
         let Some(block) = self.loaded_block(start.block) else {
             return false;
         };
-        let formats = self.typing_format(selection, block, start.text_offset);
+        let formats = self
+            .model
+            .typing_formats_at(selection, block, start.text_offset);
         let edit = if start.block == end.block {
             Edit::ReplaceText {
                 block: start.block,
@@ -135,13 +146,14 @@ impl NotebookApp {
             }
         };
         let applied = self.apply_edit(&edit);
-        self.keep_typing_format_at(selection);
+        self.apply_unmoved(UnmovedChange::KeepTypingFormatAt(selection));
         applied
     }
 
     fn split_at_caret(&mut self) -> bool {
         let Some(caret) = self
-            .selection
+            .model
+            .selection()
             .and_then(|selection| selection.caret_position())
         else {
             return false;
@@ -162,6 +174,21 @@ impl NotebookApp {
         patch: &Patch,
         apply: impl FnOnce(&mut OpenLibrary, Time),
     ) {
+        self.lay_out_patch(patch, apply);
+        self.bring_view_up_to_date();
+    }
+
+    pub(super) fn apply_with_layout_and_selection(
+        &mut self,
+        patch: &Patch,
+        apply: impl FnOnce(&mut OpenLibrary, Time),
+    ) {
+        self.lay_out_patch(patch, apply);
+        self.apply_unmoved(UnmovedChange::SetSelection(patch.selection));
+        self.bring_view_up_to_date();
+    }
+
+    fn lay_out_patch(&mut self, patch: &Patch, apply: impl FnOnce(&mut OpenLibrary, Time)) {
         let mut height_changes: HashMap<NoteId, i64> = HashMap::new();
         let mut changed_blocks = patch.remove.clone();
         changed_blocks.extend(patch.put.iter().map(|put| put.block.id()));
@@ -181,7 +208,7 @@ impl NotebookApp {
         self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
             self.lay_out_loaded_blocks(
-                text_layout_environment(state, self.text_size),
+                text_layout_environment(state, self.model.text_size()),
                 LayingOut::EveryLoadedBlock,
             );
         }
@@ -203,7 +230,6 @@ impl NotebookApp {
                 }
             }
             for (note, height_change) in height_changes {
-                view.hold_note_view_margins(note);
                 if let Some(summary) = notes.iter().find(|summary| summary.id == note) {
                     view.change_note(note, summary.block_count, height_change);
                 }
@@ -213,9 +239,6 @@ impl NotebookApp {
                 view.remove_note(*removed);
             }
         }
-        self.selection = Some(patch.selection);
-        self.caret_goal = None;
-        self.bring_view_up_to_date();
     }
 
     pub(super) fn loaded_block(&self, block: BlockId) -> Option<&notebook_model::Block> {

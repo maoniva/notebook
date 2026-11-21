@@ -1,6 +1,7 @@
 use geometry::Rect;
 use host_contract::{EventOutcome, HostRequest, HostTime};
 use notebook_drawing::{ViewportSelection, caret_rect_in_viewport};
+use notebook_editor::Action;
 use notebook_model::Selection;
 
 use super::NotebookApp;
@@ -12,8 +13,8 @@ impl NotebookApp {
     ///
     /// A frame shows a caret as a fill, so this is how a script sees which text position it is at.
     #[must_use]
-    pub const fn selection(&self) -> Option<Selection> {
-        self.selection
+    pub fn selection(&self) -> Option<Selection> {
+        self.model.selection()
     }
 
     /// The caret's rectangle in the last frame, in the app area, or `None` when it drew no caret.
@@ -41,13 +42,13 @@ impl NotebookApp {
 
     pub(super) fn drawn_selection(&self) -> Option<ViewportSelection> {
         Some(ViewportSelection {
-            selection: self.selection?,
+            selection: self.model.selection()?,
             filled: !self.host_state?.abilities.draws_selection,
         })
     }
 
     pub(super) fn caret_in_viewport(&self) -> Option<Rect> {
-        let caret = self.selection?.caret_position()?;
+        let caret = self.model.selection()?.caret_position()?;
         let view = self.view.as_ref().filter(|_| self.app_draws_caret())?;
         caret_rect_in_viewport(
             view,
@@ -58,13 +59,13 @@ impl NotebookApp {
     }
 
     pub(super) fn set_window_focus(&mut self, focused: bool, time: HostTime) {
-        self.caret_blink.set_window_focused(focused, time);
-        self.requests.push(HostRequest::Frame);
+        self.apply_action(Action::FocusWindow(focused), time);
     }
 
     pub(super) fn wake(&mut self, time: HostTime) -> EventOutcome {
         self.wakes.woken();
         self.save_if_due(time);
+        self.retry_closing_if_due(time);
         let lifted = self.wakes.list_drag_hold_is_due(time) && self.lift_held_list_item(time);
         let blink = self.wakes.caret_blink_is_due(time);
         if lifted || blink || self.scrolling.has_momentum() {
