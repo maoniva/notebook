@@ -56,13 +56,14 @@ pub enum ScrollInputStep {
 }
 
 /// The names of the scrolls that [`named_scroll`] knows, in the order a comparison runs them.
-pub const SCROLL_NAMES: [&str; 7] = [
+pub const SCROLL_NAMES: [&str; 8] = [
     "trackpad-drag",
     "wheel",
     "past-the-start",
     "past-the-end",
     "scroll-bar-drag",
     "selection-past-the-end",
+    "selection-past-the-start",
     "selection-held-past-the-end",
 ];
 
@@ -74,7 +75,11 @@ const PAST_AN_END_REFRESHES: usize = 25;
 const WHEEL_CLICKS: usize = 20;
 const KNOB_DRAG_TO: f64 = 0.5;
 const KNOB_DRAG_FROM: f64 = 0.98;
-const SELECTION_DISTANCES_PAST_THE_END: [f64; 9] = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0];
+const SELECTION_DISTANCES_PAST_THE_END: [f64; 10] =
+    [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0, 512.0];
+const SELECTION_DISTANCES_PAST_THE_START: [f64; 10] = [
+    -1.0, -2.0, -4.0, -8.0, -16.0, -32.0, -64.0, -128.0, -256.0, -512.0,
+];
 const SELECTION_HOLD_REFRESHES: usize = 90;
 const SELECTION_HELD_DISTANCE: f64 = 16.0;
 const SELECTION_HELD_REFRESHES: usize = 360;
@@ -88,8 +93,9 @@ const SELECTION_HELD_REFRESHES: usize = 360;
 ///   let go.
 /// - `scroll-bar-drag`: the scroll bar's knob pressed at the end and dragged a refresh at a time to the middle of
 ///   the track.
-/// - `selection-past-the-end`: a press on the text at the start, then the pressed mouse moved 1, 2, 4 and on to 256
+/// - `selection-past-the-end`: a press on the text at the start, then the pressed mouse moved 1, 2, 4 and on to 512
 ///   points below the scroll view, held still for a second and a half at each, then let go.
+/// - `selection-past-the-start`: the same from the end, above the scroll view.
 /// - `selection-held-past-the-end`: a press on the text at the start, then the pressed mouse held still 16 points
 ///   below the scroll view for six seconds, then let go.
 ///
@@ -115,6 +121,10 @@ pub fn named_scroll(name: &str) -> Option<Vec<ScrollInputStep>> {
         "selection-past-the-end" => (
             ScrollInputStep::JumpToStart,
             selection_drag(&SELECTION_DISTANCES_PAST_THE_END, SELECTION_HOLD_REFRESHES),
+        ),
+        "selection-past-the-start" => (
+            ScrollInputStep::JumpToEnd,
+            selection_drag(&SELECTION_DISTANCES_PAST_THE_START, SELECTION_HOLD_REFRESHES),
         ),
         "selection-held-past-the-end" => (
             ScrollInputStep::JumpToStart,
