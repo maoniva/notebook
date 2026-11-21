@@ -2,7 +2,7 @@ use notebook_model::Time;
 use notebook_store::{LaunchRequest, RequestNumber, StorageAnswer, StorageRequest, StoreError};
 use notebook_store_sqlite::start_storage_thread;
 
-use crate::support::{ENVIRONMENT, new_library_path, notebook_save};
+use crate::support::{ENVIRONMENT, new_library, notebook_save};
 
 const fn launch_request() -> LaunchRequest {
     LaunchRequest {
@@ -17,12 +17,16 @@ const fn launch_request() -> LaunchRequest {
 fn requests_are_sent_without_waiting_and_answered_in_order_with_their_numbers() {
     let storage = start_storage_thread().expect("the storage thread starts");
     assert_eq!(storage.try_reply(), None);
+    let library = new_library();
     let requests = [
         (
             RequestNumber(7),
             StorageRequest::ReadAtLaunch(launch_request()),
         ),
-        (RequestNumber(8), StorageRequest::Open(new_library_path())),
+        (
+            RequestNumber(8),
+            StorageRequest::Open(library.to_path_buf()),
+        ),
         (
             RequestNumber(3),
             StorageRequest::Save(Box::new(notebook_save(2, 2))),
@@ -66,8 +70,12 @@ fn the_storage_thread_wakes_the_caller_once_when_asked_and_after_every_reply() {
         counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }));
     assert_eq!(wakes.load(std::sync::atomic::Ordering::SeqCst), 1);
+    let library = new_library();
     for (number, request) in [
-        (RequestNumber(1), StorageRequest::Open(new_library_path())),
+        (
+            RequestNumber(1),
+            StorageRequest::Open(library.to_path_buf()),
+        ),
         (RequestNumber(2), StorageRequest::ReadTextSize),
         (RequestNumber(3), StorageRequest::Close),
     ] {

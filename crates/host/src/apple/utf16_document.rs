@@ -86,6 +86,18 @@ impl<'a> Utf16Document<'a> {
         self.document.text_in_range(self.input_range(range))
     }
 
+    /// The code units in a range within the input text, even where an end falls between the two halves of one
+    /// character: UIKit counts in the string it is given, so one unit more or less would shift its every count.
+    #[must_use]
+    pub fn code_units(&self, range: Utf16Range) -> Vec<u16> {
+        let start = range.start.min(range.end);
+        self.text
+            .encode_utf16()
+            .skip(start)
+            .take(range.len())
+            .collect()
+    }
+
     /// `range` with each end moved to a character's start, and within the input text.
     #[must_use]
     pub fn clamped(&self, range: Utf16Range) -> Utf16Range {

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs scripts against the real program under a virtual X screen of its own, through the script driver, which gives
 # the host each step's input where the platform's events arrive and saves every frame the host presents. Each
-# script's frames, frame log and report go to its own folder. A script that runs under another platform's host
+# script's frames, frame log and report go to its own folder, and the frames of a script that passes are removed. A script that runs under another platform's host
 # abilities is not run. Run it through `livetree task drive`, with script names after `--`.
 #
 # Usage: tools/drive-linux.sh [script-name ...]

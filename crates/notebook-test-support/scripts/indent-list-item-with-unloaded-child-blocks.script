@@ -1,0 +1,43 @@
+# Indenting or outdenting a list item whose child blocks reach past the loaded blocks reads the rest of its note and
+# moves every child block with it, as when they are all loaded.
+
+note
+  body "Shopping"
+  body "Today"
+  bullet "Fruit"
+  bullet indent 1 "Pears"
+  bullet indent 1 "Plums"
+  bullet indent 1 "Figs"
+  body indent 2 "Dried"
+  bullet indent 1 "Dates"
+  bullet indent 1 "Limes"
+  bullet indent 1 "Kiwis"
+  bullet "Bread"
+  bullet "Milk"
+host linux desktop, macos desktop
+app area 800 by 100
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+expect blocks loaded from note 1 block 1 to note 1 block 5 and no others
+press keys for move down
+press keys for move down
+expect caret at note 1 block 3 offset 0
+press keys for indent
+expect handled
+expect blocks loaded from note 1 block 1 to note 1 block 12 and no others
+expect note 1 blocks body "Shopping", body "Today", bullet indent 1 "Fruit", bullet indent 2 "Pears", bullet indent 2 "Plums", bullet indent 2 "Figs", body indent 3 "Dried", bullet indent 2 "Dates", bullet indent 2 "Limes", bullet indent 2 "Kiwis", bullet "Bread", bullet "Milk"
+
+press keys for move to notebook start
+expect blocks loaded from note 1 block 1 to note 1 block 5 and no others
+press keys for move down
+press keys for move down
+expect caret at note 1 block 3 offset 0
+press keys for outdent
+expect handled
+expect note 1 blocks body "Shopping", body "Today", bullet "Fruit", bullet indent 1 "Pears", bullet indent 1 "Plums", bullet indent 1 "Figs", body indent 2 "Dried", bullet indent 1 "Dates", bullet indent 1 "Limes", bullet indent 1 "Kiwis", bullet "Bread", bullet "Milk"
+press keys for undo
+expect note 1 blocks body "Shopping", body "Today", bullet indent 1 "Fruit", bullet indent 2 "Pears", bullet indent 2 "Plums", bullet indent 2 "Figs", body indent 3 "Dried", bullet indent 2 "Dates", bullet indent 2 "Limes", bullet indent 2 "Kiwis", bullet "Bread", bullet "Milk"
+refresh
+expect frame

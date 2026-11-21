@@ -86,7 +86,7 @@ fn the_inverse_of_an_indent_puts_back_every_block_it_moved() {
 }
 
 #[test]
-fn an_indent_across_notes_keeps_each_note_s_first_list_item_at_0() {
+fn an_indent_across_notes_moves_no_list_item_of_a_note_whose_first_list_item_is_its_first_block() {
     let before = blocks(&[
         written((1, 1, 0x40), Kind::Bullet, "a"),
         written((1, 2, 0x80), Kind::Bullet, "b"),
@@ -98,7 +98,7 @@ fn an_indent_across_notes_keeps_each_note_s_first_list_item_at_0() {
     let mut edited = before;
     applied(&mut edited, &planned);
 
-    assert_eq!(indents(&edited), [0, 1, 0, 1]);
+    assert_eq!(indents(&edited), [0, 0, 0, 1]);
 }
 
 #[test]

@@ -106,8 +106,7 @@ fn after_kind(note_block: &NoteBlock, kind: Kind) -> NoteBlock {
 }
 
 #[test]
-fn a_block_that_becomes_a_list_item_is_lowered_to_keep_the_list_item_rule_with_its_list_items_after_it()
- {
+fn a_block_that_becomes_a_list_item_keeps_its_indent_and_so_do_the_list_items_after_it() {
     let before = blocks(&[
         written((1, 1, 0x40), BODY, "first").indented(2),
         written((1, 2, 0x60), BODY, "a"),
@@ -120,10 +119,10 @@ fn a_block_that_becomes_a_list_item_is_lowered_to_keep_the_list_item_rule_with_i
     assert_eq!(
         after(&before, &planned),
         kinds(&[
-            (Kind::Bullet, 0, "first"),
+            (Kind::Bullet, 2, "first"),
             (Kind::Bullet, 0, "a"),
-            (Kind::Bullet, 1, "b"),
-            (Kind::Bullet, 2, "c"),
+            (Kind::Bullet, 3, "b"),
+            (Kind::Bullet, 4, "c"),
         ])
     );
 }
@@ -192,7 +191,7 @@ fn a_kind_edit_that_changes_nothing_or_names_blocks_out_of_order_or_not_loaded_i
 }
 
 #[test]
-fn a_list_item_lowered_at_the_end_of_the_loaded_blocks_needs_the_blocks_after_it() {
+fn a_block_that_becomes_a_list_item_at_the_end_of_the_loaded_blocks_needs_no_block_after_it() {
     let before = blocks(&[
         written((1, 1, 0x40), BODY, "a"),
         written((1, 2, 0x80), BODY, "b").indented(3),
@@ -205,6 +204,6 @@ fn a_list_item_lowered_at_the_end_of_the_loaded_blocks_needs_the_blocks_after_it
 
     assert_eq!(
         plan_edit(&set_kind(2, 2, Kind::Bullet), run, caret(1, "", 0)).map(|_| ()),
-        Err(Refusal::NeighbourNotLoaded)
+        Ok(())
     );
 }

@@ -1,6 +1,6 @@
 # The actions for bullet, numbered and checkbox make every block the selection touches a list item of their kind,
-# and the same action again, when every block touched has that kind, turns them back to body. A block that becomes
-# a list item deeper than the block before it allows is lowered, and stays lowered when it turns back.
+# and the same action again, when every block touched has that kind, turns them back to body. A block keeps its
+# indent, though as a list item it is more than one deeper than the block before it.
 
 note
   body "Packing"
@@ -15,29 +15,29 @@ expect caret at note 1 block 3 offset 6
 press keys for extend selection up
 press keys for bullet
 expect handled
-expect note 1 blocks body "Packing", bullet indent 1 "Socks", bullet "Shirts"
+expect note 1 blocks body "Packing", bullet indent 2 "Socks", bullet "Shirts"
 
 press keys for bullet
-expect note 1 blocks body "Packing", body indent 1 "Socks", body "Shirts"
+expect note 1 blocks body "Packing", body indent 2 "Socks", body "Shirts"
 
 press keys for numbered
-expect note 1 blocks body "Packing", numbered indent 1 "Socks", numbered "Shirts"
+expect note 1 blocks body "Packing", numbered indent 2 "Socks", numbered "Shirts"
 refresh
 expect list numbers 1 1
 
 # Numbered items are not all bullets, so the bullet action makes them bullets rather than body.
 press keys for bullet
-expect note 1 blocks body "Packing", bullet indent 1 "Socks", bullet "Shirts"
+expect note 1 blocks body "Packing", bullet indent 2 "Socks", bullet "Shirts"
 
 press keys for checkbox
-expect note 1 blocks body "Packing", checkbox unchecked indent 1 "Socks", checkbox unchecked "Shirts"
+expect note 1 blocks body "Packing", checkbox unchecked indent 2 "Socks", checkbox unchecked "Shirts"
 
 # A checked checkbox list item counts as the kind checkbox too.
 press keys for move to line end
 press keys for check or uncheck
-expect note 1 blocks body "Packing", checkbox unchecked indent 1 "Socks", checkbox checked "Shirts"
+expect note 1 blocks body "Packing", checkbox unchecked indent 2 "Socks", checkbox checked "Shirts"
 press keys for extend selection up
 press keys for checkbox
-expect note 1 blocks body "Packing", body indent 1 "Socks", body "Shirts"
+expect note 1 blocks body "Packing", body indent 2 "Socks", body "Shirts"
 refresh
 expect frame

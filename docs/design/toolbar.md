@@ -13,7 +13,8 @@ changes (`docs/design/interface-model.md`); that is where its rules live.
 
 The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.
 When the row is wider than the bar, the row **scrolls sideways inside the bar**, clipped to the bar's rounded inside,
-and it starts at its leading end each time the toolbar is placed afresh.
+and it starts at its leading end each time the toolbar is placed afresh. Ticket #103 makes the row the interface
+kit's first scroll view, with the platform's momentum and bounce and no scroll bar (`docs/design/scroll-view.md`).
 
 The bar is see-through glass as near as our renderer draws it: the paper's colour at 92% over what is behind it, a
 hairline of the ink at 12% drawn over its edge, and a shadow of one rounded fill behind it, a pixel wider on each

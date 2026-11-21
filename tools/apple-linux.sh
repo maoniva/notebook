@@ -1,6 +1,7 @@
 # Sourced by the tools that build and sign the Apple apps on Linux, after they set repository_root. It names the
 # folder that holds what was copied from the Mac once (the SDKs and the icon as actool compiled it) and the key that
-# says which compiled icon belongs to the checkout's assets/icon.
+# says which compiled icon belongs to the checkout's assets/icon. `choose_apple_platform <ios|macos>` sets what
+# differs between the two apps.
 #
 # The folder is in the home folder, not under /var/tmp, whose files systemd-tmpfiles deletes 30 days after they were
 # last used: that would take a header the build has not read lately out of the SDK and break a later build.
@@ -9,6 +10,7 @@ apple_folder=${NOTEBOOK_APPLE_FOLDER:-${XDG_DATA_HOME:-$HOME/.local/share}/noteb
 mac_host=${NOTEBOOK_MAC_HOST:-avinoam.local}
 signing_folder=${NOTEBOOK_SIGNING_FOLDER:-$HOME/.config/notebook-rust-signing}
 ios_sdk_link=$apple_folder/sdks/iPhoneOS.sdk
+mac_sdk_link=$apple_folder/sdks/MacOSX.sdk
 
 # Prints a short hash of every file under assets/icon with its path, so that a changed icon gives a new key.
 icon_key() {
@@ -19,4 +21,32 @@ icon_key() {
 
 ios_icon_folder() {
     printf '%s/icons/ios-%s\n' "$apple_folder" "$(icon_key)"
+}
+
+mac_icon_folder() {
+    printf '%s/icons/macos-%s\n' "$apple_folder" "$(icon_key)"
+}
+
+# Sets apple_platform, xcrun_sdk (xcrun's name for the SDK), sdk_prefix (the start of the SDK folder's name),
+# sdk_link, icon_folder and actool_arguments for one platform, or fails with the usage given as its second argument.
+choose_apple_platform() {
+    apple_platform=${1:-}
+    case "$apple_platform" in
+        ios)
+            xcrun_sdk=iphoneos
+            sdk_prefix=iPhoneOS
+            sdk_link=$ios_sdk_link
+            icon_folder=$(ios_icon_folder)
+            actool_arguments="--platform iphoneos --minimum-deployment-target 17.0 --target-device iphone \
+--target-device ipad"
+            ;;
+        macos)
+            xcrun_sdk=macosx
+            sdk_prefix=MacOSX
+            sdk_link=$mac_sdk_link
+            icon_folder=$(mac_icon_folder)
+            actool_arguments="--platform macosx --minimum-deployment-target 13.0 --target-device mac"
+            ;;
+        *) echo "$2" >&2; exit 2 ;;
+    esac
 }

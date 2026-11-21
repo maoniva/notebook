@@ -1,18 +1,17 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use notebook_test_support::{ScratchFolder, ScriptFailure};
 
-static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
+/// A new, empty folder under `/var/tmp/notebook-rust/` for one test's files, removed when the test passes.
+pub fn new_test_folder() -> ScratchFolder {
+    ScratchFolder::new("tests/notebook-test-support").expect("the test folder is made")
+}
 
-/// A new, empty folder under `/var/tmp/notebook-rust/` for one test's files.
-pub fn new_test_folder() -> PathBuf {
-    let folder = PathBuf::from("/var/tmp/notebook-rust/tests/notebook-test-support").join(format!(
-        "{}-{}",
-        std::process::id(),
-        NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)
-    ));
-    if folder.exists() {
-        std::fs::remove_dir_all(&folder).expect("the old test folder is removed");
+/// Removes the library a script that failed on purpose kept on disk.
+pub fn remove_kept_library(failure: &ScriptFailure) {
+    if let Some(folder) = failure
+        .kept_library
+        .as_ref()
+        .and_then(|library| library.parent())
+    {
+        std::fs::remove_dir_all(folder).expect("the kept library is removed");
     }
-    std::fs::create_dir_all(&folder).expect("the test folder is made");
-    folder
 }
