@@ -154,7 +154,9 @@ pub fn place_starter_library(
         starter_library: starter_library.to_path_buf(),
         reason: error.to_string(),
     };
-    if library_file.try_exists().map_err(refused)? || !starter_library.try_exists().map_err(refused)? {
+    if library_file.try_exists().map_err(refused)?
+        || !starter_library.try_exists().map_err(refused)?
+    {
         return Ok(());
     }
     let mut partial_name = library_file.as_os_str().to_owned();
