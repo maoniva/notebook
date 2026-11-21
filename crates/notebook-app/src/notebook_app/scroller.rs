@@ -109,7 +109,7 @@ impl NotebookApp {
         if !self.owns_scroller() {
             return EventOutcome::Ignored;
         }
-        self.withdraw_toolbar_for_scroller(motion);
+        self.hide_toolbar_for_scroller(motion);
         self.follow_scroller(scroller_offset);
         self.follow_new_note_pull(motion, time)
     }
@@ -144,7 +144,7 @@ impl NotebookApp {
 
 impl NotebookApp {
     pub(super) fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
-        self.withdraw_toolbar();
+        self.hide_toolbar();
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let Some(view) = self.view.as_mut() else {
             return;

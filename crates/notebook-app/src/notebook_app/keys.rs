@@ -1,11 +1,12 @@
-use host_contract::{EventOutcome, HostRequest, HostTime, KeyEvent, TextCommand};
+use host_contract::{EventOutcome, HostTime, KeyEvent, TextCommand};
 use notebook_editor::{
-    Action, CaretBlock, TypedPiece, action_for_key, action_for_text_command, move_selection,
+    Action, CaretBlock, NamedAction, ReadFirst, action_for_key, action_for_text_command,
 };
 use notebook_model::TextPosition;
 use notebook_store::Direction;
 
 use super::NotebookApp;
+use super::applying::caret_blocks;
 use crate::environment::picture;
 
 impl NotebookApp {
@@ -16,7 +17,7 @@ impl NotebookApp {
         action_for_key(key, state.abilities.key_conventions).map_or(
             EventOutcome::Ignored,
             |action| {
-                self.withdraw_toolbar_for_key(action);
+                self.hide_toolbar_for_key(action);
                 self.run_action(action, time)
             },
         )
@@ -28,85 +29,29 @@ impl NotebookApp {
         time: HostTime,
     ) -> EventOutcome {
         action_for_text_command(command).map_or(EventOutcome::Ignored, |action| {
-            self.withdraw_toolbar_for_key(action);
+            self.hide_toolbar_for_key(action);
             self.run_action(action, time)
         })
     }
 
-    pub(super) fn run_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
-        if acts_on_selection(action) && !self.selection_is_loaded() && self.read_selection_back() {
-            self.report_own_change(false);
+    pub(super) fn run_action(&mut self, action: NamedAction, time: HostTime) -> EventOutcome {
+        let mut reads_made = Vec::new();
+        if action.acts_on_selection() && !self.selection_is_loaded() {
+            if self.read_selection_back() {
+                self.report_own_change(false);
+            }
+            reads_made.push(ReadFirst::Selection);
         }
         self.bring_view_up_to_date();
         self.end_composition_for_own_change();
-        if !matches!(action, Action::ToggleFormat(_)) {
-            self.held_typing_format = None;
+        if reads_beside_selection(action) && self.model.selection().is_some() {
+            self.wait_for_storage();
         }
-        match action {
-            Action::Move(_) | Action::Extend(_) | Action::SplitBlock | Action::Delete(_) => {
-                self.move_selection_for(action, time)
-            }
-            Action::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, time),
-            Action::SelectAll => self.select_note(time),
-            Action::Cut => self.copy_selection(true),
-            Action::Copy => self.copy_selection(false),
-            Action::Paste => self.ask_to_paste(),
-            Action::Undo => self.undo(time),
-            Action::Redo => self.redo(time),
-            Action::ToggleFormat(format) => self.toggle_format(format, time),
-            Action::SetKind(_)
-            | Action::ToggleListKind(_)
-            | Action::ToggleChecked
-            | Action::Indent
-            | Action::Outdent
-            | Action::MoveBlocks(_) => self.run_kind_action(action, time),
-            Action::NewNote => self.new_note(time),
-            Action::ChangeTextSize(change) => self.change_text_size(change, time),
-            Action::Cancel => self.cancel_list_drag(time),
+        let outcome = self.apply_action_after(Action::Named(action), reads_made, time);
+        if action == NamedAction::Cancel {
+            return self.cancel_list_drag(time);
         }
-    }
-
-    fn move_selection_for(&mut self, action: Action, time: HostTime) -> EventOutcome {
-        let Some(selection) = self.selection else {
-            return EventOutcome::Ignored;
-        };
-        self.load_blocks_beside(selection.head);
-        self.load_blocks_beside(selection.anchor);
-        let edited = match action {
-            Action::SplitBlock => self.type_pieces(&[TypedPiece::LineBreak]),
-            Action::Delete(movement) => self.delete_towards(movement),
-            _ => return self.move_selection_by(action, time),
-        };
-        if !edited {
-            return EventOutcome::Ignored;
-        }
-        self.show_selection_moved(time, true);
-        EventOutcome::Handled
-    }
-
-    pub(super) fn show_selection_moved(&mut self, time: HostTime, text_changed: bool) {
-        self.caret_blink.restart(time);
-        if let Some(selection) = self.selection {
-            self.reveal(selection.head);
-        }
-        self.requests.push(HostRequest::Frame);
-        self.report_own_change(text_changed);
-    }
-
-    fn move_selection_by(&mut self, action: Action, time: HostTime) -> EventOutcome {
-        let Some(selection) = self.selection else {
-            return EventOutcome::Ignored;
-        };
-        let Some(moved) = self
-            .with_caret_blocks(|blocks| move_selection(blocks, selection, self.caret_goal, action))
-            .flatten()
-        else {
-            return EventOutcome::Ignored;
-        };
-        self.selection = Some(moved.selection);
-        self.caret_goal = moved.caret_goal;
-        self.show_selection_moved(time, false);
-        EventOutcome::Handled
+        outcome
     }
 
     pub(super) fn load_blocks_beside(&mut self, position: TextPosition) {
@@ -130,33 +75,23 @@ impl NotebookApp {
         use_blocks: impl FnOnce(&[CaretBlock<'_>]) -> T,
     ) -> Option<T> {
         let text_left = f32::from(picture(self.host_state?).text_left);
-        let blocks: Vec<CaretBlock<'_>> = self
-            .library
-            .loaded_blocks()
-            .iter()
-            .filter_map(|note_block| {
-                let block = note_block.block.id();
-                let layout = self.layouts.get(&block)?;
-                Some(CaretBlock {
-                    block,
-                    text: note_block.block.text(),
-                    layout: layout.paragraph(),
-                    paragraph_left: text_left + f32::from(layout.text_left()),
-                })
-            })
-            .collect();
+        let blocks = caret_blocks(&self.library, &self.layouts, text_left);
         Some(use_blocks(&blocks))
     }
 }
 
-const fn acts_on_selection(action: Action) -> bool {
-    !matches!(
+const fn reads_beside_selection(action: NamedAction) -> bool {
+    matches!(
         action,
-        Action::MoveToNotebookEnd(_)
-            | Action::NewNote
-            | Action::Undo
-            | Action::Redo
-            | Action::ChangeTextSize(_)
-            | Action::Cancel
+        NamedAction::Move(_)
+            | NamedAction::Extend(_)
+            | NamedAction::SplitBlock
+            | NamedAction::Delete(_)
+            | NamedAction::SetKind(_)
+            | NamedAction::ToggleListKind(_)
+            | NamedAction::ToggleChecked
+            | NamedAction::Indent
+            | NamedAction::Outdent
+            | NamedAction::MoveBlocks(_)
     )
 }

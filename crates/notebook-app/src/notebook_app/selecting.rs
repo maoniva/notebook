@@ -1,6 +1,6 @@
 use geometry::{Point, pixels_from_whole_u32};
 use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollReason};
-use notebook_editor::{DragScrolling, PointerSelecting, SelectingBy};
+use notebook_editor::{DragScrolling, PointerSelecting, SelectingBy, UnmovedChange};
 
 use notebook_view::NotebookView;
 
@@ -16,7 +16,7 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return EventOutcome::Ignored;
         };
-        let extended = PointerSelecting::extended(self.selection, modifiers);
+        let extended = PointerSelecting::extended(self.model.selection(), modifiers);
         let by = if extended.is_some() {
             self.click_counting.forget();
             SelectingBy::Character
@@ -31,13 +31,12 @@ impl NotebookApp {
             return EventOutcome::Ignored;
         };
         let (selecting, selection) = PointerSelecting::start(point, unit, by, extended);
-        self.selection = Some(selection);
-        self.held_typing_format = None;
+        self.apply_unmoved(UnmovedChange::SetSelection(selection));
+        self.apply_unmoved(UnmovedChange::LetGoOfTypingFormat);
         self.library.end_undo_step();
-        self.caret_goal = None;
         self.pointer_selecting = Some(selecting);
         self.caret_blink.restart(time);
-        self.offer_toolbar();
+        self.show_toolbar();
         self.report_own_change(false);
         EventOutcome::Handled
     }
@@ -99,7 +98,11 @@ impl NotebookApp {
         }) else {
             return false;
         };
-        self.selection.replace(selection) != Some(selection)
+        let moved = self.model.selection() != Some(selection);
+        if moved {
+            self.apply_unmoved(UnmovedChange::SetSelection(selection));
+        }
+        moved
     }
 
     pub(super) const fn stop_selecting(&mut self) {

@@ -7,7 +7,7 @@ use text_layout::TextLayoutEnvironment;
 use crate::block_layouts::LayingOut;
 use crate::environment::text_layout_environment;
 use host_contract::HostRequest;
-use notebook_model::Selection;
+use notebook_editor::Action;
 
 impl NotebookApp {
     pub(super) fn bring_view_up_to_date(&mut self) {
@@ -33,7 +33,7 @@ impl NotebookApp {
         } else {
             laying_out
         };
-        let environment = text_layout_environment(state, self.text_size);
+        let environment = text_layout_environment(state, self.model.text_size());
         if self.far_read_has_come() {
             match (laying_out, self.layout_amount_left_in_frame) {
                 (LayingOut::EveryLoadedBlock, _) => {
@@ -53,11 +53,13 @@ impl NotebookApp {
         } else {
             self.view = self.open_view(environment, run);
         }
-        if self.selection.is_none() {
-            self.selection = self
+        if self.model.selection().is_none() {
+            let caret = self
                 .placing_caret()
-                .and_then(|placing| placing.caret_at_launch())
-                .map(Selection::caret);
+                .and_then(|placing| placing.caret_at_launch());
+            if let Some(caret) = caret {
+                self.apply_action(Action::PlaceCaretAtLaunch(caret), self.last_event_time);
+            }
             self.start_text_input();
         }
         brought_blocks
