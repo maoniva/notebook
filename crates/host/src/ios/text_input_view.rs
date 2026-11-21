@@ -1,5 +1,6 @@
 mod answers;
 mod calls;
+mod edge_scrolling;
 mod edit_menu;
 mod following;
 mod tap_watch;
@@ -16,6 +17,7 @@ use objc2_foundation::{
     NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSItemProvider,
     NSObject, NSObjectProtocol, NSRange, NSSet, NSString,
 };
+use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
     NSWritingDirection, UIColor, UIEditMenuConfiguration, UIEditMenuInteraction,
     UIEditMenuInteractionDelegate, UIEvent, UIGestureRecognizer, UIKeyInput, UIMenu, UIMenuElement,
@@ -30,6 +32,7 @@ use super::line_tokenizer::LineTokenizer;
 use super::scroll_view::HostScrollView;
 use super::text_positions::{TextPosition, TextRange};
 use crate::apple::{Utf16Document, Utf16Range};
+use edge_scrolling::HandleDrag;
 use tap_watch::TapWatch;
 
 /// What the text input view keeps between UIKit's calls.
@@ -43,6 +46,7 @@ pub struct TextInputIvars {
     app_keys: RefCell<Vec<isize>>,
     edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
     tap_watch: OnceCell<Retained<TapWatch>>,
+    handle_drag: HandleDrag,
 }
 
 define_class!(
@@ -141,6 +145,11 @@ define_class!(
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             self.touches_up(touches, event, true);
+        }
+
+        #[unsafe(method(scrollAtHandleEdge:))]
+        fn scroll_at_handle_edge(&self, display_link: &CADisplayLink) {
+            self.scroll_at_edge(display_link.timestamp());
         }
 
         #[unsafe(method(pressesBegan:withEvent:))]
@@ -253,6 +262,7 @@ define_class!(
         fn set_selected_text_range(&self, range: Option<&UITextRange>) {
             if let Some(range) = range.and_then(TextRange::units_of) {
                 self.note_selection_set(range);
+                self.note_dragged_end(range);
                 self.note_selection_changed_unless(range);
                 self.select_and_tell(range);
             }
@@ -448,6 +458,7 @@ impl TextInputView {
             app_keys: RefCell::new(Vec::new()),
             edit_menu: OnceCell::new(),
             tap_watch: OnceCell::new(),
+            handle_drag: HandleDrag::default(),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };

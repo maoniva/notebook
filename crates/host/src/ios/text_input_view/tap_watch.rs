@@ -3,17 +3,21 @@ use std::time::{Duration, Instant};
 
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2_core_foundation::CGPoint;
 use objc2_foundation::{NSObject, NSSet};
-use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIGestureRecognizerState, UITouch};
+use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIGestureRecognizerState, UITouch, UIView};
+
+use super::TextInputView;
 
 const TAP_LONGEST_PRESS: Duration = Duration::from_millis(350);
 const TAP_LATEST_ASK: Duration = Duration::from_millis(500);
 
-/// When the last touch on the text input view began and was last seen, whether it is still down, and when the
-/// platform last changed the selection.
+/// When the last touch on the text input view began and was last seen, whether it is still down, where it is in the
+/// window, and when the platform last changed the selection.
 #[derive(Default)]
 pub struct TapTimes {
     touching: Cell<bool>,
+    finger_in_window: Cell<Option<CGPoint>>,
     began: Cell<Option<Instant>>,
     last_seen: Cell<Option<Instant>>,
     selection_changed: Cell<Option<Instant>>,
@@ -28,28 +32,30 @@ define_class!(
 
     impl TapWatch {
         #[unsafe(method(touchesBegan:withEvent:))]
-        fn touches_began(&self, _touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
+        fn touches_began(&self, touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
             let now = Instant::now();
             self.ivars().touching.set(true);
             self.ivars().began.set(Some(now));
             self.ivars().last_seen.set(Some(now));
+            self.see_finger(touches);
         }
 
         #[unsafe(method(touchesMoved:withEvent:))]
-        fn touches_moved(&self, _touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
+        fn touches_moved(&self, touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
             self.ivars().last_seen.set(Some(Instant::now()));
+            self.see_finger(touches);
         }
 
         #[unsafe(method(touchesEnded:withEvent:))]
         fn touches_ended(&self, _touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
             self.ivars().last_seen.set(Some(Instant::now()));
-            self.ivars().touching.set(false);
+            self.lift_finger();
             self.setState(UIGestureRecognizerState::Failed);
         }
 
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, _touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
-            self.ivars().touching.set(false);
+            self.lift_finger();
             self.setState(UIGestureRecognizerState::Failed);
         }
 
@@ -82,6 +88,20 @@ impl TapWatch {
         self.ivars().selection_changed.set(Some(Instant::now()));
     }
 
+    /// Where the finger is in the window while one finger drags a selection the platform changed since it touched
+    /// down, as when it drags a selection handle.
+    pub fn finger_dragging_selection(&self) -> Option<CGPoint> {
+        let times = self.ivars();
+        let changed_since_down = match (times.began.get(), times.selection_changed.get()) {
+            (Some(began), Some(changed)) => changed >= began,
+            _ => false,
+        };
+        times
+            .finger_in_window
+            .get()
+            .filter(|_| times.touching.get() && changed_since_down)
+    }
+
     /// Whether the last touch was a tap that ended a moment ago and left the selection as it was.
     pub fn after_tap_in_place(&self) -> bool {
         let times = self.ivars();
@@ -95,5 +115,32 @@ impl TapWatch {
                 .selection_changed
                 .get()
                 .is_none_or(|changed| changed < began)
+    }
+}
+
+impl TapWatch {
+    fn see_finger(&self, touches: &NSSet<UITouch>) {
+        let place = (touches.count() == 1)
+            .then(|| touches.anyObject())
+            .flatten()
+            .map(|touch| touch.locationInView(None));
+        self.ivars().finger_in_window.set(place);
+        self.tell_text_input_view();
+    }
+
+    fn lift_finger(&self) {
+        self.ivars().touching.set(false);
+        self.ivars().finger_in_window.set(None);
+        self.tell_text_input_view();
+    }
+
+    fn tell_text_input_view(&self) {
+        let view: Option<Retained<UIView>> = self.view();
+        if let Some(view) = view.as_deref().and_then(|view| {
+            let object: &objc2::runtime::AnyObject = view.as_ref();
+            object.downcast_ref::<TextInputView>()
+        }) {
+            view.follow_handle_drag();
+        }
     }
 }
