@@ -455,6 +455,31 @@ budgets for a keystroke and a key press to its frame.
 4. **#97: drawing a frame only reads.** `advance_to` and the drawing function above, with the edge scroll's
    `DragSelection` sent from the step before drawing.
 
+### Where the first stage departs from this note
+
+#94 built the first stage with these differences, each kept so that no behaviour changes until a later stage moves
+what it depends on:
+
+- **The toolbar and keys.** A key or a text command whose named action moves the caret turns into `HideToolbar`
+  and then the action, and the actions themselves leave the toolbar as it is: a toolbar control's Select All keeps
+  the toolbar shown, as before. #98 and #99 write the toolbar's rules into `apply`.
+- **The door has four variants**: `SetSelection`, `KeepTypingFormatAt`, `LetGoOfTypingFormatUnless` and
+  `LetGoOfTypingFormat`. The toolbar is shown and hidden by `ShowToolbar` and `HideToolbar`, which need no door.
+- **The typing format** is `Option<TypingFormat>`, which keeps the caret it was set at, while typing and the
+  platform's selection still move the caret through the door.
+- **Composing text and the dragged list item** stay in the shell. The shell ends a composition before applying a
+  named action, and reads the selection back before that when its blocks were let go of, since ending the
+  composition needs its block; that read is passed to `apply` as made. `Cancel` changes nothing in the model and is
+  not taken; the shell puts the dragged list item back. `ShowEditMenu` ends no composition, reads nothing and keeps
+  the typing format, as the toolbar's more control did. `ContentChange::JoinLatestUndoSteps` and
+  `Ask::EndPlatformComposing` come with composing.
+- **The text size.** The model is made with the text size and `TextSizeSteps`, the sizes and the default, since the
+  theme's sizes live in `notebook-drawing`. `ChangeTextSize` asks nothing; the shell follows the new size, laying out
+  anew and telling text input then.
+- **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
+  `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
+  shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did.
+
 The rules that come after are written into `apply`: when the toolbar shows and hides on the iPhone (#98) and with a
 mouse (#99), the keys for a note's ends (#100) and the hidden caret in an unfocused window (#101), which reads window
 focus when drawing.

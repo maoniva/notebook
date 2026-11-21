@@ -72,7 +72,7 @@ impl NotebookApp {
             return 0;
         };
         let (mut above, mut below) = laid_out_reach(view);
-        let environment = text_layout_environment(state, self.text_size);
+        let environment = text_layout_environment(state, self.model.text_size());
         let loaded = self.library.loaded_blocks();
         let numbers = list_numbers(loaded);
         let mut laid_out = 0;
@@ -174,12 +174,12 @@ impl NotebookApp {
             .iter()
             .map(|note_block| note_block.block.id())
             .collect();
-        let dropped_above = self
-            .library
-            .unload(Direction::Backward, drop_above, self.selection);
-        let dropped_below = self
-            .library
-            .unload(Direction::Forward, drop_below, self.selection);
+        let dropped_above =
+            self.library
+                .unload(Direction::Backward, drop_above, self.model.selection());
+        let dropped_below =
+            self.library
+                .unload(Direction::Forward, drop_below, self.model.selection());
         let far_blocks = blocks[..dropped_above]
             .iter()
             .chain(&blocks[blocks.len() - dropped_below..]);
