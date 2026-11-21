@@ -9,10 +9,9 @@ use notebook_view::{NotebookView, ViewportAnchor};
 use crate::drag_scrolling::{DragScrolling, LIST_DRAG_SCROLL_SPEED};
 use crate::interface_model::Action;
 use crate::list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
-use crate::list_drag_outcomes::{
-    ListDragFrame, ListDragMove, ListDragRelease, ListDragScene, MovedBlock,
-};
+use crate::list_drag_outcomes::{ListDragFrame, ListDragMove, ListDragRelease, MovedBlock};
 use crate::list_drag_place::{DragPointer, ListDragPlace, list_drag_place};
+use crate::list_drag_scene::ListDragScene;
 use crate::list_drag_slides::{
     Slide, block_tops, distance_into_edge, extents, notebook_y, remaining,
 };

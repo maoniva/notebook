@@ -4,8 +4,9 @@ use notebook_model::{
     Block, BlockId, Formats, Fragment, Indent, NoteId, Selection, TextOffset, TextPosition,
 };
 
-use crate::actions::{NamedAction, NotebookEnd, TextSizeChange};
+use crate::actions::{NamedAction, NotebookEnd};
 use crate::caret_movement::{CaretBlock, SelectionWithCaretGoal};
+use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
 mod applying;
@@ -53,36 +54,6 @@ pub enum ToolbarShowing {
     Hidden,
     /// It floats beside the selection.
     Shown,
-}
-
-/// The text sizes the keys for the text size step through, in whole pixels from the smallest, and the one the key
-/// for the default text size goes back to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TextSizeSteps {
-    /// The sizes, smallest first.
-    pub sizes: &'static [u16],
-    /// The default size.
-    pub default: u16,
-}
-
-impl TextSizeSteps {
-    /// The size `change` steps `text_size` to: the next size up or down, staying at the largest or smallest, or the
-    /// default.
-    #[must_use]
-    pub fn stepped(self, text_size: u16, change: TextSizeChange) -> u16 {
-        let larger = self.sizes.iter().copied().find(|size| *size > text_size);
-        let smaller = self
-            .sizes
-            .iter()
-            .rev()
-            .copied()
-            .find(|size| *size < text_size);
-        match change {
-            TextSizeChange::Larger => larger.unwrap_or(text_size),
-            TextSizeChange::Smaller => smaller.unwrap_or(text_size),
-            TextSizeChange::Default => self.default,
-        }
-    }
 }
 
 /// Something the interface asks the app to do: a named action, or one that carries what input made.
@@ -399,29 +370,19 @@ impl InterfaceModel {
             Action::Named(named) => changed.apply_named(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
             Action::PlaceCaretAtLaunch(caret) => changed.place_caret_at_launch(caret),
-            Action::FocusWindow(focused) => {
-                changed.window_focused = focused;
-                true
+            Action::FocusWindow(focused) => changed.focus_window(focused),
+            Action::ShowToolbar => changed.set_toolbar(ToolbarShowing::Shown),
+            Action::HideToolbar => changed.set_toolbar(ToolbarShowing::Hidden),
+            Action::Press { selection, button } => changed.press(selection, button, &mut applying),
+            Action::ReleasePress => changed.release_press(),
+            Action::DragSelection(selection) => changed.drag_selection(selection),
+            Action::ToggleCheckedAt(item) => changed.toggle_checked_at(item, &mut applying)?,
+            Action::LiftListItem(item) => changed.lift_list_item(item),
+            Action::DropListItem { gap, indent } => {
+                changed.drop_list_item(gap, indent, &mut applying)?
             }
-            Action::ShowToolbar => {
-                changed.toolbar = ToolbarShowing::Shown;
-                true
-            }
-            Action::HideToolbar => {
-                changed.toolbar = ToolbarShowing::Hidden;
-                true
-            }
-            Action::Press { .. }
-            | Action::ReleasePress
-            | Action::DragSelection(_)
-            | Action::ToggleCheckedAt(_)
-            | Action::LiftListItem(_)
-            | Action::DropListItem { .. }
-            | Action::PutBackListItem => changed.apply_gesture(&action, &mut applying)?,
-            Action::SelectFromPlatform(selection) => {
-                changed.select_from_platform(selection);
-                true
-            }
+            Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
+            Action::SelectFromPlatform(selection) => changed.select_from_platform(selection),
             Action::Type { over, text } => changed.type_text(over, &text, &mut applying)?,
             Action::Compose {
                 over,
@@ -443,8 +404,7 @@ impl InterfaceModel {
             Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
             Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
             Action::EditMenuWanted { after_tap_in_place } => {
-                changed.toolbar = self.toolbar_when_edit_menu_wanted(after_tap_in_place);
-                true
+                changed.edit_menu_wanted(after_tap_in_place)
             }
         };
         let applied = applying.finish(taken);
@@ -452,16 +412,27 @@ impl InterfaceModel {
         Ok(applied)
     }
 
-    fn toolbar_when_edit_menu_wanted(&self, after_tap_in_place: bool) -> ToolbarShowing {
+    fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
         let caret_tapped_in_place = after_tap_in_place
             && self
                 .selection
                 .is_some_and(|selection| selection.selection().is_caret());
-        if caret_tapped_in_place && self.toolbar == ToolbarShowing::Shown {
+        self.toolbar = if caret_tapped_in_place && self.toolbar == ToolbarShowing::Shown {
             ToolbarShowing::Hidden
         } else {
             ToolbarShowing::Shown
-        }
+        };
+        true
+    }
+
+    const fn focus_window(&mut self, focused: bool) -> bool {
+        self.window_focused = focused;
+        true
+    }
+
+    const fn set_toolbar(&mut self, toolbar: ToolbarShowing) -> bool {
+        self.toolbar = toolbar;
+        true
     }
 
     const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {

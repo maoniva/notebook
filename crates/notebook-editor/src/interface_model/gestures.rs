@@ -4,39 +4,22 @@ use notebook_model::{BlockId, Indent, Kind, Selection};
 
 use super::applying::Applying;
 use super::named::loaded_block;
-use super::{
-    Action, Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing,
-};
+use super::{Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing};
 use crate::actions::NamedAction;
 use crate::kinds::kind_edit;
 
 impl InterfaceModel {
-    pub(super) fn apply_gesture(
-        &mut self,
-        gesture: &Action,
-        applying: &mut Applying<'_, impl LoadedNotebook>,
-    ) -> Result<bool, ReadFirst> {
-        Ok(match *gesture {
-            Action::Press {
-                selection, button, ..
-            } => self.press(selection, button, applying),
-            Action::ReleasePress => self.release_press(),
-            Action::DragSelection(selection) => {
-                self.set_selection(selection);
-                true
-            }
-            Action::ToggleCheckedAt(item) => self.toggle_checked_at(item, applying)?,
-            Action::LiftListItem(item) => {
-                self.dragged_list_item = Some(item);
-                true
-            }
-            Action::DropListItem { gap, indent } => self.drop_list_item(gap, indent, applying)?,
-            Action::PutBackListItem => self.dragged_list_item.take().is_some(),
-            _ => false,
-        })
+    pub(super) const fn drag_selection(&mut self, selection: Selection) -> bool {
+        self.set_selection(selection);
+        true
     }
 
-    fn press(
+    pub(super) const fn lift_list_item(&mut self, item: BlockId) -> bool {
+        self.dragged_list_item = Some(item);
+        true
+    }
+
+    pub(super) fn press(
         &mut self,
         selection: Selection,
         button: PointerButton,
@@ -54,7 +37,7 @@ impl InterfaceModel {
         true
     }
 
-    fn release_press(&mut self) -> bool {
+    pub(super) fn release_press(&mut self) -> bool {
         let holds_characters = self
             .selection()
             .is_some_and(|selection| !selection.is_caret());
@@ -64,7 +47,7 @@ impl InterfaceModel {
         holds_characters
     }
 
-    fn toggle_checked_at(
+    pub(super) fn toggle_checked_at(
         &mut self,
         item: BlockId,
         applying: &mut Applying<'_, impl LoadedNotebook>,
@@ -80,7 +63,7 @@ impl InterfaceModel {
         Ok(true)
     }
 
-    fn drop_list_item(
+    pub(super) fn drop_list_item(
         &mut self,
         gap: usize,
         indent: Indent,

@@ -24,7 +24,7 @@ impl InterfaceModel {
         }
     }
 
-    pub(super) fn select_from_platform(&mut self, selection: Selection) {
+    pub(super) fn select_from_platform(&mut self, selection: Selection) -> bool {
         let selection = self.selection().map_or(selection, |kept| {
             let keep =
                 |set: TextPosition, kept: TextPosition| if set.is_at(kept) { kept } else { set };
@@ -38,6 +38,7 @@ impl InterfaceModel {
         }
         self.let_go_of_typing_format_unless(selection);
         self.set_selection(selection);
+        true
     }
 
     pub(super) fn type_text(
