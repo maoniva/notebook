@@ -13,7 +13,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 4761
+expect viewport offset 5049
 press at 240 300
 expect caret at note 4 block 12 offset 518
 
@@ -22,21 +22,21 @@ move pointer to 240 -40
 expect handled
 refresh
 expect frame
-expect viewport offset 4761
+expect viewport offset 5049
 wait 100 ms
 refresh
 expect frame
-expect viewport offset 4715
+expect viewport offset 5003
 wait 1000 ms
 refresh
-expect viewport offset 4255
+expect viewport offset 4543
 
-# 100 pixels above, for three seconds.
+# 100 pixels above, for 3,272 ms.
 move pointer to 240 -100
-wait 3000 ms
+wait 3272 ms
 refresh
 expect viewport offset 1075
-expect selection from note 4 block 12 offset 518 to note 1 block 4 offset 1327
+expect selection from note 4 block 12 offset 518 to note 1 block 4 offset 1283
 expect blocks loaded from note 1 block 4 to note 4 block 12
 
 # Back inside the viewport, the scrolling stops and the head follows the pointer.
@@ -68,4 +68,4 @@ expect blocks loaded from note 1 block 1 to note 4 block 12
 
 # The release shows the toolbar over the selection.
 refresh
-expect toolbar at 63 32 354 by 36
+expect toolbar at 63 68 354 by 36

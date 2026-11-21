@@ -2,7 +2,7 @@
 # the pointer: from the start of its text to its end, across its wrapped lines. Dragging after it selects by whole
 # blocks, up or down. A fourth quick press selects the block again.
 #
-# The first note is that of click-places-caret: the blocks' tops are 192, 250 and 310, and its body block's text is
+# The first note is that of click-places-caret: the blocks' tops are 199, 257 and 317, and its body block's text is
 # 109 bytes long, on two lines.
 
 note
@@ -15,34 +15,34 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect viewport offset 0
-expect block tops 192 250 310
+expect block tops 199 257 317
 
-click at 150 260
+click at 150 267
 wait 100 ms
-click at 150 260
+click at 150 267
 wait 100 ms
-click at 150 260
+click at 150 267
 expect handled
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 109
 
 wait 100 ms
-click at 150 260
+click at 150 267
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 109
 
 # Three presses, the last held and dragged up into the heading: the selection runs from the end of the body block to
 # the start of the heading.
 wait 600 ms
-click at 150 285
+click at 150 292
 wait 100 ms
-click at 150 285
+click at 150 292
 wait 100 ms
-press at 150 285
+press at 150 292
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 109
-move pointer to 300 210
+move pointer to 300 217
 expect selection from note 1 block 2 offset 109 to note 1 block 1 offset 0
 
 # Down into the bullet.
-move pointer to 300 320
+move pointer to 300 327
 expect selection from note 1 block 2 offset 0 to note 1 block 3 offset 6
-release at 300 320
+release at 300 327
 refresh

@@ -15,4 +15,4 @@ repeat until no frame, scroll 360 pixels up, refresh, expect no drift
 
 # At the start, the first block sits below its note view's top margin, with no blank paper above it.
 expect viewport offset 0
-expect block tops 64 98 418 452 564 650
+expect block tops 100 134 454 488 600 686

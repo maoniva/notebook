@@ -11,22 +11,22 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect scroller moves notebook 4761 of 5121 for jump
-move scroller notebook to 3765 settled
+expect scroller moves notebook 5049 of 5409 for jump
+move scroller notebook to 4017 settled
 refresh
 expect no caret drawn
-expect viewport offset 3705
-expect block tops 3615 3883 3943 3977 4037
+expect viewport offset 3957
+expect block tops 3867 4135 4195 4229 4289
 expect viewport anchor at note 4 block 1, -90 pixels below the viewport top
-expect scroller moves notebook 3705 of 5061 for keep motion
+expect scroller moves notebook 3957 of 5349 for keep motion
 
 press keys for smaller text size
 expect handled
 expect text size 16
 expect viewport anchor at note 4 block 1, -90 pixels below the viewport top
-expect viewport offset 3317
+expect viewport offset 3617
 refresh
 expect frame
 expect no caret drawn
-expect block tops 3227 3476 3532 3564 3620 3676
-expect scroller moves notebook 3317 of 4531 for keep motion
+expect block tops 3527 3776 3832 3864 3920 3976
+expect scroller moves notebook 3617 of 4867 for keep motion

@@ -3,8 +3,8 @@
 # does not follow dragging a selection past the viewport (drag-past-the-viewport.script). The lifted item stays under
 # the pointer, and lands where the scrolling has brought it.
 #
-# The notebook view is 64 + 20 items of 34 + 64 pixels, and opens scrolled to its end, 600 pixels above it. Item 6's
-# top is 64 + 5 times 34, at 26 in the viewport.
+# The notebook view is 100 + 20 items of 34 + 100 pixels, and opens scrolled to its end, 600 pixels above it. Item
+# 6's top is 100 + 5 times 34, at -10 in the viewport, and the press is 13 pixels below it.
 
 note
   bullet "Item 1"
@@ -32,24 +32,27 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-expect viewport offset 208
-press at 96 39
+expect viewport offset 280
+press at 96 3
 
 # 10 pixels from the top is 34 pixels into the band: 680 pixels a second, timed from the first frame.
 move pointer to 96 10
 refresh
-expect viewport offset 208
+expect viewport offset 280
 expect lifted item drawn at 80 -3
 wait 100 ms
 refresh
-expect viewport offset 140
+expect viewport offset 212
 expect lifted item drawn at 80 -3
 wait 100 ms
 refresh
-expect viewport offset 72
+expect viewport offset 144
 wait 100 ms
 refresh
-expect viewport offset 4
+expect viewport offset 76
+wait 100 ms
+refresh
+expect viewport offset 8
 wait 100 ms
 refresh
 expect viewport offset 0

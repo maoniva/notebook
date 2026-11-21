@@ -158,20 +158,20 @@ host linux desktop
 app area 480 by 720
 launched at 2026-09-21 14:13:20
 
-# The launch read starts at item 92, so items 131 to 150 are drawn with their numbers in the first frame.
+# The launch read starts at item 92, so items 132 to 150 are drawn with their numbers in the first frame.
 refresh
-expect list numbers 131 132 133 134 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150
+expect list numbers 132 133 134 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150
 
 # Scrolling up reads the blocks above, back to the start of the list, and the items they bring are numbered on
 # from those loaded. Back at the end, after the blocks at the top are let go of, every number is as it was.
 scroll 50 lines up
 refresh
-expect list numbers 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38
+expect list numbers 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 
 scroll 100 lines up
 refresh
-expect list numbers 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+expect list numbers 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18
 
 scroll 200 lines down
 refresh
-expect list numbers 131 132 133 134 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150
+expect list numbers 132 133 134 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150

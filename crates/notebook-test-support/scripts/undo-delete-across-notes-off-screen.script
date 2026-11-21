@@ -107,7 +107,7 @@ expect note 2 blocks body "amma", body "Delta"
 press keys for move to notebook end
 refresh
 expect blocks loaded from note 3 block 75 to note 3 block 80 and no others
-expect scroller moves notebook 3408 of 3528 for jump, 0 of 3528 for jump, 3408 of 3528 for jump
+expect scroller moves notebook 3624 of 3744 for jump, 0 of 3744 for jump, 3624 of 3744 for jump
 
 press keys for undo
 expect handled
@@ -116,5 +116,5 @@ expect note 2 blocks body "Gamma", body "Delta"
 expect selection from note 1 block 2 offset 1 to note 2 block 1 offset 1
 refresh
 expect frame
-expect scroller moves notebook 261 of 3528 for animate
-expect viewport offset 261
+expect scroller moves notebook 369 of 3744 for animate
+expect viewport offset 369

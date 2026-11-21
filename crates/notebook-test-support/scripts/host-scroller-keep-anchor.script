@@ -9,7 +9,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect scroller moves notebook 4761 of 5121 for jump
+expect scroller moves notebook 5049 of 5409 for jump
 
 move scroller notebook by -234 decelerating
 refresh
@@ -24,28 +24,28 @@ expect scroller moves notebook none
 move scroller notebook by -234 decelerating
 refresh
 expect frame
-expect scroller moves notebook 3765 of 5061 for keep motion
-expect scroller notebook at 3765 of 5061
-expect viewport offset 3765
+expect scroller moves notebook 4053 of 5349 for keep motion
+expect scroller notebook at 4053 of 5349
+expect viewport offset 4053
 
 move scroller notebook by -234 decelerating
 refresh
-expect viewport offset 3531
+expect viewport offset 3819
 expect scroller moves notebook none
 
 move scroller notebook by -234 dragging
 refresh
-expect viewport offset 3297
+expect viewport offset 3585
 expect scroller moves notebook none
 
 repeat until no frame, move scroller notebook by -234 decelerating, refresh
-expect scroller moves notebook 2001 of 5169 for keep motion
+expect scroller moves notebook 2289 of 5457 for keep motion
 expect viewport offset 0
 
 # Opened at its first block, the notebook lays out blocks below the viewport as it scrolls down.
 launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top
 refresh
-expect scroller moves notebook 64 of 5251 for jump
+expect scroller moves notebook 100 of 5539 for jump
 repeat until no frame, move scroller notebook by 234 decelerating, refresh
-expect scroller moves notebook 1000 of 5269 for keep motion, 1936 of 5191 for keep motion, 2872 of 5169 for keep motion
-expect viewport offset 4809
+expect scroller moves notebook 1036 of 5557 for keep motion, 1972 of 5479 for keep motion, 2908 of 5457 for keep motion
+expect viewport offset 5097

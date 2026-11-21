@@ -232,7 +232,7 @@ impl NotebookApp {
     }
 
     pub(super) fn take_in_read_note(&mut self) {
-        self.far_read_top_in_note = None;
+        self.far_read_place = None;
         self.wait_for_storage();
         self.let_go_of_layouts_not_loaded();
         self.bring_view_up_to_date();
@@ -240,7 +240,7 @@ impl NotebookApp {
 
     pub(super) fn take_in_note(&mut self, note: NoteId, part: NotePart) {
         self.library.load_note(note, part);
-        self.far_read_top_in_note = None;
+        self.far_read_place = None;
         self.wait_for_storage();
         self.let_go_of_layouts_not_loaded();
     }

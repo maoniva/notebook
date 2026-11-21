@@ -773,7 +773,9 @@ note heights put them, and the viewport offset moves by the whole scroll all the
    laid out in one frame, nearest the viewport first: each in turn is the next block above or below the laid out
    blocks, on the side where they reach less far past the viewport's edge, and the first after a read around a place
    is the block at the place. The frame that places a read around a place lays out more when that amount does not
-   reach from the place to the viewport's bottom, as many as do, so that a far place is shown whole in one frame.
+   reach from the viewport's top to its bottom, as many as do, so that a far place is shown whole in one frame. The
+   block at the place can start above the viewport's top, or below it when the place is in a top margin, so the
+   blocks are counted from where the estimate puts that block's top, not from the viewport's top.
    What is left is laid out in the frames after, each asked for at once.
 7. **Steps 2 to 6 repeat** while a step 2 took in a reply, so that storage that has answered by then, as the test
    host's always has unless a script holds replies back, gives the frame everything the old waiting gave it.
