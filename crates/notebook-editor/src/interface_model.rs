@@ -387,6 +387,24 @@ impl InterfaceModel {
         self.window_focused
     }
 
+    /// The blocks to keep loaded when the person scrolls far from them: the composing block, whose text is not in the
+    /// library until the composition ends, and the ends of a selection that holds characters. A caret's block is let
+    /// go of like any other, so that the loaded blocks do not stretch from a caret to wherever the viewport goes; the
+    /// app reads its note back when it next acts on the caret.
+    #[must_use]
+    pub fn blocks_kept_loaded(&self) -> Vec<BlockId> {
+        let selection_ends = self
+            .selection()
+            .filter(|selection| !selection.is_caret())
+            .map(|selection| [selection.anchor.block, selection.head.block]);
+        self.composition
+            .as_ref()
+            .map(Composition::block)
+            .into_iter()
+            .chain(selection_ends.into_iter().flatten())
+            .collect()
+    }
+
     /// Whether every block the selection is in is loaded, as it is until the person scrolls far from it.
     #[must_use]
     pub fn selection_is_loaded(&self, run: LoadedRun<'_>) -> bool {

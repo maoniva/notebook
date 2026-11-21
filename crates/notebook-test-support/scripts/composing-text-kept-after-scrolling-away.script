@@ -1,0 +1,104 @@
+# Composing text stays when the person scrolls far from it before the input method commits it. The composing block
+# is kept loaded while the composition is open, as an unsaved block and the ends of a selection are, so committing
+# puts the text in once and ends the composition. Before, the block was let go of: the commit read the note back and
+# typed beside a composition that stayed open, so ending it put the text in a second time.
+
+note
+  body "Note 1."
+note
+  body "Note 2."
+note
+  body "Note 3."
+note
+  body "Note 4."
+note
+  body "Note 5."
+note
+  body "Note 6."
+note
+  body "Note 7."
+note
+  body "Note 8."
+note
+  body "Note 9."
+note
+  body "Note 10."
+note
+  body "Note 11."
+note
+  body "Note 12."
+note
+  body "Note 13."
+note
+  body "Note 14."
+note
+  body "Note 15."
+note
+  body "Note 16."
+note
+  body "Note 17."
+note
+  body "Note 18."
+note
+  body "Note 19."
+note
+  body "Note 20."
+note
+  body "Note 21."
+note
+  body "Note 22."
+note
+  body "Note 23."
+note
+  body "Note 24."
+note
+  body "Note 25."
+note
+  body "Note 26."
+note
+  body "Note 27."
+note
+  body "Note 28."
+note
+  body "Note 29."
+note
+  body "Note 30."
+note
+  body "Note 31."
+note
+  body "Note 32."
+note
+  body "Note 33."
+note
+  body "Note 34."
+note
+  body "Note 35."
+note
+  body "Note 36."
+note
+  body "Note 37."
+note
+  body "Note 38."
+note
+  body "Note 39."
+note
+  body "Note 40."
+host linux desktop
+app area 800 by 200
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+expect caret at note 40 block 1 offset 8
+input method composes "x"
+expect composing range 8 to 9
+
+repeat until no frame, scroll 10 lines up, refresh
+expect viewport offset 0
+expect blocks loaded from note 1 block 1 to note 40 block 1
+
+input method commits "x"
+expect no composing range
+expect caret at note 40 block 1 offset 9
+expect note 40 blocks body "Note 40.x"
+refresh

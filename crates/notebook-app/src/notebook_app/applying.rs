@@ -207,8 +207,11 @@ impl NotebookApp {
         let read = self.library.read_rest_of_notes(&notes);
         if !read.is_empty() {
             self.wait_for_storage();
-            self.library
-                .let_go_beyond_rest_of_notes(&notes, &read, self.model.selection());
+            self.library.let_go_beyond_rest_of_notes(
+                &notes,
+                &read,
+                &self.model.blocks_kept_loaded(),
+            );
             self.let_go_of_layouts_not_loaded();
         }
     }
