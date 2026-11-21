@@ -59,14 +59,14 @@ expect toolbar at 184 195 354 by 36
 expect note 1 blocks body "Lunch with Sam on March 14 at! noon." italic 31 to 35
 
 # A scroll by the person hides it, even one that cannot move the viewport, and the mouse moved over the same
-# selection afterwards leaves it hidden.
+# selection afterwards shows it again, since the selection holds characters.
 scroll 1 lines down
 refresh
 expect no toolbar
 expect selection from note 1 block 1 offset 31 to note 1 block 1 offset 35
 move pointer to 400 300
 refresh
-expect no toolbar
+expect toolbar at 184 195 354 by 36
 
 # Return and Backspace are typing too.
 right click at 350 252

@@ -1,0 +1,20 @@
+# A body block selected with list items indents only when the list items do: here the first list item is the
+# note's first block, which may not go deeper, so neither it, the body block nor the other list item moves. A
+# selection of body blocks alone indents as before (indent-body-block).
+
+note
+  bullet "One"
+  body "Between"
+  bullet "Two"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for extend selection up
+press keys for extend selection up
+expect selection from note 1 block 3 offset 3 to note 1 block 1 offset 3
+press keys for indent
+expect handled
+expect note 1 blocks bullet "One", body "Between", bullet "Two"
+refresh

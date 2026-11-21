@@ -50,7 +50,8 @@ for file in signing.p12 p12-password; do
     [ -f "$signing_folder/$file" ] || { echo "$signing_folder/$file is missing" >&2; exit 1; }
 done
 
-scratch=$(mktemp -d)
+mkdir -p /var/tmp/notebook-rust/iphone-bundle
+scratch=$(mktemp -d /var/tmp/notebook-rust/iphone-bundle/scratch.XXXXXX)
 trap 'rm -rf "$scratch"' EXIT
 
 rm -rf "$bundle"

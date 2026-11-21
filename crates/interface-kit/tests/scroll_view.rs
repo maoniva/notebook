@@ -510,6 +510,34 @@ fn with_app_momentum_a_move_that_keeps_its_motion_carries_the_momentum_along() {
 }
 
 #[test]
+fn with_app_momentum_an_animated_move_keeps_the_momentum_going_from_where_it_lands() {
+    let mut row = row_on(Scrolling::AppMomentum);
+    flick_at_100_pixels_a_second(&mut row);
+    row.advance(HostTime(Duration::from_millis(100)));
+
+    row.move_to(row.offset() + 100.0, ScrollerMove::Animate);
+    let landed = row.offset();
+    row.advance(HostTime(Duration::from_millis(400)));
+
+    assert_eq!(landed, 109.0);
+    assert_eq!(row.motion(), ScrollerMotion::Decelerating);
+    assert_eq!(row.offset(), 129.0);
+}
+
+#[test]
+fn with_app_momentum_a_jump_stops_the_momentum() {
+    let mut row = row_on(Scrolling::AppMomentum);
+    flick_at_100_pixels_a_second(&mut row);
+    row.advance(HostTime(Duration::from_millis(100)));
+
+    row.move_to(100.0, ScrollerMove::Jump);
+    row.advance(HostTime(Duration::from_millis(400)));
+
+    assert_eq!(row.motion(), ScrollerMotion::Settled);
+    assert_eq!(row.offset(), 100.0);
+}
+
+#[test]
 fn with_host_scrollers_a_move_that_keeps_its_motion_keeps_how_far_it_bounces_past_an_end() {
     let mut row = row_on(Scrolling::HostScroller);
     drained(&mut row);

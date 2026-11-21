@@ -39,6 +39,23 @@ mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.png "$output_folder"/frames.log
 cp "$large_library" "$output_folder/library.sqlite"
 
+# How many bytes of text the library file holds in bold, from the spans of its blocks: nine bytes a span, its start
+# and end as little-endian u32 and its formats, of which bold is the lowest bit.
+bold_bytes() {
+    python3 -I - "$1" <<'PY'
+import sqlite3, sys
+connection = sqlite3.connect(sys.argv[1])
+total = 0
+for (spans,) in connection.execute("SELECT spans FROM blocks"):
+    for start in range(0, len(spans), 9):
+        record = spans[start : start + 9]
+        if record[8] & 1:
+            total += int.from_bytes(record[4:8], "little") - int.from_bytes(record[0:4], "little")
+print(total)
+PY
+}
+bold_bytes_before=$(bold_bytes "$output_folder/library.sqlite")
+
 display_number_file="$output_folder/display-number"
 xvfb_pid=""
 app_pid=""
@@ -141,6 +158,7 @@ while kill -0 "$app_pid" 2>/dev/null; do
 done
 wait "$app_pid" 2>/dev/null || true
 app_pid=""
+bold_bytes_after=$(bold_bytes "$output_folder/library.sqlite")
 
 env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 \
     target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/frames-reopened.log" &
@@ -189,6 +207,7 @@ echo "Frames presented while typing \"$typed_text\", Return and \"$typed_after_r
 echo "Frames presented in 0.8 s around a drag from $drag_start to $drag_end, with the caret blinking before it: \
 $frames_after_drag"
 echo "Frames presented in 0.2 s after a click on the toolbar's bold control at $bold_control_place: $frames_after_bold"
+echo "Bytes of text in bold in the library before and after the click on bold: $bold_bytes_before, $bold_bytes_after"
 echo "Frames presented while a list item was dragged from $list_marker_place and in 0.4 s after its drop: \
 $frames_after_list_drag"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
@@ -222,8 +241,8 @@ if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-typing.png" "$
     echo "The drag did not select" >&2
     exit 1
 fi
-if [ "$frames_after_bold" -eq 0 ] || cmp -s "$output_folder/after-drag.png" "$output_folder/after-toolbar-bold.png"; then
-    echo "The toolbar's bold control did not format the selection" >&2
+if [ "$bold_bytes_after" -le "$bold_bytes_before" ]; then
+    echo "The toolbar's bold control did not make the selection bold: the library holds $bold_bytes_after bytes in bold, $bold_bytes_before before" >&2
     exit 1
 fi
 if [ "$saved_text_found" -eq 0 ]; then

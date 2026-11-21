@@ -13,6 +13,7 @@ use notebook_model::{
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
 mod text_input;
+mod toolbar;
 
 const STEPS: TextSizeSteps = TextSizeSteps {
     sizes: &[11, 13, 15],
@@ -186,6 +187,16 @@ impl LoadedNotebook for FixedNotebook {
         self.new_ids += 1;
         note_id(self.new_ids)
     }
+}
+
+/// The formats text typed over `selection` at the start of the notebook's first block takes, as typing reads them:
+/// the typing format when it was set at `selection`, and otherwise the plain text's.
+pub fn typed_formats(
+    model: &InterfaceModel,
+    selection: Selection,
+    notebook: &FixedNotebook,
+) -> Formats {
+    model.typing_formats_at(selection, &notebook.blocks[0].block, TextOffset::START)
 }
 
 pub fn model_with(selection: Selection) -> InterfaceModel {
@@ -392,7 +403,10 @@ fn a_format_action_at_a_caret_sets_the_typing_format_and_another_action_lets_go_
 
     apply(&mut model, NamedAction::Copy, &mut notebook).expect("every block is loaded");
 
-    assert_eq!(model.typing_format(), None);
+    assert_eq!(
+        typed_formats(&model, caret(1, "ab", 1), &notebook),
+        Formats::NONE
+    );
 }
 
 #[test]
@@ -660,24 +674,6 @@ fn the_text_size_steps_through_the_sizes_and_stays_at_the_largest() {
 }
 
 #[test]
-fn showing_the_edit_menu_hides_the_toolbar_and_asks_for_the_menu() {
-    let mut notebook = FixedNotebook::of(&[(1, "ab")]);
-    let mut model = model_with(caret(1, "ab", 0));
-    model
-        .apply(Action::ShowToolbar, &mut notebook)
-        .expect("showing the toolbar reads nothing");
-    assert_eq!(model.toolbar(), ToolbarShowing::Shown);
-
-    let applied = apply(&mut model, NamedAction::ShowEditMenu, &mut notebook);
-
-    assert_eq!(
-        applied.map(|applied| applied.asks),
-        Ok(vec![Ask::ShowEditMenu])
-    );
-    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
-}
-
-#[test]
 fn the_caret_is_placed_at_launch_only_while_there_is_no_selection() {
     let mut notebook = FixedNotebook::of(&[(1, "ab")]);
     let mut model = InterfaceModel::new(13, STEPS);
@@ -702,36 +698,6 @@ fn window_focus_is_held_as_the_host_last_said() {
 
     assert!(!unfocused_at_first);
     assert!(model.window_focused());
-}
-
-#[test]
-fn cancel_hides_the_toolbar_and_keeps_the_selection() {
-    let mut notebook = FixedNotebook::of(&[(1, "abc")]);
-    let selection = Selection {
-        anchor: at(1, "abc", 0),
-        head: at(1, "abc", 2),
-    };
-    let mut model = model_with(selection);
-    model
-        .apply(Action::ShowToolbar, &mut notebook)
-        .expect("showing the toolbar reads nothing");
-
-    let cancelled = apply(&mut model, NamedAction::Cancel, &mut notebook);
-
-    assert_eq!(cancelled.map(|applied| applied.taken), Ok(true));
-    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
-    assert_eq!(model.selection(), Some(selection));
-}
-
-#[test]
-fn cancel_with_the_toolbar_hidden_is_not_taken() {
-    let mut notebook = FixedNotebook::of(&[(1, "abc")]);
-    let mut model = model_with(caret(1, "abc", 1));
-
-    let cancelled = apply(&mut model, NamedAction::Cancel, &mut notebook);
-
-    assert_eq!(cancelled.map(|applied| applied.taken), Ok(false));
-    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
 }
 
 fn toolbar_after_edit_menu_asks(

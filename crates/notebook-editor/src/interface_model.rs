@@ -6,7 +6,6 @@ use notebook_model::{
 
 use crate::actions::{NamedAction, NotebookEnd, TextSizeChange};
 use crate::caret_movement::{CaretBlock, SelectionWithCaretGoal};
-use crate::click_counting::SelectingBy;
 use crate::typing::typing_formats;
 
 mod applying;
@@ -92,8 +91,11 @@ impl TextSizeSteps {
 /// is shown, with the composing text in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
-    /// An action from the action table, named by a key, a text command, a control or a script.
+    /// An action from the action table, named by a control, the new note control or the pull.
     Named(NamedAction),
+    /// An action from the action table, named by a key or a text command. It is applied as [`Action::Named`] is,
+    /// and one that moves the caret hides the toolbar first, whether or not the caret can move.
+    NamedByKey(NamedAction),
     /// Puts the caret at the text position, once the notebook view opens with no selection.
     PlaceCaretAtLaunch(TextPosition),
     /// Notes whether the window has the keyboard's focus.
@@ -102,15 +104,13 @@ pub enum Action {
     ShowToolbar,
     /// Hides the toolbar.
     HideToolbar,
-    /// A press of the pointer on text, with the selection it makes: a caret, a word or a block, as `by` says, or the
-    /// selection extended from its anchor with Shift. A press of the primary button that leaves a caret hides the
+    /// A press of the pointer on text, with the selection it makes: a caret, or a word or a block for a double or a
+    /// triple click, or the selection extended from its anchor with Shift. A press of the primary button that leaves a caret hides the
     /// toolbar, and one that selects characters leaves it as it was; a press of the secondary button, a right-click,
     /// puts a caret there and shows the toolbar.
     Press {
         /// The selection the press makes.
         selection: Selection,
-        /// What the press selects by, from the clicks counted.
-        by: SelectingBy,
         /// The button pressed.
         button: PointerButton,
     },
@@ -168,6 +168,17 @@ pub enum Action {
         /// It follows a short tap that left the selection as it was.
         after_tap_in_place: bool,
     },
+}
+
+impl Action {
+    /// The action from the action table it applies, whether a control or a key named it.
+    #[must_use]
+    pub const fn named(&self) -> Option<NamedAction> {
+        match self {
+            Self::Named(named) | Self::NamedByKey(named) => Some(*named),
+            _ => None,
+        }
+    }
 }
 
 /// A stretch of text between two text positions, from `start` to `end` in notebook order.
@@ -325,12 +336,6 @@ impl InterfaceModel {
         self.selection.map(|selection| selection.selection())
     }
 
-    /// The typing format a format action at a caret set, if it still holds.
-    #[must_use]
-    pub const fn typing_format(&self) -> Option<TypingFormat> {
-        self.typing_format
-    }
-
     /// The formats text typed over `selection` at `start` of `block` takes: the typing format when it was set at
     /// `selection`, and otherwise the formats of the text before `start`.
     #[must_use]
@@ -392,6 +397,7 @@ impl InterfaceModel {
         let mut applying = Applying::new(notebook);
         let taken = match action {
             Action::Named(named) => changed.apply_named(named, &mut applying)?,
+            Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
             Action::PlaceCaretAtLaunch(caret) => changed.place_caret_at_launch(caret),
             Action::FocusWindow(focused) => {
                 changed.window_focused = focused;

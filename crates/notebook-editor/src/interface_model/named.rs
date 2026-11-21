@@ -62,6 +62,17 @@ impl InterfaceModel {
         }
     }
 
+    pub(super) fn apply_named_by_key(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        if action.moves_caret() {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
+        self.apply_named(action, applying)
+    }
+
     fn hide_toolbar_on_cancel(&mut self) -> bool {
         let shown = self.toolbar == ToolbarShowing::Shown;
         self.toolbar = ToolbarShowing::Hidden;

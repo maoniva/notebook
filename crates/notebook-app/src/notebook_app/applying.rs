@@ -133,7 +133,7 @@ impl NotebookApp {
         time: HostTime,
     ) -> EventOutcome {
         let before = Watched {
-            place_to_keep: matches!(action, Action::Named(NamedAction::ChangeTextSize(_)))
+            place_to_keep: matches!(action.named(), Some(NamedAction::ChangeTextSize(_)))
                 .then(|| self.place_to_keep())
                 .flatten(),
             action,
@@ -206,8 +206,12 @@ impl NotebookApp {
             .filter_map(|block| self.library.loaded_note_block(*block))
             .map(|note_block| note_block.note)
             .collect();
-        if self.library.read_rest_of_notes(&notes) {
+        let read = self.library.read_rest_of_notes(&notes);
+        if !read.is_empty() {
             self.wait_for_storage();
+            self.library
+                .let_go_beyond_rest_of_notes(&notes, &read, self.model.selection());
+            self.let_go_of_layouts_not_loaded();
         }
     }
 
@@ -326,7 +330,7 @@ impl NotebookApp {
             self.follow_toolbar_shown();
         }
         if toolbar_before == ToolbarShowing::Shown && toolbar == ToolbarShowing::Hidden {
-            self.follow_toolbar_hidden();
+            self.follow_toolbar_hidden(action.named() == Some(NamedAction::Cancel));
         }
         if matches!(action, Action::FocusWindow(_)) {
             self.caret_blink.restart(time);

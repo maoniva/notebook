@@ -44,8 +44,9 @@ The owner's rule (spec #87, ticket #99):
 - It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
   double or triple click, and on the next move of the mouse after selecting with keys. A press with Shift that grows
   the selection keeps a shown toolbar where it is.
-- It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once hidden
-  over a selection, moving the mouse does not show it again until the selection changes. Escape puts a lifted list
+- It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once Escape
+  hid it over a selection, moving the mouse does not show it again until the selection changes; hidden any other
+  way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
   item back first, and hides the toolbar only when no list item is lifted.
 
 ## One bar, one row
@@ -128,12 +129,13 @@ own formats, the highlighted A in highlight, and the headings' segments read T1,
 
 ## Scrolling sideways
 
-- A press on a control holds it, as before. Once the pointer moves 10 pixels along the bar from where it pressed, the
-  press becomes a **drag of the row**: the held control lets go without acting, and the row follows the pointer, kept
-  between its leading end and its trailing end. The release ends the drag. A press and release that move less than
-  that act on the control and leave the row where it is.
-- A finger, a mouse and a pen drag it alike. The row does not move on after a finger lifts, and a wheel or a trackpad
-  does not scroll it (`docs/not-yet.md`).
+- The row is the interface kit's scroll view along the bar, with no scroll bar (`docs/design/scroll-view.md`). Where
+  the host has scrollers, the platform's scroller takes a finger's drag, a trackpad and a wheel, with its momentum
+  and bounce. Where it has none, the scroll view makes the scrolling: a wheel's lines at one control's size each, a
+  trackpad's pixels, and a finger's drag, with momentum after the finger lifts and a stop at either end.
+- A press on a control holds it, as before. Once a finger moves 10 pixels along the bar from where it pressed, the
+  touch becomes a **drag of the row**: the held control lets go without acting. A press and release that move less
+  than that act on the control and leave the row where it is. A mouse's or a pen's drag never scrolls the row.
 - A finger's press takes the control whose column it is in, the room between items included, as before.
 - The row keeps where it was scrolled while the toolbar shows, kept within its ends when its controls change, such as
   Paste appearing.

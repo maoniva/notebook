@@ -15,7 +15,9 @@ can be saved, undone and synced on its own: changing one block never changes the
 
 - The rule that keeps indents sensible lives in the edits, not in the storage, and limits only the edits that ask
   for an indent: indenting a list item, or dropping one after a list drag, never puts it more than one deeper than
-  the block before it, or above 0 when it is the first block of its note. Other blocks can take any indent.
+  the block before it, or above 0 when it is the first block of its note. Other blocks can take any indent. A
+  selection indents as one within each note: when its first list item may go one deeper and every list item it
+  holds can, each block of it goes one deeper; otherwise none does, body blocks included, so that its shape is kept.
 - No edit changes the indent of a block it does not touch, other than the child blocks that move with a list item.
   Deleting a parent block leaves its child blocks where they are, so a list item can be more than one deeper than
   the block before it, and drawing and numbering take any indent. Until the round of fixes after Phase 1, every

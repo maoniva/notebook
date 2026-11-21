@@ -80,7 +80,6 @@ fn a_press_places_the_caret_under_the_pointer() {
         action,
         Some(Action::Press {
             selection: from_to(5, 5),
-            by: SelectingBy::Character,
             button: PointerButton::Primary,
         })
     );
@@ -113,12 +112,10 @@ fn a_double_click_selects_the_word_and_a_triple_click_the_block() {
         [
             Some(Action::Press {
                 selection: from_to(4, 7),
-                by: SelectingBy::Word,
                 button: PointerButton::Primary,
             }),
             Some(Action::Press {
                 selection: from_to(0, 13),
-                by: SelectingBy::Block,
                 button: PointerButton::Primary,
             }),
         ]
@@ -139,7 +136,6 @@ fn a_press_with_shift_extends_the_selection_from_its_anchor() {
         action,
         Some(Action::Press {
             selection: from_to(2, 11),
-            by: SelectingBy::Character,
             button: PointerButton::Primary,
         })
     );
@@ -255,7 +251,6 @@ fn a_right_click_outside_the_selection_presses_a_caret_there_with_the_secondary_
         action,
         Some(Action::Press {
             selection: from_to(9, 9),
-            by: SelectingBy::Character,
             button: PointerButton::Secondary,
         })
     );
@@ -287,7 +282,6 @@ fn a_right_click_inside_a_selection_of_characters_only_shows_the_toolbar() {
         at_a_caret,
         Some(Action::Press {
             selection: from_to(5, 5),
-            by: SelectingBy::Character,
             button: PointerButton::Secondary,
         })
     );
@@ -318,7 +312,6 @@ fn a_right_click_between_two_clicks_keeps_them_from_counting_as_a_double_click()
         after,
         Some(Action::Press {
             selection: from_to(5, 5),
-            by: SelectingBy::Character,
             button: PointerButton::Primary,
         })
     );
