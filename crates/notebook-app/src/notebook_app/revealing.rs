@@ -68,10 +68,7 @@ impl NotebookApp {
 
     fn caret_extent(&self, position: TextPosition) -> Option<(u64, u64)> {
         let placed = self.view.as_ref()?.placed(position.block).copied()?;
-        let caret = self
-            .layouts
-            .get(&position.block)?
-            .caret_rect(position.text_offset.get());
+        let caret = self.layouts.get(&position.block)?.caret_rect(position);
         let caret_top = placed.block_top + whole_pixels_at_most_from_zero(caret.origin.y);
         Some((
             caret_top,

@@ -54,10 +54,7 @@ pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
         let edited = edited_blocks(&library, first, save)?;
         let patch = Patch {
             put_notes: Vec::new(),
-            selection: Selection::caret(TextPosition {
-                block: anchor.block,
-                text_offset: TextOffset::START,
-            }),
+            selection: Selection::caret(TextPosition::new(anchor.block, TextOffset::START)),
             put: edited,
             remove: Vec::new(),
             remove_notes: Vec::new(),

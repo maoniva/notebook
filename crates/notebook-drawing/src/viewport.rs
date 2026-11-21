@@ -200,9 +200,7 @@ pub fn caret_rect_where_laid_out<S: BuildHasher>(
     picture: ViewportPicture,
 ) -> Option<Rect> {
     let placed = view.placed(caret.block)?;
-    let rect = layouts
-        .get(&caret.block)?
-        .caret_rect(caret.text_offset.get());
+    let rect = layouts.get(&caret.block)?.caret_rect(caret);
     let block_y = screen_y_anywhere(view, picture, placed.block_top)?;
     Some(Rect::new(
         Point::new(

@@ -38,6 +38,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
+| An affinity through the platform's text input. An input offset has none, so where `UITextInteraction` places the caret on iOS, a tap past the end of a line that breaks inside a word puts the caret at the start of the next line; the app keeps a text position's affinity only when the platform sets the selection to the place it already holds. A press the app hit tests itself, the line end key and moving up and down keep it on every platform. | `host-contract` (an affinity on an input offset, or on the point a hit test answers), `host` (iOS, `selectionAffinity` and the text positions), `notebook-app` |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
 | Hosts for Android, the web and Windows | `host` |
 | Clips to any shape but a rectangle with rounded corners, and dashed lines, in the display list. It holds filled rectangles, rectangles with rounded corners, glyph runs, lines drawn with a round pen, clips to a rectangle with rounded corners and faded groups. | `drawing`, `drawing-vello` |
