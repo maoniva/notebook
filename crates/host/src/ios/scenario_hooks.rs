@@ -7,7 +7,7 @@ use objc2::MainThreadMarker;
 use objc2::rc::{Retained, Weak};
 use objc2_core_foundation::{
     CFDictionary, CFNotificationCenter, CFNotificationName, CFNotificationSuspensionBehavior,
-    CFString, CGRect,
+    CFString, CGPoint, CGRect,
 };
 use objc2_foundation::NSRange;
 use objc2_quartz_core::CACurrentMediaTime;
@@ -20,8 +20,10 @@ use super::text_input_view::TextInputView;
 use crate::apple::Utf16Range;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
-const VERBS: [&str; 10] = [
-    "dump", "focus", "select", "locate", "show", "kinds", "scrolled", "record", "undo", "redo",
+const TEXT_READING_Y_BELOW_STATUS_BAR: f64 = 120.0;
+const VERBS: [&str; 12] = [
+    "dump", "focus", "select", "locate", "place", "showat", "show", "kinds", "scrolled", "record",
+    "undo", "redo",
 ];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -170,6 +172,13 @@ fn act_on_app(scroll_view: &HostScrollView, verb: &str, argument: &str) {
             scroll_view.show_start();
             write_point(view.caret_rect_on_screen(units));
         }
+        "place" => write_point(view.caret_rect_on_screen(units)),
+        "showat" => {
+            let (units, y) = units_and_height_on_screen(argument);
+            scroll_view.show_start();
+            let caret = view.caret_rect_on_screen(units);
+            scroll_view.show_content_at(caret.origin.y - y);
+        }
         "undo" => view.undo_or_redo(true),
         "redo" => view.undo_or_redo(false),
         _ => act_on_app_scrolling(scroll_view, view, verb, argument),
@@ -211,7 +220,7 @@ fn act_on_app_scrolling(
             }
             write_scrolled(scroll_view, argument, &children);
         }
-        "record" => record(scroll_view, argument),
+        "record" => record_app(scroll_view, view, argument),
         _ => {}
     }
 }
@@ -220,7 +229,8 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
     let units = argument.parse::<usize>().unwrap_or(0);
     match verb {
         "scrolled" => write_scrolled(text_view, argument, ""),
-        "record" => record(text_view, argument),
+        "record" => record_reference(text_view, argument),
+        "showat" => show_reference_at(text_view, argument),
         "dump" => write_state(&reference_state(text_view)),
         "focus" => {
             text_view.becomeFirstResponder();
@@ -234,7 +244,7 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
                 text_view.scrollRangeToVisible(NSRange::new(units, 0));
             }
         }
-        "locate" => {
+        "locate" | "place" => {
             let start = text_view.beginningOfDocument();
             let offset = isize::try_from(units).unwrap_or(isize::MAX);
             if let Some(position) = text_view.positionFromPosition_offset(&start, offset) {
@@ -267,13 +277,104 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str, children: &str) {
     let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
 }
 
-fn record(scroll_view: &UIScrollView, argument: &str) {
+fn record_app(scroll_view: &HostScrollView, view: &TextInputView, argument: &str) {
+    let text_input_view = Weak::from(view);
+    let reading = move || {
+        text_input_view
+            .load()
+            .map(|view| {
+                let selection = view.with_document(|document| document.selected_range());
+                let width = view
+                    .window()
+                    .map_or(0.0, |window| window.bounds().size.width);
+                let shown = view.units_at_screen_point(CGPoint::new(
+                    width / 2.0,
+                    TEXT_READING_Y_BELOW_STATUS_BAR,
+                ));
+                text_reading(selection, shown)
+            })
+            .unwrap_or_default()
+    };
+    record(scroll_view, argument, Box::new(reading));
+}
+
+fn record_reference(text_view: &UITextView, argument: &str) {
+    let reference = Weak::from(text_view);
+    let reading = move || {
+        reference
+            .load()
+            .map(|text_view| {
+                let view: &UIView = text_view.as_ref();
+                let width = view.bounds().size.width;
+                let point = view.convertPoint_fromView(
+                    CGPoint::new(width / 2.0, TEXT_READING_Y_BELOW_STATUS_BAR),
+                    None,
+                );
+                let start = text_view.beginningOfDocument();
+                let shown = text_view
+                    .closestPositionToPoint(point)
+                    .and_then(|position| {
+                        usize::try_from(text_view.offsetFromPosition_toPosition(&start, &position))
+                            .ok()
+                    });
+                text_reading(Some(reference_state_selection(&text_view)), shown)
+            })
+            .unwrap_or_default()
+    };
+    record(text_view, argument, Box::new(reading));
+}
+
+fn show_reference_at(text_view: &UITextView, argument: &str) {
+    let (units, y) = units_and_height_on_screen(argument);
+    let start = text_view.beginningOfDocument();
+    let offset = isize::try_from(units).unwrap_or(isize::MAX);
+    if let Some(position) = text_view.positionFromPosition_offset(&start, offset) {
+        let view: &UIView = text_view.as_ref();
+        text_view.setContentOffset_animated(CGPoint::new(0.0, 0.0), false);
+        view.layoutIfNeeded();
+        let caret = view.convertRect_toView(text_view.caretRectForPosition(&position), None);
+        text_view.setContentOffset_animated(CGPoint::new(0.0, caret.origin.y - y), false);
+    }
+}
+
+fn record(scroll_view: &UIScrollView, argument: &str, text_reading: Box<dyn Fn() -> String>) {
     let seconds = argument.parse().unwrap_or(0.0);
     record_scrolling(
         scroll_view,
         seconds,
         documents().join("scrolled-recording.txt"),
+        text_reading,
     );
+}
+
+fn text_reading(selection: Option<Utf16Range>, shown: Option<usize>) -> String {
+    let or_dash =
+        |units: Option<usize>| units.map_or_else(|| "-".to_owned(), |units| units.to_string());
+    format!(
+        "{} {} {}",
+        or_dash(selection.map(|range| range.start)),
+        or_dash(selection.map(|range| range.end)),
+        or_dash(shown)
+    )
+}
+
+fn units_and_height_on_screen(argument: &str) -> (usize, f64) {
+    let (units, height) = argument.split_once(',').unwrap_or((argument, "300"));
+    (units.parse().unwrap_or(0), height.parse().unwrap_or(300.0))
+}
+
+fn reference_state_selection(text_view: &UITextView) -> Utf16Range {
+    let start = text_view.beginningOfDocument();
+    let units = |position: Retained<UITextPosition>| {
+        usize::try_from(text_view.offsetFromPosition_toPosition(&start, &position)).unwrap_or(0)
+    };
+    text_view
+        .selectedTextRange()
+        .map(|range| Utf16Range {
+            start: units(range.start()),
+            end: units(range.end()),
+        })
+        .unwrap_or_default()
 }
 
 fn reference_state(text_view: &UITextView) -> InputState {

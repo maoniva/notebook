@@ -10,12 +10,15 @@ impl NotebookApp {
             return;
         };
         let seen_height = self.height_seen_above_keyboard();
+        let covered_top = self.host_state.map_or(0, |state| {
+            u64::from(whole_pixels_covering(state.area.covered.top))
+        });
         let Some(view) = self.view.as_mut() else {
             return;
         };
         let viewport_offset = view.viewport_offset();
-        let revealed_offset = if caret_top < viewport_offset {
-            caret_top
+        let revealed_offset = if caret_top < viewport_offset + covered_top {
+            caret_top.saturating_sub(covered_top)
         } else if caret_bottom > viewport_offset + seen_height {
             caret_bottom.saturating_sub(seen_height)
         } else {
