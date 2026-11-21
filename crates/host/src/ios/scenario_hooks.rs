@@ -267,7 +267,11 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str) {
 /// `Documents/scrolled-recording.txt`.
 fn record(scroll_view: &UIScrollView, argument: &str) {
     let seconds = argument.parse().unwrap_or(0.0);
-    record_scrolling(scroll_view, seconds, documents().join("scrolled-recording.txt"));
+    record_scrolling(
+        scroll_view,
+        seconds,
+        documents().join("scrolled-recording.txt"),
+    );
 }
 
 fn reference_state(text_view: &UITextView) -> InputState {
