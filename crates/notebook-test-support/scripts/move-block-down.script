@@ -1,5 +1,6 @@
-# Mod+Alt+Down moves the block the caret is in one place down in its note. It steps over the block after it together
-# with that block's child blocks, and every block keeps its id.
+# The keys for moving blocks down, Alt+Shift+Down on Linux and Cmd+Option+Down on macOS, move the block the caret is in
+# one place down in its note. It steps over the block after it together with that block's child blocks, and every block
+# keeps its id.
 
 note
   body "Milk"

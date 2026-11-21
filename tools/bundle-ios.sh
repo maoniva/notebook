@@ -6,19 +6,21 @@
 # CFBundleVersion, is 0 unless --build-number gives another whole number; iOS takes a bundle with a higher one as an
 # update of an installed one. With --identifier the bundle takes another identifier, such as
 # com.avinoam.notebook-rust.scenarios for the text input scenarios, so that it is installed beside the app and never
-# over it.
+# over it. With --starter-library, the bundle carries that library file as starter-library.sqlite, which the app
+# copies into its data folder when it starts with no library there.
 #
-# Usage: tools/bundle-ios.sh [--device] [--build-number <n>] [--identifier <identifier>] <notebook-ios binary>
-#        <app bundle to make, ending in .app>
+# Usage: tools/bundle-ios.sh [--device] [--build-number <n>] [--identifier <identifier>]
+#        [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.avinoam.notebook-rust
 profiles_folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 
-usage="usage: $0 [--device] [--build-number <n>] [--identifier <identifier>] <notebook-ios binary> <app bundle to make, ending in .app>"
+usage="usage: $0 [--device] [--build-number <n>] [--identifier <identifier>] [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>"
 platform=simulator
 build_number=0
+starter_library=""
 if [ "${1:-}" = "--device" ]; then
     platform=device
     shift
@@ -30,6 +32,11 @@ fi
 if [ "${1:-}" = "--identifier" ] && [ $# -ge 2 ]; then
     app_identifier=$2
     shift 2
+fi
+if [ "${1:-}" = "--starter-library" ] && [ $# -ge 2 ]; then
+    starter_library=$2
+    shift 2
+    [ -f "$starter_library" ] || { echo "$starter_library is not a file" >&2; exit 2; }
 fi
 case "$build_number" in
     '' | *[!0-9]*) echo "$usage" >&2; echo "The build number must be a whole number" >&2; exit 2 ;;
@@ -59,6 +66,7 @@ fi
 rm -rf "$bundle"
 mkdir -p "$bundle"
 cp "$binary" "$bundle/notebook-ios"
+[ -z "$starter_library" ] || cp "$starter_library" "$bundle/starter-library.sqlite"
 xcrun actool "$repository_root/assets/icon/AppIcon.icon" --compile "$bundle" --platform "$actool_platform" \
     --minimum-deployment-target 17.0 --target-device iphone --target-device ipad --app-icon AppIcon \
     --output-partial-info-plist "$scratch/icon.plist" >/dev/null

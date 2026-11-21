@@ -1,7 +1,8 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use text_layout::{
-    Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextColours, TextStyle,
+    CaretOffset, Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextColours,
+    TextStyle,
 };
 
 use crate::paragraph::BODY;
@@ -331,11 +332,17 @@ fn the_caret_on_a_line_split_by_a_format_sits_where_the_format_starts_and_ends()
 
     let highlight_left = 43.014_65;
     let highlight_right = 56.810_547;
-    assert_eq!(paragraph.caret_place(0).x, 0.0);
-    assert_eq!(paragraph.caret_place(6).x, highlight_left);
-    assert_eq!(paragraph.caret_place(9).x, highlight_right);
+    assert_eq!(paragraph.caret_place(CaretOffset::after(0)).x, 0.0);
+    assert_eq!(
+        paragraph.caret_place(CaretOffset::after(6)).x,
+        highlight_left
+    );
+    assert_eq!(
+        paragraph.caret_place(CaretOffset::after(9)).x,
+        highlight_right
+    );
     assert_eq!(
         paragraph.text_offset_at(Point::new(highlight_right, 10.0)),
-        9
+        CaretOffset::after(9)
     );
 }

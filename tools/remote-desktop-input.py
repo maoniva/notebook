@@ -6,7 +6,8 @@ method. It reaches the GNOME Shell on the session bus of its environment.
 Usage: remote-desktop-input.py <word> ...
        remote-desktop-input.py --lines
 
-A word is a key: one character, or one of the names in KEYSYMS, or `ctrl+<key>` or `shift+<key>`; `click`, a
+A word is a key: one character, or one of the names in KEYSYMS, after any of `ctrl+`, `alt+` and `shift+`, which
+hold those keys while it is pressed; `click`, a
 press and release of the pointer's left button where it is, two of which make a double click; `sleep<seconds>`,
 which waits;
 `pointer<x>,<y>,<screen width>,<screen height>`, which moves the pointer to that place on the screen, by way of its
@@ -22,9 +23,9 @@ import time
 
 from gi.repository import Gio, GLib
 
-KEYSYMS = {"space": 0x20, "Return": 0xFF0D, "BackSpace": 0xFF08, "Escape": 0xFF1B, "Right": 0xFF53}
-CONTROL = 0xFFE3
-SHIFT = 0xFFE1
+KEYSYMS = {"space": 0x20, "Return": 0xFF0D, "BackSpace": 0xFF08, "Escape": 0xFF1B, "Right": 0xFF53,
+           "Up": 0xFF52, "Down": 0xFF54}
+MODIFIER_KEYSYMS = {"ctrl": 0xFFE3, "alt": 0xFFE9, "shift": 0xFFE1}
 LEFT_BUTTON = 0x110
 SESSION = "org.gnome.Mutter.RemoteDesktop.Session"
 VERTICAL = 0
@@ -90,12 +91,14 @@ def do_word(session, word):
         time.sleep(0.03)
         call(session, SESSION, "NotifyPointerButton", GLib.Variant("(ib)", (LEFT_BUTTON, False)))
         time.sleep(0.05)
-    elif word.startswith("ctrl+") or word.startswith("shift+"):
-        modifier, _, key = word.partition("+")
-        held = CONTROL if modifier == "ctrl" else SHIFT
-        press(session, held, True)
+    elif "+" in word[1:]:
+        *modifiers, key = word.split("+")
+        held = [MODIFIER_KEYSYMS[modifier] for modifier in modifiers]
+        for keysym in held:
+            press(session, keysym, True)
         tap(session, keysym_of(key))
-        press(session, held, False)
+        for keysym in reversed(held):
+            press(session, keysym, False)
         time.sleep(0.25)
     else:
         tap(session, keysym_of(word))

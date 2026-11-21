@@ -1,7 +1,10 @@
-# Where the platform runs the selection gestures, a selection it makes through the text input document is one made
-# with a finger, so it shows the toolbar, at a caret too. Typing hides it, and so does the person dragging the
-# platform's scroller or the scroller moving on after the finger lifts; a move of the scroller the app asked for
-# keeps it shown.
+# With a finger, the toolbar shows at the moments the platform would show its own edit menu: when the person selects
+# text, or taps the caret where it already is. The platform says so with `platform asks for edit menu`, and adds
+# "after a tap in place" when a short tap left the selection as it was. A first tap that only places the caret shows
+# nothing, and another tap on the caret in place hides the toolbar again. A tap anywhere else hides it: on the text,
+# where the platform moves the selection, or on the paper, where the touch comes to the app. Typing hides it, and so
+# does the person dragging the platform's scroller or the scroller moving on after the finger lifts; a move of the
+# scroller the app asked for keeps it shown.
 #
 # The block's top is 336, and it has no line over it. The toolbar floats 8 above the caret's line, or the selection,
 # 50 tall: 336 - 8 - 50 = 278.
@@ -18,14 +21,56 @@ expect no toolbar
 platform selects 6 to 6
 refresh
 expect caret at note 1 block 1 offset 6
+expect no toolbar
+
+platform selects 6 to 6
+platform asks for edit menu after a tap in place
+refresh
 expect toolbar at 16 278 358 by 50
 
+platform selects 6 to 6
+platform asks for edit menu after a tap in place
+refresh
+expect no toolbar
+expect caret at note 1 block 1 offset 6
+
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 278 358 by 50
+platform asks for edit menu
+refresh
+expect toolbar at 16 278 358 by 50
+
+platform selects 11 to 11
+refresh
+expect no toolbar
+expect caret at note 1 block 1 offset 11
+
+platform selects 6 to 10
+platform asks for edit menu
+refresh
+expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 10
+expect toolbar at 16 278 358 by 50
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 278 358 by 50
+
+expect hit kind at 195 700 background
+tap at 195 700
+refresh
+expect no toolbar
+expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 10
+
+platform asks for edit menu
+refresh
+expect toolbar at 16 278 358 by 50
 type "x"
 refresh
 expect no toolbar
-expect note 1 blocks body "Lunch xwith Sam on March 14 at noon."
+expect note 1 blocks body "Lunch x Sam on March 14 at noon."
 
 platform selects 0 to 5
+platform asks for edit menu
 refresh
 expect toolbar at 16 278 358 by 50
 move scroller to 0 animating
@@ -39,10 +84,9 @@ refresh
 expect no toolbar
 
 platform selects 0 to 5
+platform asks for edit menu
 refresh
 expect toolbar at 16 278 358 by 50
 move scroller to 0 decelerating
 refresh
 expect no toolbar
-platform selects 0 to 5
-refresh

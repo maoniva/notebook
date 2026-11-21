@@ -346,12 +346,6 @@ impl NotebookApp {
         self.host_state
             .map_or(0, |state| whole_pixels_covering(state.area.size.height))
     }
-
-    fn blocks_per_screen(&self) -> u32 {
-        self.viewport_height()
-            .div_ceil(u32::from(body_line_height(self.model.text_size()).max(1)))
-            + 1
-    }
 }
 
 impl NotebookApp {
@@ -368,6 +362,9 @@ impl NotebookApp {
             HostEventKind::Key(ref key) => return self.handle_key(key, event.time),
             HostEventKind::TextCommand(command) => {
                 return self.handle_text_command(command, event.time);
+            }
+            HostEventKind::EditMenuWanted { after_tap_in_place } => {
+                return self.take_edit_menu_wanted(after_tap_in_place, event.time);
             }
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
@@ -427,7 +424,7 @@ impl NotebookApp {
             .map_or(0, NotebookView::scrolled_distance);
         let caret = self
             .caret_in_viewport()
-            .filter(|_| !self.list_drag.dragging.moves_blocks());
+            .filter(|_| self.model.window_focused() && !self.list_drag.dragging.moves_blocks());
         self.drawn_caret = caret.filter(|_| self.caret_blink.is_shown(request.time));
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);

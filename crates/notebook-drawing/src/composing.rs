@@ -48,10 +48,7 @@ pub fn composing_underlines<S: BuildHasher>(
         caret_rect_in_viewport(
             view,
             layouts,
-            TextPosition {
-                block: composing.block,
-                text_offset: offset,
-            },
+            TextPosition::new(composing.block, offset),
             picture,
         )
     };

@@ -17,6 +17,7 @@ expect text input requests start, changed geometry
 
 platform selects 6 to 9
 expect handled
+platform asks for edit menu
 expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 9
 expect text input requests none
 refresh

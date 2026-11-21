@@ -192,6 +192,17 @@ pub trait ScriptHost {
         Err("this host's platform moves no selection through the text input document".to_owned())
     }
 
+    /// The platform asks for its own edit menu, as it does when the person selects text or taps the caret where it
+    /// already is; `after_tap_in_place` says a short tap left the selection as it was.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a host whose platform shows no edit menu of its own.
+    fn ask_for_edit_menu(&mut self, after_tap_in_place: bool) -> Result<EventOutcome, String> {
+        let _ = after_tap_in_place;
+        Err("this host's platform asks for no edit menu of its own".to_owned())
+    }
+
     /// Where the last frame named the platform's paste control, or an error for a host that cannot tell.
     ///
     /// # Errors
@@ -383,6 +394,10 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn edit_menus_shown(&self) -> Option<usize> {
         Some(Self::edit_menus_shown(self))
+    }
+
+    fn ask_for_edit_menu(&mut self, after_tap_in_place: bool) -> Result<EventOutcome, String> {
+        Ok(self.send_edit_menu_wanted(after_tap_in_place))
     }
 
     fn last_paste_control(&self) -> Result<Option<Rect>, String> {

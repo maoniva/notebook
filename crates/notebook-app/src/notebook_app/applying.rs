@@ -293,7 +293,8 @@ impl NotebookApp {
         }
         let toolbar = self.model.toolbar();
         if toolbar == ToolbarShowing::Shown
-            && (before.toolbar == ToolbarShowing::Hidden || action == Action::ShowToolbar)
+            && (before.toolbar == ToolbarShowing::Hidden
+                || matches!(action, Action::ShowToolbar | Action::EditMenuWanted { .. }))
         {
             self.follow_toolbar_shown();
         }
@@ -301,8 +302,7 @@ impl NotebookApp {
             self.follow_toolbar_hidden();
         }
         if matches!(action, Action::FocusWindow(_)) {
-            self.caret_blink
-                .set_window_focused(self.model.window_focused(), time);
+            self.caret_blink.restart(time);
             self.requests.push(HostRequest::Frame);
         }
         self.start_text_input();

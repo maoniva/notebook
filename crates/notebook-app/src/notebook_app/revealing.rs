@@ -36,12 +36,11 @@ impl NotebookApp {
             whole_pixels_covering(covered) + self.toolbar_reach_below_caret(state)
         });
         self.keyboard_room = keyboard_room;
-        let room = self.room_below_last_note();
         let Some(view) = self.view.as_mut() else {
             return;
         };
         view.set_margins_held(state.area.keyboard.is_some());
-        view.set_room_below_last_note(room);
+        view.set_room_below_last_note(keyboard_room);
         let viewport = view.viewport_offset()..view.viewport_bottom();
         let Some(head) = self.model.selection().map(|selection| selection.head) else {
             return;
@@ -68,10 +67,7 @@ impl NotebookApp {
 
     fn caret_extent(&self, position: TextPosition) -> Option<(u64, u64)> {
         let placed = self.view.as_ref()?.placed(position.block).copied()?;
-        let caret = self
-            .layouts
-            .get(&position.block)?
-            .caret_rect(position.text_offset.get());
+        let caret = self.layouts.get(&position.block)?.caret_rect(position);
         let caret_top = placed.block_top + whole_pixels_at_most_from_zero(caret.origin.y);
         Some((
             caret_top,

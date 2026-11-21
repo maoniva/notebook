@@ -20,7 +20,7 @@ pub use composing::{
 pub use estimate::{NoteContents, estimated_note_height};
 pub use theme::{
     COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, KindTypography,
-    LONGEST_TEXT_WIDTH, NEW_NOTE_CONTROL_ROOM, NEW_NOTE_PULL, NOTE_VIEW_MARGINS, NewNotePull,
+    LONGEST_TEXT_WIDTH, NEW_NOTE_CONTROL_HEIGHT, NEW_NOTE_PULL, NOTE_VIEW_MARGINS, NewNotePull,
     SIDE_MARGIN, TEXT_SIZES, Theme, Typography,
 };
 pub use viewport::{
