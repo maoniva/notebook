@@ -7,7 +7,7 @@ use drawing_vello::{Image, ImageSize};
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId, ScrollEvent,
-    ScrollerMotion, ServiceResult, WindowPlace,
+    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
@@ -77,8 +77,13 @@ impl ScriptHost for WatchedHost {
         self.host.send_scroll(scroll)
     }
 
-    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        self.host.move_scroller(scroller_offset, motion)
+    fn move_scroller(
+        &mut self,
+        name: ScrollerName,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+    ) -> EventOutcome {
+        self.host.move_scroller(name, scroller_offset, motion)
     }
 
     fn resize_app_area(&mut self, _size: Size) -> Result<EventOutcome, String> {

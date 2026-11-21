@@ -16,10 +16,10 @@ app area 400 by 800
 launched at 2026-11-19 09:00:00
 
 refresh
-expect scroller moves 801 of 1601 for jump
+expect scroller moves notebook 801 of 1601 for jump
 
 wait 100 ms
-move scroller by 80 dragging
+move scroller notebook by 80 dragging
 expect handled
 refresh
 expect frame
@@ -27,14 +27,14 @@ expect bounce 80
 expect haptics none
 
 wait 100 ms
-move scroller by 59 dragging
+move scroller notebook by 59 dragging
 refresh
 expect frame
 expect bounce 139
 expect haptics none
 
 wait 100 ms
-move scroller by 1 dragging
+move scroller notebook by 1 dragging
 refresh
 expect frame
 expect bounce 140
@@ -42,13 +42,13 @@ expect haptics armed at 300 ms
 expect frame like pull-past-end-armed
 
 wait 100 ms
-move scroller by 30 dragging
+move scroller notebook by 30 dragging
 refresh
 expect haptics none
 expect note count 2
 
 wait 100 ms
-move scroller by -10 decelerating
+move scroller notebook by -10 decelerating
 expect handled
 expect note count 3
 expect note 3 created at 2026-11-19 09:00:00.500
@@ -56,6 +56,6 @@ expect caret at note 3 block 1 offset 0
 expect haptics none
 refresh
 expect frame
-expect scroller moves 1602 of 2402 for jump
+expect scroller moves notebook 1602 of 2402 for jump
 expect bounce 0
 expect no control for new note

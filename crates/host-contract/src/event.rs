@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use crate::{
-    HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
-    WindowPlace,
+    HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ScrollerName, ServiceResult,
+    TextCommand, WindowPlace,
 };
 
 /// A time on the host's clock: how long since the host started. It is monotonic and never the wall clock.
@@ -40,8 +40,10 @@ pub enum HostEventKind {
     Key(KeyEvent),
     /// Scrolling input, from a host that does not own a scroller.
     Scroll(ScrollEvent),
-    /// The person or the platform's momentum moved the scroller the host owns.
+    /// The person or the platform's momentum moved a scroller of the host's.
     ScrollerMoved {
+        /// Which scroller, one that lives.
+        scroller: ScrollerName,
         /// How far the scroller is moved from its start. It may lie outside the extent while the platform bounces.
         scroller_offset: f64,
         /// What is moving the scroller.

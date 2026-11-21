@@ -7,8 +7,8 @@ use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, ScrollerMotion, Scrolling, ServiceResult, TextCommand,
-    TextInputRequest, ThreadWaker, WindowPlace,
+    RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName, Scrolling, ServiceResult,
+    TextCommand, TextInputRequest, ThreadWaker, WindowPlace,
 };
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
@@ -41,22 +41,10 @@ pub struct TestHost<A: App> {
     used_request_ids: HashSet<RequestId>,
     unanswered_request_ids: Vec<RequestId>,
     window: WindowState,
-    scroller: ScrollerPlace,
+    scrollers: Vec<Scroller>,
     window_place_at_open: Option<WindowPlace>,
     woken_by_thread: Arc<AtomicBool>,
     edit_menus_shown: usize,
-}
-
-/// Where the scroller of a host that owns one is, as the platform's scroller holds it.
-///
-/// The app sets both with a `SetScroller`; the person and the platform's momentum move the offset, which may lie
-/// past either end while the platform bounces.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ScrollerPlace {
-    /// How far the scroller is moved from its start.
-    pub scroller_offset: f64,
-    /// The full length that scrolls.
-    pub extent: f64,
 }
 
 impl<A: App> TestHost<A> {
@@ -84,7 +72,7 @@ impl<A: App> TestHost<A> {
             used_request_ids: HashSet::new(),
             unanswered_request_ids: Vec::new(),
             window: WindowState::Open,
-            scroller: ScrollerPlace::default(),
+            scrollers: Vec::new(),
             window_place_at_open,
             woken_by_thread,
             edit_menus_shown: 0,
@@ -209,25 +197,56 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::Scroll(scroll))
     }
 
-    /// Where the scroller the host owns is, or `None` for a host that owns none.
-    pub fn scroller(&self) -> Option<ScrollerPlace> {
-        (self.state.abilities.scrolling == Scrolling::HostScroller).then_some(self.scroller)
+    /// The scrollers that live, in the order the app first set each, as the platform's scrollers hold them: the app
+    /// describes each with a `SetScroller`, and the person and the platform's momentum move its offset, which may lie
+    /// past either end while the platform bounces. A host that owns no scrollers has none.
+    pub fn scrollers(&self) -> &[Scroller] {
+        &self.scrollers
     }
 
-    /// Moves the scroller the host owns to `scroller_offset`, as the person or the platform's momentum does, and sends the
-    /// move.
+    /// The scroller of this name, or `None` when none lives.
+    pub fn scroller(&self, name: ScrollerName) -> Option<Scroller> {
+        self.scrollers
+            .iter()
+            .find(|scroller| scroller.name == name)
+            .copied()
+    }
+
+    /// The scroller this one is the child of: the first set of those whose region holds its region wholly.
+    pub fn parent_of(&self, name: ScrollerName) -> Option<ScrollerName> {
+        let child = self.scroller(name)?;
+        self.scrollers
+            .iter()
+            .take_while(|scroller| scroller.name != name)
+            .find(|scroller| holds(scroller.region, child.region))
+            .map(|scroller| scroller.name)
+    }
+
+    /// Moves the scroller named `name` to `scroller_offset`, as the person or the platform's momentum does, and sends
+    /// the move.
     ///
     /// # Panics
     ///
-    /// Panics unless the host owns its scroller.
-    pub fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
+    /// Panics unless the host owns its scrollers and one of that name lives.
+    pub fn move_scroller(
+        &mut self,
+        name: ScrollerName,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+    ) -> EventOutcome {
         assert_eq!(
             self.state.abilities.scrolling,
             Scrolling::HostScroller,
-            "only a host that owns its scroller moves it"
+            "only a host that owns its scrollers moves one"
         );
-        self.scroller.scroller_offset = scroller_offset;
+        let scroller = self
+            .scrollers
+            .iter_mut()
+            .find(|scroller| scroller.name == name)
+            .unwrap_or_else(|| panic!("no scroller named {:?} lives to move", name.0));
+        scroller.scroller_offset = scroller_offset;
         self.deliver(HostEventKind::ScrollerMoved {
+            scroller: name,
             scroller_offset,
             motion,
         })
@@ -375,7 +394,7 @@ impl<A: App> TestHost<A> {
         match request {
             HostRequest::Frame => self.frame_wanted = true,
             HostRequest::WakeAt(time) => self.wake_at = Some(*time),
-            HostRequest::TextInput(TextInputRequest::Start(content_type)) => {
+            HostRequest::TextInput(TextInputRequest::Start { content_type, .. }) => {
                 self.text_input_content_type = Some(*content_type);
             }
             HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_content_type = None,
@@ -397,15 +416,9 @@ impl<A: App> TestHost<A> {
                 );
                 self.window = WindowState::Closed;
             }
-            HostRequest::SetScroller {
-                extent,
-                scroller_offset,
-                ..
-            } => {
-                self.scroller = ScrollerPlace {
-                    scroller_offset: *scroller_offset,
-                    extent: *extent,
-                };
+            HostRequest::SetScroller(scroller) => self.set_scroller(*scroller),
+            HostRequest::RemoveScroller(name) => {
+                self.scrollers.retain(|scroller| scroller.name != *name);
             }
             HostRequest::TextInput(TextInputRequest::Changed(changes)) => assert!(
                 !self.changing_document,
@@ -424,4 +437,46 @@ impl<A: App> TestHost<A> {
             }
         }
     }
+
+    fn set_scroller(&mut self, scroller: Scroller) {
+        assert_eq!(
+            self.state.abilities.scrolling,
+            Scrolling::HostScroller,
+            "the app set a scroller on a host that owns none"
+        );
+        let place = self
+            .scrollers
+            .iter()
+            .position(|kept| kept.name == scroller.name);
+        let set_before = place.map_or(self.scrollers.as_slice(), |place| &self.scrollers[..place]);
+        let set_after = place.map_or(&[][..], |place| &self.scrollers[place + 1..]);
+        let nests = set_before.iter().all(|other| {
+            !overlap(other.region, scroller.region) || holds(other.region, scroller.region)
+        }) && set_after.iter().all(|other| {
+            !overlap(other.region, scroller.region) || holds(scroller.region, other.region)
+        });
+        assert!(
+            nests,
+            "the app set the scroller {:?} at {:?}, overlapping another it does not nest in or around",
+            scroller.name.0, scroller.region
+        );
+        match place {
+            Some(place) => self.scrollers[place] = scroller,
+            None => self.scrollers.push(scroller),
+        }
+    }
+}
+
+fn holds(outer: geometry::Rect, inner: geometry::Rect) -> bool {
+    inner.origin.x >= outer.origin.x
+        && inner.origin.y >= outer.origin.y
+        && inner.origin.x + inner.size.width <= outer.origin.x + outer.size.width
+        && inner.origin.y + inner.size.height <= outer.origin.y + outer.size.height
+}
+
+fn overlap(one: geometry::Rect, other: geometry::Rect) -> bool {
+    one.origin.x < other.origin.x + other.size.width
+        && other.origin.x < one.origin.x + one.size.width
+        && one.origin.y < other.origin.y + other.size.height
+        && other.origin.y < one.origin.y + one.size.height
 }

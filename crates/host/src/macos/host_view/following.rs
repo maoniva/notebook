@@ -97,7 +97,7 @@ impl HostContentView {
 
     fn follow_text_input(&self, request: TextInputRequest) {
         match request {
-            TextInputRequest::Start(_) => {
+            TextInputRequest::Start { .. } => {
                 self.ivars().following.borrow_mut().text_input_started = true;
                 if let Some(window) = self.window() {
                     window.makeFirstResponder(Some(self));

@@ -5,9 +5,9 @@ use geometry::{Insets, Point, Rect, Size};
 use host_contract::{
     EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ScrollEvent,
-    ScrollerMotion, ServiceResult, WindowPlace,
+    Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
-use host_test::{ScrollerPlace, TestHost, draw_image};
+use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
@@ -61,12 +61,18 @@ pub trait ScriptHost {
     /// Sends scrolling input to a host that does not own its scroller.
     fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome;
 
-    /// Sends a move of the scroller a host owns.
-    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome;
+    /// Sends a move of the scroller named `name`, one of [`Self::scrollers`], of a host that owns its scrollers.
+    fn move_scroller(
+        &mut self,
+        name: ScrollerName,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+    ) -> EventOutcome;
 
-    /// Where the scroller a host owns is, or `None` for a host that owns none or cannot tell.
-    fn scroller(&self) -> Option<ScrollerPlace> {
-        None
+    /// The scrollers that live on a host that owns its scrollers, each as the platform holds it, or none for a host
+    /// that owns none.
+    fn scrollers(&self) -> Vec<Scroller> {
+        Vec::new()
     }
 
     /// Gives the app area a new size, as when the window is resized.
@@ -276,12 +282,17 @@ impl ScriptHost for TestHost<NotebookApp> {
         Self::send_scroll(self, scroll)
     }
 
-    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        Self::move_scroller(self, scroller_offset, motion)
+    fn move_scroller(
+        &mut self,
+        name: ScrollerName,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+    ) -> EventOutcome {
+        Self::move_scroller(self, name, scroller_offset, motion)
     }
 
-    fn scroller(&self) -> Option<ScrollerPlace> {
-        Self::scroller(self)
+    fn scrollers(&self) -> Vec<Scroller> {
+        Self::scrollers(self).to_vec()
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {

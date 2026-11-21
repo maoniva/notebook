@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
-use host_contract::{App, Appearance, Frame, HostTime, Preferences};
+use host_contract::{App, Appearance, Frame, HostTime, Preferences, ScrollerName};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
@@ -13,7 +13,7 @@ use objc2_foundation::{NSArray, NSRect};
 use super::covered_by_title_bar;
 use super::scroll_tracing;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
-use crate::apple::{LayerDrawing, ScrollerHost, ViewSize};
+use crate::apple::{LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
 
@@ -26,6 +26,7 @@ pub struct HostViews {
     frame_owed: bool,
     pub scroll_view: Retained<HostScrollView>,
     pub document_view: Retained<HostDocumentView>,
+    pub scroll_view_scroller: Option<ScrollerName>,
 }
 
 impl HostViews {
@@ -60,8 +61,35 @@ impl HostViews {
                 frame_owed: false,
                 scroll_view,
                 document_view,
+                scroll_view_scroller: None,
             },
         ))
+    }
+
+    /// Applies a change of a scroller the app asked for. The window's scroll view holds the first scroller the app
+    /// sets.
+    pub fn apply(&mut self, change: ScrollerChange, frame_log: Option<&FrameLog>) {
+        match change {
+            ScrollerChange::Set {
+                scroller,
+                offset_moved,
+            } if self
+                .scroll_view_scroller
+                .is_none_or(|name| name == scroller.name) =>
+            {
+                self.scroll_view_scroller = Some(scroller.name);
+                apply(
+                    (&self.scroll_view, &self.document_view),
+                    scroller,
+                    offset_moved,
+                    frame_log,
+                );
+            }
+            ScrollerChange::Removed(name) if self.scroll_view_scroller == Some(name) => {
+                self.scroll_view_scroller = None;
+            }
+            ScrollerChange::Set { .. } | ScrollerChange::Removed(_) => {}
+        }
     }
 
     /// How many frames were drawn and presented so far, leaving out those equal to the frame already on screen.
@@ -93,18 +121,20 @@ pub fn lay_out_pass<A: App>(
             &format!("offset={offset:.1} motion={motion:?}"),
         );
     }
-    let _ = host.move_scroller(offset, motion, now);
+    if let Some(name) = views.scroll_view_scroller {
+        let place = ScrollViewPlace {
+            scroller: name,
+            scroller_offset: offset,
+            motion,
+        };
+        let _ = host.move_scroller(place, now);
+    }
     let mut frame_log = frame_log;
     let wanted = host.wants_frame() || views.frame_owed;
     let presented = wanted && draw_frame(host, views, now, frame_log.as_deref_mut());
     views.frame_owed = wanted && !presented;
-    if let Some(change) = host.take_scroller_change() {
-        apply(
-            &views.scroll_view,
-            &views.document_view,
-            change,
-            frame_log.as_deref(),
-        );
+    for change in host.take_scroller_changes() {
+        views.apply(change, frame_log.as_deref());
     }
     host.end_layout_pass(now);
     presented

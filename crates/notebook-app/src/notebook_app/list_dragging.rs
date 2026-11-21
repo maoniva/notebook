@@ -1,7 +1,7 @@
 use geometry::{Point, Vector, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
     EventOutcome, HostRequest, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, PointerShape, ScrollReason,
+    PointerKind, PointerPhase, PointerShape, ScrollerMove,
 };
 use notebook_drawing::Typography;
 use notebook_editing::StepJoining;
@@ -130,7 +130,7 @@ impl NotebookApp {
         let viewport_offset = view.viewport_offset();
         let frame = self.list_drag.dragging.frame(view, time);
         if view.viewport_offset() != viewport_offset {
-            self.scroller_move_reason = Some(ScrollReason::Reveal);
+            self.scroller_move = Some(ScrollerMove::Animate);
         }
         if frame.goes_on {
             self.requests.push(HostRequest::Frame);

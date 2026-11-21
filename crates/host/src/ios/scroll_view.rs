@@ -1,10 +1,10 @@
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
 use drawing_vello::GraphicsCardRenderer;
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{
-    App, Appearance, HostTime, Lifecycle, ScrollReason, ScrollerMotion, TextInputRequest,
+    App, Appearance, HostTime, Lifecycle, ScrollerMotion, ScrollerName, TextInputRequest,
 };
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
@@ -20,6 +20,7 @@ use objc2_ui_kit::{
 };
 
 mod platform_following;
+mod scroller_applying;
 
 use super::IOS_ABILITIES;
 use super::frame_drawing::FrameDrawing;
@@ -28,7 +29,7 @@ use super::paste_control::PlatformPasteControl;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
 use crate::apple::{
-    MainThreadWake, ScrollerChange, ScrollerHost, StartingState, ViewSize, WakeTimer,
+    MainThreadWake, ScrollViewPlace, ScrollerHost, StartingState, ViewSize, WakeTimer,
 };
 use crate::frame_log::FrameLog;
 use platform_following::ios_preferences;
@@ -58,6 +59,7 @@ pub struct ScrollViewIvars {
     paste_control: OnceCell<PlatformPasteControl>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
+    scroller: Cell<Option<ScrollerName>>,
 }
 
 struct AfterLayout {
@@ -157,6 +159,7 @@ impl HostScrollView {
             paste_control: OnceCell::new(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
+            scroller: Cell::new(None),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -349,13 +352,21 @@ impl HostScrollView {
                 &format!("offset={offset:.1} motion={motion:?}"),
             );
         }
-        host.move_scroller(offset, motion, now);
+        if let Some(name) = self.ivars().scroller.get() {
+            let place = ScrollViewPlace {
+                scroller: name,
+                scroller_offset: offset,
+                motion,
+            };
+            host.move_scroller(place, now);
+        }
         running
             .drawing
             .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
-        let change = host.take_scroller_change();
-        if let Some(change) = change {
-            self.apply(change, running.timing.frame_log.as_ref());
+        let changes = host.take_scroller_changes();
+        let mut content_moved = false;
+        for change in changes {
+            content_moved |= self.apply(change, running.timing.frame_log.as_ref());
         }
         host.end_layout_pass(now);
         let text_input = host.take_text_input_requests();
@@ -370,7 +381,7 @@ impl HostScrollView {
             text_input,
             edit_menu_wanted: host.take_edit_menu_wanted(),
             pasted_formats: host.take_pasted_formats(),
-            content_moved: change.is_some(),
+            content_moved,
             wake_at: host.wake_at(),
             now,
         })
@@ -425,32 +436,6 @@ impl HostScrollView {
         );
         if view.frame() != frame {
             view.setFrame(frame);
-        }
-    }
-
-    fn apply(&self, change: ScrollerChange, frame_log: Option<&FrameLog>) {
-        let width = self.bounds().size.width;
-        let decelerating_before = self.isDecelerating();
-        self.setContentSize(CGSize::new(width, change.extent));
-        let offset = CGPoint::new(0.0, change.scroller_offset);
-        match change.reason {
-            ScrollReason::KeepAnchor => self.setContentOffset(offset),
-            ScrollReason::Reveal | ScrollReason::Jump => {
-                self.setContentOffset_animated(offset, false);
-            }
-        }
-        if let Some(frame_log) = frame_log {
-            frame_log.happening(
-                "scroller set",
-                &format!(
-                "reason={:?} extent={:.1} offset={:.1} decelerating_before={} decelerating_after={}",
-                change.reason,
-                change.extent,
-                change.scroller_offset,
-                decelerating_before,
-                    self.isDecelerating()
-                ),
-            );
         }
     }
 

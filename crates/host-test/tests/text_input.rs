@@ -21,7 +21,10 @@ const NOTE_TEXT: InputContentType = InputContentType {
 fn editing_app(text: &str, selection: InputSelection) -> RecordingApp {
     RecordingApp::responding(|kind| match kind {
         HostEventKind::Started(_) => {
-            vec![HostRequest::TextInput(TextInputRequest::Start(NOTE_TEXT))]
+            vec![HostRequest::TextInput(TextInputRequest::Start {
+                content_type: NOTE_TEXT,
+                scroller: None,
+            })]
         }
         HostEventKind::WindowFocus(false) => {
             vec![HostRequest::TextInput(TextInputRequest::EndComposing)]
@@ -77,7 +80,10 @@ fn an_app_may_report_a_change_of_its_own_with_changed() {
     }));
     let app = RecordingApp::responding(move |kind| match kind {
         HostEventKind::Started(_) => {
-            vec![HostRequest::TextInput(TextInputRequest::Start(NOTE_TEXT))]
+            vec![HostRequest::TextInput(TextInputRequest::Start {
+                content_type: NOTE_TEXT,
+                scroller: None,
+            })]
         }
         HostEventKind::WindowFocus(true) => vec![changed.clone()],
         _ => Vec::new(),

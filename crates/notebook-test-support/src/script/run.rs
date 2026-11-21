@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use geometry::{Point, Vector};
+use geometry::Point;
 use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerShape, ScrollDelta,
     ScrollEvent, ScrollPhase, Scrolling,
@@ -62,6 +62,7 @@ pub struct ScriptRun {
     haptics: ScriptHaptics,
     clipboard: ScriptClipboard,
     text_input_requests: Vec<String>,
+    fingers_at: Option<Point>,
 }
 
 impl ScriptRun {
@@ -116,6 +117,7 @@ impl ScriptRun {
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
             text_input_requests: Vec::new(),
+            fingers_at: None,
         };
         run.take_requests();
         Ok(Some(run))
@@ -137,6 +139,7 @@ impl ScriptRun {
                 self.take_clipboard_input(clipboard)
             }
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
+            Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
         };
         self.take_requests();
@@ -197,13 +200,15 @@ impl ScriptRun {
                 self.haptics.wait(duration);
                 return Ok(());
             }
-            InputStep::Scroll(delta) => self.scroll(delta, ScrollPhase::Wheel),
-            InputStep::Fingers { phase, pixels } => {
-                self.scroll(ScrollDelta::Pixels(Vector::new(0.0, pixels)), phase)
+            InputStep::Scroll { delta, at } => {
+                self.fingers_at = None;
+                self.scroll(delta, ScrollPhase::Wheel, at)
             }
-            InputStep::MoveScroller { offset, motion } => self.move_scroller(offset, motion),
-            InputStep::MoveScrollerBy { distance, motion } => {
-                self.move_scroller_by(distance, motion)
+            InputStep::Fingers { phase, pixels, at } => {
+                if phase == ScrollPhase::FingerStart {
+                    self.fingers_at = at;
+                }
+                self.scroll(ScrollDelta::Pixels(pixels), phase, self.fingers_at)
             }
             InputStep::AppArea(size) => self.host.resize_app_area(size),
             InputStep::Pointer(pointer_step, place) => self.use_mouse(pointer_step, place),
@@ -276,7 +281,12 @@ impl ScriptRun {
         self.host.launch_again(app)
     }
 
-    fn scroll(&mut self, delta: ScrollDelta, phase: ScrollPhase) -> Result<EventOutcome, String> {
+    fn scroll(
+        &mut self,
+        delta: ScrollDelta,
+        phase: ScrollPhase,
+        at: Option<Point>,
+    ) -> Result<EventOutcome, String> {
         let state = self.host.state();
         if state.abilities.scrolling == Scrolling::HostScroller {
             return Err(
@@ -288,7 +298,7 @@ impl ScriptRun {
         Ok(self.host.send_scroll(ScrollEvent {
             delta,
             phase,
-            position: middle,
+            position: at.unwrap_or(middle),
             modifiers: Modifiers::NONE,
         }))
     }
@@ -316,8 +326,6 @@ impl ScriptRun {
             Expectation::TextSize(expected) => self.check_text_size(*expected),
             Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
             Expectation::FrameLike(name) => self.check_frame_like(name),
-            Expectation::ScrollerMoves(expected) => self.check_scroller_moves(expected),
-            Expectation::ScrollerAt { offset, extent } => self.check_scroller_at(*offset, *extent),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),
             Expectation::Caret(position) => self.check_caret(*position),

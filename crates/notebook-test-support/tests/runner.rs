@@ -240,11 +240,11 @@ launched at 2026-09-21 14:13:20
 
 #[test]
 fn a_script_under_two_hosts_names_the_host_it_failed_under() {
-    let text = format!("{TWO_HOSTS}refresh\nexpect scroller moves none\n");
+    let text = format!("{TWO_HOSTS}refresh\nexpect scroller moves notebook none\n");
 
     assert_eq!(
         failure_of("two-hosts", &text),
-        "7: on macos desktop: expected the scroller moves none, but the app asked for 0 of 360 for jump"
+        "7: on macos desktop: expected the moves of the scroller \"notebook\" none, but the app asked for 0 of 360 for jump"
     );
 }
 

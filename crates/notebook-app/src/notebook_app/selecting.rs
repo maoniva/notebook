@@ -1,5 +1,5 @@
 use geometry::{Point, pixels_from_whole_u32};
-use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollReason};
+use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollerMove};
 use notebook_editor::{DragScrolling, PointerSelecting, SelectingBy, UnmovedChange};
 use notebook_model::{Selection, TextPosition};
 
@@ -113,7 +113,7 @@ impl NotebookApp {
         let distance_past = selecting.distance_past_viewport(view.viewport_height());
         selecting.scrolling().follow(view, distance_past, time);
         if view.viewport_offset() != viewport_offset_before {
-            self.scroller_move_reason = Some(ScrollReason::Reveal);
+            self.scroller_move = Some(ScrollerMove::Animate);
         }
     }
 

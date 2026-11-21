@@ -1,13 +1,13 @@
 use std::time::Duration;
 
 use geometry::{Insets, Point};
-use host::apple::{ScrollerHost, StartingState, Utf16Range, ViewSize};
+use host::apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host::ios::IOS_ABILITIES;
 use host_contract::{
     Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
     InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey, Preferences,
-    ReturnKey, ScrollReason, ScrollerMotion, TextCommand, TextDirection, TextInputRequest,
-    TextUnit,
+    ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
+    TextCommand, TextDirection, TextInputRequest, TextUnit,
 };
 
 use crate::document_app::DocumentApp;
@@ -78,7 +78,10 @@ fn what_the_app_asks_of_text_input_is_handed_over_in_order_with_changes_in_a_row
     let mut host = hosting(
         DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
             HostEventKind::Started(_) => {
-                vec![HostRequest::TextInput(TextInputRequest::Start(NOTE_TEXT))]
+                vec![HostRequest::TextInput(TextInputRequest::Start {
+                    content_type: NOTE_TEXT,
+                    scroller: None,
+                })]
             }
             HostEventKind::Key(_) => vec![
                 HostRequest::TextInput(SELECTION_CHANGED),
@@ -99,7 +102,10 @@ fn what_the_app_asks_of_text_input_is_handed_over_in_order_with_changes_in_a_row
     assert_eq!(
         host.take_text_input_requests(),
         [
-            TextInputRequest::Start(NOTE_TEXT),
+            TextInputRequest::Start {
+                content_type: NOTE_TEXT,
+                scroller: None,
+            },
             TextInputRequest::Changed(InputChanges {
                 text: false,
                 selection: true,
@@ -149,27 +155,48 @@ fn the_platform_reads_and_changes_the_document_in_utf16_code_units() {
     assert_eq!(host.app().text, "aéb");
 }
 
+const NOTEBOOK: ScrollerName = ScrollerName("notebook");
+
+const fn notebook_at(scroller_offset: f64, moved: ScrollerMove) -> HostRequest {
+    HostRequest::SetScroller(Scroller {
+        name: NOTEBOOK,
+        axis: ScrollAxis::Vertical,
+        region: geometry::Rect::new(
+            geometry::Point::new(0.0, 0.0),
+            geometry::Size::new(375.0, 812.0),
+        ),
+        extent: 4000.0,
+        scroller_offset,
+        scroll_bar: ScrollBar::Shown,
+        moved,
+    })
+}
+
 #[test]
-fn the_app_s_scroller_offset_is_the_move_it_asked_for_before_the_move_is_handed_over() {
+fn the_text_input_s_scroller_offset_is_the_move_the_app_asked_for_before_the_move_is_handed_over() {
     let mut host = hosting(
         DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
-            HostEventKind::Key(_) => vec![HostRequest::SetScroller {
-                extent: 4000.0,
-                scroller_offset: 300.0,
-                reason: ScrollReason::Reveal,
-            }],
+            HostEventKind::Started(_) => vec![
+                notebook_at(0.0, ScrollerMove::Jump),
+                HostRequest::TextInput(TextInputRequest::Start {
+                    content_type: NOTE_TEXT,
+                    scroller: Some(NOTEBOOK),
+                }),
+            ],
+            HostEventKind::Key(_) => vec![notebook_at(300.0, ScrollerMove::Animate)],
             _ => Vec::new(),
         }),
     );
+    host.take_scroller_changes();
 
-    host.move_scroller(120.0, ScrollerMotion::Dragging, LATER);
-    let after_move = host.app_scroller_offset();
+    host.move_scroller(place(NOTEBOOK, 120.0, ScrollerMotion::Dragging), LATER);
+    let after_move = host.text_input_scroller_offset();
     host.send_key(arrow_left(), LATER);
-    let after_request = host.app_scroller_offset();
-    host.take_scroller_change();
+    let after_request = host.text_input_scroller_offset();
+    host.take_scroller_changes();
 
     assert_eq!(
-        (after_move, after_request, host.app_scroller_offset()),
+        (after_move, after_request, host.text_input_scroller_offset()),
         (120.0, 300.0, 300.0)
     );
 }
@@ -181,4 +208,16 @@ fn what_lies_under_a_point_is_the_app_s_answer() {
     let host = hosting(app);
 
     assert_eq!(host.hit_kind(Point::new(10.0, 10.0)), HitKind::Control);
+}
+
+const fn place(
+    scroller: ScrollerName,
+    scroller_offset: f64,
+    motion: ScrollerMotion,
+) -> ScrollViewPlace {
+    ScrollViewPlace {
+        scroller,
+        scroller_offset,
+        motion,
+    }
 }

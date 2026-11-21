@@ -132,7 +132,7 @@ pub struct WrittenTextInputRequest<'a>(pub &'a TextInputRequest);
 impl fmt::Display for WrittenTextInputRequest<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
-            TextInputRequest::Start(_) => write!(f, "start"),
+            TextInputRequest::Start { .. } => write!(f, "start"),
             TextInputRequest::Stop => write!(f, "stop"),
             TextInputRequest::EndComposing => write!(f, "end composing"),
             TextInputRequest::Changed(changes) => {

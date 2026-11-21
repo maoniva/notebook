@@ -10,9 +10,9 @@ use host::driven::{
 };
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
-    PointerButton, RequestId, ScrollDelta, ScrollEvent, ScrollerMotion, ServiceResult, WindowPlace,
+    PointerButton, RequestId, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
+    ServiceResult, WindowPlace,
 };
-use host_test::ScrollerPlace;
 use notebook_app::NotebookApp;
 use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost};
 
@@ -215,21 +215,22 @@ impl ScriptHost for DrivenHost {
         outcome
     }
 
-    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        let outcome = self.window.move_scroller(scroller_offset, motion);
+    fn move_scroller(
+        &mut self,
+        name: ScrollerName,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+    ) -> EventOutcome {
+        let outcome = self.window.move_scroller(name, scroller_offset, motion);
         self.write_report(&format!(
-            "  input: DrivenWindow::move_scroller({scroller_offset}, {motion:?}), in points"
+            "  input: DrivenWindow::move_scroller({:?}, {scroller_offset}, {motion:?}), in points",
+            name.0
         ));
         outcome
     }
 
-    fn scroller(&self) -> Option<ScrollerPlace> {
-        self.window
-            .scroller()
-            .map(|(scroller_offset, extent)| ScrollerPlace {
-                scroller_offset,
-                extent,
-            })
+    fn scrollers(&self) -> Vec<Scroller> {
+        self.window.scrollers()
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {

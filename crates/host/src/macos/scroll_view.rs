@@ -1,6 +1,6 @@
 use std::cell::Cell;
 
-use host_contract::{ScrollReason, ScrollerMotion};
+use host_contract::{Scroller, ScrollerMotion, ScrollerMove};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -12,7 +12,6 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, 
 
 use super::scroll_tracing;
 use super::{ScrollEventPhase, ScrollerMotionTracker};
-use crate::apple::ScrollerChange;
 use crate::frame_log::FrameLog;
 
 #[derive(Default)]
@@ -165,29 +164,33 @@ fn mark_content_view(scroll_view: &NSView) {
     }
 }
 
-/// Applies a move of the scroll view that the app asked for.
+/// Applies a change of the scroller the app asked for: its extent, and its offset when `offset_moved`.
 pub fn apply(
-    scroll_view: &HostScrollView,
-    document_view: &HostDocumentView,
-    change: ScrollerChange,
+    (scroll_view, document_view): (&HostScrollView, &HostDocumentView),
+    scroller: Scroller,
+    offset_moved: bool,
     frame_log: Option<&FrameLog>,
 ) {
     let clip_view = scroll_view.contentView();
     let width = clip_view.bounds().size.width;
-    document_view.setFrameSize(NSSize::new(width, change.extent));
-    clip_view.setBoundsOrigin(NSPoint::new(0.0, change.scroller_offset));
+    document_view.setFrameSize(NSSize::new(width, scroller.extent));
+    if offset_moved {
+        clip_view.setBoundsOrigin(NSPoint::new(0.0, scroller.scroller_offset));
+    }
     scroll_view.reflectScrolledClipView(&clip_view);
     if let Some(frame_log) = frame_log {
-        let reason = match change.reason {
-            ScrollReason::KeepAnchor => "KeepAnchor",
-            ScrollReason::Reveal | ScrollReason::Jump => "Jump",
+        let moved = match scroller.moved {
+            ScrollerMove::KeepMotion => "KeepMotion",
+            ScrollerMove::Animate | ScrollerMove::Jump => "Jump",
         };
         frame_log.happening(
             "scroller set",
             &format!(
-                "reason={reason} extent={:.1} offset={:.1} offset_after={:.1} motion={:?}",
-                change.extent,
-                change.scroller_offset,
+                "name={:?} moved={moved} extent={:.1} offset={:.1} offset_moved={offset_moved} offset_after={:.1} \
+                 motion={:?}",
+                scroller.name.0,
+                scroller.extent,
+                scroller.scroller_offset,
                 clip_view.bounds().origin.y,
                 scroll_view.motion()
             ),
