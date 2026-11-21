@@ -28,8 +28,11 @@ gestures, is new.
 | s5 Japanese Romaji | 6 of 6 |
 | s5 Japanese Kana | 3 of 3 |
 | s6 Chinese Pinyin, with a segment chosen at a time | 7 of 7 |
-| s7 hardware keys, with Shift, Option and Command chords | 12 of 16 |
-| s8 double tap, tap, triple tap and long press, then typing over the selection | 4 of 6 |
+| s7 hardware keys, with Shift, Option and Command chords | 13 of 16 |
+| s8 double tap, tap, triple tap and long press, then typing over the selection | 6 of 6 |
+
+Every scenario was run again on 20 November 2026, after the fixes of tickets #55 and #86, which brought `shift-left`
+in s7 and the last two steps of s8 into agreement; the other counts did not change.
 
 Undo in s4 went through the app's own undo command, as the platform's undo manager is not wired (`docs/not-yet.md`).
 Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, including undoing an autocorrection.
@@ -53,20 +56,25 @@ Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, i
    Ticket #55 traced it: UIKit sets the caret about 10 ms after the host's `selectionDidChange:` for the first ⇧←,
    while ⇧ is held. It now hands an arrow with ⇧ and no other modifier to UIKit, which extends the selection itself
    through the text input view, and s7's `shift-left` agrees with `UITextView` (20 November 2026).
-4. **Typing over a selected paragraph (s8: `typed-over-held` and `final`).** After a triple tap selects a paragraph,
-   the on-screen keyboard types a lowercase letter over it where `UITextView` types a capital: the keyboard's
-   automatic capital at the start of a sentence is not offered there. It is issue #86.
 
 Everything else agreed: typing with autocorrection, double space to a full stop, capitals after a full stop, smart
 quotes, the suggestion bar and its revert offer, undo and redo, Return and joins, composing in Japanese and Chinese
 with their composing ranges at every step, the hardware arrow keys with Option and Command, Backspace, Return, ⌘Z
-and ⇧⌘Z, and UIKit's double tap, tap, triple tap and long press.
+and ⇧⌘Z, and UIKit's double tap, tap, triple tap and long press, then typing a capital over the selected paragraph.
 
 ## What the run showed of the contract
 
 - Telling UIKit of the app's own changes after them, `textWillChange:` and `textDidChange:` sent together, was
   enough in every scenario: undo, the app's arrow keys and its edits all reached the keyboard's state, as the
   suggestion bar and the capitals show.
+- A selection UIKit sets itself, through `setSelectedTextRange:`, must still be told to the input delegate, as
+  `selectionWillChange:` and `selectionDidChange:` around it. The keyboard works out whether to offer a capital
+  only when told: without it, a paragraph selected by a triple tap was typed over in lowercase, as the keyboard
+  kept the state of the word selected before (issue #86). With the calls, s7's Shift selections still agree.
+- `textInRange:` must answer exactly the code units asked for, even when an end falls between the two halves of an
+  emoji. UIKit's sentence tokenizer reads a window of 600 units around the selection and counts in the string it is
+  given: one unit more, from moving the end onto the character's start, put every sentence boundary it found one
+  unit late. The capital in s8 did not depend on it, but the sentence boundaries did.
 - Positions that hold UTF-16 counts from the start of the input text held while the stretch moved between steps;
   no scenario drives a handle drag that scrolls the stretch, so that case is unshown.
 - The keyboard rises on the tap that the scenarios start with, not at launch.

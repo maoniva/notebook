@@ -154,7 +154,7 @@ fn act_on_app(scroll_view: &HostScrollView, verb: &str, units: usize) {
         }
         "select" => {
             scroll_view.show_start();
-            view.select_from_outside(Utf16Range {
+            view.select_and_tell(Utf16Range {
                 start: units,
                 end: units,
             });

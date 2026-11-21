@@ -816,7 +816,10 @@ code units with the platforms' way of placing inserted and marked text, and the 
   requests at the end of the scroll view's layout pass, once the app is free to be asked again. A command that
   UIKit's typing sends, `deleteBackward`, reaches the app as a `TextCommand`, and the `Changed` the app reports for
   it is not passed on: UIKit made the change and reads the document again itself. A command from a menu, such as
-  `selectAll:`, is passed on as usual. No scenario in the simulator showed UIKit needing the "will" earlier
+  `selectAll:`, is passed on as usual. A selection UIKit sets itself through `setSelectedTextRange:` is the one
+  change of UIKit's own that is told back, with `selectionWillChange:` and `selectionDidChange:` around it: the
+  keyboard works out whether to offer a capital only when told, and without them typed over a paragraph that a
+  triple tap selected in lowercase. No scenario in the simulator showed UIKit needing the "will" earlier
   (`docs/research/ios-text-input.md`).
 - **`UITextPosition` over a moving stretch.** A position holds a count of UTF-16 code units from the start of the
   input text and nothing else. The app moves the stretch only between compositions, and reports each move as a
