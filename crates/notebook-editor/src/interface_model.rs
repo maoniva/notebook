@@ -339,12 +339,6 @@ impl InterfaceModel {
         self.selection.map(|selection| selection.selection())
     }
 
-    /// The typing format a format action at a caret set, if it still holds.
-    #[must_use]
-    pub const fn typing_format(&self) -> Option<TypingFormat> {
-        self.typing_format
-    }
-
     /// The formats text typed over `selection` at `start` of `block` takes: the typing format when it was set at
     /// `selection`, and otherwise the formats of the text before `start`.
     #[must_use]
@@ -406,12 +400,7 @@ impl InterfaceModel {
         let mut applying = Applying::new(notebook);
         let taken = match action {
             Action::Named(named) => changed.apply_named(named, &mut applying)?,
-            Action::NamedByKey(named) => {
-                if named.moves_caret() {
-                    changed.toolbar = ToolbarShowing::Hidden;
-                }
-                changed.apply_named(named, &mut applying)?
-            }
+            Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
             Action::PlaceCaretAtLaunch(caret) => changed.place_caret_at_launch(caret),
             Action::FocusWindow(focused) => {
                 changed.window_focused = focused;

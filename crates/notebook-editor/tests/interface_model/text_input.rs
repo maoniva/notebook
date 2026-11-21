@@ -2,11 +2,10 @@ use host_contract::{ComposingClause, InputOffset, InputRange};
 use notebook_editing::fragment_from_plain_text;
 use notebook_editor::{
     Action, Applied, Ask, InterfaceModel, NamedAction, ReadFirst, TextRange, ToolbarShowing,
-    TypingFormat,
 };
-use notebook_model::{Affinity, Formats, Selection, TextPosition};
+use notebook_model::{Affinity, Formats, Selection, TextOffset, TextPosition};
 
-use super::{FixedNotebook, at, caret, described, model_with};
+use super::{FixedNotebook, at, caret, described, model_with, typed_formats};
 
 const fn over(start: TextPosition, end: TextPosition) -> TextRange {
     TextRange { start, end }
@@ -147,11 +146,12 @@ fn typing_at_the_caret_a_format_action_set_types_in_that_format_and_keeps_it_at_
         [(1, 2, Formats::BOLD)]
     );
     assert_eq!(
-        model.typing_format(),
-        Some(TypingFormat {
-            caret: caret(1, "axb", 2),
-            formats: Formats::BOLD,
-        })
+        model.typing_formats_at(
+            caret(1, "axb", 2),
+            &planned.patch.put[0].block,
+            TextOffset::START
+        ),
+        Formats::BOLD
     );
 }
 
@@ -346,7 +346,7 @@ fn a_platform_selection_keeps_the_typing_format_only_at_the_caret_it_was_set_at(
         Action::SelectFromPlatform(caret(1, "abc", 1)),
         &mut notebook,
     );
-    let held_at_the_same_caret = model.typing_format();
+    let held_at_the_same_caret = typed_formats(&model, caret(1, "abc", 1), &notebook);
     let elsewhere = Selection {
         anchor: at(1, "abc", 0),
         head: at(1, "abc", 2),
@@ -359,14 +359,11 @@ fn a_platform_selection_keeps_the_typing_format_only_at_the_caret_it_was_set_at(
 
     assert_eq!(same.changes, []);
     assert_eq!(same.asks, []);
+    assert_eq!(held_at_the_same_caret, Formats::BOLD);
     assert_eq!(
-        held_at_the_same_caret,
-        Some(TypingFormat {
-            caret: caret(1, "abc", 1),
-            formats: Formats::BOLD,
-        })
+        typed_formats(&model, caret(1, "abc", 1), &notebook),
+        Formats::NONE
     );
-    assert_eq!(model.typing_format(), None);
     assert_eq!(model.selection(), Some(elsewhere));
 }
 

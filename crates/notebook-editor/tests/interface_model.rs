@@ -189,6 +189,16 @@ impl LoadedNotebook for FixedNotebook {
     }
 }
 
+/// The formats text typed over `selection` at the start of the notebook's first block takes, as typing reads them:
+/// the typing format when it was set at `selection`, and otherwise the plain text's.
+pub fn typed_formats(
+    model: &InterfaceModel,
+    selection: Selection,
+    notebook: &FixedNotebook,
+) -> Formats {
+    model.typing_formats_at(selection, &notebook.blocks[0].block, TextOffset::START)
+}
+
 pub fn model_with(selection: Selection) -> InterfaceModel {
     let mut model = InterfaceModel::new(13, STEPS);
     let mut notebook = FixedNotebook::of(&[]);
@@ -393,7 +403,10 @@ fn a_format_action_at_a_caret_sets_the_typing_format_and_another_action_lets_go_
 
     apply(&mut model, NamedAction::Copy, &mut notebook).expect("every block is loaded");
 
-    assert_eq!(model.typing_format(), None);
+    assert_eq!(
+        typed_formats(&model, caret(1, "ab", 1), &notebook),
+        Formats::NONE
+    );
 }
 
 #[test]

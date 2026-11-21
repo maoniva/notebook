@@ -14,10 +14,10 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return EventOutcome::Ignored;
         };
-        action_for_key(key, state.abilities.key_conventions).map_or(
-            EventOutcome::Ignored,
-            |action| self.run_named_action(action, Action::NamedByKey(action), time),
-        )
+        action_for_key(key, state.abilities.key_conventions)
+            .map_or(EventOutcome::Ignored, |action| {
+                self.run_named_action(action, Action::NamedByKey(action), time)
+            })
     }
 
     pub(super) fn handle_text_command(

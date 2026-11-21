@@ -4,7 +4,9 @@ use notebook_editor::{
 };
 use notebook_model::{Formats, Indent, Kind, Selection, TextPosition};
 
-use crate::interface_model::{FixedNotebook, apply, at, block_id, caret, described, model_with};
+use crate::interface_model::{
+    FixedNotebook, apply, at, block_id, caret, described, model_with, typed_formats,
+};
 
 const fn from_to(anchor: TextPosition, head: TextPosition) -> Selection {
     Selection { anchor, head }
@@ -58,7 +60,10 @@ fn a_press_over_characters_sets_the_selection_ends_the_undo_step_and_shows_no_to
         model.selection(),
         Some(from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)))
     );
-    assert_eq!(model.typing_format(), None);
+    assert_eq!(
+        typed_formats(&model, caret(1, "ab cd", 0), &notebook),
+        Formats::NONE
+    );
     assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
 }
 
