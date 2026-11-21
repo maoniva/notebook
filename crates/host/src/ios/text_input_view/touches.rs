@@ -75,6 +75,7 @@ impl TextInputView {
             } else {
                 if kind == Some(HitKind::Background) {
                     self.send_touch(&touch, PointerPhase::Down);
+                    self.ivars().paper_touches.borrow_mut().push(touch_id(&touch));
                 }
                 passed_on.push(touch);
             }
@@ -105,6 +106,7 @@ impl TextInputView {
         } else {
             PointerPhase::Up
         };
+        self.send_paper_touch_ends(touches, phase);
         let rest = self.send_app_touches(touches, phase, true);
         if rest.is_empty() {
             return;
@@ -224,6 +226,21 @@ impl TextInputView {
     fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {
         let scroll_view = self.ivars().scroll_view.load()?;
         scroll_view.with_host(|host, _| host.hit_kind(point))
+    }
+
+    /// Passes the app the lift, or the cancelling, of each touch that started on the paper, which also goes on to
+    /// the platform: the app takes a tap there, and the platform's pan cancels the touch as it begins.
+    fn send_paper_touch_ends(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
+        for touch in touches {
+            let id = touch_id(&touch);
+            let mut paper_touches = self.ivars().paper_touches.borrow_mut();
+            let Some(place) = paper_touches.iter().position(|kept| *kept == id) else {
+                continue;
+            };
+            paper_touches.remove(place);
+            drop(paper_touches);
+            self.send_touch(&touch, phase);
+        }
     }
 
     fn send_app_touches(
