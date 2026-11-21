@@ -249,7 +249,7 @@ fn join_onto_an_empty_block_removes_the_empty_block_and_keeps_the_joined_one() {
 }
 
 #[test]
-fn join_lowers_the_list_items_after_it_that_would_sit_too_deep() {
+fn join_leaves_the_list_items_after_it_at_their_indents() {
     let before = blocks(&[
         written((1, 1, 0x20), BODY, "top"),
         written((1, 2, 0x40), Kind::Bullet, "one").indented(1),
@@ -271,11 +271,9 @@ fn join_lowers_the_list_items_after_it_that_would_sit_too_deep() {
         .iter()
         .map(|put| (put.block.id(), put.block.indent()))
         .collect();
-    assert_eq!(
-        indents,
-        [(id(1), indent(0)), (id(3), indent(1)), (id(4), indent(2))]
-    );
-    assert_eq!(planned.inverse.put, before[..4]);
+    assert_eq!(indents, [(id(1), indent(0))]);
+    assert_eq!(planned.patch.remove, [id(2)]);
+    assert_eq!(planned.inverse.put, before[..2]);
 }
 
 #[test]

@@ -160,7 +160,7 @@ fn a_range_to_the_end_of_a_note_removes_that_note_when_the_first_note_keeps_text
 }
 
 #[test]
-fn the_end_note_s_kept_block_becomes_its_first_and_a_list_item_there_goes_to_indent_0() {
+fn the_end_note_s_kept_block_becomes_its_first_and_a_list_item_there_keeps_its_indent() {
     let before = blocks(&[
         written((1, 1, 0x40), BODY, "a0"),
         written((2, 2, 0x40), BODY, "b0"),
@@ -176,7 +176,7 @@ fn the_end_note_s_kept_block_becomes_its_first_and_a_list_item_there_goes_to_ind
 
     let kept = &planned.patch.put[1].block;
     assert_eq!((kept.id(), kept.text()), (id(3), "1"));
-    assert_eq!((kept.kind(), kept.indent()), (Kind::Bullet, indent(0)));
+    assert_eq!((kept.kind(), kept.indent()), (Kind::Bullet, indent(1)));
     assert_eq!(planned.inverse.put, before);
 }
 

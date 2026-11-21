@@ -49,8 +49,10 @@ impl TextInputView {
         }
     }
 
-    /// Moves the selection as a script asks, from outside UIKit and the app, and tells UIKit.
-    pub fn select_from_outside(&self, range: Utf16Range) {
+    /// Moves the selection and tells UIKit's input delegate around the move, whoever asked for it: UIKit itself
+    /// through `setSelectedTextRange:`, or a script. The keyboard works out whether to offer a capital only when
+    /// told, so a paragraph that a triple tap selects is otherwise typed over in lowercase.
+    pub fn select_and_tell(&self, range: Utf16Range) {
         let delegate = self.input_delegate();
         let me: Option<&ProtocolObject<dyn UITextInput>> = Some(ProtocolObject::from_ref(self));
         if let Some(delegate) = &delegate {

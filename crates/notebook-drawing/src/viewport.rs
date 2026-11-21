@@ -176,24 +176,41 @@ pub fn caret_rect_in_viewport<S: BuildHasher>(
     caret: TextPosition,
     picture: ViewportPicture,
 ) -> Option<Rect> {
-    let placed = view
+    let in_viewport = view
         .blocks_in_viewport()
-        .into_iter()
-        .find(|placed| placed.block == caret.block)?;
+        .iter()
+        .any(|placed| placed.block == caret.block);
+    let placed = view.placed(caret.block).filter(|_| in_viewport)?;
+    screen_y(view, picture, placed.block_top)?;
+    let in_area = caret_rect_where_laid_out(view, layouts, caret, picture)?;
+    let shown =
+        in_area.origin.y + in_area.size.height > 0.0 && in_area.origin.y < picture.area.height;
+    shown.then_some(in_area)
+}
+
+/// The caret's rectangle at `caret`, wherever its block lies, or `None` when its block is not laid out.
+///
+/// It is in the coordinates of the area `picture` fills, above or below that area when the viewport of `view` does
+/// not show the block.
+#[must_use]
+pub fn caret_rect_where_laid_out<S: BuildHasher>(
+    view: &NotebookView,
+    layouts: &HashMap<BlockId, BlockLayout, S>,
+    caret: TextPosition,
+    picture: ViewportPicture,
+) -> Option<Rect> {
+    let placed = view.placed(caret.block)?;
     let rect = layouts
         .get(&caret.block)?
         .caret_rect(caret.text_offset.get());
-    let block_y = screen_y(view, picture, placed.block_top)?;
-    let in_area = Rect::new(
+    let block_y = screen_y_anywhere(view, picture, placed.block_top)?;
+    Some(Rect::new(
         Point::new(
             rect.origin.x + f32::from(picture.text_left),
             rect.origin.y + block_y,
         ),
         rect.size,
-    );
-    let shown =
-        in_area.origin.y + in_area.size.height > 0.0 && in_area.origin.y < picture.area.height;
-    shown.then_some(in_area)
+    ))
 }
 
 /// Draws the caret as a fill of the ink over `rect`, a rectangle from [`caret_rect_in_viewport`].
