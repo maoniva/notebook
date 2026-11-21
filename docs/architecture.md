@@ -176,7 +176,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
   names, and reports where each is. Otherwise the shared code supplies the momentum. Either way, only the app moves
   a scroller on its own initiative, and each such move says how it is applied. The interface kit's scroll view
   hides which of the two a host does, and nothing else in the app talks to the host about scrolling
-  (`docs/design/scroll-view.md`, ADR 0014).
+  (`docs/design/scroll-view.md`, ADR 0015).
 - **Host services answer by message.** Anything that answers later, such as a file dialog, is a request out and an
   event back, which keeps the app predictable under test.
 - **Host abilities replace platform checks.** Touch behaviour, for example, depends on "the pointer is a finger",

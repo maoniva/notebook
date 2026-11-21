@@ -3,7 +3,7 @@
 How any part of the interface scrolls: one scroll view in the interface kit, which uses the platform's scroller where
 the host has one and our own momentum where it does not, and named scrollers in the host contract, so that a host
 can keep more than one. The toolbar's row is its first user and the notebook view its second. The owner set the
-direction on 20 November 2026 (spec #87, "Scrolling", and ADR 0014); this note makes the choices the tickets after
+direction on 20 November 2026 (spec #87, "Scrolling", and ADR 0015); this note makes the choices the tickets after
 it would otherwise make. A prototype answered the questions about the platforms first
 (`docs/research/scroll-view-prototype.md`).
 
