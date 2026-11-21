@@ -73,13 +73,13 @@ platform selects 0 to 5
 platform asks for edit menu
 refresh
 expect toolbar at 16 278 358 by 50
-move scroller to 0 animating
+move scroller notebook to 0 animating
 refresh
 expect toolbar at 16 278 358 by 50
-move scroller to 0 settled
+move scroller notebook to 0 settled
 refresh
 expect toolbar at 16 278 358 by 50
-move scroller to 0 dragging
+move scroller notebook to 0 dragging
 refresh
 expect no toolbar
 
@@ -87,6 +87,6 @@ platform selects 0 to 5
 platform asks for edit menu
 refresh
 expect toolbar at 16 278 358 by 50
-move scroller to 0 decelerating
+move scroller notebook to 0 decelerating
 refresh
 expect no toolbar

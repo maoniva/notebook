@@ -17,6 +17,7 @@ mod run;
 mod saving_steps;
 mod scene;
 mod script_host;
+mod scroller_steps;
 mod steps;
 mod stored_image;
 mod toolbar_steps;

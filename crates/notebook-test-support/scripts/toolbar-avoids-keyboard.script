@@ -19,7 +19,7 @@ expect no toolbar
 
 # The keyboard rising leaves the caret's line, which ends at 362, more than 58 above its top at 444.
 expect viewport offset 0
-move scroller to 0 settled
+move scroller notebook to 0 settled
 refresh
 expect viewport offset 0
 
@@ -52,7 +52,7 @@ expect toolbar at 16 370 358 by 50
 keyboard shows 500 pixels tall
 refresh
 expect viewport offset 76
-move scroller to 0 settled
+move scroller notebook to 0 settled
 refresh
 expect no toolbar
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5

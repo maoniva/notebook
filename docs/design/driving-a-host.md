@@ -60,9 +60,9 @@ replaces, and shares everything else with it.
   the host's layout pass, the same function the content view's `layout` runs, and presents to the drawing layer, a
   `CAMetalLayer` drawn on the graphics card. The driven window keeps each frame readable, so the image it hands the
   driver is the frame presented, read back from the graphics card (ADR 0010).
-  Since the host owns its scroller, a move of the scroller puts the scroll view where the step says, with the motion
-  it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes one and
-  given to the scroll view's `scrollWheel:`. Keys, the mouse and text input go to the host's own handling, the
+  Since the host owns its scrollers, a move of a scroller puts the scroll view of that name where the step says, with
+  the motion it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes
+  one, in both axes, and given to the `scrollWheel:` of the scroll view under the mouse. Keys, the mouse and text input go to the host's own handling, the
   functions the content view's `keyDown:`, `mouseDown:` and `NSTextInputClient` calls run, with the app area's point
   for the mouse. A key the text input system takes is turned into text or a command by `AppKit`'s standard key
   bindings for a keyboard layout that composes nothing, not by the input source the person chose, and an input

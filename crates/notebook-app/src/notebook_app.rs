@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use geometry::{Point, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, PointerShape, ScrollReason, TextInputDocument, ThreadWaker,
+    HostState, HostTime, Lifecycle, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker,
     WindowPlace,
 };
 use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
@@ -163,7 +163,7 @@ pub struct NotebookApp {
     scroller: Option<KnownScroller>,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
-    scroller_move_reason: Option<ScrollReason>,
+    scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
@@ -218,7 +218,7 @@ impl NotebookApp {
             scroller: None,
             selection_head_note: None,
             pointer_selecting: PointerSelecting::default(),
-            scroller_move_reason: None,
+            scroller_move: None,
             caret_blink: CaretBlink::new(None),
             pointer_shape: None,
             text_input_started: false,
@@ -359,9 +359,10 @@ impl NotebookApp {
                 return self.take_service_reply(id, result, event.time);
             }
             HostEventKind::ScrollerMoved {
+                scroller,
                 scroller_offset,
                 motion,
-            } => return self.take_scroller_move(scroller_offset, motion, event.time),
+            } => return self.take_scroller_move(scroller, scroller_offset, motion),
             HostEventKind::Lifecycle(Lifecycle::Foreground) => self.come_to_foreground(),
             HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
@@ -400,6 +401,7 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.drain_toolbar_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
     }

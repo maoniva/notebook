@@ -19,7 +19,7 @@ impl TextInputView {
     pub fn follow(&self, requests: Vec<TextInputRequest>) {
         for request in requests {
             match request {
-                TextInputRequest::Start(content_type) => {
+                TextInputRequest::Start { content_type, .. } => {
                     let changed =
                         self.ivars().content_type.replace(Some(content_type)) != Some(content_type);
                     if changed && self.isFirstResponder() {

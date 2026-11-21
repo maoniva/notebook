@@ -80,8 +80,6 @@ pub struct ControlSizes {
     pub bar_gap: u16,
     /// The least room between a bar of controls and the sides of the area it is placed in.
     pub bar_edge_room: u16,
-    /// How far a pointer moves along a row from where it pressed before the press becomes a drag of the row.
-    pub drag_distance: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.
@@ -111,7 +109,6 @@ impl ControlSizes {
         segment_on_inset: 2,
         bar_gap: 8,
         bar_edge_room: 12,
-        drag_distance: 10,
         label: ParagraphStyle {
             font_size: 14,
             line_height: 18,
@@ -152,7 +149,6 @@ impl ControlSizes {
         segment_on_inset: 2,
         bar_gap: 8,
         bar_edge_room: 16,
-        drag_distance: 10,
         label: ParagraphStyle {
             font_size: 17,
             line_height: 22,

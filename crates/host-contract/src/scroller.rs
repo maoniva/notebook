@@ -1,0 +1,59 @@
+use geometry::Rect;
+
+/// The name of a scroller, which the app chooses, such as `notebook` or `toolbar row`. The host keeps one platform
+/// scroller for each name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ScrollerName(pub &'static str);
+
+/// The one axis a scroller scrolls along.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ScrollAxis {
+    /// Up and down.
+    Vertical,
+    /// Sideways.
+    Horizontal,
+}
+
+/// Whether a scroller shows a scroll bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ScrollBar {
+    /// The platform's own bar, following the person's setting for when it shows.
+    Shown,
+    /// None.
+    Hidden,
+}
+
+/// How the host applies a change of a scroller's offset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ScrollerMove {
+    /// At once, without stopping a drag or momentum in progress: the platform scroller's motion carries on from the
+    /// new offset.
+    KeepMotion,
+    /// Animated, in the platform's own way.
+    Animate,
+    /// At once, stopping any motion.
+    Jump,
+}
+
+/// A region of the app area that scrolls along one axis, described whole.
+///
+/// A scroller whose region lies wholly inside the region of one set before it, which still lives, is that one's
+/// child: a gesture that starts on the child across the child's axis goes to the parent.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scroller {
+    /// Its name.
+    pub name: ScrollerName,
+    /// The axis it scrolls along.
+    pub axis: ScrollAxis,
+    /// Where it lies in the app area, and takes the gestures that start there.
+    pub region: Rect,
+    /// The full length that scrolls, along its axis.
+    pub extent: f64,
+    /// How far it is moved from its start.
+    pub scroller_offset: f64,
+    /// Whether it shows a scroll bar.
+    pub scroll_bar: ScrollBar,
+    /// How the host applies a change of the offset. A change of the region, the extent or the bar alone moves
+    /// nothing.
+    pub moved: ScrollerMove,
+}

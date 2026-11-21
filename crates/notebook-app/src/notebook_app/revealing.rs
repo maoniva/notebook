@@ -1,5 +1,5 @@
 use geometry::{whole_pixels_at_most, whole_pixels_at_most_from_zero, whole_pixels_covering};
-use host_contract::{HostState, ScrollReason};
+use host_contract::{HostState, ScrollerMove};
 use notebook_model::TextPosition;
 
 use super::NotebookApp;
@@ -23,7 +23,7 @@ impl NotebookApp {
         };
         view.scroll_to(revealed_offset);
         if view.viewport_offset() != viewport_offset {
-            self.scroller_move_reason = Some(ScrollReason::Reveal);
+            self.scroller_move = Some(ScrollerMove::Animate);
         }
     }
 

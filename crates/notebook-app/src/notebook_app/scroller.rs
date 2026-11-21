@@ -1,6 +1,7 @@
-use geometry::{pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
+use geometry::{Point, Rect, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, HostTime, ScrollEvent, ScrollReason, ScrollerMotion,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
+    ScrollBar, ScrollEvent, ScrollPhase, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
     Scrolling,
 };
 use notebook_drawing::ViewportPicture;
@@ -10,16 +11,20 @@ use super::NotebookApp;
 use crate::block_layouts::LayingOut;
 use crate::environment::picture;
 
+pub(super) const NOTEBOOK_SCROLLER: ScrollerName = ScrollerName("notebook");
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct KnownScroller {
+    region: Rect,
     extent: u64,
     scroller_offset: f64,
     viewport_offset: u64,
 }
 
 impl KnownScroller {
-    const fn of_view(view: &NotebookView, scroller_offset: f64) -> Self {
+    const fn of_view(view: &NotebookView, region: Rect, scroller_offset: f64) -> Self {
         Self {
+            region,
             extent: view.notebook_height(),
             scroller_offset,
             viewport_offset: view.viewport_offset(),
@@ -42,10 +47,10 @@ impl KnownScroller {
         i32::try_from(past_an_end).unwrap_or(0)
     }
 
-    fn moved_with(self, view: &NotebookView) -> Self {
+    fn moved_with(self, view: &NotebookView, region: Rect) -> Self {
         let viewport_offset_change =
             whole_pixels_as_f64(view.viewport_offset()) - whole_pixels_as_f64(self.viewport_offset);
-        Self::of_view(view, self.scroller_offset + viewport_offset_change)
+        Self::of_view(view, region, self.scroller_offset + viewport_offset_change)
     }
 }
 
@@ -62,6 +67,12 @@ impl NotebookApp {
     pub(super) fn owns_scroller(&self) -> bool {
         self.host_state
             .is_some_and(|state| state.abilities.scrolling == Scrolling::HostScroller)
+    }
+
+    fn notebook_scroller_region(&self) -> Rect {
+        self.host_state.map_or_else(Rect::default, |state| {
+            Rect::new(Point::new(0.0, 0.0), state.area.size)
+        })
     }
 
     pub(super) fn bounced_picture(&self, state: HostState) -> ViewportPicture {
@@ -81,33 +92,55 @@ impl NotebookApp {
             return;
         };
         let move_reason = self
-            .scroller_move_reason
+            .scroller_move
             .take()
-            .unwrap_or(ScrollReason::KeepAnchor);
-        let at_viewport = KnownScroller::of_view(view, whole_pixels_as_f64(view.viewport_offset()));
+            .unwrap_or(ScrollerMove::KeepMotion);
+        let region = self.notebook_scroller_region();
+        let at_viewport =
+            KnownScroller::of_view(view, region, whole_pixels_as_f64(view.viewport_offset()));
         let (place, reason) = match self.scroller {
-            None => (at_viewport, ScrollReason::Jump),
-            Some(_) if move_reason == ScrollReason::Jump => (at_viewport, move_reason),
-            Some(known) => (known.moved_with(view), move_reason),
+            None => (at_viewport, ScrollerMove::Jump),
+            Some(_) if move_reason == ScrollerMove::Jump => (at_viewport, move_reason),
+            Some(known) => (known.moved_with(view, region), move_reason),
         };
         if self.scroller.replace(place) == Some(place) {
             return;
         }
-        self.requests.push(HostRequest::SetScroller {
+        self.requests.push(HostRequest::SetScroller(Scroller {
+            name: NOTEBOOK_SCROLLER,
+            axis: ScrollAxis::Vertical,
+            region: place.region,
             extent: whole_pixels_as_f64(place.extent),
             scroller_offset: place.scroller_offset,
-            reason,
-        });
+            scroll_bar: ScrollBar::Shown,
+            moved: reason,
+        }));
     }
 
     pub(super) fn take_scroller_move(
         &mut self,
+        scroller: ScrollerName,
         scroller_offset: f64,
         motion: ScrollerMotion,
-        time: HostTime,
     ) -> EventOutcome {
+        let time = self.last_event_time;
         if !self.owns_scroller() {
             return EventOutcome::Ignored;
+        }
+        if scroller != NOTEBOOK_SCROLLER {
+            let moved = HostEvent {
+                time,
+                kind: HostEventKind::ScrollerMoved {
+                    scroller,
+                    scroller_offset,
+                    motion,
+                },
+            };
+            return if self.toolbar_takes_scroll(&moved) {
+                EventOutcome::Handled
+            } else {
+                EventOutcome::Ignored
+            };
         }
         self.hide_toolbar_for_scroller(motion);
         self.follow_scroller(scroller_offset);
@@ -127,9 +160,12 @@ impl NotebookApp {
             u64::try_from(whole_pixels_at_most(pixels_from_f64(scroller_offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
         let paper_put_right = paper_before.saturating_sub(view.paper_above_first_note());
+        let region = self
+            .scroller
+            .map_or_else(Rect::default, |scroller| scroller.region);
         let scroller = KnownScroller {
             viewport_offset: view.viewport_offset() + paper_put_right,
-            ..KnownScroller::of_view(view, scroller_offset)
+            ..KnownScroller::of_view(view, region, scroller_offset)
         };
         self.scroller = Some(scroller);
         if view.scrolled_distance() != scrolled_before
@@ -144,7 +180,16 @@ impl NotebookApp {
 
 impl NotebookApp {
     pub(super) fn scroll(&mut self, scroll: ScrollEvent, time: HostTime) {
-        self.hide_toolbar();
+        let event = HostEvent {
+            time,
+            kind: HostEventKind::Scroll(scroll),
+        };
+        if self.toolbar_takes_scroll(&event) {
+            return;
+        }
+        if scroll.phase != ScrollPhase::FingerStart {
+            self.hide_toolbar();
+        }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let Some(view) = self.view.as_mut() else {
             return;

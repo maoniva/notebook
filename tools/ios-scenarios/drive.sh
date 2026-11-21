@@ -76,6 +76,12 @@ for step in "$@"; do
       IFS=: read -r kind index dy timing <<<"$argument"
       start="$(place_of_kind "$kind" "$index")"
       pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    sidewayson)
+      flush
+      IFS=: read -r kind index dx timing <<<"$argument"
+      start="$(place_of_kind "$kind" "$index")"
+      end="$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x + float(sys.argv[2]):.1f},{y:.1f}')" "$start" "$dx")"
+      pending+=("drag:$timing,$start,$end") ;;
     show) flush; bash "$scenario" notify show "$argument"; sleep 0.6 ;;
     scrolled) flush; bash "$scenario" notify scrolled "$argument"; sleep 0.4 ;;
     bgscrolled)

@@ -2,12 +2,13 @@ use std::time::Duration;
 
 use drawing::{FrameRenderer, FrameSize};
 use drawing_vello::{Image, ProcessorRenderer};
-use geometry::{Insets, Scale, Size};
-use host::apple::{ScrollerChange, ScrollerHost, StartingState, ViewSize};
+use geometry::{Insets, Point, Rect, Scale, Size};
+use host::apple::{ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize};
 use host::ios::IOS_ABILITIES;
 use host_contract::{
     AppArea, Appearance, HostEventKind, HostRequest, HostState, HostTime, Lifecycle, Preferences,
-    RequestId, ScrollReason, ScrollerMotion, ServiceFailure, ServiceRequest, ServiceResult,
+    RequestId, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
+    ServiceFailure, ServiceRequest, ServiceResult,
 };
 
 use crate::recording_app::RecordingApp;
@@ -49,12 +50,55 @@ fn asking(
     )
 }
 
-const fn set_scroller(extent: f64, offset: f64, reason: ScrollReason) -> HostRequest {
-    HostRequest::SetScroller {
+const NOTEBOOK: ScrollerName = ScrollerName("notebook");
+const ROW: ScrollerName = ScrollerName("toolbar row");
+const SCREEN: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(375.0, 812.0));
+const BAR: Rect = Rect::new(Point::new(16.0, 300.0), Size::new(343.0, 50.0));
+
+const fn notebook(extent: f64, offset: f64, moved: ScrollerMove) -> Scroller {
+    Scroller {
+        name: NOTEBOOK,
+        axis: ScrollAxis::Vertical,
+        region: SCREEN,
         extent,
         scroller_offset: offset,
-        reason,
+        scroll_bar: ScrollBar::Shown,
+        moved,
     }
+}
+
+const fn row_at(region: Rect, offset: f64) -> Scroller {
+    Scroller {
+        name: ROW,
+        axis: ScrollAxis::Horizontal,
+        region,
+        extent: 900.0,
+        scroller_offset: offset,
+        scroll_bar: ScrollBar::Hidden,
+        moved: ScrollerMove::KeepMotion,
+    }
+}
+
+const fn set_scroller(extent: f64, offset: f64, moved: ScrollerMove) -> HostRequest {
+    HostRequest::SetScroller(notebook(extent, offset, moved))
+}
+
+const fn set(scroller: Scroller, offset_moved: bool) -> ScrollerChange {
+    ScrollerChange::Set {
+        scroller,
+        offset_moved,
+    }
+}
+
+fn asking_with_notebook(
+    requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
+) -> ScrollerHost<RecordingApp> {
+    let mut host = asking(move |kind| match kind {
+        HostEventKind::Started(_) => vec![set_scroller(9000.0, 0.0, ScrollerMove::Jump)],
+        _ => requests(kind),
+    });
+    host.take_scroller_changes();
+    host
 }
 
 #[test]
@@ -129,26 +173,29 @@ fn a_frame_is_drawn_into_the_view_s_device_pixels() {
 }
 
 #[test]
-fn a_move_of_the_scroller_is_sent_once_with_its_motion() {
-    let mut host = asking(|_| Vec::new());
+fn a_move_of_a_scroller_is_sent_once_with_its_name_and_motion() {
+    let mut host = asking_with_notebook(|_| Vec::new());
 
-    host.move_scroller(120.0, ScrollerMotion::Dragging, LATER);
-    host.move_scroller(120.0, ScrollerMotion::Dragging, LATER);
-    host.move_scroller(300.0, ScrollerMotion::Decelerating, LATER);
-    host.move_scroller(300.0, ScrollerMotion::Settled, LATER);
+    host.move_scroller(place(NOTEBOOK, 120.0, ScrollerMotion::Dragging), LATER);
+    host.move_scroller(place(NOTEBOOK, 120.0, ScrollerMotion::Dragging), LATER);
+    host.move_scroller(place(NOTEBOOK, 300.0, ScrollerMotion::Decelerating), LATER);
+    host.move_scroller(place(NOTEBOOK, 300.0, ScrollerMotion::Settled), LATER);
 
     assert_eq!(
         host.app().event_kinds()[1..],
         [
             HostEventKind::ScrollerMoved {
+                scroller: NOTEBOOK,
                 scroller_offset: 120.0,
                 motion: ScrollerMotion::Dragging
             },
             HostEventKind::ScrollerMoved {
+                scroller: NOTEBOOK,
                 scroller_offset: 300.0,
                 motion: ScrollerMotion::Decelerating
             },
             HostEventKind::ScrollerMoved {
+                scroller: NOTEBOOK,
                 scroller_offset: 300.0,
                 motion: ScrollerMotion::Settled
             },
@@ -157,78 +204,142 @@ fn a_move_of_the_scroller_is_sent_once_with_its_motion() {
 }
 
 #[test]
-fn the_scroller_at_its_start_before_any_move_is_not_reported() {
-    let mut host = asking(|_| Vec::new());
+fn a_scroller_where_the_app_put_it_before_any_move_is_not_reported() {
+    let mut host = asking_with_notebook(|_| Vec::new());
 
-    host.move_scroller(0.0, ScrollerMotion::Settled, LATER);
+    host.move_scroller(place(NOTEBOOK, 0.0, ScrollerMotion::Settled), LATER);
+
+    assert_eq!(host.app().event_kinds().len(), 1);
+}
+
+#[test]
+fn nothing_is_reported_of_a_scroller_that_does_not_live() {
+    let mut host = asking_with_notebook(|_| Vec::new());
+
+    host.move_scroller(place(ROW, 40.0, ScrollerMotion::Dragging), LATER);
 
     assert_eq!(host.app().event_kinds().len(), 1);
 }
 
 #[test]
 fn a_move_the_app_asked_for_is_handed_over_and_not_reported_back() {
-    let mut host = asking(|kind| match kind {
+    let mut host = asking_with_notebook(|kind| match kind {
         HostEventKind::ScrollerMoved {
             scroller_offset: offset,
             ..
         } if *offset < 1000.0 => {
-            vec![set_scroller(9000.0, 4000.0, ScrollReason::KeepAnchor)]
+            vec![set_scroller(9000.0, 4000.0, ScrollerMove::KeepMotion)]
         }
         _ => Vec::new(),
     });
 
-    host.move_scroller(500.0, ScrollerMotion::Decelerating, LATER);
-    let change = host.take_scroller_change();
-    host.move_scroller(4000.0, ScrollerMotion::Decelerating, LATER);
+    host.move_scroller(place(NOTEBOOK, 500.0, ScrollerMotion::Decelerating), LATER);
+    let changes = host.take_scroller_changes();
+    host.move_scroller(place(NOTEBOOK, 4000.0, ScrollerMotion::Decelerating), LATER);
 
     assert_eq!(
-        change,
-        Some(ScrollerChange {
-            extent: 9000.0,
-            scroller_offset: 4000.0,
-            reason: ScrollReason::KeepAnchor,
-        })
+        changes,
+        [set(
+            notebook(9000.0, 4000.0, ScrollerMove::KeepMotion),
+            true
+        )]
     );
-    assert_eq!(host.take_scroller_change(), None);
+    assert_eq!(host.take_scroller_changes(), []);
     assert_eq!(host.app().event_kinds().len(), 2);
 }
 
 #[test]
-fn a_jump_stays_a_jump_when_a_later_move_keeps_the_anchor() {
+fn a_jump_stays_a_jump_when_a_later_move_keeps_the_motion() {
     let mut host = asking(|kind| match kind {
         HostEventKind::Started(_) => vec![
-            set_scroller(9000.0, 8000.0, ScrollReason::Jump),
-            set_scroller(8800.0, 7900.0, ScrollReason::KeepAnchor),
+            set_scroller(9000.0, 8000.0, ScrollerMove::Jump),
+            set_scroller(8800.0, 7900.0, ScrollerMove::KeepMotion),
         ],
         _ => Vec::new(),
     });
 
     assert!(host.wants_layout());
     assert_eq!(
-        host.take_scroller_change(),
-        Some(ScrollerChange {
-            extent: 8800.0,
-            scroller_offset: 7900.0,
-            reason: ScrollReason::Jump,
-        })
+        host.take_scroller_changes(),
+        [set(notebook(8800.0, 7900.0, ScrollerMove::Jump), true)]
     );
     assert!(!host.wants_layout());
 }
 
 #[test]
-fn a_reveal_is_handed_over_as_a_jump() {
+fn an_animated_move_is_handed_over_as_a_jump() {
     let mut host = asking(|kind| match kind {
-        HostEventKind::Started(_) => vec![set_scroller(9000.0, 6000.0, ScrollReason::Reveal)],
+        HostEventKind::Started(_) => vec![set_scroller(9000.0, 6000.0, ScrollerMove::Animate)],
         _ => Vec::new(),
     });
 
     assert_eq!(
-        host.take_scroller_change(),
-        Some(ScrollerChange {
-            extent: 9000.0,
-            scroller_offset: 6000.0,
-            reason: ScrollReason::Jump,
-        })
+        host.take_scroller_changes(),
+        [set(notebook(9000.0, 6000.0, ScrollerMove::Jump), true)]
+    );
+}
+
+#[test]
+fn a_change_of_the_region_alone_moves_nothing() {
+    let moved_bar = Rect::new(Point::new(16.0, 280.0), Size::new(343.0, 50.0));
+    let mut host = asking_with_notebook(move |kind| match kind {
+        HostEventKind::Lifecycle(Lifecycle::Foreground) => {
+            vec![HostRequest::SetScroller(row_at(BAR, 0.0))]
+        }
+        HostEventKind::Lifecycle(Lifecycle::Background) => {
+            vec![HostRequest::SetScroller(row_at(moved_bar, 0.0))]
+        }
+        _ => Vec::new(),
+    });
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+    let made = host.take_scroller_changes();
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+
+    assert_eq!(made, [set(row_at(BAR, 0.0), true)]);
+    assert_eq!(
+        host.take_scroller_changes(),
+        [set(row_at(moved_bar, 0.0), false)]
+    );
+    assert_eq!(
+        host.scrollers(),
+        [
+            notebook(9000.0, 0.0, ScrollerMove::Jump),
+            row_at(moved_bar, 0.0)
+        ]
+    );
+}
+
+#[test]
+fn a_removed_scroller_is_handed_over_and_no_longer_lives() {
+    let mut host = asking_with_notebook(|kind| match kind {
+        HostEventKind::Lifecycle(Lifecycle::Foreground) => {
+            vec![HostRequest::SetScroller(row_at(BAR, 0.0))]
+        }
+        HostEventKind::Lifecycle(Lifecycle::Background) => {
+            vec![HostRequest::RemoveScroller(ROW)]
+        }
+        _ => Vec::new(),
+    });
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+    host.take_scroller_changes();
+    host.move_scroller(place(ROW, 40.0, ScrollerMotion::Dragging), LATER);
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.move_scroller(place(ROW, 80.0, ScrollerMotion::Dragging), LATER);
+
+    assert_eq!(host.take_scroller_changes(), [ScrollerChange::Removed(ROW)]);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::Lifecycle(Lifecycle::Foreground),
+            HostEventKind::ScrollerMoved {
+                scroller: ROW,
+                scroller_offset: 40.0,
+                motion: ScrollerMotion::Dragging
+            },
+            HostEventKind::Lifecycle(Lifecycle::Background),
+        ]
     );
 }
 
@@ -364,7 +475,7 @@ fn a_driven_host_keeps_every_request_for_its_driver_and_acts_on_it() {
     let mut host = driven_asking(|kind| match kind {
         HostEventKind::Started(_) => vec![
             HostRequest::Frame,
-            set_scroller(2000.0, 120.0, ScrollReason::Jump),
+            set_scroller(2000.0, 120.0, ScrollerMove::Jump),
         ],
         _ => Vec::new(),
     });
@@ -373,17 +484,13 @@ fn a_driven_host_keeps_every_request_for_its_driver_and_acts_on_it() {
         host.take_kept_requests(),
         [
             HostRequest::Frame,
-            set_scroller(2000.0, 120.0, ScrollReason::Jump)
+            set_scroller(2000.0, 120.0, ScrollerMove::Jump)
         ]
     );
     assert!(host.wants_frame());
     assert_eq!(
-        host.take_scroller_change(),
-        Some(ScrollerChange {
-            extent: 2000.0,
-            scroller_offset: 120.0,
-            reason: ScrollReason::Jump,
-        })
+        host.take_scroller_changes(),
+        [set(notebook(2000.0, 120.0, ScrollerMove::Jump), true)]
     );
     assert_eq!(host.take_kept_requests(), []);
 }
@@ -411,4 +518,16 @@ fn a_driven_host_leaves_service_requests_to_its_driver() {
             result: ServiceResult::ClipboardWritten,
         }]
     );
+}
+
+const fn place(
+    scroller: ScrollerName,
+    scroller_offset: f64,
+    motion: ScrollerMotion,
+) -> ScrollViewPlace {
+    ScrollViewPlace {
+        scroller,
+        scroller_offset,
+        motion,
+    }
 }

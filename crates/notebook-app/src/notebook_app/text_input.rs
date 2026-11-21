@@ -34,7 +34,10 @@ impl NotebookApp {
             self.text_input_started = true;
             self.follow_selection_with_input_text();
             self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Start(NOTE_TEXT)));
+                .push(HostRequest::TextInput(TextInputRequest::Start {
+                    content_type: NOTE_TEXT,
+                    scroller: Some(super::scroller::NOTEBOOK_SCROLLER),
+                }));
         }
     }
 

@@ -6,8 +6,8 @@ use geometry::{
 };
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollReason,
-    ScrollerMotion, ServiceRequest, ServiceResult,
+    HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, Scroller, ScrollerMotion,
+    ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
 };
 
 use crate::thread_wakes::ThreadWakes;
@@ -33,17 +33,33 @@ pub struct ViewSize {
     pub covered: Insets,
 }
 
-/// A move of the scroll view that the app asked for, with the full length that scrolls.
+/// A change to one of the host's scrollers that the app asked for, which the caller applies to the platform's
+/// scroll view of that name.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScrollerChange {
-    /// The full length that scrolls, in points.
-    pub extent: f64,
+pub enum ScrollerChange {
+    /// Make the scroll view, or change it where it differs from this, in points.
+    Set {
+        /// The scroller, described whole. Its move is `KeepMotion`, at once without stopping its motion, or
+        /// `Jump`, at once stopping it: an `Animate` is handed over as a `Jump`, since an animated move would reach
+        /// the app as moves of the scroll view.
+        scroller: Scroller,
+        /// Whether the offset differs from where the host last had the scroll view, so that the scroll view is to
+        /// be moved. A change of the region, the extent or the bar alone moves nothing.
+        offset_moved: bool,
+    },
+    /// Remove the scroll view of this name.
+    Removed(ScrollerName),
+}
+
+/// Where the platform's scroll view of a scroller is, and how it moves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScrollViewPlace {
+    /// The scroller the scroll view is for.
+    pub scroller: ScrollerName,
     /// How far the scroll view is moved from its start, in points.
     pub scroller_offset: f64,
-    /// How to apply the move: at once without stopping its motion (`KeepAnchor`), or at once stopping it
-    /// (`Jump`). A `Reveal` is handed over as a `Jump`, since an animated move would reach the app as moves of the
-    /// scroll view.
-    pub reason: ScrollReason,
+    /// How it moves.
+    pub motion: ScrollerMotion,
 }
 
 /// What a host that owns its scroller reports when it starts the app: the view the app draws into, what the host
@@ -60,24 +76,26 @@ pub struct StartingState {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ScrollerPlace {
+    name: ScrollerName,
+    set: Scroller,
     scroller_offset: f64,
     motion: Option<ScrollerMotion>,
 }
 
-/// The host contract's rules for an app in a scroll view of the platform's, which the host owns, without the
-/// scroll view: what the iOS and macOS hosts share.
+/// The host contract's rules for an app over scroll views of the platform's, one for each scroller the app names,
+/// without the scroll views: what the iOS and macOS hosts share.
 ///
-/// The scroll view's layout pass tells it where the scroll view is, and asks it whether to draw and whether the
-/// app moved the scroll view. A move the app asked for is never reported back to the app as a move of the scroll
-/// view, and a place already reported is not reported again.
+/// The layout pass tells it where each scroll view is, and asks it whether to draw and what the app changed of the
+/// scrollers. A move the app asked for is never reported back to the app as a move of the scroll view, a place
+/// already reported is not reported again, and nothing is reported of a scroller that does not live.
 #[derive(Debug)]
 pub struct ScrollerHost<A: App> {
     app: A,
     state: HostState,
     view: ViewSize,
     frame_wanted: bool,
-    scroller: ScrollerPlace,
-    scroller_change: Option<ScrollerChange>,
+    scrollers: Vec<ScrollerPlace>,
+    scroller_changes: Vec<ScrollerChange>,
     platform: PlatformRequests,
     driven: Option<Vec<HostRequest>>,
     close_requested: bool,
@@ -121,11 +139,8 @@ impl<A: App> ScrollerHost<A> {
             state,
             view,
             frame_wanted: false,
-            scroller: ScrollerPlace {
-                scroller_offset: 0.0,
-                motion: None,
-            },
-            scroller_change: None,
+            scrollers: Vec::new(),
+            scroller_changes: Vec::new(),
             platform: PlatformRequests::default(),
             driven,
             close_requested: false,
@@ -172,11 +187,11 @@ impl<A: App> ScrollerHost<A> {
         self.frame_wanted
     }
 
-    /// Whether the host has something to do in the next layout pass: a frame to draw, a move of the scroll view
-    /// to hand over, a host service to answer or a request of text input to follow.
+    /// Whether the host has something to do in the next layout pass: a frame to draw, a change of a scroller to
+    /// hand over, a host service to answer or a request of text input to follow.
     pub const fn wants_layout(&self) -> bool {
         self.frame_wanted
-            || self.scroller_change.is_some()
+            || !self.scroller_changes.is_empty()
             || !self.platform.services_to_answer.is_empty()
             || self.wants_text_input_followed()
     }
@@ -248,43 +263,65 @@ impl<A: App> ScrollerHost<A> {
         self.close_wanted
     }
 
-    /// Tells the app where the scroll view is and how it moves, `scroller_offset` points from its start, unless that is
-    /// where the host last reported it or the app last moved it to, in the same motion.
-    pub fn move_scroller(
-        &mut self,
-        scroller_offset: f64,
-        motion: ScrollerMotion,
-        now: HostTime,
-    ) -> EventOutcome {
-        let place = ScrollerPlace {
+    /// Tells the app where the scroll view of a scroller is and how it moves, unless no such scroller lives, or that is where the host last reported it or the app last moved it
+    /// to, in the same motion.
+    pub fn move_scroller(&mut self, place: ScrollViewPlace, now: HostTime) -> EventOutcome {
+        let ScrollViewPlace {
+            scroller: name,
             scroller_offset,
-            motion: Some(motion),
+            motion,
+        } = place;
+        let Some(known) = self.scrollers.iter_mut().find(|known| known.name == name) else {
+            return EventOutcome::Ignored;
         };
-        let same_offset = place
-            .scroller_offset
-            .total_cmp(&self.scroller.scroller_offset)
-            .is_eq();
-        if same_offset && (self.scroller.motion.is_none() || place.motion == self.scroller.motion) {
-            self.scroller.motion = place.motion;
+        let same_offset = scroller_offset.total_cmp(&known.scroller_offset).is_eq();
+        if same_offset && (known.motion.is_none() || Some(motion) == known.motion) {
+            known.motion = Some(motion);
             return EventOutcome::Ignored;
         }
-        self.scroller = place;
+        known.scroller_offset = scroller_offset;
+        known.motion = Some(motion);
         self.deliver(
             now,
             HostEventKind::ScrollerMoved {
+                scroller: name,
                 scroller_offset,
                 motion,
             },
         )
     }
 
-    /// The move of the scroll view the app asked for since the last call, if any, which the caller applies. Of
-    /// several, the last is handed over, at once and stopping any motion if any of them asked that. A `Reveal` is
-    /// handed over as a `Jump`.
-    pub fn take_scroller_change(&mut self) -> Option<ScrollerChange> {
-        let change = self.scroller_change.take()?;
-        self.scroller.scroller_offset = change.scroller_offset;
-        Some(change)
+    /// The scrollers that live, in the order the app first set each, so that a parent comes before its children:
+    /// each as the app last described it, at the offset the host last reported or handed over.
+    pub fn scrollers(&self) -> Vec<Scroller> {
+        self.scrollers
+            .iter()
+            .map(|known| Scroller {
+                scroller_offset: known.scroller_offset,
+                ..known.set
+            })
+            .collect()
+    }
+
+    /// The changes of the scrollers the app asked for since the last call, in the order it asked, which the caller
+    /// applies. Of several changes of one scroller, the last is handed over, at once and stopping any motion if any
+    /// of them asked that, and moving the scroll view if any of them moved it.
+    pub fn take_scroller_changes(&mut self) -> Vec<ScrollerChange> {
+        let changes = std::mem::take(&mut self.scroller_changes);
+        for change in &changes {
+            if let ScrollerChange::Set {
+                scroller,
+                offset_moved: true,
+            } = change
+                && let Some(known) = self
+                    .scrollers
+                    .iter_mut()
+                    .find(|known| known.name == scroller.name)
+            {
+                known.scroller_offset = scroller.scroller_offset;
+            }
+        }
+        changes
     }
 
     /// Asks the app for its frame for the screen refresh at `now`.
@@ -342,24 +379,8 @@ impl<A: App> ScrollerHost<A> {
                     }
                     self.platform.services_to_answer.push((id, service));
                 }
-                HostRequest::SetScroller {
-                    extent,
-                    scroller_offset,
-                    reason,
-                } => {
-                    let jumped_before = self
-                        .scroller_change
-                        .is_some_and(|change| change.reason == ScrollReason::Jump);
-                    self.scroller_change = Some(ScrollerChange {
-                        extent,
-                        scroller_offset,
-                        reason: if jumped_before || reason == ScrollReason::Reveal {
-                            ScrollReason::Jump
-                        } else {
-                            reason
-                        },
-                    });
-                }
+                HostRequest::SetScroller(scroller) => self.keep_scroller_change(scroller),
+                HostRequest::RemoveScroller(name) => self.keep_scroller_removal(name),
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::TextInput(request) => self.keep_text_input_request(request),
                 HostRequest::WakeAt(time) => self.platform.wake_at = Some(time),
@@ -367,6 +388,74 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::ShowEditMenu => self.platform.edit_menu_wanted = true,
             }
         }
+    }
+}
+
+impl<A: App> ScrollerHost<A> {
+    fn keep_scroller_change(&mut self, scroller: Scroller) {
+        let pending = self
+            .scroller_changes
+            .iter_mut()
+            .find_map(|change| match change {
+                ScrollerChange::Set {
+                    scroller: kept,
+                    offset_moved,
+                } if kept.name == scroller.name => Some((kept, offset_moved)),
+                _ => None,
+            });
+        let known = self
+            .scrollers
+            .iter_mut()
+            .find(|known| known.name == scroller.name);
+        let applied = known.map(|known| {
+            known.set = scroller;
+            known.scroller_offset
+        });
+        let moved = |jumped_before: bool| {
+            if jumped_before || scroller.moved != ScrollerMove::KeepMotion {
+                ScrollerMove::Jump
+            } else {
+                ScrollerMove::KeepMotion
+            }
+        };
+        if let Some((kept, offset_moved)) = pending {
+            let offset_before = if *offset_moved {
+                Some(kept.scroller_offset)
+            } else {
+                applied
+            };
+            *offset_moved |= offset_before
+                .is_none_or(|before| before.total_cmp(&scroller.scroller_offset).is_ne());
+            *kept = Scroller {
+                moved: moved(kept.moved == ScrollerMove::Jump),
+                ..scroller
+            };
+            return;
+        }
+        if applied.is_none() {
+            self.scrollers.push(ScrollerPlace {
+                name: scroller.name,
+                set: scroller,
+                scroller_offset: scroller.scroller_offset,
+                motion: None,
+            });
+        }
+        self.scroller_changes.push(ScrollerChange::Set {
+            scroller: Scroller {
+                moved: moved(false),
+                ..scroller
+            },
+            offset_moved: applied
+                .is_none_or(|before| before.total_cmp(&scroller.scroller_offset).is_ne()),
+        });
+    }
+
+    fn keep_scroller_removal(&mut self, name: ScrollerName) {
+        self.scrollers.retain(|known| known.name != name);
+        self.scroller_changes.retain(|change| {
+            !matches!(change, ScrollerChange::Set { scroller, .. } if scroller.name == name)
+        });
+        self.scroller_changes.push(ScrollerChange::Removed(name));
     }
 }
 

@@ -19,7 +19,7 @@ impl NotebookApp {
         self.follow_shown_blocks_with_input_text(bounce);
         self.advance_new_note_control(state, time, bounce);
         self.place_new_note_pull(state);
-        self.place_toolbar_for_frame(state, bounce);
+        self.place_toolbar_for_frame(state, time, bounce);
         self.wakes.caret_blink = self
             .caret_to_draw()
             .and_then(|_| self.caret_blink.next_change(time));

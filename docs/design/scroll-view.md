@@ -7,8 +7,9 @@ direction on 20 November 2026 (spec #87, "Scrolling", and ADR 0015); this note m
 it would otherwise make. A prototype answered the questions about the platforms first
 (`docs/research/scroll-view-prototype.md`).
 
-The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches this note. Until
-ticket #103 lands, the code still has the one unnamed scroller that note's history describes.
+The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches this note. Ticket
+#103 built the named scrollers, the scroll view and the row on it; the notebook view still scrolls the old way until
+ticket #104 (`docs/not-yet.md`).
 
 ## What is wrong with one scroller
 

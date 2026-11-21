@@ -5,7 +5,7 @@ use drawing_vello::{Image, RendererPreparation};
 use geometry::{Point, Scale, Size};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
-    RequestId, ScrollPhase, ScrollerMotion, ServiceResult, WindowPlace,
+    RequestId, ScrollerMotion, ServiceResult, WindowPlace,
 };
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
@@ -14,23 +14,20 @@ use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSView, NSWindow,
     NSWindowOcclusionState,
 };
-use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::CATransaction;
 
 use super::MACOS_ABILITIES;
-use super::ScrollEventPhase;
 use super::application::{keep_in_sight, make_window};
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
-use super::scroll_playing::send_scroll_event;
 use crate::apple::{ScrollerHost, StartingState, ViewSize};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
-use crate::platform_input::WheelDelta;
 
 mod input;
 mod placing;
+mod scrolling;
 
 const PLATFORM_TURN: Duration = Duration::from_millis(5);
 const SEEN_WAIT_LIMIT: Duration = Duration::from_secs(3);
@@ -343,24 +340,6 @@ impl<A: App> DrivenWindow<A> {
         self.time = until;
     }
 
-    /// Puts the scroll view `scroller_offset` points from its start, moving as `motion` says, as the platform's scrolling
-    /// would, and tells the app where it went as the host's layout pass does. Gives what the app answered.
-    ///
-    /// Outside a live scroll the clip view holds its bounds inside the document, so an offset past an end puts the
-    /// scroll view at that end (`docs/not-yet.md`).
-    pub fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        self.views.scroll_view.drive_to(scroller_offset, motion);
-        let placed = self.views.scroll_view.contentView().bounds().origin.y;
-        self.host.move_scroller(placed, motion, self.time)
-    }
-
-    /// Where the scroll view is, as its offset and the length that scrolls, in points.
-    pub fn scroller(&self) -> Option<(f64, f64)> {
-        let scroller_offset = self.views.scroll_view.contentView().bounds().origin.y;
-        let extent = self.views.document_view.frame().size.height;
-        Some((scroller_offset, extent))
-    }
-
     /// Gives the window the keyboard's focus or takes it away, as the window's delegate reports it, and gives what
     /// the app answered.
     pub fn set_focus(&mut self, focused: bool) -> EventOutcome {
@@ -380,6 +359,8 @@ impl<A: App> DrivenWindow<A> {
         self.views
             .scroll_view
             .drive_to(0.0, ScrollerMotion::Settled);
+        self.views.scroll_view_scroller = None;
+        self.views.children.remove_all();
         self.host = start_host(app, &self.content_view, &self.taking, self.time)?;
         self.report_window_place(self.host.state().area.size);
         self.follow_app();
@@ -401,25 +382,6 @@ impl<A: App> DrivenWindow<A> {
     /// Holds the modifier keys `modifiers`, as `AppKit`'s events carry them.
     pub const fn set_modifiers(&mut self, modifiers: Modifiers) {
         self.taking.modifiers = modifiers;
-    }
-
-    /// Sends the scroll view a scroll event of the platform's, made in process: lines from a wheel that clicks, or
-    /// points from a trackpad, where `delta` is in device pixels. The scroll view moves as the platform would move it,
-    /// and the app hears of the move at the next refresh, so this gives `Ignored`.
-    pub fn turn_wheel(&mut self, delta: WheelDelta, phase: ScrollPhase) -> EventOutcome {
-        let scale = self.host.state().area.scale.0;
-        let (unit, delta_y) = match delta {
-            WheelDelta::Lines { y, .. } => (CGScrollEventUnit::Line, f64::from(y)),
-            WheelDelta::DevicePixels { y, .. } => (CGScrollEventUnit::Pixel, y / f64::from(scale)),
-        };
-        let gesture = match phase {
-            ScrollPhase::Wheel => ScrollEventPhase::Absent,
-            ScrollPhase::FingerStart => ScrollEventPhase::Began,
-            ScrollPhase::FingerMove => ScrollEventPhase::Changed,
-            ScrollPhase::FingerEnd => ScrollEventPhase::Ended,
-        };
-        send_scroll_event(&self.views.scroll_view, unit, delta_y, gesture);
-        EventOutcome::Ignored
     }
 
     /// Asks the platform for a window whose inside is `size` pixels, and tells the app of it as the host's layout

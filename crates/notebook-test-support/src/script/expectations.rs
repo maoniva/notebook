@@ -6,7 +6,7 @@ use crate::script::block_lines::BlockLine;
 use crate::script::haptic_steps::PlayedHaptic;
 use crate::script::list_drag_steps::ListDragExpectation;
 use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
-use crate::script::steps::{BlockName, PositionName, SavedAnchor, ScrollerMove};
+use crate::script::steps::{BlockName, PositionName, SavedAnchor};
 
 /// An expectation of what the app did.
 #[derive(Clone, Debug, PartialEq)]
@@ -19,11 +19,6 @@ pub enum Expectation {
     BlockTops(Vec<u64>),
     ListNumbers(Vec<u32>),
     FrameLike(String),
-    ScrollerMoves(Vec<ScrollerMove>),
-    ScrollerAt {
-        offset: f64,
-        extent: f64,
-    },
     Bounce(i32),
     NoDrift,
     Caret(PositionName),

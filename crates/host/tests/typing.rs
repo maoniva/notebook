@@ -51,7 +51,10 @@ impl App for TypingApp {
         match event.kind {
             HostEventKind::Started(_) if self.starts_text_input => {
                 self.requests
-                    .push(HostRequest::TextInput(TextInputRequest::Start(NOTE_TEXT)));
+                    .push(HostRequest::TextInput(TextInputRequest::Start {
+                        content_type: NOTE_TEXT,
+                        scroller: None,
+                    }));
                 EventOutcome::Handled
             }
             HostEventKind::Key(key)

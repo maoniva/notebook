@@ -48,7 +48,10 @@ impl ComposingApp {
             },
             composing: None,
             calls: Vec::new(),
-            requests: vec![HostRequest::TextInput(TextInputRequest::Start(NOTE_TEXT))],
+            requests: vec![HostRequest::TextInput(TextInputRequest::Start {
+                content_type: NOTE_TEXT,
+                scroller: None,
+            })],
         }
     }
 

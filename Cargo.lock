@@ -1542,7 +1542,6 @@ dependencies = [
  "geometry",
  "host",
  "host-contract",
- "host-test",
  "notebook-app",
  "notebook-model",
  "notebook-store-sqlite",

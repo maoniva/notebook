@@ -30,15 +30,16 @@ const fn scroll_phase_code(phase: ScrollEventPhase) -> i64 {
     }
 }
 
-/// Sends the scroll view a scroll event made as the system makes one, in process.
+/// Sends the scroll view a scroll event made as the system makes one, in process, moving `(delta_x, delta_y)`.
 pub fn send_scroll_event(
     scroll_view: &NSScrollView,
     unit: CGScrollEventUnit,
-    delta_y: f64,
+    (delta_x, delta_y): (f64, f64),
     gesture: ScrollEventPhase,
 ) {
-    let whole = whole_pixels_nearest(delta_y);
-    let Some(event) = CGEvent::new_scroll_wheel_event2(None, unit, 1, whole, 0, 0) else {
+    let whole_y = whole_pixels_nearest(delta_y);
+    let whole_x = whole_pixels_nearest(delta_x);
+    let Some(event) = CGEvent::new_scroll_wheel_event2(None, unit, 2, whole_y, whole_x, 0) else {
         return;
     };
     let continuous = unit == CGScrollEventUnit::Pixel;
@@ -48,11 +49,13 @@ pub fn send_scroll_event(
         i64::from(continuous),
     );
     if continuous {
-        for field in [
-            CGEventField::ScrollWheelEventPointDeltaAxis1,
-            CGEventField::ScrollWheelEventFixedPtDeltaAxis1,
+        for (field, delta) in [
+            (CGEventField::ScrollWheelEventPointDeltaAxis1, delta_y),
+            (CGEventField::ScrollWheelEventFixedPtDeltaAxis1, delta_y),
+            (CGEventField::ScrollWheelEventPointDeltaAxis2, delta_x),
+            (CGEventField::ScrollWheelEventFixedPtDeltaAxis2, delta_x),
         ] {
-            CGEvent::set_double_value_field(Some(&event), field, delta_y);
+            CGEvent::set_double_value_field(Some(&event), field, delta);
         }
         CGEvent::set_integer_value_field(
             Some(&event),

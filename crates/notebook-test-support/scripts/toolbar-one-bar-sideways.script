@@ -3,9 +3,7 @@
 # block's top is 239, at 239 - 8 - 36 = 195, kept 12 from the left edge, so its right end is at 366.
 #
 # At 320 wide the block's top is 228, so the bar floats at 228 - 44 = 184, and it is 320 - 24 = 296 wide: its row of
-# 354 scrolls inside it, by at most 58. A press that moves 10 along the bar drags the row with the mouse instead of
-# pressing the control it started on, and a press that does not move presses the control under it without scrolling
-# the row. Bold's middle is 107 + 13 from the row's start.
+# 354 scrolls inside it, by at most 58. Bold's middle is 107 + 13 from the row's start.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -28,33 +26,22 @@ expect toolbar at 12 184 296 by 36
 expect control for bold at 119 189, 26 by 26
 expect no control for body
 
-# A press on highlight that moves 50 to the left drags the row and highlights nothing.
+# A press on highlight that moves 50 to the left holds highlight until the mouse leaves it, scrolls nothing, and
+# highlights nothing once released away from it: a mouse's drag never scrolls the row (`toolbar-row-scrolls-on-linux`
+# and `toolbar-row-scroller` scroll it).
 press at 250 202
-move pointer to 245 202
-refresh
-expect control for bold at 119 189, 26 by 26
 move pointer to 200 202
 release at 200 202
 expect handled
 refresh
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 expect toolbar at 12 184 296 by 36
-expect control for bold at 69 189, 26 by 26
-expect control for body at 281 189, 30 by 26
+expect control for bold at 119 189, 26 by 26
 
-# A press after the drag reaches the control now under it, and leaves the row where it was. The large heading is
-# taller, so the short note's text moves up by 12 and the bar with it.
+# A press that does not move presses the control under it. The large heading is taller, so the short note's text moves
+# up by 12 and the bar with it.
 click control for large heading
 expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
 refresh
 expect toolbar at 12 172 296 by 36
-expect control for bold at 69 177, 26 by 26
-
-# The row goes no further than its trailing end.
-press at 150 202
-move pointer to 10 202
-release at 10 202
-refresh
-expect control for bold at 61 177, 26 by 26
-expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
-refresh
+expect control for bold at 119 177, 26 by 26
