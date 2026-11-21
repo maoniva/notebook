@@ -16,7 +16,8 @@ fn read_note(asker: &mut Asker, note: u32, part: NotePart) -> Vec<BlockId> {
         part,
     };
     match asker.ask(StorageRequest::ReadNote(request)) {
-        Ok(StorageAnswer::Blocks(blocks)) => {
+        Ok(StorageAnswer::Blocks(read)) => {
+            let blocks = read.blocks;
             assert!(
                 blocks
                     .iter()

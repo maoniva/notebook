@@ -24,6 +24,7 @@ fn read_around(asker: &mut Asker, request: PlaceRequest) -> (Vec<BlockId>, usize
         Ok(StorageAnswer::BlocksAround(BlocksAround {
             blocks,
             place_index,
+            ..
         })) => (
             blocks
                 .iter()

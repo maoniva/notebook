@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use notebook_model::{BlockId, NoteId, NotebookId, Time};
+use notebook_model::{BlockId, ListNumbering, NoteId, NotebookId, Time};
 
 /// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
 /// `text-layout` that changes whenever its fonts or line breaking change.
@@ -89,6 +89,19 @@ pub struct BlocksAround {
     pub blocks: Vec<NoteBlock>,
     /// Where the block at the place is among them.
     pub place_index: usize,
+    /// The list numbering in force before the first of them, counted from the blocks above it in its note.
+    pub list_numbering: ListNumbering,
+}
+
+/// The blocks a read of the blocks beside a block, or of a note, gives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlocksRead {
+    /// The blocks, in notebook order.
+    pub blocks: Vec<NoteBlock>,
+    /// The list numbering in force before the first of them, counted from the blocks above it in its note, when
+    /// that block takes the place of the first loaded block: for a read backward or of a note. `None` for a read
+    /// forward, whose blocks join the loaded blocks at their end.
+    pub list_numbering: Option<ListNumbering>,
 }
 
 pub use notebook_model::NoteBlock;
@@ -142,6 +155,8 @@ pub struct LaunchedNotebook {
     pub viewport_anchor: Option<LaunchAnchor>,
     /// The blocks around the anchor, in notebook order.
     pub blocks: Vec<NoteBlock>,
+    /// The list numbering in force before the first of `blocks`, counted from the blocks above it in its note.
+    pub list_numbering: ListNumbering,
 }
 
 /// A notebook to write.
@@ -275,8 +290,8 @@ pub enum StorageAnswer {
     TextSize(Option<u32>),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
-    /// The blocks read, in notebook order.
-    Blocks(Vec<NoteBlock>),
+    /// The blocks read.
+    Blocks(BlocksRead),
     /// The blocks read around a place.
     BlocksAround(BlocksAround),
     /// The save is written.

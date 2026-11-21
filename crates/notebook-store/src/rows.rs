@@ -126,7 +126,7 @@ const fn kind_numbers(kind: Kind) -> (u8, u8) {
     }
 }
 
-fn kind_from_numbers(kind: i64, checkbox_checked: i64) -> Result<Kind, StoreError> {
+pub fn kind_from_numbers(kind: i64, checkbox_checked: i64) -> Result<Kind, StoreError> {
     match (kind, checkbox_checked) {
         (0, 0) => Ok(Kind::Body),
         (1, 0) => Ok(Kind::LargeHeading),
