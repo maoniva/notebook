@@ -23,6 +23,10 @@ pub struct ViewportPicture {
     /// How far past an end of the notebook view the viewport is drawn while a host's scroller bounces there, in
     /// whole pixels: below the end when positive, above the start when negative, and 0 otherwise.
     pub bounce: i32,
+    /// How far past the whole pixel under it a host's scroller lies, floored to a whole device pixel: from 0 up to
+    /// under 1. The notes are drawn that much further up, so that they move by each device pixel the scroller moves
+    /// while the viewport offset stays a whole pixel, and a glyph's edges stay on the device pixels at rest.
+    pub scroller_fraction: f32,
 }
 
 /// The selection as a viewport is drawn with it.
@@ -289,5 +293,5 @@ fn screen_y_anywhere(
         - i64::try_from(view.viewport_offset()).ok()?
         - i64::from(picture.bounce);
     let whole = i32::try_from(below_top).ok()?;
-    Some(pixels_from_whole(whole))
+    Some(pixels_from_whole(whole) - picture.scroller_fraction)
 }

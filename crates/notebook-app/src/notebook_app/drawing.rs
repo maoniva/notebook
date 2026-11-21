@@ -10,13 +10,14 @@ use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookApp;
 use super::list_dragging::block_moves;
+use crate::caret_placing::NotesShift;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct LastFrame {
     pub(super) blocks: Vec<PlacedBlock>,
     pub(super) paper_in_place_of_blocks: u32,
     pub(super) scrolled_distance: i64,
-    pub(super) bounce: i32,
+    pub(super) shift: NotesShift,
     pub(super) caret: Option<Rect>,
     pub(super) blocks_at: Vec<(BlockId, Point)>,
     pub(super) lifted_item: Option<Point>,
@@ -110,7 +111,7 @@ impl NotebookApp {
                     .view
                     .as_ref()
                     .map_or(0, NotebookView::scrolled_distance),
-                bounce: picture.bounce,
+                shift: NotesShift::of(picture),
                 caret,
                 blocks_at: places,
                 lifted_item,

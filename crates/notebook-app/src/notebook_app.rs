@@ -170,7 +170,7 @@ pub struct NotebookApp {
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
     keyboard_room: u32,
-    input_viewport_place: Option<(u64, i32)>,
+    input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
     wakes: Wakes,
     close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,

@@ -357,7 +357,7 @@ impl HostScrollView {
         if let Some(frame_log) = running.timing.frame_log.as_ref() {
             frame_log.happening(
                 "scroller moved",
-                &format!("offset={offset:.1} motion={motion:?}"),
+                &format!("offset={offset:.3} motion={motion:?}"),
             );
         }
         if let Some(name) = self.ivars().scroller.get() {

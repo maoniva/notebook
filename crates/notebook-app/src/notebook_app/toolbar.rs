@@ -1,5 +1,5 @@
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size, pixels_from_whole_i64, whole_pixels_covering};
+use geometry::{Point, Rect, Size, whole_pixels_covering};
 use host_contract::{
     Appearance, EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime,
     PLAIN_TEXT_FORMAT, PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest,
@@ -15,6 +15,7 @@ use notebook_toolbar::{
 };
 
 use super::NotebookApp;
+use crate::caret_placing::NotesShift;
 
 fn toolbar_width(state: HostState) -> f32 {
     width_for_toolbar(&input_room(state), state.abilities.primary_pointer)
@@ -178,14 +179,14 @@ impl NotebookApp {
         &mut self,
         state: HostState,
         time: HostTime,
-        bounce: i32,
+        shift: NotesShift,
     ) {
         let mut shown = std::mem::take(&mut self.toolbar);
         if let Some(toolbar) = shown.toolbar.as_mut() {
             toolbar.advance(time);
         }
         shown.drawn = self.model.toolbar() == ToolbarShowing::Shown
-            && self.place_toolbar(state, &mut shown, bounce).is_some();
+            && self.place_toolbar(state, &mut shown, shift).is_some();
         if let Some(toolbar) = shown.toolbar.as_mut().filter(|_| !shown.drawn) {
             toolbar.stop_scrolling();
         }
@@ -303,7 +304,7 @@ impl NotebookApp {
         &mut self,
         state: HostState,
         shown: &mut ShownToolbar,
-        bounce: i32,
+        shift: NotesShift,
     ) -> Option<()> {
         let selection = self.model.selection()?;
         let toolbar_state = ToolbarState {
@@ -315,9 +316,9 @@ impl NotebookApp {
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));
-        let placing = self.placing_caret_at_bounce(bounce)?;
+        let placing = self.placing_caret_shifted(shift)?;
         let rect = self.selection_rect(selection)?;
-        let line_above_top = self.line_above_top(selection, bounce);
+        let line_above_top = self.line_above_top(selection, shift);
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before =
             |one: TextPosition, other: TextPosition| placing.comes_before(one, other);
@@ -387,8 +388,8 @@ impl NotebookApp {
             && Some(end) == placing.end_of(last.block.id())
     }
 
-    fn line_above_top(&self, selection: Selection, bounce: i32) -> Option<f32> {
-        let placing = self.placing_caret_at_bounce(bounce)?;
+    fn line_above_top(&self, selection: Selection, shift: NotesShift) -> Option<f32> {
+        let placing = self.placing_caret_shifted(shift)?;
         let start = if placing.comes_before(selection.head, selection.anchor) {
             selection.head
         } else {
@@ -408,12 +409,10 @@ impl NotebookApp {
     fn block_top_on_screen(&self, block: BlockId) -> Option<f32> {
         let view = self.view.as_ref()?;
         let placed = view.placed(block)?;
-        let bounce = self
-            .host_state
-            .map_or(0, |state| self.bounced_picture(state).bounce);
-        Some(pixels_from_whole_i64(
-            view.distance_below_viewport_top(placed.block_top) - i64::from(bounce),
-        ))
+        let shift = self.host_state.map_or_else(NotesShift::default, |state| {
+            NotesShift::of(self.bounced_picture(state))
+        });
+        Some(shift.on_screen(view.distance_below_viewport_top(placed.block_top)))
     }
 
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {

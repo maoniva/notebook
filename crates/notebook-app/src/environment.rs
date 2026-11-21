@@ -38,5 +38,6 @@ pub fn picture(state: HostState) -> ViewportPicture {
             Appearance::Dark => Theme::DARK,
         },
         bounce: 0,
+        scroller_fraction: 0.0,
     }
 }

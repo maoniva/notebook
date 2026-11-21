@@ -77,7 +77,7 @@ fn refreshed(at_s: f64) {
         if let Some(scroll_view) = recording.scroll_view.load() {
             let _ = writeln!(
                 recording.lines,
-                "{at_s:.4} {:.1} {}",
+                "{at_s:.4} {:.3} {}",
                 scroll_view.contentOffset().y,
                 (recording.text_reading)()
             );
