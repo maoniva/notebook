@@ -20,6 +20,12 @@ point() {
   echo "$1: $(cat "$data/Documents/point.txt")" >> "$out/$mode-points.txt"
   cut -d, -f1,2 "$data/Documents/point.txt"
 }
+placed() {
+  bash "$scenario" notify place "$1"
+  sleep 0.4
+  echo "$1: $(cat "$data/Documents/point.txt")" >> "$out/$mode-points.txt"
+  cut -d, -f1,2 "$data/Documents/point.txt"
+}
 place_of_kind() {
   if [ "$1" = Middle ]; then
     cut -d, -f1,2 "$data/Documents/point.txt"
@@ -67,6 +73,16 @@ for step in "$@"; do
       IFS=: read -r from y timing <<<"$argument"
       start="$(point "$from")"
       pending+=("drag:$timing,$start,${start%%,*},$y") ;;
+    holdaty)
+      flush
+      IFS=: read -r from y approach hold jitter period <<<"$argument"
+      start="$(placed "$from")"
+      pending+=("glide:0.3,$approach,$hold,${jitter:-0},${period:-0},$start,${start%%,*},$y") ;;
+    placeat)
+      flush
+      IFS=: read -r offset gesture <<<"$argument"
+      pending+=("$gesture:$(placed "$offset")") ;;
+    showat) flush; bash "$scenario" notify showat "$argument"; sleep 0.6 ;;
     pan)
       flush
       IFS=: read -r from dy timing <<<"$argument"

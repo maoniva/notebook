@@ -891,6 +891,14 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   as a key and read the pasteboard for its own paste action, iOS asked "would like to paste from …" first, so that
   path is closed. Whether a phone asks is the owner's check.
 - **Haptics** are played with `UIImpactFeedbackGenerator`s made for the scroll view, and written to the frame log.
+- **The status bar.** The root view lays a `UIVisualEffectView` of the system's material for bars
+  (`UIBlurEffectStyleSystemChromeMaterial`, light or dark with the appearance) over the band `covered.top` reports,
+  above the scroll view, so that the notebook scrolls under a blur and the clock and icons stay readable. It takes no
+  touches, and the root view places it again in each layout pass, which follows a rotation or a change of the safe
+  area. The app knows nothing of it: it draws the notebook under the band as before.
+- **Edge scrolling under the status bar and over the keyboard.** While a finger drags a selection handle, the host
+  scrolls where `UITextView` would: from the status bar's bottom down, and from 23 points past the top of the home
+  indicator or of the keyboard, whichever is higher (`HandleEdgeScrolling`, `docs/research/edge-scrolling.md`).
 - **Wakes.** `ScrollerHost::wake_at` is followed with an `NSTimer` on the main run loop in its common modes
   (`apple::WakeTimer`, shared with the macOS host), set after every call into the host and every layout pass.
 

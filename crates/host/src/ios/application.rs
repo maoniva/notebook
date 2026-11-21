@@ -175,7 +175,10 @@ fn scene_root(
         .as_ref()
         .and_then(|scenario| scenario.text_view_reference.as_deref())
     {
-        let (root, text_view) = reference_root(mtm, frame, text);
+        let above_keyboard = scenario
+            .as_ref()
+            .is_some_and(|scenario| scenario.text_view_reference_above_keyboard);
+        let (root, text_view) = reference_root(mtm, frame, text, above_keyboard);
         scenario_hooks::listen(HookTarget::Reference(Weak::from(&*text_view)));
         return (root, None);
     }

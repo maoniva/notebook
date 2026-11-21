@@ -8,6 +8,9 @@
 # reference. The last line gives, for each mode, how far the view had scrolled each half second from the first
 # refresh at which it moved, and then how much later than UITextView the app first scrolled each of a row of
 # distances up to 10,000 points, which the research note holds to within a twentieth of a second from 100 points on.
+# Run it with SCENARIO_REFERENCE_ABOVE_KEYBOARD=1: the app scrolls from the keyboard's edge as a text view inset for the
+# keyboard does, so the finger passing it on the way down starts it about a tenth of a second before UITextView that
+# reaches under the keyboard.
 # A screenshot is taken while the handle is held, at held.png and at held-longer.png, later.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -29,7 +32,7 @@ for mode in ("ref", "app"):
     if not os.path.exists(path):
         print(f"{mode}: no recording", end="; ")
         continue
-    frames = [tuple(map(float, line.split())) for line in open(path).read().splitlines() if line]
+    frames = [tuple(map(float, line.split()[:2])) for line in open(path).read().splitlines() if line]
     start_offset = frames[0][1]
     moving = [frame for frame in frames if frame[1] != start_offset]
     if not moving:

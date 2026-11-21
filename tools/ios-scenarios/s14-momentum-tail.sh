@@ -31,7 +31,7 @@ for mode in ("ref", "app"):
     if not os.path.exists(path):
         print(f"{mode}: no recording")
         continue
-    frames = [tuple(map(float, line.split())) for line in open(path).read().splitlines() if line]
+    frames = [tuple(map(float, line.split()[:2])) for line in open(path).read().splitlines() if line]
     steps = [(at, offset - before) for (_, before), (at, offset) in zip(frames, frames[1:])]
     moving = [index for index, (_, step) in enumerate(steps) if step != 0]
     if not moving:
