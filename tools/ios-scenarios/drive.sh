@@ -44,6 +44,11 @@ for step in "$@"; do
       flush
       IFS=: read -r from to timing dy <<<"$argument"
       pending+=("drag:$timing,$(shifted "$(point "$from")" "${dy:-0}"),$(shifted "$(point "$to")" "${dy:-0}")") ;;
+    pan)
+      flush
+      IFS=: read -r from dy timing <<<"$argument"
+      start="$(point "$from")"
+      pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;
     *) pending+=("$step") ;;

@@ -802,7 +802,12 @@ code units with the platforms' way of placing inserted and marked text, and the 
   host turns a rectangle of the app area into the view's coordinates by adding the offset the app's viewport has
   the scroll view at (the `SetScroller` it asked for when one is not yet applied, else the place last reported),
   and a point of the view into the app area by taking it away. While the scroll view bounces, the offset lies
-  outside `0..extent` and the app draws the notes moved by the bounce, so the two agree.
+  outside `0..extent` and the app draws the notes moved by the bounce, and answers the rectangles from the same
+  picture, so the two agree. A caret or a selection the viewport does not show is answered where its laid out
+  block lies, above or below the app area. The app draws a frame for a viewport offset in whole pixels while the
+  host adds the offset with its fraction, so the app asks for `Changed { geometry }` on every move of the scroller,
+  including one within a pixel that draws no frame: the platform's caret then steps with the drawn text and does
+  not slide against it by the fraction.
 - **Telling UIKit about the app's own changes.** The host tells UIKit after the change, never before:
   `Changed { text }` becomes `textWillChange:` and `textDidChange:` sent together around `selectionWillChange:` and
   `selectionDidChange:` sent together; `Changed { selection }` becomes the selection pair alone; and every `Changed`

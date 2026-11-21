@@ -1,7 +1,9 @@
+use geometry::{Point, Rect};
 use host_contract::{ComposingClause, InputOffset, InputRange};
 
 use crate::script::block_lines::quoted;
 use crate::script::steps::{Expectation, InputStep, Step};
+use crate::script::window_steps::app_area_size;
 use crate::script::words::Values;
 
 /// What an input method does to the text input document in a step, beside committing text.
@@ -103,6 +105,33 @@ pub fn read_expect_composing_range(values: &mut Values) -> Result<Step, String> 
     Ok(Step::Expect(Expectation::ComposingRange(Some(
         input_range(values)?,
     ))))
+}
+
+pub fn read_expect_caret_rect_answered(values: &mut Values) -> Result<Step, String> {
+    let offset = InputOffset(values.number("an offset in bytes of the input text")?);
+    values.exactly("answered")?;
+    values.exactly("at")?;
+    Ok(Step::Expect(Expectation::CaretRectAnswered {
+        offset,
+        rect: answered_rect(values)?,
+    }))
+}
+
+pub fn read_expect_selection_rects_answered(values: &mut Values) -> Result<Step, String> {
+    let mut rects = Vec::new();
+    loop {
+        rects.push(answered_rect(values)?);
+        if values.rest_is_empty() {
+            return Ok(Step::Expect(Expectation::SelectionRectsAnswered(rects)));
+        }
+        values.exactly(",")?;
+    }
+}
+
+fn answered_rect(values: &mut Values) -> Result<Rect, String> {
+    let x = values.number("an x in pixels")?;
+    let y = values.number("a y in pixels")?;
+    Ok(Rect::new(Point::new(x, y), app_area_size(values)?))
 }
 
 fn input_range(values: &mut Values) -> Result<InputRange, String> {
