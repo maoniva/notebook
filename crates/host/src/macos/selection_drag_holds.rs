@@ -86,7 +86,8 @@ pub fn differ_in_selection_drags(
         return;
     }
     for (app, native) in app.iter().zip(native) {
-        if (app.speed() - native.speed()).abs() > SAME_SELECTION_DRAG_WITHIN * native.speed().abs() {
+        if (app.speed() - native.speed()).abs() > SAME_SELECTION_DRAG_WITHIN * native.speed().abs()
+        {
             differences.push(format!(
                 "with a selection dragged {:.1} points past the end, the app scrolled {:.0} points a second and the \
                  native view {:.0}",

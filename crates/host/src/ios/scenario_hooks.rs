@@ -11,9 +11,7 @@ use objc2_core_foundation::{
 };
 use objc2_foundation::NSRange;
 use objc2_quartz_core::CACurrentMediaTime;
-use objc2_ui_kit::{
-    UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView,
-};
+use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView};
 
 use super::Scenario;
 use super::scroll_view::HostScrollView;

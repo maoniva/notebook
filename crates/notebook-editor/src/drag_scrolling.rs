@@ -24,8 +24,10 @@ impl DragScrollSpeed {
     }
 }
 
-/// How fast dragging a selection past the viewport scrolls: `NSTextView`'s speed, which moves its view every tenth of
-/// a second by 6 points more than the pointer is past the edge, with no top speed (`docs/research/edge-scrolling.md`).
+/// How fast dragging a selection past the viewport scrolls: `NSTextView`'s speed.
+///
+/// `NSTextView` moves its view every tenth of a second by 6 points more than the pointer is past the edge, with no top
+/// speed (`docs/research/edge-scrolling.md`).
 pub const SELECTION_DRAG_SCROLL_SPEED: DragScrollSpeed = DragScrollSpeed {
     at_the_edge: 60.0,
     per_pixel: 10.0,

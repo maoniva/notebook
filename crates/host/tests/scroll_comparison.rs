@@ -1,7 +1,6 @@
 use host::macos::{
     ScrollEventPhase, ScrollInputStep, ScrollTrace, ScrollTraceEntry, SelectionDragHold, compare,
-    named_scroll,
-    summarize,
+    named_scroll, summarize,
 };
 
 const REFRESHES: &str = "\

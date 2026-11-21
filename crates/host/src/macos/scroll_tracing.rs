@@ -455,7 +455,10 @@ fn drag_selection(window: &NSWindow, scroll_view: &NSScrollView, past_the_end: f
         frame.origin.y - past_the_end
     };
     let pointer = NSPoint::new(frame.origin.x + frame.size.width / 2.0, y);
-    let pressed_view = TRACING.with_borrow(|slot| slot.as_ref().and_then(|tracing| tracing.pressed_view.clone()));
+    let pressed_view = TRACING.with_borrow(|slot| {
+        slot.as_ref()
+            .and_then(|tracing| tracing.pressed_view.clone())
+    });
     match pressed_view {
         Some(view) if !view.isKindOfClass(NSTextView::class()) => {
             if let Some(drag) = mouse_event(window, NSEventType::LeftMouseDragged, pointer) {
@@ -467,10 +470,13 @@ fn drag_selection(window: &NSWindow, scroll_view: &NSScrollView, past_the_end: f
     with_tracing(|tracing| {
         let at_ms = tracing.ms_now();
         tracing.pressed_pointer = Some(pointer);
-        tracing.trace.entries.push(ScrollTraceEntry::SelectionDragged {
-            at_ms,
-            past_the_end,
-        });
+        tracing
+            .trace
+            .entries
+            .push(ScrollTraceEntry::SelectionDragged {
+                at_ms,
+                past_the_end,
+            });
     });
 }
 
@@ -478,7 +484,10 @@ fn release_selection(window: &NSWindow, pointer: Option<NSPoint>) {
     let Some(pointer) = pointer else {
         return;
     };
-    let pressed_view = TRACING.with_borrow_mut(|slot| slot.as_mut().and_then(|tracing| tracing.pressed_view.take()));
+    let pressed_view = TRACING.with_borrow_mut(|slot| {
+        slot.as_mut()
+            .and_then(|tracing| tracing.pressed_view.take())
+    });
     match pressed_view {
         Some(view) if !view.isKindOfClass(NSTextView::class()) => {
             if let Some(release) = mouse_event(window, NSEventType::LeftMouseUp, pointer) {

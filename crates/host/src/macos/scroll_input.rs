@@ -124,7 +124,10 @@ pub fn named_scroll(name: &str) -> Option<Vec<ScrollInputStep>> {
         ),
         "selection-past-the-start" => (
             ScrollInputStep::JumpToEnd,
-            selection_drag(&SELECTION_DISTANCES_PAST_THE_START, SELECTION_HOLD_REFRESHES),
+            selection_drag(
+                &SELECTION_DISTANCES_PAST_THE_START,
+                SELECTION_HOLD_REFRESHES,
+            ),
         ),
         "selection-held-past-the-end" => (
             ScrollInputStep::JumpToStart,
