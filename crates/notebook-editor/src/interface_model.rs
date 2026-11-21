@@ -9,6 +9,7 @@ use crate::typing::typing_formats;
 mod applying;
 mod named;
 mod new_note;
+mod note_ends;
 
 use applying::Applying;
 
