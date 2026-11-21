@@ -45,9 +45,9 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 3159
+expect viewport offset 3231
 
-# Scrolling up reads the tall block of narrow letters, and then lets go of the blocks far below it. Its top is 421
+# Scrolling up reads the tall block of narrow letters, and then lets go of the blocks far below it. Its top is 457
 # pixels above the viewport, and the first block of the note is not read yet: what is above the tall block is the
 # rest of the note's estimate.
 scroll 800 pixels up
@@ -59,17 +59,17 @@ expect no drift
 scroll 400 pixels up
 refresh
 expect no drift
-expect viewport offset 1559
-expect block tops 1138
+expect viewport offset 1631
+expect block tops 1174
 
-# One scroll of 700 pixels brings the tall block's top 279 pixels below the top of the viewport. The first block is
-# read, and the two take far less room than their estimate: 34 pixels below the top margin of 64. Keeping the tall
+# One scroll of 772 pixels brings the tall block's top 315 pixels below the top of the viewport. The first block is
+# read, and the two take far less room than their estimate: 34 pixels below the top margin of 100. Keeping the tall
 # block where it is on screen leaves 181 pixels of blank paper above the first note.
-scroll 700 pixels up
+scroll 772 pixels up
 refresh
 expect no drift
 expect viewport offset 0
-expect block tops 245 279
+expect block tops 281 315
 
 # Nothing is above the paper, so scrolling up moves nothing and asks for no frame.
 scroll 1 lines up
@@ -81,7 +81,7 @@ scroll 100 pixels down
 refresh
 expect no drift
 expect viewport offset 0
-expect block tops 145 179
+expect block tops 181 215
 # A flick down starts momentum, which goes on putting the paper right as it carries the viewport down.
 fingers down
 wait 10 ms
@@ -93,19 +93,19 @@ fingers up
 refresh
 expect no drift
 expect viewport offset 0
-expect block tops 125 159
+expect block tops 161 195
 wait 50 ms
 refresh
 expect no drift
 expect viewport offset 0
-expect block tops 78 112
+expect block tops 114 148
 wait 1000 ms
 refresh
 expect no drift
 expect viewport offset 377
-expect block tops 98
+expect block tops 134
 
 # Back at the start, the first note sits below its top margin, with no paper above it.
 repeat until no frame, scroll 100 pixels up, refresh, expect no drift
 expect viewport offset 0
-expect block tops 64 98
+expect block tops 100 134

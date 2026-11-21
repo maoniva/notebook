@@ -3,8 +3,8 @@
 # that keeps every id and changes only order keys, and it slides from where it was drawn to its place.
 #
 # The app area is 800 pixels wide, so the text starts 80 from the left and an item's text 28 further in, after its
-# bullet, which ends 8 before the text. The note is four items of 26 + 8 pixels, so 40 in 100 of the 336 pixels of
-# room left go above it: its first block's top is 64 + 134.
+# bullet, which ends 8 before the text. The note is four items of 26 + 8 pixels, so 40 in 100 of the 264 pixels of
+# room over the two least margins go above it: its first block's top is 100 + 105.
 
 note
   bullet "Apples"
@@ -16,52 +16,52 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-expect block tops 198 232 266 300
+expect block tops 205 239 273 307
 expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002"
-move pointer to 96 211
+move pointer to 96 218
 expect pointer shape grab
-move pointer to 120 211
+move pointer to 120 218
 expect pointer shape text
-move pointer to 96 211
-press at 96 211
+move pointer to 96 218
+press at 96 218
 expect handled
 
 # Less than 4 pixels from the press, nothing lifts.
-move pointer to 98 213
+move pointer to 98 220
 refresh
 expect no lifted item
-expect blocks drawn at 198 232 266 300
+expect blocks drawn at 205 239 273 307
 
-# The lifted item's top is 13 above the pointer, as it was at the press. Its bottom, at 280, is past the middle of
-# Bread, at 249, and not of Cheese, at 283, so it would land after Bread, which slides up by the item's 34 pixels.
-move pointer to 96 259
+# The lifted item's top is 13 above the pointer, as it was at the press. Its bottom, at 287, is past the middle of
+# Bread, at 256, and not of Cheese, at 290, so it would land after Bread, which slides up by the item's 34 pixels.
+move pointer to 96 266
 expect pointer shape grabbing
 refresh
 expect frame
-expect lifted item drawn at 80 246
-expect blocks drawn at 246 232 266 300
+expect lifted item drawn at 80 253
+expect blocks drawn at 253 239 273 307
 wait 100 ms
 refresh
-expect blocks drawn at 246 215 266 300
+expect blocks drawn at 253 222 273 307
 wait 100 ms
 refresh
-expect blocks drawn at 246 198 266 300
+expect blocks drawn at 253 205 273 307
 refresh
 expect no frame
 
-release at 96 259
+release at 96 266
 expect note 1 blocks bullet "Bread", bullet "Apples", bullet "Cheese", bullet "Dates"
 expect note 1 block ids "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002"
 expect pointer shape grab
 refresh
 expect no lifted item
-expect block tops 198 232 266 300
-expect blocks drawn at 198 246 266 300
+expect block tops 205 239 273 307
+expect blocks drawn at 205 253 273 307
 wait 100 ms
 refresh
-expect blocks drawn at 198 239 266 300
+expect blocks drawn at 205 246 273 307
 wait 100 ms
 refresh
-expect blocks drawn at 198 232 266 300
+expect blocks drawn at 205 239 273 307
 refresh
 expect no frame

@@ -103,7 +103,7 @@ scroll 1 lines down
 refresh
 scroll 1 lines up
 refresh
-expect blocks loaded from note 1 block 1 to note 4 block 1 and no others
+expect blocks loaded from note 1 block 1 to note 3 block 1 and no others
 
 repeat until no frame, scroll 10 lines down, refresh
 expect note 40 blocks body "Note 40. Edited."

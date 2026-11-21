@@ -4,7 +4,7 @@
 # 2,000 / 2.002 * (1 - e^(-2.002 t / 1000)) pixels: 31 at 16 ms, 181 at 100 ms, 631 at 500 ms and 949 at 1,500 ms.
 # It stops once it is slower than 20 pixels a second, 2,300 ms after the lift, having travelled 989 pixels. Blocks
 # read above the viewport on the way replace estimated heights with exact ones, so from 500 ms on the viewport offset
-# is where a smooth wheel moving the same distance leaves it, not 4123 less the distance.
+# is where a smooth wheel moving the same distance leaves it, not 4411 less the distance.
 
 library small
 host linux desktop
@@ -12,7 +12,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 4761
+expect viewport offset 5049
 
 fingers down
 wait 10 ms
@@ -26,43 +26,43 @@ fingers move 20 pixels up
 expect handled
 refresh
 expect frame
-expect viewport offset 4681
+expect viewport offset 4969
 
 wait 5 ms
 fingers up
 expect handled
 refresh
 expect frame
-expect viewport offset 4681
+expect viewport offset 4969
 
 wait 16 ms
 refresh
 expect frame
-expect viewport offset 4650
+expect viewport offset 4938
 
 wait 84 ms
 refresh
 expect frame
-expect viewport offset 4500
+expect viewport offset 4788
 
 wait 400 ms
 refresh
 expect frame
-expect viewport offset 4050
+expect viewport offset 4338
 
 wait 1000 ms
 refresh
 expect frame
-expect viewport offset 3672
+expect viewport offset 3960
 
 wait 1000 ms
 refresh
 expect frame
-expect viewport offset 3632
+expect viewport offset 3920
 
 # Once stopped, it asks for no frame, and nothing moves.
 wait 1000 ms
 refresh
 expect no frame
 force frame
-expect viewport offset 3632
+expect viewport offset 3920

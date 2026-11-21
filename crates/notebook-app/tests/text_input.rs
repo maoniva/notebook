@@ -18,7 +18,7 @@ fn the_document_covers_the_blocks_on_screen_with_the_caret_at_the_end_of_the_new
             document.text_len(),
             document.selection().head
         ),
-        (2, InputOffset(609), InputOffset(609))
+        (1, InputOffset(518), InputOffset(518))
     );
 }
 
@@ -28,7 +28,7 @@ fn walking_by_every_unit_from_the_end_reaches_the_start_and_back() {
     host.refresh();
     let document = host.text_input().expect("the app starts text input");
     let end = document.text_len();
-    assert_eq!(end, InputOffset(609));
+    assert_eq!(end, InputOffset(518));
     let mut steps = Vec::new();
     for unit in [
         TextUnit::Character,

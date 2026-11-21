@@ -4,8 +4,8 @@
 #
 # Both notes are shorter than the viewport, so each note view is as tall as the viewport, 600 pixels, with a note
 # separator of 1 pixel between them. The notebook opens at its end, on the second note, whose note view starts at
-# 601. Its blocks are 44 and 34 tall, so 157 of the 394 pixels of room left go above them: they start at
-# 601 + 64 + 157.
+# 601. Its blocks are 44 and 34 tall, so 128 of the 322 pixels of room over the two least margins go above them:
+# they start at 601 + 100 + 128.
 
 note
   body "The first note ends here."
@@ -20,7 +20,7 @@ window gains focus
 refresh
 expect frame
 expect viewport offset 601
-expect block tops 822 866
+expect block tops 829 873
 
 click at 400 20
 expect handled
@@ -29,7 +29,7 @@ click at 400 580
 expect handled
 expect caret at note 2 block 2 offset 43
 refresh
-expect caret drawn at 443 265
+expect caret drawn at 443 272
 
 # Scrolled up 300 pixels, the viewport shows the bottom margin of the first note above the note separator at 600,
 # and the top margin of the second below it.
@@ -46,4 +46,4 @@ click at 400 400
 expect caret at note 2 block 1 offset 0
 refresh
 expect frame
-expect caret drawn at 79 533
+expect caret drawn at 79 540

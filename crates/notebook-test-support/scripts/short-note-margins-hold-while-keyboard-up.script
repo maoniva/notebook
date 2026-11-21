@@ -2,8 +2,8 @@
 # thumbs as lines are added; they are worked out again when the keyboard goes down. Without one, as with a hardware
 # keyboard, they follow the note's size at once (`short-note-margins-follow-hardware-keyboard-on-ios`).
 #
-# The viewport is 844 tall and the margins 64 each, so the note's one line of 34 leaves 682 of room, 272 of which go
-# above it: its top is 64 + 272. With three lines, 614 are left and 245 go above.
+# The viewport is 844 tall and the least margins 100 each, so the note's one line of 34 leaves 610 of room over them,
+# 244 of which go above it: its top is 100 + 244. With three lines, 542 are left and 216 go above.
 
 note
   body "Milk"
@@ -13,26 +13,26 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect frame
-expect block tops 336
+expect block tops 344
 expect caret at note 1 block 1 offset 4
 
 keyboard shows 336 pixels tall
 refresh
-expect block tops 336
+expect block tops 344
 press keys for split block
 type "Eggs"
 refresh
 expect frame
-expect block tops 336 370
+expect block tops 344 378
 press keys for split block
 type "Bread"
 refresh
 expect frame
-expect block tops 336 370 404
+expect block tops 344 378 412
 expect viewport offset 0
 
 keyboard hides
 refresh
 expect frame
-expect block tops 309 343 377
+expect block tops 316 350 384
 expect viewport offset 0
