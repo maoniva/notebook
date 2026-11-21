@@ -131,7 +131,7 @@ Kept outside the repository, under `/var/tmp/notebook-rust/research/iphone-scrol
    identifier, as `docs/research/ios-text-input.md` says, once at this branch and once at its commit before the fix.
 4. Inside `livetree simulator run --light --wait`, with `SCENARIO_NOTE` set to `tools/ios-scenarios/long-note.txt`,
    `SCENARIO_LIBRARY` to the library and `SIMCTL_CHILD_NOTEBOOK_FRAME_LOG=1`, install a bundle with
-   `tools/ios-scenarios/scenario.sh install` and run `tools/ios-scenarios/s14-momentum-tail.sh`. Its last lines give
+   `tools/ios-scenarios/scenario.sh install` and run `tools/ios-scenarios/s15-momentum-tail.sh`. Its last lines give
    each mode's movement per refresh through the last second.
 5. `analyse.py` and `slices.py`, from the folder above, measure the videos and make the pictures.
 

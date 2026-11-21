@@ -3,14 +3,14 @@
 # the momentum slows (docs/research/iphone-scroll-smoothness.md). Where the view was scrolled to is recorded at each
 # refresh of the screen from just before the flick, each with its time, into <mode>-scrolled-recording.txt, and the
 # simulator's screen is recorded to <mode>.mp4 beside it. It runs on a library made by `generate-library --text
-# long-note.txt`, with SCENARIO_NOTE set to long-note.txt for the reference. S14_FLICK gives the flick as hid.sh's
+# long-note.txt`, with SCENARIO_NOTE set to long-note.txt for the reference. S15_FLICK gives the flick as hid.sh's
 # drag: the seconds held before it moves, the seconds it moves for, the seconds held after, and where it goes from and
 # to. The last lines give, for each mode, how far the view moved at each refresh through the last second it moved.
 # With SIMCTL_CHILD_NOTEBOOK_FRAME_LOG=1 and SCENARIO_STDERR set, the app's frame log is kept too.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-name="s14-momentum-tail${S14_RUN:+-$S14_RUN}"
+name="s15-momentum-tail${S15_RUN:+-$S15_RUN}"
 out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"
@@ -19,7 +19,7 @@ for mode in ${SCENARIO_MODES:-ref app}; do
   video=$!
   sleep 1
   bash "$here/drive.sh" "$out" "$mode" show:start sleep:1 record:7 \
-    "drag:${S14_FLICK:-0.05,0.08,0,200,330,200,130}" sleep:7 shot:stopped >/dev/null || true
+    "drag:${S15_FLICK:-0.05,0.08,0,200,330,200,130}" sleep:7 shot:stopped >/dev/null || true
   kill -INT "$video"
   wait "$video" || true
 done
