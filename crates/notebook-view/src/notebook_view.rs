@@ -290,6 +290,13 @@ impl NotebookView {
         self.placed.notebook_height
     }
 
+    /// How far the bottom of the last note view is from the top of the notebook view: the notebook height less any
+    /// room the notebook view goes on by below it.
+    #[must_use]
+    pub const fn last_note_view_bottom(&self) -> u64 {
+        self.placed.last_note_view_bottom
+    }
+
     /// The notes, in notebook order, with every exact note height known so far.
     #[must_use]
     pub fn notes(&self) -> &[NoteEntry] {
