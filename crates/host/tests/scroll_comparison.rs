@@ -301,10 +301,11 @@ scroller-moved 510.000 to 86.00
             },
         ]
     );
+    assert_eq!(summary.selection_drag_holds[1].speed().round(), 314.0);
 }
 
 #[test]
-fn a_selection_drag_that_scrolls_further_than_the_native_views_by_more_than_a_tenth_is_named() {
+fn a_selection_drag_that_scrolls_faster_than_the_native_views_by_more_than_a_tenth_is_named() {
     let native = trace(&[
         SELECTION_DRAGS,
         "\
@@ -324,8 +325,8 @@ scroller-moved 510.000 to 100.00
     assert_eq!(
         comparison.differences,
         vec![
-            "with a selection dragged 16.0 points past the end, the app scrolled 80.0 points in 0.21 s and the \
-             native view 66.0"
+            "with a selection dragged 16.0 points past the end, the app scrolled 381 points a second and the native \
+             view 314"
                 .to_owned()
         ]
     );

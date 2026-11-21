@@ -2,13 +2,13 @@ use super::scroll_trace::ScrollTraceEntry;
 
 const MILLISECONDS_IN_A_SECOND: f64 = 1000.0;
 
-/// How far apart the app's and the native view's scrolling during a hold of a selection drag may be, as a share of
-/// the native view's: `NSTextView` moves a step a tenth of a second, so a hold of a second and a half may end a step
+/// How far apart the app's and the native view's speeds during a hold of a selection drag may be, as a share of the
+/// native view's: `NSTextView` moves a step a tenth of a second, so a hold of a second and a half may end a step
 /// either side of a smooth scroll at the same speed.
 pub const SAME_SELECTION_DRAG_WITHIN: f64 = 0.1;
 
 /// A selection dragged to one place past the end of the scroll view and held there, from that drag until the next
-/// one, or until the trace's last entry.
+/// one, or for the last, until the scroll view last moved.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SelectionDragHold {
     /// How far past the bottom of the scroll view the pointer was, in points, or above its top when negative.
@@ -19,10 +19,23 @@ pub struct SelectionDragHold {
     pub moved: f64,
 }
 
+impl SelectionDragHold {
+    /// How fast the scroll view moved during the hold, in points a second.
+    #[must_use]
+    pub fn speed(&self) -> f64 {
+        if self.seconds > 0.0 {
+            self.moved / self.seconds
+        } else {
+            0.0
+        }
+    }
+}
+
 /// The holds of the selection drags in `entries`, which are in the order of their times.
 pub fn selection_drag_holds(entries: &[ScrollTraceEntry]) -> Vec<SelectionDragHold> {
     let mut holds = Vec::new();
     let mut scroller_offset = 0.0;
+    let mut moved_ms = 0.0;
     let mut holding: Option<(f64, f64, f64)> = None;
     let mut ends = |holding: Option<(f64, f64, f64)>, at_ms: f64, offset: f64| {
         if let Some((past_the_end, from_ms, from_offset)) = holding {
@@ -44,18 +57,20 @@ pub fn selection_drag_holds(entries: &[ScrollTraceEntry]) -> Vec<SelectionDragHo
                 holding = Some((past_the_end, at_ms, scroller_offset));
             }
             ScrollTraceEntry::ScrollerMoved {
+                at_ms,
                 scroller_offset: moved_to,
-                ..
-            } => scroller_offset = moved_to,
+            } => {
+                scroller_offset = moved_to;
+                moved_ms = at_ms;
+            }
             _ => {}
         }
     }
-    let last_ms = entries.last().map_or(0.0, ScrollTraceEntry::at_ms);
-    ends(holding, last_ms, scroller_offset);
+    ends(holding, moved_ms, scroller_offset);
     holds
 }
 
-/// Adds to `differences` each hold in which the app scrolled further from the native view's distance than
+/// Adds to `differences` each hold in which the app's speed was further from the native view's than
 /// [`SAME_SELECTION_DRAG_WITHIN`] of it, or a difference in how many holds there were.
 pub fn differ_in_selection_drags(
     app: &[SelectionDragHold],
@@ -71,11 +86,13 @@ pub fn differ_in_selection_drags(
         return;
     }
     for (app, native) in app.iter().zip(native) {
-        if (app.moved - native.moved).abs() > SAME_SELECTION_DRAG_WITHIN * native.moved.abs() {
+        if (app.speed() - native.speed()).abs() > SAME_SELECTION_DRAG_WITHIN * native.speed().abs() {
             differences.push(format!(
-                "with a selection dragged {:.1} points past the end, the app scrolled {:.1} points in {:.2} s and the \
-                 native view {:.1}",
-                app.past_the_end, app.moved, app.seconds, native.moved
+                "with a selection dragged {:.1} points past the end, the app scrolled {:.0} points a second and the \
+                 native view {:.0}",
+                app.past_the_end,
+                app.speed(),
+                native.speed()
             ));
         }
     }

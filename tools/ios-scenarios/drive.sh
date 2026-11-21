@@ -62,6 +62,11 @@ for step in "$@"; do
       flush
       IFS=: read -r from to timing dy <<<"$argument"
       pending+=("drag:$timing,$(shifted "$(point "$from")" "${dy:-0}"),$(shifted "$(point "$to")" "${dy:-0}")") ;;
+    dragtoy)
+      flush
+      IFS=: read -r from y timing <<<"$argument"
+      start="$(point "$from")"
+      pending+=("drag:$timing,$start,${start%%,*},$y") ;;
     pan)
       flush
       IFS=: read -r from dy timing <<<"$argument"

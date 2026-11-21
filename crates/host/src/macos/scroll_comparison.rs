@@ -378,8 +378,11 @@ impl fmt::Display for ScrollTraceSummary {
         for hold in &self.selection_drag_holds {
             write!(
                 f,
-                "; a selection held {:.1} points past the end scrolled {:.1} points in {:.2} s",
-                hold.past_the_end, hold.moved, hold.seconds
+                "; a selection held {:.1} points past the end scrolled {:.1} points in {:.2} s, {:.0} a second",
+                hold.past_the_end,
+                hold.moved,
+                hold.seconds,
+                hold.speed()
             )?;
         }
         Ok(())
