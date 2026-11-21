@@ -14,6 +14,8 @@ use notebook_app::NotebookApp;
 use notebook_model::BlockId;
 use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost, run_script_on};
 
+use crate::support::remove_kept_library;
+
 const SCRIPT: &str = "library small
 host linux desktop
 app area 480 by 360
@@ -202,7 +204,10 @@ fn run_on_watched_host_drawing(
     });
     let steps = steps.borrow().clone();
     (
-        result.map_err(|failure| failure.to_string()),
+        result.map_err(|failure| {
+            remove_kept_library(&failure);
+            failure.to_string()
+        }),
         hosts_opened,
         steps,
     )

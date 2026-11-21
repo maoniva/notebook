@@ -25,7 +25,8 @@ impl Write for WrittenLines {
 #[test]
 fn the_drift_log_writes_no_drift_after_the_first_frame_and_no_paper_in_place_of_blocks_while_scrolling()
  {
-    let path = new_test_folder().join("library.sqlite");
+    let test_folder = new_test_folder();
+    let path = test_folder.path().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
     let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
     let written = WrittenLines::default();
