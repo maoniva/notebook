@@ -11,6 +11,7 @@ pub enum ToolbarStep {
     Covered(Insets),
     Keyboard(Option<f32>),
     PlatformSelects(InputSelection),
+    PlatformAsksForEditMenu { after_tap_in_place: bool },
     ExpectToolbar(Option<Rect>),
     ExpectControls(Vec<ExpectedControl>),
     ExpectEditMenusShown(usize),
@@ -50,6 +51,17 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::PlatformSelects(
             InputSelection { anchor, head },
         )))
+    }),
+    ("platform asks for edit menu", |values| {
+        let after_tap_in_place = values.next_is("after");
+        if after_tap_in_place {
+            for word in ["after", "a", "tap", "in", "place"] {
+                values.exactly(word)?;
+            }
+        }
+        Ok(Step::Toolbar(ToolbarStep::PlatformAsksForEditMenu {
+            after_tap_in_place,
+        }))
     }),
     ("expect toolbar at", |values| {
         let x = values.number("an x in pixels")?;
