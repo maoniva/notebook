@@ -265,7 +265,7 @@ fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
     values.exactly("at")?;
     values.exactly("scale")?;
     let scale: f32 = values.number("a scale, in device pixels to a pixel")?;
-    if !(scale > 0.0) {
+    if scale.is_nan() || scale <= 0.0 {
         return Err(format!("a scale is above 0, and {scale} is not"));
     }
     Ok((size, Scale(scale)))
