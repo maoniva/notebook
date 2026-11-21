@@ -26,6 +26,8 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   allows.
 - **Platform differences** go through a host ability (ADR 0006).
 - **Deferrals.** A change that skips, stubs or simplifies something adds a row to `docs/not-yet.md`.
+- **Open questions.** A design question that is weighed and put off is written as its own file in
+  `docs/open-questions/`, with what would bring it up again, and listed in that folder's `README.md`.
 - **Exceptions to a check** are one line in `exceptions.txt`, with the reason. Leave the code free of markers
   that switch a check off.
 - **Tests** check behaviour through the highest seam that shows it, against literal values, with a fixed clock.
@@ -66,6 +68,8 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 - The app's data folder is named `com.avinoam.notebook-rust`. The folders of `com.avinoam.notebook` and
   `com.avinoam.notebook2` belong to the old apps and hold the owner's real notes: never read or write them.
 - The Mac is only sometimes free. Queue what needs it and carry on with Linux work.
+- The owner tests on the Mac and the iPhone only. Develop and check every change on Linux first, and build polish
+  that also applies to the Mac on Linux first. Polish that only improves Linux waits.
 
 ## How work moves
 

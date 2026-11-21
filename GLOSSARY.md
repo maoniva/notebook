@@ -47,9 +47,10 @@ Whether a checkbox list item has been ticked. It is checked or unchecked, and on
 _Avoid_: Done, completed
 
 **Indent**:
-How deeply a block is nested: a whole number from 0 to 8, on a block of any kind. A list item is never more than one
-deeper than the block before it, and is at 0 when it is the first block of its note. Other blocks can take any
-indent.
+How deeply a block is nested: a whole number from 0 to 8, on a block of any kind. Indenting a list item, or dropping
+one after a list drag, never puts it more than one deeper than the block before it, or above 0 when it is the first
+block of its note. No edit changes the indent of a block it does not touch, other than the child blocks that move
+with a list item.
 _Avoid_: Level, depth
 
 **Parent block**:
@@ -147,10 +148,17 @@ indents and formats but not the boundaries between notes. What cut, copy and pas
 _Avoid_: Clip, snippet
 
 **Action**:
-Something a person can ask the app to do by name, such as bold, undo, new note, paste or move the caret left. Keys,
-toolbar buttons, menus and scripts all name actions. Typed text and pointer gestures are input, not actions. An
-action may produce an edit or none.
+Something the app is asked to do, stated as data, such as bold, undo, new note, move the caret left, insert this
+text or put the selection here. Applying an action changes the interface model, produces an edit, or both. Some
+actions have a name, and keys, toolbar buttons, menus and scripts name those. Typed text and pointer gestures are
+input; the interface turns input into actions.
 _Avoid_: Command, shortcut
+
+**Interface model**:
+What the app holds about what the person is doing that is not content: the selection, the typing format, composing
+text, whether the toolbar shows, a list item being dragged, the text size and whether the window has the keyboard's
+focus. It changes only when an action is applied.
+_Avoid_: UI model, view model, session
 
 ### On screen
 
@@ -187,8 +195,8 @@ A note height worked out from the note's block count and text bytes, used until 
 _Avoid_: Guess
 
 **Notebook height**:
-The height of a whole notebook view: every note view and note separator, and any room kept at its end for the new
-note control.
+The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
+note, and any room kept below the last note for an on-screen keyboard.
 _Avoid_: Spine, height map
 
 **Viewport offset**:
@@ -231,6 +239,7 @@ the person asks for it from the toolbar.
 _Avoid_: Callout, context menu (for this menu)
 
 **New note control**:
-The control at the end of a notebook view, below the last note, that makes a new note. It shows under a mouse; with a
-finger it appears only when the person pulls past the end.
+The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
+bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook
+height.
 _Avoid_: Plus button, add button
