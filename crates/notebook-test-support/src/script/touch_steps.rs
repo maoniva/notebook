@@ -1,9 +1,9 @@
 use std::fmt;
 
-use geometry::Point;
+use geometry::{Point, Vector};
 use host_contract::{HitKind, InputChanges, PointerPhase, TextInputRequest};
 
-use crate::script::steps::{ReadStep, Step};
+use crate::script::steps::{DIRECTIONS, ReadStep, Step};
 use crate::script::words::Values;
 
 /// A step about fingers on the screen, what lies under a point and the requests the app makes of text input.
@@ -15,6 +15,10 @@ pub enum TouchStep {
         at: Point,
     },
     Tap(Point),
+    Pan {
+        at: Point,
+        movement: Vector,
+    },
     ExpectHitKind(Point, HitKind),
     ExpectTextInputRequests(Vec<String>),
 }
@@ -46,6 +50,7 @@ pub const TOUCH_STEPS: &[(&str, ReadStep)] = &[
     ("second finger up at", |values| {
         finger(values, Finger::Second, PointerPhase::Up)
     }),
+    ("finger pans", read_finger_pans),
     ("tap at", |values| {
         Ok(Step::Touch(TouchStep::Tap(point(values)?)))
     }),
@@ -72,6 +77,17 @@ fn finger(values: &mut Values, finger: Finger, phase: PointerPhase) -> Result<St
         finger,
         phase,
         at: point(values)?,
+    }))
+}
+
+fn read_finger_pans(values: &mut Values) -> Result<Step, String> {
+    let distance: f32 = values.number("a number")?;
+    values.exactly("pixels")?;
+    let direction = values.one_of("up, down, left or right", DIRECTIONS)?;
+    values.exactly("at")?;
+    Ok(Step::Touch(TouchStep::Pan {
+        at: point(values)?,
+        movement: Vector::new(direction.x * distance, direction.y * distance),
     }))
 }
 

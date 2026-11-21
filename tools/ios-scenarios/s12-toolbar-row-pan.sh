@@ -1,7 +1,7 @@
 #!/bin/bash
 # A real pan on the toolbar goes where the platform sends it: a sideways one scrolls the toolbar's row in its own
-# scroll view and leaves the notebook view where it was, and an up-and-down one that starts on the bar scrolls the
-# notebook view, which the row's scroll view lies inside, and leaves the row where it was. The toolbar is shown with
+# scroll view and leaves the notebook view where it was, and an up-and-down one that starts on the bar scrolls nothing:
+# not the notebook view, though the row's scroll view lies inside it, and not the row. The toolbar is shown with
 # a double tap on a word, and found down the middle of the screen, where a shown toolbar is a run of its own. Each
 # reading holds the notebook's offset and height and then "toolbar row=" and the row's offset. Only the app runs it,
 # on a library made by `generate-library --text note.txt`, long enough to scroll; the last line says whether every
@@ -32,7 +32,8 @@ checks = [
     ("a sideways pan on the bar scrolls the row", sideways[1] > 50.0, sideways),
     ("and leaves the notebook view where it was", sideways[0] == word[0], sideways),
     ("and leaves the toolbar shown", toolbar_shown("sideways"), None),
-    ("an up-and-down pan that starts on the bar scrolls the notebook view", up[0] > sideways[0] + 50.0, up),
+    ("an up-and-down pan that starts on the bar leaves the notebook view where it was", up[0] == sideways[0], up),
+    ("and the row where it was", up[1] == sideways[1], up),
 ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")

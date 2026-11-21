@@ -18,9 +18,7 @@ use crate::ios::key_presses::key_event;
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
         let view: &UIView = self.as_ref();
-        let kind_at_start = self
-            .app_point_of(where_gesture_started(recognizer, view))
-            .and_then(|point| self.hit_kind_at(point));
+        let kind_at_start = self.kind_where_gesture_started(recognizer);
         let is_text_gesture = recognizer
             .view()
             .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view));
@@ -32,6 +30,17 @@ impl TextInputView {
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
         allowed && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+    }
+
+    /// Whether `recognizer` started where the app answers `HitKind::Toolbar`.
+    pub fn gesture_starts_on_toolbar(&self, recognizer: &UIGestureRecognizer) -> bool {
+        self.kind_where_gesture_started(recognizer) == Some(HitKind::Toolbar)
+    }
+
+    fn kind_where_gesture_started(&self, recognizer: &UIGestureRecognizer) -> Option<HitKind> {
+        let view: &UIView = self.as_ref();
+        self.app_point_of(where_gesture_started(recognizer, view))
+            .and_then(|point| self.hit_kind_at(point))
     }
 
     /// Whether a finger the app took holds the toolbar, so that the finger resting there is not the person dragging

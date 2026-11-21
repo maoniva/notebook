@@ -270,7 +270,8 @@ const SCROLL_UNITS: &[(&str, ScrollDistance)] = &[
     ("pixels", ScrollDelta::Pixels),
 ];
 
-const DIRECTIONS: &[(&str, Vector)] = &[
+/// The directions a step names, each one pixel long.
+pub const DIRECTIONS: &[(&str, Vector)] = &[
     ("up", Vector::new(0.0, -1.0)),
     ("down", Vector::new(0.0, 1.0)),
     ("left", Vector::new(-1.0, 0.0)),

@@ -1,6 +1,6 @@
-use geometry::Rect;
+use geometry::{Point, Rect, Vector};
 use host_contract::{
-    App, EventOutcome, HostEventKind, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
+    App, EventOutcome, HitKind, HostEventKind, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
     ScrollerMotion, ScrollerName, Scrolling,
 };
 
@@ -87,16 +87,58 @@ impl<A: App> TestHost<A> {
             }
             ScrollDelta::Pixels(pixels) => pixels,
         };
+        let Some((name, offset)) = self.scroller_taking(scroll.position, delta, true) else {
+            return EventOutcome::Ignored;
+        };
+        self.move_scroller(name, offset, ScrollerMotion::Settled)
+    }
+
+    /// Pans a finger from `start` by `movement` as the platform's scrollers take the pan, on a host that owns its
+    /// scrollers, and the content under the finger follows it. The last set of the scrollers under the start takes the
+    /// pan when it is mostly along its axis, and hands it to its parent otherwise; a pan that starts where the app
+    /// answers `HitKind::Toolbar` goes to no parent, so only a child scroller over the toolbar, such as its row, takes
+    /// one, along its axis. The scroller moves, kept between its ends, and the move is sent dragging and then settled;
+    /// a pan that moves no scroller sends nothing and gives `Ignored`.
+    ///
+    /// # Panics
+    ///
+    /// Panics unless the host owns its scrollers.
+    pub fn pan_platform_finger(&mut self, start: Point, movement: Vector) -> EventOutcome {
+        assert_eq!(
+            self.state.abilities.scrolling,
+            Scrolling::HostScroller,
+            "only a host that owns its scrollers pans them with a finger"
+        );
+        let hands_on = self.app.hit_kind(start) != HitKind::Toolbar;
+        let content_moves = Vector::new(-movement.x, -movement.y);
+        let Some((name, offset)) = self.scroller_taking(start, content_moves, hands_on) else {
+            return EventOutcome::Ignored;
+        };
+        self.move_scroller(name, offset, ScrollerMotion::Dragging);
+        self.move_scroller(name, offset, ScrollerMotion::Settled)
+    }
+
+    /// The scroller that takes a move of `delta` starting at `position`, and the offset it moves to: the last set of
+    /// those under it when the move is mostly along its axis, and otherwise its parent, if `hands_on`. A scroller with
+    /// no parent never takes a move that does not hand on, as the notebook's takes no pan from the toolbar.
+    fn scroller_taking(
+        &self,
+        position: Point,
+        delta: Vector,
+        hands_on: bool,
+    ) -> Option<(ScrollerName, f64)> {
         let mut under = self
             .scrollers
             .iter()
             .rev()
-            .find(|scroller| scroller.region.contains(scroll.position))
+            .find(|scroller| scroller.region.contains(position))
             .map(|scroller| scroller.name);
         while let Some(name) = under {
-            let Some(scroller) = self.scroller(name) else {
-                break;
-            };
+            let scroller = self.scroller(name)?;
+            let parent = self.parent_of(name);
+            if !hands_on && parent.is_none() {
+                return None;
+            }
             let (along, across, length) = match scroller.axis {
                 ScrollAxis::Vertical => (delta.y, delta.x, scroller.region.size.height),
                 ScrollAxis::Horizontal => (delta.x, delta.y, scroller.region.size.width),
@@ -104,14 +146,14 @@ impl<A: App> TestHost<A> {
             if along.abs() > across.abs() {
                 let farthest = (scroller.extent - f64::from(length)).max(0.0);
                 let offset = (scroller.scroller_offset + f64::from(along)).clamp(0.0, farthest);
-                if offset.total_cmp(&scroller.scroller_offset).is_eq() {
-                    return EventOutcome::Ignored;
-                }
-                return self.move_scroller(name, offset, ScrollerMotion::Settled);
+                return offset
+                    .total_cmp(&scroller.scroller_offset)
+                    .is_ne()
+                    .then_some((name, offset));
             }
-            under = self.parent_of(name);
+            under = hands_on.then_some(parent).flatten();
         }
-        EventOutcome::Ignored
+        None
     }
 
     pub(super) fn set_scroller(&mut self, scroller: Scroller) {
