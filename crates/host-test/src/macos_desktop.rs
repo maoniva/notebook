@@ -29,6 +29,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             haptics: Haptics::NotPlayed,
             edit_menu: EditMenu::None,
             paste_control: host_contract::PasteControl::Drawn,
+            covered_top: host_contract::CoveredTop::Backed,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

@@ -37,6 +37,14 @@ pub enum DisplayItem {
         /// The colour it is filled with.
         colour: Colour,
     },
+    /// A rectangle filled with one colour at its top edge that fades evenly to clear at its bottom edge, as the
+    /// paper fades the notes out under a phone's status bar.
+    FillRectFadingDown {
+        /// Where the rectangle is.
+        rect: Rect,
+        /// The colour at its top edge.
+        colour: Colour,
+    },
     /// A rectangle with its corners rounded to quarter circles, filled with one colour.
     FillRoundedRect {
         /// Where the rectangle is, corners and all.

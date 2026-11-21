@@ -1,0 +1,43 @@
+# Where the platform covers the top of the app area with text of its own and draws nothing behind it, as the
+# iPhone's status bar does, the notes fade out into the paper under it, as Apple's apps fade theirs: from fully
+# shown at the band's bottom, with no line there, to faint at the top of the app area. The rest of the frame is
+# drawn as before, and a host that draws behind its band, as the Mac's does, gets no fade.
+#
+# The band is 47 pixels deep. Scrolled to 216, Line 2 is under it and Line 3 crosses its bottom edge.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+host ios
+app area 390 by 200
+launched at 2026-11-21 09:00:00
+
+refresh
+covered insets 47 0 34 0
+refresh
+move scroller notebook to 216 settled
+refresh
+expect frame
+expect frame like notes-fade-under-status-bar

@@ -26,6 +26,7 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         haptics: Haptics::NotPlayed,
         edit_menu,
         paste_control: PasteControl::Drawn,
+        covered_top: host_contract::CoveredTop::Backed,
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);
     toolbar.arrange_within(width);

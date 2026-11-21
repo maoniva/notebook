@@ -1,7 +1,8 @@
-use geometry::{Point, Rect};
-use host_contract::{Frame, FrameRequest, HostState, HostTime};
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
+use host_contract::{CoveredTop, Frame, FrameRequest, HostState, HostTime};
 use notebook_drawing::{
-    ViewportContents, draw_caret, draw_composing_underlines, draw_paper,
+    ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines, draw_paper,
     draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
@@ -97,6 +98,7 @@ impl NotebookApp {
         self.draw_new_note_control(state, time, &mut display_list);
         self.draw_new_note_pull(&mut display_list);
         self.draw_toolbar(&mut display_list);
+        draw_fade_under_covered_top(state, picture, &mut display_list);
         Drawing::Drawn {
             frame: Frame {
                 size: state.area.size,
@@ -128,4 +130,24 @@ impl NotebookApp {
         self.host_state
             .expect("a host draws a frame only after it has started the app")
     }
+}
+
+const PAPER_OPACITY_OVER_NOTES_AT_APP_AREA_TOP: u8 = 204;
+
+fn draw_fade_under_covered_top(
+    state: HostState,
+    picture: ViewportPicture,
+    display_list: &mut DisplayList,
+) {
+    let covered_top = state.area.covered.top;
+    if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
+        return;
+    }
+    display_list.push(DisplayItem::FillRectFadingDown {
+        rect: Rect::new(Point::default(), Size::new(picture.area.width, covered_top)),
+        colour: Colour {
+            alpha: PAPER_OPACITY_OVER_NOTES_AT_APP_AREA_TOP,
+            ..picture.theme.paper
+        },
+    });
 }

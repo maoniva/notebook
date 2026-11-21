@@ -104,10 +104,7 @@ fn the_speed_grows_with_the_time_held_in_steps_of_each_refresh() {
         .map(|half| to_hundredths(scrolling.advance(f64::from(half) / 2.0)))
         .collect();
 
-    assert_eq!(
-        by_half_seconds,
-        [75.0, 105.0, 150.0, 210.0, 270.0, 300.0]
-    );
+    assert_eq!(by_half_seconds, [75.0, 105.0, 150.0, 210.0, 270.0, 300.0]);
 }
 
 #[test]

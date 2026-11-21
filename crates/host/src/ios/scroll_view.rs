@@ -2,9 +2,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
 use drawing_vello::GraphicsCardRenderer;
-use host_contract::{
-    App, HostTime, Lifecycle, ScrollerMotion, ScrollerName, TextInputRequest,
-};
+use host_contract::{App, HostTime, Lifecycle, ScrollerMotion, ScrollerName, TextInputRequest};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -13,8 +11,8 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectP
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
     UIColor, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
-    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
-    UIView, UIViewAutoresizing,
+    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UIView, UIViewAutoresizing,
 };
 
 mod child_scroll_views;
