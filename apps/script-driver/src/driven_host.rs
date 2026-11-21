@@ -215,6 +215,10 @@ impl ScriptHost for DrivenHost {
         outcome
     }
 
+    fn turn_platform_wheel(&mut self, scroll: ScrollEvent) -> Result<EventOutcome, String> {
+        Ok(self.send_scroll(scroll))
+    }
+
     fn move_scroller(
         &mut self,
         name: ScrollerName,

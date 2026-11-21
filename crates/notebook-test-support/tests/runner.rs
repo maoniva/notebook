@@ -148,12 +148,12 @@ fn a_scene_line_after_the_first_step_is_refused() {
 }
 
 #[test]
-fn scrolling_input_on_a_host_that_owns_its_scroller_is_refused() {
-    let text = "library small\nhost ios\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\nrefresh\nscroll 1 lines up\n";
+fn trackpad_input_on_a_host_that_owns_its_scrollers_is_refused() {
+    let text = "library small\nhost ios\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\nrefresh\nfingers down\n";
 
     assert_eq!(
-        failure_of("scroll-on-ios", text),
-        "6: a host that owns its scroller sends no scrolling input; move the scroller instead"
+        failure_of("fingers-on-ios", text),
+        "6: a host that owns its scrollers sends no trackpad input; move the scroller instead"
     );
 }
 

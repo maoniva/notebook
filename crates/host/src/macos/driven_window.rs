@@ -364,6 +364,7 @@ impl<A: App> DrivenWindow<A> {
             .scroll_view
             .drive_to(0.0, ScrollerMotion::Settled);
         self.views.scroll_view_scroller = None;
+        self.views.children.remove_all();
         self.host = start_host(app, &self.content_view, &self.taking, self.time)?;
         self.report_window_place(self.host.state().area.size);
         self.follow_app();
@@ -387,14 +388,15 @@ impl<A: App> DrivenWindow<A> {
         self.taking.modifiers = modifiers;
     }
 
-    /// Sends the scroll view a scroll event of the platform's, made in process: lines from a wheel that clicks, or
-    /// points from a trackpad, where `delta` is in device pixels. The scroll view moves as the platform would move it,
-    /// and the app hears of the move at the next refresh, so this gives `Ignored`.
+    /// Sends the scroll view under the mouse a scroll event of the platform's, made in process: lines from a wheel
+    /// that clicks, or points from a trackpad, where `delta` is in device pixels. The scroll view moves as the
+    /// platform would move it, a child handing what is across its axis to the window's scroll view, and the app
+    /// hears of the move at the next refresh, so this gives `Ignored`.
     pub fn turn_wheel(&mut self, delta: WheelDelta, phase: ScrollPhase) -> EventOutcome {
-        let scale = self.host.state().area.scale.0;
-        let (unit, delta_y) = match delta {
-            WheelDelta::Lines { y, .. } => (CGScrollEventUnit::Line, f64::from(y)),
-            WheelDelta::DevicePixels { y, .. } => (CGScrollEventUnit::Pixel, y / f64::from(scale)),
+        let scale = f64::from(self.host.state().area.scale.0);
+        let (unit, delta) = match delta {
+            WheelDelta::Lines { x, y } => (CGScrollEventUnit::Line, (f64::from(x), f64::from(y))),
+            WheelDelta::DevicePixels { x, y } => (CGScrollEventUnit::Pixel, (x / scale, y / scale)),
         };
         let gesture = match phase {
             ScrollPhase::Wheel => ScrollEventPhase::Absent,
@@ -402,7 +404,12 @@ impl<A: App> DrivenWindow<A> {
             ScrollPhase::FingerMove => ScrollEventPhase::Changed,
             ScrollPhase::FingerEnd => ScrollEventPhase::Ended,
         };
-        send_scroll_event(&self.views.scroll_view, unit, delta_y, gesture);
+        let scroll_view = self
+            .views
+            .children
+            .scroll_view_at(self.taking.pointer)
+            .unwrap_or(&self.views.scroll_view);
+        send_scroll_event(scroll_view, unit, delta, gesture);
         EventOutcome::Ignored
     }
 

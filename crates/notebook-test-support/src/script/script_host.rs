@@ -61,6 +61,17 @@ pub trait ScriptHost {
     /// Sends scrolling input to a host that does not own its scroller.
     fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome;
 
+    /// Turns a wheel with no gesture around it, on a host that owns its scrollers, as the platform's scrollers take
+    /// it: the scroller under it moves, or its parent when the wheel turns across the scroller's axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that cannot play the platform's scrollers.
+    fn turn_platform_wheel(&mut self, scroll: ScrollEvent) -> Result<EventOutcome, String> {
+        let _ = scroll;
+        Err("this host turns no wheel of the platform's".to_owned())
+    }
+
     /// Sends a move of the scroller named `name`, one of [`Self::scrollers`], of a host that owns its scrollers.
     fn move_scroller(
         &mut self,
@@ -293,6 +304,10 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn scrollers(&self) -> Vec<Scroller> {
         Self::scrollers(self).to_vec()
+    }
+
+    fn turn_platform_wheel(&mut self, scroll: ScrollEvent) -> Result<EventOutcome, String> {
+        Ok(Self::turn_platform_wheel(self, scroll))
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {

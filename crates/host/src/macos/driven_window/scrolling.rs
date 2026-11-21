@@ -15,14 +15,17 @@ impl<A: App> DrivenWindow<A> {
         scroller_offset: f64,
         motion: ScrollerMotion,
     ) -> EventOutcome {
-        if self.views.scroll_view_scroller != Some(name) {
+        let scroll_view = if self.views.scroll_view_scroller == Some(name) {
+            &*self.views.scroll_view
+        } else if let Some(child) = self.views.children.scroll_view(name) {
+            child
+        } else {
             return EventOutcome::Ignored;
-        }
-        self.views.scroll_view.drive_to(scroller_offset, motion);
-        let placed = self.views.scroll_view.contentView().bounds().origin.y;
+        };
+        scroll_view.drive_to(scroller_offset, motion);
         let place = ScrollViewPlace {
             scroller: name,
-            scroller_offset: placed,
+            scroller_offset: scroll_view.offset(),
             motion,
         };
         self.host.move_scroller(place, self.time)
@@ -34,11 +37,17 @@ impl<A: App> DrivenWindow<A> {
         self.host
             .scrollers()
             .into_iter()
-            .filter(|scroller| self.views.scroll_view_scroller == Some(scroller.name))
-            .map(|scroller| Scroller {
-                scroller_offset: self.views.scroll_view.contentView().bounds().origin.y,
-                extent: self.views.document_view.frame().size.height,
-                ..scroller
+            .filter_map(|scroller| {
+                let scroll_view = if self.views.scroll_view_scroller == Some(scroller.name) {
+                    &*self.views.scroll_view
+                } else {
+                    self.views.children.scroll_view(scroller.name)?
+                };
+                Some(Scroller {
+                    scroller_offset: scroll_view.offset(),
+                    extent: scroll_view.extent(),
+                    ..scroller
+                })
             })
             .collect()
     }

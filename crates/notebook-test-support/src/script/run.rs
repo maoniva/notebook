@@ -288,19 +288,23 @@ impl ScriptRun {
         at: Option<Point>,
     ) -> Result<EventOutcome, String> {
         let state = self.host.state();
-        if state.abilities.scrolling == Scrolling::HostScroller {
-            return Err(
-                "a host that owns its scroller sends no scrolling input; move the scroller instead"
-                    .to_owned(),
-            );
-        }
         let middle = Point::new(state.area.size.width / 2.0, state.area.size.height / 2.0);
-        Ok(self.host.send_scroll(ScrollEvent {
+        let scroll = ScrollEvent {
             delta,
             phase,
             position: at.unwrap_or(middle),
             modifiers: Modifiers::NONE,
-        }))
+        };
+        if state.abilities.scrolling == Scrolling::HostScroller {
+            if phase != ScrollPhase::Wheel {
+                return Err(
+                    "a host that owns its scrollers sends no trackpad input; move the scroller instead"
+                        .to_owned(),
+                );
+            }
+            return self.host.turn_platform_wheel(scroll);
+        }
+        Ok(self.host.send_scroll(scroll))
     }
 
     /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.

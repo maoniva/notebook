@@ -10,6 +10,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSRect};
 
+use super::child_scroll_views::ChildScrollViews;
 use super::covered_by_title_bar;
 use super::scroll_tracing;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
@@ -27,6 +28,7 @@ pub struct HostViews {
     pub scroll_view: Retained<HostScrollView>,
     pub document_view: Retained<HostDocumentView>,
     pub scroll_view_scroller: Option<ScrollerName>,
+    pub children: ChildScrollViews,
 }
 
 impl HostViews {
@@ -62,12 +64,13 @@ impl HostViews {
                 scroll_view,
                 document_view,
                 scroll_view_scroller: None,
+                children: ChildScrollViews::default(),
             },
         ))
     }
 
     /// Applies a change of a scroller the app asked for. The window's scroll view holds the first scroller the app
-    /// sets.
+    /// sets, and every later one is a child scroll view laid over it.
     pub fn apply(&mut self, change: ScrollerChange, frame_log: Option<&FrameLog>) {
         match change {
             ScrollerChange::Set {
@@ -88,7 +91,13 @@ impl HostViews {
             ScrollerChange::Removed(name) if self.scroll_view_scroller == Some(name) => {
                 self.scroll_view_scroller = None;
             }
-            ScrollerChange::Set { .. } | ScrollerChange::Removed(_) => {}
+            ScrollerChange::Set {
+                scroller,
+                offset_moved,
+            } => self
+                .children
+                .set(&self.scroll_view, (scroller, offset_moved), frame_log),
+            ScrollerChange::Removed(name) => self.children.remove(name),
         }
     }
 
@@ -129,6 +138,7 @@ pub fn lay_out_pass<A: App>(
         };
         let _ = host.move_scroller(place, now);
     }
+    views.children.report(host, now);
     let mut frame_log = frame_log;
     let wanted = host.wants_frame() || views.frame_owed;
     let presented = wanted && draw_frame(host, views, now, frame_log.as_deref_mut());

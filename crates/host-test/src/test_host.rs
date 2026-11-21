@@ -7,9 +7,13 @@ use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName, Scrolling, ServiceResult,
-    TextCommand, TextInputRequest, ThreadWaker, WindowPlace,
+    RequestId, ScrollEvent, Scroller, Scrolling, ServiceResult, TextCommand, TextInputRequest,
+    ThreadWaker, WindowPlace,
 };
+
+mod scrollers;
+
+pub use scrollers::PLATFORM_WHEEL_LINE;
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
 const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
@@ -195,61 +199,6 @@ impl<A: App> TestHost<A> {
             "a host that owns its scroller sends no scrolling input; move the scroller instead"
         );
         self.deliver(HostEventKind::Scroll(scroll))
-    }
-
-    /// The scrollers that live, in the order the app first set each, as the platform's scrollers hold them: the app
-    /// describes each with a `SetScroller`, and the person and the platform's momentum move its offset, which may lie
-    /// past either end while the platform bounces. A host that owns no scrollers has none.
-    pub fn scrollers(&self) -> &[Scroller] {
-        &self.scrollers
-    }
-
-    /// The scroller of this name, or `None` when none lives.
-    pub fn scroller(&self, name: ScrollerName) -> Option<Scroller> {
-        self.scrollers
-            .iter()
-            .find(|scroller| scroller.name == name)
-            .copied()
-    }
-
-    /// The scroller this one is the child of: the first set of those whose region holds its region wholly.
-    pub fn parent_of(&self, name: ScrollerName) -> Option<ScrollerName> {
-        let child = self.scroller(name)?;
-        self.scrollers
-            .iter()
-            .take_while(|scroller| scroller.name != name)
-            .find(|scroller| holds(scroller.region, child.region))
-            .map(|scroller| scroller.name)
-    }
-
-    /// Moves the scroller named `name` to `scroller_offset`, as the person or the platform's momentum does, and sends
-    /// the move.
-    ///
-    /// # Panics
-    ///
-    /// Panics unless the host owns its scrollers and one of that name lives.
-    pub fn move_scroller(
-        &mut self,
-        name: ScrollerName,
-        scroller_offset: f64,
-        motion: ScrollerMotion,
-    ) -> EventOutcome {
-        assert_eq!(
-            self.state.abilities.scrolling,
-            Scrolling::HostScroller,
-            "only a host that owns its scrollers moves one"
-        );
-        let scroller = self
-            .scrollers
-            .iter_mut()
-            .find(|scroller| scroller.name == name)
-            .unwrap_or_else(|| panic!("no scroller named {:?} lives to move", name.0));
-        scroller.scroller_offset = scroller_offset;
-        self.deliver(HostEventKind::ScrollerMoved {
-            scroller: name,
-            scroller_offset,
-            motion,
-        })
     }
 
     /// Sends a named editing command from the input system.
@@ -438,50 +387,4 @@ impl<A: App> TestHost<A> {
             }
         }
     }
-
-    fn set_scroller(&mut self, scroller: Scroller) {
-        assert_eq!(
-            self.state.abilities.scrolling,
-            Scrolling::HostScroller,
-            "the app set a scroller on a host that owns none"
-        );
-        match self
-            .scrollers
-            .iter_mut()
-            .find(|kept| kept.name == scroller.name)
-        {
-            Some(kept) => *kept = scroller,
-            None => self.scrollers.push(scroller),
-        }
-    }
-
-    fn check_scrollers_nest(&self) {
-        for (place, later) in self.scrollers.iter().enumerate() {
-            for earlier in &self.scrollers[..place] {
-                assert!(
-                    !overlap(earlier.region, later.region) || holds(earlier.region, later.region),
-                    "the app set the scroller {:?} at {:?}, overlapping the scroller {:?} at {:?}, which it does not \
-                     nest in",
-                    later.name.0,
-                    later.region,
-                    earlier.name.0,
-                    earlier.region
-                );
-            }
-        }
-    }
-}
-
-fn holds(outer: geometry::Rect, inner: geometry::Rect) -> bool {
-    inner.origin.x >= outer.origin.x
-        && inner.origin.y >= outer.origin.y
-        && inner.origin.x + inner.size.width <= outer.origin.x + outer.size.width
-        && inner.origin.y + inner.size.height <= outer.origin.y + outer.size.height
-}
-
-fn overlap(one: geometry::Rect, other: geometry::Rect) -> bool {
-    one.origin.x < other.origin.x + other.size.width
-        && other.origin.x < one.origin.x + one.size.width
-        && one.origin.y < other.origin.y + other.size.height
-        && other.origin.y < one.origin.y + one.size.height
 }
