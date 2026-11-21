@@ -4,7 +4,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
-use notebook_model::{BlockId, NoteBlock, NotebookId, Selection, Time};
+use notebook_model::{BlockId, ListNumbering, NoteBlock, NotebookId, Selection, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
@@ -87,6 +87,7 @@ pub struct OpenLibrary {
     pub(crate) awaited: Vec<(RequestNumber, AwaitedAnswer)>,
     pub(crate) notebook: Option<OpenNotebook>,
     pub(crate) loaded_blocks: Vec<NoteBlock>,
+    pub(crate) list_numbering_before_loaded: ListNumbering,
     pub(crate) reaches_start: bool,
     pub(crate) reaches_end: bool,
     removed_notes: Vec<NoteSummary>,
@@ -108,6 +109,7 @@ impl OpenLibrary {
             awaited: Vec::new(),
             notebook: None,
             loaded_blocks: Vec::new(),
+            list_numbering_before_loaded: ListNumbering::default(),
             reaches_start: false,
             reaches_end: false,
             removed_notes: Vec::new(),
@@ -205,7 +207,10 @@ impl OpenLibrary {
                 self.reaches_end = false;
             }
             Direction::Backward => {
-                self.loaded_blocks.drain(..count);
+                for let_go in self.loaded_blocks.drain(..count) {
+                    self.list_numbering_before_loaded
+                        .number(let_go.note, &let_go.block);
+                }
                 self.reaches_start = false;
             }
         }
@@ -285,6 +290,14 @@ impl OpenLibrary {
     #[must_use]
     pub fn loaded_blocks(&self) -> &[NoteBlock] {
         &self.loaded_blocks
+    }
+
+    /// The list numbering in force before the first loaded block, counted from the blocks above it in its note
+    /// whether or not they are loaded, so that numbering the loaded blocks from it gives each numbered item its
+    /// number in its list.
+    #[must_use]
+    pub const fn list_numbering_before_loaded(&self) -> &ListNumbering {
+        &self.list_numbering_before_loaded
     }
 
     /// Where the loaded block `block` is among the loaded blocks, or `None` when it is not loaded.

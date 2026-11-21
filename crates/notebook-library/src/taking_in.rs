@@ -1,5 +1,7 @@
 use notebook_model::NoteBlock;
-use notebook_store::{BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply};
+use notebook_store::{
+    BlocksRead, BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply,
+};
 
 use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
 
@@ -48,11 +50,11 @@ impl OpenLibrary {
                     self.saving.take_in_launch(notebook, Some(environment));
                 }
             }
-            (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(blocks)) => {
-                self.take_in_blocks(request, blocks);
+            (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(read)) => {
+                self.take_in_blocks(request, read);
             }
-            (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(blocks)) => {
-                self.take_in_loaded_note(request, blocks);
+            (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(read)) => {
+                self.take_in_loaded_note(request, read);
             }
             (AwaitedAnswer::Around(request), StorageAnswer::BlocksAround(around)) => {
                 self.take_in_blocks_around(request, around);
@@ -79,6 +81,7 @@ impl OpenLibrary {
         self.reaches_start = read_before < count_as_usize(blocks_before);
         self.reaches_end = read_after < count_as_usize(blocks_after);
         self.loaded_blocks = launched.blocks;
+        self.list_numbering_before_loaded = launched.list_numbering;
         self.notebook = Some(OpenNotebook {
             id: launched.id,
             name: launched.name,
@@ -87,7 +90,11 @@ impl OpenLibrary {
         });
     }
 
-    fn take_in_blocks(&mut self, request: BlocksRequest, mut blocks: Vec<NoteBlock>) {
+    fn take_in_blocks(&mut self, request: BlocksRequest, read: BlocksRead) {
+        let BlocksRead {
+            mut blocks,
+            list_numbering,
+        } = read;
         self.saving.put_over_stored(&mut blocks);
         let reaches = blocks.len() < count_as_usize(request.count);
         let from = Some(request.from);
@@ -101,6 +108,9 @@ impl OpenLibrary {
             Direction::Backward => {
                 if self.loaded_blocks.first().map(|edge| edge.block.id()) == from {
                     self.loaded_blocks.splice(..0, blocks);
+                    if let Some(list_numbering) = list_numbering {
+                        self.list_numbering_before_loaded = list_numbering;
+                    }
                     self.reaches_start = reaches;
                 }
             }

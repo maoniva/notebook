@@ -1,5 +1,7 @@
-use notebook_model::{BlockId, NoteBlock, NoteId};
-use notebook_store::{BlocksAround, NotePart, NoteRequest, PlaceRequest, StorageRequest};
+use notebook_model::{BlockId, NoteId};
+use notebook_store::{
+    BlocksAround, BlocksRead, NotePart, NoteRequest, PlaceRequest, StorageRequest,
+};
 
 use crate::open_library::{AwaitedAnswer, OpenLibrary, count_as_usize};
 
@@ -46,7 +48,11 @@ impl OpenLibrary {
         self.send(request, awaited);
     }
 
-    pub(crate) fn take_in_loaded_note(&mut self, request: NoteRequest, mut blocks: Vec<NoteBlock>) {
+    pub(crate) fn take_in_loaded_note(&mut self, request: NoteRequest, read: BlocksRead) {
+        let BlocksRead {
+            mut blocks,
+            list_numbering,
+        } = read;
         self.saving.put_over_stored(&mut blocks);
         let notes = self
             .notebook
@@ -62,6 +68,7 @@ impl OpenLibrary {
         self.reaches_start = is_first && from_start;
         self.reaches_end = is_last && to_end;
         self.loaded_blocks = blocks;
+        self.list_numbering_before_loaded = list_numbering.unwrap_or_default();
         self.block_at_place = None;
     }
 
@@ -69,6 +76,7 @@ impl OpenLibrary {
         let BlocksAround {
             mut blocks,
             place_index,
+            list_numbering,
         } = around;
         self.block_at_place = blocks
             .get(place_index)
@@ -78,5 +86,6 @@ impl OpenLibrary {
         self.reaches_end = read_after < count_as_usize(request.blocks_after);
         self.saving.put_over_stored(&mut blocks);
         self.loaded_blocks = blocks;
+        self.list_numbering_before_loaded = list_numbering;
     }
 }
