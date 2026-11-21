@@ -139,6 +139,9 @@ pub struct ScrollView { /* private */ }
 
 impl ScrollView {
     pub fn new(name: ScrollerName, axis: ScrollAxis, scroll_bar: ScrollBar) -> Self;
+    /// Follows a host whose scrolling ability is `scrolling`, as `handle_event` does with the host's state; for a
+    /// user made after `Started`, such as the toolbar, which is built when it first shows.
+    pub fn set_scrolling(&mut self, scrolling: Scrolling);
 
     /// Where it lies, how long its content is, and how far one line of a wheel that clicks moves it. Sent again
     /// whenever any of them changes; the next drain tells the host.
@@ -146,7 +149,8 @@ impl ScrollView {
     /// It stops taking input and the host's scroller is removed, until the next `place`.
     pub fn hide(&mut self);
     /// The app moves it, saying how the move is applied. `KeepMotion` carries a drag or a momentum under way along
-    /// by the same distance and keeps how far past an end it lies.
+    /// by the same distance and keeps how far past an end it lies. With `AppMomentum`, `Animate` carries its own
+    /// momentum on from the new offset; any other move stops it.
     pub fn move_to(&mut self, offset: f64, moved: ScrollerMove);
 
     /// Takes the events that are its own: the host's state, which says whether the host has scrollers; moves of its

@@ -131,13 +131,19 @@ impl ScrollView {
     }
 
     /// Moves it to `offset`, applied as `moved` says. A [`ScrollerMove::KeepMotion`] carries a drag or a momentum
-    /// under way along by the same distance and keeps how far past an end the offset lies; any other move is kept
-    /// within its ends and stops any motion.
+    /// under way along by the same distance and keeps how far past an end the offset lies. With
+    /// [`Scrolling::AppMomentum`], a [`ScrollerMove::Animate`] is kept within its ends and carries its own momentum
+    /// along from there, as the platform's scrollers carry on through an animated move. Any other move is kept within
+    /// its ends and stops any motion.
     pub fn move_to(&mut self, offset: f64, moved: ScrollerMove) {
         self.kept_within_ends = false;
         if moved == ScrollerMove::KeepMotion {
             self.carry_motion_by(offset - self.offset);
             self.offset = offset;
+        } else if moved == ScrollerMove::Animate && self.makes_momentum() {
+            let kept = offset.clamp(0.0, self.farthest_offset());
+            self.carry_motion_by(kept - self.offset);
+            self.offset = kept;
         } else {
             self.offset = offset.clamp(0.0, self.farthest_offset());
             self.stop();
