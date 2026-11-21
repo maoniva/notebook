@@ -67,7 +67,7 @@ pub fn time_reads(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
                 blocks_before: Some(blocks_before),
             },
         )?;
-        library.unload(Direction::Forward, blocks_before, None);
+        library.unload(Direction::Forward, blocks_before, &[]);
     }
     Ok(())
 }

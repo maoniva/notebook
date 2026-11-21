@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use notebook_editing::{LoadedRun, Patch};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, CaretMovement, ContentChange, InterfaceModel, LoadedNotebook,
-    NamedAction, NoteBlockCount, NoteEnd, NotebookEnd, ReadFirst, StepPatch, TextSizeChange,
-    TextSizeSteps, ToolbarShowing,
+    NamedAction, NoteBlockCount, NoteEnd, NotebookEnd, ReadFirst, StepPatch, TextInputChange,
+    TextSizeChange, TextSizeSteps, ToolbarShowing, WindowFocus,
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
@@ -257,7 +257,7 @@ fn moving_right_moves_the_caret_and_asks_to_reveal_it_and_tell_text_input() {
             changes: Vec::new(),
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
-                Ask::TellTextInput { text: false }
+                Ask::TellTextInput(TextInputChange::Selection)
             ],
         })
     );
@@ -329,7 +329,7 @@ fn deleting_backward_is_a_typing_edit_that_tells_text_input_of_the_text() {
         applied.asks,
         [
             Ask::Reveal(at(1, "ab", 2)),
-            Ask::TellTextInput { text: true }
+            Ask::TellTextInput(TextInputChange::TextAndSelection)
         ]
     );
     assert_eq!(model.selection(), Some(caret(1, "ab", 2)));
@@ -446,7 +446,7 @@ fn moving_to_the_notebook_end_reads_it_and_asks_to_jump_there() {
         applied.map(|applied| applied.asks),
         Ok(vec![
             Ask::JumpToNotebookEnd(NotebookEnd::End),
-            Ask::TellTextInput { text: false }
+            Ask::TellTextInput(TextInputChange::Selection)
         ])
     );
     assert_eq!(model.selection(), Some(caret(2, "cd", 2)));
@@ -471,7 +471,7 @@ fn moving_to_the_note_start_goes_to_its_first_block_and_on_to_the_note_before_on
             changes: Vec::new(),
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
-                Ask::TellTextInput { text: false }
+                Ask::TellTextInput(TextInputChange::Selection)
             ],
         })
     );
@@ -594,7 +594,7 @@ fn new_note_adds_a_note_after_ending_the_undo_step_and_goes_to_it() {
         applied.asks,
         [
             Ask::JumpToNoteView(note_id(51)),
-            Ask::TellTextInput { text: true }
+            Ask::TellTextInput(TextInputChange::TextAndSelection)
         ]
     );
     assert_eq!(model.selection(), Some(caret(52, "", 0)));
@@ -693,7 +693,7 @@ fn window_focus_is_held_as_the_host_last_said() {
     let unfocused_at_first = model.window_focused();
 
     model
-        .apply(Action::FocusWindow(true), &mut notebook)
+        .apply(Action::FocusWindow(WindowFocus::Gained), &mut notebook)
         .expect("focus reads nothing");
 
     assert!(!unfocused_at_first);

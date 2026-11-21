@@ -2,8 +2,9 @@ use host_contract::{KeyConventions, KeyEvent, KeyState, ModifierKey, NamedKey};
 use notebook_editing::MoveDirection;
 use notebook_model::{Formats, Kind};
 
-pub use crate::action_targets::{NoteEnd, NotebookEnd, TextSizeChange};
 use crate::key_chords::KeyChord;
+pub use crate::notebook_and_note_ends::{NoteEnd, NotebookEnd};
+pub use crate::text_size::TextSizeChange;
 
 /// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
 /// all name actions from [`ACTIONS`].

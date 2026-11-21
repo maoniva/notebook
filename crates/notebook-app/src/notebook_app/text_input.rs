@@ -37,7 +37,7 @@ impl NotebookApp {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Start {
                     content_type: NOTE_TEXT,
-                    scroller: Some(super::notebook_scroll::NOTEBOOK_SCROLLER),
+                    scroller: Some(super::notebook_view_scrolling::NOTEBOOK_SCROLLER),
                 }));
         }
     }

@@ -1,14 +1,3 @@
-/// Which way a change of the text size steps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum TextSizeChange {
-    /// To the next larger size.
-    Larger,
-    /// To the next smaller size.
-    Smaller,
-    /// To the size the app starts at.
-    Default,
-}
-
 /// The start or the end of the notebook.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NotebookEnd {

@@ -35,7 +35,7 @@ use crate::apple::{
     MainThreadWake, ScrollViewPlace, ScrollerHost, StartingState, ViewSize, WakeTimer,
 };
 use crate::frame_log::FrameLog;
-use child_scroll_views::ChildScrollViews;
+use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
 use platform_following::ios_preferences;
 use root_view::HostRootView;
 

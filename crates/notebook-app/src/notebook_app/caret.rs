@@ -1,7 +1,7 @@
 use geometry::Rect;
 use host_contract::{EventOutcome, HostRequest, HostTime};
 use notebook_drawing::{ViewportSelection, caret_rect_in_viewport};
-use notebook_editor::Action;
+use notebook_editor::{Action, WindowFocus};
 use notebook_model::Selection;
 
 use super::NotebookApp;
@@ -63,7 +63,12 @@ impl NotebookApp {
     }
 
     pub(super) fn set_window_focus(&mut self, focused: bool, time: HostTime) {
-        self.apply_action(Action::FocusWindow(focused), time);
+        let focus = if focused {
+            WindowFocus::Gained
+        } else {
+            WindowFocus::Lost
+        };
+        self.apply_action(Action::FocusWindow(focus), time);
     }
 
     pub(super) fn wake(&mut self, time: HostTime) -> EventOutcome {

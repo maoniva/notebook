@@ -49,7 +49,7 @@ From `contentOffset` to the drawn glyphs, at `b000908`, the parent of this branc
 | `crates/notebook-drawing/src/viewport.rs:292` | Places each block at its whole distance below the viewport offset: whole points on screen. |
 | `crates/host/src/apple/layer_drawing.rs:78` | Draws the display list at the frame's scale, 3; nothing more is rounded on the way to the glyphs. |
 
-Since the fix, `notebook_scroll.rs` also works out the scroller's fraction past the viewport offset's whole pixel,
+Since the fix, `notebook_view_scrolling.rs`, as that file is now named, also works out the scroller's fraction past the viewport offset's whole pixel,
 floored to a device pixel (`scroller_fraction_at`, line 76), and `screen_y_anywhere` in `viewport.rs` draws every
 block that much further up (line 296). The caret and selection rectangles the iOS host is given, hit testing, the
 toolbar and the new note control are placed from the same shift (`NotesShift` in
@@ -108,7 +108,7 @@ Kept outside the repository, under `/var/tmp/notebook-rust/research/iphone-scrol
 
 | Cause | How sure | Fix | What it touches |
 |---|---|---|---|
-| Whole-point drawing | Certain: measured, before and after, and pinned by scripts | Draw the notes at the scroller's device pixel; the viewport offset stays whole. **Done on this branch.** | `notebook-app` (`notebook_scroll.rs`, `caret_placing.rs`, the toolbar and new note control), `notebook-drawing` (`ViewportPicture::scroller_fraction`), the scripts' `app area ... at scale`. A move within a point now draws a frame, at most one a refresh, each about 3.4 ms of drawing in the simulator. |
+| Whole-point drawing | Certain: measured, before and after, and pinned by scripts | Draw the notes at the scroller's device pixel; the viewport offset stays whole. **Done on this branch.** | `notebook-app` (`notebook_view_scrolling.rs`, `caret_placing.rs`, the toolbar and new note control), `notebook-drawing` (`ViewportPicture::scroller_fraction`), the scripts' `app area ... at scale`. A move within a point now draws a frame, at most one a refresh, each about 3.4 ms of drawing in the simulator. |
 | A 60 Hz limit on the phone | Unknown; not visible in the simulator | Set `CADisableMinimumFrameDurationOnPhone` to true in `tools/ios-info-plist.py` and check on the phone. If UIKit still runs the layout pass at 60 Hz, ask for 120 with a `CADisplayLink` whose `preferredFrameRateRange` reaches 120 while the scroller moves. | `tools/ios-info-plist.py`, one key; then perhaps `crates/host/src/ios/scroll_view.rs`. Twice the frames while scrolling, each drawn in full, so twice the graphics card's work and battery while moving. |
 | Late or missed frames | Ruled out in the simulator | None | Measure on the phone with the frame log if the plist key brings 120 Hz. |
 

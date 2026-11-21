@@ -62,10 +62,6 @@ impl NotebookApp {
     }
 
     pub(super) fn selection_is_loaded(&self) -> bool {
-        self.model.selection().is_none_or(|selection| {
-            [selection.anchor.block, selection.head.block]
-                .into_iter()
-                .all(|block| self.library.loaded_note_block(block).is_some())
-        })
+        self.model.selection_is_loaded(self.library.loaded_run())
     }
 }

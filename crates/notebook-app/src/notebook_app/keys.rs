@@ -43,8 +43,11 @@ impl NotebookApp {
         if action == NamedAction::Cancel && self.cancel_list_drag(time) == EventOutcome::Handled {
             return EventOutcome::Handled;
         }
+        let reads = self
+            .model
+            .reads_before_named(action, self.library.loaded_run());
         let mut reads_made = Vec::new();
-        if action.acts_on_selection() && !self.selection_is_loaded() {
+        if reads.selection_back {
             if self.read_selection_back() {
                 self.report_own_change(false);
             }
@@ -52,7 +55,7 @@ impl NotebookApp {
         }
         self.bring_view_up_to_date();
         self.end_composition_for_own_change();
-        if reads_beside_selection(action) && self.model.selection().is_some() {
+        if reads.beside_selection.is_some() {
             self.wait_for_storage();
         }
         self.apply_action_after(applied, reads_made, time)
@@ -82,20 +85,4 @@ impl NotebookApp {
         let blocks = caret_blocks(&self.library, &self.layouts, text_left);
         Some(use_blocks(&blocks))
     }
-}
-
-const fn reads_beside_selection(action: NamedAction) -> bool {
-    matches!(
-        action,
-        NamedAction::Move(_)
-            | NamedAction::Extend(_)
-            | NamedAction::SplitBlock
-            | NamedAction::Delete(_)
-            | NamedAction::SetKind(_)
-            | NamedAction::ToggleListKind(_)
-            | NamedAction::ToggleChecked
-            | NamedAction::Indent
-            | NamedAction::Outdent
-            | NamedAction::MoveBlocks(_)
-    )
 }

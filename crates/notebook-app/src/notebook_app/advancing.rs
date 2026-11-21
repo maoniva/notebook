@@ -5,12 +5,12 @@ use crate::caret_placing::NotesShift;
 
 impl NotebookApp {
     pub(super) fn advance_to(&mut self, time: HostTime) {
-        self.advance_notebook_scroll(time);
+        self.advance_notebook_view_scrolling(time);
         self.scroll_while_selecting(time);
         self.load_around_viewport(time);
         let _ = self.follow_pointer_with_selection_head(time);
         self.keep_scrolling_while_selecting();
-        self.place_notebook_scroll();
+        self.place_notebook_view_scrolling();
         let state = self.started_state();
         if self.keep_frame_while_far_place_is_brought_in(state) {
             return;

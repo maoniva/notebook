@@ -217,7 +217,7 @@ tests in `interface-kit`'s test program feed it events and read its requests.
 area and whose content length is the notebook height with its margins. On top of it, the notebook's own:
 
 - **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns
-  the scroll view's offset into the viewport offset and back (`notebook_scroll.rs`): a change of the viewport
+  the scroll view's offset into the viewport offset and back (`notebook_view_scrolling.rs`): a change of the viewport
   offset since it last followed the scroll view, such as keeping the anchor, moves the scroll view by as much, and a
   move of the scroll view puts the viewport there, floored to a whole pixel. The notes are drawn where the scroll
   view's offset itself puts them, floored to a whole device pixel: the viewport offset's whole pixel less the

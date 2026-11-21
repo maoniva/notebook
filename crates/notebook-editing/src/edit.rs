@@ -226,6 +226,29 @@ pub struct LoadedRun<'a> {
     pub reaches_end: bool,
 }
 
+impl<'a> LoadedRun<'a> {
+    /// The loaded block with the id, with its note.
+    #[must_use]
+    pub fn block(self, block: BlockId) -> Option<&'a NoteBlock> {
+        self.blocks
+            .iter()
+            .find(|note_block| note_block.block.id() == block)
+    }
+
+    /// The note of the loaded block with the id.
+    #[must_use]
+    pub fn note_of(self, block: BlockId) -> Option<NoteId> {
+        self.block(block).map(|note_block| note_block.note)
+    }
+
+    /// The loaded blocks of the note, in order.
+    pub fn blocks_of(self, note: NoteId) -> impl DoubleEndedIterator<Item = &'a NoteBlock> {
+        self.blocks
+            .iter()
+            .filter(move |note_block| note_block.note == note)
+    }
+}
+
 /// The change an edit produces: blocks to put, blocks to remove and the selection afterwards.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Patch {
