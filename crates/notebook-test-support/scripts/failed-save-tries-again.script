@@ -1,5 +1,5 @@
-# A save storage refuses keeps the blocks unsaved, and is tried again 5 s later until storage takes it. A close
-# request while storage refuses saves tries once more and closes all the same, losing what was unsaved.
+# A save storage refuses keeps the blocks unsaved, and is tried again 5 s later until storage takes it. Closing while
+# storage refuses saves is in `close-retries-refused-saves`.
 
 note
   body "Milk"
@@ -27,15 +27,6 @@ expect saves saved
 wait 10000 ms
 expect saves none
 
-launch again
-refresh
-expect note 1 blocks body "Milk and bread and jam"
-
-storage refuses saves
-type "!"
-close window
-expect saves refused
-expect window closes
 launch again
 refresh
 expect note 1 blocks body "Milk and bread and jam"

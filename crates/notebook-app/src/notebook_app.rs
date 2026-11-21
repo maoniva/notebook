@@ -127,7 +127,8 @@ use toolbar::ShownToolbar;
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
-/// waits for its answer; one storage refuses is tried again 5 s later. An input method's composing text is drawn in
+/// waits for its answer; one storage refuses is tried again 5 s later. A close request whose save storage refuses
+/// keeps the window open and tries again every 500 ms, closing once a save is taken or 5 s after the request. An input method's composing text is drawn in
 /// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
 /// key the app acts on, leaving the screen or closing makes happen first.
 ///
@@ -180,6 +181,7 @@ pub struct NotebookApp {
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
+    close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,
     service_ids: ServiceIds,
     requests: Vec<HostRequest>,
@@ -240,6 +242,7 @@ impl NotebookApp {
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
+            close_deadline: None,
             clipboard: ClipboardRequests::default(),
             service_ids: ServiceIds::default(),
             requests: Vec::new(),

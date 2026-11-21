@@ -127,7 +127,7 @@ before an offset (`typing_formats` in `notebook-editor` test `typing`). Formats 
 | a change made while a save is in flight is saved in the next round | `close-waits-for-save`, `save-after-delay` |
 | a failing save retries three times 5 s apart, then reports saveFailed and keeps the note pinned | `failed-save-tries-again` (tries again after `SAVE_RETRY_DELAY`; nothing is reported yet, `docs/not-yet.md`) |
 | a flush saves a note waiting out its retry backoff at once; a flush tries a failing note once | `save-on-background`, `failed-save-tries-again` |
-| closing with a failing port tries each dirty note once and ends with no timer left | `failed-save-tries-again` (the owner decides what closing does while saves are refused, review C2) |
+| closing with a failing port tries each dirty note once and ends with no timer left | `close-retries-refused-saves` (the owner chose to try again for up to 5 s before closing) |
 | flush saves every dirty note at once | `save-on-background` |
 | the title cases (four) | Not ported: notes have no stored title here |
 | a save carries the lines measured in its note; flushLayout; a failed layout write is retried; layout of evicted or reopened blocks; one layout row per keystroke | Not ported: the library file keeps note heights per text layout environment, not lines per block (`docs/design/storage.md`); `save-and-reopen` and `estimates-too-*` cover the heights |

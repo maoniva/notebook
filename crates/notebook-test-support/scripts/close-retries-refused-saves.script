@@ -1,0 +1,54 @@
+# A close request while storage refuses saves keeps the window open and tries the save again every 500 ms. The window
+# closes as soon as a save is taken, and 5 s after the request when none is, losing what was unsaved.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+storage refuses saves
+type " and bread"
+close window
+expect saves refused
+expect window stays open
+wait 499 ms
+expect saves none
+wait 1 ms
+expect saves refused
+wait 1500 ms
+expect saves refused, refused, refused
+expect window stays open
+
+# Storage takes the retry at 2 s, and the window closes then.
+storage accepts saves
+wait 499 ms
+expect saves none
+expect window stays open
+wait 1 ms
+expect saves saved
+expect window closes
+
+launch again
+refresh
+expect note 1 blocks body "Milk and bread"
+
+# Storage refuses every retry, and the window closes 5 s after the request.
+storage refuses saves
+type " and jam"
+close window
+expect saves refused
+wait 4499 ms
+expect saves refused, refused, refused, refused, refused, refused, refused, refused
+expect window stays open
+wait 500 ms
+expect saves refused
+expect window stays open
+wait 1 ms
+expect saves refused
+expect window closes
+
+launch again
+refresh
+expect note 1 blocks body "Milk and bread"
