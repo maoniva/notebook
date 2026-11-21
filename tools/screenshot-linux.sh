@@ -3,8 +3,8 @@
 # screenshots: the first screen, the screen after ten clicks of the wheel, the screen after a click on the text,
 # which puts the caret where it was clicked, the screen after the arrow keys move the caret, the screen after typing
 # text with a Return in it, the screen after a drag across the text, which selects it, the screen after a click on
-# the toolbar's bold control, which makes the selection bold (the toolbar stays where the drag's press placed it,
-# above the line the press put the caret on), and the screen after the window is closed and the program opened again on the same library, which shows the typed text where the notebook
+# the toolbar's bold control, which makes the selection bold (the toolbar shows when the drag's button is released,
+# centred on the selection, above the line the press put the caret on), and the screen after the window is closed and the program opened again on the same library, which shows the typed text where the notebook
 # was left, and then the screens before, during and after a drag of a list item in a new note of three bullets, which
 # moves it to the end of its list. With no window manager
 # the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
@@ -25,7 +25,7 @@ typed_text="Typed here"
 typed_after_return="on a line of its own"
 drag_start="300 250"
 drag_end="900 650"
-bold_control_place="327 219"
+bold_control_place="543 219"
 list_marker_place="292 372"
 list_drag_middle="292 402"
 list_drag_end="292 432"
