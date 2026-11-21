@@ -127,7 +127,8 @@ use toolbar::ShownToolbar;
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
-/// waits for its answer; one storage refuses is tried again 5 s later. An input method's composing text is drawn in
+/// waits for its answer; one storage refuses is tried again 5 s later. A close request whose save storage refuses
+/// keeps the window open and tries again every 500 ms, closing once a save is taken or 5 s after the request. An input method's composing text is drawn in
 /// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
 /// key the app acts on, leaving the screen or closing makes happen first.
 ///
@@ -180,6 +181,7 @@ pub struct NotebookApp {
     composition: Option<OpenComposition>,
     input_viewport_place: Option<(u64, i32)>,
     wakes: Wakes,
+    close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,
     service_ids: ServiceIds,
     requests: Vec<HostRequest>,
@@ -240,6 +242,7 @@ impl NotebookApp {
             composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
+            close_deadline: None,
             clipboard: ClipboardRequests::default(),
             service_ids: ServiceIds::default(),
             requests: Vec::new(),
@@ -343,12 +346,6 @@ impl NotebookApp {
         self.host_state
             .map_or(0, |state| whole_pixels_covering(state.area.size.height))
     }
-
-    fn blocks_per_screen(&self) -> u32 {
-        self.viewport_height()
-            .div_ceil(u32::from(body_line_height(self.model.text_size()).max(1)))
-            + 1
-    }
 }
 
 impl NotebookApp {
@@ -365,6 +362,9 @@ impl NotebookApp {
             HostEventKind::Key(ref key) => return self.handle_key(key, event.time),
             HostEventKind::TextCommand(command) => {
                 return self.handle_text_command(command, event.time);
+            }
+            HostEventKind::EditMenuWanted { after_tap_in_place } => {
+                return self.take_edit_menu_wanted(after_tap_in_place, event.time);
             }
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
@@ -424,7 +424,7 @@ impl NotebookApp {
             .map_or(0, NotebookView::scrolled_distance);
         let caret = self
             .caret_in_viewport()
-            .filter(|_| !self.list_drag.dragging.moves_blocks());
+            .filter(|_| self.model.window_focused() && !self.list_drag.dragging.moves_blocks());
         self.drawn_caret = caret.filter(|_| self.caret_blink.is_shown(request.time));
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);

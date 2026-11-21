@@ -9,6 +9,9 @@ use notebook_view::{NotebookView, ViewportAnchor};
 use super::NotebookApp;
 use crate::environment::text_layout_environment;
 
+const CLOSE_SAVE_RETRY_INTERVAL: Duration = Duration::from_millis(500);
+const CLOSE_SAVE_RETRY_LIMIT: Duration = Duration::from_secs(5);
+
 impl NotebookApp {
     /// The notes of the open notebook, in notebook order as edits leave them, or none until the read at launch is
     /// taken in.
@@ -63,7 +66,31 @@ impl NotebookApp {
     pub(super) fn save_and_close(&mut self, time: HostTime) {
         self.end_composition_for_own_change();
         self.save(time);
-        self.requests.push(HostRequest::Close);
+        let deadline = *self
+            .close_deadline
+            .get_or_insert(HostTime(time.0 + CLOSE_SAVE_RETRY_LIMIT));
+        self.close_once_saved(time, deadline);
+    }
+
+    pub(super) fn retry_closing_if_due(&mut self, time: HostTime) {
+        let Some(deadline) = self.close_deadline else {
+            return;
+        };
+        if self.wakes.close_retry_is_due(time) {
+            self.save(time);
+            self.close_once_saved(time, deadline);
+        }
+    }
+
+    fn close_once_saved(&mut self, time: HostTime, deadline: HostTime) {
+        if self.library.save_due().is_none() || time >= deadline {
+            self.close_deadline = None;
+            self.wakes.close_retry = None;
+            self.requests.push(HostRequest::Close);
+        } else {
+            self.wakes.close_retry =
+                Some(HostTime(time.0 + CLOSE_SAVE_RETRY_INTERVAL).min(deadline));
+        }
     }
 
     fn view_to_save(&self) -> Option<ViewToSave> {

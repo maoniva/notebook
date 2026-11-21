@@ -7,7 +7,10 @@
 # interface, the compositor's own input path. The keys "n i h a o" and space compose and commit 你好 at the caret.
 # The check passes when the frame log says the frames were drawn on the graphics card, not the software driver; a
 # frame was presented after the wheel turned, with the caret moved by the scroll in what the host told the input
-# method; and the surrounding text the input method was told, the text of the blocks around the caret, holds 你好.
+# method; the surrounding text the input method was told, the text of the blocks around the caret, holds 你好; and
+# Alt+Shift+Up, the key for moving blocks up that GNOME leaves to the window, moves the empty block that Return
+# made after the block ending in 你好 to before that block, so the text the input method is told ends in 你好 and no
+# longer in the empty block after it.
 # Run it through `livetree task input-method`, with `x11` or `wayland` after `--` to run one.
 #
 # Usage: tools/input-method-linux.sh [x11|wayland ...]
@@ -75,7 +78,9 @@ if [ "${1:-}" = "--inside" ]; then
     wc -l <"$output_folder/frames.log" >"$output_folder/lines-before-wheel"
     send "keys wheel-up1 sleep1"
     wc -l <"$output_folder/frames.log" >"$output_folder/lines-after-wheel"
-    send "keys n i h a o sleep0.5 space"
+    send "keys n i h a o sleep0.5 space sleep1 Return sleep0.5"
+    wc -l <"$output_folder/frames.log" >"$output_folder/lines-before-move"
+    send "keys alt+shift+Up"
     sleep 1
     exit 0
 fi
@@ -124,6 +129,16 @@ for session in "$@"; do
         echo "On $session: $committed_text was committed. The last the input method was told: $told"
     else
         echo "On $session: $committed_text never reached the text. The last the input method was told: $told" >&2
+        failed=1
+    fi
+    before_move=$(cat "$output_folder/lines-before-move" 2>/dev/null || echo 0)
+    told_before_move=$(head -n "$before_move" "$frames" | grep "^input method" | tail -n 1 || true)
+    told_after_move=$(sed -n "$((before_move + 1)),\$p" "$frames" | grep "^input method" | tail -n 1 || true)
+    if [ "$status" -eq 0 ] && printf "%s" "$told_before_move" | grep -qF "$committed_text\\n\", cursor" &&
+        printf "%s" "$told_after_move" | grep -qF "$committed_text\", cursor"; then
+        echo "On $session: Alt+Shift+Up moved the empty block before $committed_text. Told: $told_after_move"
+    else
+        echo "On $session: Alt+Shift+Up moved no block. Told before: $told_before_move; after: $told_after_move" >&2
         failed=1
     fi
     echo "Logs: $output_folder"

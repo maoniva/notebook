@@ -443,13 +443,13 @@ pub const ACTIONS: &[ActionRow] = &[
     row(
         MoveBlocks(MoveDirection::Up),
         "move blocks up",
-        &[alt(control(UP))],
+        &[shift(alt(UP))],
         &[alt(command(UP))],
     ),
     row(
         MoveBlocks(MoveDirection::Down),
         "move blocks down",
-        &[alt(control(DOWN))],
+        &[shift(alt(DOWN))],
         &[alt(command(DOWN))],
     ),
     row(NewNote, "new note", &[control(N)], &[command(N)]),

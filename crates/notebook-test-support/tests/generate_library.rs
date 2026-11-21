@@ -41,7 +41,7 @@ fn an_unknown_recipe_is_refused_with_the_usage() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
-        "usage: generate-library <small|large> [--path <file> | --if-missing] | --text <text-file> --path <file>\n"
+        "usage: generate-library <small|large> [--path <file> | --if-missing] | --text <text-file>... --path <file>\n"
     );
 }
 
@@ -91,7 +91,8 @@ fn the_program_refuses_a_path_that_reaches_an_apps_data_folder_through_a_link() 
 
 #[test]
 fn a_text_file_gives_one_note_with_a_body_block_for_each_line() {
-    let content = notebook_test_support::note_of_lines("First line\n\nThird, after an empty one\n");
+    let content =
+        notebook_test_support::notes_of_lines(&["First line\n\nThird, after an empty one\n"]);
 
     let texts: Vec<&str> = content
         .blocks
@@ -105,6 +106,63 @@ fn a_text_file_gives_one_note_with_a_body_block_for_each_line() {
             .blocks
             .iter()
             .all(|note_block| note_block.block.kind() == notebook_model::Kind::Body)
+    );
+}
+
+#[test]
+fn each_text_file_gives_a_note_of_its_own_in_the_order_given() {
+    let content = notebook_test_support::notes_of_lines(&["One\nTwo\n", "Three\n"]);
+
+    let notes_and_texts: Vec<(usize, &str)> = content
+        .blocks
+        .iter()
+        .map(|note_block| {
+            let note = content
+                .notes
+                .iter()
+                .position(|note| note.id == note_block.note)
+                .expect("the block's note is in the save");
+            (note, note_block.block.text())
+        })
+        .collect();
+    assert_eq!(notes_and_texts, [(0, "One"), (0, "Two"), (1, "Three")]);
+    assert!(content.notes[0].created < content.notes[1].created);
+}
+
+#[test]
+fn the_program_makes_a_library_of_two_notes_from_two_text_files() {
+    let folder = new_test_folder();
+    let first = folder.path().join("first.txt");
+    let second = folder.path().join("second.txt");
+    std::fs::write(&first, "One\n").expect("the text file is written");
+    std::fs::write(&second, "Two\n").expect("the text file is written");
+    let library = folder.path().join("from-texts.sqlite");
+
+    let output = generate_library(&[
+        "--text",
+        first.to_str().expect("a UTF-8 path"),
+        "--text",
+        second.to_str().expect("a UTF-8 path"),
+        "--path",
+        library.to_str().expect("a UTF-8 path"),
+    ]);
+
+    assert!(
+        output.status.success(),
+        "generate-library failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let from_one = folder.path().join("from-one.sqlite");
+    generate_library(&[
+        "--text",
+        first.to_str().expect("a UTF-8 path"),
+        "--path",
+        from_one.to_str().expect("a UTF-8 path"),
+    ]);
+    assert!(
+        std::fs::read(&library).expect("the library is written")
+            != std::fs::read(&from_one).expect("the library of one note is written"),
+        "the second text file made no difference"
     );
 }
 

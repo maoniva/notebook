@@ -8,6 +8,7 @@ app area 480 by 720
 launched at 2026-09-21 14:13:20
 
 launch again with the viewport anchor saved at note 121 block 4000, 0 pixels below the viewport top
+window gains focus
 refresh
 expect caret at note 121 block 4000 offset 0
 expect blocks loaded from note 121 block 3993 to note 121 block 4016 and no others

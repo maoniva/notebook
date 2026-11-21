@@ -17,6 +17,7 @@ host linux desktop
 app area 480 by 400
 launched at 2026-11-19 09:00:00
 
+window gains focus
 refresh
 expect frame
 expect caret at note 3 block 2 offset 29
@@ -25,6 +26,7 @@ expect caret drawn at 257 179
 # The middle note's heading is saved 20 pixels above the viewport's top, so its body block is the first whose top is
 # in the viewport.
 launch again with the viewport anchor saved at note 2 block 1, -20 pixels below the viewport top
+window gains focus
 refresh
 expect frame
 expect caret at note 2 block 2 offset 0
@@ -32,6 +34,7 @@ expect caret drawn at 23 38
 
 # Saved 20 pixels below the viewport's top, the heading is itself the first block whose top is in the viewport.
 launch again with the viewport anchor saved at note 2 block 1, 20 pixels below the viewport top
+window gains focus
 refresh
 expect frame
 expect caret at note 2 block 1 offset 0

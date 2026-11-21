@@ -1,5 +1,5 @@
-# Mod+Alt+Up moves the block the caret is in one place up in its note, before the block before it. The block keeps
-# its id, and the caret stays on its text.
+# The keys for moving blocks up, Alt+Shift+Up on Linux and Cmd+Option+Up on macOS, move the block the caret is in one
+# place up in its note, before the block before it. The block keeps its id, and the caret stays on its text.
 
 note
   body "Milk"

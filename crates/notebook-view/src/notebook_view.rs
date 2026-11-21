@@ -211,12 +211,6 @@ impl NotebookView {
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
-    /// The room kept at the end of the notebook view, below the last note, in whole pixels.
-    #[must_use]
-    pub const fn room_below_last_note(&self) -> u32 {
-        self.room_below_last_note
-    }
-
     /// Moves the viewport so that the anchor's block sits where the anchor says, as far as the notebook view's ends
     /// allow. Any blank paper above the first note goes.
     pub fn set_viewport_anchor(&mut self, anchor: ViewportAnchor) {
@@ -288,6 +282,13 @@ impl NotebookView {
     #[must_use]
     pub const fn notebook_height(&self) -> u64 {
         self.placed.notebook_height
+    }
+
+    /// How far the bottom of the last note view is from the top of the notebook view: the notebook height less any
+    /// room the notebook view goes on by below it.
+    #[must_use]
+    pub const fn last_note_view_bottom(&self) -> u64 {
+        self.placed.last_note_view_bottom
     }
 
     /// The notes, in notebook order, with every exact note height known so far.

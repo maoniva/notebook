@@ -37,10 +37,10 @@ fn note_id(number: u8) -> NoteId {
 }
 
 fn at(block: u8, text: &str, byte: usize) -> TextPosition {
-    TextPosition {
-        block: block_id(block),
-        text_offset: TextOffset::new(text, byte).expect("a character boundary"),
-    }
+    TextPosition::new(
+        block_id(block),
+        TextOffset::new(text, byte).expect("a character boundary"),
+    )
 }
 
 fn caret(block: u8, text: &str, byte: usize) -> Selection {
@@ -691,4 +691,58 @@ fn window_focus_is_held_as_the_host_last_said() {
 
     assert!(!unfocused_at_first);
     assert!(model.window_focused());
+}
+
+fn toolbar_after_edit_menu_asks(
+    model: &mut InterfaceModel,
+    taps_in_place: &[bool],
+) -> Vec<ToolbarShowing> {
+    let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
+    taps_in_place
+        .iter()
+        .map(|&after_tap_in_place| {
+            model
+                .apply(Action::EditMenuWanted { after_tap_in_place }, &mut notebook)
+                .expect("the platform's edit menu reads nothing");
+            model.toolbar()
+        })
+        .collect()
+}
+
+#[test]
+fn a_tap_on_the_caret_in_place_shows_the_toolbar_and_the_next_hides_it() {
+    let mut model = model_with(caret(1, "ab cd", 2));
+
+    let showing = toolbar_after_edit_menu_asks(&mut model, &[true, true, true, false, false]);
+
+    assert_eq!(
+        showing,
+        [
+            ToolbarShowing::Shown,
+            ToolbarShowing::Hidden,
+            ToolbarShowing::Shown,
+            ToolbarShowing::Shown,
+            ToolbarShowing::Shown,
+        ]
+    );
+}
+
+#[test]
+fn a_tap_in_place_over_a_selected_word_keeps_the_toolbar_shown() {
+    let word = Selection {
+        anchor: at(1, "ab cd", 3),
+        head: at(1, "ab cd", 5),
+    };
+    let mut model = model_with(word);
+
+    let showing = toolbar_after_edit_menu_asks(&mut model, &[false, true, true]);
+
+    assert_eq!(
+        showing,
+        [
+            ToolbarShowing::Shown,
+            ToolbarShowing::Shown,
+            ToolbarShowing::Shown,
+        ]
+    );
 }
