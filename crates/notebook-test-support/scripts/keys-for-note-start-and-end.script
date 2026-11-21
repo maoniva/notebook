@@ -15,7 +15,7 @@ note
 note
   body "Book the train"
   body "Pack the bag"
-host linux desktop, macos desktop
+host linux desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 

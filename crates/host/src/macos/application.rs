@@ -298,6 +298,9 @@ impl AppDelegate {
             }
         }
         content_view.note_window_opened();
+        if window.isKeyWindow() {
+            content_view.set_focus(true);
+        }
         if let Some(trace) = launch.trace {
             scroll_tracing::start(&window, &content_view.scroll_view(), trace);
         }
