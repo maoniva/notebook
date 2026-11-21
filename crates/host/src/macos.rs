@@ -27,6 +27,7 @@ mod scroll_tracing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
+mod selection_drag_holds;
 mod text_commands;
 #[cfg(target_os = "macos")]
 mod text_input_client;
@@ -54,6 +55,7 @@ pub use scroll_comparison::{
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
 pub use scroll_trace::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
+pub use selection_drag_holds::{SAME_SELECTION_DRAG_WITHIN, SelectionDragHold};
 pub use text_commands::{standard_selector, text_command_for_selector};
 pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
 

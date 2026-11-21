@@ -8,7 +8,7 @@ use std::time::Duration;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
-use objc2_app_kit::{NSEvent, NSEventType, NSScrollView, NSWindow};
+use objc2_app_kit::{NSEvent, NSEventType, NSScrollView, NSView, NSWindow};
 use objc2_core_foundation::{
     CFRetained, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver, kCFRunLoopCommonModes,
 };
@@ -19,7 +19,8 @@ use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 use super::application::keep_in_sight;
 use super::scroll_input::{ScrollInputStep, ScrollTraceOptions};
 use super::scroll_playing::{
-    jump, knob_middle, mouse_event, post_mouse, send_scroll_event, track_point,
+    give_pressed_view, jump, knob_middle, mouse_event, post_mouse, selection_drag_point,
+    selection_press_point, send_scroll_event, track_point,
 };
 use super::{ScrollEventPhase, ScrollTrace, ScrollTraceEntry};
 
@@ -38,7 +39,8 @@ struct Tracing {
     committed_scroller_offset: Option<f64>,
     drawn_since_commit: bool,
     seen_extent: Option<(f64, f64)>,
-    knob_pointer: Option<NSPoint>,
+    pressed_pointer: Option<NSPoint>,
+    pressed_view: Option<Retained<NSView>>,
     trace_file: PathBuf,
     display_link: Option<Retained<CADisplayLink>>,
     commit_observers: Vec<CFRetained<CFRunLoopObserver>>,
@@ -122,7 +124,8 @@ pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTrace
         committed_scroller_offset: None,
         drawn_since_commit: false,
         seen_extent: None,
-        knob_pointer: None,
+        pressed_pointer: None,
+        pressed_view: None,
         trace_file: options.trace_file,
         display_link,
         commit_observers,
@@ -341,12 +344,12 @@ impl Tracing {
 }
 
 fn play(played: &Played) {
-    let Some((window, scroll_view, knob_pointer)) = TRACING.with_borrow(|slot| {
+    let Some((window, scroll_view, pressed_pointer)) = TRACING.with_borrow(|slot| {
         slot.as_ref().map(|tracing| {
             (
                 tracing.window.clone(),
                 tracing.scroll_view.clone(),
-                tracing.knob_pointer,
+                tracing.pressed_pointer,
             )
         })
     }) else {
@@ -384,9 +387,14 @@ fn play(played: &Played) {
             drag_knob(&window, &scroll_view, track_fraction);
         }
         ScrollInputStep::KnobRelease => {
-            if let Some(pointer) = knob_pointer {
+            if let Some(pointer) = pressed_pointer {
                 post_mouse(&window, NSEventType::LeftMouseUp, pointer);
             }
+        }
+        ScrollInputStep::SelectionRelease => release_selection(&window, pressed_pointer),
+        ScrollInputStep::SelectionPress => press_selection(&window, &scroll_view),
+        ScrollInputStep::SelectionDrag { past_the_end } => {
+            drag_selection(&window, &scroll_view, past_the_end);
         }
     }
 }
@@ -416,10 +424,68 @@ fn drag_knob(window: &NSWindow, scroll_view: &NSScrollView, track_fraction: f64)
 fn note_knob_dragged(pointer: NSPoint, track_fraction: f64) {
     with_tracing(|tracing| {
         let at_ms = tracing.ms_now();
-        tracing.knob_pointer = Some(pointer);
+        tracing.pressed_pointer = Some(pointer);
         tracing.trace.entries.push(ScrollTraceEntry::KnobDragged {
             at_ms,
             track_fraction,
         });
     });
+}
+
+fn press_selection(window: &NSWindow, scroll_view: &NSScrollView) {
+    let pointer = selection_press_point(scroll_view);
+    let pressed_view = window
+        .contentView()
+        .and_then(|content_view| content_view.hitTest(pointer));
+    with_tracing(|tracing| {
+        tracing.pressed_pointer = Some(pointer);
+        tracing.pressed_view.clone_from(&pressed_view);
+    });
+    if let (Some(view), Some(press)) = (
+        pressed_view,
+        mouse_event(window, NSEventType::LeftMouseDown, pointer),
+    ) {
+        view.mouseDown(&press);
+    }
+}
+
+fn drag_selection(window: &NSWindow, scroll_view: &NSScrollView, past_the_end: f64) {
+    let pointer = selection_drag_point(scroll_view, past_the_end);
+    let pressed_view = TRACING.with_borrow(|slot| {
+        slot.as_ref()
+            .and_then(|tracing| tracing.pressed_view.clone())
+    });
+    give_pressed_view(
+        window,
+        pressed_view.as_deref(),
+        NSEventType::LeftMouseDragged,
+        pointer,
+    );
+    with_tracing(|tracing| {
+        let at_ms = tracing.ms_now();
+        tracing.pressed_pointer = Some(pointer);
+        tracing
+            .trace
+            .entries
+            .push(ScrollTraceEntry::SelectionDragged {
+                at_ms,
+                past_the_end,
+            });
+    });
+}
+
+fn release_selection(window: &NSWindow, pointer: Option<NSPoint>) {
+    let Some(pointer) = pointer else {
+        return;
+    };
+    let pressed_view = TRACING.with_borrow_mut(|slot| {
+        slot.as_mut()
+            .and_then(|tracing| tracing.pressed_view.take())
+    });
+    give_pressed_view(
+        window,
+        pressed_view.as_deref(),
+        NSEventType::LeftMouseUp,
+        pointer,
+    );
 }

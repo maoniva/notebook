@@ -7,7 +7,8 @@
 # and the comparison of each scroll go to NOTEBOOK_SCROLL_TRACES, /var/tmp/notebook-rust/scroll-traces unless set.
 #
 # The scrolls are trackpad-drag, wheel, past-the-start, past-the-end and scroll-bar-drag, all of them when none is
-# named. The scroll by-hand plays nothing: scroll each window with the trackpad, then close it with its red button.
+# named, and the selection drags past either end of docs/research/edge-scrolling.md: selection-past-the-end,
+# selection-past-the-start and selection-held-past-the-end. The scroll by-hand plays nothing: scroll each window with the trackpad, then close it with its red button.
 # It is the owner's, and opens its windows on the owner's display, with no lease; it also prints how the platform's
 # momentum went on after each KeepAnchor move the app applied during it. The app's frame log of each scroll goes
 # beside its trace.

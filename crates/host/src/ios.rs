@@ -15,6 +15,8 @@ mod platform_services;
 #[cfg(target_os = "ios")]
 mod scenario_hooks;
 #[cfg(target_os = "ios")]
+mod scenario_recording;
+#[cfg(target_os = "ios")]
 mod scroll_view;
 #[cfg(target_os = "ios")]
 mod text_input_view;

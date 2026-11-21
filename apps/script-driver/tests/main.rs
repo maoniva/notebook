@@ -99,6 +99,7 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: no scroll is called a-spin; the scrolls are trackpad-drag, wheel, past-the-start, \
-         past-the-end, scroll-bar-drag and by-hand\n"
+         past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end \
+         and by-hand\n"
     );
 }

@@ -31,6 +31,13 @@ pub enum ScrollTraceEntry {
         /// The pointer's place along the track, from 0 at its top to 1 at its bottom.
         track_fraction: f64,
     },
+    /// The pointer dragged a selection to a place past the bottom of the scroll view.
+    SelectionDragged {
+        /// When the drag event was made.
+        at_ms: f64,
+        /// How far past the bottom of the scroll view the pointer is, in points, or above its top when negative.
+        past_the_end: f64,
+    },
     /// The scroll view moved.
     ScrollerMoved {
         /// When the move was seen.
@@ -89,6 +96,7 @@ impl ScrollTraceEntry {
             Self::Refresh { at_ms, .. }
             | Self::ScrollEvent { at_ms, .. }
             | Self::KnobDragged { at_ms, .. }
+            | Self::SelectionDragged { at_ms, .. }
             | Self::ScrollerMoved { at_ms, .. }
             | Self::ScrollerExtent { at_ms, .. }
             | Self::FrameDrawn { at_ms, .. }
@@ -212,6 +220,10 @@ fn entry_line(entry: &ScrollTraceEntry) -> String {
             at_ms,
             track_fraction,
         } => format!("knob-dragged {at_ms:.3} to {track_fraction:.4}"),
+        ScrollTraceEntry::SelectionDragged {
+            at_ms,
+            past_the_end,
+        } => format!("selection-dragged {at_ms:.3} past {past_the_end:.2}"),
         ScrollTraceEntry::ScrollerMoved {
             at_ms,
             scroller_offset,
@@ -255,6 +267,7 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
     }
     let labels: &[&str] = match kind {
         "refresh" => &["every"],
+        "selection-dragged" => &["past"],
         "knob-dragged" | "scroller-moved" => &["to"],
         "scroller-extent" => &["extent", "visible"],
         "frame-drawn" => &["took"],
@@ -268,6 +281,10 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
         ("knob-dragged", &[_, track_fraction]) => ScrollTraceEntry::KnobDragged {
             at_ms,
             track_fraction,
+        },
+        ("selection-dragged", &[_, past_the_end]) => ScrollTraceEntry::SelectionDragged {
+            at_ms,
+            past_the_end,
         },
         ("scroller-moved", &[_, scroller_offset]) => ScrollTraceEntry::ScrollerMoved {
             at_ms,
