@@ -1,5 +1,8 @@
 name: notebook-rust
 
+init:
+  script: tools/warm-worktree.sh --skip-without-reflink
+
 tasks:
   build: cargo build --locked --workspace --all-targets
   test: cargo nextest run --locked --workspace
