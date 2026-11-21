@@ -17,7 +17,12 @@
 # Every Serve entry but its own is left as it was: the command compares them before and after each change, and
 # fails, changing nothing more, when they differ.
 #
-# Usage: tools/share-iphone.sh [--expires <n>d|<n>h] [--binary <notebook-ios binary>]
+# With --library, the build carries a starter library, which the app copies into its data folder and opens when it
+# starts with no library there: the library file named, or with `large` the large generated library, made by this
+# checkout's generate-library. Either must be a library of the version the build reads. The install page then says
+# to delete the app first, since a phone with the app installed keeps its library.
+#
+# Usage: tools/share-iphone.sh [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large]
 #        tools/share-iphone.sh --stop
 #        tools/share-iphone.sh --status
 set -eu
@@ -33,7 +38,7 @@ case "$machine" in
     *) tailscale=$(command -v tailscale || echo /usr/bin/tailscale) ;;
 esac
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] | --stop | --status"
+usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large] | --stop | --status"
 umask 077
 
 serve_status() {
@@ -149,8 +154,10 @@ esac
 
 expires=7d
 binary=""
+library=""
 while [ $# -gt 0 ]; do
     case "$1" in
+        --library) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; library=$2; shift 2 ;;
         --expires) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; expires=$2; shift 2 ;;
         --binary) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; binary=$2; shift 2 ;;
         *) echo "$usage" >&2; exit 2 ;;
@@ -205,12 +212,57 @@ next=$share_folder/next
 rm -rf "$next"
 mkdir -p "$next/Payload" "$next/build"
 bundle=$next/Payload/NotebookRust.app
+set --
+starter_description=""
+if [ -n "$library" ]; then
+    starter_library=$next/starter-library.sqlite
+    if [ "$library" = large ]; then
+        echo "Making the large generated library with generate-library from $branch at $short_commit"
+        if [ "$machine" = Darwin ]; then
+            livetree task --medium -- cargo build --locked --release -j 2 -p notebook-test-support \
+                --bin generate-library
+        else
+            livetree task --heavy -- cargo build --locked --release -p notebook-test-support --bin generate-library
+        fi
+        target/release/generate-library large --path "$next/generated.sqlite" >/dev/null
+        library_source=$next/generated.sqlite
+        library_name="the large generated library"
+    else
+        [ -f "$library" ] || { echo "$library is not a file" >&2; exit 1; }
+        library_source=$library
+        library_name=$(basename "$library")
+    fi
+    starter_description=$(python3 -I - "$library_source" "$starter_library" "$library_file_version" \
+        "$library_name" <<'PYTHON'
+import sqlite3, sys
+source, starter, version, name = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+library_application_id = 0x4E625273
+reading = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+writing = sqlite3.connect(starter)
+reading.backup(writing)
+reading.close()
+writing.execute("PRAGMA journal_mode = DELETE")
+application_id = writing.execute("PRAGMA application_id").fetchone()[0]
+file_version = writing.execute("PRAGMA user_version").fetchone()[0]
+if application_id != library_application_id:
+    sys.exit(f"{source} is not a library file")
+if file_version != version:
+    sys.exit(f"{source} is a library file of version {file_version}, and this build reads only version {version}")
+notes = writing.execute("SELECT count(*) FROM notes").fetchone()[0]
+blocks = writing.execute("SELECT count(*) FROM blocks").fetchone()[0]
+writing.close()
+print(f"{name}: {notes:,} notes, {blocks:,} blocks")
+PYTHON
+) || exit 1
+    rm -f "$next/generated.sqlite" "$next/generated.sqlite-wal" "$next/generated.sqlite-shm"
+    set -- --starter-library "$starter_library"
+fi
 if [ "$machine" = Darwin ]; then
-    tools/in-login-session.sh tools/bundle-ios.sh --device --build-number "$build_number" "$binary" "$bundle"
+    tools/in-login-session.sh tools/bundle-ios.sh --device --build-number "$build_number" "$@" "$binary" "$bundle"
     codesign --verify --strict "$bundle"
     security cms -D -i "$bundle/embedded.mobileprovision" > "$next/profile.plist"
 else
-    tools/bundle-ios-linux.sh --build-number "$build_number" "$binary" "$bundle"
+    tools/bundle-ios-linux.sh --build-number "$build_number" "$@" "$binary" "$bundle"
     openssl smime -verify -noverify -inform der -in "$bundle/embedded.mobileprovision" -out "$next/profile.plist" \
         2>/dev/null
 fi
@@ -239,10 +291,10 @@ fi
 
 token=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 python3 - "$next/build" "$host:$serve_port" "$token" "$app_identifier" "$build_number" "$branch" "$commit" \
-    "$commit_subject" "$uncommitted" "$library_file_version" "$expiry" <<'PYTHON'
+    "$commit_subject" "$uncommitted" "$library_file_version" "$expiry" "$starter_description" <<'PYTHON'
 import html, pathlib, sys, time, urllib.parse
 (folder, address, token, identifier, build_number, branch, commit, subject, uncommitted, library_version,
-    expiry) = sys.argv[1:]
+    expiry, starter) = sys.argv[1:]
 folder = pathlib.Path(folder)
 base = f"https://{address}/{token}/"
 (folder / "manifest.plist").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -281,6 +333,24 @@ install = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(
 changes = (f"<p>Built with changes not committed in: <code>{html.escape(uncommitted.strip())}</code>.</p>"
            if uncommitted.strip() else "")
 expires = time.strftime("%d %B %Y at %H:%M", time.localtime(int(expiry)))
+if starter:
+    library_text = f"""<p>This build carries a starter library, {html.escape(starter)}. The phone gets it only when
+Notebook Rust is not installed yet: the app copies it into place when it starts and finds no library of its own.</p>
+<p><strong>If Notebook Rust is already on this phone, delete it first:</strong> touch and hold the app on the Home
+Screen, choose Remove App, then Delete App, which deletes its library. Then install from this page.</p>
+<ul>
+<li>No Notebook Rust on this phone: it opens the starter library.</li>
+<li>A Notebook Rust already installed: it keeps its own library and the starter is never used.</li>
+</ul>"""
+else:
+    library_text = f"""<p>The library on this phone stays as it is: an install from a link cannot put one there.</p>
+<ul>
+<li>No Notebook Rust on this phone yet: it opens a new library with one empty note to write in.</li>
+<li>A Notebook Rust whose library is of version {library_version}: it opens that library as it was.</li>
+<li>A Notebook Rust whose library is of an older version: it shows a blank page, refuses that library and leaves
+it untouched. To start again, touch and hold the app on the Home Screen, choose Remove App, then Delete App, which
+deletes its library, and install from this page again.</li>
+</ul>"""
 (folder / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
 <head>
@@ -301,14 +371,7 @@ small {{ color: #666; }}
 <p>Build {build_number}. It reads library files of version {library_version}.</p>
 <a class="install" href="{html.escape(install)}">Install on iPhone</a>
 <p>After tapping, confirm Install, then go to the Home Screen and wait for it to finish.</p>
-<p>The library on this phone stays as it is: an install from a link cannot put one there.</p>
-<ul>
-<li>No Notebook Rust on this phone yet: it opens a new library with one empty note to write in.</li>
-<li>A Notebook Rust whose library is of version {library_version}: it opens that library as it was.</li>
-<li>A Notebook Rust whose library is of an older version: it shows a blank page, refuses that library and leaves
-it untouched. To start again, touch and hold the app on the Home Screen, choose Remove App, then Delete App, which
-deletes its library, and install from this page again.</li>
-</ul>
+{library_text}
 <small>Reachable only on the tailnet, until {expires}.</small>
 </body>
 </html>
@@ -344,6 +407,7 @@ import sys, time
 print(time.strftime("%d %B %Y at %H:%M", time.localtime(int(sys.argv[1]))))' "$expiry")
 cat > "$share_folder/published" <<PUBLISHED
 Shared: Notebook Rust build $build_number, branch $branch, commit $commit
+Starter library: ${starter_description:-none}
 Expires: $expiry_text
 PUBLISHED
 
