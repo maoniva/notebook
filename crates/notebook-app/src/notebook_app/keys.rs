@@ -35,6 +35,9 @@ impl NotebookApp {
     }
 
     pub(super) fn run_action(&mut self, action: NamedAction, time: HostTime) -> EventOutcome {
+        if action == NamedAction::Cancel && self.cancel_list_drag(time) == EventOutcome::Handled {
+            return EventOutcome::Handled;
+        }
         let mut reads_made = Vec::new();
         if action.acts_on_selection() && !self.selection_is_loaded() {
             if self.read_selection_back() {
@@ -47,11 +50,7 @@ impl NotebookApp {
         if reads_beside_selection(action) && self.model.selection().is_some() {
             self.wait_for_storage();
         }
-        let outcome = self.apply_action_after(Action::Named(action), reads_made, time);
-        if action == NamedAction::Cancel {
-            return self.cancel_list_drag(time);
-        }
-        outcome
+        self.apply_action_after(Action::Named(action), reads_made, time)
     }
 
     pub(super) fn load_blocks_beside(&mut self, position: TextPosition) {

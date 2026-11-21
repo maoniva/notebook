@@ -1,6 +1,7 @@
 use geometry::{Point, pixels_from_whole_u32};
 use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollReason};
 use notebook_editor::{DragScrolling, PointerSelecting, SelectingBy, UnmovedChange};
+use notebook_model::{Selection, TextPosition};
 
 use notebook_view::NotebookView;
 
@@ -36,9 +37,52 @@ impl NotebookApp {
         self.library.end_undo_step();
         self.pointer_selecting = Some(selecting);
         self.caret_blink.restart(time);
-        self.show_toolbar();
+        if !self.selection_holds_characters() {
+            self.hide_toolbar();
+        }
+        self.requests.push(HostRequest::Frame);
         self.report_own_change(false);
         EventOutcome::Handled
+    }
+
+    pub(super) fn show_toolbar_on_right_click(
+        &mut self,
+        point: Point,
+        time: HostTime,
+    ) -> EventOutcome {
+        let Some(position) = self
+            .placing_caret()
+            .and_then(|placing| placing.text_position_at(point))
+        else {
+            return EventOutcome::Ignored;
+        };
+        self.end_composition_for_own_change();
+        self.click_counting.forget();
+        if !self.selection_holds_position(position) {
+            self.apply_unmoved(UnmovedChange::SetSelection(Selection::caret(position)));
+            self.apply_unmoved(UnmovedChange::LetGoOfTypingFormat);
+            self.library.end_undo_step();
+            self.caret_blink.restart(time);
+            self.report_own_change(false);
+        }
+        self.show_toolbar();
+        EventOutcome::Handled
+    }
+
+    fn selection_holds_position(&self, position: TextPosition) -> bool {
+        let (Some(selection), Some(placing)) = (self.model.selection(), self.placing_caret())
+        else {
+            return false;
+        };
+        if selection.is_caret() {
+            return false;
+        }
+        let (start, end) = if placing.comes_before(selection.head, selection.anchor) {
+            (selection.head, selection.anchor)
+        } else {
+            (selection.anchor, selection.head)
+        };
+        !placing.comes_before(position, start) && !placing.comes_before(end, position)
     }
 
     pub(super) fn drag_selection(&mut self, point: Point, time: HostTime) -> bool {
@@ -105,7 +149,13 @@ impl NotebookApp {
         moved
     }
 
-    pub(super) const fn stop_selecting(&mut self) {
+    pub(super) const fn cancel_selecting(&mut self) {
         self.pointer_selecting = None;
+    }
+
+    pub(super) fn stop_selecting(&mut self) {
+        if self.pointer_selecting.take().is_some() && self.selection_holds_characters() {
+            self.show_toolbar();
+        }
     }
 }

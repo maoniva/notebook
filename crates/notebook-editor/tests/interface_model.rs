@@ -695,6 +695,36 @@ fn window_focus_is_held_as_the_host_last_said() {
     assert!(model.window_focused());
 }
 
+#[test]
+fn cancel_hides_the_toolbar_and_keeps_the_selection() {
+    let mut notebook = FixedNotebook::of(&[(1, "abc")]);
+    let selection = Selection {
+        anchor: at(1, "abc", 0),
+        head: at(1, "abc", 2),
+    };
+    let mut model = model_with(selection);
+    model
+        .apply(Action::ShowToolbar, &mut notebook)
+        .expect("showing the toolbar reads nothing");
+
+    let cancelled = apply(&mut model, NamedAction::Cancel, &mut notebook);
+
+    assert_eq!(cancelled.map(|applied| applied.taken), Ok(true));
+    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
+    assert_eq!(model.selection(), Some(selection));
+}
+
+#[test]
+fn cancel_with_the_toolbar_hidden_is_not_taken() {
+    let mut notebook = FixedNotebook::of(&[(1, "abc")]);
+    let mut model = model_with(caret(1, "abc", 1));
+
+    let cancelled = apply(&mut model, NamedAction::Cancel, &mut notebook);
+
+    assert_eq!(cancelled.map(|applied| applied.taken), Ok(false));
+    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
+}
+
 fn toolbar_after_edit_menu_asks(
     model: &mut InterfaceModel,
     taps_in_place: &[bool],

@@ -460,6 +460,14 @@ def typed(session, places):
         ],
         lambda: session.blocks_of_newest_notes(1),
     )
+    # A short note's margins follow its size, so the lines moved as they were typed: their places are read again.
+    session.keys("Up", "Up", "Up", "Home")
+    places.line_start = session.caret()
+    session.keys("End")
+    places.first_line_end = session.caret()
+    for index in range(len(LIST_LINES)):
+        session.keys("Down", "End")
+        places.list_lines[index] = session.caret()
     session.expect_frame("typed")
 
 

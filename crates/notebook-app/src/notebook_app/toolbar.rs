@@ -26,6 +26,7 @@ pub struct ShownToolbar {
     drawn: bool,
     clipboard_check: Option<RequestId>,
     clipboard_holds_paste: bool,
+    hidden_over: Option<Selection>,
 }
 
 /// A toolbar control as the last frame drew it: the name of its action and the state it showed.
@@ -112,12 +113,28 @@ impl NotebookApp {
     }
 
     pub(super) fn follow_toolbar_hidden(&mut self) {
+        self.toolbar.hidden_over = self.model.selection();
         self.toolbar.placement.forget();
         if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
             toolbar.hide();
         }
         if self.toolbar.drawn {
             self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    pub(super) fn selection_holds_characters(&self) -> bool {
+        self.model
+            .selection()
+            .is_some_and(|selection| !selection.is_caret())
+    }
+
+    pub(super) fn show_toolbar_for_mouse_move(&mut self) {
+        if self.model.toolbar() == ToolbarShowing::Hidden
+            && self.selection_holds_characters()
+            && self.model.selection() != self.toolbar.hidden_over
+        {
+            self.show_toolbar();
         }
     }
 

@@ -1,6 +1,7 @@
-# The toolbar shows after a press or a selection made with the pointer, and hides while typing, on keys that move
-# the caret and when the person scrolls. It stays hidden until the next press: a key that formats does not bring it
-# back, though it keeps a shown toolbar shown.
+# With a mouse the toolbar shows on a right-click, or once a selection holds characters and the mouse moves
+# (`toolbar-shows-with-a-mouse`), and never on a click that only places the caret. It hides while typing, on keys
+# that move the caret, when the person scrolls and on Escape (`toolbar-hides-on-escape`). A key that formats does not
+# bring it back, though it keeps a shown toolbar shown.
 #
 # At a caret it floats above the caret's line, 8 pixels clear, centred on the caret: the block's top is 239, so the
 # 36 tall toolbar's top is 239 - 8 - 36 = 195, and it is 354 wide, as `toolbar-every-control` works out.
@@ -14,8 +15,11 @@ launched at 2026-11-19 09:00:00
 refresh
 expect no toolbar
 
-# A click shows it at the caret, and typing hides it.
+# A click shows nothing; a right-click shows it at the caret, and typing hides it.
 click at 330 252
+refresh
+expect no toolbar
+right click at 330 252
 refresh
 expect toolbar at 154 195 354 by 36
 type "!"
@@ -24,9 +28,10 @@ expect no toolbar
 expect note 1 blocks body "Lunch with Sam on March 14 at! noon."
 
 # A key that moves the caret hides it, and so does one that extends the selection.
-click at 330 252
+right click at 330 252
 refresh
-expect toolbar at 146 195 354 by 36
+expect caret at note 1 block 1 offset 29
+expect toolbar at 154 195 354 by 36
 press keys for move right
 refresh
 expect no toolbar
@@ -53,16 +58,24 @@ refresh
 expect toolbar at 184 195 354 by 36
 expect note 1 blocks body "Lunch with Sam on March 14 at! noon." italic 31 to 35
 
-# A scroll by the person hides it, even one that cannot move the viewport.
+# A scroll by the person hides it, even one that cannot move the viewport, and the mouse moved over the same
+# selection afterwards leaves it hidden.
 scroll 1 lines down
 refresh
 expect no toolbar
 expect selection from note 1 block 1 offset 31 to note 1 block 1 offset 35
+move pointer to 400 300
+refresh
+expect no toolbar
 
 # Return and Backspace are typing too.
-wait 1000 ms
-click at 350 252
+right click at 350 252
 refresh
+expect toolbar at 184 195 354 by 36
+press keys for move right
+right click at 350 252
+refresh
+expect caret at note 1 block 1 offset 32
 expect toolbar at 174 195 354 by 36
 press keys for split block
 refresh

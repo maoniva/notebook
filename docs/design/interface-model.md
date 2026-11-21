@@ -270,7 +270,7 @@ action table, keys, text commands, toolbar controls, the new note control and sc
 | `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput { text: true }`. The toolbar stays. |
 | `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput { text: true }`. Taken even when it makes no edit. |
 | `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `EndUndoStep` and an `EditWithoutUndo` of `AddNote`; a caret in its first block; asks `JumpToNoteView`, `TellTextInput`. Hides the toolbar. |
-| `Cancel` | "cancel" | Puts the dragged list item back. #99 adds: hides the toolbar, keeping the selection. |
+| `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Steps the text size, and makes the selection's caret goal none; asks `TellTextInput`. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today it is the toolbar's `edit_menu_asked`. |
 
@@ -479,6 +479,12 @@ what it depends on:
 - **The text size.** The model is made with the text size and `TextSizeSteps`, the sizes and the default, since the
   theme's sizes live in `notebook-drawing`. `ChangeTextSize` asks nothing; the shell follows the new size, laying out
   anew and telling text input then.
+- **The toolbar with a mouse (#99).** A press, a drag's release and a mouse move are not actions yet, so the shell
+  applies `ShowToolbar` and `HideToolbar` for them: a primary press that leaves a caret hides the toolbar, a release
+  that ends a selection holding characters shows it, a mouse move shows it while a selection holds characters and is
+  not the one the toolbar last hid over, and a secondary press puts a caret there unless it is inside the selection
+  and shows it. The shell keeps the selection the toolbar last hid over. Escape puts a dragged list item back when
+  there is one, and otherwise applies `Cancel`, which hides the toolbar. These rules move into `Press` with #96.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
   shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did.
