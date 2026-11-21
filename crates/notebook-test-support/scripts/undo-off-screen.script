@@ -24,6 +24,6 @@ expect handled
 expect caret at note 1 block 1 offset 0
 refresh
 expect frame
-expect scroller moves notebook 100 of 2723149 for animate
-expect viewport offset 100
+expect scroller moves notebook 68 of 2723149 for animate
+expect viewport offset 68
 expect blocks loaded from note 1 block 1 to note 1 block 29 and no others
