@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use drawing_vello::Image;
-use geometry::{Insets, Point, Rect, Size};
+use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
     EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ScrollEvent,
@@ -11,21 +11,7 @@ use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
-
-/// What a script's mouse does: moves, or presses or releases its primary or its secondary button.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MousePhase {
-    /// The mouse moves.
-    Move,
-    /// The primary button goes down.
-    Press,
-    /// The primary button goes up.
-    Release,
-    /// The secondary button goes down, as a right-click's does.
-    SecondaryPress,
-    /// The secondary button goes up.
-    SecondaryRelease,
-}
+use crate::script::mouse_phase::MousePhase;
 
 /// A host a script runs against: the test host, or a real host's window driven by a program.
 ///
@@ -70,6 +56,22 @@ pub trait ScriptHost {
     fn turn_platform_wheel(&mut self, scroll: ScrollEvent) -> Result<EventOutcome, String> {
         let _ = scroll;
         Err("this host turns no wheel of the platform's".to_owned())
+    }
+
+    /// Pans a finger from `start` by `movement`, on a host that owns its scrollers, as the platform's scrollers take
+    /// the pan: the scroller under it moves, or its parent when the pan is across the scroller's axis, and none for a
+    /// pan that starts on the toolbar but the row's along its axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that cannot play the platform's scrollers.
+    fn pan_platform_finger(
+        &mut self,
+        start: Point,
+        movement: Vector,
+    ) -> Result<EventOutcome, String> {
+        let _ = (start, movement);
+        Err("this host pans no finger of the platform's".to_owned())
     }
 
     /// Sends a move of the scroller named `name`, one of [`Self::scrollers`], of a host that owns its scrollers.
@@ -320,6 +322,14 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn turn_platform_wheel(&mut self, scroll: ScrollEvent) -> Result<EventOutcome, String> {
         Ok(Self::turn_platform_wheel(self, scroll))
+    }
+
+    fn pan_platform_finger(
+        &mut self,
+        start: Point,
+        movement: Vector,
+    ) -> Result<EventOutcome, String> {
+        Ok(Self::pan_platform_finger(self, start, movement))
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {

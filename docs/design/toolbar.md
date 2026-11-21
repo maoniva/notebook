@@ -184,9 +184,12 @@ room the app keeps between the caret and the keyboard is the bar's reach below a
   `TextCommand::Paste`, as the edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own
   paste. A press on the drawn Paste control, which only a control partly scrolled out of the bar takes, scrolls the
   row back to its leading end, where the platform's control shows over it.
-- A drag along the bar must reach the app, not the platform's scroll gesture. The app answers `HitKind::Toolbar` over
-  the bar and its menu. On iOS the host delivers touches to its content at once (`delaysContentTouches` off), keeps
-  the scroll view from cancelling a touch that began on the toolbar (`touchesShouldCancelInContentView:`), and
-  reports no drag of the scroller while such a touch is down.
+- A finger's pan that starts on the toolbar scrolls the notebook nothing, whatever its direction, which the owner
+  set on 21 November 2026: a sideways one on the row scrolls the row, and the toolbar stays shown. The app answers
+  `HitKind::Toolbar` over the bar and its menu. On iOS the host delivers touches to its content at once
+  (`delaysContentTouches` off), the notebook's scroll view lets its pan begin nowhere over `Toolbar`, on the row's
+  scroll view as elsewhere on the bar, and the host reports no drag of the notebook's scroller while a touch on the
+  toolbar is down. A wheel or a trackpad over the bar scrolls the notebook when it moves mostly up and down, on the
+  Mac as on Linux (`docs/design/scroll-view.md`).
 - `CheckClipboard` must not read the clipboard either: on iOS the host answers it from the pasteboard's types
   (`containsPasteboardTypes:` and `hasStrings`), which iOS answers without asking or showing a banner.

@@ -73,9 +73,12 @@ TextInputRequest::Start { content_type: InputContentType, scroller: Option<Scrol
   not scroll names none. Today's `Start(InputContentType)` becomes this struct.
 - **`HostAbilities::scrolling` stays one ability for the whole host**, `AppMomentum` or `HostScroller`: a platform
   either has scrollers or does not. With `AppMomentum` the app sends no scroller request, as now.
-- **`HitKind::Toolbar`** keeps the platform's text gestures off the toolbar, as now. It no longer keeps every scroll
-  gesture off it: over a scroller's region the nesting rule decides; over the parts of the toolbar no scroller
-  covers, such as its menu, the scroller under it still takes no gesture.
+- **`HitKind::Toolbar`** keeps the platform's text gestures off the toolbar, as now, and a finger's pan that starts on
+  it goes to no parent: over the row's region the row takes a pan along its axis and nothing takes one across it, and
+  over the parts of the toolbar no scroller covers, such as its menu, the scroller under it takes no pan. The owner
+  set this on 21 November 2026, after ticket #103 had let an up-and-down pan from the row scroll the notebook: a
+  finger's pan that starts on the toolbar scrolls the notebook nothing, whatever its direction, as ticket #92 asked. A
+  wheel's or a trackpad's scroll over the toolbar keeps the nesting rule.
 
 ## How each host keeps several
 
@@ -95,6 +98,10 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   sideways child to the parent: in the prototype, pans straight up and slanted up that started on the row scrolled
   the notebook, with no code of ours, and sideways pans scrolled the row. A scroller laid beside the notebook's,
   not inside it, swallowed every up-and-down pan that started on it.
+- **The notebook's pan never begins on the toolbar.** The notebook's scroll view's `gestureRecognizerShouldBegin:`
+  refuses its own pan where `hit_kind` answers `Toolbar` at the place the finger went down, on the row's scroll view
+  as on the rest of the bar and its menu, as the prototype's `nested-refuse` did: the up pan on the row then moved
+  nothing, and the sideways one still scrolled the row.
 - **The region may move every frame.** Putting the child at a new place in every layout pass, while it was dragged
   and decelerating, kept its pan going: the row's content followed the finger on the screen exactly, the pan ended
   as usual and decelerated, and no turn ended late.
@@ -190,8 +197,9 @@ pub struct ScrollResponse { pub taken: bool, pub moved: bool }
   top down. A scroll view takes a gesture that starts in its region only if the gesture's first move is mostly
   along its axis, decides once, and keeps or declines the whole gesture and its momentum; a wheel click with no
   gesture is decided alone. A declined event goes on to the scroll view under it. This is the rule the macOS host
-  keeps for its child scrollers and that UIKit keeps for nested scroll views, so a sideways swipe over the toolbar
-  scrolls the row and an up-and-down one scrolls the notebook on every platform.
+  keeps for its child scrollers and that UIKit keeps for nested scroll views, so a sideways swipe of a wheel or a
+  trackpad over the toolbar scrolls the row and an up-and-down one scrolls the notebook on every platform. A finger's
+  pan that starts on the toolbar is the exception above: it scrolls the row or nothing.
 - **Drawing.** The user draws its content from `content_origin()`, clipped to the region with the display list's
   clip, so the content is drawn moved past an end while the host's scroller bounces. The scroll view draws no
   scroll bar of its own: a host with scrollers draws the platform's, and a host without one shows none, as now.
@@ -267,10 +275,11 @@ the kit crates, the adapters, the test-only crate and the tools names a host's s
 - **A second scroller as a sibling of the notebook's.** Simpler for a host, but on iOS it swallows up-and-down pans
   that start on it, and the app could only refuse them. Nesting gives the pass to the parent for free on iOS and
   with one rule on macOS.
-- **The notebook refuses an up-and-down pan that starts on the row**, so it scrolls nothing. The prototype showed it
-  works (the notebook's pan refused over the row, and the row has nothing to scroll up and down). It was not chosen:
-  the platforms pass such a pan to the scroll view behind, and the owner's iPhone rule is that the toolbar floats
-  with the selection, not that it holds the notebook still.
+- **The notebook takes an up-and-down pan that starts on the row**, as the platforms pass such a pan to the scroll
+  view behind. Ticket #103 built it so, on the reading that the owner's iPhone rule is that the toolbar floats with
+  the selection, not that it holds the notebook still. The owner chose otherwise on 21 November 2026: the notebook
+  refuses a finger's pan that starts on the toolbar, which the prototype showed works (the notebook's pan refused over
+  the row, and the row has nothing to scroll up and down).
 - **A separate request to move a scroller's region.** The region changes every frame while the toolbar floats; one
   request that describes the scroller whole keeps a host from mixing two layouts, at the cost of a few numbers a
   frame.

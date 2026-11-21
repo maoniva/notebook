@@ -96,8 +96,8 @@ pub enum HitKind {
     Text,
     /// A control of the app, such as a list marker, which takes a press and a hold but lets a swipe scroll.
     Control,
-    /// The toolbar, which the platform's text gestures leave alone. Over a scroller's region, such as its row's, the
-    /// scrollers decide which scrolls; elsewhere, such as over its menu, the scroller under it takes no gesture.
+    /// The toolbar, which the platform's text gestures leave alone, and from which a finger's pan scrolls only a
+    /// scroller laid over it, such as its row's, along its axis: never the notebook's under it.
     Toolbar,
     /// Nothing that takes a gesture.
     Background,

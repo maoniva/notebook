@@ -13,13 +13,14 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    UIColor, UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
-    UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
+    UIColor, UIEdgeInsets, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder,
+    UIScrollView, UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
     UIScrollViewKeyboardDismissMode, UITraitEnvironment, UIUserInterfaceStyle, UIView,
     UIViewAutoresizing,
 };
 
 mod child_scroll_views;
+mod notebook_pan;
 mod platform_following;
 mod root_view;
 mod scroller_applying;
@@ -84,6 +85,10 @@ define_class!(
     pub struct HostScrollView;
 
     impl HostScrollView {
+        #[unsafe(method(gestureRecognizerShouldBegin:))]
+        fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+            self.lets_pan_begin_off_the_toolbar(recognizer)
+        }
 
         #[unsafe(method(traitCollectionDidChange:))]
         fn trait_collection_did_change(&self, _previous: Option<&objc2_ui_kit::UITraitCollection>) {
