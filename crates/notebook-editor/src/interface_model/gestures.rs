@@ -2,6 +2,7 @@ use host_contract::PointerButton;
 use notebook_editing::{Edit, StepJoining, lift_list_item};
 use notebook_model::{BlockId, Indent, Kind, Selection};
 
+use super::TextInputChange;
 use super::applying::Applying;
 use super::{Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing};
 use crate::actions::NamedAction;
@@ -32,7 +33,7 @@ impl InterfaceModel {
             self.toolbar = ToolbarShowing::Hidden;
         }
         applying.change(ContentChange::EndUndoStep);
-        applying.ask(Ask::TellTextInput { text: false });
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         true
     }
 
@@ -93,7 +94,7 @@ impl InterfaceModel {
             return Ok(false);
         };
         self.set_selection(after);
-        applying.ask(Ask::TellTextInput { text: true });
+        applying.ask(Ask::TellTextInput(TextInputChange::TextAndSelection));
         Ok(true)
     }
 }

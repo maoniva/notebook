@@ -162,8 +162,8 @@ pub enum Ask {
     ShowEditMenu,
     /// Tell the platform the composition ended, when the app ended it.
     EndPlatformComposing,
-    /// Tell the platform's text input that the selection changed, and the text when `text` is true.
-    TellTextInput { text: bool },
+    /// Tell the platform's text input that the selection changed, or the text and the selection.
+    TellTextInput(TextInputChange),
 }
 
 pub enum ReadFirst {
@@ -270,12 +270,12 @@ the toolbar's own Select All keeps it shown.
 | `MoveToNoteEnd(end)`, `ExtendToNoteEnd(end)` | "move to note start", "move to note end", "extend selection to note start", "extend selection to note end" | Reads `RestOfNotes` of a caret at the head when that end of the head's note is not loaded, and so keeps the selection's blocks loaded as it grows. Sets the head to the start of the note's first block or the end of its last, or, when the head is already there, of the note before or after, reading `RestOfNotes` of a caret in that note's loaded block when its end is not loaded; at the first note's start and the last note's end it stays. `MoveToNoteEnd` makes the selection a caret there, `ExtendToNoteEnd` keeps the selection anchor. Asks `Reveal` of the head and `TellTextInput`. From a key, hides the toolbar. Its keys are Cmd+Up and Cmd+Down, Ctrl+Up and Ctrl+Down on Linux, with Shift to extend; the platform's moves to the document's ends name it too. |
 | `SelectAll` | "select all" | Reads `WholeNote` of the head's note. Selects all of it; asks `TellTextInput`. From a key, hides the toolbar. |
 | `SplitBlock` | "split block" | Types a line break over the selection, as `Type` does. |
-| `Delete(movement)` | "delete backward" and so on | Reads `BlocksBeside`. A `Typing` edit of `deletion`, or of the selection's text across blocks; asks `Reveal`, `TellTextInput { text: true }`. From a key, hides the toolbar. |
+| `Delete(movement)` | "delete backward" and so on | Reads `BlocksBeside`. A `Typing` edit of `deletion`, or of the selection's text across blocks; asks `Reveal`, `TellTextInput(TextAndSelection)`. From a key, hides the toolbar. |
 | `Cut`, `Copy` | "cut", "copy" | Lifts the selection's fragment and asks `WriteClipboard`, with `cut` holding the selection for Cut. Changes nothing until the clipboard answers. Carrying the ask out tells the toolbar's control that the clipboard holds a paste. |
 | `Paste` | "paste" | Asks `ReadClipboard`. |
-| `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's; asks `Reveal`, `TellTextInput { text: true }`. |
-| `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput { text: true }`. The toolbar stays. |
-| `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput { text: true }`. Taken even when it makes no edit. |
+| `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
+| `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput(TextAndSelection)`. The toolbar stays. |
+| `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Taken even when it makes no edit. |
 | `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `EndUndoStep` and an `EditWithoutUndo` of `AddNote`; a caret in its first block; asks `JumpToNoteView`, `TellTextInput`. From a key, hides the toolbar. |
 | `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Steps the text size, and makes the selection's caret goal none; asks `TellTextInput`. |
@@ -296,13 +296,13 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `Compose { over, text, selection_in_text, clauses }` | `set_composing` | Below. |
 | `EndComposing` | `end_composing` | Puts the composition in as one `Alone` edit, joined to the step before with `JoinLatestUndoSteps` when it finishes a deletion, and keeps the selection the input method left. |
 | `FinishComposing` | The shell, before a press on a list marker, leaving the screen and closing | As `EndComposing`, and asks `EndPlatformComposing`, since the app ended it. |
-| `ToggleCheckedAt(BlockId)` | A click or tap on a checkbox list item's list marker | An `Alone` edit of `SetChecked` on that item; asks `TellTextInput { text: true }`. The selection stays. The key's `ToggleChecked` and this make the same edit. |
+| `ToggleCheckedAt(BlockId)` | A click or tap on a checkbox list item's list marker | An `Alone` edit of `SetChecked` on that item; asks `TellTextInput(TextAndSelection)`. The selection stays. The key's `ToggleChecked` and this make the same edit. |
 | `LiftListItem(BlockId)` | The list drag gesture, when the item lifts | Sets the dragged list item. The toolbar stays as it was, so that Escape, which puts the item back first, leaves it shown (#99). |
-| `DropListItem { gap, indent }` | The list drag gesture, on release | Lets go of the dragged list item, and makes an `Alone` edit of its landing at `gap` and `indent`, from `lift_list_item` over the run, when it lands somewhere new; asks `TellTextInput { text: true }`. |
+| `DropListItem { gap, indent }` | The list drag gesture, on release | Lets go of the dragged list item, and makes an `Alone` edit of its landing at `gap` and `indent`, from `lift_list_item` over the run, when it lands somewhere new; asks `TellTextInput(TextAndSelection)`. |
 | `PutBackListItem` | The list drag gesture, when the platform cancels the touch or a second finger lands; `Cancel` too | Lets go of the dragged list item. |
-| `PasteArrived(Fragment)` | The shell, when the clipboard's reply holds a fragment or plain text | Reads `BlocksBeside`. An `Alone` edit of `PutFragment` over the selection, with ids from `new_block_id`; asks `Reveal`, `TellTextInput { text: true }`. Lets go of the typing format. |
-| `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput { text: true }`. |
-| `FocusWindow(bool)` | The shell, on the host's `WindowFocus` | Sets window focus. Drawing leaves out the caret while it is `false` (#101). |
+| `PasteArrived(Fragment)` | The shell, when the clipboard's reply holds a fragment or plain text | Reads `BlocksBeside`. An `Alone` edit of `PutFragment` over the selection, with ids from `new_block_id`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Lets go of the typing format. |
+| `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
+| `FocusWindow(WindowFocus)` | The shell, on the host's `WindowFocus` | Sets window focus, `Gained` or `Lost`. Drawing leaves out the caret while it is lost (#101). |
 | `ShowToolbar` | The shell, for #99's mouse move while the selection holds characters | Shows the toolbar. |
 | `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and a finger touching down outside the toolbar | Hides the toolbar. |
 | `EditMenuWanted { after_tap_in_place }` | The host's `EditMenuWanted`, at each moment the platform would show its own edit menu | Shows the toolbar, but hides it when `after_tap_in_place`, the selection is a caret and the toolbar shows (#98, `docs/design/toolbar.md`). |

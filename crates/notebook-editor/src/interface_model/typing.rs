@@ -1,6 +1,7 @@
 use notebook_editing::{Edit, FragmentPut, LoadedRun, StepJoining, selection_in_order};
 use notebook_model::{Formats, Fragment, NoteBlock, Selection, TextPosition};
 
+use super::TextInputChange;
 use super::applying::Applying;
 use super::{ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange, ToolbarShowing};
 use crate::typing::{TypedPiece, typed_pieces};
@@ -250,7 +251,7 @@ impl InterfaceModel {
     ) -> Result<(), ReadFirst> {
         if let Some(after) = applying.edit_reading_notes(edit, selection, StepJoining::Alone)? {
             self.set_selection(after);
-            applying.show_selection(after, true);
+            applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(())
     }

@@ -3,6 +3,7 @@ use notebook_editing::{
 };
 use notebook_model::{NoteBlock, Selection, TextPosition};
 
+use super::TextInputChange;
 use super::{Applied, Ask, ContentChange, LoadedNotebook, NoteBlockCount, ReadFirst, StepPatch};
 use crate::caret_movement::CaretBlock;
 
@@ -163,9 +164,9 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
 
     /// Asks to reveal `selection`'s head and to tell the platform's text input of the change, of the text too when
     /// `text` is true.
-    pub fn show_selection(&mut self, selection: Selection, text: bool) {
+    pub fn show_selection(&mut self, selection: Selection, change: TextInputChange) {
         self.ask(Ask::Reveal(selection.head));
-        self.ask(Ask::TellTextInput { text });
+        self.ask(Ask::TellTextInput(change));
     }
 
     fn copy_blocks_once_edited(&mut self) {

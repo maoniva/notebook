@@ -6,7 +6,7 @@ use notebook_drawing::BlockLayout;
 use notebook_editing::LoadedRun;
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, ContentChange, InterfaceModel, LoadedNotebook, NamedAction,
-    NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, ToolbarShowing,
+    NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, Time};
@@ -351,10 +351,10 @@ impl NotebookApp {
             Ask::ReadClipboard => self.read_clipboard(),
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
-            Ask::TellTextInput { text } => {
+            Ask::TellTextInput(change) => {
                 self.caret_blink.restart(time);
                 self.requests.push(HostRequest::Frame);
-                self.report_own_change(text);
+                self.report_own_change(change == TextInputChange::TextAndSelection);
             }
         }
     }

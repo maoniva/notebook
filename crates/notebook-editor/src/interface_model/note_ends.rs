@@ -1,14 +1,14 @@
 use notebook_model::{NoteBlock, Selection, TextPosition};
 
 use super::applying::Applying;
-use super::{InterfaceModel, LoadedNotebook, ReadFirst};
+use super::{HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, TextInputChange};
 use crate::actions::NoteEnd;
 
 impl InterfaceModel {
     pub(super) fn move_to_note_end(
         &mut self,
         end: NoteEnd,
-        extend: bool,
+        head_move: HeadMove,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
         let Some(selection) = self.selection() else {
@@ -24,7 +24,7 @@ impl InterfaceModel {
         {
             head = neighbour_end.position;
         }
-        let moved = if extend {
+        let moved = if head_move == HeadMove::KeepsAnchor {
             Selection {
                 anchor: selection.anchor,
                 head,
@@ -33,7 +33,7 @@ impl InterfaceModel {
             Selection::caret(head)
         };
         self.set_selection(moved);
-        applying.show_selection(moved, false);
+        applying.show_selection(moved, TextInputChange::Selection);
         Ok(true)
     }
 }

@@ -72,7 +72,7 @@ pub enum Action {
     /// Puts the caret at the text position, once the notebook view opens with no selection.
     PlaceCaretAtLaunch(TextPosition),
     /// Notes whether the window has the keyboard's focus.
-    FocusWindow(bool),
+    FocusWindow(WindowFocus),
     /// Shows the toolbar.
     ShowToolbar,
     /// Hides the toolbar.
@@ -152,6 +152,24 @@ impl Action {
             _ => None,
         }
     }
+}
+
+/// Whether the window gained or lost the keyboard's focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowFocus {
+    /// The window has the keyboard's focus.
+    Gained,
+    /// Another window has it.
+    Lost,
+}
+
+/// What changed that the platform's text input is told of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextInputChange {
+    /// The selection, and not the text.
+    Selection,
+    /// The text, and with it the selection.
+    TextAndSelection,
 }
 
 /// A stretch of text between two text positions, from `start` to `end` in notebook order.
@@ -268,11 +286,8 @@ pub enum Ask {
     ShowEditMenu,
     /// Tell the platform the composition ended, when the app ended it.
     EndPlatformComposing,
-    /// Tell the platform's text input that the selection changed, and the text when `text` is true.
-    TellTextInput {
-        /// Whether the text changed too.
-        text: bool,
-    },
+    /// Tell the platform's text input that the selection changed, or the text and the selection.
+    TellTextInput(TextInputChange),
 }
 
 /// Blocks an action needs that are not loaded, which the app reads before applying it again.
@@ -294,6 +309,14 @@ pub enum ReadFirst {
     UndoStep,
     /// The notes of the step to redo.
     RedoStep,
+}
+
+/// What a move of the selection head does with the selection anchor: moving makes the selection a caret at the head,
+/// and extending keeps the anchor where it was.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HeadMove {
+    MakesCaret,
+    KeepsAnchor,
 }
 
 impl InterfaceModel {
@@ -459,8 +482,8 @@ impl InterfaceModel {
         true
     }
 
-    const fn focus_window(&mut self, focused: bool) -> bool {
-        self.window_focused = focused;
+    const fn focus_window(&mut self, focus: WindowFocus) -> bool {
+        self.window_focused = matches!(focus, WindowFocus::Gained);
         true
     }
 

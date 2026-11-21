@@ -1,6 +1,7 @@
 use notebook_editing::{Edit, LoadedRun};
 use notebook_model::{NoteId, Selection, TextOffset, TextPosition};
 
+use super::TextInputChange;
 use super::applying::Applying;
 use super::{Ask, ContentChange, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst};
 
@@ -32,9 +33,11 @@ impl InterfaceModel {
         };
         self.set_selection(Selection::caret(caret));
         applying.ask(Ask::JumpToNoteView(note));
-        applying.ask(Ask::TellTextInput {
-            text: blank.is_none(),
-        });
+        applying.ask(Ask::TellTextInput(if blank.is_none() {
+            TextInputChange::TextAndSelection
+        } else {
+            TextInputChange::Selection
+        }));
         Ok(true)
     }
 

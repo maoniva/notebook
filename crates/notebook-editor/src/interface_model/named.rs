@@ -6,8 +6,8 @@ use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
 use super::applying::{Applying, Way};
 use super::{
-    Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch, ToolbarShowing,
-    TypingFormat,
+    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch,
+    TextInputChange, ToolbarShowing, TypingFormat,
 };
 use crate::actions::{CaretMovement, NamedAction, NotebookEnd, TextSizeChange};
 use crate::caret_movement::SelectionWithCaretGoal;
@@ -35,16 +35,23 @@ impl InterfaceModel {
             self.typing_format = None;
         }
         match action {
-            NamedAction::Move(movement) => Ok(self.move_selection(movement, false, applying)),
-            NamedAction::Extend(movement) => Ok(self.move_selection(movement, true, applying)),
+            NamedAction::Move(movement) => {
+                Ok(self.move_selection(movement, HeadMove::MakesCaret, applying))
+            }
+            NamedAction::Extend(movement) => {
+                Ok(self.move_selection(movement, HeadMove::KeepsAnchor, applying))
+            }
             NamedAction::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, applying),
-            NamedAction::MoveToNoteEnd(end) => self.move_to_note_end(end, false, applying),
-            NamedAction::ExtendToNoteEnd(end) => self.move_to_note_end(end, true, applying),
+            NamedAction::MoveToNoteEnd(end) => {
+                self.move_to_note_end(end, HeadMove::MakesCaret, applying)
+            }
+            NamedAction::ExtendToNoteEnd(end) => {
+                self.move_to_note_end(end, HeadMove::KeepsAnchor, applying)
+            }
             NamedAction::SelectAll => self.select_note(applying),
             NamedAction::SplitBlock => self.split_block(applying),
             NamedAction::Delete(movement) => self.delete(movement, applying),
-            NamedAction::Cut => Ok(self.copy(true, applying)),
-            NamedAction::Copy => Ok(self.copy(false, applying)),
+            NamedAction::Cut | NamedAction::Copy => Ok(self.copy(action, applying)),
             NamedAction::Paste => Ok(self.ask_to_paste(applying)),
             NamedAction::Undo => self.step_through_undo(Way::Undo, applying),
             NamedAction::Redo => self.step_through_undo(Way::Redo, applying),
@@ -86,17 +93,21 @@ impl InterfaceModel {
     fn move_selection(
         &mut self,
         movement: CaretMovement,
-        extend: bool,
+        head_move: HeadMove,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
         let Some(selection) = self.selection else {
             return false;
         };
-        let Some(moved) = selection.moved(&applying.caret_blocks(), movement, extend) else {
+        let Some(moved) = selection.moved(
+            &applying.caret_blocks(),
+            movement,
+            head_move == HeadMove::KeepsAnchor,
+        ) else {
             return false;
         };
         self.selection = Some(moved);
-        applying.show_selection(moved.selection(), false);
+        applying.show_selection(moved.selection(), TextInputChange::Selection);
         true
     }
 
@@ -124,7 +135,7 @@ impl InterfaceModel {
         };
         self.set_selection(Selection::caret(caret));
         applying.ask(Ask::JumpToNotebookEnd(end));
-        applying.ask(Ask::TellTextInput { text: false });
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         Ok(true)
     }
 
@@ -149,7 +160,7 @@ impl InterfaceModel {
             anchor: TextPosition::start_of(first.block.id()),
             head: TextPosition::end_of(&last.block),
         });
-        applying.ask(Ask::TellTextInput { text: false });
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         Ok(true)
     }
 
@@ -167,7 +178,7 @@ impl InterfaceModel {
             return Ok(false);
         }
         if let Some(after) = self.selection() {
-            applying.show_selection(after, true);
+            applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)
     }
@@ -204,12 +215,12 @@ impl InterfaceModel {
             return Ok(false);
         }
         if let Some(after) = self.selection() {
-            applying.show_selection(after, true);
+            applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)
     }
 
-    fn copy(&self, cut: bool, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+    fn copy(&self, action: NamedAction, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
         let Some(selection) = self.selection() else {
             return false;
         };
@@ -227,7 +238,7 @@ impl InterfaceModel {
         };
         applying.ask(Ask::WriteClipboard {
             content,
-            cut: cut.then_some(selection),
+            cut: (action == NamedAction::Cut).then_some(selection),
         });
         true
     }
@@ -261,7 +272,7 @@ impl InterfaceModel {
             Way::Redo => ContentChange::Redo,
         });
         self.set_selection(selection);
-        applying.show_selection(selection, true);
+        applying.show_selection(selection, TextInputChange::TextAndSelection);
         Ok(true)
     }
 
@@ -295,7 +306,7 @@ impl InterfaceModel {
             return false;
         };
         self.set_selection(after);
-        applying.show_selection(after, true);
+        applying.show_selection(after, TextInputChange::TextAndSelection);
         true
     }
 
@@ -316,7 +327,7 @@ impl InterfaceModel {
         };
         if let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? {
             self.set_selection(after);
-            applying.show_selection(after, true);
+            applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)
     }
