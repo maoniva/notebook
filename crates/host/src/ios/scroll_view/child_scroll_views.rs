@@ -52,7 +52,7 @@ define_class!(
     }
 );
 
-/// The scroll views of the scrollers inside the notebook's scroll view, one for each child scroller the app sets: a
+/// The scroll views of the scrollers inside the window's first scroll view, one for each child scroller the app sets: a
 /// subview of the parent, put at its region plus the parent's offset in each layout pass, so that UIKit gives the
 /// parent a pan across the child's axis. A touch on one reaches the app as a touch on the text input view does, and
 /// its pan, once it begins, cancels it.
