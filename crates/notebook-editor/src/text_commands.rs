@@ -1,12 +1,12 @@
 use host_contract::{TextCommand, TextDirection, TextUnit};
 use notebook_model::Formats;
 
-use crate::actions::{Action, CaretMovement, NotebookEnd};
+use crate::actions::{CaretMovement, NamedAction, NotebookEnd};
 
-use Action::{
+use CaretMovement::{Down, Left, Right, Up, WordLeft, WordRight};
+use NamedAction::{
     Delete, Extend, Move, MoveToNotebookEnd, Redo, SelectAll, SplitBlock, ToggleFormat, Undo,
 };
-use CaretMovement::{Down, Left, Right, Up, WordLeft, WordRight};
 
 /// The action a command from the platform's input system names, or `None` for the commands that name none yet.
 ///
@@ -15,13 +15,13 @@ use CaretMovement::{Down, Left, Right, Up, WordLeft, WordRight};
 /// of the notebook, selecting all names Select All, cut, copy and paste name theirs, undo and redo name Undo and Redo, and bold, italic and underline
 /// name their format actions.
 #[must_use]
-pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
+pub const fn action_for_text_command(command: TextCommand) -> Option<NamedAction> {
     match command {
         TextCommand::InsertLineBreak => Some(SplitBlock),
         TextCommand::SelectAll => Some(SelectAll),
-        TextCommand::Cut => Some(Action::Cut),
-        TextCommand::Copy => Some(Action::Copy),
-        TextCommand::Paste => Some(Action::Paste),
+        TextCommand::Cut => Some(NamedAction::Cut),
+        TextCommand::Copy => Some(NamedAction::Copy),
+        TextCommand::Paste => Some(NamedAction::Paste),
         TextCommand::Undo => Some(Undo),
         TextCommand::Redo => Some(Redo),
         TextCommand::ToggleBold => Some(ToggleFormat(Formats::BOLD)),
@@ -45,7 +45,11 @@ pub const fn action_for_text_command(command: TextCommand) -> Option<Action> {
     }
 }
 
-const fn action_for_move(direction: TextDirection, unit: TextUnit, extend: bool) -> Option<Action> {
+const fn action_for_move(
+    direction: TextDirection,
+    unit: TextUnit,
+    extend: bool,
+) -> Option<NamedAction> {
     let movement = match (unit, direction) {
         (TextUnit::Character, TextDirection::Backward) => Left,
         (TextUnit::Character, TextDirection::Forward) => Right,

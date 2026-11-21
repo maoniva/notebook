@@ -1,9 +1,9 @@
-use host_contract::{EventOutcome, HostRequest, HostState, HostTime};
+use host_contract::{HostRequest, HostState, HostTime};
 use notebook_drawing::{DEFAULT_TEXT_SIZE, TEXT_SIZES, caret_rect_in_viewport};
-use notebook_editor::TextSizeChange;
+use notebook_editor::InterfaceModel;
 use notebook_view::ViewportAnchor;
 
-use super::{NotebookApp, scrolling_for};
+use super::{NotebookApp, scrolling_for, text_size_steps};
 use crate::environment::picture;
 
 impl NotebookApp {
@@ -12,7 +12,7 @@ impl NotebookApp {
     /// A frame shows text as glyphs, so this is how a script sees which size the person chose.
     #[must_use]
     pub const fn text_size(&self) -> u16 {
-        self.text_size
+        self.model.text_size()
     }
 
     /// The same app, opening at the text size of the steps nearest `default_text_size` when the library holds none
@@ -25,8 +25,7 @@ impl NotebookApp {
     pub fn with_default_text_size(mut self, default_text_size: u16) -> Self {
         let nearest = nearest_text_size(u32::from(default_text_size));
         self.chosen_default_text_size = Some(nearest);
-        self.default_text_size = nearest;
-        self.text_size = nearest;
+        self.model = InterfaceModel::new(nearest, text_size_steps(nearest));
         self
     }
 
@@ -35,35 +34,24 @@ impl NotebookApp {
             .unwrap_or_else(|| nearest_text_size(u32::from(state.preferences.body_text_size)))
     }
 
-    pub(super) fn text_size_at_start(&mut self) -> u16 {
+    pub(super) fn text_size_at_start(&mut self, default_text_size: u16) -> u16 {
         self.library.wait_for_replies();
         self.library
             .text_size()
-            .map_or(self.default_text_size, nearest_text_size)
+            .map_or(default_text_size, nearest_text_size)
     }
 
-    pub(super) fn change_text_size(
-        &mut self,
-        change: TextSizeChange,
-        time: HostTime,
-    ) -> EventOutcome {
-        let text_size = stepped_text_size(self.text_size, change, self.default_text_size);
-        if text_size == self.text_size {
-            return EventOutcome::Handled;
-        }
-        let kept = self.place_to_keep();
-        self.text_size = text_size;
+    pub(super) fn follow_text_size(&mut self, kept: Option<ViewportAnchor>, time: HostTime) {
+        let text_size = self.model.text_size();
         self.library
             .change_text_size(u32::from(text_size), self.wall_time(time));
         self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
             self.scrolling = scrolling_for(state, text_size);
         }
-        self.caret_goal = None;
         self.lay_out_anew(kept);
         self.requests.push(HostRequest::Frame);
         self.report_own_change(false);
-        EventOutcome::Handled
     }
 
     pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {
@@ -75,9 +63,9 @@ impl NotebookApp {
         }
     }
 
-    fn place_to_keep(&self) -> Option<ViewportAnchor> {
+    pub(super) fn place_to_keep(&self) -> Option<ViewportAnchor> {
         let view = self.view.as_ref()?;
-        let caret_block = self.selection.and_then(|selection| {
+        let caret_block = self.model.selection().and_then(|selection| {
             caret_rect_in_viewport(
                 view,
                 &self.layouts,
@@ -96,14 +84,4 @@ fn nearest_text_size(saved: u32) -> u16 {
         .into_iter()
         .min_by_key(|text_size| u32::from(*text_size).abs_diff(saved))
         .unwrap_or(DEFAULT_TEXT_SIZE)
-}
-
-fn stepped_text_size(text_size: u16, change: TextSizeChange, default_text_size: u16) -> u16 {
-    let larger = TEXT_SIZES.into_iter().find(|size| *size > text_size);
-    let smaller = TEXT_SIZES.into_iter().rev().find(|size| *size < text_size);
-    match change {
-        TextSizeChange::Larger => larger.unwrap_or(text_size),
-        TextSizeChange::Smaller => smaller.unwrap_or(text_size),
-        TextSizeChange::Default => default_text_size,
-    }
 }

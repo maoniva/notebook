@@ -54,14 +54,20 @@ when written; check it still holds before relying on it, and fix this file when 
 - systemd-tmpfiles deletes a file under `/var/tmp` 30 days after it was last used, file by file. What must last, such
   as the iOS SDK copied from the Mac, lives in the home folder instead (`~/.local/share/notebook-rust-apple/`).
 
-### Building the iPhone app on Linux
+### Building the iPhone app and the Mac app on Linux
 
+- `tools/mac-app-linux.sh build` builds and bundles the Mac app here, with no Mac, after
+  `tools/setup-apple-linux.sh macos`; `tools/mac-app-linux.sh install <library>` then copies it to the Mac over
+  `ssh` and installs it (`docs/installing.md`). The macOS SDK is beside the iOS one, under the same permission.
 - `tools/share-iphone.sh` builds, signs and shares the iPhone app here, with no Mac, after
   `tools/setup-apple-linux.sh ios` (`docs/installing.md`). Apple's SDK and the owner's signing key are on this
   machine with the owner's permission; keep both, and the link, out of the repository, commits, issues and logs.
 - `cc-rs` refuses an `SDKROOT` with `..` in it and then fails looking for `xcrun`: give it a plain absolute path.
-- Built without `-platform_version`, `rust-lld` records SDK 17.0 in the binary in place of the SDK's own version,
-  and iOS then gives the app older behaviours. `tools/build-apple-linux.sh` passes it.
+- Built without `-platform_version`, `rust-lld` records SDK 17.0 for iOS and 13.0 for macOS in the binary in place of
+  the SDK's own version, and iOS and AppKit then give the app older behaviours. `tools/build-apple-linux.sh` passes
+  it, with the lowest system version a build on the Mac records: 17.0 for iOS, and Rust's default, 11.0, for macOS.
+- `rcodesign verify` reports a CMS error on every ad hoc signature, also a valid one: only the Mac's `codesign`
+  checks the Mac app's signature in full.
 - The Mac's `tar` writes `SCHILY.fflags` headers, and GNU `tar` warns once for each unless given
   `--warning=no-unknown-keyword`.
 
@@ -103,6 +109,8 @@ none of which is on an `ssh` command's `PATH`.
   `livetree task --medium -- cargo ... -j 2` (about 70 s for a release build of the desktop program).
 - Signing for the iPhone needs the login keychain, which an `ssh` shell cannot use: run it through
   `tools/in-login-session.sh`. `docs/installing.md` has the whole install sequence.
+- The Mac app the owner opens is built on Linux and installed over `ssh` (`tools/mac-app-linux.sh`), so a busy Mac
+  does not hold it up. What it keeps there is in `/var/tmp/notebook-rust/mac-app-from-linux/`.
 
 ### What an agent cannot do there
 

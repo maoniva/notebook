@@ -6,7 +6,7 @@ use host_contract::{
 };
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
-use notebook_editor::{Action, formats_throughout};
+use notebook_editor::{Action, NamedAction, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
@@ -23,7 +23,6 @@ fn toolbar_width(state: HostState) -> f32 {
 pub struct ShownToolbar {
     toolbar: Option<Toolbar>,
     placement: ToolbarPlacement,
-    offered: bool,
     drawn: bool,
     clipboard_check: Option<RequestId>,
     clipboard_holds_paste: bool,
@@ -49,14 +48,17 @@ impl NotebookApp {
         ));
     }
 
-    pub(super) fn offer_toolbar(&mut self) {
-        self.toolbar.offered = true;
+    pub(super) fn show_toolbar(&mut self) {
+        self.apply_action(Action::ShowToolbar, self.last_event_time);
+    }
+
+    pub(super) fn follow_toolbar_shown(&mut self) {
         self.check_clipboard_for_toolbar();
         self.requests.push(HostRequest::Frame);
     }
 
     pub(super) fn come_to_foreground(&mut self) {
-        if self.toolbar.offered {
+        if self.model.toolbar() == ToolbarShowing::Shown {
             self.check_clipboard_for_toolbar();
         }
         self.requests.push(HostRequest::Frame);
@@ -89,23 +91,25 @@ impl NotebookApp {
         }
         self.toolbar.clipboard_check = None;
         self.toolbar.clipboard_holds_paste = *result == ServiceResult::ClipboardChecked(true);
-        if self.toolbar.offered {
+        if self.model.toolbar() == ToolbarShowing::Shown {
             self.requests.push(HostRequest::Frame);
         }
         true
     }
 
-    pub(super) fn offer_toolbar_for_platform_selection(&mut self) {
+    pub(super) fn show_toolbar_for_platform_selection(&mut self) {
         if self.platform_runs_selection_gestures() {
-            self.offer_toolbar();
+            self.show_toolbar();
         }
     }
 
-    pub(super) fn withdraw_toolbar(&mut self) {
-        if !self.toolbar.offered {
-            return;
+    pub(super) fn hide_toolbar(&mut self) {
+        if self.model.toolbar() == ToolbarShowing::Shown {
+            self.apply_action(Action::HideToolbar, self.last_event_time);
         }
-        self.toolbar.offered = false;
+    }
+
+    pub(super) fn follow_toolbar_hidden(&mut self) {
         self.toolbar.placement.forget();
         if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
             toolbar.hide();
@@ -115,18 +119,18 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn withdraw_toolbar_for_key(&mut self, action: Action) {
+    pub(super) fn hide_toolbar_for_key(&mut self, action: NamedAction) {
         if action.moves_caret() {
-            self.withdraw_toolbar();
+            self.hide_toolbar();
         }
     }
 
-    pub(super) fn withdraw_toolbar_for_scroller(&mut self, motion: ScrollerMotion) {
+    pub(super) fn hide_toolbar_for_scroller(&mut self, motion: ScrollerMotion) {
         if matches!(
             motion,
             ScrollerMotion::Dragging | ScrollerMotion::Decelerating
         ) {
-            self.withdraw_toolbar();
+            self.hide_toolbar();
         }
     }
 
@@ -143,9 +147,7 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
         if response.edit_menu_asked {
-            self.withdraw_toolbar();
-            self.requests.push(HostRequest::ShowEditMenu);
-            return Some(EventOutcome::Handled);
+            return Some(self.apply_action(Action::Named(NamedAction::ShowEditMenu), time));
         }
         if let Some(action) = response.action {
             return Some(self.run_action(action, time));
@@ -164,7 +166,8 @@ impl NotebookApp {
 
     pub(super) fn draw_toolbar(&mut self, state: HostState, display_list: &mut DisplayList) {
         let mut shown = std::mem::take(&mut self.toolbar);
-        shown.drawn = shown.offered && self.place_toolbar(state, &mut shown).is_some();
+        shown.drawn = self.model.toolbar() == ToolbarShowing::Shown
+            && self.place_toolbar(state, &mut shown).is_some();
         if let (true, Some(toolbar)) = (shown.drawn, shown.toolbar.as_ref()) {
             toolbar.draw(display_list);
         }
@@ -225,12 +228,12 @@ impl NotebookApp {
         ))
     }
 
-    pub(super) const fn toolbar_shown(&self) -> bool {
-        self.toolbar.offered && self.selection.is_some()
+    pub(super) fn toolbar_shown(&self) -> bool {
+        self.model.toolbar() == ToolbarShowing::Shown && self.model.selection().is_some()
     }
 
     fn place_toolbar(&mut self, state: HostState, shown: &mut ShownToolbar) -> Option<()> {
-        let selection = self.selection?;
+        let selection = self.model.selection()?;
         let toolbar_state = ToolbarState {
             clipboard_holds_paste: shown.clipboard_holds_paste,
             ..self.toolbar_state(selection)

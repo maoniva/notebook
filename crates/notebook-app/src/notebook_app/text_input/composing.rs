@@ -9,6 +9,7 @@ use notebook_drawing::{
     ComposingText, ComposingUnderline, ViewportPicture, composing_underlines, lay_out_block,
 };
 use notebook_editing::{Edit, StepJoining, plan_edit};
+use notebook_editor::UnmovedChange;
 use notebook_model::{Block, BlockId, Formats, Selection, TextOffset, TextPosition};
 
 use crate::environment::text_layout_environment;
@@ -139,7 +140,7 @@ impl NotebookApp {
         }
         self.library.end_undo_step();
         let deleted = self.replace_input_range(range, "");
-        let caret = self.selection?.caret_position()?;
+        let caret = self.model.selection()?.caret_position()?;
         Some(((caret, caret), deleted))
     }
 
@@ -154,7 +155,7 @@ impl NotebookApp {
             clauses,
             finishes_deletion,
         } = composing;
-        let selection_before = self.selection;
+        let selection_before = self.model.selection();
         let Some((shown_block, formats)) = self.block_shown_composing((start, end), &text) else {
             return;
         };
@@ -176,8 +177,7 @@ impl NotebookApp {
             formats,
             finishes_deletion,
         });
-        self.selection = Some(Selection { anchor, head });
-        self.caret_goal = None;
+        self.apply_unmoved(UnmovedChange::SetSelection(Selection { anchor, head }));
         self.caret_blink.restart(self.last_event_time);
         self.reveal(head);
         self.requests.push(HostRequest::Frame);
@@ -193,8 +193,8 @@ impl NotebookApp {
             anchor: start,
             head: end,
         };
-        let formats = self.typing_format(
-            self.selection.unwrap_or(selection),
+        let formats = self.model.typing_formats_at(
+            self.model.selection().unwrap_or(selection),
             block,
             start.text_offset,
         );
@@ -216,7 +216,7 @@ impl NotebookApp {
     }
 
     pub(super) fn end_composition(&mut self) {
-        let selection = self.selection;
+        let selection = self.model.selection();
         let Some(composition) = self.let_go_of_composition() else {
             return;
         };
@@ -244,9 +244,11 @@ impl NotebookApp {
             if finishes_deletion {
                 self.library.join_latest_undo_steps();
             }
-            self.selection = selection;
+            if let Some(selection) = selection {
+                self.apply_unmoved(UnmovedChange::SetSelection(selection));
+            }
             if let Some(before) = composition.selection_before {
-                self.keep_typing_format_at(before);
+                self.apply_unmoved(UnmovedChange::KeepTypingFormatAt(before));
             }
         }
         self.requests.push(HostRequest::Frame);
@@ -265,8 +267,8 @@ impl NotebookApp {
         if let Some(block) = self.loaded_block(composition.block()).cloned() {
             self.show_block_as(&block);
         }
-        if composition.selection_before.is_some() {
-            self.selection = composition.selection_before;
+        if let Some(before) = composition.selection_before {
+            self.apply_unmoved(UnmovedChange::SetSelection(before));
         }
         Some(composition)
     }
@@ -394,7 +396,7 @@ impl NotebookApp {
             &mut self.fonts,
             block,
             list_number,
-            text_layout_environment(state, self.text_size),
+            text_layout_environment(state, self.model.text_size()),
         );
         let height = i64::from(layout.height());
         let height_before = self

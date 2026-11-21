@@ -1,7 +1,7 @@
 use notebook_model::{Affinity, BlockId, Selection, TextOffset, TextPosition};
 use text_layout::{CaretOffset, LineAffinity, ParagraphLayout};
 
-use crate::actions::{Action, CaretMovement};
+use crate::actions::CaretMovement;
 
 /// A loaded block as moving the caret sees it: its text, its text as laid out, and where the laid out text sits.
 #[derive(Clone, Copy, Debug)]
@@ -17,70 +17,75 @@ pub struct CaretBlock<'a> {
     pub paragraph_left: f32,
 }
 
-/// Where a move put the selection, and the caret goal it leaves.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SelectionMove {
-    /// The selection after the move.
-    pub selection: Selection,
-    /// The caret goal after the move, across from the app area's left edge: kept by moves up and down, and
-    /// `None` after any other move, which sets it to wherever the caret then sits.
-    pub caret_goal: Option<f32>,
-}
-
-/// Moves `selection` as `action` says, over `blocks`, the loaded blocks in notebook order, keeping `caret_goal`
-/// across moves up and down.
+/// The selection, with the caret goal that moving up and down keeps.
 ///
-/// A move goes from the selection head, and crosses from block to block and from note to note; at the first or
-/// last block it stops at that block's start or end. A move that does not extend the selection makes it a caret:
-/// left and right put the caret at the selection's start or end without moving further, and the other moves go
-/// from its start when they go towards the start and from its end otherwise. Gives `None` when the selection head's
-/// block is not among `blocks`, or when the action moves no caret over the loaded blocks.
-#[must_use]
-pub fn move_selection(
-    blocks: &[CaretBlock<'_>],
+/// The caret goal is never read or set from outside: [`SelectionWithCaretGoal::moved`] is the only way to a value
+/// with one, so the goal clears itself whenever the selection is set by anything but a move up or down.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SelectionWithCaretGoal {
     selection: Selection,
     caret_goal: Option<f32>,
-    action: Action,
-) -> Option<SelectionMove> {
-    let (movement, extend) = match action {
-        Action::Move(movement) => (movement, false),
-        Action::Extend(movement) => (movement, true),
-        _ => return None,
-    };
-    let caret_blocks = CaretBlocks(blocks);
-    let from = if extend || selection.is_caret() {
-        selection.head
-    } else {
-        let (start, end) = caret_blocks.ends_of(selection)?;
-        match movement {
-            CaretMovement::Left | CaretMovement::Right => {
-                let collapsed = if movement == CaretMovement::Left {
-                    start
-                } else {
-                    end
-                };
-                return Some(SelectionMove {
-                    selection: Selection::caret(collapsed),
-                    caret_goal: None,
-                });
+}
+
+impl SelectionWithCaretGoal {
+    /// The selection, with no caret goal.
+    #[must_use]
+    pub const fn new(selection: Selection) -> Self {
+        Self {
+            selection,
+            caret_goal: None,
+        }
+    }
+
+    /// The selection.
+    #[must_use]
+    pub const fn selection(&self) -> Selection {
+        self.selection
+    }
+
+    /// The selection after `movement` over `blocks`, the loaded blocks in notebook order, extending it when `extend`
+    /// is true and making it a caret otherwise. Moving up or down keeps the caret goal, across from the app area's
+    /// left edge; any other movement sets none.
+    ///
+    /// A move goes from the selection head, and crosses from block to block and from note to note; at the first or
+    /// last block it stops at that block's start or end. A move that does not extend the selection makes it a caret:
+    /// left and right put the caret at the selection's start or end without moving further, and the other moves go
+    /// from its start when they go towards the start and from its end otherwise. Gives `None` when the selection
+    /// head's block is not among `blocks`.
+    #[must_use]
+    pub fn moved(
+        &self,
+        blocks: &[CaretBlock<'_>],
+        movement: CaretMovement,
+        extend: bool,
+    ) -> Option<Self> {
+        let selection = self.selection;
+        let caret_blocks = CaretBlocks(blocks);
+        let from = if extend || selection.is_caret() {
+            selection.head
+        } else {
+            let (start, end) = caret_blocks.ends_of(selection)?;
+            match movement {
+                CaretMovement::Left => return Some(Self::new(Selection::caret(start))),
+                CaretMovement::Right => return Some(Self::new(Selection::caret(end))),
+                CaretMovement::WordLeft | CaretMovement::Up | CaretMovement::LineStart => start,
+                CaretMovement::WordRight | CaretMovement::Down | CaretMovement::LineEnd => end,
             }
-            CaretMovement::WordLeft | CaretMovement::Up | CaretMovement::LineStart => start,
-            CaretMovement::WordRight | CaretMovement::Down | CaretMovement::LineEnd => end,
-        }
-    };
-    let (to, caret_goal) = caret_blocks.step(from, movement, caret_goal)?;
-    let selection = if extend {
-        Selection {
-            anchor: selection.anchor,
-            head: to,
-        }
-    } else {
-        Selection::caret(to)
-    };
-    Some(SelectionMove {
-        selection,
-        caret_goal,
-    })
+        };
+        let (to, caret_goal) = caret_blocks.step(from, movement, self.caret_goal)?;
+        let selection = if extend {
+            Selection {
+                anchor: selection.anchor,
+                head: to,
+            }
+        } else {
+            Selection::caret(to)
+        };
+        Some(Self {
+            selection,
+            caret_goal,
+        })
+    }
 }
 
 struct CaretBlocks<'b, 'a>(&'b [CaretBlock<'a>]);
