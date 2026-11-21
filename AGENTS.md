@@ -49,7 +49,7 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 | `livetree task speed` | Measure against the budgets in `docs/architecture.md`: the cold open, scrolling with drift, reading, typing and saving; only when a change could affect speed |
 | `livetree task large-library` | Make the large generated library |
 | `tools/setup-linux.sh`, `tools/setup-mac.sh` | Install what the machine lacks |
-| `tools/warm-worktree.sh` | On Linux, run first in a new worktree: copy the primary checkout's compiled `target/debug` by reflink, so the first build compiles only the workspace's own crates |
+| `tools/warm-worktree.sh` | On Linux, run first in a new worktree: copy the primary checkout's compiled `target` folders by reflink, debug, release and each other target's, so the first build of any of them compiles only the workspace's own crates |
 | `tools/trim-build-folders.py --dry-run` | Report what the daily trim of every checkout's `target` would remove; without `--dry-run`, remove it |
 | `tools/sync-mac.sh <folder>` | Check the current branch out on the Mac |
 | `tools/bundle-*.sh`, `tools/install-*.sh`, `tools/in-login-session.sh` | Bundle and install the app on the Mac and the iPhone (`docs/installing.md`) |

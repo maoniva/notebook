@@ -191,7 +191,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | Warm copies and trimming of build folders on the Mac. `tools/warm-worktree.sh` and `tools/trim-build-folders.py` run on Linux; the Mac's checkouts under `/var/tmp/notebook-rust/` keep their own `target` and compile cold the first time. APFS clones files with `cp -c`. | `tools/` |
-| A warm copy of the release and cross-target builds. `tools/warm-worktree.sh` copies `target/debug` alone, so `livetree task speed`, `large-library` and `tools/build-apple-linux.sh` compile from cold in a new worktree. | `tools/warm-worktree.sh` |
 
 ## Later phases
 
