@@ -57,3 +57,5 @@ refresh
 expect caret drawn at 79 289
 press keys for move left
 expect caret at note 1 block 2 offset 74
+refresh
+expect caret drawn at 709 263
