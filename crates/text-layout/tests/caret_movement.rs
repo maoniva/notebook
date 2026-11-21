@@ -1,4 +1,4 @@
-use text_layout::{Fonts, Paragraph, ParagraphLayout};
+use text_layout::{CaretOffset, Fonts, LineAffinity, Paragraph, ParagraphLayout};
 
 use crate::paragraph::BODY;
 
@@ -62,12 +62,12 @@ fn a_line_starts_where_its_text_starts_and_a_broken_line_ends_before_its_last_sp
     let paragraph = laid_out(SAMPLE);
     assert_eq!(
         [
-            paragraph.line_start(40),
-            paragraph.line_end(40),
-            paragraph.line_start(33),
-            paragraph.line_end(0),
-            paragraph.line_start(32),
-            paragraph.line_end(120),
+            paragraph.line_start(CaretOffset::after(40)),
+            paragraph.line_end(CaretOffset::after(40)).text_offset,
+            paragraph.line_start(CaretOffset::after(33)),
+            paragraph.line_end(CaretOffset::after(0)).text_offset,
+            paragraph.line_start(CaretOffset::after(32)),
+            paragraph.line_end(CaretOffset::after(120)).text_offset,
         ],
         [33, 74, 33, 32, 0, 134]
     );
@@ -120,10 +120,10 @@ fn the_line_of_an_offset_is_the_one_it_starts_or_sits_in() {
     let paragraph = laid_out(SAMPLE);
     assert_eq!(
         [
-            paragraph.line_of(0),
-            paragraph.line_of(32),
-            paragraph.line_of(33),
-            paragraph.line_of(134),
+            paragraph.line_of(CaretOffset::after(0)),
+            paragraph.line_of(CaretOffset::after(32)),
+            paragraph.line_of(CaretOffset::after(33)),
+            paragraph.line_of(CaretOffset::after(134)),
         ],
         [0, 0, 1, 3]
     );
@@ -134,11 +134,38 @@ fn the_text_offset_on_a_line_across_from_a_place_is_its_nearest_caret_stop() {
     let paragraph = laid_out(SAMPLE);
     assert_eq!(
         [
-            paragraph.text_offset_on_line(1, 40.0),
-            paragraph.text_offset_on_line(0, 359.0),
-            paragraph.text_offset_on_line(3, 359.0),
-            paragraph.text_offset_on_line(1, -10.0),
+            paragraph.text_offset_on_line(1, 40.0).text_offset,
+            paragraph.text_offset_on_line(0, 359.0).text_offset,
+            paragraph.text_offset_on_line(3, 359.0).text_offset,
+            paragraph.text_offset_on_line(1, -10.0).text_offset,
         ],
         [38, 32, 134, 33]
+    );
+}
+
+#[test]
+fn a_line_broken_inside_a_word_ends_after_its_last_letter_on_that_line() {
+    let paragraph = laid_out(
+        "Supercalifragilisticexpialidociousandthensomemorelettersuntilitcannotfit on one line.",
+    );
+    let line_end = CaretOffset {
+        text_offset: 43,
+        affinity: LineAffinity::Before,
+    };
+    assert_eq!(paragraph.line_end(CaretOffset::after(10)), line_end);
+    assert_eq!(paragraph.line_end(line_end), line_end);
+    assert_eq!(
+        [
+            paragraph.line_of(line_end),
+            paragraph.line_of(CaretOffset::after(43)),
+            paragraph.line_start(line_end),
+            paragraph.line_start(CaretOffset::after(43)),
+        ],
+        [0, 1, 0, 43]
+    );
+    assert_eq!(paragraph.text_offset_on_line(0, 359.0), line_end);
+    assert_eq!(
+        paragraph.line_end(CaretOffset::after(43)),
+        CaretOffset::after(85)
     );
 }

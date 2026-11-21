@@ -5,9 +5,11 @@
 # development with rcodesign and the owner's key in the signing folder (~/.config/notebook-rust-signing unless
 # NOTEBOOK_SIGNING_FOLDER names another): signing.p12, its password in p12-password, and the provisioning profiles
 # there, chosen by tools/bundle-ios.sh's rules. rcodesign's output, which names the certificate, goes only to
-# signing.log in that folder.
+# signing.log in that folder. With --starter-library, the bundle carries that library file as
+# starter-library.sqlite, which the app copies into its data folder when it starts with no library there.
 #
-# Usage: tools/bundle-ios-linux.sh [--build-number <n>] <notebook-ios binary> <app bundle to make, ending in .app>
+# Usage: tools/bundle-ios-linux.sh [--build-number <n>] [--starter-library <library file>] <notebook-ios binary>
+#        <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.avinoam.notebook-rust
@@ -15,11 +17,17 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 umask 077
 
-usage="usage: $0 [--build-number <n>] <notebook-ios binary> <app bundle to make, ending in .app>"
+usage="usage: $0 [--build-number <n>] [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>"
 build_number=0
+starter_library=""
 if [ "${1:-}" = "--build-number" ] && [ $# -ge 2 ]; then
     build_number=$2
     shift 2
+fi
+if [ "${1:-}" = "--starter-library" ] && [ $# -ge 2 ]; then
+    starter_library=$2
+    shift 2
+    [ -f "$starter_library" ] || { echo "$starter_library is not a file" >&2; exit 2; }
 fi
 case "$build_number" in
     '' | *[!0-9]*) echo "$usage" >&2; echo "The build number must be a whole number" >&2; exit 2 ;;
@@ -49,6 +57,7 @@ rm -rf "$bundle"
 mkdir -p "$bundle"
 cp "$binary" "$bundle/notebook-ios"
 cp "$icon_folder/Assets.car" "$icon_folder"/AppIcon*.png "$bundle/"
+[ -z "$starter_library" ] || cp "$starter_library" "$bundle/starter-library.sqlite"
 python3 "$repository_root/tools/ios-info-plist.py" "$bundle/Info.plist" "$app_identifier" "$build_number" \
     iPhoneOS "$icon_folder/partial-info.plist"
 

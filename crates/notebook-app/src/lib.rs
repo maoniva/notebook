@@ -12,7 +12,8 @@
 //!
 //! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
-//! inside another app's data folder. [`ProgramApp`] opens the app from a program's arguments and environment, so that
+//! inside another app's data folder. [`place_starter_library`] copies a starter library that a program brings with it
+//! into place when there is no library yet. [`ProgramApp`] opens the app from a program's arguments and environment, so that
 //! a program holds only its `main`.
 
 mod block_layouts;
@@ -33,10 +34,11 @@ mod wakes;
 pub use drawn_places::{DrawnPlaces, Drift};
 pub use drift_log::DriftLog;
 pub use library_file::{
-    APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, named_library_file, prepare_library_file,
+    APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, STARTER_LIBRARY_FILE_NAME,
+    named_library_file, place_starter_library, prepare_library_file,
 };
 pub use notebook_app::{DrawnToolbarControl, NotebookApp};
 pub use program::{
-    FRAME_LOG_VARIABLE, ProgramApp, SCENARIO_VARIABLE, TEXT_VIEW_REFERENCE_VARIABLE,
+    FRAME_LOG_VARIABLE, LibraryPlaces, ProgramApp, SCENARIO_VARIABLE, TEXT_VIEW_REFERENCE_VARIABLE,
     TextInputScenario, random_seed, text_input_scenario, wall_clock,
 };

@@ -43,10 +43,7 @@ impl InterfaceModel {
     ) -> Option<(NoteId, TextPosition)> {
         let note = applying.new_ids().new_note_id();
         let block = applying.new_ids().new_block_id();
-        let caret = TextPosition {
-            block,
-            text_offset: TextOffset::START,
-        };
+        let caret = TextPosition::new(block, TextOffset::START);
         let before = self.selection().unwrap_or_else(|| Selection::caret(caret));
         let planned = applying.plan(&Edit::AddNote { note, block }, before)?;
         applying.change(ContentChange::EndUndoStep);

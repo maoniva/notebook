@@ -14,6 +14,38 @@ pub struct CaretPlace {
     pub line_height: u32,
 }
 
+/// Which of two lines a text offset belongs to where a line breaks inside a word, so that the offset is both the
+/// line's end and the next line's start.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum LineAffinity {
+    /// The line that ends at the offset.
+    Before,
+    /// The line that starts at the offset, which is where every offset that is not a line's end sits.
+    #[default]
+    After,
+}
+
+/// A text offset of a laid out paragraph, as UTF-8 bytes into its text, with the line affinity that says which
+/// line the caret takes there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CaretOffset {
+    /// The text offset.
+    pub text_offset: usize,
+    /// The line the caret takes where a line breaks inside a word at the text offset.
+    pub affinity: LineAffinity,
+}
+
+impl CaretOffset {
+    /// The caret offset at `text_offset` on the line that starts there, if one does.
+    #[must_use]
+    pub const fn after(text_offset: usize) -> Self {
+        Self {
+            text_offset,
+            affinity: LineAffinity::After,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CaretStop {
     pub text_offset: usize,
@@ -71,18 +103,16 @@ fn push_stop(stops: &mut Vec<CaretStop>, text_offset: usize, x: f32) {
 }
 
 impl ParagraphLayout {
-    /// Where the caret sits at `text_offset`, a UTF-8 byte offset into the paragraph's text.
+    /// Where the caret sits at `caret`.
     ///
-    /// At the offset where a line breaks, the caret sits at the start of the next line. An offset inside a
+    /// At the offset where a line breaks, the caret sits at the start of the next line, unless the line breaks
+    /// inside a word and the caret keeps to the line before, where it sits at that line's end. An offset inside a
     /// character, or one that no caret stop of the layout holds, sits at the stop before it, and one past the end
     /// sits at the end.
     #[must_use]
-    pub fn caret_place(&self, text_offset: usize) -> CaretPlace {
-        let line_index = self
-            .lines()
-            .iter()
-            .rposition(|line| line.text_range.start <= text_offset)
-            .unwrap_or(0);
+    pub fn caret_place(&self, caret: CaretOffset) -> CaretPlace {
+        let text_offset = caret.text_offset;
+        let line_index = self.line_of(caret);
         let x = self.caret_stops[line_index]
             .iter()
             .rev()
@@ -97,13 +127,14 @@ impl ParagraphLayout {
         }
     }
 
-    /// The text offset nearest to `point`, given from the paragraph's top left corner: on the line across from it,
+    /// The caret offset nearest to `point`, given from the paragraph's top left corner: on the line across from it,
     /// the first line above the paragraph and the last below it, at the caret stop nearest it on that line.
     ///
-    /// A line that another follows does not offer its end, which is the next line's start, so a point past the
-    /// end of such a line hits the place before its last character.
+    /// A line that breaks inside a word offers its end, keeping to that line, so a point past its end hits the
+    /// place after its last character. A line that breaks at a space does not offer its end, which is the next
+    /// line's start, so a point past its end hits the place before the space.
     #[must_use]
-    pub fn text_offset_at(&self, point: Point) -> usize {
+    pub fn text_offset_at(&self, point: Point) -> CaretOffset {
         let line_index = line_index_at(self, point.y);
         self.text_offset_on_line(line_index, point.x)
     }

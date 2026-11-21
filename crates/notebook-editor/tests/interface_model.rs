@@ -37,10 +37,10 @@ fn note_id(number: u8) -> NoteId {
 }
 
 fn at(block: u8, text: &str, byte: usize) -> TextPosition {
-    TextPosition {
-        block: block_id(block),
-        text_offset: TextOffset::new(text, byte).expect("a character boundary"),
-    }
+    TextPosition::new(
+        block_id(block),
+        TextOffset::new(text, byte).expect("a character boundary"),
+    )
 }
 
 fn caret(block: u8, text: &str, byte: usize) -> Selection {

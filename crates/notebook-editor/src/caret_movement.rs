@@ -1,5 +1,5 @@
-use notebook_model::{BlockId, Selection, TextOffset, TextPosition};
-use text_layout::ParagraphLayout;
+use notebook_model::{Affinity, BlockId, Selection, TextOffset, TextPosition};
+use text_layout::{CaretOffset, LineAffinity, ParagraphLayout};
 
 use crate::actions::CaretMovement;
 
@@ -118,6 +118,7 @@ impl CaretBlocks<'_, '_> {
         let index = self.index_of(from.block)?;
         let here = self.0[index];
         let offset = from.text_offset.get();
+        let caret = caret_offset_of(from);
         let paragraph = here.layout;
         let in_block = |byte: Option<usize>| byte.and_then(|byte| position_in(here, byte));
         let to = match movement {
@@ -127,15 +128,15 @@ impl CaretBlocks<'_, '_> {
                 .or_else(|| self.start_of_block(index + 1)),
             CaretMovement::WordLeft => self.word_left(index, offset),
             CaretMovement::WordRight => self.word_right(index, offset),
-            CaretMovement::LineStart => in_block(Some(paragraph.line_start(offset))),
-            CaretMovement::LineEnd => in_block(Some(paragraph.line_end(offset))),
+            CaretMovement::LineStart => in_block(Some(paragraph.line_start(caret))),
+            CaretMovement::LineEnd => position_at(here, paragraph.line_end(caret)),
             CaretMovement::Up | CaretMovement::Down => {
                 let goal = caret_goal
-                    .unwrap_or_else(|| here.paragraph_left + paragraph.caret_place(offset).x);
+                    .unwrap_or_else(|| here.paragraph_left + paragraph.caret_place(caret).x);
                 let to = if movement == CaretMovement::Up {
-                    self.line_above(index, offset, goal)
+                    self.line_above(index, caret, goal)
                 } else {
-                    self.line_below(index, offset, goal)
+                    self.line_below(index, caret, goal)
                 };
                 return Some((to.unwrap_or(from), Some(goal)));
             }
@@ -165,9 +166,9 @@ impl CaretBlocks<'_, '_> {
         position_in(after, after.layout.word_end_after(0).unwrap_or(after_end))
     }
 
-    fn line_above(&self, index: usize, offset: usize, goal: f32) -> Option<TextPosition> {
+    fn line_above(&self, index: usize, caret: CaretOffset, goal: f32) -> Option<TextPosition> {
         let here = self.0[index];
-        let (block, line) = match here.layout.line_of(offset) {
+        let (block, line) = match here.layout.line_of(caret) {
             0 => {
                 let Some(before) = index.checked_sub(1).map(|before| self.0[before]) else {
                     return position_in(here, 0);
@@ -179,9 +180,9 @@ impl CaretBlocks<'_, '_> {
         position_across(block, line, goal)
     }
 
-    fn line_below(&self, index: usize, offset: usize, goal: f32) -> Option<TextPosition> {
+    fn line_below(&self, index: usize, caret: CaretOffset, goal: f32) -> Option<TextPosition> {
         let here = self.0[index];
-        let line = here.layout.line_of(offset);
+        let line = here.layout.line_of(caret);
         if line + 1 < here.layout.lines().len() {
             return position_across(here, line + 1, goal);
         }
@@ -203,12 +204,33 @@ impl CaretBlocks<'_, '_> {
 
 fn position_across(caret_block: CaretBlock<'_>, line: usize, goal: f32) -> Option<TextPosition> {
     let x = goal - caret_block.paragraph_left;
-    position_in(caret_block, caret_block.layout.text_offset_on_line(line, x))
+    position_at(caret_block, caret_block.layout.text_offset_on_line(line, x))
+}
+
+const fn caret_offset_of(position: TextPosition) -> CaretOffset {
+    CaretOffset {
+        text_offset: position.text_offset.get(),
+        affinity: match position.affinity {
+            Affinity::Before => LineAffinity::Before,
+            Affinity::After => LineAffinity::After,
+        },
+    }
+}
+
+fn position_at(caret_block: CaretBlock<'_>, caret: CaretOffset) -> Option<TextPosition> {
+    let affinity = match caret.affinity {
+        LineAffinity::Before => Affinity::Before,
+        LineAffinity::After => Affinity::After,
+    };
+    Some(TextPosition {
+        affinity,
+        ..position_in(caret_block, caret.text_offset)?
+    })
 }
 
 fn position_in(caret_block: CaretBlock<'_>, byte: usize) -> Option<TextPosition> {
-    Some(TextPosition {
-        block: caret_block.block,
-        text_offset: TextOffset::new(caret_block.text, byte).ok()?,
-    })
+    Some(TextPosition::new(
+        caret_block.block,
+        TextOffset::new(caret_block.text, byte).ok()?,
+    ))
 }
