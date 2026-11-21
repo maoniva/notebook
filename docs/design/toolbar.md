@@ -6,7 +6,8 @@ toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built
 our own code, the same on every platform (ADR 0009). The Swift sources are listed in issue #82.
 
 When the toolbar shows and hides is not part of this note: it floats beside the selection while a selection made with
-the pointer or a finger is shown, as `notebook-app` decides.
+the pointer or a finger is shown. Whether it shows is a field of the interface model, which only applying an action
+changes (`docs/design/interface-model.md`); that is where its rules live.
 
 ## One bar, one row
 
