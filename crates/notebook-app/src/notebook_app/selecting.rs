@@ -40,6 +40,7 @@ impl NotebookApp {
         if !self.selection_holds_characters() {
             self.hide_toolbar();
         }
+        self.requests.push(HostRequest::Frame);
         self.report_own_change(false);
         EventOutcome::Handled
     }
