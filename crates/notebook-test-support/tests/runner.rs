@@ -28,7 +28,7 @@ fn failure_of(name: &str, text: &str) -> String {
 
 #[test]
 fn a_script_whose_expectations_hold_passes() {
-    let text = format!("{SCENE}refresh\nexpect viewport offset 5049\n");
+    let text = format!("{SCENE}refresh\nexpect viewport offset 5849\n");
 
     assert_eq!(run_script(&script_path("passing"), &text), Ok(()));
 }
@@ -39,7 +39,7 @@ fn a_wrong_expectation_names_the_file_the_line_and_what_differed() {
 
     assert_eq!(
         failure_of("wrong-offset", &text),
-        "7: expected the viewport offset 4180, but it is 5049"
+        "7: expected the viewport offset 4180, but it is 5849"
     );
 }
 
@@ -49,7 +49,7 @@ fn wrong_block_tops_are_shown_beside_the_drawn_ones() {
 
     assert_eq!(
         failure_of("wrong-block-tops", &text),
-        "6: expected the block tops 4147 4207, but the last frame drew 5015"
+        "6: expected the block tops 4147 4207, but the last frame drew 5715"
     );
 }
 
@@ -191,11 +191,11 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect block tops 511
+expect block tops 727
 scroll 20 lines up
 refresh
 expect viewport offset 0
-expect block tops 113 171 205
+expect block tops 200 258 292
 ";
 
     assert_eq!(run_script(&script_path("written-library"), text), Ok(()));
@@ -233,12 +233,12 @@ fn a_repeat_ends_at_the_first_refresh_that_draws_no_frame() {
 #[test]
 fn a_step_that_fails_in_a_repeat_names_its_round() {
     let text = format!(
-        "{SCENE}refresh\nrepeat until no frame, scroll 78 pixels up, refresh, expect viewport offset 4971\n"
+        "{SCENE}refresh\nrepeat until no frame, scroll 78 pixels up, refresh, expect viewport offset 5771\n"
     );
 
     assert_eq!(
         failure_of("repeat-round", &text),
-        "6: in round 2, expected the viewport offset 4971, but it is 4893"
+        "6: in round 2, expected the viewport offset 5771, but it is 5693"
     );
 }
 
@@ -265,7 +265,7 @@ fn a_script_under_two_hosts_names_the_host_it_failed_under() {
 
     assert_eq!(
         failure_of("two-hosts", &text),
-        "7: on macos desktop: expected the moves of the scroller \"notebook\" none, but the app asked for 0 of 360 for jump"
+        "7: on macos desktop: expected the moves of the scroller \"notebook\" none, but the app asked for 74 of 434 for jump"
     );
 }
 
@@ -308,7 +308,7 @@ fn script_libraries_of_this_process() -> Vec<PathBuf> {
 
 #[test]
 fn a_script_that_passes_leaves_no_library_on_disk() {
-    let text = format!("{SCENE}refresh\nexpect viewport offset 5049\n");
+    let text = format!("{SCENE}refresh\nexpect viewport offset 5849\n");
 
     assert_eq!(run_script(&script_path("passing"), &text), Ok(()));
     assert_eq!(script_libraries_of_this_process(), Vec::<PathBuf>::new());
@@ -327,7 +327,7 @@ fn a_script_that_fails_keeps_its_library_and_says_where() {
     assert_eq!(
         failure.report(),
         format!(
-            "{}:6: expected the viewport offset 4180, but it is 5049\nthe script's library is kept at {}",
+            "{}:6: expected the viewport offset 4180, but it is 5849\nthe script's library is kept at {}",
             path.display(),
             library.display()
         )
