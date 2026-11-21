@@ -193,7 +193,7 @@ fn blocks_are_read_forward_and_backward_from_a_block_without_it() {
             count,
         },
     )) {
-        Ok(StorageAnswer::Blocks(blocks)) => block_numbers(&blocks),
+        Ok(StorageAnswer::Blocks(read)) => block_numbers(&read.blocks),
         other => panic!("blocks are read, not {other:?}"),
     };
     assert_eq!(

@@ -329,9 +329,10 @@ impl InterfaceModel {
         let edit = kind_edit(action, &touched)
             .or_else(|| indent_edit(action, &touched))
             .or_else(|| move_edit(action, &touched));
-        if let Some(after) =
-            edit.and_then(|edit| applying.edit(&edit, selection, StepJoining::Alone))
-        {
+        let Some(edit) = edit else {
+            return Ok(true);
+        };
+        if let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? {
             self.set_selection(after);
             applying.show_selection(after, true);
         }

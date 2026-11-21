@@ -12,16 +12,42 @@ pub struct Placed {
     pub exact_heights: Vec<(usize, u32)>,
 }
 
-/// Where a note view's blocks start in the notebook view, and how tall they are together: its note height.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Where a note view's blocks start in the notebook view, how tall they are together, its note height, and how
+/// tall its top margin is above them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoteContent {
+    pub note: NoteId,
     pub top: u64,
     pub note_height: u64,
+    pub top_margin: u64,
+}
+
+impl NoteContent {
+    pub const fn note_view_top(&self) -> u64 {
+        self.top - self.top_margin
+    }
 }
 
 impl Placed {
     pub fn block(&self, block: BlockId) -> Option<&PlacedBlock> {
         self.blocks.iter().find(|placed| placed.block == block)
+    }
+
+    /// The note view of the note `block` is in, when `block` is placed.
+    pub fn note_content_of(&self, block: BlockId) -> Option<NoteContent> {
+        let index = self
+            .blocks
+            .iter()
+            .position(|placed| placed.block == block)?;
+        let (note, _) = self.tops_in_note.get(index)?;
+        self.note_content(*note)
+    }
+
+    pub fn note_content(&self, note: NoteId) -> Option<NoteContent> {
+        self.note_contents
+            .iter()
+            .find(|content| content.note == note)
+            .copied()
     }
 
     pub fn top_in_note(&self, block: BlockId) -> Option<u64> {
@@ -116,8 +142,10 @@ impl Placing<'_> {
             }
             let content_top = note_view_top + heights.top_margin;
             placed.note_contents.push(NoteContent {
+                note: note.id,
                 top: content_top,
                 note_height: heights.note_height,
+                top_margin: heights.top_margin,
             });
             let mut top_in_note = heights.above_laid_out_blocks;
             for laid_out in group.iter().flat_map(|group| group.blocks) {

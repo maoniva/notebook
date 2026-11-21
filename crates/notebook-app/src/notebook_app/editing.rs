@@ -44,9 +44,6 @@ impl NotebookApp {
     }
 
     pub(super) fn report_own_change(&mut self, text: bool) {
-        if let Some(view) = self.view.as_mut() {
-            view.give_up_margins_that_move_nothing();
-        }
         self.follow_selection_with_input_text();
         if self.text_input_started {
             self.requests
@@ -233,7 +230,6 @@ impl NotebookApp {
                 }
             }
             for (note, height_change) in height_changes {
-                view.hold_note_view_margins(note);
                 if let Some(summary) = notes.iter().find(|summary| summary.id == note) {
                     view.change_note(note, summary.block_count, height_change);
                 }
