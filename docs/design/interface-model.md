@@ -62,8 +62,7 @@ old size. `move_selection` and `SelectionMove` become `moved`.
 /// An input method's composing text: shown in a block as if it were typed there, and not in the block until the
 /// composition ends.
 pub struct Composition {
-    block: BlockId,
-    replaced: Range<usize>,
+    replaced: TextRange,
     text: String,
     clauses: Vec<ComposingClause>,
     selection_before: Option<Selection>,
@@ -72,7 +71,9 @@ pub struct Composition {
 }
 ```
 
-The composition lives in the interface model. The library holds the block without it until the composition ends,
+`replaced` is the text the composing text replaces, as text positions in the block the library holds, so it is
+checked once, when the composition opens; its block is the composing block. The composition lives in the interface
+model. The library holds the block without it until the composition ends,
 when applying the action that ends it makes one edit, so a composition is one edit and one undo step however many
 times the input method changes it. The block drawn while composing, `shown_block` in today's `OpenComposition`, is
 not stored: the composing block is the loaded block with `replaced` taken out and `text` put in, worked out from the

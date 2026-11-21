@@ -12,13 +12,12 @@ use super::{
 /// An input method's composing text: shown in a block as if it were typed there, and not in the block until the
 /// composition ends.
 ///
-/// It replaces `replaced` of the block's text. The library holds the block without it until the composition ends,
+/// It replaces `replaced` of the block's text, from its start to its end in the block as the library holds it. The library holds the block without it until the composition ends,
 /// when one edit puts it in, so a composition is one edit and one undo step however many times the input method
 /// changes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Composition {
-    block: BlockId,
-    replaced: Range<usize>,
+    replaced: TextRange,
     text: String,
     clauses: Vec<ComposingClause>,
     selection_before: Option<Selection>,
@@ -38,13 +37,14 @@ impl Composition {
     /// The block the composing text is in.
     #[must_use]
     pub const fn block(&self) -> BlockId {
-        self.block
+        self.replaced.start.block
     }
 
     /// Where the composing text is in the block as it is shown.
     #[must_use]
     pub const fn in_shown_block(&self) -> Range<usize> {
-        self.replaced.start..self.replaced.start + self.text.len()
+        let start = self.replaced.start.text_offset.get();
+        start..start + self.text.len()
     }
 
     /// The clauses of the composing text, relative to its start.
@@ -57,27 +57,32 @@ impl Composition {
     /// text it replaces.
     #[must_use]
     pub fn shown_block(&self, block: &Block) -> Block {
-        block_with_text_replaced(block, self.replaced.clone(), &self.text, self.formats)
+        block_with_text_replaced(block, self.replaced_bytes(), &self.text, self.formats)
             .unwrap_or_else(|_| block.clone())
+    }
+
+    const fn replaced_bytes(&self) -> Range<usize> {
+        self.replaced.start.text_offset.get()..self.replaced.end.text_offset.get()
     }
 
     fn growth(&self) -> isize {
         isize::try_from(self.text.len()).unwrap_or(isize::MAX)
-            - isize::try_from(self.replaced.len()).unwrap_or(isize::MAX)
+            - isize::try_from(self.replaced_bytes().len()).unwrap_or(isize::MAX)
     }
 
     fn in_stored_block(&self, position: TextPosition, run: LoadedRun<'_>) -> TextPosition {
-        if position.block != self.block || position.text_offset.get() < self.in_shown_block().end {
+        if position.block != self.block() || position.text_offset.get() < self.in_shown_block().end
+        {
             return position;
         }
         let byte = position
             .text_offset
             .get()
             .saturating_add_signed(-self.growth());
-        run.block(self.block)
+        run.block(self.block())
             .and_then(|stored| TextOffset::new(stored.block.text(), byte).ok())
             .map_or(position, |text_offset| {
-                TextPosition::new(self.block, text_offset)
+                TextPosition::new(self.block(), text_offset)
             })
     }
 
@@ -91,7 +96,7 @@ impl Composition {
                 .map(|place| (place, position.text_offset.get()))
         };
         let composing = self.in_shown_block();
-        let block_place = NoteBlock::place_in(run.blocks, self.block)?;
+        let block_place = NoteBlock::place_in(run.blocks, self.block())?;
         let covers = place(over.start)? <= (block_place, composing.start)
             && (block_place, composing.end) <= place(over.end)?;
         covers.then(|| TextRange {
@@ -202,8 +207,7 @@ impl InterfaceModel {
             start.text_offset,
         );
         let replaced = start.text_offset.get()..end.text_offset.get();
-        let Ok(shown) = block_with_text_replaced(&stored.block, replaced.clone(), &text, formats)
-        else {
+        let Ok(shown) = block_with_text_replaced(&stored.block, replaced, &text, formats) else {
             return;
         };
         let at_text = |offset: usize| {
@@ -215,8 +219,7 @@ impl InterfaceModel {
         let anchor = at_text(selection_in_text.start.0).unwrap_or(start);
         let head = at_text(selection_in_text.end.0).unwrap_or(anchor);
         self.composition = Some(Composition {
-            block: start.block,
-            replaced,
+            replaced: range,
             text,
             clauses,
             selection_before,
@@ -237,7 +240,8 @@ impl InterfaceModel {
             return Ok(false);
         };
         let composing = composition.in_shown_block();
-        let in_block = over.start.block == composition.block && over.end.block == composition.block;
+        let block = composition.block();
+        let in_block = over.start.block == block && over.end.block == block;
         let before = over.end.text_offset.get() <= composing.start;
         let after = composing.end <= over.start.text_offset.get();
         if !in_block || !(before || after) || text.contains(['\n', '\r']) {
@@ -259,12 +263,13 @@ impl InterfaceModel {
             0
         };
         let moved = |byte: usize| byte.saturating_add_signed(replaced_moves_by);
-        let replaced = moved(composition.replaced.start)..moved(composition.replaced.end);
-        let positions = applying.run().block(composition.block).and_then(|stored| {
+        let replaced = composition.replaced_bytes();
+        let replaced = moved(replaced.start)..moved(replaced.end);
+        let positions = applying.run().block(block).and_then(|stored| {
             let at = |byte: usize| {
                 TextOffset::new(stored.block.text(), byte)
                     .ok()
-                    .map(|text_offset| TextPosition::new(composition.block, text_offset))
+                    .map(|text_offset| TextPosition::new(block, text_offset))
             };
             Some(TextRange {
                 start: at(replaced.start)?,
@@ -311,25 +316,14 @@ impl InterfaceModel {
         let Some(composition) = self.let_go_of_composition() else {
             return Ok(false);
         };
-        let Some(stored) = applying.run().block(composition.block) else {
+        if applying.run().block(composition.block()).is_none() {
             return Ok(true);
-        };
-        let text = stored.block.text();
-        let (Ok(start), Ok(end)) = (
-            TextOffset::new(text, composition.replaced.start),
-            TextOffset::new(text, composition.replaced.end),
-        ) else {
-            return Ok(true);
-        };
-        let at = |text_offset| TextPosition::new(composition.block, text_offset);
-        self.select_from_to(TextRange {
-            start: at(start),
-            end: at(end),
-        });
+        }
+        self.select_from_to(composition.replaced);
         let edit = Edit::ReplaceText {
-            block: composition.block,
-            start,
-            end,
+            block: composition.block(),
+            start: composition.replaced.start.text_offset,
+            end: composition.replaced.end.text_offset,
             text: composition.text,
             formats: composition.formats,
         };

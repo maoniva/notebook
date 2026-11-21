@@ -33,19 +33,27 @@ impl SelectionDragHold {
     }
 }
 
+/// A selection drag being held, from the drag that started it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct HoldStart {
+    past_the_end: f64,
+    at_ms: f64,
+    scroller_offset: f64,
+}
+
 /// The holds of the selection drags in `entries`, which are in the order of their times.
 pub fn selection_drag_holds(entries: &[ScrollTraceEntry]) -> Vec<SelectionDragHold> {
     let mut holds = Vec::new();
     let mut scroller_offset = 0.0;
     let mut moved_ms = 0.0;
-    let mut holding: Option<(f64, f64, f64)> = None;
-    let mut ends = |holding: Option<(f64, f64, f64)>, at_ms: f64, offset: f64| {
-        if let Some((past_the_end, from_ms, from_offset)) = holding {
-            let towards_the_pointer = if past_the_end < 0.0 { -1.0 } else { 1.0 };
+    let mut holding: Option<HoldStart> = None;
+    let mut ends = |holding: Option<HoldStart>, at_ms: f64, offset: f64| {
+        if let Some(start) = holding {
+            let towards_the_pointer = if start.past_the_end < 0.0 { -1.0 } else { 1.0 };
             holds.push(SelectionDragHold {
-                past_the_end,
-                seconds: (at_ms - from_ms) / MILLISECONDS_IN_A_SECOND,
-                moved: (offset - from_offset) * towards_the_pointer,
+                past_the_end: start.past_the_end,
+                seconds: (at_ms - start.at_ms) / MILLISECONDS_IN_A_SECOND,
+                moved: (offset - start.scroller_offset) * towards_the_pointer,
             });
         }
     };
@@ -56,7 +64,11 @@ pub fn selection_drag_holds(entries: &[ScrollTraceEntry]) -> Vec<SelectionDragHo
                 past_the_end,
             } => {
                 ends(holding, at_ms, scroller_offset);
-                holding = Some((past_the_end, at_ms, scroller_offset));
+                holding = Some(HoldStart {
+                    past_the_end,
+                    at_ms,
+                    scroller_offset,
+                });
             }
             ScrollTraceEntry::ScrollerMoved {
                 at_ms,
