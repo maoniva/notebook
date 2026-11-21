@@ -328,6 +328,12 @@ impl ScriptRun {
             Expectation::NoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
             Expectation::ComposingRange(expected) => self.check_composing_range(*expected),
             Expectation::InputText(expected) => self.check_input_text(expected),
+            Expectation::CaretRectAnswered { offset, rect } => {
+                self.check_caret_rect_answered(*offset, *rect)
+            }
+            Expectation::SelectionRectsAnswered(expected) => {
+                self.check_selection_rects_answered(expected)
+            }
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),

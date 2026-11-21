@@ -1,0 +1,36 @@
+# The iOS host draws the caret and the selection itself, from the rectangles the text input document answers, so
+# those rectangles move with the drawn blocks while the platform bounces its scroller. A short notebook is padded to
+# the viewport's height, so every drag of it is a bounce: the viewport offset stays at 0 and the blocks are drawn
+# the bounce's distance further on.
+
+note
+  body "First line"
+  body "Second line"
+host ios
+app area 390 by 844
+launched at 2026-11-20 09:00:00
+
+refresh
+expect frame
+expect caret at note 1 block 2 offset 11
+expect blocks drawn at 323 357
+expect caret rect at 22 answered at 117 357 2 by 26
+expect selection rects answered 117 357 2 by 26
+
+move scroller to -40 dragging
+refresh
+expect frame
+expect viewport offset 0
+expect bounce -40
+expect blocks drawn at 363 397
+expect caret rect at 22 answered at 117 397 2 by 26
+
+platform selects 0 to 16
+refresh
+expect selection rects answered 23 363 68 by 26, 23 397 51 by 26
+
+move scroller to 30 dragging
+refresh
+expect bounce 30
+expect blocks drawn at 293 327
+expect selection rects answered 23 293 68 by 26, 23 327 51 by 26

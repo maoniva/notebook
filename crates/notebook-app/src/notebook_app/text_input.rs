@@ -10,7 +10,6 @@ use notebook_editor::{InputText, TypedPiece, UnitBoundaries, typed_pieces};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
-use crate::environment::picture;
 
 mod composing;
 
@@ -137,7 +136,12 @@ impl NotebookApp {
 
     fn rect_at(&self, position: TextPosition) -> Option<Rect> {
         let view = self.view.as_ref()?;
-        caret_rect_in_viewport(view, &self.layouts, position, picture(self.host_state?))
+        caret_rect_in_viewport(
+            view,
+            &self.layouts,
+            position,
+            self.bounced_picture(self.host_state?),
+        )
     }
 
     fn character_rects_in(&self, input: &InputText, range: InputRange) -> Vec<RangeRect> {
