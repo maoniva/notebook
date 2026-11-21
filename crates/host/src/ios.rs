@@ -26,7 +26,6 @@ mod text_positions;
 #[cfg(target_os = "ios")]
 mod text_view_reference;
 
-#[cfg(not(target_os = "ios"))]
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -108,4 +107,20 @@ pub use crate::apple::data_folder;
 #[must_use]
 pub const fn data_folder(_identifier: &str) -> Option<PathBuf> {
     None
+}
+
+/// The folder of the app's bundle on iOS, which holds the program and the files it was bundled with. It is `None`
+/// on every other platform, and when the program's own path cannot be read.
+#[must_use]
+pub fn bundle_folder() -> Option<PathBuf> {
+    #[cfg(target_os = "ios")]
+    {
+        std::env::current_exe()
+            .ok()
+            .and_then(|program| program.parent().map(std::path::Path::to_path_buf))
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        None
+    }
 }

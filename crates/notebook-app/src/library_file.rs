@@ -9,6 +9,10 @@ pub const APP_IDENTIFIER: &str = "com.avinoam.notebook-rust";
 /// The name of the library file in the app's data folder.
 pub const LIBRARY_FILE_NAME: &str = "library.sqlite";
 
+/// The name of the starter library in an iOS app's bundle, which a build shared with the large generated library
+/// carries (`tools/share-iphone.sh --library`).
+pub const STARTER_LIBRARY_FILE_NAME: &str = "starter-library.sqlite";
+
 /// Why the app will not open a library file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LibraryFileRefused {
@@ -22,6 +26,13 @@ pub enum LibraryFileRefused {
     MoreThanOneNamed {
         /// The program.
         program: String,
+    },
+    /// The starter library could not be copied into place.
+    StarterNotCopied {
+        /// The starter library.
+        starter_library: PathBuf,
+        /// What the operating system said.
+        reason: String,
     },
     /// The folder that holds the file could not be made.
     FolderNotMade {
@@ -42,6 +53,14 @@ impl std::fmt::Display for LibraryFileRefused {
                 file.display()
             ),
             Self::MoreThanOneNamed { program } => write!(f, "usage: {program} [library-file]"),
+            Self::StarterNotCopied {
+                starter_library,
+                reason,
+            } => write!(
+                f,
+                "the starter library {} could not be copied: {reason}",
+                starter_library.display()
+            ),
             Self::FolderNotMade { folder, reason } => {
                 write!(
                     f,
@@ -116,6 +135,39 @@ pub fn prepare_library_file(
         return Err(refused());
     }
     Ok(file)
+}
+
+/// Copies `starter_library` to `library_file` when the starter exists and no file is there yet. A file already there
+/// is left untouched.
+///
+/// The copy is made beside `library_file` and then linked into place, which fails rather than replaces when a file
+/// appeared there meanwhile, so the library file is never half a copy and never overwritten.
+///
+/// # Errors
+///
+/// Refuses when the starter library exists but cannot be copied into place.
+pub fn place_starter_library(
+    library_file: &Path,
+    starter_library: &Path,
+) -> Result<(), LibraryFileRefused> {
+    let refused = |error: std::io::Error| LibraryFileRefused::StarterNotCopied {
+        starter_library: starter_library.to_path_buf(),
+        reason: error.to_string(),
+    };
+    if library_file.try_exists().map_err(refused)? || !starter_library.try_exists().map_err(refused)? {
+        return Ok(());
+    }
+    let mut partial_name = library_file.as_os_str().to_owned();
+    partial_name.push(".starter-partial");
+    let partial = PathBuf::from(partial_name);
+    let placed = std::fs::copy(starter_library, &partial)
+        .and_then(|_bytes| std::fs::hard_link(&partial, library_file));
+    let removed = std::fs::remove_file(&partial);
+    match placed {
+        Ok(()) => removed.map_err(refused),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(refused(error)),
+    }
 }
 
 fn in_another_apps_data_folder(file: &Path) -> bool {
