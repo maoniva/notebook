@@ -1,6 +1,6 @@
 use notebook_drawing::lay_out_block;
 use notebook_store::PlaceRequest;
-use notebook_view::NotebookView;
+use notebook_view::{EstimatedPlace, NotebookView};
 
 use super::NotebookApp;
 use crate::block_layouts::list_numbers;
@@ -46,9 +46,6 @@ impl NotebookApp {
             return 0;
         };
         let environment = text_layout_environment(state, self.model.text_size());
-        let viewport_height = i64::from(self.viewport_height());
-        let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
-        let block_below_viewport_top = signed(estimated.block_top) - signed(viewport_offset);
         let loaded = self.library.loaded_blocks();
         let numbers = list_numbers(self.library.list_numbering_before_loaded(), loaded);
         let Some(place) = self.library.place_of(block) else {
@@ -56,10 +53,7 @@ impl NotebookApp {
         };
         let amount = amount.unwrap_or(loaded.len()).max(1);
         let (mut first, mut last) = (place, place);
-        let (mut above, mut below) = (
-            -block_below_viewport_top,
-            block_below_viewport_top - viewport_height,
-        );
+        let (mut above, mut below) = self.reach_past_viewport_edges(estimated);
         let mut laid_out = 0;
         let mut index = place;
         loop {
@@ -100,6 +94,16 @@ impl NotebookApp {
             view.set_laid_out_run_at(run, block, estimated.top_in_note);
         }
         laid_out
+    }
+
+    fn reach_past_viewport_edges(&self, estimated: EstimatedPlace) -> (i64, i64) {
+        let viewport_height = i64::from(self.viewport_height());
+        let viewport_offset = self.view.as_ref().map_or(0, NotebookView::viewport_offset);
+        let block_below_viewport_top = signed(estimated.block_top) - signed(viewport_offset);
+        (
+            -block_below_viewport_top,
+            block_below_viewport_top - viewport_height,
+        )
     }
 }
 
