@@ -6,7 +6,7 @@ use host_contract::{
 };
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
-use notebook_editor::{Action, NamedAction, ToolbarShowing, formats_throughout};
+use notebook_editor::{Action, NamedAction, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
@@ -47,10 +47,6 @@ impl NotebookApp {
             theme_for(state),
             state.abilities,
         ));
-    }
-
-    pub(super) fn show_toolbar(&mut self) {
-        self.apply_action(Action::ShowToolbar, self.last_event_time);
     }
 
     pub(super) fn follow_toolbar_shown(&mut self) {
@@ -129,12 +125,12 @@ impl NotebookApp {
             .is_some_and(|selection| !selection.is_caret())
     }
 
-    pub(super) fn show_toolbar_for_mouse_move(&mut self) {
+    pub(super) fn show_toolbar_for_mouse_move(&mut self, time: HostTime) {
         if self.model.toolbar() == ToolbarShowing::Hidden
             && self.selection_holds_characters()
             && self.model.selection() != self.toolbar.hidden_over
         {
-            self.show_toolbar();
+            self.apply_action(Action::ShowToolbar, time);
         }
     }
 
@@ -183,24 +179,28 @@ impl NotebookApp {
                 .is_some_and(|toolbar| toolbar.contains(point))
     }
 
-    pub(super) fn draw_toolbar(
+    pub(super) fn place_toolbar_for_frame(
         &mut self,
         state: HostState,
         time: HostTime,
-        display_list: &mut DisplayList,
+        bounce: i32,
     ) {
         let mut shown = std::mem::take(&mut self.toolbar);
         if let Some(toolbar) = shown.toolbar.as_mut() {
             toolbar.advance(time);
         }
         shown.drawn = self.model.toolbar() == ToolbarShowing::Shown
-            && self.place_toolbar(state, &mut shown).is_some();
-        match (shown.drawn, shown.toolbar.as_mut()) {
-            (true, Some(toolbar)) => toolbar.draw(display_list),
-            (false, Some(toolbar)) => toolbar.stop_scrolling(),
-            (_, None) => {}
+            && self.place_toolbar(state, &mut shown, bounce).is_some();
+        if let Some(toolbar) = shown.toolbar.as_mut().filter(|_| !shown.drawn) {
+            toolbar.stop_scrolling();
         }
         self.toolbar = shown;
+    }
+
+    pub(super) fn draw_toolbar(&self, display_list: &mut DisplayList) {
+        if let (true, Some(toolbar)) = (self.toolbar.drawn, self.toolbar.toolbar.as_ref()) {
+            toolbar.draw(display_list);
+        }
     }
 
     pub(super) fn drain_toolbar_requests(&mut self) {
@@ -278,7 +278,12 @@ impl NotebookApp {
         self.model.toolbar() == ToolbarShowing::Shown && self.model.selection().is_some()
     }
 
-    fn place_toolbar(&mut self, state: HostState, shown: &mut ShownToolbar) -> Option<()> {
+    fn place_toolbar(
+        &mut self,
+        state: HostState,
+        shown: &mut ShownToolbar,
+        bounce: i32,
+    ) -> Option<()> {
         let selection = self.model.selection()?;
         let toolbar_state = ToolbarState {
             clipboard_holds_paste: shown.clipboard_holds_paste,
@@ -289,9 +294,9 @@ impl NotebookApp {
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));
-        let placing = self.placing_caret()?;
+        let placing = self.placing_caret_at_bounce(bounce)?;
         let rect = self.selection_rect(selection)?;
-        let line_above_top = self.line_above_top(selection);
+        let line_above_top = self.line_above_top(selection, bounce);
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before =
             |one: TextPosition, other: TextPosition| placing.comes_before(one, other);
@@ -364,8 +369,8 @@ impl NotebookApp {
             && Some(end) == placing.end_of(last.block.id())
     }
 
-    fn line_above_top(&self, selection: Selection) -> Option<f32> {
-        let placing = self.placing_caret()?;
+    fn line_above_top(&self, selection: Selection, bounce: i32) -> Option<f32> {
+        let placing = self.placing_caret_at_bounce(bounce)?;
         let start = if placing.comes_before(selection.head, selection.anchor) {
             selection.head
         } else {

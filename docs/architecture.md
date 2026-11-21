@@ -157,8 +157,8 @@ screen:
 Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 with a patch that some
 other device planned; a move of the selection it causes is an action.
 
-Until the stages of `docs/design/interface-model.md` are done, part of this is still the old way: for typing,
-composing, pointer gestures, checkbox clicks, list drops and pastes, `notebook-app` plans the edit itself, writes
+Until the stages of `docs/design/interface-model.md` are done, part of this is still the old way: for pointer
+gestures, checkbox clicks and list drops, `notebook-app` plans the edit itself, writes
 the selection and ends undo steps from its handlers, and drawing a frame advances momentum and edge scrolling and
 places the toolbar.
 

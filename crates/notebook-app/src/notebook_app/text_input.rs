@@ -5,15 +5,13 @@ use host_contract::{
     TextUnit, WritingDirection,
 };
 use notebook_drawing::caret_rect_where_laid_out;
-use notebook_editing::Edit;
-use notebook_editor::{InputText, TypedPiece, UnitBoundaries, UnmovedChange, typed_pieces};
+use notebook_editor::{Action, InputText, TextRange, UnitBoundaries};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
+use notebook_view::{NotebookView, PlacedBlock};
 
 mod composing;
-
-pub use composing::OpenComposition;
 
 const NOTE_TEXT: InputContentType = InputContentType {
     multiline: true,
@@ -43,18 +41,23 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn follow_drawn_blocks_with_input_text(&mut self) {
+    pub(super) fn follow_shown_blocks_with_input_text(&mut self, bounce: i32) {
         let viewport_place = self
             .view
             .as_ref()
-            .map(|view| (view.viewport_offset(), self.drawn_bounce));
+            .map(|view| (view.viewport_offset(), bounce));
         let moved_on_screen = viewport_place != self.input_viewport_place;
         self.input_viewport_place = viewport_place;
         if !self.text_input_started {
             return;
         }
-        let stretch = self.stretch_over_screen_and_selection();
-        let text_moved = stretch != self.input_stretch && self.composition.is_none();
+        let shown = self
+            .view
+            .as_ref()
+            .map(NotebookView::blocks_in_viewport)
+            .unwrap_or_default();
+        let stretch = self.stretch_over_screen_and_selection(&shown);
+        let text_moved = stretch != self.input_stretch && self.model.composition().is_none();
         if text_moved {
             self.input_stretch = stretch;
         }
@@ -84,18 +87,17 @@ impl NotebookApp {
     }
 
     pub(super) fn follow_selection_with_input_text(&mut self) {
-        if self.composition.is_some() {
+        if self.model.composition().is_some() {
             return;
         }
-        self.input_stretch = self.stretch_over_screen_and_selection();
+        self.input_stretch = self.stretch_over_screen_and_selection(&self.last_frame.blocks);
     }
 
-    fn stretch_over_screen_and_selection(&self) -> Option<InputStretch> {
+    fn stretch_over_screen_and_selection(&self, shown: &[PlacedBlock]) -> Option<InputStretch> {
         let loaded = self.library.loaded_blocks();
         let place = |block: BlockId| self.library.place_of(block);
         let selection = self.model.selection()?;
-        let places: Vec<usize> = self
-            .drawn_blocks
+        let places: Vec<usize> = shown
             .iter()
             .map(|placed| placed.block)
             .chain([selection.anchor.block, selection.head.block])
@@ -116,14 +118,18 @@ impl NotebookApp {
         let Some(range) = range else {
             return InputText::default();
         };
-        InputText::new(
-            loaded[range]
-                .iter()
-                .map(|note_block| (note_block.block.id(), self.shown_text(&note_block.block))),
-        )
+        let shown = self.shown_composing_block();
+        InputText::new(loaded[range].iter().map(|note_block| {
+            let block = &note_block.block;
+            let text = match &shown {
+                Some(shown) if shown.id() == block.id() => shown.text(),
+                _ => block.text(),
+            };
+            (block.id(), text)
+        }))
     }
 
-    fn keep_input_stretch_after_typing(&mut self) {
+    pub(super) fn keep_input_stretch_after_typing(&mut self) {
         let Some(head) = self.model.selection().map(|selection| selection.head.block) else {
             return;
         };
@@ -142,12 +148,12 @@ impl NotebookApp {
         }
     }
 
-    fn input_range_positions(&self, range: InputRange) -> Option<(TextPosition, TextPosition)> {
+    fn input_range_positions(&self, range: InputRange) -> Option<TextRange> {
         let input = self.input_text();
-        Some((
-            input.text_position(range.start)?,
-            input.text_position(range.end)?,
-        ))
+        Some(TextRange {
+            start: input.text_position(range.start)?,
+            end: input.text_position(range.end)?,
+        })
     }
 
     fn rect_at(&self, position: TextPosition) -> Option<Rect> {
@@ -286,79 +292,64 @@ impl TextInputDocument for NotebookApp {
         let Some(range) = self.input_range_after_reading_selection(range) else {
             return;
         };
-        self.hide_toolbar();
-        if self.composition.is_some() {
-            if let Some(range) = self.range_without_composition(range) {
-                let finishes_deletion = self
-                    .let_go_of_composition()
-                    .is_some_and(|composition| composition.finishes_deletion());
-                self.library.end_undo_step();
-                if self.replace_input_range(range, text) && finishes_deletion {
-                    self.library.join_latest_undo_steps();
-                }
-                self.library.end_undo_step();
-                return;
-            }
-            if self.replace_beside_composition(range, text) {
-                return;
-            }
-            self.end_composition();
-        }
-        self.replace_input_range(range, text);
+        let Some(over) = self.input_range_positions(range) else {
+            self.hide_toolbar();
+            return;
+        };
+        self.wait_for_storage();
+        self.apply_action(
+            Action::Type {
+                over,
+                text: text.to_owned(),
+            },
+            self.last_event_time,
+        );
     }
 
-    fn set_composing(&mut self, mut composition: Composition) {
+    fn set_composing(&mut self, composition: Composition) {
         let Some(range) = self.input_range_after_reading_selection(composition.range) else {
             return;
         };
-        composition.range = range;
-        self.hide_toolbar();
-        self.compose(composition);
+        let Some(over) = self.input_range_positions(range) else {
+            self.hide_toolbar();
+            return;
+        };
+        let deletes = over.start.block != over.end.block
+            || (!over.start.is_at(over.end)
+                && composition.text.chars().all(|c| matches!(c, '\n' | '\r')));
+        if deletes {
+            self.wait_for_storage();
+        }
+        self.apply_action(
+            Action::Compose {
+                over,
+                text: composition.text,
+                selection_in_text: composition.selection_in_text,
+                clauses: composition.clauses,
+            },
+            self.last_event_time,
+        );
     }
 
     fn end_composing(&mut self) {
-        self.end_composition();
+        self.apply_action(Action::EndComposing, self.last_event_time);
     }
 
     fn set_selection(&mut self, selection: InputSelection) {
-        let selection_before = self.model.selection();
-        self.set_input_selection(selection);
-        if self.model.selection() != selection_before {
-            self.hide_toolbar();
+        let input = self.input_text();
+        if let (Some(anchor), Some(head)) = (
+            input.text_position(selection.anchor),
+            input.text_position(selection.head),
+        ) {
+            self.apply_action(
+                Action::SelectFromPlatform(Selection { anchor, head }),
+                self.last_event_time,
+            );
         }
     }
 }
 
 impl NotebookApp {
-    fn replace_input_range(&mut self, range: InputRange, text: &str) -> bool {
-        let Some((start, end)) = self.input_range_positions(range) else {
-            return false;
-        };
-        self.load_blocks_beside(start);
-        self.load_blocks_beside(end);
-        let before = self.model.selection();
-        self.select_from_to(start, end);
-        let joined = self.is_one_line_break(start, end);
-        if joined && !self.apply_edit(&Edit::JoinBlock { block: end.block }) {
-            if let Some(before) = before {
-                self.apply_unmoved(UnmovedChange::SetSelection(before));
-            }
-            return false;
-        }
-        let mut pieces = typed_pieces(text);
-        if pieces.is_empty() {
-            pieces.push(TypedPiece::Text(String::new()));
-        }
-        let typed = self.type_pieces(&pieces);
-        self.keep_input_stretch_after_typing();
-        self.caret_blink.restart(self.last_event_time);
-        if let Some(selection) = self.model.selection() {
-            self.reveal(selection.head);
-        }
-        self.requests.push(HostRequest::Frame);
-        joined || typed
-    }
-
     pub(super) fn selection_in_input(&self) -> InputSelection {
         let input = self.input_text();
         let offset_of = |position| input.input_offset(position).unwrap_or_default();
@@ -369,28 +360,6 @@ impl NotebookApp {
                 head: offset_of(selection.head),
             })
     }
-
-    fn set_input_selection(&mut self, selection: InputSelection) {
-        let input = self.input_text();
-        let (Some(anchor), Some(head)) = (
-            input.text_position(selection.anchor),
-            input.text_position(selection.head),
-        ) else {
-            return;
-        };
-        let (anchor, head) = self.model.selection().map_or((anchor, head), |kept| {
-            let keep =
-                |set: TextPosition, kept: TextPosition| if set.is_at(kept) { kept } else { set };
-            (keep(anchor, kept.anchor), keep(head, kept.head))
-        });
-        self.apply_unmoved(UnmovedChange::LetGoOfTypingFormatUnless(Selection {
-            anchor,
-            head,
-        }));
-        self.apply_unmoved(UnmovedChange::SetSelection(Selection { anchor, head }));
-        self.caret_blink.restart(self.last_event_time);
-        self.requests.push(HostRequest::Frame);
-    }
 }
 
 impl NotebookApp {
@@ -400,18 +369,5 @@ impl NotebookApp {
             .map(|selection| selection.head)
             .filter(|head| head.is_at(position))
             .unwrap_or(position)
-    }
-
-    fn is_one_line_break(&self, start: TextPosition, end: TextPosition) -> bool {
-        let input = self.input_text();
-        let next_after_start = input
-            .blocks()
-            .skip_while(|block| *block != start.block)
-            .nth(1);
-        let start_is_block_end = input
-            .block_range(start.block)
-            .zip(input.input_offset(start))
-            .is_some_and(|(range, offset)| range.end == offset);
-        next_after_start == Some(end.block) && start_is_block_end && end.text_offset.get() == 0
     }
 }

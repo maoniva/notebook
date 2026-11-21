@@ -5,7 +5,7 @@ use drawing_vello::{Image, RendererPreparation};
 use geometry::{Point, Scale, Size};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
-    RequestId, ScrollPhase, ScrollerMotion, ServiceResult, WindowPlace,
+    RequestId, ScrollerMotion, ServiceResult, WindowPlace,
 };
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
@@ -14,20 +14,16 @@ use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSView, NSWindow,
     NSWindowOcclusionState,
 };
-use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::CATransaction;
 
 use super::MACOS_ABILITIES;
-use super::ScrollEventPhase;
 use super::application::{keep_in_sight, make_window};
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
-use super::scroll_playing::send_scroll_event;
 use crate::apple::{ScrollerHost, StartingState, ViewSize};
 use crate::fallback_preferences::fallback_preferences;
 use crate::frame_log::FrameLog;
-use crate::platform_input::WheelDelta;
 
 mod input;
 mod placing;
@@ -386,31 +382,6 @@ impl<A: App> DrivenWindow<A> {
     /// Holds the modifier keys `modifiers`, as `AppKit`'s events carry them.
     pub const fn set_modifiers(&mut self, modifiers: Modifiers) {
         self.taking.modifiers = modifiers;
-    }
-
-    /// Sends the scroll view under the mouse a scroll event of the platform's, made in process: lines from a wheel
-    /// that clicks, or points from a trackpad, where `delta` is in device pixels. The scroll view moves as the
-    /// platform would move it, a child handing what is across its axis to the window's scroll view, and the app
-    /// hears of the move at the next refresh, so this gives `Ignored`.
-    pub fn turn_wheel(&mut self, delta: WheelDelta, phase: ScrollPhase) -> EventOutcome {
-        let scale = f64::from(self.host.state().area.scale.0);
-        let (unit, delta) = match delta {
-            WheelDelta::Lines { x, y } => (CGScrollEventUnit::Line, (f64::from(x), f64::from(y))),
-            WheelDelta::DevicePixels { x, y } => (CGScrollEventUnit::Pixel, (x / scale, y / scale)),
-        };
-        let gesture = match phase {
-            ScrollPhase::Wheel => ScrollEventPhase::Absent,
-            ScrollPhase::FingerStart => ScrollEventPhase::Began,
-            ScrollPhase::FingerMove => ScrollEventPhase::Changed,
-            ScrollPhase::FingerEnd => ScrollEventPhase::Ended,
-        };
-        let scroll_view = self
-            .views
-            .children
-            .scroll_view_at(self.taking.pointer)
-            .unwrap_or(&self.views.scroll_view);
-        send_scroll_event(scroll_view, unit, delta, gesture);
-        EventOutcome::Ignored
     }
 
     /// Asks the platform for a window whose inside is `size` pixels, and tells the app of it as the host's layout

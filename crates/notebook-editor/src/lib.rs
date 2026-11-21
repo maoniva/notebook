@@ -7,9 +7,9 @@
 //! loaded blocks.
 //!
 //! [`InterfaceModel`] is the interface model: the selection with its caret goal, the typing format, whether the
-//! toolbar shows, the text size and window focus. [`InterfaceModel::apply`] is the one way to change it: it applies an
-//! [`Action`] over a [`LoadedNotebook`], planning the edits the action makes, and gives back the changes to the
-//! content and what to ask of the host, or the blocks to read first.
+//! toolbar shows, the text size, window focus and an input method's [`Composition`]. [`InterfaceModel::apply`] is
+//! the one way to change it: it applies an [`Action`] over a [`LoadedNotebook`], planning the edits the action makes,
+//! and gives back the changes to the content and what to ask of the host, or the blocks to read first.
 //!
 //! Typing has its meaning here too: [`InputText`] is the input text the platform's text input queries, the blocks
 //! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text
@@ -39,6 +39,7 @@ mod interface_model;
 mod key_chords;
 mod kinds;
 mod list_drag_lift;
+mod list_drag_outcomes;
 mod list_drag_place;
 mod list_drag_slides;
 mod list_dragging;
@@ -61,20 +62,22 @@ pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, Dra
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
-    Action, Applied, Ask, ContentChange, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst,
-    StepPatch, TextSizeSteps, ToolbarShowing, TypingFormat, UnmovedChange,
+    Action, Applied, Ask, Composition, ContentChange, InterfaceModel, LoadedNotebook,
+    NoteBlockCount, ReadFirst, StepPatch, TextRange, TextSizeSteps, ToolbarShowing, TypingFormat,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
 pub use list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
+pub use list_drag_outcomes::{
+    ListDragFrame, ListDragMove, ListDragRelease, ListDragScene, MovedBlock,
+};
 pub use list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
 pub use list_dragging::{
-    LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragFrame,
-    ListDragRelease, ListDragScene, ListDragging, MovedBlock,
+    LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragging,
 };
 pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use new_note_pull::{NewNotePull, PullChange};
-pub use pointer_selecting::PointerSelecting;
+pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};
 pub use text_commands::action_for_text_command;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 pub use unit_boundaries::UnitBoundaries;

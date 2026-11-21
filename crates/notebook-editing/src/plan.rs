@@ -109,34 +109,51 @@ pub fn plan_replace_text(
         formats,
         ..
     } = *replacing;
-    let range = replacing;
     let note = NoteBlocks::around(run, block)?;
-    let old = note.block();
-    let text = old.text();
+    let changed = block_with_text_replaced(
+        note.block(),
+        replacing.start..replacing.end,
+        inserted,
+        formats,
+    )?;
+    let caret = caret_in(block, changed.text(), replacing.start + inserted.len());
+    Ok(note.finish(&replaced(&note, changed), selection, caret))
+}
+
+/// `block` with `replaced` of its text replaced by `inserted` in `formats`, as [`Edit::ReplaceText`] leaves it.
+///
+/// # Errors
+///
+/// Returns why it cannot: the range is not on the block's text, or `inserted` holds a line break or a NUL character.
+pub fn block_with_text_replaced(
+    block: &Block,
+    replaced: std::ops::Range<usize>,
+    inserted: &str,
+    formats: Formats,
+) -> Result<Block, Refusal> {
+    let text = block.text();
     let on_text = |byte: usize| text.is_char_boundary(byte);
-    if range.start > range.end || !on_text(range.start) || !on_text(range.end) {
+    if replaced.start > replaced.end || !on_text(replaced.start) || !on_text(replaced.end) {
         return Err(Refusal::OffTheText);
     }
     if inserted.contains(['\n', '\r', '\0']) {
         return Err(Refusal::TextNotAllowed);
     }
-    let new_text = [&text[..range.start], inserted, &text[range.end..]].concat();
+    let new_text = [&text[..replaced.start], inserted, &text[replaced.end..]].concat();
     let spans = spans_after_replacing(
-        old.spans(),
+        block.spans(),
         &Replacement {
-            start: range.start,
-            end: range.end,
+            start: replaced.start,
+            end: replaced.end,
             inserted_len: inserted.len(),
             formats,
         },
         &new_text,
     );
-    let caret = caret_in(block, &new_text, range.start + inserted.len());
-    let changed = rebuilt(old, |parts| {
-        parts.text.clone_from(&new_text);
+    Ok(rebuilt(block, |parts| {
+        parts.text = new_text;
         parts.spans = spans;
-    });
-    Ok(note.finish(&replaced(&note, changed), selection, caret))
+    }))
 }
 
 fn plan_split(

@@ -84,6 +84,27 @@ fn a_frame_that_was_not_drawn_fails_the_expectation_of_one() {
 }
 
 #[test]
+fn a_last_step_that_changes_the_frame_without_a_refresh_fails() {
+    let text = format!("{SCENE}window gains focus\nrefresh\npress keys for move left\n");
+
+    assert_eq!(
+        failure_of("unrefreshed-last-step", &text),
+        "7: after the last step, the app asked for a frame that differs from the one on screen, which a driven host \
+         presents while nothing happens"
+    );
+}
+
+#[test]
+fn a_last_step_that_asks_for_the_frame_on_screen_passes_without_a_refresh() {
+    let text = format!("{SCENE}refresh\npress keys for move left\n");
+
+    assert_eq!(
+        run_script(&script_path("unchanged-last-step"), &text),
+        Ok(())
+    );
+}
+
+#[test]
 fn a_frame_unlike_its_stored_image_names_both_images() {
     let text = format!("{SCENE}refresh\nexpect frame like small-library-six-clicks-up\n");
     let stored = Path::new(env!("CARGO_MANIFEST_DIR"))

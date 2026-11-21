@@ -1,27 +1,37 @@
-use host_contract::ClipboardContent;
+use host_contract::{ClipboardContent, ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, Patch, PlannedEdit, StepJoining};
-use notebook_model::{Block, BlockId, Formats, NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{
+    Block, BlockId, Formats, Fragment, Indent, NoteId, Selection, TextOffset, TextPosition,
+};
 
 use crate::actions::{NamedAction, NotebookEnd, TextSizeChange};
 use crate::caret_movement::{CaretBlock, SelectionWithCaretGoal};
+use crate::click_counting::SelectingBy;
 use crate::typing::typing_formats;
 
 mod applying;
+mod composing;
+mod gestures;
 mod named;
 mod new_note;
 mod note_ends;
+mod typing;
 
 use applying::Applying;
+pub use composing::Composition;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
-/// It holds the selection with its caret goal, the typing format, whether the toolbar shows, the text size and
-/// whether the window has the keyboard's focus. It changes only when an action is applied, through [`InterfaceModel::apply`].
+/// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
+/// toolbar shows, the list item a list drag lifted, the text size and whether the window has the keyboard's focus.
+/// It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
     selection: Option<SelectionWithCaretGoal>,
     typing_format: Option<TypingFormat>,
+    composition: Option<Composition>,
     toolbar: ToolbarShowing,
+    dragged_list_item: Option<BlockId>,
     text_size: u16,
     text_size_steps: TextSizeSteps,
     window_focused: bool,
@@ -77,7 +87,10 @@ impl TextSizeSteps {
 }
 
 /// Something the interface asks the app to do: a named action, or one that carries what input made.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// A text position that an action from the platform's text input names in the composing block is in the block as it
+/// is shown, with the composing text in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
     /// An action from the action table, named by a key, a text command, a control or a script.
     Named(NamedAction),
@@ -89,6 +102,65 @@ pub enum Action {
     ShowToolbar,
     /// Hides the toolbar.
     HideToolbar,
+    /// A press of the pointer on text, with the selection it makes: a caret, a word or a block, as `by` says, or the
+    /// selection extended from its anchor with Shift. A press of the primary button that leaves a caret hides the
+    /// toolbar, and one that selects characters leaves it as it was; a press of the secondary button, a right-click,
+    /// puts a caret there and shows the toolbar.
+    Press {
+        /// The selection the press makes.
+        selection: Selection,
+        /// What the press selects by, from the clicks counted.
+        by: SelectingBy,
+        /// The button pressed.
+        button: PointerButton,
+    },
+    /// The press that began selecting is released. It shows the toolbar when the selection holds characters, and is
+    /// taken only then.
+    ReleasePress,
+    /// Moves the selection head as a drag after a press moves the pointer, or scrolls the text under it.
+    DragSelection(Selection),
+    /// Checks or unchecks the checkbox list item, as a click or a tap on its list marker does.
+    ToggleCheckedAt(BlockId),
+    /// Notes the list item a list drag lifted.
+    LiftListItem(BlockId),
+    /// Drops the list item a list drag lifted into the gap among the other blocks of its list, at the indent. It is
+    /// taken when the item lands somewhere new.
+    DropListItem {
+        /// How many of the other blocks of its list come before it.
+        gap: usize,
+        /// The indent it lands at.
+        indent: Indent,
+    },
+    /// Lets go of the list item a list drag lifted, which goes back where it was.
+    PutBackListItem,
+    /// The platform's text input sets the selection.
+    SelectFromPlatform(Selection),
+    /// The platform's text input replaces `over` with `text`, ending any composition, and puts the caret after it.
+    Type {
+        /// The text replaced.
+        over: TextRange,
+        /// The text put in its place, which may hold line breaks.
+        text: String,
+    },
+    /// The platform's text input opens or changes the composition: `text` is composed over `over`.
+    Compose {
+        /// The text the composing text replaces: the open composition, or text beside it.
+        over: TextRange,
+        /// The composing text.
+        text: String,
+        /// The selection within the composing text, relative to its start.
+        selection_in_text: InputRange,
+        /// The clauses of the composing text, relative to its start.
+        clauses: Vec<ComposingClause>,
+    },
+    /// The platform's text input ends the composition, keeping its text.
+    EndComposing,
+    /// The app ends the composition, keeping its text, before a change of its own, and tells the platform.
+    FinishComposing,
+    /// The clipboard's reply to a paste holds a fragment, to put in place of the selection.
+    PasteArrived(Fragment),
+    /// The clipboard says the content of a cut of `Selection` is written, so the selection can be deleted.
+    CutWritten(Selection),
     /// The platform would show its own edit menu, as when the person selects text or taps the caret where it
     /// already is. It shows the toolbar, but hides it when `after_tap_in_place` and the selection is a caret with the
     /// toolbar shown: tapping the caret in place again hides the toolbar.
@@ -96,24 +168,15 @@ pub enum Action {
         /// It follows a short tap that left the selection as it was.
         after_tap_in_place: bool,
     },
-    /// A change made by input that does not send its own actions yet.
-    Unmoved(UnmovedChange),
 }
 
-/// A change to the interface model from input that does not send its own actions yet.
-///
-/// Typing, the platform's text input calls, composing, pointer gestures, checkbox clicks, list drag and the edits the
-/// app still plans itself make their changes through it.
+/// A stretch of text between two text positions, from `start` to `end` in notebook order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UnmovedChange {
-    /// Sets the selection, with no caret goal.
-    SetSelection(Selection),
-    /// Moves the typing format to the selection when it was set at `typed_at`, as typing at it does.
-    KeepTypingFormatAt(Selection),
-    /// Lets go of the typing format unless it was set at `selection`.
-    LetGoOfTypingFormatUnless(Selection),
-    /// Lets go of the typing format.
-    LetGoOfTypingFormat,
+pub struct TextRange {
+    /// Where it starts.
+    pub start: TextPosition,
+    /// Where it ends.
+    pub end: TextPosition,
 }
 
 /// What applying an action reads, and the ids it is given for what it makes.
@@ -181,6 +244,8 @@ pub enum ContentChange {
     EditWithoutUndo(PlannedEdit),
     /// End the open undo step.
     EndUndoStep,
+    /// Join the latest undo step to the one before it.
+    JoinLatestUndoSteps,
     /// Apply the patch that [`LoadedNotebook::step_to_undo`] gave.
     Undo,
     /// Apply the patch that [`LoadedNotebook::step_to_redo`] gave.
@@ -207,6 +272,8 @@ pub enum Ask {
     ReadClipboard,
     /// Show the platform's edit menu.
     ShowEditMenu,
+    /// Tell the platform the composition ended, when the app ended it.
+    EndPlatformComposing,
     /// Tell the platform's text input that the selection changed, and the text when `text` is true.
     TellTextInput {
         /// Whether the text changed too.
@@ -236,14 +303,16 @@ pub enum ReadFirst {
 }
 
 impl InterfaceModel {
-    /// A model at `text_size`, with no selection, no typing format, the toolbar hidden and the window without the
+    /// A model at `text_size`, with no selection, no typing format, no composition, the toolbar hidden and the window without the
     /// keyboard's focus.
     #[must_use]
     pub const fn new(text_size: u16, text_size_steps: TextSizeSteps) -> Self {
         Self {
             selection: None,
             typing_format: None,
+            composition: None,
             toolbar: ToolbarShowing::Hidden,
+            dragged_list_item: None,
             text_size,
             text_size_steps,
             window_focused: false,
@@ -277,10 +346,22 @@ impl InterfaceModel {
         }
     }
 
+    /// The input method's open composition.
+    #[must_use]
+    pub const fn composition(&self) -> Option<&Composition> {
+        self.composition.as_ref()
+    }
+
     /// Whether the toolbar shows.
     #[must_use]
     pub const fn toolbar(&self) -> ToolbarShowing {
         self.toolbar
+    }
+
+    /// The list item a list drag lifted, until it drops or goes back.
+    #[must_use]
+    pub const fn dragged_list_item(&self) -> Option<BlockId> {
+        self.dragged_list_item
     }
 
     /// The text size, in whole pixels.
@@ -324,12 +405,39 @@ impl InterfaceModel {
                 changed.toolbar = ToolbarShowing::Hidden;
                 true
             }
-            Action::EditMenuWanted { after_tap_in_place } => {
-                changed.toolbar = self.toolbar_when_edit_menu_wanted(after_tap_in_place);
+            Action::Press { .. }
+            | Action::ReleasePress
+            | Action::DragSelection(_)
+            | Action::ToggleCheckedAt(_)
+            | Action::LiftListItem(_)
+            | Action::DropListItem { .. }
+            | Action::PutBackListItem => changed.apply_gesture(&action, &mut applying)?,
+            Action::SelectFromPlatform(selection) => {
+                changed.select_from_platform(selection);
                 true
             }
-            Action::Unmoved(change) => {
-                changed.apply_unmoved(change);
+            Action::Type { over, text } => changed.type_text(over, &text, &mut applying)?,
+            Action::Compose {
+                over,
+                text,
+                selection_in_text,
+                clauses,
+            } => changed.compose(
+                over,
+                composing::ComposingText {
+                    text,
+                    selection_in_text,
+                    clauses,
+                    finishes_deletion: false,
+                },
+                &mut applying,
+            )?,
+            Action::EndComposing => changed.end_composition(&mut applying)?,
+            Action::FinishComposing => changed.finish_composition(&mut applying)?,
+            Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
+            Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
+            Action::EditMenuWanted { after_tap_in_place } => {
+                changed.toolbar = self.toolbar_when_edit_menu_wanted(after_tap_in_place);
                 true
             }
         };
@@ -356,28 +464,6 @@ impl InterfaceModel {
         }
         self.set_selection(Selection::caret(caret));
         true
-    }
-
-    fn apply_unmoved(&mut self, change: UnmovedChange) {
-        match change {
-            UnmovedChange::SetSelection(selection) => self.set_selection(selection),
-            UnmovedChange::KeepTypingFormatAt(typed_at) => {
-                if let (Some(held), Some(selection)) = (self.typing_format.as_mut(), self.selection)
-                    && held.caret == typed_at
-                {
-                    held.caret = selection.selection();
-                }
-            }
-            UnmovedChange::LetGoOfTypingFormatUnless(selection) => {
-                if self
-                    .typing_format
-                    .is_some_and(|held| held.caret != selection)
-                {
-                    self.typing_format = None;
-                }
-            }
-            UnmovedChange::LetGoOfTypingFormat => self.typing_format = None,
-        }
     }
 
     const fn set_selection(&mut self, selection: Selection) {

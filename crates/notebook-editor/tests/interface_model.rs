@@ -4,13 +4,15 @@ use notebook_editing::{LoadedRun, Patch};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, CaretMovement, ContentChange, InterfaceModel, LoadedNotebook,
     NamedAction, NoteBlockCount, NoteEnd, NotebookEnd, ReadFirst, StepPatch, TextSizeChange,
-    TextSizeSteps, ToolbarShowing, UnmovedChange,
+    TextSizeSteps, ToolbarShowing,
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
     TextOffset, TextPosition, Time,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
+
+mod text_input;
 
 const STEPS: TextSizeSteps = TextSizeSteps {
     sizes: &[11, 13, 15],
@@ -28,7 +30,7 @@ fn id(number: u8) -> Id {
     Id::new(Time::from_unix_millis(1_700_000_000_000), [number; 10])
 }
 
-fn block_id(number: u8) -> BlockId {
+pub fn block_id(number: u8) -> BlockId {
     BlockId::new(id(number))
 }
 
@@ -36,14 +38,14 @@ fn note_id(number: u8) -> NoteId {
     NoteId::new(id(100 + number))
 }
 
-fn at(block: u8, text: &str, byte: usize) -> TextPosition {
+pub fn at(block: u8, text: &str, byte: usize) -> TextPosition {
     TextPosition::new(
         block_id(block),
         TextOffset::new(text, byte).expect("a character boundary"),
     )
 }
 
-fn caret(block: u8, text: &str, byte: usize) -> Selection {
+pub fn caret(block: u8, text: &str, byte: usize) -> Selection {
     Selection::caret(at(block, text, byte))
 }
 
@@ -53,7 +55,7 @@ enum UndoStep {
     Ready(Patch),
 }
 
-struct FixedNotebook {
+pub struct FixedNotebook {
     blocks: Vec<NoteBlock>,
     reaches_start: bool,
     reaches_end: bool,
@@ -65,7 +67,7 @@ struct FixedNotebook {
 }
 
 impl FixedNotebook {
-    fn of(blocks: &[(u8, &str)]) -> Self {
+    pub fn of(blocks: &[(u8, &str)]) -> Self {
         let mut fonts = Fonts::bundled();
         let mut order_key: Option<OrderKey> = None;
         let mut notes: Vec<NoteBlockCount> = Vec::new();
@@ -107,6 +109,18 @@ impl FixedNotebook {
             reads_made: Vec::new(),
             new_ids: 50,
         }
+    }
+}
+
+impl FixedNotebook {
+    pub fn with_kind(mut self, block: u8, kind: Kind) -> Self {
+        for note_block in &mut self.blocks {
+            if note_block.block.id() == block_id(block) {
+                let parts = note_block.block.clone().into_parts();
+                note_block.block = Block::new(BlockParts { kind, ..parts }).expect("a block");
+            }
+        }
+        self
     }
 }
 
@@ -174,19 +188,16 @@ impl LoadedNotebook for FixedNotebook {
     }
 }
 
-fn model_with(selection: Selection) -> InterfaceModel {
+pub fn model_with(selection: Selection) -> InterfaceModel {
     let mut model = InterfaceModel::new(13, STEPS);
     let mut notebook = FixedNotebook::of(&[]);
     model
-        .apply(
-            Action::Unmoved(UnmovedChange::SetSelection(selection)),
-            &mut notebook,
-        )
+        .apply(Action::DragSelection(selection), &mut notebook)
         .expect("setting the selection reads nothing");
     model
 }
 
-fn apply(
+pub fn apply(
     model: &mut InterfaceModel,
     action: NamedAction,
     notebook: &mut FixedNotebook,
@@ -194,7 +205,7 @@ fn apply(
     model.apply(Action::Named(action), notebook)
 }
 
-fn described(changes: &[ContentChange]) -> Vec<String> {
+pub fn described(changes: &[ContentChange]) -> Vec<String> {
     let texts = |patch: &Patch| {
         patch
             .put

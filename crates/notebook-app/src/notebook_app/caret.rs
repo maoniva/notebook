@@ -22,16 +22,20 @@ impl NotebookApp {
     /// A frame holds the caret as one fill among many, so this is how a script sees where it was drawn.
     #[must_use]
     pub const fn drawn_caret(&self) -> Option<Rect> {
-        self.drawn_caret
+        self.last_frame.caret
     }
 
     pub(super) fn placing_caret(&self) -> Option<PlacingCaret<'_>> {
+        self.placing_caret_at_bounce(self.last_frame.bounce)
+    }
+
+    pub(super) fn placing_caret_at_bounce(&self, bounce: i32) -> Option<PlacingCaret<'_>> {
         Some(PlacingCaret {
             view: self.view.as_ref()?,
             layouts: &self.layouts,
             library: &self.library,
             text_left: picture(self.host_state?).text_left,
-            bounce: self.drawn_bounce,
+            bounce,
         })
     }
 

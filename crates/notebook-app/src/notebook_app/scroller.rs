@@ -61,7 +61,7 @@ impl NotebookApp {
     /// The viewport offset stops at either end, so this is how a script sees the notes drawn moving with a bounce.
     #[must_use]
     pub const fn drawn_bounce(&self) -> i32 {
-        self.drawn_bounce
+        self.last_frame.bounce
     }
 
     pub(super) fn owns_scroller(&self) -> bool {

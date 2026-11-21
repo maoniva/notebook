@@ -276,6 +276,18 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(Self::refresh(self).is_some())
     }
 
+    fn finish(&mut self) -> Result<(), String> {
+        let on_screen = self.last_frame().cloned();
+        match Self::refresh(self) {
+            Some(frame) if Some(frame) != on_screen.as_ref() => Err(
+                "the app asked for a frame that differs from the one on screen, which a \
+                     driven host presents while nothing happens"
+                    .to_owned(),
+            ),
+            _ => Ok(()),
+        }
+    }
+
     fn force_frame(&mut self) -> Result<(), String> {
         Self::force_frame(self);
         Ok(())
