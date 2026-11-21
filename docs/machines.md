@@ -11,6 +11,10 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
+- A `git push` to `main` or a phase branch runs `livetree task verify` first (`.githooks/pre-push`). When verify
+  queues for long, the idle `ssh` connection to GitHub drops, and the push fails with exit code 141 after verify
+  passed. Keep the connection alive:
+  `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30" git push origin <branch>`.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
   ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
@@ -133,6 +137,9 @@ none of which is on an `ssh` command's `PATH`.
   the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance, so
   `expect frame like` compares there, allowing 2 in a channel for the graphics card (`docs/design/scripts.md`). A
   script whose app area is taller than the display's 900 points fails there.
+- From a batch started with `nohup`, `livetree task drive` fails before running any script: it refuses to nest the
+  display lease `tools/drive-mac.sh` takes inside its own task. Run `tools/drive-mac.sh [script-name ...]` directly
+  there, which leases the display itself.
 - `tools/compare-scrolling-mac.sh [scroll ...]` runs a scroll on the program and on `NSTextView` and prints where
   their traces differ (`docs/design/driving-a-host.md`, "Scroll traces on macOS"). It plays trackpad drags, wheel
   clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission, on the

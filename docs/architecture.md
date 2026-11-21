@@ -59,7 +59,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
 | `host-test` | The test host | A window |
-| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them | Notebook types |
+| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
@@ -67,7 +67,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier. | Layout, drawing, platform types |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
-| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, scrolling and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
+| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, edge scrolling while selecting and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
 | `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
 | `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
@@ -160,10 +160,8 @@ screen:
 Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 with a patch that some
 other device planned; a move of the selection it causes is an action.
 
-Until the stages of `docs/design/interface-model.md` are done, part of this is still the old way: for pointer
-gestures, checkbox clicks and list drops, `notebook-app` plans the edit itself, writes
-the selection and ends undo steps from its handlers, and drawing a frame advances momentum and edge scrolling and
-places the toolbar.
+One edit is still planned outside an action: an empty library's first note, which `notebook-app` plans and applies
+itself (`docs/not-yet.md`, "The interface model").
 
 Time and randomness are passed in from outside, so a test can run the whole path with a fixed clock and fixed ids.
 

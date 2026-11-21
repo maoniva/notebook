@@ -128,12 +128,13 @@ own formats, the highlighted A in highlight, and the headings' segments read T1,
 
 ## Scrolling sideways
 
-- A press on a control holds it, as before. Once the pointer moves 10 pixels along the bar from where it pressed, the
-  press becomes a **drag of the row**: the held control lets go without acting, and the row follows the pointer, kept
-  between its leading end and its trailing end. The release ends the drag. A press and release that move less than
-  that act on the control and leave the row where it is.
-- A finger, a mouse and a pen drag it alike. The row does not move on after a finger lifts, and a wheel or a trackpad
-  does not scroll it (`docs/not-yet.md`).
+- The row is the interface kit's scroll view along the bar, with no scroll bar (`docs/design/scroll-view.md`). Where
+  the host has scrollers, the platform's scroller takes a finger's drag, a trackpad and a wheel, with its momentum
+  and bounce. Where it has none, the scroll view makes the scrolling: a wheel's lines at one control's size each, a
+  trackpad's pixels, and a finger's drag, with momentum after the finger lifts and a stop at either end.
+- A press on a control holds it, as before. Once a finger moves 10 pixels along the bar from where it pressed, the
+  touch becomes a **drag of the row**: the held control lets go without acting. A press and release that move less
+  than that act on the control and leave the row where it is. A mouse's or a pen's drag never scrolls the row.
 - A finger's press takes the control whose column it is in, the room between items included, as before.
 - The row keeps where it was scrolled while the toolbar shows, kept within its ends when its controls change, such as
   Paste appearing.
