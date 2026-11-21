@@ -3,15 +3,16 @@ use std::time::Duration;
 use drawing_vello::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ScrollEvent,
-    Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    Appearance, EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
+    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
+    ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_phase::MousePhase;
+use crate::script::platform_steps::{change_appearance, press_platform_paste_control};
 
 /// A host a script runs against: the test host, or a real host's window driven by a program.
 ///
@@ -201,6 +202,17 @@ pub trait ScriptHost {
         Err("this host's platform reports no covered parts and no on-screen keyboard".to_owned())
     }
 
+    /// Changes the platform's appearance to `appearance`, as the person does in the platform's settings.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose appearance is the platform's.
+    fn change_appearance(&mut self, appearance: Appearance) -> Result<EventOutcome, String> {
+        Err(format!(
+            "this host cannot change the platform's appearance to {appearance:?}"
+        ))
+    }
+
     /// Moves the selection through the text input document, as the platform's selection gestures do.
     ///
     /// # Errors
@@ -227,7 +239,7 @@ pub trait ScriptHost {
     /// # Errors
     ///
     /// Returns why the host cannot tell.
-    fn last_paste_control(&self) -> Result<Option<Rect>, String> {
+    fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
         Err("this host cannot tell where the app lays the platform's paste control".to_owned())
     }
 
@@ -435,6 +447,10 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.set_state(state))
     }
 
+    fn change_appearance(&mut self, appearance: Appearance) -> Result<EventOutcome, String> {
+        Ok(change_appearance(self, appearance))
+    }
+
     fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
         self.set_selection(selection);
         Ok(EventOutcome::Handled)
@@ -448,25 +464,12 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.send_edit_menu_wanted(after_tap_in_place))
     }
 
-    fn last_paste_control(&self) -> Result<Option<Rect>, String> {
+    fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
         Ok(self.last_frame().and_then(|frame| frame.paste_control))
     }
 
     fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
-        if Self::state(self).abilities.paste_control != host_contract::PasteControl::Platform {
-            return Err("this host lays no paste control of the platform's".to_owned());
-        }
-        if self
-            .last_frame()
-            .and_then(|frame| frame.paste_control)
-            .is_none()
-        {
-            return Err(
-                "expected the last frame to name the platform's paste control, but it names none"
-                    .to_owned(),
-            );
-        }
-        Ok(self.send_text_command(host_contract::TextCommand::Paste))
+        press_platform_paste_control(self)
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {

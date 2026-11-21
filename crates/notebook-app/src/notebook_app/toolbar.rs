@@ -1,9 +1,9 @@
-use drawing::DisplayList;
+use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size, whole_pixels_covering};
 use host_contract::{
     Appearance, EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime,
-    PLAIN_TEXT_FORMAT, PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest,
-    ServiceResult,
+    PLAIN_TEXT_FORMAT, PlatformPasteControl, PointerEvent, PointerKind, RequestId, ScrollerMotion,
+    ServiceRequest, ServiceResult,
 };
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
@@ -280,9 +280,11 @@ impl NotebookApp {
         controls
     }
 
-    pub(super) fn drawn_paste_control(&self) -> Option<Rect> {
+    pub(super) fn drawn_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
         let toolbar = self.toolbar.toolbar.as_ref()?;
-        toolbar.platform_paste_rect().filter(|_| self.toolbar.drawn)
+        toolbar
+            .platform_paste_control(paper)
+            .filter(|_| self.toolbar.drawn)
     }
 
     pub(super) fn toolbar_reach_below_caret(&mut self, state: HostState) -> u32 {

@@ -1,5 +1,5 @@
-use drawing::DisplayList;
-use geometry::{Point, Scale, Size};
+use drawing::{Colour, DisplayList};
+use geometry::{Point, Rect, Scale, Size};
 
 use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace};
 
@@ -119,8 +119,31 @@ pub struct Frame {
     pub scale: Scale,
     /// What to draw, starting with the background over the whole app area.
     pub display_list: DisplayList,
-    /// Where a host whose [`HostAbilities::paste_control`](crate::HostAbilities) is
-    /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, in the app
-    /// area, or `None` when there is none to lay. Other hosts ignore it.
-    pub paste_control: Option<geometry::Rect>,
+    /// Where and how a host whose [`HostAbilities::paste_control`](crate::HostAbilities) is
+    /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, or `None`
+    /// when there is none to lay or none of it would show. Other hosts ignore it.
+    pub paste_control: Option<PlatformPasteControl>,
+}
+
+/// The platform's own paste control as a frame lays it: where, and in the colours the app draws its own words with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlatformPasteControl {
+    /// Where it goes, and what clips it.
+    pub place: ClippedPlace,
+    /// The colour of its word.
+    pub ink: Colour,
+    /// The colour behind its word, opaque, since a platform may draw a see-through one as black.
+    pub fill: Colour,
+}
+
+/// Where a view of the platform's goes over the app's drawing, in the app area: the whole rectangle it takes, and
+/// the rounded rectangle that clips it, outside which none of it shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClippedPlace {
+    /// The whole rectangle the view takes, perhaps partly outside the clip.
+    pub rect: Rect,
+    /// The rectangle the view is clipped to.
+    pub clip: Rect,
+    /// The radius of the clip's corners.
+    pub clip_corner_radius: f32,
 }

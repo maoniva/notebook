@@ -102,7 +102,7 @@ impl NotebookApp {
                 size: state.area.size,
                 scale: state.area.scale,
                 display_list,
-                paste_control: self.drawn_paste_control(),
+                paste_control: self.drawn_paste_control(picture.theme.paper),
             },
             last_frame: LastFrame {
                 blocks,

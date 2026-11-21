@@ -16,7 +16,7 @@ pub(super) struct PlatformRequests {
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,
-    pub(super) paste_control: Option<geometry::Rect>,
+    pub(super) paste_control: Option<host_contract::PlatformPasteControl>,
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
 }
@@ -63,8 +63,8 @@ impl<A: App> ScrollerHost<A> {
         self.platform.pasted_formats.take()
     }
 
-    /// Where the last frame asked for the platform's paste control, in the app area, or `None`.
-    pub const fn paste_control(&self) -> Option<geometry::Rect> {
+    /// Where and how the last frame asked for the platform's paste control, or `None`.
+    pub const fn paste_control(&self) -> Option<host_contract::PlatformPasteControl> {
         self.platform.paste_control
     }
 
