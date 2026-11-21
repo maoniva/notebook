@@ -549,3 +549,24 @@ moves it into `SelectFromPlatform`.
 The rules that come after are written into `apply`: when the toolbar shows and hides on the iPhone (#98) and with a
 mouse (#99), the keys for a note's ends (#100) and the hidden caret in an unfocused window (#101), which reads window
 focus when drawing.
+
+### Where the fourth stage departs from this note
+
+#97 built the fourth stage with these differences:
+
+- **The order of the step before drawing** is the order the frame took before, so that no script changes: momentum,
+  the edge scroll, reading and laying out around the viewport, the edge scroll's `DragSelection`, telling the host's
+  scroller, keeping the last frame, the list drag's scroll and slides, the input stretch, the new note control's
+  fade, the pull, the toolbar's place, and the caret's next wake. While the last frame is kept for a far place
+  (ADR 0013), the step stops after deciding to keep it, and drawing gives the kept frame back.
+- **The drawing function** is `NotebookApp::draw`, which takes the whole app by shared reference, so the models,
+  the view, the layouts and the controls with it. It gives back the frame and `LastFrame`: the blocks drawn with
+  their tops, where each was drawn and where the lifted item was, the caret's rectangle, the bounce, the paper drawn
+  in place of blocks and the scrolled distance. `App::draw_frame` advances, draws and keeps that record.
+- **Where the controls were placed** stays with each control: the toolbar's place and whether it shows, and the
+  rectangles of the new note control and the pull, are set in the step before drawing, which drawing then reads.
+- **The bounce.** `bounced_picture` gives the picture of the viewport with its bounce to drawing, to the rectangles
+  the platform asks for and to the step before drawing, which places the toolbar, the new note control and the
+  input stretch for the frame about to be drawn. Hit testing between frames reads the last frame's bounce.
+- **The edge scroll's `DragSelection`** still tells text input nothing, as #96 left it; the input stretch the step
+  follows tells the platform when the text on screen changed.

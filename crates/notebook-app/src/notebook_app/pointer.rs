@@ -72,7 +72,8 @@ impl NotebookApp {
         }
         let over_a_block = self.placing_caret().is_some_and(|placing| {
             let notebook_y = placing.notebook_y(point);
-            self.drawn_blocks
+            self.last_frame
+                .blocks
                 .iter()
                 .any(|placed| placed.holds(notebook_y))
         });
