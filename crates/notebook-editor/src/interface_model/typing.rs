@@ -75,7 +75,7 @@ impl InterfaceModel {
         text: &str,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        applying.read_beside_positions(&[range.start, range.end])?;
+        applying.read_beside_text_positions(&[range.start, range.end])?;
         let before = self.selection();
         self.select_from_to(range);
         let joined = is_one_line_break(applying.run(), range);
@@ -171,7 +171,7 @@ impl InterfaceModel {
         let Some(caret) = selection.caret_position() else {
             return Ok(false);
         };
-        let new_block = applying.new_ids().new_block_id();
+        let new_block = applying.new_block_id();
         let split = Edit::SplitBlock {
             at: caret,
             new_block,
@@ -210,7 +210,7 @@ impl InterfaceModel {
             return Ok(true);
         };
         let new_blocks = (1..fragment.blocks().len())
-            .map(|_| applying.new_ids().new_block_id())
+            .map(|_| applying.new_block_id())
             .collect();
         let edit = Edit::PutFragment(FragmentPut {
             start,

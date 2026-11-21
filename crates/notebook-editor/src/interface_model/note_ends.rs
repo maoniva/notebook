@@ -17,12 +17,12 @@ impl InterfaceModel {
         let Some(note_end) = read_note_end(selection.head, end, applying)? else {
             return Ok(false);
         };
-        let mut head = note_end.position;
+        let mut head = note_end.text_position;
         if head == selection.head
             && let Some(neighbour) = note_end.neighbour
             && let Some(neighbour_end) = read_note_end(neighbour, end, applying)?
         {
-            head = neighbour_end.position;
+            head = neighbour_end.text_position;
         }
         let moved = if head_move == HeadMove::KeepsAnchor {
             Selection {
@@ -39,7 +39,7 @@ impl InterfaceModel {
 }
 
 struct LoadedNoteEnd {
-    position: TextPosition,
+    text_position: TextPosition,
     neighbour: Option<TextPosition>,
 }
 
@@ -71,14 +71,14 @@ fn read_note_end(
         applying.read(ReadFirst::RestOfNotes(Selection::caret(in_note)))?;
     }
     let block = &run.blocks[place].block;
-    let position = match end {
+    let text_position = match end {
         NoteEnd::Start => TextPosition::start_of(block.id()),
         NoteEnd::End => TextPosition::end_of(block),
     };
     let neighbour =
         neighbour_place.map(|neighbour| TextPosition::start_of(run.blocks[neighbour].block.id()));
     Ok(Some(LoadedNoteEnd {
-        position,
+        text_position,
         neighbour,
     }))
 }

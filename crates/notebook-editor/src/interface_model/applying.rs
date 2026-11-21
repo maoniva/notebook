@@ -1,7 +1,7 @@
 use notebook_editing::{
     Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, apply_patch, plan_edit,
 };
-use notebook_model::{NoteBlock, Selection, TextPosition};
+use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition};
 
 use super::TextInputChange;
 use super::{Applied, Ask, ContentChange, LoadedNotebook, NoteBlockCount, ReadFirst, StepPatch};
@@ -16,9 +16,9 @@ pub struct Applying<'n, N> {
     edited_blocks: Option<Vec<NoteBlock>>,
 }
 
-/// Which way through the undo steps.
+/// Whether an action undoes the latest undo step or redoes the one undone last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Way {
+pub enum UndoOrRedo {
     Undo,
     Redo,
 }
@@ -53,24 +53,27 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     /// Asks for a screen of blocks past the loaded ones beside the selection head and then its anchor, where either
     /// is in the first or the last loaded block and the loaded blocks do not reach that end of the notebook.
     pub fn read_beside(&self, selection: Selection) -> Result<(), ReadFirst> {
-        self.read_beside_positions(&[selection.head, selection.anchor])
+        self.read_beside_text_positions(&[selection.head, selection.anchor])
     }
 
-    /// Asks for a screen of blocks past the loaded ones beside each of `positions` in turn, as
+    /// Asks for a screen of blocks past the loaded ones beside each of `text_positions` in turn, as
     /// [`Applying::read_beside`] does.
-    pub fn read_beside_positions(&self, positions: &[TextPosition]) -> Result<(), ReadFirst> {
-        for &position in positions {
-            if self.needs_blocks_beside(position) {
-                self.read(ReadFirst::BlocksBeside(position))?;
+    pub fn read_beside_text_positions(
+        &self,
+        text_positions: &[TextPosition],
+    ) -> Result<(), ReadFirst> {
+        for &text_position in text_positions {
+            if self.needs_blocks_beside(text_position) {
+                self.read(ReadFirst::BlocksBeside(text_position))?;
             }
         }
         Ok(())
     }
 
-    fn needs_blocks_beside(&self, position: TextPosition) -> bool {
+    fn needs_blocks_beside(&self, text_position: TextPosition) -> bool {
         let run = self.notebook.run();
         let is = |note_block: Option<&NoteBlock>| {
-            note_block.is_some_and(|note_block| note_block.block.id() == position.block)
+            note_block.is_some_and(|note_block| note_block.block.id() == text_position.block)
         };
         (is(run.blocks.first()) && !run.reaches_start)
             || (is(run.blocks.last()) && !run.reaches_end)
@@ -92,15 +95,21 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         self.notebook.notes()
     }
 
-    pub fn step(&self, way: Way) -> StepPatch<'_> {
-        match way {
-            Way::Undo => self.notebook.step_to_undo(),
-            Way::Redo => self.notebook.step_to_redo(),
+    pub fn step(&self, undo_or_redo: UndoOrRedo) -> StepPatch<'_> {
+        match undo_or_redo {
+            UndoOrRedo::Undo => self.notebook.step_to_undo(),
+            UndoOrRedo::Redo => self.notebook.step_to_redo(),
         }
     }
 
-    pub const fn new_ids(&mut self) -> &mut N {
-        self.notebook
+    /// An id for a block the action makes.
+    pub fn new_block_id(&mut self) -> BlockId {
+        self.notebook.new_block_id()
+    }
+
+    /// An id for a note the action makes.
+    pub fn new_note_id(&mut self) -> NoteId {
+        self.notebook.new_note_id()
     }
 
     /// Plans `edit` over the blocks as the edits made so far leave them, with `selection` the selection before it.

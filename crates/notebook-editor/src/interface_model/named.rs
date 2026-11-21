@@ -4,7 +4,7 @@ use notebook_editing::{
 };
 use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
-use super::applying::{Applying, Way};
+use super::applying::{Applying, UndoOrRedo};
 use super::{
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch,
     TextInputChange, ToolbarShowing, TypingFormat,
@@ -53,8 +53,8 @@ impl InterfaceModel {
             NamedAction::Delete(movement) => self.delete(movement, applying),
             NamedAction::Cut | NamedAction::Copy => Ok(self.copy(action, applying)),
             NamedAction::Paste => Ok(self.ask_to_paste(applying)),
-            NamedAction::Undo => self.step_through_undo(Way::Undo, applying),
-            NamedAction::Redo => self.step_through_undo(Way::Redo, applying),
+            NamedAction::Undo => self.step_through_undo(UndoOrRedo::Undo, applying),
+            NamedAction::Redo => self.step_through_undo(UndoOrRedo::Redo, applying),
             NamedAction::ToggleFormat(format) => Ok(self.toggle_format(format, applying)),
             NamedAction::SetKind(_)
             | NamedAction::ToggleListKind(_)
@@ -253,23 +253,23 @@ impl InterfaceModel {
 
     fn step_through_undo(
         &mut self,
-        way: Way,
+        undo_or_redo: UndoOrRedo,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let selection = match applying.step(way) {
+        let selection = match applying.step(undo_or_redo) {
             StepPatch::NoStep => return Ok(false),
             StepPatch::NotLoaded => {
-                applying.read(match way {
-                    Way::Undo => ReadFirst::UndoStep,
-                    Way::Redo => ReadFirst::RedoStep,
+                applying.read(match undo_or_redo {
+                    UndoOrRedo::Undo => ReadFirst::UndoStep,
+                    UndoOrRedo::Redo => ReadFirst::RedoStep,
                 })?;
                 return Ok(false);
             }
             StepPatch::Ready(patch) => patch.selection,
         };
-        applying.change(match way {
-            Way::Undo => ContentChange::Undo,
-            Way::Redo => ContentChange::Redo,
+        applying.change(match undo_or_redo {
+            UndoOrRedo::Undo => ContentChange::Undo,
+            UndoOrRedo::Redo => ContentChange::Redo,
         });
         self.set_selection(selection);
         applying.show_selection(selection, TextInputChange::TextAndSelection);

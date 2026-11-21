@@ -265,7 +265,7 @@ impl InterfaceModel {
         let moved = |byte: usize| byte.saturating_add_signed(replaced_moves_by);
         let replaced = composition.replaced_bytes();
         let replaced = moved(replaced.start)..moved(replaced.end);
-        let positions = applying.run().block(block).and_then(|stored| {
+        let replaced_after_typing = applying.run().block(block).and_then(|stored| {
             let at = |byte: usize| {
                 TextOffset::new(stored.block.text(), byte)
                     .ok()
@@ -276,9 +276,9 @@ impl InterfaceModel {
                 end: at(replaced.end)?,
             })
         });
-        if let Some(positions) = positions {
+        if let Some(replaced_after_typing) = replaced_after_typing {
             self.open_composition(
-                positions,
+                replaced_after_typing,
                 ComposingText {
                     text: composition.text,
                     selection_in_text,
