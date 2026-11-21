@@ -1,6 +1,7 @@
 # While a list item is lifted with the pointer within 44 pixels of the top or bottom of the viewport, the viewport
-# scrolls toward that edge, 20 pixels a second for each pixel the pointer is into that band, as dragging a selection
-# past the viewport does. The lifted item stays under the pointer, and lands where the scrolling has brought it.
+# scrolls toward that edge, 20 pixels a second for each pixel the pointer is into that band, a speed of its own that
+# does not follow dragging a selection past the viewport (drag-past-the-viewport.script). The lifted item stays under
+# the pointer, and lands where the scrolling has brought it.
 #
 # The notebook view is 64 + 20 items of 34 + 64 pixels, and opens scrolled to its end, 600 pixels above it. Item 6's
 # top is 64 + 5 times 34, at 26 in the viewport.

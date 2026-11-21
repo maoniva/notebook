@@ -1,8 +1,8 @@
 # Dragging past the top of the viewport scrolls the notebook view up while the button stays down, and the
-# selection head follows to the top of the viewport. The speed grows with the distance past the edge: 20 pixels a
-# second for each pixel, so 800 a second at 40 pixels past and 2000 at 100. It is measured on the host's clock from
-# the move past the edge, whatever the frames. Moving back inside the viewport stops it, and so does reaching the
-# top.
+# selection head follows to the top of the viewport. The speed is NSTextView's (docs/research/edge-scrolling.md): 10
+# pixels a second for each pixel past the edge and 60 more, so 460 a second at 40 pixels past and 1060 at 100. It is
+# measured on the host's clock from the move past the edge, whatever the frames. Moving back inside the viewport stops
+# it, and so does reaching the top.
 #
 # The library keeps every block between the selection anchor and the selection head loaded, though the anchor's
 # block ends up far further below the viewport than the three screens of blocks kept around it.
@@ -26,33 +26,32 @@ expect viewport offset 4761
 wait 100 ms
 refresh
 expect frame
-expect viewport offset 4681
+expect viewport offset 4715
 wait 1000 ms
 refresh
-expect viewport offset 3821
+expect viewport offset 4255
 
-# 100 pixels above.
+# 100 pixels above, for three seconds.
 move pointer to 240 -100
-wait 1000 ms
+wait 3000 ms
 refresh
-expect viewport offset 1821
-expect selection from note 4 block 12 offset 518 to note 1 block 9 offset 182
-expect blocks loaded from note 1 block 9 to note 4 block 12
+expect viewport offset 1075
+expect selection from note 4 block 12 offset 518 to note 1 block 4 offset 1327
+expect blocks loaded from note 1 block 4 to note 4 block 12
 
 # Back inside the viewport, the scrolling stops and the head follows the pointer.
 move pointer to 240 100
 refresh
 wait 100 ms
 refresh
-expect viewport offset 1821
+expect viewport offset 1075
 
-# Past the top again, the view reaches the top. The blocks read on the way above the viewport are shorter than their
-# estimates, so after the first second the viewport offset stops at 108, as a wheel moved as far would; the next
-# frame reaches 0. Once the viewport is at the top no more frames are asked for, even as the pointer moves on above it.
+# Past the top again, the view reaches the top: 1060 pixels in the first second, and the rest in the next frame. Once
+# the viewport is at the top no more frames are asked for, even as the pointer moves on above it.
 move pointer to 240 -100
 wait 1000 ms
 refresh
-expect viewport offset 108
+expect viewport offset 15
 wait 100 ms
 refresh
 expect frame
