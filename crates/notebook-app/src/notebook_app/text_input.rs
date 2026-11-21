@@ -4,7 +4,7 @@ use host_contract::{
     InputSelection, RangeRect, ReturnKey, TextDirection, TextInputDocument, TextInputRequest,
     TextUnit, WritingDirection,
 };
-use notebook_drawing::caret_rect_in_viewport;
+use notebook_drawing::caret_rect_where_laid_out;
 use notebook_editing::Edit;
 use notebook_editor::{InputText, TypedPiece, UnitBoundaries, typed_pieces};
 use notebook_model::{BlockId, Selection, TextPosition};
@@ -61,6 +61,22 @@ impl NotebookApp {
                     InputChanges {
                         text: text_moved,
                         selection: text_moved,
+                        geometry: true,
+                    },
+                )));
+        }
+    }
+
+    /// The host places the platform's caret and selection by adding the scroller offset, fraction included, to the
+    /// rectangles answered, while a frame is drawn for a viewport offset in whole pixels: a move within a pixel must
+    /// have them placed again, or they slide against the text by that fraction.
+    pub(super) fn follow_moved_fraction_with_input_text(&mut self) {
+        if self.text_input_started {
+            self.requests
+                .push(HostRequest::TextInput(TextInputRequest::Changed(
+                    InputChanges {
+                        text: false,
+                        selection: false,
                         geometry: true,
                     },
                 )));
@@ -136,12 +152,8 @@ impl NotebookApp {
 
     fn rect_at(&self, position: TextPosition) -> Option<Rect> {
         let view = self.view.as_ref()?;
-        caret_rect_in_viewport(
-            view,
-            &self.layouts,
-            position,
-            self.bounced_picture(self.host_state?),
-        )
+        let picture = self.bounced_picture(self.host_state?);
+        caret_rect_where_laid_out(view, &self.layouts, position, picture)
     }
 
     fn character_rects_in(&self, input: &InputText, range: InputRange) -> Vec<RangeRect> {

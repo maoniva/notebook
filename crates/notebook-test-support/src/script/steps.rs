@@ -217,7 +217,10 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Expect(Expectation::InputText(quoted(values)?)))
     }),
     ("expect caret rect at", read_expect_caret_rect_answered),
-    ("expect selection rects answered", read_expect_selection_rects_answered),
+    (
+        "expect selection rects answered",
+        read_expect_selection_rects_answered,
+    ),
     ("expect note", read_expect_note),
     ("expect note count", |values| {
         Ok(Step::Expect(Expectation::NoteCount(

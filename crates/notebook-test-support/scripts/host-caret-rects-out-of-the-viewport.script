@@ -1,0 +1,54 @@
+# A caret and a selection scrolled out of the viewport are answered where they lie, above or below it, so the
+# platform draws them scrolling away with their text and not at the top left corner of the app area.
+
+note
+  body "Line 01"
+  body "Line 02"
+  body "Line 03"
+  body "Line 04"
+  body "Line 05"
+  body "Line 06"
+  body "Line 07"
+  body "Line 08"
+  body "Line 09"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+host ios
+app area 390 by 300
+launched at 2026-11-20 09:00:00
+
+refresh
+expect frame
+expect caret at note 1 block 20 offset 7
+expect viewport offset 508
+expect blocks drawn at -2 32 66 100 134 168 202
+
+move scroller to 0 settled
+refresh
+expect frame
+expect viewport offset 0
+expect blocks drawn at 64 98 132 166 200 234 268
+expect input text "Line 01\nLine 02\nLine 03\nLine 04\nLine 05\nLine 06\nLine 07\nLine 08\nLine 09\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15\nLine 16\nLine 17\nLine 18\nLine 19\nLine 20"
+expect caret rect at 159 answered at 83 710 2 by 26
+
+platform selects 8 to 15
+refresh
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 7
+expect selection rects answered 23 98 60 by 26
+
+move scroller to 508 settled
+refresh
+expect frame
+expect viewport offset 508
+expect blocks drawn at -2 32 66 100 134 168 202
+expect selection rects answered 23 -410 60 by 26
+

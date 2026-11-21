@@ -122,6 +122,7 @@ impl NotebookApp {
         let scrolled_before = view.scrolled_distance();
         let bounce_before = self.scroller.map(|scroller| scroller.bounce(view));
         let paper_before = view.paper_above_first_note();
+        let scroller_offset_before = self.scroller.map(|scroller| scroller.scroller_offset);
         let offset_in_whole_pixels =
             u64::try_from(whole_pixels_at_most(pixels_from_f64(scroller_offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
@@ -135,6 +136,8 @@ impl NotebookApp {
             || bounce_before != Some(scroller.bounce(view))
         {
             self.requests.push(HostRequest::Frame);
+        } else if scroller_offset_before != Some(scroller_offset) {
+            self.follow_moved_fraction_with_input_text();
         }
     }
 }

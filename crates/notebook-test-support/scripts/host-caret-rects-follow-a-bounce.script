@@ -34,3 +34,9 @@ refresh
 expect bounce 30
 expect blocks drawn at 293 327
 expect selection rects answered 23 293 68 by 26, 23 327 51 by 26
+expect text input requests start, changed text and selection and geometry, changed geometry, changed geometry
+
+move scroller to 30.5 dragging
+refresh
+expect no frame
+expect text input requests changed geometry
