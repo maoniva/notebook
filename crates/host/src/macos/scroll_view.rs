@@ -148,7 +148,7 @@ impl HostScrollView {
     }
 
     /// How far the scroll view is moved from its start along its axis, in points.
-    pub fn offset(&self) -> f64 {
+    pub fn scroller_offset(&self) -> f64 {
         let origin = self.contentView().bounds().origin;
         match self.ivars().axis {
             ScrollAxis::Vertical => origin.y,
@@ -292,7 +292,7 @@ pub fn apply(
                 scroller.name.0,
                 scroller.extent,
                 scroller.scroller_offset,
-                scroll_view.offset(),
+                scroll_view.scroller_offset(),
                 scroll_view.motion()
             ),
         );

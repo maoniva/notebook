@@ -25,7 +25,7 @@ impl<A: App> DrivenWindow<A> {
         scroll_view.drive_to(scroller_offset, motion);
         let place = ScrollViewPlace {
             scroller: name,
-            scroller_offset: scroll_view.offset(),
+            scroller_offset: scroll_view.scroller_offset(),
             motion,
         };
         self.host.move_scroller(place, self.time)
@@ -44,7 +44,7 @@ impl<A: App> DrivenWindow<A> {
                     self.views.children.scroll_view(scroller.name)?
                 };
                 Some(Scroller {
-                    scroller_offset: scroll_view.offset(),
+                    scroller_offset: scroll_view.scroller_offset(),
                     extent: scroll_view.extent(),
                     ..scroller
                 })

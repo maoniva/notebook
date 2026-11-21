@@ -38,12 +38,6 @@ impl Toolbar {
         self.row_scroll.hide();
     }
 
-    /// How far the row is scrolled from its leading end, past either end while its scroller bounces.
-    #[must_use]
-    pub const fn row_scroll_offset(&self) -> f64 {
-        self.row_scroll.offset()
-    }
-
     pub(crate) fn place_row_scroll(&mut self) {
         self.row_scroll.place(ScrollPlace {
             region: self.row.rect(),

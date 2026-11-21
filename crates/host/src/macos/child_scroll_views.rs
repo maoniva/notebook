@@ -30,7 +30,7 @@ impl ChildScrollViews {
             let _ = host.move_scroller(
                 ScrollViewPlace {
                     scroller: child.name,
-                    scroller_offset: child.scroll_view.offset(),
+                    scroller_offset: child.scroll_view.scroller_offset(),
                     motion: child.scroll_view.motion(),
                 },
                 now,
