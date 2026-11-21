@@ -2,6 +2,7 @@
 mod application;
 #[cfg(target_os = "ios")]
 mod frame_drawing;
+mod handle_edge_scrolling;
 #[cfg(target_os = "ios")]
 mod key_presses;
 #[cfg(target_os = "ios")]
@@ -28,6 +29,7 @@ mod text_positions;
 #[cfg(target_os = "ios")]
 mod text_view_reference;
 
+pub use handle_edge_scrolling::{HANDLE_EDGE_BAND, HANDLE_EDGE_SCROLL_SPEEDS, HandleEdgeScrolling};
 use std::path::PathBuf;
 use std::time::Instant;
 
