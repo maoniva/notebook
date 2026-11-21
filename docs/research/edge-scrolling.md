@@ -109,15 +109,15 @@ time held since the finger came into the band; a finger that leaves the band and
   handle drag it sets nothing at all, so the host takes the drag over as it first scrolls: the end of the selection
   whose caret is nearer where the finger touched down is the one dragged, and from then until the finger lifts the
   host moves that end to the text under the finger, offset as the handle was from the finger at touch down. Held at
-  870 points, the selection ran from the start to line 568 when the finger lifted, where the app's text ended under
+  870 points, the selection ran from the start to line 588 when the finger lifted, where the app's text ended under
   the finger; `UITextView`'s ran to line 405 although it had scrolled to its end.
 - **The match.** Run against `UITextView` at 870 points, the scenario's last line gives how much later than
-  `UITextView` the app first scrolled each distance: by 10 and 20 points, 90 and 40 ms earlier, from the first
-  refresh at which each moved; from 50 to 10,000 points, between 40 ms earlier and 33 ms later. The tolerance is a
+  `UITextView` the app first scrolled each distance: by 10 and 20 points, 88 and 71 ms earlier, from the first
+  refresh at which each moved; from 50 to 10,000 points, between 38 ms earlier and 34 ms later. The tolerance is a
   twentieth of a second from 100 points on, where a refresh is a third of it, and 3 points before that, where
   `UITextView` moves a third of a point at a time and the first refresh at which each moved is uncertain by a frame
-  or two. Its distances each half second were 11, 25, 59, 247, 4,865 and 12,365 points against `UITextView`'s 8,
-  23, 54, 196, 4,583 and 12,375; at 2 s the curve climbs 700 points a second each tenth of a second, so a shift of
+  or two. Its distances each half second to 2.5 s were 11, 25, 58, 246 and 4,907 points against `UITextView`'s 8,
+  22, 53, 195 and 4,581; at 2 s the curve climbs 700 points a second each tenth of a second, so a shift of
   30 ms makes a quarter's difference there. After 3 s `UITextView` jumped to the end of its text, 7,000 points in
   0.2 s, and the comparison stops.
 - **Not measured.** `UITextView` at the top edge: the host scrolls up there on the same curve and band. A text view
