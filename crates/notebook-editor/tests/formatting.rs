@@ -36,10 +36,10 @@ fn block(number: u8, text: &str, bold: Option<(usize, usize)>) -> NoteBlock {
 }
 
 fn position(block: u8, text: &str, byte: usize) -> TextPosition {
-    TextPosition {
-        block: id(block),
-        text_offset: TextOffset::new(text, byte).expect("a character boundary"),
-    }
+    TextPosition::new(
+        id(block),
+        TextOffset::new(text, byte).expect("a character boundary"),
+    )
 }
 
 const fn bolding(anchor: TextPosition, head: TextPosition, on: bool) -> Edit {

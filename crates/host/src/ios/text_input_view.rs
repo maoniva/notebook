@@ -2,6 +2,7 @@ mod answers;
 mod calls;
 mod edit_menu;
 mod following;
+mod tap_watch;
 mod touches;
 
 use std::cell::{Cell, OnceCell, RefCell};
@@ -29,6 +30,7 @@ use super::line_tokenizer::LineTokenizer;
 use super::scroll_view::HostScrollView;
 use super::text_positions::{TextPosition, TextRange};
 use crate::apple::{Utf16Document, Utf16Range};
+use tap_watch::TapWatch;
 
 /// What the text input view keeps between UIKit's calls.
 pub struct TextInputIvars {
@@ -40,6 +42,7 @@ pub struct TextInputIvars {
     toolbar_touches: RefCell<Vec<usize>>,
     app_keys: RefCell<Vec<isize>>,
     edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
+    tap_watch: OnceCell<Retained<TapWatch>>,
 }
 
 define_class!(
@@ -111,6 +114,7 @@ define_class!(
             _range: &UITextRange,
             _suggested: &NSArray<UIMenuElement>,
         ) -> Option<Retained<UIMenu>> {
+            self.tell_edit_menu_wanted();
             Some(self.menu_shown_by_itself())
         }
 
@@ -249,6 +253,7 @@ define_class!(
         fn set_selected_text_range(&self, range: Option<&UITextRange>) {
             if let Some(range) = range.and_then(TextRange::units_of) {
                 self.note_selection_set(range);
+                self.note_selection_changed_unless(range);
                 self.select_and_tell(range);
             }
         }
@@ -442,6 +447,7 @@ impl TextInputView {
             toolbar_touches: RefCell::new(Vec::new()),
             app_keys: RefCell::new(Vec::new()),
             edit_menu: OnceCell::new(),
+            tap_watch: OnceCell::new(),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };
@@ -453,6 +459,9 @@ impl TextInputView {
         unsafe { interaction.setTextInput(Some(responder)) };
         view.addInteraction(ProtocolObject::from_ref(&*interaction));
         view.take_edit_menu_and_paste();
+        let tap_watch = TapWatch::new(mtm);
+        view.addGestureRecognizer(&tap_watch);
+        let _ = view.ivars().tap_watch.set(tap_watch);
         view
     }
 

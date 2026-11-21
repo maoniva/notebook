@@ -48,10 +48,6 @@ impl NotebookApp {
         ));
     }
 
-    pub(super) fn show_toolbar(&mut self) {
-        self.apply_action(Action::ShowToolbar, self.last_event_time);
-    }
-
     pub(super) fn follow_toolbar_shown(&mut self) {
         self.check_clipboard_for_toolbar();
         self.requests.push(HostRequest::Frame);
@@ -97,10 +93,12 @@ impl NotebookApp {
         true
     }
 
-    pub(super) fn show_toolbar_for_platform_selection(&mut self) {
-        if self.platform_runs_selection_gestures() {
-            self.show_toolbar();
-        }
+    pub(super) fn take_edit_menu_wanted(
+        &mut self,
+        after_tap_in_place: bool,
+        time: HostTime,
+    ) -> EventOutcome {
+        self.apply_action(Action::EditMenuWanted { after_tap_in_place }, time)
     }
 
     pub(super) fn hide_toolbar(&mut self) {
@@ -349,10 +347,7 @@ impl NotebookApp {
 
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
         let block_top = self.block_top_on_screen(position.block)?;
-        let rect = self
-            .layouts
-            .get(&position.block)?
-            .caret_rect(position.text_offset.get());
+        let rect = self.layouts.get(&position.block)?.caret_rect(position);
         let text_left = f32::from(crate::environment::picture(self.host_state?).text_left);
         Some(Rect::new(
             Point::new(rect.origin.x + text_left, rect.origin.y + block_top),

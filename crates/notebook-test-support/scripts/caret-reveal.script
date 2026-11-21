@@ -10,6 +10,7 @@ host macos desktop
 app area 480 by 360
 launched at 2026-09-21 14:13:20
 
+window gains focus
 refresh
 expect scroller moves 4761 of 5121 for jump
 expect caret at note 4 block 12 offset 518

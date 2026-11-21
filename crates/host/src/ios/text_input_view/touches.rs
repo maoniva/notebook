@@ -55,6 +55,9 @@ impl TextInputView {
                         .push(touch_id(&touch));
                 }
             } else {
+                if kind == Some(HitKind::Background) {
+                    self.send_touch(&touch, PointerPhase::Down);
+                }
                 passed_on.push(touch);
             }
         }

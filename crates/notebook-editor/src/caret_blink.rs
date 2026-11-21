@@ -5,24 +5,21 @@ use host_contract::HostTime;
 /// When a blinking caret is shown, and when it next changes.
 ///
 /// The caret is shown from the moment it was last placed or the window last gained focus, for one interval, then
-/// hidden for one, and so on. It does not blink while the window lacks the keyboard's focus, or when the platform
-/// says it does not blink: then it is always shown.
+/// hidden for one, and so on. It does not blink when the platform says it does not blink: then it is always shown.
+/// Whether the window has the keyboard's focus is the interface model's, and the caret is drawn only while it has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CaretBlink {
     interval: Option<Duration>,
     shown_from: HostTime,
-    window_focused: bool,
 }
 
 impl CaretBlink {
-    /// A caret that stays on and off for `interval` each, or never blinks when it is `None`, shown from time zero in
-    /// a window without the keyboard's focus.
+    /// A caret that stays on and off for `interval` each, or never blinks when it is `None`, shown from time zero.
     #[must_use]
     pub const fn new(interval: Option<Duration>) -> Self {
         Self {
             interval,
             shown_from: HostTime(Duration::ZERO),
-            window_focused: false,
         }
     }
 
@@ -31,14 +28,8 @@ impl CaretBlink {
         self.interval = interval;
     }
 
-    /// Shows the caret from `now` on, as when it is placed.
+    /// Shows the caret from `now` on, as when it is placed or the window gains focus.
     pub const fn restart(&mut self, now: HostTime) {
-        self.shown_from = now;
-    }
-
-    /// Notes whether the window has the keyboard's focus, and shows the caret from `now` on.
-    pub const fn set_window_focused(&mut self, focused: bool, now: HostTime) {
-        self.window_focused = focused;
         self.shown_from = now;
     }
 
@@ -60,8 +51,7 @@ impl CaretBlink {
     }
 
     fn blinking_interval(&self) -> Option<Duration> {
-        self.interval
-            .filter(|interval| self.window_focused && !interval.is_zero())
+        self.interval.filter(|interval| !interval.is_zero())
     }
 }
 

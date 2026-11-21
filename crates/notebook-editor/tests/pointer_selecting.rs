@@ -15,10 +15,10 @@ fn block() -> BlockId {
 }
 
 fn at(byte: usize) -> TextPosition {
-    TextPosition {
-        block: block(),
-        text_offset: TextOffset::new(TEXT, byte).expect("a character boundary"),
-    }
+    TextPosition::new(
+        block(),
+        TextOffset::new(TEXT, byte).expect("a character boundary"),
+    )
 }
 
 fn from_to(anchor: usize, head: usize) -> Selection {

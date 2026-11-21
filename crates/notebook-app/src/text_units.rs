@@ -33,10 +33,10 @@ impl PlacingCaret<'_> {
             .get(&placed.block)?
             .word_at(self.point_in_block(placed, point));
         let at = |offset| {
-            Some(TextPosition {
-                block: placed.block,
-                text_offset: TextOffset::new(text, offset).ok()?,
-            })
+            Some(TextPosition::new(
+                placed.block,
+                TextOffset::new(text, offset).ok()?,
+            ))
         };
         Some(at(word.start)?..at(word.end)?)
     }

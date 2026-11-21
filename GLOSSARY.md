@@ -102,8 +102,15 @@ _Avoid_: Edited, updated
 ### Editing
 
 **Text position**:
-A place in a notebook's text: a block and a text offset in it.
+A place in a notebook's text: a block, a text offset in it, and an affinity.
 _Avoid_: Position on its own, notebook position, location, point, cursor
+
+**Affinity**:
+Which side of its text offset a text position keeps to, the character before or the one after. It matters only where
+a line breaks inside a word, where one text offset is both the end of a line and the start of the next: a press past
+the end of such a line, or the line end key, puts the caret there keeping to the character before, at the end of the
+line. Every other text position keeps to the character after.
+_Avoid_: Side, gravity, bias
 
 **Selection**:
 A stretch of a notebook's text between two text positions, the selection anchor and the selection head. It can

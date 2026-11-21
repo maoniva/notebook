@@ -67,10 +67,10 @@ impl PlacingCaret<'_> {
         let layout = self.layouts.get(&placed.block)?;
         let in_block = self.point_in_block(placed, point);
         let text = note_block.block.text();
-        let offset = TextOffset::new(text, layout.text_offset_at(in_block)).ok()?;
+        let (byte, affinity) = layout.text_offset_at(in_block);
         Some(TextPosition {
-            block: placed.block,
-            text_offset: offset,
+            affinity,
+            ..TextPosition::new(placed.block, TextOffset::new(text, byte).ok()?)
         })
     }
 

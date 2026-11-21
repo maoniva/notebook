@@ -172,10 +172,7 @@ pub fn edit_on(
     let text = block.text();
     let start = boundary_at_or_before(text, generated.start % (text.len() + 1));
     let end = boundary_at_or_before(text, start.get() + generated.length % 4);
-    let selection = Selection::caret(TextPosition {
-        block: block.id(),
-        text_offset: start,
-    });
+    let selection = Selection::caret(TextPosition::new(block.id(), start));
     let edit = match generated.which {
         0 => Edit::ReplaceText {
             block: block.id(),
@@ -260,10 +257,10 @@ pub fn dropped(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Select
         landing,
         indent: Indent::new(indent.min(Indent::DEEPEST)).expect("an indent"),
     };
-    let selection = Selection::caret(TextPosition {
-        block: item,
-        text_offset: TextOffset::new(item_block.text(), 0).expect("the start of a text"),
-    });
+    let selection = Selection::caret(TextPosition::new(
+        item,
+        TextOffset::new(item_block.text(), 0).expect("the start of a text"),
+    ));
     (edit, selection)
 }
 
@@ -280,10 +277,10 @@ fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Se
     let last = first + generated.end_block % (blocks.len() - first);
     let position = |place: usize, byte: usize| {
         let block = &blocks[place].block;
-        TextPosition {
-            block: block.id(),
-            text_offset: boundary_at_or_before(block.text(), byte % (block.text().len() + 1)),
-        }
+        TextPosition::new(
+            block.id(),
+            boundary_at_or_before(block.text(), byte % (block.text().len() + 1)),
+        )
     };
     let (start, end) = (
         position(first, generated.start),
@@ -313,14 +310,14 @@ fn fragment_put(
     let first = generated.kind % blocks.len();
     let last = first + generated.length % (blocks.len() - first);
     let lifted_selection = Selection {
-        anchor: TextPosition {
-            block: blocks[first].block.id(),
-            text_offset: boundary_at_or_before(blocks[first].block.text(), generated.end),
-        },
-        head: TextPosition {
-            block: blocks[last].block.id(),
-            text_offset: TextOffset::end_of(blocks[last].block.text()),
-        },
+        anchor: TextPosition::new(
+            blocks[first].block.id(),
+            boundary_at_or_before(blocks[first].block.text(), generated.end),
+        ),
+        head: TextPosition::new(
+            blocks[last].block.id(),
+            TextOffset::end_of(blocks[last].block.text()),
+        ),
     };
     let run = LoadedRun {
         blocks,
@@ -471,10 +468,10 @@ fn a_block_put_by_a_split_goes_after_the_split_block_in_its_note() {
     let blocks = notebook_blocks(&notes);
     let first = blocks[0].block.id();
     let split = Edit::SplitBlock {
-        at: TextPosition {
-            block: first,
-            text_offset: TextOffset::new("ab", 1).expect("a character boundary"),
-        },
+        at: TextPosition::new(
+            first,
+            TextOffset::new("ab", 1).expect("a character boundary"),
+        ),
         new_block: BlockId::new(id(1_800_000_000_000, 0)),
     };
     let run = LoadedRun {
@@ -496,10 +493,7 @@ fn a_block_put_by_a_split_goes_after_the_split_block_in_its_note() {
 }
 
 const fn split_position(block: BlockId) -> TextPosition {
-    TextPosition {
-        block,
-        text_offset: TextOffset::START,
-    }
+    TextPosition::new(block, TextOffset::START)
 }
 
 #[test]
@@ -519,10 +513,7 @@ fn a_patch_that_replaces_every_block_of_a_note_puts_the_new_blocks_in_that_note(
     };
     let (old, first, second) = (block(1, "", 0x08), block(2, "a", 0x10), block(3, "", 0x20));
     let mut blocks = vec![old.clone()];
-    let caret = Selection::caret(TextPosition {
-        block: first.block.id(),
-        text_offset: TextOffset::START,
-    });
+    let caret = Selection::caret(TextPosition::new(first.block.id(), TextOffset::START));
 
     apply_patch(
         &mut blocks,

@@ -117,6 +117,13 @@ pub enum Action {
     },
     /// Lets go of the list item a list drag lifted, which goes back where it was.
     PutBackListItem,
+    /// The platform would show its own edit menu, as when the person selects text or taps the caret where it
+    /// already is. It shows the toolbar, but hides it when `after_tap_in_place` and the selection is a caret with the
+    /// toolbar shown: tapping the caret in place again hides the toolbar.
+    EditMenuWanted {
+        /// It follows a short tap that left the selection as it was.
+        after_tap_in_place: bool,
+    },
     /// A change made by input that does not send its own actions yet.
     Unmoved(UnmovedChange),
 }
@@ -366,6 +373,10 @@ impl InterfaceModel {
                 changed.drop_list_item(gap, indent, &mut applying)?
             }
             Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
+            Action::EditMenuWanted { after_tap_in_place } => {
+                changed.toolbar = self.toolbar_when_edit_menu_wanted(after_tap_in_place);
+                true
+            }
             Action::Unmoved(change) => {
                 changed.apply_unmoved(change);
                 true
@@ -374,6 +385,18 @@ impl InterfaceModel {
         let applied = applying.finish(taken);
         *self = changed;
         Ok(applied)
+    }
+
+    fn toolbar_when_edit_menu_wanted(&self, after_tap_in_place: bool) -> ToolbarShowing {
+        let caret_tapped_in_place = after_tap_in_place
+            && self
+                .selection
+                .is_some_and(|selection| selection.selection().is_caret());
+        if caret_tapped_in_place && self.toolbar == ToolbarShowing::Shown {
+            ToolbarShowing::Hidden
+        } else {
+            ToolbarShowing::Shown
+        }
     }
 
     const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {

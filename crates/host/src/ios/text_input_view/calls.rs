@@ -7,6 +7,7 @@ use objc2_ui_kit::{UITextInputDelegate, UITextInputTokenizer};
 use super::TextInputView;
 use crate::apple::Utf16Range;
 use crate::ios::line_tokenizer::LineTokenizer;
+use crate::ios::text_positions::TextRange;
 
 impl TextInputView {
     pub(super) fn input_delegate(
@@ -39,6 +40,16 @@ impl TextInputView {
                 "selection set by the platform",
                 &format!("start={} end={}", range.start, range.end),
             );
+        }
+    }
+
+    pub(super) fn note_selection_changed_unless(&self, range: Utf16Range) {
+        let unchanged = self
+            .selected()
+            .and_then(|selected| TextRange::units_of(&selected))
+            == Some(range);
+        if let (false, Some(watch)) = (unchanged, self.ivars().tap_watch.get()) {
+            watch.note_selection_changed();
         }
     }
 
