@@ -757,7 +757,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `TextCommand::Paste` (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
-| `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, from 80 % paper at the top of the app area to none at the band's bottom |
+| `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
@@ -892,13 +892,12 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   as a key and read the pasteboard for its own paste action, iOS asked "would like to paste from …" first, so that
   path is closed. Whether a phone asks is the owner's check.
 - **Haptics** are played with `UIImpactFeedbackGenerator`s made for the scroll view, and written to the frame log.
-- **The status bar.** The host draws nothing behind the status bar, and says so with
-  `HostAbilities::covered_top`, `TextOnly`: the app fades the notes out into the paper over the band `covered.top`
-  reports, from fully shown at its bottom to 80 % paper at the top of the app area, as Apple's apps fade theirs, so
-  that the clock and icons stay readable. A `UIVisualEffectView` of the system's material there showed a flat band:
-  UIKit's materials do not sample the app's Metal layer, in the simulator with `framebufferOnly` on or off, while a
-  UIKit view under one showed through blurred (`docs/research/iphone-scroll-smoothness.md` has the frame rate; the
-  screenshots are under `/var/tmp/notebook-rust/implement-spec/status-bar-blur/`).
+- **The status bar.** The host draws nothing behind the status bar, and says so with `HostAbilities::covered_top`,
+  `TextOnly`: the app fades the notes out into the paper over the band `covered.top` reports, evenly from fully shown
+  half its depth below it to the paper alone at the top of the app area, as Apple's apps fade theirs, so that the clock
+  and icons stay readable. A `UIVisualEffectView` of the system's material there showed a flat band: UIKit's materials
+  do not sample the app's Metal layer, in the simulator with `framebufferOnly` on or off, while a UIKit view under one
+  showed through blurred (the screenshots are under `/var/tmp/notebook-rust/implement-spec/status-bar-blur/`).
 - **Frame rate.** The bundle sets `CADisableMinimumFrameDurationOnPhone`, and from the start of a drag of the scroll
   view until its momentum ends, as while the keyboard moves or a selection handle scrolls the view at an edge, a
   display link asks for `MOVING_REFRESH_RATES`, 80 to 120 refreshes a second, so that UIKit runs the layout pass that

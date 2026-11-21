@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{CoveredTop, Frame, FrameRequest, HostState, HostTime};
 use notebook_drawing::{
@@ -132,7 +132,7 @@ impl NotebookApp {
     }
 }
 
-const PAPER_OPACITY_OVER_NOTES_AT_APP_AREA_TOP: u8 = 204;
+const FADE_DEPTH_IN_COVERED_TOPS: f32 = 1.5;
 
 fn draw_fade_under_covered_top(
     state: HostState,
@@ -144,10 +144,10 @@ fn draw_fade_under_covered_top(
         return;
     }
     display_list.push(DisplayItem::FillRectFadingDown {
-        rect: Rect::new(Point::default(), Size::new(picture.area.width, covered_top)),
-        colour: Colour {
-            alpha: PAPER_OPACITY_OVER_NOTES_AT_APP_AREA_TOP,
-            ..picture.theme.paper
-        },
+        rect: Rect::new(
+            Point::default(),
+            Size::new(picture.area.width, covered_top * FADE_DEPTH_IN_COVERED_TOPS),
+        ),
+        colour: picture.theme.paper,
     });
 }

@@ -1,6 +1,7 @@
 # Where the platform covers the top of the app area with text of its own and draws nothing behind it, as the
-# iPhone's status bar does, the notes fade out into the paper under it, as Apple's apps fade theirs: from fully
-# shown at the band's bottom, with no line there, to faint at the top of the app area. The rest of the frame is
+# iPhone's status bar does, the notes fade out into the paper under it, as Apple's apps fade theirs: evenly, from
+# fully shown half the band's depth below it, with no line there, to hidden at the top of the app area, so that a line
+# under the platform's text is faint. The rest of the frame is
 # drawn as before, and a host that draws behind its band, as the Mac's does, gets no fade.
 #
 # The band is 47 pixels deep. Scrolled to 216, Line 2 is under it and Line 3 crosses its bottom edge.
