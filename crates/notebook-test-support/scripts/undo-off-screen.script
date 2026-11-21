@@ -15,15 +15,15 @@ expect caret at note 1 block 1 offset 0
 type "Oh "
 press keys for move to notebook end
 refresh
-expect viewport offset 2707009
+expect viewport offset 2723283
 expect blocks loaded from note 240 block 21 to note 240 block 32 and no others
-expect scroller moves notebook 2707043 of 2707763 for jump, 0 of 2707031 for jump, 2707009 of 2707729 for jump
+expect scroller moves notebook 2723317 of 2724037 for jump, 0 of 2723305 for jump, 2723283 of 2724003 for jump
 
 press keys for undo
 expect handled
 expect caret at note 1 block 1 offset 0
 refresh
 expect frame
-expect scroller moves notebook 64 of 2706875 for animate
-expect viewport offset 64
+expect scroller moves notebook 100 of 2723149 for animate
+expect viewport offset 100
 expect blocks loaded from note 1 block 1 to note 1 block 29 and no others

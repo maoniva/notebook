@@ -3,9 +3,9 @@
 # cannot take, goes to no scroller, and neither does one that starts on the more menu, outside the row. A pan that
 # starts on the notebook scrolls it, and the person dragging the notebook hides the toolbar.
 #
-# The notebook opens at its end, 338 of 1182 on an app area 844 tall. Selecting "Line" of block 9 shows the finger's
-# toolbar 8 above it, at 16 32, 358 by 50, and its row of 857 inside it, which scrolls by at most 857 - 358 = 499.
-# Scrolled there, the more control opens its menu 8 below the bar, at 32 + 50 + 8 = 90, its item 6 further in.
+# The notebook opens at its end, 410 of 1254 on an app area 844 tall. Selecting "Line" of block 10 shows the finger's
+# toolbar 8 above it, at 16 30, 358 by 50, and its row of 857 inside it, which scrolls by at most 857 - 358 = 499.
+# Scrolled there, the more control opens its menu 8 below the bar, at 30 + 50 + 8 = 88, its item 6 further in.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -44,43 +44,43 @@ app area 390 by 844
 launched at 2026-11-19 09:00:00
 
 refresh
-expect scroller notebook at 338 of 1182
+expect scroller notebook at 410 of 1254
 platform selects 0 to 4
 platform asks for edit menu
 refresh
-expect selection from note 1 block 9 offset 0 to note 1 block 9 offset 4
-expect toolbar at 16 32 358 by 50
-expect scroller region "toolbar row" 16 32 358 50
+expect selection from note 1 block 10 offset 0 to note 1 block 10 offset 4
+expect toolbar at 16 30 358 by 50
+expect scroller region "toolbar row" 16 30 358 50
 expect scroller "toolbar row" at 0 of 857
 
 finger pans 200 pixels down at 200 57
 expect ignored
 refresh
-expect scroller notebook at 338 of 1182
-expect toolbar at 16 32 358 by 50
+expect scroller notebook at 410 of 1254
+expect toolbar at 16 30 358 by 50
 expect scroller "toolbar row" at 0 of 857
 
 finger pans 120 pixels left at 200 57
 expect handled
 refresh
-expect scroller notebook at 338 of 1182
+expect scroller notebook at 410 of 1254
 expect scroller "toolbar row" at 120 of 857
-expect toolbar at 16 32 358 by 50
+expect toolbar at 16 30 358 by 50
 
 move scroller "toolbar row" to 499 settled
 refresh
 click control for more
 refresh
-expect control for open edit menu at 229 96, 133 by 38
+expect control for open edit menu at 229 94, 133 by 38
 expect hit kind at 300 115 toolbar
 finger pans 200 pixels down at 300 115
 expect ignored
 refresh
-expect scroller notebook at 338 of 1182
-expect control for open edit menu at 229 96, 133 by 38
+expect scroller notebook at 410 of 1254
+expect control for open edit menu at 229 94, 133 by 38
 
 finger pans 200 pixels down at 200 400
 expect handled
 refresh
-expect scroller notebook at 138 of 1182
+expect scroller notebook at 210 of 1254
 expect no toolbar

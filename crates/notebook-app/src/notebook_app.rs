@@ -12,7 +12,7 @@ use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting, TextSizeStep
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
-use notebook_view::{NotebookView, PlacedBlock};
+use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
 use crate::environment::text_layout_environment;
@@ -38,7 +38,7 @@ mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
-mod notebook_scroll;
+mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
 mod saving;
@@ -57,7 +57,7 @@ use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
-use notebook_scroll::NotebookScroll;
+use notebook_view_scrolling::NotebookViewScrolling;
 use selection_reading::SelectionHeadNote;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
@@ -151,9 +151,9 @@ pub struct NotebookApp {
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
-    notebook_scroll: NotebookScroll,
+    notebook_view_scrolling: NotebookViewScrolling,
     scroll_speed: ScrollSpeed,
-    far_read_top_in_note: Option<u64>,
+    far_read_place: Option<EstimatedPlace>,
     kept_frame: KeptFrame,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
@@ -170,7 +170,7 @@ pub struct NotebookApp {
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
     keyboard_room: u32,
-    input_viewport_place: Option<(u64, i32)>,
+    input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
     wakes: Wakes,
     close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,
@@ -205,9 +205,9 @@ impl NotebookApp {
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
-            notebook_scroll: NotebookScroll::default(),
+            notebook_view_scrolling: NotebookViewScrolling::default(),
             scroll_speed: ScrollSpeed::default(),
-            far_read_top_in_note: None,
+            far_read_place: None,
             kept_frame: KeptFrame::default(),
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,

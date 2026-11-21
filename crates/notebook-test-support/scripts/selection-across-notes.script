@@ -5,7 +5,7 @@
 #
 # The app area is 480 wide, so the text starts 24 from the left and is 432 wide, and a bullet's text sits one indent
 # step of 28 further right. Two lines up from the end the viewport offset is 205, so the first note's bullet is at
-# 214 - 205 = 9 from the viewport's top, and the second note's body blocks at 312 and 346.
+# 221 - 205 = 16 from the viewport's top, and the second note's body blocks at 319 and 353.
 
 note
   large heading "Monday"
@@ -23,13 +23,13 @@ refresh
 scroll 2 lines up
 refresh
 expect viewport offset 205
-expect block tops 154 214 473 517 551
+expect block tops 161 221 480 524 558
 
 # From inside "Buy" in the first note to the end of "fixed" in the second.
-press at 70 20
-move pointer to 150 325
+press at 70 27
+move pointer to 150 332
 expect selection from note 1 block 3 offset 2 to note 2 block 2 offset 16
-release at 150 325
+release at 150 332
 refresh
 expect frame
 expect no caret drawn

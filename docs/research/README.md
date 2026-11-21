@@ -24,6 +24,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `undo-steps-in-uitextview.md` | What ends an undo step in `UITextView`, read from the Phase 0 iOS experiment's reference dumps, and the rule Phase 1 takes from it |
 | `scroll-view-prototype.md` | Ticket #102: a sideways scroller over the notebook's on iOS and macOS, which pans each takes, whether its moves draw in the same commit, and moving its region every frame |
 | `edge-scrolling.md` | Ticket #105: how fast `NSTextView` and `UITextView` scroll while a selection is dragged past an edge, who scrolls on the iPhone, and how the app compares |
+| `iphone-scroll-smoothness.md` | Why the iPhone's scrolling jumped as it slowed down: the notes drawn at whole points, measured against `UITextView` per refresh and on video, before and after drawing them at device pixels |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.

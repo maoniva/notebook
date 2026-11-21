@@ -2,7 +2,7 @@ use host_contract::{InputChanges, TextCommand, TextInputRequest};
 use objc2::DefinedClass;
 use objc2::MainThreadOnly;
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2_core_foundation::CGRect;
+use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_ui_kit::{UITextInput, UITextInputDelegate, UITextSelectionDisplayInteraction};
 
 use super::TextInputView;
@@ -79,6 +79,13 @@ impl TextInputView {
         let position = TextPosition::at(self.mtm(), units);
         let rect = self.caret_rect(&position);
         self.convertRect_toView(rect, None)
+    }
+
+    /// How many code units into the input text the position nearest `point`, in the window's coordinates, is.
+    pub fn units_at_screen_point(&self, point: CGPoint) -> Option<usize> {
+        let in_view = self.convertPoint_fromView(point, None);
+        self.closest(in_view, None)
+            .and_then(|position| TextPosition::units_of(&position))
     }
 
     pub(super) fn show_selection(&self) {

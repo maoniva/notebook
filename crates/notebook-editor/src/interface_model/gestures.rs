@@ -2,41 +2,24 @@ use host_contract::PointerButton;
 use notebook_editing::{Edit, StepJoining, lift_list_item};
 use notebook_model::{BlockId, Indent, Kind, Selection};
 
+use super::TextInputChange;
 use super::applying::Applying;
-use super::named::loaded_block;
-use super::{
-    Action, Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing,
-};
+use super::{Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing};
 use crate::actions::NamedAction;
 use crate::kinds::kind_edit;
 
 impl InterfaceModel {
-    pub(super) fn apply_gesture(
-        &mut self,
-        gesture: &Action,
-        applying: &mut Applying<'_, impl LoadedNotebook>,
-    ) -> Result<bool, ReadFirst> {
-        Ok(match *gesture {
-            Action::Press {
-                selection, button, ..
-            } => self.press(selection, button, applying),
-            Action::ReleasePress => self.release_press(),
-            Action::DragSelection(selection) => {
-                self.set_selection(selection);
-                true
-            }
-            Action::ToggleCheckedAt(item) => self.toggle_checked_at(item, applying)?,
-            Action::LiftListItem(item) => {
-                self.dragged_list_item = Some(item);
-                true
-            }
-            Action::DropListItem { gap, indent } => self.drop_list_item(gap, indent, applying)?,
-            Action::PutBackListItem => self.dragged_list_item.take().is_some(),
-            _ => false,
-        })
+    pub(super) const fn drag_selection(&mut self, selection: Selection) -> bool {
+        self.set_selection(selection);
+        true
     }
 
-    fn press(
+    pub(super) const fn lift_list_item(&mut self, item: BlockId) -> bool {
+        self.dragged_list_item = Some(item);
+        true
+    }
+
+    pub(super) fn press(
         &mut self,
         selection: Selection,
         button: PointerButton,
@@ -50,11 +33,11 @@ impl InterfaceModel {
             self.toolbar = ToolbarShowing::Hidden;
         }
         applying.change(ContentChange::EndUndoStep);
-        applying.ask(Ask::TellTextInput { text: false });
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         true
     }
 
-    fn release_press(&mut self) -> bool {
+    pub(super) fn release_press(&mut self) -> bool {
         let holds_characters = self
             .selection()
             .is_some_and(|selection| !selection.is_caret());
@@ -64,12 +47,14 @@ impl InterfaceModel {
         holds_characters
     }
 
-    fn toggle_checked_at(
+    pub(super) fn toggle_checked_at(
         &mut self,
         item: BlockId,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let Some(note_block) = loaded_block(applying.run(), item)
+        let Some(note_block) = applying
+            .run()
+            .block(item)
             .filter(|note_block| matches!(note_block.block.kind(), Kind::Checkbox { .. }))
             .cloned()
         else {
@@ -80,7 +65,7 @@ impl InterfaceModel {
         Ok(true)
     }
 
-    fn drop_list_item(
+    pub(super) fn drop_list_item(
         &mut self,
         gap: usize,
         indent: Indent,
@@ -109,7 +94,7 @@ impl InterfaceModel {
             return Ok(false);
         };
         self.set_selection(after);
-        applying.ask(Ask::TellTextInput { text: true });
+        applying.ask(Ask::TellTextInput(TextInputChange::TextAndSelection));
         Ok(true)
     }
 }

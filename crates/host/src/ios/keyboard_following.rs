@@ -119,7 +119,9 @@ impl KeyboardFollowing {
         }
     }
 
-    fn top_on_screen(&self) -> f64 {
+    /// How far from the top of the app area the keyboard's top is on screen now: the app area's height when no
+    /// keyboard is up.
+    pub fn top_on_screen(&self) -> f64 {
         let layer = self.spacer.layer();
         // SAFETY: the presentation layer is read on the main thread, where the spacer lives, and only its frame is
         // read from it, at once; it is a copy Core Animation makes for this call and is not changed.

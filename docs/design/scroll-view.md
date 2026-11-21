@@ -203,7 +203,8 @@ pub struct ScrollResponse { pub taken: bool, pub moved: bool }
 - **Drawing.** The user draws its content from `content_origin()`, clipped to the region with the display list's
   clip, so the content is drawn moved past an end while the host's scroller bounces. The scroll view draws no
   scroll bar of its own: a host with scrollers draws the platform's, and a host without one shows none, as now.
-- **Whole pixels** are the user's business: `notebook-view` floors the offset as it does today.
+- **Whole pixels** are the user's business: `notebook-view` floors the offset as it does today, and `notebook-app`
+  draws the notes further up by the rest of the host's offset, floored to a device pixel (below).
 
 It is deep in the codebase design sense: the row and the notebook view each call `place`, `handle_event`,
 `advance` and `offset`, and the two ways of scrolling, the gesture rule, momentum, line units and the request
@@ -216,9 +217,14 @@ tests in `interface-kit`'s test program feed it events and read its requests.
 area and whose content length is the notebook height with its margins. On top of it, the notebook's own:
 
 - **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns
-  the scroll view's offset into the viewport offset and back (`notebook_scroll.rs`): a change of the viewport
+  the scroll view's offset into the viewport offset and back (`notebook_view_scrolling.rs`): a change of the viewport
   offset since it last followed the scroll view, such as keeping the anchor, moves the scroll view by as much, and a
-  move of the scroll view puts the viewport there, floored to a whole pixel.
+  move of the scroll view puts the viewport there, floored to a whole pixel. The notes are drawn where the scroll
+  view's offset itself puts them, floored to a whole device pixel: the viewport offset's whole pixel less the
+  fraction past it, as the bounce past an end is drawn beside it. So a phone's momentum that moves a third of a point
+  a refresh moves the text a device pixel a refresh, as `UITextView`'s does, and at rest the text lies on device
+  pixels, where the platform's scroller settles (`docs/research/iphone-scroll-smoothness.md`). A move within a
+  device pixel draws no frame.
 - **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
   reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
 - **Reading ahead by scroll speed** (`scroll_speed.rs`) and **a far place** (`far_viewport.rs`, ADR 0013) read the

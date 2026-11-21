@@ -2,10 +2,10 @@
 # edit, and pressed again clears it. The selection stays as it was, and the bold control is drawn on while every
 # character of the selection is bold.
 #
-# A double click selects "noon", and the toolbar floats 8 above it, centred on it: the block's top is 239, so the
-# 36 tall toolbar's top is 195, and it is 354 wide, as `toolbar-every-control` works out. Its controls are 26 square
+# A double click selects "noon", and the toolbar floats 8 above it, centred on it: the block's top is 246, so the
+# 36 tall toolbar's top is 202, and it is 354 wide, as `toolbar-every-control` works out. Its controls are 26 square
 # and 2 apart, 5 in from its edge, and bold comes after the list control, outdent and indent and two dividers of 7,
-# so with its left at 179 bold's middle is at 179 + 5 + 3 * 28 + 2 * 9 + 13 = 299, 213 and italic's at 327, 213.
+# so with its left at 179 bold's middle is at 179 + 5 + 3 * 28 + 2 * 9 + 13 = 299, 220 and italic's at 327, 220.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -17,13 +17,13 @@ window gains focus
 refresh
 expect caret at note 1 block 1 offset 35
 
-click at 350 252
-click at 350 252
+click at 350 259
+click at 350 259
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 refresh
-expect toolbar at 179 195 354 by 36
+expect toolbar at 179 202 354 by 36
 expect frame like toolbar-shown-over-a-selection
-move pointer to 299 213
+move pointer to 299 220
 expect pointer shape arrow
 
 click control for bold
@@ -33,12 +33,12 @@ expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 refresh
 expect frame like toolbar-bold-on
 
-click at 299 213
+click at 299 220
 expect handled
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 
-click at 327 213
+click at 327 220
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." italic 30 to 34
 press keys for undo
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
@@ -48,7 +48,7 @@ expect frame like toolbar-hidden-at-a-caret
 
 # Once the toolbar hides, the mouse moved over the end of the last note view's bottom margin fades the new note
 # control in.
-move pointer to 400 568
+move pointer to 400 575
 wait 150 ms
 refresh
 expect frame

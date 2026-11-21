@@ -29,7 +29,10 @@ mod text_positions;
 #[cfg(target_os = "ios")]
 mod text_view_reference;
 
-pub use handle_edge_scrolling::{HANDLE_EDGE_BAND, HANDLE_EDGE_SCROLL_SPEEDS, HandleEdgeScrolling};
+pub use handle_edge_scrolling::{
+    HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HANDLE_TOP_EDGE_SCROLL_SPEEDS,
+    HANDLE_TOP_RESTART_SPEED, HandleEdgeScrolling, SeenSpan,
+};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -72,6 +75,9 @@ pub struct Scenario {
     /// When given, the program shows this text in the platform's own `UITextView` in place of the app, for the
     /// scenario to compare the app with.
     pub text_view_reference: Option<String>,
+    /// Whether that `UITextView` ends at the top of the keyboard, as an app's does that keeps its text clear of it,
+    /// rather than filling the scene.
+    pub text_view_reference_above_keyboard: bool,
 }
 
 /// Why [`run`] returned: the program does not run on iOS.

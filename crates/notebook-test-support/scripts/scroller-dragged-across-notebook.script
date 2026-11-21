@@ -8,10 +8,10 @@ app area 480 by 720
 launched at 2026-09-21 14:13:20
 
 refresh
-expect scroller moves notebook 2707043 of 2707763 for jump
+expect scroller moves notebook 2723317 of 2724037 for jump
 expect block reads at launch
 
-repeat until no frame, move scroller notebook by -135352 dragging, refresh, expect blocks drawn
+repeat until no frame, move scroller notebook by -136165 dragging, refresh, expect blocks drawn
 expect viewport offset 0
 expect block reads 20 around a place
-expect scroller moves notebook 2571691 of 2707854 for keep motion, 2436339 of 2707005 for keep motion, 2030283 of 2708305 for keep motion, 1894931 of 2709408 for keep motion, 1759579 of 2708823 for keep motion, 676763 of 2709457 for keep motion, 541411 of 2710804 for keep motion, 406059 of 2708823 for keep motion, 270707 of 2708689 for keep motion, 3 of 2708533 for keep motion
+expect scroller moves notebook 2587152 of 2724241 for keep motion, 2450987 of 2723279 for keep motion, 2042492 of 2724579 for keep motion, 1906327 of 2725759 for keep motion, 1770162 of 2725071 for keep motion, 680842 of 2727383 for keep motion, 544677 of 2727885 for keep motion, 408512 of 2728757 for keep motion, 272347 of 2727621 for keep motion, 17 of 2727451 for keep motion

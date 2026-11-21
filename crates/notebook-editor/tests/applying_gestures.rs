@@ -1,6 +1,7 @@
 use host_contract::PointerButton;
 use notebook_editor::{
-    Action, Applied, Ask, ContentChange, InterfaceModel, NamedAction, ToolbarShowing,
+    Action, Applied, Ask, ContentChange, InterfaceModel, NamedAction, TextInputChange,
+    ToolbarShowing,
 };
 use notebook_model::{Formats, Indent, Kind, Selection, TextPosition};
 
@@ -52,7 +53,7 @@ fn a_press_over_characters_sets_the_selection_ends_the_undo_step_and_shows_no_to
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
-            asks: vec![Ask::TellTextInput { text: false }],
+            asks: vec![Ask::TellTextInput(TextInputChange::Selection)],
         })
     );
     assert_eq!(
@@ -127,7 +128,7 @@ fn a_right_click_press_puts_the_caret_there_and_shows_the_toolbar() {
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
-            asks: vec![Ask::TellTextInput { text: false }],
+            asks: vec![Ask::TellTextInput(TextInputChange::Selection)],
         })
     );
     assert_eq!(model.selection(), Some(caret(1, "ab cd", 4)));
@@ -208,7 +209,10 @@ fn a_checkbox_click_checks_its_item_as_the_key_does_and_keeps_the_selection() {
         [[Kind::Checkbox { checked: true }]]
     );
     assert_eq!(put_kinds(&click.changes), put_kinds(&key.changes));
-    assert_eq!(click.asks, [Ask::TellTextInput { text: true }]);
+    assert_eq!(
+        click.asks,
+        [Ask::TellTextInput(TextInputChange::TextAndSelection)]
+    );
     assert_eq!(clicked.selection(), Some(caret(2, "cd", 1)));
 }
 
@@ -251,7 +255,10 @@ fn dropping_a_lifted_list_item_moves_it_as_one_edit_and_lets_go_of_it() {
         described(&applied.changes),
         ["EndUndoStep", "Alone edit putting \"a\""]
     );
-    assert_eq!(applied.asks, [Ask::TellTextInput { text: true }]);
+    assert_eq!(
+        applied.asks,
+        [Ask::TellTextInput(TextInputChange::TextAndSelection)]
+    );
     assert_eq!(model.dragged_list_item(), None);
 }
 

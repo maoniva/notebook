@@ -1,8 +1,8 @@
 use notebook_editing::{Edit, FragmentPut, LoadedRun, StepJoining, selection_in_order};
 use notebook_model::{Formats, Fragment, NoteBlock, Selection, TextPosition};
 
+use super::TextInputChange;
 use super::applying::Applying;
-use super::named::loaded_block;
 use super::{ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange, ToolbarShowing};
 use crate::typing::{TypedPiece, typed_pieces};
 
@@ -24,7 +24,7 @@ impl InterfaceModel {
         }
     }
 
-    pub(super) fn select_from_platform(&mut self, selection: Selection) {
+    pub(super) fn select_from_platform(&mut self, selection: Selection) -> bool {
         let selection = self.selection().map_or(selection, |kept| {
             let keep =
                 |set: TextPosition, kept: TextPosition| if set.is_at(kept) { kept } else { set };
@@ -38,6 +38,7 @@ impl InterfaceModel {
         }
         self.let_go_of_typing_format_unless(selection);
         self.set_selection(selection);
+        true
     }
 
     pub(super) fn type_text(
@@ -74,7 +75,7 @@ impl InterfaceModel {
         text: &str,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        applying.read_beside_positions(&[range.start, range.end])?;
+        applying.read_beside_text_positions(&[range.start, range.end])?;
         let before = self.selection();
         self.select_from_to(range);
         let joined = is_one_line_break(applying.run(), range);
@@ -140,20 +141,14 @@ impl InterfaceModel {
         text: &str,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let run = applying.run();
-        let place = |position: TextPosition| {
-            NoteBlock::place_in(run.blocks, position.block)
-                .map(|place| (place, position.text_offset))
-        };
-        let (start, end) = if place(selection.anchor) <= place(selection.head) {
-            (selection.anchor, selection.head)
-        } else {
-            (selection.head, selection.anchor)
-        };
         if selection.is_caret() && text.is_empty() {
             return Ok(true);
         }
-        let Some(block) = loaded_block(run, start.block) else {
+        let run = applying.run();
+        let Ok((start, end)) = selection_in_order(run, selection) else {
+            return Ok(false);
+        };
+        let Some(block) = run.block(start.block) else {
             return Ok(false);
         };
         let formats = self.typing_formats_at(selection, &block.block, start.text_offset);
@@ -176,7 +171,7 @@ impl InterfaceModel {
         let Some(caret) = selection.caret_position() else {
             return Ok(false);
         };
-        let new_block = applying.new_ids().new_block_id();
+        let new_block = applying.new_block_id();
         let split = Edit::SplitBlock {
             at: caret,
             new_block,
@@ -215,7 +210,7 @@ impl InterfaceModel {
             return Ok(true);
         };
         let new_blocks = (1..fragment.blocks().len())
-            .map(|_| applying.new_ids().new_block_id())
+            .map(|_| applying.new_block_id())
             .collect();
         let edit = Edit::PutFragment(FragmentPut {
             start,
@@ -256,7 +251,7 @@ impl InterfaceModel {
     ) -> Result<(), ReadFirst> {
         if let Some(after) = applying.edit_reading_notes(edit, selection, StepJoining::Alone)? {
             self.set_selection(after);
-            applying.show_selection(after, true);
+            applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(())
     }

@@ -1,0 +1,45 @@
+use notebook_editing::{LoadedRun, Patch};
+use notebook_model::{BlockId, NoteId};
+
+use super::ReadFirst;
+use crate::caret_movement::CaretBlock;
+
+/// What applying an action reads, and the ids it is given for what it makes.
+pub trait LoadedNotebook {
+    /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
+    fn run(&self) -> LoadedRun<'_>;
+    /// The loaded blocks that are laid out, as moving the caret sees them.
+    fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
+    /// The notebook's notes in order, each with its block count.
+    fn notes(&self) -> &[NoteBlockCount];
+    /// The patch Undo would apply, or why there is none.
+    fn step_to_undo(&self) -> StepPatch<'_>;
+    /// The patch Redo would apply, or why there is none.
+    fn step_to_redo(&self) -> StepPatch<'_>;
+    /// The reads already made for the action being applied.
+    fn reads_made(&self) -> &[ReadFirst];
+    /// An id for a block the action makes.
+    fn new_block_id(&mut self) -> BlockId;
+    /// An id for a note the action makes.
+    fn new_note_id(&mut self) -> NoteId;
+}
+
+/// A note of the notebook, with how many blocks it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteBlockCount {
+    /// The note.
+    pub note: NoteId,
+    /// How many blocks it holds, loaded or not.
+    pub block_count: u64,
+}
+
+/// The patch an undo or a redo would apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepPatch<'a> {
+    /// There is no step.
+    NoStep,
+    /// There is a step, but the blocks it changes are not loaded.
+    NotLoaded,
+    /// The patch, ready to apply.
+    Ready(&'a Patch),
+}

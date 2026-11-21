@@ -45,6 +45,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         scenario: text_input_scenario()?.map(|scenario| Scenario {
             notification_prefix: scenario.notification_prefix,
             text_view_reference: scenario.text_view_reference,
+            text_view_reference_above_keyboard: scenario.text_view_reference_above_keyboard,
         }),
     };
     Ok(run(opened.app, options))

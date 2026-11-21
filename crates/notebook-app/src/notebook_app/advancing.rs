@@ -1,25 +1,26 @@
 use host_contract::HostTime;
 
 use super::NotebookApp;
+use crate::caret_placing::NotesShift;
 
 impl NotebookApp {
     pub(super) fn advance_to(&mut self, time: HostTime) {
-        self.advance_notebook_scroll(time);
+        self.advance_notebook_view_scrolling(time);
         self.scroll_while_selecting(time);
         self.load_around_viewport(time);
         let _ = self.follow_pointer_with_selection_head(time);
         self.keep_scrolling_while_selecting();
-        self.place_notebook_scroll();
+        self.place_notebook_view_scrolling();
         let state = self.started_state();
         if self.keep_frame_while_far_place_is_brought_in(state) {
             return;
         }
-        let bounce = self.bounced_picture(state).bounce;
+        let shift = NotesShift::of(self.bounced_picture(state));
         self.advance_list_drag(time);
-        self.follow_shown_blocks_with_input_text(bounce);
-        self.advance_new_note_control(state, time, bounce);
+        self.follow_shown_blocks_with_input_text(shift);
+        self.advance_new_note_control(state, time, shift);
         self.place_new_note_pull(state);
-        self.place_toolbar_for_frame(state, time, bounce);
+        self.place_toolbar_for_frame(state, time, shift);
         self.wakes.caret_blink = self
             .caret_to_draw()
             .and_then(|_| self.caret_blink.next_change(time));

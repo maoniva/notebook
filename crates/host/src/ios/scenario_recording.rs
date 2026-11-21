@@ -14,6 +14,7 @@ struct Recording {
     until_s: f64,
     lines: String,
     file: PathBuf,
+    text_reading: Box<dyn Fn() -> String>,
     display_link: Retained<CADisplayLink>,
 }
 
@@ -38,8 +39,13 @@ define_class!(
 );
 
 /// Records where `scroll_view` is scrolled to at each refresh of the screen for `seconds`, then writes a line for
-/// each refresh, its time on the system's clock in seconds and the offset, to `file`.
-pub fn record_scrolling(scroll_view: &UIScrollView, seconds: f64, file: PathBuf) {
+/// each refresh, its time on the system's clock in seconds, the offset and what `text_reading` gives then, to `file`.
+pub fn record_scrolling(
+    scroll_view: &UIScrollView,
+    seconds: f64,
+    file: PathBuf,
+    text_reading: Box<dyn Fn() -> String>,
+) {
     let mtm = MainThreadMarker::from(scroll_view);
     let target = RecordingTarget::alloc(mtm).set_ivars(());
     // SAFETY: `init` is NSObject's initialiser, which takes no arguments.
@@ -57,6 +63,7 @@ pub fn record_scrolling(scroll_view: &UIScrollView, seconds: f64, file: PathBuf)
         until_s: objc2_quartz_core::CACurrentMediaTime() + seconds,
         lines: String::new(),
         file,
+        text_reading,
         display_link,
     };
     if let Some(earlier) = RECORDING.with_borrow_mut(|slot| slot.replace(recording)) {
@@ -70,8 +77,9 @@ fn refreshed(at_s: f64) {
         if let Some(scroll_view) = recording.scroll_view.load() {
             let _ = writeln!(
                 recording.lines,
-                "{at_s:.4} {:.1}",
-                scroll_view.contentOffset().y
+                "{at_s:.4} {:.3} {}",
+                scroll_view.contentOffset().y,
+                (recording.text_reading)()
             );
         }
         (at_s >= recording.until_s).then(|| slot.take()).flatten()

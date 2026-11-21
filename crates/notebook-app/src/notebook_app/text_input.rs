@@ -9,6 +9,7 @@ use notebook_editor::{Action, InputText, TextRange, UnitBoundaries};
 use notebook_model::{BlockId, Selection, TextPosition};
 
 use super::NotebookApp;
+use crate::caret_placing::NotesShift;
 use notebook_view::{NotebookView, PlacedBlock};
 
 mod composing;
@@ -36,16 +37,16 @@ impl NotebookApp {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Start {
                     content_type: NOTE_TEXT,
-                    scroller: Some(super::notebook_scroll::NOTEBOOK_SCROLLER),
+                    scroller: Some(super::notebook_view_scrolling::NOTEBOOK_SCROLLER),
                 }));
         }
     }
 
-    pub(super) fn follow_shown_blocks_with_input_text(&mut self, bounce: i32) {
+    pub(super) fn follow_shown_blocks_with_input_text(&mut self, shift: NotesShift) {
         let viewport_place = self
             .view
             .as_ref()
-            .map(|view| (view.viewport_offset(), bounce));
+            .map(|view| (view.viewport_offset(), shift));
         let moved_on_screen = viewport_place != self.input_viewport_place;
         self.input_viewport_place = viewport_place;
         if !self.text_input_started {
@@ -73,7 +74,7 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn place_input_again_after_a_move_within_a_pixel(&mut self) {
+    pub(super) fn place_input_again_after_a_move_within_a_device_pixel(&mut self) {
         if self.text_input_started {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(

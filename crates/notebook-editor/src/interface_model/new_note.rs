@@ -1,6 +1,7 @@
 use notebook_editing::{Edit, LoadedRun};
 use notebook_model::{NoteId, Selection, TextOffset, TextPosition};
 
+use super::TextInputChange;
 use super::applying::Applying;
 use super::{Ask, ContentChange, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst};
 
@@ -22,7 +23,8 @@ impl InterfaceModel {
         let blank = newest.filter(|newest| is_blank(applying.run(), *newest));
         let going_to = match blank {
             Some(blank) => {
-                first_block_of(applying.run(), blank.note).map(|caret| (blank.note, caret))
+                let first = applying.run().blocks_of(blank.note).next();
+                first.map(|first| (blank.note, TextPosition::start_of(first.block.id())))
             }
             None => self.add_note(applying),
         };
@@ -31,9 +33,11 @@ impl InterfaceModel {
         };
         self.set_selection(Selection::caret(caret));
         applying.ask(Ask::JumpToNoteView(note));
-        applying.ask(Ask::TellTextInput {
-            text: blank.is_none(),
-        });
+        applying.ask(Ask::TellTextInput(if blank.is_none() {
+            TextInputChange::TextAndSelection
+        } else {
+            TextInputChange::Selection
+        }));
         Ok(true)
     }
 
@@ -41,8 +45,8 @@ impl InterfaceModel {
         &self,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Option<(NoteId, TextPosition)> {
-        let note = applying.new_ids().new_note_id();
-        let block = applying.new_ids().new_block_id();
+        let note = applying.new_note_id();
+        let block = applying.new_block_id();
         let caret = TextPosition::new(block, TextOffset::START);
         let before = self.selection().unwrap_or_else(|| Selection::caret(caret));
         let planned = applying.plan(&Edit::AddNote { note, block }, before)?;
@@ -53,9 +57,7 @@ impl InterfaceModel {
 }
 
 fn loaded_in(run: LoadedRun<'_>, note: NoteId) -> impl Iterator<Item = &str> {
-    run.blocks
-        .iter()
-        .filter(move |note_block| note_block.note == note)
+    run.blocks_of(note)
         .map(|note_block| note_block.block.text())
 }
 
@@ -66,14 +68,6 @@ fn holds_whole(run: LoadedRun<'_>, note: NoteBlockCount) -> bool {
 
 fn is_blank(run: LoadedRun<'_>, note: NoteBlockCount) -> bool {
     holds_whole(run, note) && loaded_in(run, note.note).all(is_blank_text)
-}
-
-fn first_block_of(run: LoadedRun<'_>, note: NoteId) -> Option<TextPosition> {
-    let first = run
-        .blocks
-        .iter()
-        .find(|note_block| note_block.note == note)?;
-    Some(TextPosition::start_of(first.block.id()))
 }
 
 fn is_blank_text(text: &str) -> bool {

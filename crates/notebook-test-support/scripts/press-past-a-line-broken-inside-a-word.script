@@ -15,12 +15,12 @@ launched at 2026-11-19 09:00:00
 
 window gains focus
 refresh
-expect block tops 205 263
+expect block tops 212 270
 
-click at 790 270
+click at 790 277
 expect caret at note 1 block 2 offset 75
 refresh
-expect caret drawn at 718 263
+expect caret drawn at 718 270
 
 # The line start and end keys keep to the first line.
 press keys for move to line start
@@ -28,7 +28,7 @@ expect caret at note 1 block 2 offset 0
 press keys for move to line end
 expect caret at note 1 block 2 offset 75
 refresh
-expect caret drawn at 718 263
+expect caret drawn at 718 270
 press keys for move to line end
 expect caret at note 1 block 2 offset 75
 
@@ -38,7 +38,7 @@ expect caret at note 1 block 2 offset 100
 press keys for move up
 expect caret at note 1 block 2 offset 75
 refresh
-expect caret drawn at 718 263
+expect caret drawn at 718 270
 
 # Right goes on to the second line, and left from there puts the caret at its start.
 press keys for move right
@@ -46,7 +46,7 @@ expect caret at note 1 block 2 offset 76
 press keys for move left
 expect caret at note 1 block 2 offset 75
 refresh
-expect caret drawn at 79 289
+expect caret drawn at 79 296
 press keys for move to line start
 expect caret at note 1 block 2 offset 75
 press keys for move to line end
@@ -54,8 +54,8 @@ expect caret at note 1 block 2 offset 100
 press keys for move to line start
 expect caret at note 1 block 2 offset 75
 refresh
-expect caret drawn at 79 289
+expect caret drawn at 79 296
 press keys for move left
 expect caret at note 1 block 2 offset 74
 refresh
-expect caret drawn at 709 263
+expect caret drawn at 709 270

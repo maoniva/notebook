@@ -6,7 +6,7 @@ use crate::script::words::Values;
 /// An expectation about where a list drag draws blocks.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ListDragExpectation {
-    BlocksDrawnAt(Vec<i64>),
+    BlocksDrawnAt(Vec<f32>),
     LiftedItemDrawnAt(Option<Point>),
 }
 

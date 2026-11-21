@@ -13,21 +13,21 @@ default text size of the app
 
 refresh
 expect text size 13
-expect block tops 214 259 285
+expect block tops 221 266 292
 
 press keys for smaller text size
 expect handled
 expect text size 12
 refresh
 expect frame
-expect block tops 217 258 282
+expect block tops 224 265 289
 
 press keys for smaller text size
 expect handled
 expect text size 11
 refresh
 expect frame
-expect block tops 220 258 280
+expect block tops 227 265 287
 
 press keys for smaller text size
 expect handled
@@ -39,4 +39,4 @@ launch again
 refresh
 expect frame
 expect text size 11
-expect block tops 220 258 280
+expect block tops 227 265 287

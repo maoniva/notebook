@@ -70,10 +70,11 @@ pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSize
     gap_after: 2.0,
 };
 
-/// The margins of every note view and the height of the note separators between them.
+/// The least top margin and bottom margin of every note view, the share of a short note's room over them that goes
+/// above it, and the height of the note separators between note views.
 pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
-    top_margin: 64,
-    bottom_margin: 64,
+    top_margin: 100,
+    bottom_margin: 100,
     separator_height: 1,
     room_above_short_note_percent: 40,
 };

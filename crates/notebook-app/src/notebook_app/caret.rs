@@ -1,11 +1,11 @@
 use geometry::Rect;
 use host_contract::{EventOutcome, HostRequest, HostTime};
 use notebook_drawing::{ViewportSelection, caret_rect_in_viewport};
-use notebook_editor::Action;
+use notebook_editor::{Action, WindowFocus};
 use notebook_model::Selection;
 
 use super::NotebookApp;
-use crate::caret_placing::PlacingCaret;
+use crate::caret_placing::{NotesShift, PlacingCaret};
 use crate::environment::picture;
 
 impl NotebookApp {
@@ -26,16 +26,16 @@ impl NotebookApp {
     }
 
     pub(super) fn placing_caret(&self) -> Option<PlacingCaret<'_>> {
-        self.placing_caret_at_bounce(self.last_frame.bounce)
+        self.placing_caret_shifted(self.last_frame.shift)
     }
 
-    pub(super) fn placing_caret_at_bounce(&self, bounce: i32) -> Option<PlacingCaret<'_>> {
+    pub(super) fn placing_caret_shifted(&self, shift: NotesShift) -> Option<PlacingCaret<'_>> {
         Some(PlacingCaret {
             view: self.view.as_ref()?,
             layouts: &self.layouts,
             library: &self.library,
             text_left: picture(self.host_state?).text_left,
-            bounce,
+            shift,
         })
     }
 
@@ -63,7 +63,12 @@ impl NotebookApp {
     }
 
     pub(super) fn set_window_focus(&mut self, focused: bool, time: HostTime) {
-        self.apply_action(Action::FocusWindow(focused), time);
+        let focus = if focused {
+            WindowFocus::Gained
+        } else {
+            WindowFocus::Lost
+        };
+        self.apply_action(Action::FocusWindow(focus), time);
     }
 
     pub(super) fn wake(&mut self, time: HostTime) -> EventOutcome {
