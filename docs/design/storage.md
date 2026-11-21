@@ -750,7 +750,11 @@ note heights put them, and the viewport offset moves by the whole scroll all the
 2. **Replies that have come are taken in.** Their blocks join the loaded blocks at once, laid out or not.
 3. **Far blocks are let go of**: laid out blocks more than three viewport heights from the viewport
    (`SCREENS_KEPT_AROUND_VIEWPORT`), as before, and at an end where some are let go of, every block beyond them that
-   is not laid out yet.
+   is not laid out yet. A far block is kept while the block nearer the viewport than it lies less than two viewport
+   heights past the viewport's edge, the most that step 4 reads ahead: letting go of it would have step 4 read it
+   again in the same frame, and the two would take turns for ever. That happens where the margins between two notes'
+   blocks, 200 + 1 + 200 pixels, are taller than a viewport or two, as in an iPhone held sideways with the keyboard
+   up (`short-viewport-keeps-the-block-across-the-margins`).
 4. **Reads are sent ahead.** The app keeps the scroll speed: the scrolled distance between this frame and the oldest
    frame of the last 100 ms, over the host time between them, and 0 when no host time passed between them, as at
    rest or in a script that does not move the clock. In the direction the viewport moves, it wants laid out blocks

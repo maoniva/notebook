@@ -7,7 +7,7 @@ use notebook_view::NotebookView;
 use super::NotebookApp;
 use crate::block_layouts::{LayingOut, list_numbers};
 use crate::environment::{body_line_height, text_layout_environment};
-use crate::settings::SCREENS_KEPT_AROUND_VIEWPORT;
+use crate::settings::{MOST_SCREENS_READ_AHEAD, SCREENS_KEPT_AROUND_VIEWPORT};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct LaidOutStretch {
@@ -156,15 +156,22 @@ impl NotebookApp {
         let kept = u64::from(view.viewport_height()) * SCREENS_KEPT_AROUND_VIEWPORT;
         let keep_from = view.viewport_offset().saturating_sub(kept);
         let keep_to = view.viewport_bottom() + kept;
+        let read_ahead_reach = u64::from(view.viewport_height()) * MOST_SCREENS_READ_AHEAD;
         let placed = view.laid_out_blocks();
         let far_above = placed
-            .iter()
-            .take_while(|block| block.bottom() <= keep_from)
+            .windows(2)
+            .take_while(|pair| {
+                pair[0].bottom() <= keep_from
+                    && pair[1].block_top + read_ahead_reach <= view.viewport_offset()
+            })
             .count();
         let far_below = placed
-            .iter()
+            .windows(2)
             .rev()
-            .take_while(|block| block.block_top >= keep_to)
+            .take_while(|pair| {
+                pair[1].block_top >= keep_to
+                    && pair[0].bottom() >= view.viewport_bottom() + read_ahead_reach
+            })
             .count();
         let with_those_not_laid_out = |far: usize, not_laid_out: usize| {
             if far == 0 { 0 } else { far + not_laid_out }

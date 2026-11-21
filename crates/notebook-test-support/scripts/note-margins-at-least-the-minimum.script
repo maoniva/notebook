@@ -1,14 +1,13 @@
-# Every note view has a top margin and a bottom margin of at least 100 pixels. A note whose blocks leave the
+# Every note view has a top margin and a bottom margin of at least 200 pixels. A note whose blocks leave the
 # viewport more room than the two minimums shares what is over them, 40 parts in 100 above its blocks and the rest
 # below; a note that leaves less, or is longer than the viewport, has exactly the minimums.
 #
-# The long note's 20 blocks are 34 tall: they start at 100 and end at 780, and its note view ends 100 below, at
-# 880, where the note separator is. The note that almost fills the viewport has 12 blocks, 408 pixels, which leave
-# 192 of the 600, less than the two minimums: its note view starts at 881, its blocks at 981, they end at 1389, and
-# the note view ends at 1489. The short note's view starts at 1490; its one block leaves 600 - 200 - 34 = 366
-# pixels over the minimums, of which 146 go above: it starts at 1490 + 100 + 146 = 1736, with 100 + 220 = 320
+# The long note's 20 blocks are 34 tall: they start at 200 and end at 880, and its note view ends 200 below, at
+# 1080, where the note separator is. The note that almost fills the viewport has 12 blocks, 408 pixels, which leave
+# 192 of the 600, less than the two minimums: its note view starts at 1081, its blocks at 1281, they end at 1689,
+# and the note view ends at 1889. The short note's view starts at 1890; its one block leaves 600 - 400 - 34 = 166
+# pixels over the minimums, of which 66 go above: it starts at 1890 + 200 + 66 = 2156, with 200 + 100 = 300
 # below it. Each block holds only its number, so that the notes' estimated heights are their note heights.
-
 note
   body "1"
   body "2"
@@ -51,23 +50,23 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect frame
-expect viewport offset 1490
-expect block tops 1736
+expect viewport offset 1890
+expect block tops 2156
 
-scroll 1490 pixels up
+scroll 1890 pixels up
 refresh
 expect frame
 expect viewport offset 0
-expect block tops 100 134 168 202 236 270 304 338 372 406 440 474 508 542 576
+expect block tops 200 234 268 302 336 370 404 438 472 506 540 574
 
-scroll 700 pixels down
+scroll 800 pixels down
 refresh
 expect frame
-expect viewport offset 700
-expect block tops 678 712 746 981 1015 1049 1083 1117 1151 1185 1219 1253 1287
+expect viewport offset 800
+expect block tops 778 812 846 1281 1315 1349 1383
 
-scroll 500 pixels down
+scroll 800 pixels down
 refresh
 expect frame
-expect viewport offset 1200
-expect block tops 1185 1219 1253 1287 1321 1355 1736
+expect viewport offset 1600
+expect block tops 1587 1621 1655 2156
