@@ -33,6 +33,16 @@ fn a_count_inside_a_character_or_past_the_end_is_moved_to_a_character_s_start_or
 }
 
 #[test]
+fn the_code_units_of_a_range_are_exactly_the_ones_asked_for_even_half_a_character() {
+    let mut app = DocumentApp::holding(FACE_AND_ACCENT, (0, 0));
+    let document = Utf16Document::new(&mut app);
+
+    assert_eq!(document.code_units(units(2, 5)), [0xDE00, 0xE9, 0x20]);
+    assert_eq!(document.code_units(units(0, 2)), [0x61, 0xD83D]);
+    assert_eq!(document.code_units(units(4, 40)), [0x20, 0x62]);
+}
+
+#[test]
 fn inserted_text_replaces_the_composing_text_or_else_the_selection() {
     let mut composing = DocumentApp::holding("ab日本", (2, 8)).composing((2, 8));
     Utf16Document::new(&mut composing).insert_text("日本語", None);

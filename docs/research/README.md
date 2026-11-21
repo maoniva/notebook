@@ -22,6 +22,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `ios-text-input.md` | Phase 1, ticket #54: the editor's text input in the iOS simulator against `UITextView`, scenario by scenario, and every difference |
 | `iphone-builds-without-the-mac.md` | Ticket #81: the two paths to iPhone builds without the Mac building them: everything on Linux, or compiling on Linux and finishing in Xcode Cloud |
 | `undo-steps-in-uitextview.md` | What ends an undo step in `UITextView`, read from the Phase 0 iOS experiment's reference dumps, and the rule Phase 1 takes from it |
+| `scroll-view-prototype.md` | Ticket #102: a sideways scroller over the notebook's on iOS and macOS, which pans each takes, whether its moves draw in the same commit, and moving its region every frame |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.

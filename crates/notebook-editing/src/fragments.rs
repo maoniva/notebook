@@ -166,7 +166,6 @@ fn put_at_caret(
         edited.splice(note.index..=note.index, made.blocks);
         made.caret
     };
-    let edited = note.keeping_list_item_rule(edited)?;
     let note_start = NoteBlock::place_in(run.blocks, note.blocks[0].block.id())
         .expect("a note's blocks are in the run");
     let mut after = run.blocks.to_vec();

@@ -45,6 +45,11 @@ pub enum Expectation {
     },
     ComposingRange(Option<host_contract::InputRange>),
     InputText(String),
+    CaretRectAnswered {
+        offset: host_contract::InputOffset,
+        rect: geometry::Rect,
+    },
+    SelectionRectsAnswered(Vec<geometry::Rect>),
     NoteCount(usize),
     PaperInPlaceOfBlocks(u32),
     ListDrag(ListDragExpectation),

@@ -21,6 +21,7 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 
 [dev-dependencies]
 notebook-model = { path = "../notebook-model" }
+notebook-test-support = { path = "../notebook-test-support" }
 
 [lints]
 workspace = true

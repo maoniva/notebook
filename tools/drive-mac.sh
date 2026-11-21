@@ -4,7 +4,8 @@
 # counts a script only once its window was seen there. The driver gives the host each step's input inside the
 # program and saves every frame the host presents. The window ignores the mouse and never takes the keyboard, and
 # closes when its script ends. Each script's frames, frame log and report go to its own folder under NOTEBOOK_DRIVEN_FOLDER, which is
-# /var/tmp/notebook-rust/driven unless set. A script that runs under another platform's host abilities is not run.
+# /var/tmp/notebook-rust/driven unless set, and the frames of a script that passes are removed. A script that runs under
+# another platform's host abilities is not run.
 # Run it through `livetree task drive`, with script names after `--`.
 #
 # Usage: tools/drive-mac.sh [script-name ...]

@@ -1475,6 +1475,7 @@ dependencies = [
  "host",
  "notebook-app",
  "notebook-store-sqlite",
+ "notebook-test-support",
 ]
 
 [[package]]
@@ -1561,6 +1562,7 @@ version = "0.0.0"
 dependencies = [
  "notebook-model",
  "notebook-store",
+ "notebook-test-support",
  "rusqlite",
 ]
 
