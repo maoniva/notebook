@@ -17,7 +17,7 @@ for index in $(seq 0 $((${hold%.*} * 2 + 4))); do
   readings+=("bgscrolled:$(python3 -I -c "print($index * 0.5)"),$index")
 done
 bash "$here/run-scenario.sh" "$name" \
-  "at:2:dtap" sleep:1.5 shot:word dump:word \
+  show:start sleep:1 "at:2:dtap" sleep:1.5 shot:word dump:word \
   "bgshot:4,$out/held.png" \
   "${readings[@]}" "dragtoy:4:${S12_TO_Y:-560}:0.3,0.5,$hold" sleep:1 shot:let-go dump:let-go \
   >/dev/null || true
