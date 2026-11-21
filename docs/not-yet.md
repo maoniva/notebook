@@ -119,6 +119,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Two devices making the same order key in one note. Sync gives one of the blocks a new key with an ordinary patch. | sync, `notebook-editing` |
 | Reaching a viewport far from the loaded blocks at once while the selection is not a caret. The loaded blocks are one run, and a selection keeps every block from it to the viewport loaded, so the app then reads one screen of blocks after another from the nearer end of those loaded, as it did everywhere before. | `notebook-library`, with loaded blocks in more than one run |
 | Telling the person when the library cannot be opened or read. The app draws a blank viewport. | `notebook-app`, with a way to show it |
+| A bound on the edit that reads the rest of a note. Indenting, outdenting or moving a list item whose child blocks reach past the loaded blocks reads the rest of its note, waits for it and lays out every block it brought before planning the edit again, as Select All does: about a second for a note of 8,200 blocks. | `notebook-app` (`planned_reading_what_it_needs`), with a read of only the kinds and indents it needs |
 | Saved note heights and a saved viewport anchor in a generated library. It opens as a library on its first launch does, at its newest block, with every note height unknown. | `notebook-test-support`, once `text-layout` can measure a note |
 
 ## Content

@@ -203,7 +203,7 @@ fn a_fragment_put_over_a_selection_across_notes_lands_in_the_note_at_its_start()
 }
 
 #[test]
-fn a_pasted_list_item_deeper_than_the_rule_allows_is_lowered() {
+fn a_pasted_list_item_keeps_its_indent_however_deep() {
     let before = blocks(&[written((1, 1, 0x40), BODY, "ab")]);
     let edit = put(
         at(1, "ab", 1),
@@ -220,7 +220,7 @@ fn a_pasted_list_item_deeper_than_the_rule_allows_is_lowered() {
 
     assert_eq!(
         kinds_and_indents(&planned.patch.put),
-        [(id(1), BODY, indent(0)), (id(11), Kind::Bullet, indent(1))]
+        [(id(1), BODY, indent(0)), (id(11), Kind::Bullet, indent(4))]
     );
 }
 

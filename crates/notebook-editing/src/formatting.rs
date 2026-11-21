@@ -74,7 +74,7 @@ pub fn plan_set_format(
             let spans = spans_with_format(block.spans(), &change, block.text());
             note_block.block = rebuilt(block, |parts| parts.spans = spans);
         }
-        let part = note.finish(edited, selection, selection)?;
+        let part = note.finish(&edited, selection, selection);
         planned.patch.put.extend(part.patch.put);
         planned.inverse.put.extend(part.inverse.put);
     }
