@@ -67,10 +67,6 @@ impl NotebookApp {
         }
     }
 
-    /// Takes a finger's tap where the platform's own text gestures do not begin, such as a note view's margins, on a
-    /// host whose platform runs them: it puts the caret where a click there would, at the note's start or end, or at
-    /// the selection head where no text is near, so that the tap removes the selection. A finger the platform takes
-    /// away, as its pan begins, places nothing.
     fn tap_in_margin_takes_pointer(
         &mut self,
         pointer: &PointerEvent,

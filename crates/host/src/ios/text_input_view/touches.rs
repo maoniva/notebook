@@ -231,8 +231,6 @@ impl TextInputView {
         scroll_view.with_host(|host, _| host.hit_kind(point))
     }
 
-    /// Passes the app the lift, or the cancelling, of each touch that started on the paper, which also goes on to
-    /// the platform: the app takes a tap there, and the platform's pan cancels the touch as it begins.
     fn send_paper_touch_ends(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
         for touch in touches {
             let id = touch_id(&touch);
