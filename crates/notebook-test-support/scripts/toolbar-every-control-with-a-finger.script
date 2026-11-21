@@ -36,6 +36,12 @@ expect toolbar at 16 278 358 by 50
 expect control for cut at 22 284, 46 by 38
 expect toolbar controls cut, copy, paste, bold on, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo, redo disabled, more
 
+# Pulled past its leading end while the platform bounces, the row is drawn past it too.
+move scroller "toolbar row" to -12 dragging
+refresh
+expect control for cut at 34 284, 46 by 38
+move scroller "toolbar row" to 0 settled
+
 finger down at 350 303
 refresh
 expect control for cut at 22 284, 46 by 38

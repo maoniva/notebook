@@ -89,13 +89,13 @@ A step the app panics on is reported the same way, with the panic's message.
 |---|---|
 | `refresh` | The screen refreshes: the app draws a frame if it asked for one |
 | `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
-| `scroll <n> lines up` or `down` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area |
-| `scroll <n> pixels up` or `down` | A smooth wheel moves `n` pixels, at the middle of the app area |
-| `fingers down` | Fingers touch the trackpad, at the middle of the app area: a `FingerStart` with no movement |
-| `fingers move <n> pixels up` or `down` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
+| `scroll <n> lines up` or `down`, `left` or `right` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it. On a host that owns its scrollers the platform's scrollers take it: the test host moves the last set of the scrollers under it when the wheel turns mostly along its axis, and its parent otherwise, by 10 pixels a line, and reports the move settled; the Mac's driven window sends the scroll view under the mouse a wheel event of AppKit's. |
+| `scroll <n> pixels up` or `down`, `left` or `right` | A smooth wheel moves `n` pixels, at the middle of the app area or `at <x> <y>`, taken as `scroll <n> lines` is |
+| `fingers down` | Fingers touch the trackpad, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it: a `FingerStart` with no movement. The moves and the lift that follow are at the same place. Only a host that makes its own momentum takes them. |
+| `fingers move <n> pixels up` or `down`, `left` or `right` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
 | `fingers up` | The fingers lift from the trackpad: a `FingerEnd` with no movement |
-| `move scroller to <offset> dragging` | The scroller the host owns moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scroller has one. |
-| `move scroller by <distance> dragging` | The scroller the host owns moves on by `distance` from where it is, as a platform scroller's motion carries on from where the app's last `SetScroller` put it; the motion words are as in `move scroller to`. The test host plays the platform's scroller: it takes each `SetScroller` and each move. |
+| `move scroller <name> to <offset> dragging` | The host's scroller named `name`, as the app named it and in quotes when the name holds a space, such as `notebook` or `"toolbar row"`, moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scrollers has them, and only one the app set and has not removed can move. |
+| `move scroller <name> by <distance> dragging` | The scroller named `name` moves on by `distance` from where it is, as a platform scroller's motion carries on from where the app's last `SetScroller` put it; the motion words are as in `move scroller to`. The test host plays the platform's scrollers: it keeps each `SetScroller` by its name, nests them by region, and fails the step when the app sets two that overlap without one holding the other. |
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
 | `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
@@ -156,14 +156,15 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect blocks drawn at <y> <y> ...` | How far below the top of the app area the last frame drew each block it drew, in notebook order, in whole pixels: a list drag draws blocks away from their block tops |
 | `expect lifted item drawn at <x> <y>` | The last frame drew a list item lifted by a list drag with its first block's top left corner at that point of the app area; `expect no lifted item` when it drew none |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
-| `expect scroller moves <offset> of <extent> for <reason>, ...` | The moves of the host's scroller the app asked for since the last such expectation, each with its reason (`jump`, `reveal` or `keep anchor`); `expect scroller moves none` when there were none |
+| `expect scroller moves <name> <offset> of <extent> for <how>, ...` | The changes of the scroller named `name` the app asked for since the last such expectation of it, each with its offset, its extent and how the host applies it (`jump`, `animate` or `keep motion`); `expect scroller moves <name> none` when there were none. A change of its region alone counts too. |
 | `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
 | `expect note <n> holds <count> blocks` | The note numbered `n` holds that many blocks |
 | `expect clipboard plain text "<text>"` | The plain text the clipboard holds, written beside the app's own format; a line break is written `\n` and a tab `\t` |
 | `expect unanswered clipboard requests <n>` | How many requests the app made of the clipboard that are not answered yet |
 | `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
-| `expect scroller at <offset> of <extent>` | Where the scroller the host owns is now, with the extent the app last gave it |
+| `expect scroller <name> at <offset> of <extent>` | Where the host's scroller named `name` is now, with the extent the app last gave it |
+| `expect scroller region <name> <x> <y> <width> <height>` | The region the app last gave the host's scroller named `name`, in the app area; `expect no scroller <name>` when no scroller of that name lives |
 | `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
 | `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
 | `expect caret rect at <offset> answered at <x> <y> <w> by <h>` | The caret rectangle the text input document answers at that offset, in bytes of the input text, in the app area, as a host that draws the caret is given it |
@@ -211,8 +212,9 @@ window does not start with focus, for three reasons:
 Every step means what it means on the test host, with these differences:
 
 - `refresh` and `force frame` present the frame through the host's presenting path, and save the image presented.
-- `scroll` gives the host a wheel turned by lines or by device pixels at the middle of the app area, in the units the
-  platform reports.
+- `scroll` gives the host a wheel turned by lines or by device pixels at its place, in the units the platform
+  reports. On the Mac it goes to the scroll view under the mouse, a child scroll view handing a turn across its axis
+  to the window's, and the app hears of the move at the next `refresh`.
 - `press keys for` gives the host the modifier keys held and the key going down and then up, as the platform reports
   them, and `type` gives it each character's key going down with its text and then up.
 - `input method commits` gives the host an input method's commit, which it applies through the text input document.

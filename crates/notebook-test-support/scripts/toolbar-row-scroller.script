@@ -83,10 +83,6 @@ refresh
 expect toolbar at 12 186 296 by 36
 expect control for bold at 89 191, 26 by 26
 
-# Past the leading end while the platform bounces, the row is drawn past it too.
-move scroller "toolbar row" to -10 dragging
-refresh
-expect control for bold at 129 191, 26 by 26
 move scroller "toolbar row" to 58 decelerating
 move scroller "toolbar row" to 58 settled
 refresh
