@@ -6,7 +6,7 @@ use notebook_editing::{LiftedListItem, LoadedRun, lift_list_item};
 use notebook_model::{BlockId, Kind, NoteBlock};
 use notebook_view::{NotebookView, ViewportAnchor};
 
-use crate::drag_scrolling::DragScrolling;
+use crate::drag_scrolling::{DragScrolling, LIST_DRAG_SCROLL_SPEED};
 use crate::interface_model::Action;
 use crate::list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
 use crate::list_drag_outcomes::{
@@ -412,7 +412,7 @@ fn lifted(
             others
         ],
         slide_time,
-        scrolling: DragScrolling::default(),
+        scrolling: DragScrolling::new(LIST_DRAG_SCROLL_SPEED),
         item,
     })
 }

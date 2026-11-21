@@ -43,15 +43,28 @@ pub enum ScrollInputStep {
     },
     /// The mouse button let go, where the last drag left it.
     KnobRelease,
+    /// The mouse button pressed on the text in the middle of the scroll view, as a selection starts.
+    SelectionPress,
+    /// The pressed mouse moved to `past_the_end` points below the bottom of the scroll view, or above its top when
+    /// negative, in the middle of its width.
+    SelectionDrag {
+        /// How far past the bottom of the scroll view the pointer is, in points.
+        past_the_end: f64,
+    },
+    /// The mouse button let go, where the last selection drag left it.
+    SelectionRelease,
 }
 
 /// The names of the scrolls that [`named_scroll`] knows, in the order a comparison runs them.
-pub const SCROLL_NAMES: [&str; 5] = [
+pub const SCROLL_NAMES: [&str; 8] = [
     "trackpad-drag",
     "wheel",
     "past-the-start",
     "past-the-end",
     "scroll-bar-drag",
+    "selection-past-the-end",
+    "selection-past-the-start",
+    "selection-held-past-the-end",
 ];
 
 const SETTLING_REFRESHES: usize = 180;
@@ -62,6 +75,14 @@ const PAST_AN_END_REFRESHES: usize = 25;
 const WHEEL_CLICKS: usize = 20;
 const KNOB_DRAG_TO: f64 = 0.5;
 const KNOB_DRAG_FROM: f64 = 0.98;
+const SELECTION_DISTANCES_PAST_THE_END: [f64; 10] =
+    [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0, 512.0];
+const SELECTION_DISTANCES_PAST_THE_START: [f64; 10] = [
+    -1.0, -2.0, -4.0, -8.0, -16.0, -32.0, -64.0, -128.0, -256.0, -512.0,
+];
+const SELECTION_HOLD_REFRESHES: usize = 90;
+const SELECTION_HELD_DISTANCE: f64 = 16.0;
+const SELECTION_HELD_REFRESHES: usize = 360;
 
 /// The scroll called `name`, as the inputs a trace plays, one at each refresh, or `None` for a name it does not
 /// know.
@@ -72,6 +93,11 @@ const KNOB_DRAG_FROM: f64 = 0.98;
 ///   let go.
 /// - `scroll-bar-drag`: the scroll bar's knob pressed at the end and dragged a refresh at a time to the middle of
 ///   the track.
+/// - `selection-past-the-end`: a press on the text at the start, then the pressed mouse moved 1, 2, 4 and on to 512
+///   points below the scroll view, held still for a second and a half at each, then let go.
+/// - `selection-past-the-start`: the same from the end, above the scroll view.
+/// - `selection-held-past-the-end`: a press on the text at the start, then the pressed mouse held still 16 points
+///   below the scroll view for six seconds, then let go.
 ///
 /// Each starts with the scroll view put at the end the scroll starts from and left to settle for three seconds, and
 /// ends with a second of rest.
@@ -92,6 +118,21 @@ pub fn named_scroll(name: &str) -> Option<Vec<ScrollInputStep>> {
             drag(-DRAG_DISTANCE_EACH_REFRESH, PAST_AN_END_REFRESHES),
         ),
         "scroll-bar-drag" => (ScrollInputStep::JumpToEnd, knob_drag()),
+        "selection-past-the-end" => (
+            ScrollInputStep::JumpToStart,
+            selection_drag(&SELECTION_DISTANCES_PAST_THE_END, SELECTION_HOLD_REFRESHES),
+        ),
+        "selection-past-the-start" => (
+            ScrollInputStep::JumpToEnd,
+            selection_drag(
+                &SELECTION_DISTANCES_PAST_THE_START,
+                SELECTION_HOLD_REFRESHES,
+            ),
+        ),
+        "selection-held-past-the-end" => (
+            ScrollInputStep::JumpToStart,
+            selection_drag(&[SELECTION_HELD_DISTANCE], SELECTION_HELD_REFRESHES),
+        ),
         _ => return None,
     };
     let other_end = if start == ScrollInputStep::JumpToEnd {
@@ -152,5 +193,15 @@ fn knob_drag() -> Vec<ScrollInputStep> {
         }
     }));
     steps.push(ScrollInputStep::KnobRelease);
+    steps
+}
+
+fn selection_drag(distances_past_the_end: &[f64], hold_refreshes: usize) -> Vec<ScrollInputStep> {
+    let mut steps = vec![ScrollInputStep::SelectionPress, ScrollInputStep::Rest];
+    for &past_the_end in distances_past_the_end {
+        steps.push(ScrollInputStep::SelectionDrag { past_the_end });
+        steps.extend(rest(hold_refreshes));
+    }
+    steps.push(ScrollInputStep::SelectionRelease);
     steps
 }

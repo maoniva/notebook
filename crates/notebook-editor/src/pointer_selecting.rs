@@ -6,7 +6,7 @@ use host_contract::{HostTime, ModifierKey, Modifiers, PointerButton};
 use notebook_model::{Selection, TextPosition};
 use notebook_view::NotebookView;
 
-use crate::{Action, ClickCounting, DragScrolling, SelectingBy};
+use crate::{Action, ClickCounting, DragScrolling, SELECTION_DRAG_SCROLL_SPEED, SelectingBy};
 
 /// The text under the pointer, which selecting with the pointer asks of the laid out blocks.
 pub trait TextUnitsAt {
@@ -88,7 +88,7 @@ impl PointerSelecting {
             first_unit,
             by,
             pointer: press.point,
-            scrolling: DragScrolling::default(),
+            scrolling: DragScrolling::new(SELECTION_DRAG_SCROLL_SPEED),
         });
         Some(Action::Press {
             selection,

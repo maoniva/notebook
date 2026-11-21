@@ -2,6 +2,9 @@ use std::fmt;
 
 use super::scroll_frame_timing::{FrameTiming, RefreshGrid, ReportedFrames};
 use super::scroll_trace::{ScrollTrace, ScrollTraceEntry};
+use super::selection_drag_holds::{
+    SelectionDragHold, differ_in_selection_drags, selection_drag_holds,
+};
 
 const SAME_OFFSET_WITHIN: f64 = 1.0;
 const A_BOUNCE_AT_LEAST: f64 = 1.0;
@@ -56,6 +59,8 @@ pub struct ScrollTraceSummary {
     /// How far, at most, a new frame drew its content from where the scroll view's place past an end put them, in
     /// points, when the app reported its frames.
     pub bounce_drawn_apart: Option<f64>,
+    /// Each selection drag held past an end, and how far the scroll view moved meanwhile.
+    pub selection_drag_holds: Vec<SelectionDragHold>,
 }
 
 /// Where the app's scroll trace and the native view's trace of the same scroll differ.
@@ -104,6 +109,7 @@ pub fn summarize(trace: &ScrollTrace) -> ScrollTraceSummary {
         frames_without_items: reported.frames_without_items,
         kept_frames: reported.kept_frames,
         bounce_drawn_apart: reported.bounce_drawn_apart,
+        selection_drag_holds: selection_drag_holds(&entries),
     }
 }
 
@@ -125,6 +131,11 @@ pub fn compare(app: &ScrollTrace, native: &ScrollTrace) -> ScrollComparison {
         ));
     }
     differ_in_reported_frames(&app, &mut differences);
+    differ_in_selection_drags(
+        &app.selection_drag_holds,
+        &native.selection_drag_holds,
+        &mut differences,
+    );
     let within_mac_budget =
         app.late_frames <= native.late_frames + LATE_FRAMES_BEYOND_THE_NATIVE_VIEW;
     ScrollComparison {
@@ -362,6 +373,16 @@ impl fmt::Display for ScrollTraceSummary {
             write!(
                 f,
                 "; the notes drawn at most {apart:.1} points from the scroll view's bounce"
+            )?;
+        }
+        for hold in &self.selection_drag_holds {
+            write!(
+                f,
+                "; a selection held {:.1} points past the end scrolled {:.1} points in {:.2} s, {:.0} a second",
+                hold.past_the_end,
+                hold.moved,
+                hold.seconds,
+                hold.speed()
             )?;
         }
         Ok(())

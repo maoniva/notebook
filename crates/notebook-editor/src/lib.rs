@@ -58,7 +58,9 @@ pub use actions::{
 pub use caret_blink::CaretBlink;
 pub use caret_movement::{CaretBlock, SelectionWithCaretGoal};
 pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
-pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, DragScrolling};
+pub use drag_scrolling::{
+    DragScrollSpeed, DragScrolling, LIST_DRAG_SCROLL_SPEED, SELECTION_DRAG_SCROLL_SPEED,
+};
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{

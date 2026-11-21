@@ -10,16 +10,18 @@ use objc2_core_foundation::{
     CFString, CGRect,
 };
 use objc2_foundation::NSRange;
-use objc2_ui_kit::{UITextInput, UITextPosition, UITextRange, UITextView, UIView};
+use objc2_quartz_core::CACurrentMediaTime;
+use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView};
 
 use super::Scenario;
+use super::scenario_recording::record_scrolling;
 use super::scroll_view::HostScrollView;
 use super::text_input_view::TextInputView;
 use crate::apple::Utf16Range;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
-const VERBS: [&str; 9] = [
-    "dump", "focus", "select", "locate", "show", "kinds", "scrolled", "undo", "redo",
+const VERBS: [&str; 10] = [
+    "dump", "focus", "select", "locate", "show", "kinds", "scrolled", "record", "undo", "redo",
 ];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -125,7 +127,7 @@ fn act(verb: &str, argument: &str) {
             }
             Some(HookTarget::Reference(text_view)) => {
                 if let Some(text_view) = text_view.load() {
-                    act_on_reference(&text_view, verb, argument.parse().unwrap_or(0));
+                    act_on_reference(&text_view, verb, argument);
                 }
             }
             None => {}
@@ -203,25 +205,22 @@ fn act_on_app_scrolling(
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
         "scrolled" => {
-            let mut scrolled = format!(
-                "{:.1},{:.1}",
-                scroll_view.contentOffset().y,
-                scroll_view.contentSize().height
-            );
+            let mut children = String::new();
             for (name, offset) in scroll_view.child_offsets() {
-                let _ = write!(scrolled, ",{}={offset:.1}", name.0);
+                let _ = write!(children, ",{}={offset:.1}", name.0);
             }
-            let _ = std::fs::write(
-                documents().join(format!("scrolled-{argument}.txt")),
-                scrolled,
-            );
+            write_scrolled(scroll_view, argument, &children);
         }
+        "record" => record(scroll_view, argument),
         _ => {}
     }
 }
 
-fn act_on_reference(text_view: &UITextView, verb: &str, units: usize) {
+fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
+    let units = argument.parse::<usize>().unwrap_or(0);
     match verb {
+        "scrolled" => write_scrolled(text_view, argument, ""),
+        "record" => record(text_view, argument),
         "dump" => write_state(&reference_state(text_view)),
         "focus" => {
             text_view.becomeFirstResponder();
@@ -256,6 +255,25 @@ fn act_on_reference(text_view: &UITextView, verb: &str, units: usize) {
         }
         _ => {}
     }
+}
+
+fn write_scrolled(scroll_view: &UIScrollView, name: &str, children: &str) {
+    let scrolled = format!(
+        "{:.1},{:.1}{children},at={:.4}",
+        scroll_view.contentOffset().y,
+        scroll_view.contentSize().height,
+        CACurrentMediaTime()
+    );
+    let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
+}
+
+fn record(scroll_view: &UIScrollView, argument: &str) {
+    let seconds = argument.parse().unwrap_or(0.0);
+    record_scrolling(
+        scroll_view,
+        seconds,
+        documents().join("scrolled-recording.txt"),
+    );
 }
 
 fn reference_state(text_view: &UITextView) -> InputState {

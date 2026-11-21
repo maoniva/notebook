@@ -1,6 +1,6 @@
 use host::macos::{
-    ScrollEventPhase, ScrollInputStep, ScrollTrace, ScrollTraceEntry, compare, named_scroll,
-    summarize,
+    ScrollEventPhase, ScrollInputStep, ScrollTrace, ScrollTraceEntry, SelectionDragHold, compare,
+    named_scroll, summarize,
 };
 
 const REFRESHES: &str = "\
@@ -262,4 +262,86 @@ committed 52.000 at 90.00 knob 0.9000 took 0.500
 
     assert!(compare(&one_late, &native).within_mac_budget);
     assert!(!compare(&two_late, &native).within_mac_budget);
+}
+
+const SELECTION_DRAGS: &str = "\
+scroller-moved 0.000 to 0.00
+selection-dragged 10.000 past 4.00
+scroller-moved 110.000 to 10.00
+scroller-moved 210.000 to 20.00
+selection-dragged 300.000 past 16.00
+";
+
+#[test]
+fn a_selection_drag_is_summed_up_by_how_far_each_hold_past_the_end_scrolled() {
+    let native = trace(&[
+        SELECTION_DRAGS,
+        "\
+scroller-moved 310.000 to 42.00
+scroller-moved 410.000 to 64.00
+scroller-moved 510.000 to 86.00
+",
+    ]);
+
+    let summary = summarize(&native);
+
+    assert_eq!(
+        summary.selection_drag_holds,
+        vec![
+            SelectionDragHold {
+                past_the_end: 4.0,
+                seconds: 0.29,
+                moved: 20.0,
+            },
+            SelectionDragHold {
+                past_the_end: 16.0,
+                seconds: 0.21,
+                moved: 66.0,
+            },
+        ]
+    );
+    assert_eq!(summary.selection_drag_holds[1].speed().round(), 314.0);
+}
+
+#[test]
+fn a_selection_drag_that_scrolls_faster_than_the_native_views_by_more_than_a_tenth_is_named() {
+    let native = trace(&[
+        SELECTION_DRAGS,
+        "\
+scroller-moved 410.000 to 64.00
+scroller-moved 510.000 to 86.00
+",
+    ]);
+    let app = trace(&[
+        SELECTION_DRAGS,
+        "\
+scroller-moved 510.000 to 100.00
+",
+    ]);
+
+    let comparison = compare(&app, &native);
+
+    assert_eq!(
+        comparison.differences,
+        vec![
+            "with a selection dragged 16.0 points past the end, the app scrolled 381 points a second and the native \
+             view 314"
+                .to_owned()
+        ]
+    );
+}
+
+#[test]
+fn a_trace_reads_back_a_selection_drag() {
+    let text = "selection-dragged 2.000 past -16.00\n";
+
+    let trace = ScrollTrace::from_text(text).expect("the trace is readable");
+
+    assert_eq!(
+        trace.entries,
+        vec![ScrollTraceEntry::SelectionDragged {
+            at_ms: 2.0,
+            past_the_end: -16.0,
+        }]
+    );
 }
