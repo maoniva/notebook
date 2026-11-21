@@ -15,7 +15,7 @@ use notebook_model::{BlockId, NoteId, Selection, Time};
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
-use super::{NotebookApp, scrolling_for};
+use super::NotebookApp;
 use crate::environment::picture;
 use crate::new_ids::NewIds;
 
@@ -354,7 +354,6 @@ impl NotebookApp {
                     view.scroll_to(top);
                     self.scroller_move = Some(ScrollerMove::Jump);
                 }
-                self.jumped_to_note_view();
             }
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),
             Ask::ReadClipboard => self.read_clipboard(),
@@ -378,15 +377,8 @@ impl NotebookApp {
         }
     }
 
-    fn jumped(&mut self) {
-        self.jumped_to_note_view();
+    const fn jumped(&mut self) {
         self.scroller_move = Some(ScrollerMove::Jump);
-    }
-
-    fn jumped_to_note_view(&mut self) {
-        if let Some(state) = self.host_state {
-            self.scrolling = scrolling_for(state, self.model.text_size());
-        }
     }
 
     pub(super) fn ask_for_service(&mut self, service: ServiceRequest) -> host_contract::RequestId {

@@ -1,13 +1,13 @@
 use geometry::{Point, Rect, Vector};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent, PointerKind, PointerPhase,
-    ScrollAxis, ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase, Scroller, ScrollerMotion,
-    ScrollerMove, ScrollerName, Scrolling,
+    HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollBar, Scroller,
+    ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
 };
 
+mod app_scrolling;
 mod momentum;
 
-use momentum::{Momentum, SpeedTrack};
+use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
 
 /// How far a finger moves along a scroll view before its touch becomes a drag of the scroll view.
 pub const FINGER_DRAG_DISTANCE: f32 = 10.0;
@@ -18,7 +18,8 @@ pub const FINGER_DRAG_DISTANCE: f32 = 10.0;
 /// `SetScroller` whenever its place, its content or its offset changed, and follows the host's moves of its own
 /// scroller, bounce included. With [`Scrolling::AppMomentum`] it sends no scroller and makes the scrolling itself:
 /// from a wheel's lines, a trackpad's pixels and a finger's drag that start in its region, with momentum after the
-/// fingers lift, stopping at either end. Either way the code above it reads one offset.
+/// fingers lift, stopping at either end. It moves in whole pixels then, carrying a fraction of a pixel to the next
+/// scroll. Either way the code above it reads one offset.
 ///
 /// A gesture with [`Scrolling::AppMomentum`] is its own only if it starts in its region and its first move is mostly
 /// along its axis; it decides once and keeps or declines the whole gesture and its momentum, and a wheel's turn with
@@ -38,7 +39,10 @@ pub struct ScrollView {
     speed: Option<SpeedTrack>,
     momentum: Option<Momentum>,
     finger: Option<FingerDrag>,
+    pixels_carried: f32,
+    kept_within_ends: bool,
     frame_wanted: bool,
+    wake: Option<HostTime>,
 }
 
 /// Where a scroll view lies, how long its content is, and how far one line of a wheel that clicks moves it.
@@ -94,7 +98,10 @@ impl ScrollView {
             speed: None,
             momentum: None,
             finger: None,
+            pixels_carried: 0.0,
+            kept_within_ends: false,
             frame_wanted: false,
+            wake: None,
         }
     }
 
@@ -112,7 +119,7 @@ impl ScrollView {
             let kept = self.offset.clamp(0.0, self.farthest_offset());
             if kept.total_cmp(&self.offset).is_ne() {
                 self.offset = kept;
-                self.move_asked = Some(ScrollerMove::Jump);
+                self.kept_within_ends = true;
             }
         }
     }
@@ -123,10 +130,16 @@ impl ScrollView {
         self.stop();
     }
 
-    /// Moves it to `offset`, kept within its ends, applied as `moved` says.
+    /// Moves it to `offset`, applied as `moved` says. A [`ScrollerMove::KeepMotion`] carries a drag or a momentum
+    /// under way along by the same distance and keeps how far past an end the offset lies; any other move is kept
+    /// within its ends and stops any motion.
     pub fn move_to(&mut self, offset: f64, moved: ScrollerMove) {
-        self.offset = offset.clamp(0.0, self.farthest_offset());
-        if moved != ScrollerMove::KeepMotion {
+        self.kept_within_ends = false;
+        if moved == ScrollerMove::KeepMotion {
+            self.carry_motion_by(offset - self.offset);
+            self.offset = offset;
+        } else {
+            self.offset = offset.clamp(0.0, self.farthest_offset());
             self.stop();
         }
         self.move_asked = Some(match self.move_asked {
@@ -162,17 +175,28 @@ impl ScrollView {
             HostEventKind::Pointer(pointer) if self.makes_momentum() => {
                 self.take_finger(pointer, event.time)
             }
+            HostEventKind::Wake => {
+                let due = self.wake.is_some_and(|wake| wake <= event.time);
+                if due {
+                    self.wake = None;
+                    self.frame_wanted = true;
+                }
+                due
+            }
             _ => false,
         };
         let moved = before.total_cmp(&self.offset).is_ne();
         ScrollResponse { taken, moved }
     }
 
-    /// Moves its own momentum on to `time`, the time of the frame about to be drawn.
+    /// Moves its own momentum on to `time`, the time of the frame about to be drawn, in whole pixels. It asks for
+    /// the next frame when its next whole pixel comes within a refresh, and otherwise waits for that pixel with a
+    /// wake, so that no frame is drawn in which it did not move; it stops at either end and after its last pixel.
     pub fn advance(&mut self, time: HostTime) {
         let Some(momentum) = self.momentum else {
             return;
         };
+        self.wake = None;
         let farthest = self.farthest_offset();
         let offset = momentum.offset_at(time);
         self.offset = offset.clamp(0.0, farthest);
@@ -181,12 +205,28 @@ impl ScrollView {
         } else {
             offset <= 0.0
         };
-        let stopped = at_end || momentum.has_stopped_at(time);
-        if stopped {
-            self.momentum = None;
-            self.motion = ScrollerMotion::Settled;
+        let next_pixel = momentum.next_whole_pixel_after(time).filter(|_| !at_end);
+        match next_pixel {
+            None => {
+                self.momentum = None;
+                self.motion = ScrollerMotion::Settled;
+                self.frame_wanted = false;
+            }
+            Some(next) if next.0.saturating_sub(time.0) <= MOMENTUM_REFRESH_INTERVAL => {
+                self.frame_wanted = true;
+            }
+            Some(next) => {
+                self.frame_wanted = false;
+                self.wake = Some(next);
+            }
         }
-        self.frame_wanted = !stopped;
+    }
+
+    /// When its own momentum next moves it a whole pixel, while that is further than a refresh away: the time its
+    /// user asks the host to wake at, along with its other wakes.
+    #[must_use]
+    pub const fn wake_at(&self) -> Option<HostTime> {
+        self.wake
     }
 
     /// How far its content is moved from its start: past an end while the host's scroller bounces.
@@ -223,6 +263,7 @@ impl ScrollView {
         }
         if self.scrolling != Some(Scrolling::HostScroller) {
             self.move_asked = None;
+            self.kept_within_ends = false;
             return;
         }
         let Some(place) = self.place else {
@@ -230,9 +271,13 @@ impl ScrollView {
                 requests.push(HostRequest::RemoveScroller(self.name));
             }
             self.move_asked = None;
+            self.kept_within_ends = false;
             return;
         };
-        let moved = self.move_asked.take();
+        let moved = self
+            .move_asked
+            .take()
+            .or_else(|| std::mem::take(&mut self.kept_within_ends).then_some(ScrollerMove::Jump));
         let scroller = Scroller {
             name: self.name,
             axis: self.axis,
@@ -271,7 +316,12 @@ impl ScrollView {
                 ScrollAxis::Horizontal => place.region.size.width,
                 ScrollAxis::Vertical => place.region.size.height,
             };
-            (place.content_length - f64::from(length)).max(0.0)
+            let farthest = (place.content_length - f64::from(length)).max(0.0);
+            if self.makes_momentum() {
+                farthest.floor()
+            } else {
+                farthest
+            }
         })
     }
 
@@ -280,7 +330,17 @@ impl ScrollView {
         self.speed = None;
         self.momentum = None;
         self.finger = None;
+        self.wake = None;
         self.motion = ScrollerMotion::Settled;
+    }
+
+    fn carry_motion_by(&mut self, distance: f64) {
+        if let Some(momentum) = self.momentum.as_mut() {
+            momentum.carry_by(distance);
+        }
+        if let Some(finger) = self.finger.as_mut() {
+            finger.offset_before += distance;
+        }
     }
 
     fn in_region(&self, point: Point) -> bool {
@@ -294,145 +354,10 @@ impl ScrollView {
         }
     }
 
-    fn scroll_by(&mut self, distance: f64) {
-        self.offset = (self.offset + distance).clamp(0.0, self.farthest_offset());
-    }
-
-    fn take_scroll(&mut self, scroll: &ScrollEvent, time: HostTime) -> bool {
-        let line_length = self.place.map_or(0.0, |place| place.line_length);
-        let delta = match scroll.delta {
-            ScrollDelta::Lines(lines) => Vector::new(lines.x * line_length, lines.y * line_length),
-            ScrollDelta::Pixels(pixels) => pixels,
-        };
-        let (along, across) = self.along(delta);
-        match scroll.phase {
-            ScrollPhase::Wheel => {
-                let mine = self.in_region(scroll.position) && along.abs() > across.abs();
-                if mine {
-                    self.stop();
-                    self.scroll_by(f64::from(along));
-                }
-                mine
-            }
-            ScrollPhase::FingerStart => {
-                self.gesture = self
-                    .in_region(scroll.position)
-                    .then_some(Gesture::Undecided);
-                if self.gesture.is_some() {
-                    self.momentum = None;
-                    self.motion = ScrollerMotion::Settled;
-                }
-                false
-            }
-            ScrollPhase::FingerMove => {
-                if self.gesture == Some(Gesture::Undecided) && (along != 0.0 || across != 0.0) {
-                    let taken = along.abs() > across.abs();
-                    self.gesture = Some(if taken {
-                        Gesture::Taken
-                    } else {
-                        Gesture::Declined
-                    });
-                    if taken {
-                        self.speed = Some(SpeedTrack::starting_at(time));
-                        self.motion = ScrollerMotion::Dragging;
-                    }
-                }
-                if self.gesture != Some(Gesture::Taken) {
-                    return false;
-                }
-                self.scroll_by(f64::from(along));
-                if let Some(speed) = self.speed.as_mut() {
-                    speed.follow(f64::from(along), time);
-                }
-                true
-            }
-            ScrollPhase::FingerEnd => {
-                let taken = self.gesture.take() == Some(Gesture::Taken);
-                if taken {
-                    self.let_go(time);
-                }
-                taken
-            }
-        }
-    }
-
-    fn take_finger(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
-        if pointer.kind != PointerKind::Finger {
-            return false;
-        }
-        let at = match self.axis {
-            ScrollAxis::Horizontal => pointer.position.x,
-            ScrollAxis::Vertical => pointer.position.y,
-        };
-        match pointer.phase {
-            PointerPhase::Down => {
-                self.finger = self.in_region(pointer.position).then_some(FingerDrag {
-                    pressed_at: at,
-                    offset_before: self.offset,
-                    dragging: false,
-                });
-                if self.finger.is_some() {
-                    self.momentum = None;
-                    self.motion = ScrollerMotion::Settled;
-                }
-                false
-            }
-            PointerPhase::Move => self.drag_finger(at, time),
-            PointerPhase::Up => {
-                let dragged = self.finger.take().is_some_and(|finger| finger.dragging);
-                if dragged {
-                    self.let_go(time);
-                }
-                dragged
-            }
-            PointerPhase::Cancel => {
-                let dragged = self.finger.take().is_some_and(|finger| finger.dragging);
-                self.speed = None;
-                self.motion = ScrollerMotion::Settled;
-                dragged
-            }
-            _ => false,
-        }
-    }
-
-    fn drag_finger(&mut self, at: f32, time: HostTime) -> bool {
-        let Some(mut finger) = self.finger else {
-            return false;
-        };
-        let moved = at - finger.pressed_at;
-        if !finger.dragging {
-            if moved.abs() < FINGER_DRAG_DISTANCE {
-                return false;
-            }
-            finger.dragging = true;
-            self.speed = Some(SpeedTrack::starting_at(time));
-            self.motion = ScrollerMotion::Dragging;
-        }
-        let before = self.offset;
-        self.offset = (finger.offset_before - f64::from(moved)).clamp(0.0, self.farthest_offset());
-        if let Some(speed) = self.speed.as_mut() {
-            speed.follow(self.offset - before, time);
-        }
-        self.finger = Some(finger);
-        true
-    }
-
-    fn let_go(&mut self, time: HostTime) {
-        let speed = self
-            .speed
-            .take()
-            .and_then(|speed| speed.speed_at_lift(time));
-        let farthest = self.farthest_offset();
-        let toward_an_end = speed.is_some_and(|speed| {
-            (speed > 0.0 && self.offset < farthest) || (speed < 0.0 && self.offset > 0.0)
-        });
-        match speed.filter(|_| toward_an_end) {
-            Some(speed) => {
-                self.momentum = Some(Momentum::new(time, self.offset, speed));
-                self.motion = ScrollerMotion::Decelerating;
-                self.frame_wanted = true;
-            }
-            None => self.motion = ScrollerMotion::Settled,
-        }
+    fn scroll_by(&mut self, distance: f32) {
+        self.pixels_carried += distance;
+        let whole_pixels = self.pixels_carried.trunc();
+        self.pixels_carried -= whole_pixels;
+        self.offset = (self.offset + f64::from(whole_pixels)).clamp(0.0, self.farthest_offset());
     }
 }

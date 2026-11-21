@@ -12,8 +12,8 @@ pub const TOOLBAR_ROW_SCROLLER: ScrollerName = ScrollerName("toolbar row");
 
 impl Toolbar {
     /// Follows an event that may scroll the row: a move of the row's scroller, or, where the app makes the
-    /// momentum, scrolling input over the bar that is mostly sideways. Says whether the row took it and whether it
-    /// moved.
+    /// momentum, scrolling input over the bar that is mostly sideways and the wake its momentum asked for. Says
+    /// whether the row took it and whether it moved.
     pub fn handle_scroll_event(&mut self, event: &HostEvent) -> ScrollResponse {
         let response = self.row_scroll.handle_event(event);
         self.follow_row_scroll();
@@ -24,6 +24,14 @@ impl Toolbar {
     pub fn advance(&mut self, time: HostTime) {
         self.row_scroll.advance(time);
         self.follow_row_scroll();
+    }
+
+    /// When the row's own momentum next moves it a whole pixel, while that is further than a refresh away: a wake for
+    /// the app to ask the host for, along with its own. The [`host_contract::HostEventKind::Wake`] it brings goes to
+    /// [`Self::handle_scroll_event`].
+    #[must_use]
+    pub const fn wake_at(&self) -> Option<HostTime> {
+        self.row_scroll.wake_at()
     }
 
     /// The requests the row's scrolling has for the host: its scroller, set or removed, and a frame while its own

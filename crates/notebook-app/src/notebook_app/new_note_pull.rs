@@ -97,15 +97,6 @@ impl NotebookApp {
         self.new_note_pull.drawn
     }
 
-    fn distance_past_end(&self) -> u32 {
-        self.view
-            .as_ref()
-            .zip(self.scroller)
-            .map_or(0, |(view, scroller)| {
-                u32::try_from(scroller.bounce(view)).unwrap_or(0)
-            })
-    }
-
     fn play_haptic(&mut self, haptic: Haptic) {
         if self
             .host_state

@@ -8,6 +8,7 @@ mod layers_file;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
+mod scroller_requests;
 mod source_size;
 mod unsafe_folders;
 
@@ -52,6 +53,7 @@ pub const ALL: &[Check] = &[
     source_size::CHECK,
     lint_markers::CHECK,
     comments::CHECK,
+    scroller_requests::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

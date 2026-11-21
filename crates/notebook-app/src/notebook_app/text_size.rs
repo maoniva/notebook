@@ -3,7 +3,7 @@ use notebook_drawing::{DEFAULT_TEXT_SIZE, TEXT_SIZES, caret_rect_in_viewport};
 use notebook_editor::InterfaceModel;
 use notebook_view::ViewportAnchor;
 
-use super::{NotebookApp, scrolling_for, text_size_steps};
+use super::{NotebookApp, text_size_steps};
 use crate::environment::picture;
 
 impl NotebookApp {
@@ -46,9 +46,6 @@ impl NotebookApp {
         self.library
             .change_text_size(u32::from(text_size), self.wall_time(time));
         self.ask_for_the_save_wake();
-        if let Some(state) = self.host_state {
-            self.scrolling = scrolling_for(state, text_size);
-        }
         self.lay_out_anew(kept);
         self.requests.push(HostRequest::Frame);
         self.report_own_change(false);
