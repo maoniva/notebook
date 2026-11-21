@@ -295,7 +295,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `PutBackListItem` | The list drag gesture, when the platform cancels the touch or a second finger lands; `Cancel` too | Lets go of the dragged list item. |
 | `PasteArrived(Fragment)` | The shell, when the clipboard's reply holds a fragment or plain text | Reads `BlocksBeside`. An `Alone` edit of `PutFragment` over the selection, with ids from `new_block_id`; asks `Reveal`, `TellTextInput { text: true }`. Lets go of the typing format. |
 | `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput { text: true }`. |
-| `FocusWindow(bool)` | The shell, on the host's `WindowFocus` | Sets window focus. #101 hides the caret while it is `false`. |
+| `FocusWindow(bool)` | The shell, on the host's `WindowFocus` | Sets window focus. Drawing leaves out the caret while it is `false` (#101). |
 | `ShowToolbar` | The shell, for #99's mouse move while the selection holds characters | Shows the toolbar. |
 | `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and #98's tap outside the toolbar | Hides the toolbar. |
 

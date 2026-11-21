@@ -133,7 +133,7 @@ gains a trackpad, a laptop's touch screen is touched.
 | `Lifecycle(Background)` | The app is about to leave the screen: iOS moves it to the background, a desktop window is minimised | Saves what is unsaved. A host may be stopped after this without another event. |
 | `Lifecycle(Foreground)` | The app is back | Requests a frame |
 | `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
-| `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus. | Blinks the caret only while focused, and shows it steadily while unfocused |
+| `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus. | Draws and blinks the caret only while focused, and hides it while unfocused, as the platforms' own text views do; the selection is drawn either way. A host that draws the caret (`draws_caret`) shows or hides its own. |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
 | `WokenByThread` | A thread of the app's called the `ThreadWaker` the host gave it (below) | Takes in what its threads left, such as replies from storage, and asks for a frame if that changes what it draws |
 

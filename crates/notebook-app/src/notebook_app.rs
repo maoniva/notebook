@@ -427,7 +427,7 @@ impl NotebookApp {
             .map_or(0, NotebookView::scrolled_distance);
         let caret = self
             .caret_in_viewport()
-            .filter(|_| !self.list_drag.dragging.moves_blocks());
+            .filter(|_| self.model.window_focused() && !self.list_drag.dragging.moves_blocks());
         self.drawn_caret = caret.filter(|_| self.caret_blink.is_shown(request.time));
         if let Some(rect) = self.drawn_caret {
             draw_caret(rect, picture, &mut display_list);

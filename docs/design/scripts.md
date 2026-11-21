@@ -116,7 +116,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `second finger down at <x> <y>`, `second finger up at <x> <y>` | A second finger, with a pointer of its own, touches or lifts while the first is down |
 | `tap at <x> <y>` | The finger touches the point and lifts there at once; `expect handled` and `expect ignored` look at the touch |
 | `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
-| `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it. |
+| `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it, and draws no caret without it: a script that expects a caret drawn gains the focus first. |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
 | `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would, for a script that wants an anchor it did not scroll to |
 | `window placed <w> by <h>`, `window placed <w> by <h> at <x> <y>` | The host reports the window's place: a `WindowPlaced` with its inside `w` by `h` pixels and its frame's top left corner at `x`, `y` of the screen, or with no position, as on Wayland. The app area takes the size first, as a resize does. With `maximised` after it, the place is one the window returns to and the app area is left as it is. |
@@ -188,6 +188,21 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
 | `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
+
+### A script's window starts without focus
+
+A script's window has no keyboard focus until a `window gains focus` step, and the app draws the caret only in a
+focused window, so each script that expects a caret drawn, or stores an image of one, gains the focus itself. The
+app a `launch again` starts has not been told of any focus either, so the script gains it again after one. The
+window does not start with focus, for three reasons:
+
+- A focused window blinks its caret and asks for a wake every interval, so starting with focus would add frames to
+  every script that waits, and an `expect no frame` after a wait would fail in scripts that have nothing to do with
+  the caret.
+- Whether a caret shows at a step would depend on how long the script had waited since the caret last moved, in
+  every script; with the focus gained by name, only the scripts about the caret meet the blink.
+- The script driver's window passes on none of the platform's focus (`docs/design/driving-a-host.md`), so a window
+  that starts without it is the same on the test host and on the real program.
 
 ## On the script driver
 
