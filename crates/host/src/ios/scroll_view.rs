@@ -19,7 +19,9 @@ use objc2_ui_kit::{
     UIViewAutoresizing,
 };
 
+mod child_scroll_views;
 mod platform_following;
+mod root_view;
 mod scroller_applying;
 
 use super::IOS_ABILITIES;
@@ -32,7 +34,9 @@ use crate::apple::{
     MainThreadWake, ScrollViewPlace, ScrollerHost, StartingState, ViewSize, WakeTimer,
 };
 use crate::frame_log::FrameLog;
+use child_scroll_views::ChildScrollViews;
 use platform_following::ios_preferences;
+use root_view::HostRootView;
 
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
@@ -60,6 +64,7 @@ pub struct ScrollViewIvars {
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
+    children: RefCell<ChildScrollViews>,
 }
 
 struct AfterLayout {
@@ -79,21 +84,10 @@ define_class!(
     pub struct HostScrollView;
 
     impl HostScrollView {
-        #[unsafe(method(touchesShouldCancelInContentView:))]
-        fn touches_should_cancel_in_content_view(&self, view: &UIView) -> bool {
-            self.lets_pan_take_touches(view)
-        }
-
-        #[unsafe(method(layoutSubviews))]
-        fn layout_subviews(&self) {
-            // SAFETY: `layoutSubviews` takes no arguments and returns nothing, on UIScrollView as here.
-            let () = unsafe { msg_send![super(self), layoutSubviews] };
-            self.lay_out();
-        }
 
         #[unsafe(method(traitCollectionDidChange:))]
         fn trait_collection_did_change(&self, _previous: Option<&objc2_ui_kit::UITraitCollection>) {
-            self.setNeedsLayout();
+            self.need_layout();
         }
 
         #[unsafe(method(keyboardWillChangeFrame:))]
@@ -115,6 +109,11 @@ define_class!(
     unsafe impl NSObjectProtocol for HostScrollView {}
 
     unsafe impl UIScrollViewDelegate for HostScrollView {
+        #[unsafe(method(scrollViewDidScroll:))]
+        fn did_scroll(&self, _scroll_view: &UIScrollView) {
+            self.need_layout();
+        }
+
         #[unsafe(method(scrollViewWillBeginDragging:))]
         fn will_begin_dragging(&self, _scroll_view: &UIScrollView) {
             self.start_following_keyboard();
@@ -122,12 +121,12 @@ define_class!(
 
         #[unsafe(method(scrollViewDidEndDecelerating:))]
         fn did_end_decelerating(&self, _scroll_view: &UIScrollView) {
-            self.setNeedsLayout();
+            self.need_layout();
         }
 
         #[unsafe(method(scrollViewDidEndDragging:willDecelerate:))]
         fn did_end_dragging(&self, _scroll_view: &UIScrollView, _will_decelerate: bool) {
-            self.setNeedsLayout();
+            self.need_layout();
         }
     }
 );
@@ -140,7 +139,7 @@ impl HostScrollView {
         frame: CGRect,
         launch: Launch,
     ) -> (Retained<UIView>, Retained<Self>) {
-        let root = UIView::initWithFrame(UIView::alloc(mtm), frame);
+        let root = HostRootView::new(mtm, frame);
         let drawing_view = UIView::initWithFrame(UIView::alloc(mtm), frame);
         drawing_view.setUserInteractionEnabled(false);
         drawing_view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
@@ -160,6 +159,7 @@ impl HostScrollView {
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
+            children: RefCell::new(ChildScrollViews::default()),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -177,6 +177,7 @@ impl HostScrollView {
         scroll_view.addSubview(&text_input_view);
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
+        root.lay_out_with(&scroll_view);
         let paste_control = PlatformPasteControl::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
@@ -187,7 +188,7 @@ impl HostScrollView {
         // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
         // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
         unsafe { center.addObserver_selector_name_object(observer, selector, Some(name), None) };
-        (root, scroll_view)
+        (Retained::into_super(root), scroll_view)
     }
 
     /// Writes `happening` with `details` to the frame log, if there is one.
@@ -213,7 +214,7 @@ impl HostScrollView {
         running
             .drawing
             .use_renderer(renderer, running.timing.frame_log.as_ref());
-        self.setNeedsLayout();
+        self.need_layout();
     }
 
     /// The frame log, if there is one, for `call` to write to.
@@ -230,14 +231,14 @@ impl HostScrollView {
             Lifecycle::Background => running.drawing.set_visible(false),
             Lifecycle::Foreground => {
                 running.drawing.set_visible(true);
-                self.setNeedsLayout();
+                self.need_layout();
             }
             Lifecycle::CloseRequested => {}
         }
         if let Some(host) = running.host.as_mut() {
             host.set_lifecycle(lifecycle, now);
             if host.wants_layout() {
-                self.setNeedsLayout();
+                self.need_layout();
             }
         }
     }
@@ -271,7 +272,7 @@ impl HostScrollView {
         if let Some(host) = running.host.as_mut() {
             host.pass_thread_wakes(now);
             if host.wants_layout() {
-                self.setNeedsLayout();
+                self.need_layout();
             }
         }
     }
@@ -286,8 +287,10 @@ impl HostScrollView {
         let furthest = (self.contentSize().height - self.bounds().size.height).max(0.0);
         let offset = self.contentOffset().y + distance;
         self.setContentOffset_animated(CGPoint::new(0.0, offset.clamp(0.0, furthest)), false);
-        self.setNeedsLayout();
-        self.layoutIfNeeded();
+        self.need_layout();
+        if let Some(root) = self.root() {
+            root.layoutIfNeeded();
+        }
     }
 
     /// The text input view, in the scroll view's content.
@@ -306,7 +309,7 @@ impl HostScrollView {
         let host = running.host.as_mut()?;
         let answer = call(host, now);
         if host.wants_layout() {
-            self.setNeedsLayout();
+            self.need_layout();
         }
         let wake_at = host.wake_at();
         drop(running);
@@ -314,7 +317,7 @@ impl HostScrollView {
         Some(answer)
     }
 
-    fn lay_out(&self) {
+    pub(super) fn lay_out(&self) {
         let Some(after) = self.lay_out_pass() else {
             return;
         };
@@ -360,6 +363,7 @@ impl HostScrollView {
             };
             host.move_scroller(place, now);
         }
+        self.ivars().children.borrow().report(host, now);
         running
             .drawing
             .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
@@ -368,10 +372,11 @@ impl HostScrollView {
         for change in changes {
             content_moved |= self.apply(change, running.timing.frame_log.as_ref());
         }
+        self.ivars().children.borrow().place(self.contentOffset());
         host.end_layout_pass(now);
         let text_input = host.take_text_input_requests();
         if host.wants_layout() && !(running.drawing.holds_frames_back() && host.wants_frame()) {
-            self.setNeedsLayout();
+            self.need_layout();
         }
         self.cover_content_with_text_input_view();
         if let Some(paste_control) = self.ivars().paste_control.get() {
@@ -442,7 +447,11 @@ impl HostScrollView {
     fn motion(&self) -> ScrollerMotion {
         if self.isDecelerating() {
             ScrollerMotion::Decelerating
-        } else if self.isDragging() || (self.isTracking() && !self.toolbar_holds_finger()) {
+        } else if self.isDragging()
+            || (self.isTracking()
+                && !self.toolbar_holds_finger()
+                && !self.ivars().children.borrow().any_held_or_moving())
+        {
             ScrollerMotion::Dragging
         } else {
             ScrollerMotion::Settled

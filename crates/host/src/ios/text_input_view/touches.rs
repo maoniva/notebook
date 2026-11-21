@@ -34,13 +34,14 @@ impl TextInputView {
         allowed && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
 
-    /// Whether a finger the app took holds the toolbar, whose row it drags sideways, so the scroll view must not
-    /// take the touch to scroll.
+    /// Whether a finger the app took holds the toolbar, so that the finger resting there is not the person dragging
+    /// the scroll view.
     pub fn holds_toolbar_touch(&self) -> bool {
         !self.ivars().toolbar_touches.borrow().is_empty()
     }
 
-    pub(super) fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+    /// Passes the app the touches that start on a control or the toolbar, and the rest on to the platform.
+    pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         let mut passed_on = Vec::new();
         for touch in touches {
             let place = self.app_point_of(touch.locationInView(Some(self.as_ref())));
@@ -69,7 +70,8 @@ impl TextInputView {
         }
     }
 
-    pub(super) fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+    /// Passes the app the moves of the touches it took, and the rest on to the platform.
+    pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         let rest = self.send_app_touches(touches, PointerPhase::Move, false);
         if !rest.is_empty() {
             let rest = NSSet::from_retained_slice(&rest);
@@ -79,12 +81,8 @@ impl TextInputView {
         }
     }
 
-    pub(super) fn touches_up(
-        &self,
-        touches: &NSSet<UITouch>,
-        event: Option<&UIEvent>,
-        cancelled: bool,
-    ) {
+    /// Passes the app the ends of the touches it took, or their cancelling, and the rest on to the platform.
+    pub fn touches_up(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, cancelled: bool) {
         let phase = if cancelled {
             PointerPhase::Cancel
         } else {

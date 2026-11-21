@@ -22,7 +22,20 @@ impl HostScrollView {
                 self.ivars().scroller.set(None);
                 false
             }
-            ScrollerChange::Set { .. } | ScrollerChange::Removed(_) => false,
+            ScrollerChange::Set {
+                scroller,
+                offset_moved,
+            } => {
+                self.ivars()
+                    .children
+                    .borrow_mut()
+                    .set(self, scroller, offset_moved);
+                false
+            }
+            ScrollerChange::Removed(name) => {
+                self.ivars().children.borrow_mut().remove(name);
+                false
+            }
         }
     }
 
