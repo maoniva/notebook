@@ -3,4 +3,5 @@ mod block_layout;
 mod blocks;
 mod drawing;
 mod estimate;
+mod theme;
 mod typography;
