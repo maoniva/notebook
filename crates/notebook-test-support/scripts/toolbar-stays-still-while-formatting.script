@@ -1,7 +1,8 @@
 # The toolbar does not move while the person formats: it keeps its centre, its side and its distance from the top
 # of the block it was placed by, so formats, kinds and indents that reflow the block leave it to the pixel where
-# it was. It does not move either while the selection only grows or shrinks from the same selection anchor; it
-# moves only as far as it must to clear the text the selection grew over.
+# it was over the block. The note is short, so its margins follow its size: a large heading moves its text, and the
+# toolbar with it, up by 9, and a small heading by 4. It does not move either while the selection only grows or
+# shrinks from the same selection anchor; it moves only as far as it must to clear the text the selection grew over.
 #
 # The second block's top is 259, so above "hard" the toolbar's top is 259 - 8 - 36 = 215.
 
@@ -28,14 +29,14 @@ expect toolbar at 94 215 354 by 36
 click control for large heading
 refresh
 expect note 1 blocks body "Lunch with Sam on March 14 at noon.", large heading "The handwriting was hard to read." bold italic 20 to 24
-expect block tops 225 259
-expect toolbar at 94 215 354 by 36
+expect block tops 216 250
+expect toolbar at 94 206 354 by 36
 click control for indent
 refresh
-expect toolbar at 94 215 354 by 36
+expect toolbar at 94 206 354 by 36
 click control for small heading
 refresh
-expect toolbar at 94 215 354 by 36
+expect toolbar at 94 211 354 by 36
 click control for body
 refresh
 expect toolbar at 94 215 354 by 36
@@ -44,8 +45,8 @@ refresh
 expect note 1 blocks body "Lunch with Sam on March 14 at noon.", body "The handwriting was hard to read." bold italic 20 to 24
 expect toolbar at 94 215 354 by 36
 
-# Shift and a press grow the selection from its anchor to the end of the block, then back into the end of the block above, right of
-# the toolbar, which covers the start of its line:
+# Shift and a press grow the selection from its anchor to the end of the block, then back into the end of the block
+# above, right of the toolbar, which covers the start of its line:
 # the toolbar keeps its left, and lifts only to clear the first block's line, 225 - 36 = 189. Shrunk again from the
 # same anchor, it stays where it was lifted to.
 wait 1000 ms

@@ -3,5 +3,6 @@
 mod blocks;
 mod fragments;
 mod ids;
+mod list_numbering;
 mod order_keys;
 mod selections;

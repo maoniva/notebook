@@ -8,6 +8,7 @@
 mod block;
 mod fragment;
 mod id;
+mod list_numbering;
 mod order_key;
 mod selection;
 mod text;
@@ -15,6 +16,7 @@ mod text;
 pub use block::{Block, BlockError, BlockParts, Kind, NoteBlock};
 pub use fragment::{Fragment, FragmentBlock, FragmentError};
 pub use id::{BlockId, Id, NoteId, NotebookId, Time};
+pub use list_numbering::{ListNumbering, ListNumberingAbove};
 pub use order_key::{OrderKey, OrderKeyError};
 pub use selection::{Selection, TextPosition};
 pub use text::{Formats, Indent, IndentError, Span, TextOffset, TextOffsetError};

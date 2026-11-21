@@ -139,10 +139,10 @@ before an offset (`typing_formats` in `notebook-editor` test `typing`). Formats 
 | File (ticket) | Cases | Covered by |
 |---|---|---|
 | `ListLayout.test.ts`, `Typography.test.ts` (#25) | 6, 9 | `notebook-drawing` tests `typography` and `drawing`, `numbered-list-numbers`, `small-library-every-kind` |
-| `Spine.test.ts`, `Window.test.ts`, `Pager.test.ts` (#26) | 9, 14, 2 | Not ported case by case: the height map, page windows and pager are TypeScript structures; `notebook-view` and its tests (`far_places`, `held_margins`, `paper_above_first_note`) and the scrolling scripts cover the notebook view's geometry |
+| `Spine.test.ts`, `Window.test.ts`, `Pager.test.ts` (#26) | 9, 14, 2 | Not ported case by case: the height map, page windows and pager are TypeScript structures; `notebook-view` and its tests (`far_places`, `note_view_margins`, `paper_above_first_note`) and the scrolling scripts cover the notebook view's geometry |
 | `Scroller.test.ts` (#27) | 6 | `notebook-editor` test `scrolling`, `trackpad-momentum-linux`, `wheel-stops-momentum`, `fingers-down-stop-momentum`, the `host-scroller-*` scripts |
 | `Classify.test.ts` (#29, #37) | 12 | `notebook-editor` test `actions` and `hit-kind-text-and-controls` |
-| `NotePage.test.ts`, `Spacing.test.ts` (#42) | 5, 5 | `note-views-and-separators`, `typing-in-short-note-holds-margins`, `click-in-note-margins`, `notebook-drawing` test `typography` |
+| `NotePage.test.ts`, `Spacing.test.ts` (#42) | 5, 5 | `note-views-and-separators`, `short-note-margins-follow-size`, `click-in-note-margins`, `notebook-drawing` test `typography` |
 | `Items.test.ts` (#43) | 8 | `toolbar-every-control`, `toolbar-every-control-with-a-finger`, `toolbar-shows-state`, `notebook-toolbar` test `controls` |
 | `Placement.test.ts` (#44) | 42 | `notebook-toolbar` test `placement` and the `toolbar-*` scripts; not mapped case by case |
 | `Reconcile.test.ts` (#48) | 5 | `compose-and-commit`, `compose-with-clauses`, `click-ends-composition`, `undo-composition`, `compose-over-blocks-undoes-in-one-step`, `delete-surrounding` |
