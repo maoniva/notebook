@@ -216,7 +216,8 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
 - **A block is laid out before it can be seen,** so what is on screen is always exact.
 - **Note heights are saved** for each text layout environment, so the notebook height is known at launch without
   loading every block.
-- **Heights and offsets are whole pixels.**
+- **Heights and offsets are whole pixels.** Only the drawing follows a host's scroller between them, to the device
+  pixel, so that slow momentum moves the text as smoothly as the platform's own (`docs/design/scroll-view.md`).
 
 ## Storage
 
