@@ -1,7 +1,7 @@
 use notebook_model::BlockId;
 use notebook_store::{BlocksAround, PlaceRequest, Save, StorageAnswer, StorageRequest, StoreError};
 
-use crate::support::{Asker, block_id, new_library_path, note_id, notebook_save};
+use crate::support::{Asker, block_id, note_id, notebook_save};
 
 fn save(asker: &mut Asker, save: Save) {
     assert_eq!(
@@ -37,7 +37,7 @@ fn read_around(asker: &mut Asker, request: PlaceRequest) -> (Vec<BlockId>, usize
 
 #[test]
 fn the_blocks_around_a_block_s_order_in_a_note_are_read_across_notes() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(3, 5));
     assert_eq!(
         read_around(&mut asker, place(1, 2, 3, 4)),
@@ -53,7 +53,7 @@ fn the_blocks_around_a_block_s_order_in_a_note_are_read_across_notes() {
 
 #[test]
 fn a_read_around_a_place_stops_at_the_ends_of_the_notebook() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(2, 3));
     assert_eq!(
         read_around(&mut asker, place(0, 1, 5, 2)),
@@ -67,7 +67,7 @@ fn a_read_around_a_place_stops_at_the_ends_of_the_notebook() {
 
 #[test]
 fn an_order_past_the_last_block_of_a_note_reads_around_its_last_block() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(3, 5));
     assert_eq!(
         read_around(&mut asker, place(0, 40, 1, 2)),
@@ -77,7 +77,7 @@ fn an_order_past_the_last_block_of_a_note_reads_around_its_last_block() {
 
 #[test]
 fn reading_around_a_place_in_a_note_that_is_not_there_is_refused() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(1, 2));
     assert_eq!(
         asker.ask(StorageRequest::ReadAround(place(4, 0, 1, 1))),

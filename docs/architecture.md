@@ -31,6 +31,10 @@ These are words for how the code is built. They are defined here and kept out of
 - **Host ability**: one fact about what a host does itself, such as "draws the caret", "scrolls with its own
   momentum" or "the pointer is a finger". Shared code asks about abilities and never about platforms.
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
+- **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
+  momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
+- **Scroll view**: the interface kit's control for one scroller, which uses the host's scroller where there is one
+  and our own momentum where there is not.
 - **Display list**: plain data that lists what to draw: runs of glyphs, fills, lines and clips. Shared code produces
   display lists and a renderer turns them into pixels.
 - **Frame**: one drawn result, presented to the screen once.
@@ -63,9 +67,9 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier. | Layout, drawing, platform types |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
-| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, scrolling and list drag. It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
+| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, scrolling and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
 | `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
-| `notebook-app` | Puts the parts together and implements the app side of the host contract. The only crate that sees all of them. | Platform calls |
+| `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
@@ -127,20 +131,36 @@ switched off at the spot in the code. `cargo xtask check` runs every check, and 
 
 ## How a change flows
 
-One keystroke, from the key to the screen:
+The interface only sends out actions, applying an action changes the interface model, produces edits, or both, and
+drawing a frame changes neither (ADR 0014, `docs/design/interface-model.md`). One keystroke, from the key to the
+screen:
 
 1. The platform tells the host that text was typed. The host passes it to `notebook-app` through the host contract,
    as a request to replace a range of text.
-2. `notebook-editor` turns that into an edit.
-3. `notebook-editing` plans the edit into a patch and its inverse. This is a pure function of the loaded blocks.
-4. `notebook-library` applies the patch, records the undo step, marks the blocks unsaved and schedules a save.
+2. `notebook-app` turns the request into an action, "type this over that range", with the range as text positions
+   through `notebook-editor`'s input text. A key, a toolbar control, a press or a reply from a host service turns
+   into an action here too.
+3. `notebook-editor` applies the action to the interface model, reading the loaded blocks and their layouts. It
+   plans the edit it makes with `notebook-editing`, which turns an edit into a patch and its inverse as a pure
+   function of the loaded blocks, and gives back the planned edit and what to ask of the host. When the action
+   needs blocks that are not loaded, it changes nothing and says which, and `notebook-app` reads them and applies it
+   again.
+4. `notebook-app` carries out what came back. `notebook-library` applies the patch, records the undo step, marks
+   the blocks unsaved and schedules a save.
 5. `text-layout` lays out the changed block, and `notebook-view` updates its note height and the block tops below
    it.
-6. `notebook-drawing` builds display lists for what the viewport shows, and the host presents one frame.
+6. Before drawing, `notebook-app` advances what moves with time: momentum, edge scrolling, a list drag's slides,
+   the reads around the viewport, the toolbar's place. Then `notebook-drawing` builds display lists from the models
+   and the view without changing them, and the host presents one frame.
 7. Later, on the storage thread, `notebook-store` writes the unsaved blocks.
 
-An action follows the same path from step 2. Undo applies an inverse patch at step 4. Sync will arrive at step 4
-too, with a patch that some other device planned.
+Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 with a patch that some
+other device planned; a move of the selection it causes is an action.
+
+Until the stages of `docs/design/interface-model.md` are done, part of this is still the old way: for typing,
+composing, pointer gestures, checkbox clicks, list drops and pastes, `notebook-app` plans the edit itself, writes
+the selection and ends undo steps from its handlers, and drawing a frame advances momentum and edge scrolling and
+places the toolbar.
 
 Time and randomness are passed in from outside, so a test can run the whole path with a fixed clock and fixed ids.
 
@@ -152,9 +172,11 @@ Time and randomness are passed in from outside, so a test can run the whole path
   that redraws while nothing changes.
 - **Text input is a document the platform queries** (ADR 0007). A focused text field in the interface kit uses the
   same path, so it gets input methods the same way the editor does.
-- **Scrolling.** A host that has its own momentum scrolling uses it and reports where the viewport is. Otherwise
-  the shared code supplies the momentum. Either way, only the app moves the viewport offset on its own initiative,
-  and each such move states its reason.
+- **Scrolling.** A host that has its own momentum scrolling keeps one platform scroller for each scroller the app
+  names, and reports where each is. Otherwise the shared code supplies the momentum. Either way, only the app moves
+  a scroller on its own initiative, and each such move says how it is applied. The interface kit's scroll view
+  hides which of the two a host does, and nothing else in the app talks to the host about scrolling
+  (`docs/design/scroll-view.md`, ADR 0015).
 - **Host services answer by message.** Anything that answers later, such as a file dialog, is a request out and an
   event back, which keeps the app predictable under test.
 - **Host abilities replace platform checks.** Touch behaviour, for example, depends on "the pointer is a finger",

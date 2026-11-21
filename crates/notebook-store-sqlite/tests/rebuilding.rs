@@ -2,7 +2,7 @@ use notebook_model::{Block, Kind};
 use notebook_store::{NoteBlock, Save, StorageRequest};
 use rusqlite::Connection;
 
-use crate::support::{Asker, block_id, new_library_path, note_blocks, notebook_save};
+use crate::support::{Asker, block_id, new_library, note_blocks, notebook_save};
 
 fn counts(connection: &Connection) -> Vec<(i64, i64, i64, i64)> {
     let mut statement = connection
@@ -42,7 +42,7 @@ fn with_headings(mut save: Save) -> Save {
 
 #[test]
 fn the_values_kept_by_triggers_are_what_rebuilding_from_blocks_gives() {
-    let path = new_library_path();
+    let path = new_library();
     let mut asker = Asker::open(&path);
     let mut changes = notebook_save(0, 0);
     changes.blocks = note_blocks(1, &["é", "a longer text than before"], 4);

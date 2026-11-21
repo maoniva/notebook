@@ -1,0 +1,262 @@
+# The scroll view and named scrollers
+
+How any part of the interface scrolls: one scroll view in the interface kit, which uses the platform's scroller where
+the host has one and our own momentum where it does not, and named scrollers in the host contract, so that a host
+can keep more than one. The toolbar's row is its first user and the notebook view its second. The owner set the
+direction on 20 November 2026 (spec #87, "Scrolling", and ADR 0015); this note makes the choices the tickets after
+it would otherwise make. A prototype answered the questions about the platforms first
+(`docs/research/scroll-view-prototype.md`).
+
+The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches this note. Until
+ticket #103 lands, the code still has the one unnamed scroller that note's history describes.
+
+## What is wrong with one scroller
+
+The contract has one scroller and nothing names it. `HostAbilities::scrolling` says who makes its momentum, the app
+sends `SetScroller { extent, scroller_offset, reason }` and the host sends `ScrollerMoved`. Every host keeps one
+`ScrollerPlace`, the text rectangles take one offset, and scripts have one `move scroller` step. So:
+
+- The toolbar's row scrolls by a drag of its own (`crates/interface-kit/src/row.rs`), with no momentum, no bounce
+  and no wheel, on every platform. It cannot have the platform's scrolling without a second scroller in the host.
+- What turns scrolling input into a viewport offset is split between `notebook-editor` (`ViewportScrolling`, our
+  momentum) and `notebook-app` (`scroller.rs`, the host's scroller), and both know they are scrolling a notebook.
+  A second scrolled region would copy both.
+
+## Named scrollers in the contract
+
+A scroller is a region of the app area that scrolls along one axis. The app names each one and describes it whole
+in one request; the host keeps one platform scroller for each name.
+
+```rust
+pub struct ScrollerName(pub &'static str);      // chosen by the app, such as "notebook" or "toolbar row"
+pub enum ScrollAxis { Vertical, Horizontal }
+pub enum ScrollBar { Shown, Hidden }            // Shown: the platform's own bar, following the person's setting
+pub enum ScrollerMove { KeepMotion, Animate, Jump }
+
+pub struct Scroller {
+    pub name: ScrollerName,
+    pub axis: ScrollAxis,
+    pub region: Rect,                           // where it lies in the app area and takes gestures
+    pub extent: f64,                            // the full length that scrolls, along the axis
+    pub scroller_offset: f64,                   // how far it is moved from its start
+    pub scroll_bar: ScrollBar,
+    pub moved: ScrollerMove,                    // how to apply a change of the offset
+}
+
+HostRequest::SetScroller(Scroller)
+HostRequest::RemoveScroller(ScrollerName)
+HostEventKind::ScrollerMoved { scroller: ScrollerName, scroller_offset: f64, motion: ScrollerMotion }
+TextInputRequest::Start { content_type: InputContentType, scroller: Option<ScrollerName> }
+```
+
+- **A scroller lives** from the first `SetScroller` that names it to the `RemoveScroller` that names it. While it
+  lives it takes the gestures that start in its region, as the platform's scroller does. The host never invents a
+  name and reports a move only of a scroller that lives.
+- **Every `SetScroller` describes the scroller whole**, so a host never shows a region from one layout with an extent
+  or an offset from another. The app sends one whenever anything in it changed, which for a toolbar beside a moving
+  selection is every frame. The host changes only what differs.
+- **`ScrollerMove` says how the host applies a change of the offset**, not why the app made it. Why is the
+  notebook view's business (below). `KeepMotion` is today's `KeepAnchor`: at once, and a drag or a momentum in
+  progress carries on from the new offset. `Animate` is today's `Reveal`, which both Apple hosts still apply as a
+  `Jump` (`docs/not-yet.md`). `Jump` is at once, stopping any motion. A change of the region, the extent or the
+  bar alone moves nothing.
+- **One writer, per scroller.** The rule of the one scroller holds for each: the host never reports a `SetScroller`
+  back as a `ScrollerMoved`, and the offset it reports may lie past either end while the platform bounces.
+- **Scrollers nest by region.** A scroller whose region lies wholly inside the region of one that was set before
+  it, and still lives, is that scroller's child: the host lays it over its parent and lets a gesture across the
+  child's axis go to the parent. Any other two scrollers do not overlap; the app never sends two that overlap
+  otherwise. The notebook's scroller covers the app area, so the toolbar row's lies inside it.
+- **Text input names the scroller its text scrolls with.** A host whose platform draws the caret keeps its text
+  input view inside that scroller, so the caret and the selection move with the text in the platform's own commit,
+  as they do today (`docs/design/host-contract.md`, "Settled by the iOS text input"). A field of the kit that does
+  not scroll names none. Today's `Start(InputContentType)` becomes this struct.
+- **`HostAbilities::scrolling` stays one ability for the whole host**, `AppMomentum` or `HostScroller`: a platform
+  either has scrollers or does not. With `AppMomentum` the app sends no scroller request, as now.
+- **`HitKind::Toolbar`** keeps the platform's text gestures off the toolbar, as now. It no longer keeps every scroll
+  gesture off it: over a scroller's region the nesting rule decides; over the parts of the toolbar no scroller
+  covers, such as its menu, the scroller under it still takes no gesture.
+
+## How each host keeps several
+
+What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each point below cites it.
+
+### iOS
+
+- **The layout pass moves to a view that does not scroll.** Today the frames are drawn in the notebook's
+  `UIScrollView`'s `layoutSubviews`. With several scrollers, the host's root view runs the layout pass, and every
+  scroller's `scrollViewDidScroll:` marks the root view as needing layout. A move of any scroller, by a drag or by
+  its deceleration, is then drawn in the same commit: the prototype drew a sideways scroller's moves in another
+  view's layout pass this way with no turn of the run loop ending on a frame drawn for an older place, over 65 to
+  485 layout passes a run, and with no such mark 81 turns ended late in one fling.
+- **A scroller is a transparent `UIScrollView`**, with the platform's bounce on its axis only, `contentSize` from
+  the extent, and its scroll indicator from `ScrollBar`. A child is a subview of its parent, put at its region
+  plus the parent's offset in each layout pass. Then UIKit itself passes an up-and-down pan that starts on a
+  sideways child to the parent: in the prototype, pans straight up and slanted up that started on the row scrolled
+  the notebook, with no code of ours, and sideways pans scrolled the row. A scroller laid beside the notebook's,
+  not inside it, swallowed every up-and-down pan that started on it.
+- **The region may move every frame.** Putting the child at a new place in every layout pass, while it was dragged
+  and decelerating, kept its pan going: the row's content followed the finger on the screen exactly, the pan ended
+  as usual and decelerated, and no turn ended late.
+- **Touches on a scroller reach the app** as pointer events of the app area, as touches on the notebook's scroller
+  do now, and its pan, once it begins, cancels them (`Cancel`), so a tap on a control of the row presses it and a
+  sideways drag that starts on one scrolls instead.
+- **The text input view** stays a subview of the scroller `TextInputRequest::Start` names.
+- **The platform's paste control** keeps following `Frame::paste_control`, which the frame drawn in the same layout
+  pass places, so it moves with the row in the same commit.
+
+### macOS
+
+- **A scroller is a transparent `NSScrollView`** over the drawing layer, as the notebook's is now, each with its own
+  document view, its elasticity allowed on its axis only, and the platform's scroll bar only when `ScrollBar` is
+  `Shown`. The layout pass stays the content view's, which a move of any clip view marks.
+- **A sideways `NSScrollView` swallows up-and-down scrolls.** In the prototype a trackpad gesture straight up or
+  slanted up and a wheel's clicks over a sideways scroll view moved neither it nor the notebook's scroll view under
+  it, whether it lay inside the notebook's document view or beside it, and whatever its vertical elasticity. So a
+  child's scroll view hands the parent's scroll view every scroll event of a gesture whose first event that moves
+  is mostly across its axis, and each wheel click that is; it decides once per gesture, as the platform does, and
+  keeps the decision through the gesture's momentum. With that, the notebook moved under both and the row stayed
+  put; a sideways gesture still scrolled the row.
+- **Mouse presses** on a child's document view go up the responder chain to the content view, as the notebook's do.
+
+### Linux and every host with `AppMomentum`
+
+No scroller exists on the host's side. The kit's scroll views take the `ScrollEvent`s at their place (below).
+
+### The test host
+
+The test host plays the platform's scrollers, one per name: it keeps each `SetScroller`, nests them by region,
+moves one when a test says, and panics on a move of a name that does not live, as on any other broken promise.
+
+## The kit's scroll view
+
+`interface_kit::ScrollView` is one scrolled region. It hides which of the two ways the host scrolls, so the code
+above it reads one offset and never asks who made the momentum. Nothing else in the app talks to the host about
+scrolling.
+
+```rust
+pub struct ScrollView { /* private */ }
+
+impl ScrollView {
+    pub fn new(name: ScrollerName, axis: ScrollAxis, scroll_bar: ScrollBar) -> Self;
+
+    /// Where it lies, how long its content is, and how far one line of a wheel that clicks moves it. Sent again
+    /// whenever any of them changes; the next drain tells the host.
+    pub fn place(&mut self, place: ScrollPlace);
+    /// It stops taking input and the host's scroller is removed, until the next `place`.
+    pub fn hide(&mut self);
+    /// The app moves it, saying how the move is applied.
+    pub fn move_to(&mut self, offset: f64, moved: ScrollerMove);
+
+    /// Takes the events that are its own: the host's state, which says whether the host has scrollers; moves of its
+    /// own scroller; scrolling input and a finger's drag that start in its region, with `AppMomentum`. Says whether
+    /// it took the event and whether its offset moved.
+    pub fn handle_event(&mut self, event: &HostEvent) -> ScrollResponse;
+    /// Moves its own momentum on to the time of the frame about to be drawn.
+    pub fn advance(&mut self, time: HostTime);
+
+    /// How far the content is moved from its start: past an end while the host's scroller bounces.
+    pub fn offset(&self) -> f64;
+    /// Where its content's top left corner is drawn in the app area, which is the region's corner less the offset.
+    pub fn content_origin(&self) -> Point;
+    /// Whether it is dragged, decelerating, animating or settled, whoever moves it.
+    pub fn motion(&self) -> ScrollerMotion;
+    /// The requests it has for the host: its scroller, set or removed, and a frame or a wake for its momentum.
+    pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
+}
+
+pub struct ScrollPlace { pub region: Rect, pub content_length: f64, pub line_length: f32 }
+pub struct ScrollResponse { pub taken: bool, pub moved: bool }
+```
+
+- **With `HostScroller`** it sends `SetScroller` from what `place` and `move_to` gave it, only when something
+  changed, and follows `ScrollerMoved` for its own name. The offset it gives is the host's, bounce included.
+- **With `AppMomentum`** it is today's `ViewportScrolling`, made general and moved into the kit: it turns lines
+  into pixels, carries the fraction of a pixel, tracks the fingers' speed and makes the momentum after they lift,
+  at frames and wakes, stopping at either end. It reads the delta along its own axis, so the row scrolls sideways
+  as the notebook does up and down. A finger's drag (a `PointerEvent` of `PointerKind::Finger`) that starts in its
+  region scrolls it too, with momentum after it lifts, as a touch screen needs; a mouse's drag never scrolls a
+  scroll view, as on the Mac. There is no bounce on this side, as now (`docs/not-yet.md`).
+- **One gesture, one scroll view.** With `AppMomentum` the app offers a scroll event to its scroll views from the
+  top down. A scroll view takes a gesture that starts in its region only if the gesture's first move is mostly
+  along its axis, decides once, and keeps or declines the whole gesture and its momentum; a wheel click with no
+  gesture is decided alone. A declined event goes on to the scroll view under it. This is the rule the macOS host
+  keeps for its child scrollers and that UIKit keeps for nested scroll views, so a sideways swipe over the toolbar
+  scrolls the row and an up-and-down one scrolls the notebook on every platform.
+- **Drawing.** The user draws its content from `content_origin()`, clipped to the region with the display list's
+  clip, so the content is drawn moved past an end while the host's scroller bounces. The scroll view draws no
+  scroll bar of its own: a host with scrollers draws the platform's, and a host without one shows none, as now.
+- **Whole pixels** are the user's business: `notebook-view` floors the offset as it does today.
+
+It is deep in the codebase design sense: the row and the notebook view each call `place`, `handle_event`,
+`advance` and `offset`, and the two ways of scrolling, the gesture rule, momentum, line units and the request
+bookkeeping stay behind them. Tests reach it through scripts on the test host under either ability, and its own
+tests in `interface-kit`'s test program feed it events and read its requests.
+
+## What stays the notebook view's own
+
+`notebook-app` keeps one `ScrollView` named `notebook`, vertical, with its scroll bar shown, whose region is the app
+area and whose content length is the notebook height with its margins. On top of it, the notebook's own:
+
+- **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns
+  the scroll view's offset into the viewport offset and back, as `scroller.rs` does now.
+- **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
+  reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
+- **Reading ahead by scroll speed** (`scroll_speed.rs`) and **a far place** (`far_viewport.rs`, ADR 0013) read the
+  scroll view's offset and motion.
+- **The pull past the end** that makes a new note reads the scroll view's motion and how far it bounces.
+- **Hiding the toolbar on a scroll**, for a mouse, follows a move of the notebook's scroll view only: scrolling the
+  row does not hide the toolbar it is in.
+
+## The toolbar's row on it
+
+The row keeps laying out, hit testing and drawing its controls. Its own drag (`Press::dragging`, `scrolled`) goes,
+and a `ScrollView` named `toolbar row`, sideways, with no scroll bar, holds how far it is scrolled. The toolbar
+calls `place` with the bar's rectangle and the row's content width each time it is placed, `hide` when it hides,
+and `move_to(0.0, Jump)` where it goes back to its leading end. A press on a control still goes to the row. A drag
+that becomes a scroll reaches it as `Cancel`: from the host, whose scroller's pan cancels the touch, or from the app,
+when the row's scroll view takes a finger's drag with `AppMomentum`. A mouse's press never scrolls the row.
+
+## Scripts, the test host and the driven windows
+
+- **Steps name the scroller**: `move scroller <name> to <offset> dragging`, `move scroller <name> by <distance>
+  dragging`, `expect scroller <name> at <offset> of <extent>`, and `expect scroller moves <name> <offset> of
+  <extent> for <how>, ...`, where `<how>` is `keep motion`, `animate` or `jump`. A name with a space is written in
+  quotes. The words follow `ScrollerMove`, and every script that uses the old steps is rewritten with `notebook`
+  in the same change.
+- **Scrolling input at a place**: `scroll <n> pixels left` and `right`, `fingers move <n> pixels left` and `right`,
+  and `at <x> <y>` after `scroll` or `fingers down`, so a script on a host with `AppMomentum` can scroll the row.
+  Without `at`, the steps stay at the middle of the app area.
+- **`expect scroller region <name> <x> <y> <width> <height>`** and **`expect no scroller <name>`** read what the
+  host was last told.
+- **The test host** is as above. The script host trait's move of the host's scroller takes the name.
+- **The macOS driven window** puts the named scroll view where a step says, as it puts the notebook's now. **The
+  desktop driven window** has no scrollers, and answers a move of one as the Linux host would, as now.
+
+## The order
+
+1. **Ticket #103: named scrollers, the kit's scroll view and the row.** The contract, the hosts, the test host and
+   the script steps change to named scrollers. The notebook's scroller is sent with its name, its region and its bar
+   by the code that sends it now, unchanged otherwise, and the scripts are rewritten with `notebook`. The kit's
+   scroll view is built and the row moves onto it, on every host. The row's drag goes.
+2. **Ticket #104: the notebook view moves onto the scroll view.** `scroller.rs` and `ViewportScrolling` give way to
+   the kit's scroll view, checked against the scroll traces on the Mac (`docs/research/macos-scrolling.md`) and the
+   speed budgets, with every scroll script passing.
+3. **Then the old path is deleted**: `KnownScroller`, `ViewportScrolling` in `notebook-editor`, and anything of the
+   one scroller left in the hosts, in the change that makes it unused.
+
+## Options weighed
+
+- **Our own momentum everywhere**, as the row has now. One way to scroll, and no host work, but the platform's feel
+  is what the owner asked for, and `NSScrollView`'s momentum is a stream of events only the platform makes.
+- **A second scroller as a sibling of the notebook's.** Simpler for a host, but on iOS it swallows up-and-down pans
+  that start on it, and the app could only refuse them. Nesting gives the pass to the parent for free on iOS and
+  with one rule on macOS.
+- **The notebook refuses an up-and-down pan that starts on the row**, so it scrolls nothing. The prototype showed it
+  works (the notebook's pan refused over the row, and the row has nothing to scroll up and down). It was not chosen:
+  the platforms pass such a pan to the scroll view behind, and the owner's iPhone rule is that the toolbar floats
+  with the selection, not that it holds the notebook still.
+- **A separate request to move a scroller's region.** The region changes every frame while the toolbar floats; one
+  request that describes the scroller whole keeps a host from mixing two layouts, at the cost of a few numbers a
+  frame.
+- **A name as a string the app makes at run time.** Nothing needs scrollers made from data yet, and a name that is
+  `&'static str` is `Copy`; a script finds a scroller by comparing text with the names the app gave.
