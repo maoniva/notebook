@@ -149,7 +149,7 @@ impl<A: App> DrivenWindow<A> {
     pub(super) fn follow_app(&mut self) {
         for request in self.host.take_text_input_requests() {
             match request {
-                TextInputRequest::Start(_) => self.taking.text_input_started = true,
+                TextInputRequest::Start { .. } => self.taking.text_input_started = true,
                 TextInputRequest::Stop => self.taking.text_input_started = false,
                 TextInputRequest::EndComposing => {
                     let _ = self.host.with_text_input_at(self.time, unmark);

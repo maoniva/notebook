@@ -77,7 +77,7 @@ fn app_point(point: CGPoint, offset: f64) -> Point {
 impl TextInputView {
     pub(super) fn app_point_of(&self, point: CGPoint) -> Option<Point> {
         let scroll_view = self.ivars().scroll_view.load()?;
-        scroll_view.with_host(|host, _| app_point(point, host.app_scroller_offset()))
+        scroll_view.with_host(|host, _| app_point(point, host.text_input_scroller_offset()))
     }
 
     pub(super) fn position_at_offset(

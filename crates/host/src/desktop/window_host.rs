@@ -429,7 +429,7 @@ impl<A: App> WindowHost<A> {
                 }
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
-                HostRequest::TextInput(TextInputRequest::Start(content_type)) => {
+                HostRequest::TextInput(TextInputRequest::Start { content_type, .. }) => {
                     self.start_input_method(content_type);
                 }
                 HostRequest::TextInput(TextInputRequest::Stop) => self.stop_input_method(),
@@ -438,7 +438,8 @@ impl<A: App> WindowHost<A> {
                 }
                 HostRequest::TextInput(TextInputRequest::EndComposing) => end_composing = true,
                 HostRequest::Service { .. }
-                | HostRequest::SetScroller { .. }
+                | HostRequest::SetScroller(_)
+                | HostRequest::RemoveScroller(_)
                 | HostRequest::ShowEditMenu => {}
             }
         }

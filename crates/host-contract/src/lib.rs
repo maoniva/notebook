@@ -7,6 +7,7 @@ mod app;
 mod event;
 mod input;
 mod request;
+mod scroller;
 mod state;
 mod text_input;
 mod thread_waker;
@@ -21,9 +22,10 @@ pub use input::{
 };
 pub use request::{
     Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest, InputChanges,
-    InputContentType, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, ScrollReason,
-    ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
+    InputContentType, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, ServiceFailure,
+    ServiceRequest, ServiceResult, TextInputRequest,
 };
+pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use state::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PasteControl,
     PointerKind, Preferences, Scrolling,

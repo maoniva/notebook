@@ -37,7 +37,7 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect viewport offset 100
-expect scroller moves 100 of 944 for jump
+expect scroller moves notebook 100 of 944 for jump
 platform selects 143 to 143
 expect caret at note 1 block 20 offset 7
 refresh
@@ -48,25 +48,25 @@ refresh
 keyboard shows 100 pixels tall
 refresh
 expect viewport offset 100
-expect scroller moves 100 of 1038 for keep anchor
+expect scroller moves notebook 100 of 1038 for keep motion
 keyboard shows 200 pixels tall
 refresh
 expect viewport offset 150
-expect scroller moves 150 of 1138 for reveal
+expect scroller moves notebook 150 of 1138 for animate
 keyboard shows 300 pixels tall
 refresh
 expect viewport offset 250
-expect scroller moves 250 of 1238 for reveal
+expect scroller moves notebook 250 of 1238 for animate
 keyboard shows 336 pixels tall
 refresh
 expect viewport offset 286
-expect scroller moves 286 of 1274 for reveal
+expect scroller moves notebook 286 of 1274 for animate
 
 keyboard shows 200 pixels tall
 refresh
 expect viewport offset 286
-expect scroller moves 286 of 1138 for keep anchor
+expect scroller moves notebook 286 of 1138 for keep motion
 keyboard hides
 refresh
 expect viewport offset 100
-expect scroller moves 100 of 944 for keep anchor
+expect scroller moves notebook 100 of 944 for keep motion

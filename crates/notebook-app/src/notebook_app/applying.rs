@@ -2,7 +2,7 @@ use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, PointerButton, ScrollReason, ServiceRequest,
+    EventOutcome, HostRequest, HostTime, PointerButton, ScrollerMove, ServiceRequest,
 };
 use notebook_drawing::BlockLayout;
 use notebook_editing::LoadedRun;
@@ -352,7 +352,7 @@ impl NotebookApp {
                     && let Some(top) = view.note_view_top(note)
                 {
                     view.scroll_to(top);
-                    self.scroller_move_reason = Some(ScrollReason::Jump);
+                    self.scroller_move = Some(ScrollerMove::Jump);
                 }
                 self.jumped_to_note_view();
             }
@@ -380,7 +380,7 @@ impl NotebookApp {
 
     fn jumped(&mut self) {
         self.jumped_to_note_view();
-        self.scroller_move_reason = Some(ScrollReason::Jump);
+        self.scroller_move = Some(ScrollerMove::Jump);
     }
 
     fn jumped_to_note_view(&mut self) {

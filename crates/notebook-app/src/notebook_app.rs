@@ -1,16 +1,13 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::{Point, Rect, whole_pixels_covering};
+use geometry::{Point, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, PointerShape, ScrollReason, TextInputDocument, ThreadWaker,
+    HostState, HostTime, Lifecycle, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker,
     WindowPlace,
 };
-use notebook_drawing::{
-    BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES, ViewportContents, draw_caret,
-    draw_composing_underlines, draw_paper, draw_viewport_with_moved_blocks,
-};
+use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
 use notebook_editor::{
     CaretBlink, InterfaceModel, PointerSelecting, TextSizeSteps, ViewportScrolling,
 };
@@ -27,10 +24,12 @@ use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
 
+mod advancing;
 mod applying;
 mod around_viewport;
 mod caret;
 mod clipboard;
+mod drawing;
 mod editing;
 mod far_places;
 mod far_viewport;
@@ -55,6 +54,7 @@ mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
+use drawing::LastFrame;
 use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
@@ -159,16 +159,12 @@ pub struct NotebookApp {
     kept_frame: KeptFrame,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
-    drawn_blocks: Vec<PlacedBlock>,
-    drawn_paper_in_place_of_blocks: u32,
-    drawn_scrolled_distance: i64,
+    last_frame: LastFrame,
     scroller: Option<KnownScroller>,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
-    scroller_move_reason: Option<ScrollReason>,
-    drawn_bounce: i32,
+    scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
-    drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
@@ -218,16 +214,12 @@ impl NotebookApp {
             kept_frame: KeptFrame::default(),
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,
-            drawn_blocks: Vec::new(),
-            drawn_paper_in_place_of_blocks: 0,
-            drawn_scrolled_distance: 0,
+            last_frame: LastFrame::default(),
             scroller: None,
             selection_head_note: None,
             pointer_selecting: PointerSelecting::default(),
-            scroller_move_reason: None,
-            drawn_bounce: 0,
+            scroller_move: None,
             caret_blink: CaretBlink::new(None),
-            drawn_caret: None,
             pointer_shape: None,
             text_input_started: false,
             input_stretch: None,
@@ -282,11 +274,11 @@ impl NotebookApp {
     /// tops.
     #[must_use]
     pub fn drawn_blocks(&self) -> &[PlacedBlock] {
-        &self.drawn_blocks
+        &self.last_frame.blocks
     }
 
     pub(crate) const fn drawn_scrolled_distance(&self) -> i64 {
-        self.drawn_scrolled_distance
+        self.last_frame.scrolled_distance
     }
 
     /// The numbers the last frame drew before its numbered items, top to bottom.
@@ -294,7 +286,8 @@ impl NotebookApp {
     /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.
     #[must_use]
     pub fn drawn_list_numbers(&self) -> Vec<u32> {
-        self.drawn_blocks
+        self.last_frame
+            .blocks
             .iter()
             .filter_map(|placed| self.layouts.get(&placed.block)?.list_number())
             .collect()
@@ -366,9 +359,10 @@ impl NotebookApp {
                 return self.take_service_reply(id, result, event.time);
             }
             HostEventKind::ScrollerMoved {
+                scroller,
                 scroller_offset,
                 motion,
-            } => return self.take_scroller_move(scroller_offset, motion, event.time),
+            } => return self.take_scroller_move(scroller, scroller_offset, motion),
             HostEventKind::Lifecycle(Lifecycle::Foreground) => self.come_to_foreground(),
             HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
@@ -377,64 +371,6 @@ impl NotebookApp {
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
         }
         EventOutcome::Handled
-    }
-
-    fn draw_frame_for(&mut self, request: FrameRequest) -> Frame {
-        self.follow_momentum(request.time);
-        self.scroll_while_selecting(request.time);
-        self.load_around_viewport(request.time);
-        let _ = self.follow_pointer_with_selection_head(request.time);
-        self.keep_scrolling_while_selecting();
-        self.tell_scroller();
-        let state = self
-            .host_state
-            .expect("a host draws a frame only after it has started the app");
-        if let Some(kept) = self.keep_frame_while_far_place_is_brought_in(state) {
-            return kept;
-        }
-        let picture = self.bounced_picture(state);
-        self.drawn_bounce = picture.bounce;
-        let list_drag = self.list_drag_frame(request.time);
-        let moved = list_dragging::block_moves(&list_drag);
-        let contents = ViewportContents {
-            selection: self.drawn_selection(),
-            moved: &moved,
-        };
-        let (mut display_list, places, drawn_blocks) = self.view.as_ref().map_or_else(
-            || (draw_paper(picture), Vec::new(), Vec::new()),
-            |view| {
-                let (display_list, places) =
-                    draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
-                (display_list, places, view.blocks_in_viewport())
-            },
-        );
-        self.drawn_blocks = drawn_blocks;
-        self.drawn_paper_in_place_of_blocks = self.paper_in_place_of_blocks();
-        self.note_list_drag_drawn(&list_drag, places);
-        let underlines = self.composing_underlines(picture);
-        draw_composing_underlines(&underlines, picture, &mut display_list);
-        self.follow_drawn_blocks_with_input_text();
-        self.drawn_scrolled_distance = self
-            .view
-            .as_ref()
-            .map_or(0, NotebookView::scrolled_distance);
-        let caret = self
-            .caret_in_viewport()
-            .filter(|_| self.model.window_focused() && !self.list_drag.dragging.moves_blocks());
-        self.drawn_caret = caret.filter(|_| self.caret_blink.is_shown(request.time));
-        if let Some(rect) = self.drawn_caret {
-            draw_caret(rect, picture, &mut display_list);
-        }
-        self.draw_new_note_control(state, request.time, &mut display_list);
-        self.draw_new_note_pull(state, &mut display_list);
-        self.draw_toolbar(state, &mut display_list);
-        self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
-        self.kept_frame.drawn(Frame {
-            size: state.area.size,
-            scale: state.area.scale,
-            display_list,
-            paste_control: self.drawn_paste_control(),
-        })
     }
 }
 
@@ -465,6 +401,7 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.drain_toolbar_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
     }

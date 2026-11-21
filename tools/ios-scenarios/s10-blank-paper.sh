@@ -1,7 +1,8 @@
 #!/bin/bash
 # A real pan that starts on blank paper scrolls the notebook view: on the first note's top margin, on the separator
 # between the two notes and on the paper below the last note, where the pull past the end makes a new note. A hold
-# and a double tap on the margin select nothing, and a pan on the toolbar does not scroll. Only the app runs it, on a
+# and a double tap on the margin select nothing, and an up-and-down pan that starts on the toolbar's row scrolls the
+# notebook view too, which the row's scroll view lies inside (`docs/design/scroll-view.md`). Only the app runs it, on a
 # library made by `generate-library --text short-note.txt --text second-short-note.txt`. Each short note's margins
 # make it as tall as the screen, so the middle of the notebook, shown at the middle of the screen, is the separator.
 # Each reading of the scroll view during a pan is taken while the finger is still down and compared with one taken
@@ -42,7 +43,7 @@ _, height = scrolled("after-pull")
 checks.append(("the pull below the last note makes a new note", height > height_before, (height_before, height)))
 before, _ = scrolled("before-toolbar")
 during, _ = scrolled("toolbar")
-checks.append(("a pan on the toolbar does not scroll", abs(during - before) < 1, (before, during)))
+checks.append(("an up-and-down pan on the toolbar scrolls the notebook view", abs(during - before) > 20, (before, during)))
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")
 print("ALL AS EXPECTED" if all(passed for _, passed, _ in checks) else "NOT AS EXPECTED")

@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::{
-    Appearance, EventOutcome, HitKind, HostEvent, HostEventKind, HostState, HostTime, Key,
-    KeyConventions, KeyEvent, KeyState, Lifecycle, Modifiers, PointerKind, ScrollDelta,
-    ScrollEvent, ScrollPhase, ScrollerMotion, Scrolling,
+    Appearance, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState, HostTime,
+    Key, KeyConventions, KeyEvent, KeyState, Lifecycle, Modifiers, PointerKind, ScrollAxis,
+    ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase, Scroller, ScrollerMotion, ScrollerMove,
+    ScrollerName, Scrolling,
 };
 use host_test::{TestHost, linux_desktop_state};
 
@@ -106,18 +107,101 @@ fn lifecycle_focus_and_hit_kind_pass_through() {
     assert_eq!(host.hit_kind(Point::new(5.0, 5.0)), HitKind::Control);
 }
 
-#[test]
-fn a_host_that_owns_its_scroller_reports_its_moves() {
-    let mut host = TestHost::new(RecordingApp::new(), ios_like_state());
+const NOTEBOOK: ScrollerName = ScrollerName("notebook");
+const ROW: ScrollerName = ScrollerName("toolbar row");
 
-    host.move_scroller(-12.5, ScrollerMotion::Dragging);
+const fn scroller(name: ScrollerName, region: Rect) -> Scroller {
+    Scroller {
+        name,
+        axis: ScrollAxis::Vertical,
+        region,
+        extent: 2000.0,
+        scroller_offset: 0.0,
+        scroll_bar: ScrollBar::Shown,
+        moved: ScrollerMove::Jump,
+    }
+}
+
+const AREA: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(390.0, 844.0));
+const BAR: Rect = Rect::new(Point::new(16.0, 278.0), Size::new(358.0, 50.0));
+
+fn app_setting(scrollers: Vec<Scroller>) -> RecordingApp {
+    RecordingApp::responding(move |kind| match kind {
+        HostEventKind::Started(_) => scrollers
+            .iter()
+            .map(|scroller| HostRequest::SetScroller(*scroller))
+            .collect(),
+        HostEventKind::Lifecycle(Lifecycle::Background) => {
+            vec![HostRequest::RemoveScroller(ROW)]
+        }
+        _ => Vec::new(),
+    })
+}
+
+#[test]
+fn a_host_that_owns_its_scrollers_reports_the_moves_of_each_by_its_name() {
+    let mut host = TestHost::new(
+        app_setting(vec![scroller(NOTEBOOK, AREA), scroller(ROW, BAR)]),
+        ios_like_state(),
+    );
+
+    host.move_scroller(NOTEBOOK, -12.5, ScrollerMotion::Dragging);
+    host.move_scroller(ROW, 40.0, ScrollerMotion::Decelerating);
 
     assert_eq!(
         host.app().event_kinds()[1..],
-        [HostEventKind::ScrollerMoved {
-            scroller_offset: -12.5,
-            motion: ScrollerMotion::Dragging,
-        }]
+        [
+            HostEventKind::ScrollerMoved {
+                scroller: NOTEBOOK,
+                scroller_offset: -12.5,
+                motion: ScrollerMotion::Dragging,
+            },
+            HostEventKind::ScrollerMoved {
+                scroller: ROW,
+                scroller_offset: 40.0,
+                motion: ScrollerMotion::Decelerating,
+            },
+        ]
+    );
+    assert_eq!(
+        host.scroller(ROW).map(|row| row.scroller_offset),
+        Some(40.0)
+    );
+    assert_eq!(host.parent_of(ROW), Some(NOTEBOOK));
+    assert_eq!(host.parent_of(NOTEBOOK), None);
+}
+
+#[test]
+fn a_removed_scroller_no_longer_lives() {
+    let mut host = TestHost::new(
+        app_setting(vec![scroller(NOTEBOOK, AREA), scroller(ROW, BAR)]),
+        ios_like_state(),
+    );
+
+    host.send_lifecycle(Lifecycle::Background);
+
+    assert_eq!(host.scroller(ROW), None);
+    assert_eq!(host.scrollers(), [scroller(NOTEBOOK, AREA)]);
+}
+
+#[test]
+#[should_panic(expected = "no scroller named \"toolbar row\" lives to move")]
+fn a_move_of_a_scroller_that_does_not_live_is_a_broken_promise() {
+    let mut host = TestHost::new(
+        app_setting(vec![scroller(NOTEBOOK, AREA)]),
+        ios_like_state(),
+    );
+
+    host.move_scroller(ROW, 40.0, ScrollerMotion::Dragging);
+}
+
+#[test]
+#[should_panic(expected = "which it does not nest in")]
+fn two_scrollers_that_overlap_without_nesting_are_a_broken_promise() {
+    let half_way_out = Rect::new(Point::new(300.0, 278.0), Size::new(358.0, 50.0));
+    TestHost::new(
+        app_setting(vec![scroller(NOTEBOOK, AREA), scroller(ROW, half_way_out)]),
+        ios_like_state(),
     );
 }
 

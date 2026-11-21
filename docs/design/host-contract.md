@@ -419,9 +419,10 @@ it and its three momentum phases. Since macOS has a host of its own (ADR 0011), 
 that nothing sends cannot be tested against a real platform. A platform that delivers its momentum as events, if
 one comes, gets a way designed for it then.
 
-For a host with its own scrollers. Ticket #103 builds this shape; until it lands, the code has one unnamed scroller,
-moved by `SetScroller { extent, scroller_offset, reason }` with the reasons `KeepAnchor`, `Reveal` and `Jump`, which
-are `KeepMotion`, `Animate` and `Jump` below. `docs/design/scroll-view.md` holds the design and its reasons.
+For a host with its own scrollers, since ticket #103 (`docs/design/scroll-view.md` holds the design and its
+reasons). Until then the code had one unnamed scroller, moved by `SetScroller { extent, scroller_offset, reason }`
+with the reasons `KeepAnchor`, `Reveal` and `Jump`, which became `KeepMotion`, `Animate` and `Jump`; the sections
+below that were settled before it keep the old names.
 
 ```
 HostRequest::SetScroller(Scroller)

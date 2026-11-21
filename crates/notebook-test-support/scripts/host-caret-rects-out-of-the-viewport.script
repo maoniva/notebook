@@ -32,7 +32,7 @@ expect caret at note 1 block 20 offset 7
 expect viewport offset 508
 expect blocks drawn at -2 32 66 100 134 168 202
 
-move scroller to 0 settled
+move scroller notebook to 0 settled
 refresh
 expect frame
 expect viewport offset 0
@@ -45,7 +45,7 @@ refresh
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 7
 expect selection rects answered 23 98 60 by 26
 
-move scroller to 508 settled
+move scroller notebook to 508 settled
 refresh
 expect frame
 expect viewport offset 508

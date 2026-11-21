@@ -204,7 +204,14 @@ fn act_on_app_scrolling(
             }
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
-        "scrolled" => write_scrolled(scroll_view, argument),
+        "scrolled" => {
+            let children: String = scroll_view
+                .child_offsets()
+                .into_iter()
+                .map(|(name, offset)| format!(",{}={offset:.1}", name.0))
+                .collect();
+            write_scrolled(scroll_view, argument, &children);
+        }
         "record" => record(scroll_view, argument),
         _ => {}
     }
@@ -213,7 +220,7 @@ fn act_on_app_scrolling(
 fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
     let units = argument.parse::<usize>().unwrap_or(0);
     match verb {
-        "scrolled" => write_scrolled(text_view, argument),
+        "scrolled" => write_scrolled(text_view, argument, ""),
         "record" => record(text_view, argument),
         "dump" => write_state(&reference_state(text_view)),
         "focus" => {
@@ -251,9 +258,9 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
     }
 }
 
-fn write_scrolled(scroll_view: &UIScrollView, name: &str) {
+fn write_scrolled(scroll_view: &UIScrollView, name: &str, children: &str) {
     let scrolled = format!(
-        "{:.1},{:.1},{:.4}",
+        "{:.1},{:.1}{children},at={:.4}",
         scroll_view.contentOffset().y,
         scroll_view.contentSize().height,
         CACurrentMediaTime()

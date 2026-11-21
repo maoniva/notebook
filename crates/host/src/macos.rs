@@ -1,6 +1,8 @@
 #[cfg(target_os = "macos")]
 mod application;
 #[cfg(target_os = "macos")]
+mod child_scroll_views;
+#[cfg(target_os = "macos")]
 mod driven_window;
 #[cfg(target_os = "macos")]
 mod host_input;

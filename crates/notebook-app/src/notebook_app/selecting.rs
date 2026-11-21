@@ -1,5 +1,5 @@
 use geometry::Point;
-use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollReason};
+use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollerMove};
 use notebook_editor::SelectingPress;
 
 use notebook_view::NotebookView;
@@ -80,7 +80,7 @@ impl NotebookApp {
         let viewport_offset_before = view.viewport_offset();
         self.pointer_selecting.scroll_past_edge(view, time);
         if view.viewport_offset() != viewport_offset_before {
-            self.scroller_move_reason = Some(ScrollReason::Reveal);
+            self.scroller_move = Some(ScrollerMove::Animate);
         }
     }
 

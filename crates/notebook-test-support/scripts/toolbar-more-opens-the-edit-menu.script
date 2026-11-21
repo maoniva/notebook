@@ -2,8 +2,8 @@
 # small menu by it holding the host's name for that menu. Its item asks the host to show the edit menu and hides the
 # toolbar, which shows again with the next selection. A tap anywhere else closes the menu and hides the toolbar.
 #
-# Before the clipboard answers, the row is 857 wide, so it scrolls at most 857 - 358 = 499, which two drags of 280
-# reach: the more control then ends 6 inside the bar's right end, at 368. The menu floats 8 below the bar,
+# Before the clipboard answers, the row is 857 wide, so its scroller scrolls at most 857 - 358 = 499: scrolled there,
+# the more control ends 6 inside the bar's right end, at 368. The menu floats 8 below the bar,
 # 278 + 50 + 8 = 336, its right end at the more control's, and its one item is 133 wide.
 
 note
@@ -17,12 +17,7 @@ platform selects 0 to 5
 platform asks for edit menu
 refresh
 expect toolbar at 16 278 358 by 50
-finger down at 350 303
-finger moves to 70 303
-finger up at 70 303
-finger down at 350 303
-finger moves to 70 303
-finger up at 70 303
+move scroller "toolbar row" to 499 settled
 refresh
 expect control for more at 330 284, 38 by 38
 expect no control for open edit menu
@@ -40,12 +35,7 @@ expect no toolbar
 
 platform asks for edit menu
 refresh
-finger down at 350 303
-finger moves to 70 303
-finger up at 70 303
-finger down at 350 303
-finger moves to 70 303
-finger up at 70 303
+move scroller "toolbar row" to 499 settled
 refresh
 click control for more
 refresh

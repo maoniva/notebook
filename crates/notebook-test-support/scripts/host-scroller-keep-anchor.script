@@ -9,43 +9,43 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect scroller moves 4761 of 5121 for jump
+expect scroller moves notebook 4761 of 5121 for jump
 
-move scroller by -234 decelerating
+move scroller notebook by -234 decelerating
 refresh
-expect scroller moves none
-move scroller by -234 decelerating
+expect scroller moves notebook none
+move scroller notebook by -234 decelerating
 refresh
-expect scroller moves none
-move scroller by -234 decelerating
+expect scroller moves notebook none
+move scroller notebook by -234 decelerating
 refresh
-expect scroller moves none
+expect scroller moves notebook none
 
-move scroller by -234 decelerating
+move scroller notebook by -234 decelerating
 refresh
 expect frame
-expect scroller moves 3765 of 5061 for keep anchor
-expect scroller at 3765 of 5061
+expect scroller moves notebook 3765 of 5061 for keep motion
+expect scroller notebook at 3765 of 5061
 expect viewport offset 3765
 
-move scroller by -234 decelerating
+move scroller notebook by -234 decelerating
 refresh
 expect viewport offset 3531
-expect scroller moves none
+expect scroller moves notebook none
 
-move scroller by -234 dragging
+move scroller notebook by -234 dragging
 refresh
 expect viewport offset 3297
-expect scroller moves none
+expect scroller moves notebook none
 
-repeat until no frame, move scroller by -234 decelerating, refresh
-expect scroller moves 2001 of 5169 for keep anchor
+repeat until no frame, move scroller notebook by -234 decelerating, refresh
+expect scroller moves notebook 2001 of 5169 for keep motion
 expect viewport offset 0
 
 # Opened at its first block, the notebook lays out blocks below the viewport as it scrolls down.
 launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top
 refresh
-expect scroller moves 64 of 5251 for jump
-repeat until no frame, move scroller by 234 decelerating, refresh
-expect scroller moves 1000 of 5269 for keep anchor, 1936 of 5191 for keep anchor, 2872 of 5169 for keep anchor
+expect scroller moves notebook 64 of 5251 for jump
+repeat until no frame, move scroller notebook by 234 decelerating, refresh
+expect scroller moves notebook 1000 of 5269 for keep motion, 1936 of 5191 for keep motion, 2872 of 5169 for keep motion
 expect viewport offset 4809

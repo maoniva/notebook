@@ -46,12 +46,12 @@ expect note 1 blocks body "Groceries for the week" bold 0 to 9, bullet "Bread", 
 
 # While the platform's scroller bounces 100 past the start, the frame draws every block 100 lower, and what lies
 # under a point is what the frame drew there: Bread's text and marker are at 456, and nothing is drawn at 322.
-move scroller to -100 dragging
+move scroller notebook to -100 dragging
 refresh
 expect bounce -100
 expect no toolbar
 expect hit kind at 100 456 text
 expect hit kind at 38 456 control
 expect hit kind at 100 322 background
-move scroller to 0 settled
+move scroller notebook to 0 settled
 refresh

@@ -1,7 +1,9 @@
 use host_contract::{Appearance, HostTime, Preferences};
-use objc2::runtime::AnyObject;
-use objc2::{DefinedClass, msg_send, sel};
-use objc2_ui_kit::UIView;
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::{DefinedClass, sel};
+
+use objc2_ui_kit::{UIScrollViewDelegate, UIView};
 
 use super::HostScrollView;
 use crate::apple::ScrollerHost;
@@ -10,17 +12,30 @@ use crate::ios::keyboard_following::KeyboardMove;
 use crate::ios::text_input_view::TextInputView;
 
 impl HostScrollView {
+    /// Each child scroll view's scroller, with how far it is moved from its start, as a scenario reads it.
+    pub fn child_offsets(&self) -> Vec<(host_contract::ScrollerName, f64)> {
+        self.ivars().children.borrow().offsets()
+    }
+
+    pub(super) fn root(&self) -> Option<Retained<UIView>> {
+        self.superview()
+    }
+
+    /// Asks for the host's layout pass, which the root view runs.
+    pub fn need_layout(&self) {
+        if let Some(root) = self.root() {
+            root.setNeedsLayout();
+        }
+    }
+
+    /// The scroll view as its own children's delegate, which asks for a layout pass as they move.
+    pub fn as_delegate(&self) -> &ProtocolObject<dyn UIScrollViewDelegate> {
+        ProtocolObject::from_ref(self)
+    }
+
     pub(super) fn toolbar_holds_finger(&self) -> bool {
         self.text_input_view()
             .is_some_and(TextInputView::holds_toolbar_touch)
-    }
-
-    pub(super) fn lets_pan_take_touches(&self, view: &UIView) -> bool {
-        if self.toolbar_holds_finger() {
-            return false;
-        }
-        // SAFETY: the superclass's method, with the content view UIKit passed.
-        unsafe { msg_send![super(self), touchesShouldCancelInContentView: view] }
     }
 
     pub(super) fn start_following_keyboard(&self) {

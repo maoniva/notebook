@@ -12,7 +12,7 @@ refresh
 expect block reads at launch
 expect block tops 2706973 2707099 2707341 2707505 2707539 2707639
 
-move scroller to 1353000 dragging
+move scroller notebook to 1353000 dragging
 refresh
 expect frame
 expect block reads around a place

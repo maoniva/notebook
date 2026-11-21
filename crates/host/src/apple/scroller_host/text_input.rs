@@ -1,15 +1,16 @@
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, InputChanges, KeyEvent,
-    PointerEvent, TextCommand, TextInputRequest,
+    PointerEvent, ScrollerName, TextCommand, TextInputRequest,
 };
 
-use super::ScrollerHost;
+use super::{ScrollerChange, ScrollerHost};
 
 #[derive(Debug, Default)]
 pub(super) struct TextInputFollowing {
     requests: Vec<TextInputRequest>,
     from_platform: bool,
+    scroller: Option<ScrollerName>,
 }
 use crate::apple::Utf16Document;
 
@@ -88,17 +89,45 @@ impl<A: App> ScrollerHost<A> {
         self.app.hit_kind(point)
     }
 
-    /// How far from its start the app's viewport has the scroll view: the move the app asked for when one is not
-    /// yet handed over, and otherwise the place last reported or handed over. A point of the app area lies this far
-    /// down the scroll view's content.
-    pub fn app_scroller_offset(&self) -> f64 {
-        self.scroller_change
-            .map_or(self.scroller.scroller_offset, |change| {
-                change.scroller_offset
-            })
+    /// How far from its start the app has the scroll view of the scroller the text input scrolls with, as
+    /// [`Self::app_scroller_offset`] says, or 0 for text input that scrolls with none.
+    pub fn text_input_scroller_offset(&self) -> f64 {
+        self.text_input
+            .scroller
+            .map_or(0.0, |name| self.app_scroller_offset(name))
+    }
+
+    /// The scroller the text input scrolls with, as the app last said when it started text input.
+    pub const fn text_input_scroller(&self) -> Option<ScrollerName> {
+        self.text_input.scroller
+    }
+
+    /// How far from its start the app has the scroll view of the scroller `name`: the move the app asked for when
+    /// one is not yet handed over, and otherwise the place last reported or handed over, or 0 when no such scroller
+    /// lives. A point of the app area over that scroller lies this far along its content.
+    pub fn app_scroller_offset(&self, name: ScrollerName) -> f64 {
+        let pending = self
+            .scroller_changes
+            .iter()
+            .find_map(|change| match change {
+                ScrollerChange::Set {
+                    scroller,
+                    offset_moved: true,
+                } if scroller.name == name => Some(scroller.scroller_offset),
+                _ => None,
+            });
+        pending.unwrap_or_else(|| {
+            self.scrollers
+                .iter()
+                .find(|known| known.name == name)
+                .map_or(0.0, |known| known.scroller_offset)
+        })
     }
 
     pub(super) fn keep_text_input_request(&mut self, request: TextInputRequest) {
+        if let TextInputRequest::Start { scroller, .. } = request {
+            self.text_input.scroller = scroller;
+        }
         match (request, self.text_input.requests.last_mut()) {
             (TextInputRequest::Changed(_), _) if self.text_input.from_platform => {}
             (TextInputRequest::Changed(changes), Some(TextInputRequest::Changed(kept))) => {

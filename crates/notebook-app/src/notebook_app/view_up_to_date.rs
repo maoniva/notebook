@@ -105,7 +105,7 @@ impl NotebookApp {
     /// A frame shows such paper only as an absence of glyphs, so this is how a script and the speed run see it.
     #[must_use]
     pub const fn drawn_paper_in_place_of_blocks(&self) -> u32 {
-        self.drawn_paper_in_place_of_blocks
+        self.last_frame.paper_in_place_of_blocks
     }
 
     /// The app, laying out at most `amount` blocks that came from storage in one frame, in place of the app's own

@@ -4,9 +4,10 @@
 # them once the clipboard says it holds something to paste. Undo and redo, which a phone has no keys for, are
 # enabled only while there is a step for them, and run Undo or Redo as their keys do.
 #
-# The row is wider than the bar, so it scrolls sideways inside it: a drag along the bar moves the row with the
-# finger once it has moved 10, and a press after the drag reaches the control now under it. A press on a control does
-# not scroll it. Undo starts at 811 along the row, so two drags of 280 bring it to 251.
+# The row is wider than the bar, so it scrolls sideways inside it, in the platform's scroller named "toolbar row",
+# which takes a sideways pan that starts on the bar and cancels the touch it began with, so the control the finger
+# pressed does nothing. A press after the scroll reaches the control now under it. Undo starts at 811 along the row,
+# so a scroll of 560 brings it to 251.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -35,16 +36,22 @@ expect toolbar at 16 278 358 by 50
 expect control for cut at 22 284, 46 by 38
 expect toolbar controls cut, copy, paste, bold on, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo, redo disabled, more
 
+# Pulled past its leading end while the platform bounces, the row is drawn past it too.
+move scroller "toolbar row" to -12 dragging
+refresh
+expect control for cut at 34 284, 46 by 38
+move scroller "toolbar row" to 0 settled
+
 finger down at 350 303
-finger moves to 345 303
 refresh
 expect control for cut at 22 284, 46 by 38
-finger moves to 70 303
-finger up at 70 303
-finger down at 350 303
-finger moves to 70 303
-finger up at 70 303
+move scroller "toolbar row" to 12 dragging
+finger cancelled at 338 303
+move scroller "toolbar row" to 280 dragging
+move scroller "toolbar row" to 560 decelerating
+move scroller "toolbar row" to 560 settled
 refresh
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
 expect toolbar at 16 278 358 by 50
 expect control for undo at 251 284, 38 by 38
 expect no control for cut

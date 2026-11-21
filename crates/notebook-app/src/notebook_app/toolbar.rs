@@ -1,8 +1,8 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size, pixels_from_whole_i64, whole_pixels_covering};
 use host_contract::{
-    Appearance, EventOutcome, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT, PointerEvent,
-    PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
+    Appearance, EventOutcome, HostEvent, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT,
+    PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
 };
 use interface_kit::Theme;
 use notebook_editing::FRAGMENT_FORMAT;
@@ -157,7 +157,7 @@ impl NotebookApp {
         if !self.toolbar.drawn {
             return None;
         }
-        let response = self.toolbar.toolbar.as_mut()?.handle_pointer(pointer);
+        let response = self.toolbar.toolbar.as_mut()?.handle_pointer(pointer, time);
         if response.redraw {
             self.requests.push(HostRequest::Frame);
         }
@@ -179,14 +179,45 @@ impl NotebookApp {
                 .is_some_and(|toolbar| toolbar.contains(point))
     }
 
-    pub(super) fn draw_toolbar(&mut self, state: HostState, display_list: &mut DisplayList) {
+    pub(super) fn place_toolbar_for_frame(
+        &mut self,
+        state: HostState,
+        time: HostTime,
+        bounce: i32,
+    ) {
         let mut shown = std::mem::take(&mut self.toolbar);
+        if let Some(toolbar) = shown.toolbar.as_mut() {
+            toolbar.advance(time);
+        }
         shown.drawn = self.model.toolbar() == ToolbarShowing::Shown
-            && self.place_toolbar(state, &mut shown).is_some();
-        if let (true, Some(toolbar)) = (shown.drawn, shown.toolbar.as_ref()) {
-            toolbar.draw(display_list);
+            && self.place_toolbar(state, &mut shown, bounce).is_some();
+        if let Some(toolbar) = shown.toolbar.as_mut().filter(|_| !shown.drawn) {
+            toolbar.stop_scrolling();
         }
         self.toolbar = shown;
+    }
+
+    pub(super) fn draw_toolbar(&self, display_list: &mut DisplayList) {
+        if let (true, Some(toolbar)) = (self.toolbar.drawn, self.toolbar.toolbar.as_ref()) {
+            toolbar.draw(display_list);
+        }
+    }
+
+    pub(super) fn drain_toolbar_requests(&mut self) {
+        if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
+            toolbar.drain_requests(&mut self.requests);
+        }
+    }
+
+    pub(super) fn toolbar_takes_scroll(&mut self, event: &HostEvent) -> bool {
+        let Some(toolbar) = self.toolbar.toolbar.as_mut().filter(|_| self.toolbar.drawn) else {
+            return false;
+        };
+        let response = toolbar.handle_scroll_event(event);
+        if response.moved {
+            self.requests.push(HostRequest::Frame);
+        }
+        response.taken
     }
 
     /// The toolbar the last frame drew, with where it was and each control of its row, from the leading end, or
@@ -247,7 +278,12 @@ impl NotebookApp {
         self.model.toolbar() == ToolbarShowing::Shown && self.model.selection().is_some()
     }
 
-    fn place_toolbar(&mut self, state: HostState, shown: &mut ShownToolbar) -> Option<()> {
+    fn place_toolbar(
+        &mut self,
+        state: HostState,
+        shown: &mut ShownToolbar,
+        bounce: i32,
+    ) -> Option<()> {
         let selection = self.model.selection()?;
         let toolbar_state = ToolbarState {
             clipboard_holds_paste: shown.clipboard_holds_paste,
@@ -258,9 +294,9 @@ impl NotebookApp {
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));
-        let placing = self.placing_caret()?;
+        let placing = self.placing_caret_at_bounce(bounce)?;
         let rect = self.selection_rect(selection)?;
-        let line_above_top = self.line_above_top(selection);
+        let line_above_top = self.line_above_top(selection, bounce);
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before =
             |one: TextPosition, other: TextPosition| placing.comes_before(one, other);
@@ -333,8 +369,8 @@ impl NotebookApp {
             && Some(end) == placing.end_of(last.block.id())
     }
 
-    fn line_above_top(&self, selection: Selection) -> Option<f32> {
-        let placing = self.placing_caret()?;
+    fn line_above_top(&self, selection: Selection, bounce: i32) -> Option<f32> {
+        let placing = self.placing_caret_at_bounce(bounce)?;
         let start = if placing.comes_before(selection.head, selection.anchor) {
             selection.head
         } else {

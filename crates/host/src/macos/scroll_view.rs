@@ -1,7 +1,7 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
-use host_contract::{ScrollReason, ScrollerMotion};
-use objc2::rc::Retained;
+use host_contract::{ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove};
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
@@ -12,12 +12,13 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, 
 
 use super::scroll_tracing;
 use super::{ScrollEventPhase, ScrollerMotionTracker};
-use crate::apple::ScrollerChange;
 use crate::frame_log::FrameLog;
 
-#[derive(Default)]
 pub struct ScrollViewIvars {
     motion: Cell<ScrollerMotionTracker>,
+    axis: ScrollAxis,
+    parent: RefCell<Option<Weak<HostScrollView>>>,
+    handing_to_parent: Cell<Option<bool>>,
 }
 
 define_class!(
@@ -30,8 +31,14 @@ define_class!(
     impl HostScrollView {
         #[unsafe(method(scrollWheel:))]
         fn scroll_wheel(&self, event: &NSEvent) {
+            if let Some(parent) = self.parent_taking(event) {
+                parent.scrollWheel(event);
+                return;
+            }
             self.note_scroll_event(event);
-            scroll_tracing::note_scroll_event(event);
+            if self.ivars().parent.borrow().is_none() {
+                scroll_tracing::note_scroll_event(event);
+            }
             // SAFETY: `scrollWheel:` takes the event and returns nothing, on NSScrollView as here.
             let () = unsafe { msg_send![super(self), scrollWheel: event] };
         }
@@ -64,18 +71,52 @@ define_class!(
 );
 
 impl HostScrollView {
-    /// A transparent scroll view, `frame` large, that bounces at either end of the vertical axis.
+    /// A transparent scroll view, `frame` large, that bounces at either end of the vertical axis, with the platform's
+    /// scroll bar.
     pub fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(ScrollViewIvars::default());
+        Self::along(mtm, frame, ScrollAxis::Vertical, ScrollBar::Shown)
+    }
+
+    /// A transparent scroll view along `axis` laid over `parent`, which it hands every scroll event of a gesture
+    /// whose first move is mostly across its axis, and each wheel's click that is, deciding once a gesture and
+    /// keeping the decision through its momentum: AppKit's own scroll view swallows them otherwise.
+    pub fn child_of(
+        mtm: MainThreadMarker,
+        parent: &Self,
+        axis: ScrollAxis,
+        scroll_bar: ScrollBar,
+    ) -> Retained<Self> {
+        let scroll_view = Self::along(mtm, NSRect::ZERO, axis, scroll_bar);
+        *scroll_view.ivars().parent.borrow_mut() = Some(Weak::new(parent));
+        scroll_view
+    }
+
+    fn along(
+        mtm: MainThreadMarker,
+        frame: NSRect,
+        axis: ScrollAxis,
+        scroll_bar: ScrollBar,
+    ) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
+            motion: Cell::new(ScrollerMotionTracker::default()),
+            axis,
+            parent: RefCell::new(None),
+            handing_to_parent: Cell::new(None),
+        });
         // SAFETY: `initWithFrame:` is NSScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
+        let bar = scroll_bar == ScrollBar::Shown;
+        let (vertical, horizontal) = match axis {
+            ScrollAxis::Vertical => (NSScrollElasticity::Allowed, NSScrollElasticity::None),
+            ScrollAxis::Horizontal => (NSScrollElasticity::None, NSScrollElasticity::Allowed),
+        };
         scroll_view.setDrawsBackground(false);
-        scroll_view.setHasVerticalScroller(true);
-        scroll_view.setHasHorizontalScroller(false);
+        scroll_view.setHasVerticalScroller(bar && axis == ScrollAxis::Vertical);
+        scroll_view.setHasHorizontalScroller(bar && axis == ScrollAxis::Horizontal);
         scroll_view.setAutohidesScrollers(true);
         scroll_view.setAutomaticallyAdjustsContentInsets(false);
-        scroll_view.setVerticalScrollElasticity(NSScrollElasticity::Allowed);
-        scroll_view.setHorizontalScrollElasticity(NSScrollElasticity::None);
+        scroll_view.setVerticalScrollElasticity(vertical);
+        scroll_view.setHorizontalScrollElasticity(horizontal);
         let clip_view = scroll_view.contentView();
         clip_view.setPostsBoundsChangedNotifications(true);
         let observer: &AnyObject = &scroll_view;
@@ -106,6 +147,62 @@ impl HostScrollView {
         self.ivars().motion.get().motion()
     }
 
+    /// How far the scroll view is moved from its start along its axis, in points.
+    pub fn scroller_offset(&self) -> f64 {
+        let origin = self.contentView().bounds().origin;
+        match self.ivars().axis {
+            ScrollAxis::Vertical => origin.y,
+            ScrollAxis::Horizontal => origin.x,
+        }
+    }
+
+    /// The full length that scrolls along its axis, in points.
+    pub fn extent(&self) -> f64 {
+        let size = self
+            .documentView()
+            .map_or(NSSize::ZERO, |document_view| document_view.frame().size);
+        match self.ivars().axis {
+            ScrollAxis::Vertical => size.height,
+            ScrollAxis::Horizontal => size.width,
+        }
+    }
+
+    fn origin_at(&self, offset: f64) -> NSPoint {
+        match self.ivars().axis {
+            ScrollAxis::Vertical => NSPoint::new(0.0, offset),
+            ScrollAxis::Horizontal => NSPoint::new(offset, 0.0),
+        }
+    }
+
+    fn parent_taking(&self, event: &NSEvent) -> Option<Retained<Self>> {
+        let parent = self.ivars().parent.borrow().as_ref()?.load()?;
+        let (across, along) = match self.ivars().axis {
+            ScrollAxis::Horizontal => (event.scrollingDeltaY(), event.scrollingDeltaX()),
+            ScrollAxis::Vertical => (event.scrollingDeltaX(), event.scrollingDeltaY()),
+        };
+        let mostly_across = across.abs() > along.abs();
+        let handing = &self.ivars().handing_to_parent;
+        let gesture = phase_of(event.phase());
+        let momentum = phase_of(event.momentumPhase());
+        let a_wheel_click_alone =
+            gesture == ScrollEventPhase::Absent && momentum == ScrollEventPhase::Absent;
+        if matches!(
+            gesture,
+            ScrollEventPhase::MayBegin | ScrollEventPhase::Began
+        ) {
+            handing.set(None);
+        }
+        if !a_wheel_click_alone && handing.get().is_none() && (across != 0.0 || along != 0.0) {
+            handing.set(Some(mostly_across));
+        }
+        let hands = if a_wheel_click_alone {
+            mostly_across
+        } else {
+            handing.get().unwrap_or(false)
+        };
+        hands.then_some(parent)
+    }
+
     /// Puts the scroll view `offset` points from its start at once, moving as `motion` says, as the platform's
     /// scrolling would leave it: for a driven window, whose scripts say where the scroll view goes.
     pub fn drive_to(&self, offset: f64, motion: ScrollerMotion) {
@@ -121,7 +218,7 @@ impl HostScrollView {
         }
         self.ivars().motion.set(tracker);
         let clip_view = self.contentView();
-        clip_view.setBoundsOrigin(NSPoint::new(0.0, offset));
+        clip_view.setBoundsOrigin(self.origin_at(offset));
         self.reflectScrolledClipView(&clip_view);
     }
 
@@ -165,30 +262,37 @@ fn mark_content_view(scroll_view: &NSView) {
     }
 }
 
-/// Applies a move of the scroll view that the app asked for.
+/// Applies a change of the scroller the app asked for: its extent, and its offset when `offset_moved`.
 pub fn apply(
-    scroll_view: &HostScrollView,
-    document_view: &HostDocumentView,
-    change: ScrollerChange,
+    (scroll_view, document_view): (&HostScrollView, &HostDocumentView),
+    scroller: Scroller,
+    offset_moved: bool,
     frame_log: Option<&FrameLog>,
 ) {
     let clip_view = scroll_view.contentView();
-    let width = clip_view.bounds().size.width;
-    document_view.setFrameSize(NSSize::new(width, change.extent));
-    clip_view.setBoundsOrigin(NSPoint::new(0.0, change.scroller_offset));
+    let visible = clip_view.bounds().size;
+    document_view.setFrameSize(match scroller.axis {
+        ScrollAxis::Vertical => NSSize::new(visible.width, scroller.extent),
+        ScrollAxis::Horizontal => NSSize::new(scroller.extent, visible.height),
+    });
+    if offset_moved {
+        clip_view.setBoundsOrigin(scroll_view.origin_at(scroller.scroller_offset));
+    }
     scroll_view.reflectScrolledClipView(&clip_view);
     if let Some(frame_log) = frame_log {
-        let reason = match change.reason {
-            ScrollReason::KeepAnchor => "KeepAnchor",
-            ScrollReason::Reveal | ScrollReason::Jump => "Jump",
+        let moved = match scroller.moved {
+            ScrollerMove::KeepMotion => "KeepMotion",
+            ScrollerMove::Animate | ScrollerMove::Jump => "Jump",
         };
         frame_log.happening(
             "scroller set",
             &format!(
-                "reason={reason} extent={:.1} offset={:.1} offset_after={:.1} motion={:?}",
-                change.extent,
-                change.scroller_offset,
-                clip_view.bounds().origin.y,
+                "name={:?} moved={moved} extent={:.1} offset={:.1} offset_moved={offset_moved} offset_after={:.1} \
+                 motion={:?}",
+                scroller.name.0,
+                scroller.extent,
+                scroller.scroller_offset,
+                scroll_view.scroller_offset(),
                 scroll_view.motion()
             ),
         );

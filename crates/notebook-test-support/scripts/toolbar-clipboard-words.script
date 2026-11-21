@@ -61,15 +61,14 @@ platform selects 11 to 14
 platform asks for edit menu
 refresh
 clipboard answers
-finger down at 300 303
-finger moves to 150 303
-finger up at 150 303
+move scroller "toolbar row" to 150 settled
 refresh
 expect no paste control
 click control for paste
 expect note 1 blocks body "Lunch with Lunch on March 14 at noon."
 refresh
 expect paste control at 148 284 60 by 38
+expect scroller "toolbar row" at 0 of 928
 
 # Cut writes the selection and deletes it once the clipboard holds it.
 platform selects 32 to 36
@@ -81,18 +80,13 @@ clipboard answers
 expect note 1 blocks body "Lunch with Lunch on March 14 at ."
 expect clipboard plain text "noon"
 
-# Select All, scrolled into the bar by two drags, selects the whole note, and then leaves the row, since there is
+# Select All, scrolled 400 into the bar, selects the whole note, and then leaves the row, since there is
 # nothing more to select.
 platform selects 0 to 5
 platform asks for edit menu
 refresh
 clipboard answers
-finger down at 350 303
-finger moves to 70 303
-finger up at 70 303
-finger down at 350 303
-finger moves to 230 303
-finger up at 230 303
+move scroller "toolbar row" to 400 settled
 refresh
 expect control for select all at 312 284, 88 by 38
 click control for select all

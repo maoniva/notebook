@@ -363,13 +363,18 @@ fn play(played: &Played) {
     };
     match step {
         ScrollInputStep::Gesture { gesture, delta_y } => {
-            send_scroll_event(&scroll_view, CGScrollEventUnit::Pixel, delta_y, gesture);
+            send_scroll_event(
+                &scroll_view,
+                CGScrollEventUnit::Pixel,
+                (0.0, delta_y),
+                gesture,
+            );
         }
         ScrollInputStep::WheelClick { lines } => {
             send_scroll_event(
                 &scroll_view,
                 CGScrollEventUnit::Line,
-                f64::from(lines),
+                (0.0, f64::from(lines)),
                 ScrollEventPhase::Absent,
             );
         }

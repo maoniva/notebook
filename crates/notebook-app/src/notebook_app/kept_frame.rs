@@ -16,6 +16,10 @@ impl KeptFrame {
         self.bringing_in_far_place = false;
         frame
     }
+
+    pub(super) fn kept(&self) -> Option<&Frame> {
+        self.last.as_ref().filter(|_| self.last_was_kept)
+    }
 }
 
 impl NotebookApp {
@@ -28,20 +32,16 @@ impl NotebookApp {
         self.kept_frame.last_was_kept
     }
 
-    pub(super) fn keep_frame_while_far_place_is_brought_in(
-        &mut self,
-        state: HostState,
-    ) -> Option<Frame> {
+    pub(super) fn keep_frame_while_far_place_is_brought_in(&mut self, state: HostState) -> bool {
         if !self.kept_frame.bringing_in_far_place || self.paper_in_place_of_blocks() == 0 {
-            return None;
+            self.kept_frame.last_was_kept = false;
+            return false;
         }
-        let kept = self
+        self.kept_frame.last_was_kept = self
             .kept_frame
             .last
             .as_ref()
-            .filter(|last| last.size == state.area.size && last.scale == state.area.scale)
-            .cloned();
-        self.kept_frame.last_was_kept = kept.is_some();
-        kept
+            .is_some_and(|last| last.size == state.area.size && last.scale == state.area.scale);
+        self.kept_frame.last_was_kept
     }
 }
