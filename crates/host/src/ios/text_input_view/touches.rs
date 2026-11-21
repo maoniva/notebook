@@ -3,9 +3,13 @@ use host_contract::{
     PointerKind, PointerPhase,
 };
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly, msg_send};
+use objc2_core_foundation::CGPoint;
 use objc2_foundation::NSSet;
-use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIPress, UIPressesEvent, UITouch, UIView};
+use objc2_ui_kit::{
+    UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIPress, UIPressesEvent, UITouch, UIView,
+};
 
 use super::TextInputView;
 use crate::apple::KeyTaker;
@@ -14,11 +18,20 @@ use crate::ios::key_presses::key_event;
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
         let view: &UIView = self.as_ref();
-        let place = self.app_point_of(recognizer.locationInView(Some(view)));
-        let on_text = place.and_then(|point| self.hit_kind_at(point)) == Some(HitKind::Text);
+        let kind_at_start = self
+            .app_point_of(where_gesture_started(recognizer, view))
+            .and_then(|point| self.hit_kind_at(point));
+        let is_text_gesture = recognizer
+            .view()
+            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view));
+        let allowed = if is_text_gesture {
+            kind_at_start == Some(HitKind::Text)
+        } else {
+            kind_at_start != Some(HitKind::Toolbar) && self.ivars().app_touches.borrow().is_empty()
+        };
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
-        on_text && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+        allowed && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
 
     /// Whether a finger the app took holds the toolbar, whose row it drags sideways, so the scroll view must not
@@ -165,6 +178,31 @@ impl TextInputView {
         }
     }
 
+    /// The window's middle and what lies under each point down it, as runs of one kind from top to bottom in the
+    /// window's points, for a scenario to aim a drag at blank paper.
+    pub fn hit_kinds_down_the_middle(&self) -> (f64, Vec<(HitKind, f64, f64)>) {
+        let Some(window) = self.window() else {
+            return (0.0, Vec::new());
+        };
+        let size = window.bounds().size;
+        let mut runs: Vec<(HitKind, f64, f64)> = Vec::new();
+        let rows = (0..u32::MAX)
+            .map(f64::from)
+            .take_while(|y| *y < size.height);
+        for y in rows {
+            let place = self.convertPoint_fromView(CGPoint::new(size.width / 2.0, y), None);
+            let kind = self
+                .app_point_of(place)
+                .and_then(|point| self.hit_kind_at(point));
+            match (runs.last_mut(), kind) {
+                (_, None) => {}
+                (Some((last, _, bottom)), Some(kind)) if *last == kind => *bottom = y,
+                (_, Some(kind)) => runs.push((kind, y, y)),
+            }
+        }
+        (size.width / 2.0, runs)
+    }
+
     fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {
         let scroll_view = self.ivars().scroll_view.load()?;
         scroll_view.with_host(|host, _| host.hit_kind(point))
@@ -221,6 +259,17 @@ impl TextInputView {
             })
             .unwrap_or(EventOutcome::Ignored)
     }
+}
+
+fn where_gesture_started(recognizer: &UIGestureRecognizer, view: &UIView) -> CGPoint {
+    let place_now = recognizer.locationInView(Some(view));
+    let object: &AnyObject = recognizer.as_ref();
+    object
+        .downcast_ref::<UIPanGestureRecognizer>()
+        .map_or(place_now, |pan| {
+            let moved_by = pan.translationInView(Some(view));
+            CGPoint::new(place_now.x - moved_by.x, place_now.y - moved_by.y)
+        })
 }
 
 fn touch_id(touch: &UITouch) -> usize {
