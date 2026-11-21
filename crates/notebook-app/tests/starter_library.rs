@@ -4,7 +4,9 @@ use std::time::Instant;
 
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::{LibraryPlaces, ProgramApp};
-use notebook_test_support::{make_library_file, note_of_lines, start_storage_that_answers_at_once};
+use notebook_test_support::{
+    make_library_file, notes_of_lines, start_storage_that_answers_at_once,
+};
 
 use crate::support::{WINDOW, new_test_folder};
 
@@ -27,7 +29,7 @@ fn loaded_texts_on_opening(places: LibraryPlaces<'_>) -> Vec<String> {
 
 fn starter_library_in(folder: &Path, text: &str) -> PathBuf {
     let starter = folder.join("NotebookRust.app/starter-library.sqlite");
-    make_library_file(note_of_lines(text), &starter).expect("the starter library is made");
+    make_library_file(notes_of_lines(&[text]), &starter).expect("the starter library is made");
     starter
 }
 
@@ -57,7 +59,7 @@ fn a_library_already_in_place_is_opened_and_the_starter_library_is_not_copied() 
     let test_folder = new_test_folder();
     let data_folder = test_folder.path().join("data");
     let library = data_folder.join("library.sqlite");
-    make_library_file(note_of_lines("Written on the phone"), &library)
+    make_library_file(notes_of_lines(&["Written on the phone"]), &library)
         .expect("the library in place is made");
     let library_bytes = file_bytes(&library);
     let starter = starter_library_in(test_folder.path(), "Starter note");
