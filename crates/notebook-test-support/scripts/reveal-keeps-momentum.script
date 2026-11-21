@@ -33,3 +33,10 @@ expect viewport offset 4689
 wait 100 ms
 refresh
 expect viewport offset 4541
+# The momentum runs out at 3821, and nothing moves after it.
+wait 3000 ms
+refresh
+expect viewport offset 3821
+wait 1000 ms
+refresh
+expect no frame
