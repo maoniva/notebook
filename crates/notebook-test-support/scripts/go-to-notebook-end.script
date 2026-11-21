@@ -1,5 +1,6 @@
-# The keys for the end of the notebook put the caret at the end of its last block, with the viewport at the end,
-# from the middle of the 8,200-block note of the large generated library and without reading every block between.
+# The keys for the end of the notebook, Ctrl+End and Cmd+End, put the caret at the end of its last block, with the
+# viewport at the end, from the middle of the 8,200-block note of the large generated library and without reading every
+# block between.
 
 library large
 host linux desktop, macos desktop

@@ -1,6 +1,6 @@
-# The keys for the start of the notebook put the caret at the start of its first block, with the viewport at the
-# start, from the end of the large generated library and without reading every block between. The blocks loaded
-# are the first note's and those read on from it to fill the screens around the viewport.
+# The keys for the start of the notebook, Ctrl+Home and Cmd+Home, put the caret at the start of its first block, with
+# the viewport at the start, from the end of the large generated library and without reading every block between. The
+# blocks loaded are the first note's and those read on from it to fill the screens around the viewport.
 
 library large
 host linux desktop, macos desktop

@@ -1,0 +1,31 @@
+# Shift with the key for a note's start, from the middle of the 8,200-block note of the large generated library,
+# reads the rest of the note first and selects up to its start, and the note's blocks stay loaded while they are
+# selected. Pressed again, it reads the rest of the note before and selects on to its start.
+
+library large
+host linux desktop, macos desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+launch again with the viewport anchor saved at note 121 block 4100, 0 pixels below the viewport top
+refresh
+expect caret at note 121 block 4100 offset 0
+expect blocks loaded from note 121 block 4096 to note 121 block 4122 and no others
+
+press keys for extend selection to note start
+expect handled
+refresh
+expect frame
+expect selection from note 121 block 4100 offset 0 to note 121 block 1 offset 0
+expect viewport offset 737432
+expect blocks loaded from note 121 block 1 to note 121 block 4100
+refresh
+expect viewport offset 737432
+expect blocks loaded from note 121 block 1 to note 121 block 4100
+
+press keys for extend selection to note start
+expect selection from note 121 block 4100 offset 0 to note 120 block 1 offset 0
+refresh
+expect viewport offset 732001
+expect blocks loaded from note 120 block 1 to note 121 block 4100
+refresh
