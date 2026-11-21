@@ -76,6 +76,24 @@ def drag(argument):
     return events
 
 
+def glide(argument):
+    """A finger pressed at a point, moved to another in a time, then held there, moving by `jitter` points down and
+    back every `period` seconds, as a resting finger does, or held still when `jitter` is 0."""
+    before, approach, hold, jitter, period, x0, y0, x1, y1 = (float(value) for value in argument.split(","))
+    events = [touch(x0, y0, HIDDirection.DOWN), HIDDelay(duration=before)]
+    steps = max(1, round(approach * 60))
+    for step in range(1, steps + 1):
+        share = step / steps
+        events += [touch(x0 + (x1 - x0) * share, y0 + (y1 - y0) * share, HIDDirection.DOWN), HIDDelay(duration=1 / 60)]
+    if jitter != 0 and period > 0:
+        for index in range(int(hold / period)):
+            events += [touch(x1, y1 + (jitter if index % 2 == 0 else 0), HIDDirection.DOWN), HIDDelay(duration=period)]
+    else:
+        events.append(HIDDelay(duration=hold))
+    events.append(touch(x1, y1, HIDDirection.UP))
+    return events
+
+
 def later_shot(argument):
     delay, _, path = argument.partition(",")
     subprocess.Popen(["bash", "-c", f"sleep {delay}; xcrun simctl io {UDID} screenshot {path} >/dev/null 2>&1"])
@@ -168,6 +186,8 @@ async def main(udid, steps):
                 await client.send_events([touch(x, y, HIDDirection.DOWN), HIDDelay(duration=seconds), touch(x, y, HIDDirection.UP)])
             elif verb == "drag":
                 await client.send_events(drag(argument))
+            elif verb == "glide":
+                await client.send_events(glide(argument))
             elif verb == "bgshot":
                 later_shot(argument)
             elif verb == "menu":

@@ -36,6 +36,8 @@ case "$step" in
     sqlite3 "$documents/scenario.sqlite" "INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, 13)"
     environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1)
     [ "$mode" = ref ] && environment+=("SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE=$documents/note.txt")
+    [ "$mode" = ref ] && [ -n "${SCENARIO_REFERENCE_ABOVE_KEYBOARD:-}" ] &&
+      environment+=(SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD=1)
     env "${environment[@]}" xcrun simctl launch ${SCENARIO_STDERR:+--stderr="$SCENARIO_STDERR-$mode.txt"} "$SCENARIO_UDID" "$SCENARIO_BUNDLE" "$documents/scenario.sqlite" >/dev/null
     sleep 3
     ;;

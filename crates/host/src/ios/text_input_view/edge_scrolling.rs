@@ -43,10 +43,11 @@ impl TextInputView {
             (Some(finger), Some(scroll_view)) if !scroll_view.isDragging() => {
                 let in_content = scroll_view.convertPoint_fromView(finger.now, None);
                 let finger_y = in_content.y - scroll_view.contentOffset().y;
-                let height = scroll_view.bounds().size.height;
-                drag.scrolling
-                    .borrow_mut()
-                    .finger_at(finger_y, height, CACurrentMediaTime());
+                drag.scrolling.borrow_mut().finger_at(
+                    finger_y,
+                    scroll_view.seen_span(),
+                    CACurrentMediaTime(),
+                );
                 self.move_taken_over_selection(finger.now);
             }
             _ => {
