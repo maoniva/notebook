@@ -250,11 +250,19 @@ and scale it was drawn for:
 App::draw_frame(&mut self, request: FrameRequest) -> Frame
 
 FrameRequest { time: HostTime }
-Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<Rect> }
+Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<PlatformPasteControl> }
+PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour }
+ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 ```
 
-- `Frame::paste_control` is where a host whose `paste_control` is `Platform` lays the platform's own paste control
-  over the toolbar's Paste control, in the app area, or `None` when there is none to lay; other hosts ignore it.
+- `Frame::paste_control` is where and how a host whose `paste_control` is `Platform` lays the platform's own paste
+  control over the toolbar's Paste control, or `None` when there is none to lay or none of it would show; other
+  hosts ignore it. Its `ClippedPlace` is the control's whole rectangle in the app area and the rounded rectangle
+  that clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as
+  the toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the
+  platform's control follows the app's appearance rather than resolving the platform's colours itself.
+  `ClippedPlace` says nothing about paste, so that another view of the platform's laid over the app's drawing could
+  take one; there is no general ability for such views while this is the only one.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize

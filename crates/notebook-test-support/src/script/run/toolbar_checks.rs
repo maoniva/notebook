@@ -30,15 +30,8 @@ impl ScriptRun {
                 return self.check_toolbar_controls(expected);
             }
             ToolbarStep::PressPlatformPasteControl => self.host.press_platform_paste_control()?,
-            ToolbarStep::ExpectPasteControl(expected) => {
-                let named = self.host.last_paste_control()?;
-                return if named == expected {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the paste control at {expected:?}, but the last frame named {named:?}"
-                    ))
-                };
+            ToolbarStep::ExpectPasteControl(_) | ToolbarStep::ExpectPasteControlColours { .. } => {
+                return self.check_paste_control(step);
             }
             ToolbarStep::ExpectEditMenusShown(expected) => {
                 return match self.host.edit_menus_shown() {
@@ -55,6 +48,33 @@ impl ScriptRun {
         };
         self.last_outcome = Some(outcome);
         Ok(())
+    }
+
+    fn check_paste_control(&self, step: &ToolbarStep) -> Result<(), String> {
+        let named = self.host.last_paste_control()?;
+        match *step {
+            ToolbarStep::ExpectPasteControl(expected) => {
+                let place = named.map(|control| control.place);
+                if place == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the paste control at {expected:?}, but the last frame named {place:?}"
+                    ))
+                }
+            }
+            ToolbarStep::ExpectPasteControlColours { ink, fill } => {
+                let colours = named.map(|control| (control.ink, control.fill));
+                if colours == Some((ink, fill)) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the paste control's word in {ink:?} on {fill:?}, but the last frame named {colours:?}"
+                    ))
+                }
+            }
+            _ => Ok(()),
+        }
     }
 
     fn check_toolbar(&self, expected: Option<Rect>) -> Result<(), String> {

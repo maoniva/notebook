@@ -1,5 +1,6 @@
+use drawing::Colour;
 use geometry::{Insets, Point, Rect, Size};
-use host_contract::{InputOffset, InputSelection};
+use host_contract::{ClippedPlace, InputOffset, InputSelection};
 
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
@@ -15,7 +16,8 @@ pub enum ToolbarStep {
     ExpectToolbar(Option<Rect>),
     ExpectControls(Vec<ExpectedControl>),
     ExpectEditMenusShown(usize),
-    ExpectPasteControl(Option<Rect>),
+    ExpectPasteControl(Option<ClippedPlace>),
+    ExpectPasteControlColours { ink: Colour, fill: Colour },
     PressPlatformPasteControl,
 }
 
@@ -77,12 +79,29 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect toolbar controls", read_expect_controls),
     ("expect paste control at", |values| {
-        let x = values.number("an x in pixels")?;
-        let y = values.number("a y in pixels")?;
-        let size: Size = app_area_size(values)?;
+        let rect = read_rect(values)?;
+        for word in ["clipped", "to"] {
+            values.exactly(word)?;
+        }
+        let clip = read_rect(values)?;
+        values.exactly("rounded")?;
+        let clip_corner_radius = values.number("a corner radius in pixels")?;
         Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(Some(
-            Rect::new(Point::new(x, y), size),
+            ClippedPlace {
+                rect,
+                clip,
+                clip_corner_radius,
+            },
         ))))
+    }),
+    ("expect paste control ink", |values| {
+        let ink = read_colour(values)?;
+        values.exactly("on")?;
+        let fill = read_colour(values)?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlColours {
+            ink,
+            fill,
+        }))
     }),
     ("expect no paste control", |_| {
         Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(None)))
@@ -95,6 +114,23 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::ExpectEditMenusShown(count)))
     }),
 ];
+
+fn read_rect(values: &mut Values) -> Result<Rect, String> {
+    let x = values.number("an x in pixels")?;
+    let y = values.number("a y in pixels")?;
+    let size: Size = app_area_size(values)?;
+    Ok(Rect::new(Point::new(x, y), size))
+}
+
+fn read_colour(values: &mut Values) -> Result<Colour, String> {
+    let mut channel = || values.number("a channel from 0 to 255");
+    Ok(Colour {
+        red: channel()?,
+        green: channel()?,
+        blue: channel()?,
+        alpha: channel()?,
+    })
+}
 
 fn read_expect_controls(values: &mut Values) -> Result<Step, String> {
     let mut controls = Vec::new();

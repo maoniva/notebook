@@ -2,7 +2,9 @@ use std::fmt;
 use std::time::Duration;
 
 use geometry::{Point, Size, Vector};
-use host_contract::{EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, WindowPlace};
+use host_contract::{
+    Appearance, EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, WindowPlace,
+};
 
 use notebook_editor::ActionRow;
 
@@ -62,6 +64,7 @@ pub enum InputStep {
     Wait(Duration),
     Pointer(PointerStep, PointerPlace),
     WindowFocus(bool),
+    Appearance(Appearance),
     LaunchAgain(Option<SavedAnchor>),
     PressKeysFor(&'static ActionRow),
     Type(String),
@@ -172,6 +175,13 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("window loses focus", |_| {
         Ok(Step::Input(InputStep::WindowFocus(false)))
+    }),
+    ("appearance changes to", |values| {
+        let appearance = values.one_of(
+            "light or dark",
+            &[("light", Appearance::Light), ("dark", Appearance::Dark)],
+        )?;
+        Ok(Step::Input(InputStep::Appearance(appearance)))
     }),
     ("launch again", read_launch_again),
     ("press keys for", read_press_keys_for),

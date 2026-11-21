@@ -25,7 +25,7 @@ mod scroller_applying;
 use super::IOS_ABILITIES;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
-use super::paste_control::PlatformPasteControl;
+use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
 use crate::apple::{
@@ -59,7 +59,7 @@ pub struct Running {
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
-    paste_control: OnceCell<PlatformPasteControl>,
+    paste_control: OnceCell<PasteControlView>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
@@ -191,7 +191,7 @@ impl HostScrollView {
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
         root.lay_out_with(&scroll_view);
-        let paste_control = PlatformPasteControl::on(&root, &text_input_view, mtm);
+        let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         let center = NSNotificationCenter::defaultCenter();
