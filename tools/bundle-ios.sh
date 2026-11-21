@@ -59,69 +59,11 @@ fi
 rm -rf "$bundle"
 mkdir -p "$bundle"
 cp "$binary" "$bundle/notebook-ios"
-cat > "$bundle/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleIdentifier</key>
-    <string>$app_identifier</string>
-    <key>CFBundleName</key>
-    <string>Notebook Rust</string>
-    <key>CFBundleDisplayName</key>
-    <string>Notebook Rust</string>
-    <key>CFBundleExecutable</key>
-    <string>notebook-ios</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleVersion</key>
-    <string>$build_number</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.0.0</string>
-    <key>CFBundleSupportedPlatforms</key>
-    <array>
-        <string>$supported_platform</string>
-    </array>
-    <key>LSRequiresIPhoneOS</key>
-    <true/>
-    <key>MinimumOSVersion</key>
-    <string>17.0</string>
-    <key>UIDeviceFamily</key>
-    <array>
-        <integer>1</integer>
-        <integer>2</integer>
-    </array>
-    <key>UIRequiredDeviceCapabilities</key>
-    <array>
-        <string>arm64</string>
-    </array>
-    <key>UILaunchScreen</key>
-    <dict/>
-    <key>UIApplicationSceneManifest</key>
-    <dict>
-        <key>UIApplicationSupportsMultipleScenes</key>
-        <false/>
-        <key>UISceneConfigurations</key>
-        <dict>
-            <key>UIWindowSceneSessionRoleApplication</key>
-            <array>
-                <dict>
-                    <key>UISceneConfigurationName</key>
-                    <string>Default</string>
-                    <key>UISceneDelegateClassName</key>
-                    <string>HostSceneDelegate</string>
-                </dict>
-            </array>
-        </dict>
-    </dict>
-</dict>
-</plist>
-PLIST
-
 xcrun actool "$repository_root/assets/icon/AppIcon.icon" --compile "$bundle" --platform "$actool_platform" \
     --minimum-deployment-target 17.0 --target-device iphone --target-device ipad --app-icon AppIcon \
     --output-partial-info-plist "$scratch/icon.plist" >/dev/null
-/usr/libexec/PlistBuddy -c "Merge $scratch/icon.plist" "$bundle/Info.plist" >/dev/null
+python3 "$repository_root/tools/ios-info-plist.py" "$bundle/Info.plist" "$app_identifier" "$build_number" \
+    "$supported_platform" "$scratch/icon.plist"
 
 if [ "$platform" = simulator ]; then
     codesign --force --sign - "$bundle"
