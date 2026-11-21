@@ -2,6 +2,7 @@
 
 mod actions;
 mod formatting;
+mod interface_model;
 mod kinds;
 mod list_drag_place;
 mod list_dragging;

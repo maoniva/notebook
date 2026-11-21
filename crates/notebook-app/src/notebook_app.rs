@@ -8,12 +8,14 @@ use host_contract::{
     WindowPlace,
 };
 use notebook_drawing::{
-    BlockLayout, DEFAULT_TEXT_SIZE, ViewportContents, draw_caret, draw_composing_underlines,
-    draw_paper, draw_viewport_with_moved_blocks,
+    BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES, ViewportContents, draw_caret,
+    draw_composing_underlines, draw_paper, draw_viewport_with_moved_blocks,
 };
-use notebook_editor::{CaretBlink, ClickCounting, PointerSelecting, ViewportScrolling};
+use notebook_editor::{
+    CaretBlink, ClickCounting, InterfaceModel, PointerSelecting, TextSizeSteps, ViewportScrolling,
+};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, Selection, Time};
+use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
 use notebook_view::{NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
@@ -25,13 +27,13 @@ use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
 
+mod applying;
 mod around_viewport;
 mod caret;
 mod clipboard;
 mod editing;
 mod far_places;
 mod far_viewport;
-mod formatting;
 mod kept_frame;
 mod keys;
 mod kinds;
@@ -48,13 +50,11 @@ mod selection_reading;
 mod text_input;
 mod text_size;
 mod toolbar;
-mod undoing;
 mod view;
 mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
-use formatting::HeldTypingFormat;
 use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
@@ -75,6 +75,11 @@ use toolbar::ShownToolbar;
 /// lays out at most a frame's amount of the blocks that came in each frame, nearest the viewport first, and where
 /// blocks are not in yet a frame draws the paper of their notes. It waits for storage only at launch, for a save, at
 /// close, and when a key needs blocks that are not loaded.
+///
+/// The selection, the typing format, whether the toolbar shows, the text size and window focus are its interface
+/// model, which changes only by applying an action: keys, text commands, the toolbar's controls, the new note control,
+/// the pull and focus send actions, and the app reads what applying one asks it to read, makes the edits it planned and
+/// carries out what it asks of the host.
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
@@ -143,8 +148,7 @@ pub struct NotebookApp {
     new_ids: NewIds,
     last_event_time: HostTime,
     host_state: Option<HostState>,
-    text_size: u16,
-    default_text_size: u16,
+    model: InterfaceModel,
     chosen_default_text_size: Option<u16>,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
@@ -159,12 +163,9 @@ pub struct NotebookApp {
     drawn_paper_in_place_of_blocks: u32,
     drawn_scrolled_distance: i64,
     scroller: Option<KnownScroller>,
-    selection: Option<Selection>,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: Option<PointerSelecting>,
     click_counting: ClickCounting,
-    caret_goal: Option<f32>,
-    held_typing_format: Option<HeldTypingFormat>,
     scroller_move_reason: Option<ScrollReason>,
     drawn_bounce: i32,
     caret_blink: CaretBlink,
@@ -208,8 +209,7 @@ impl NotebookApp {
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
             host_state: None,
-            text_size: DEFAULT_TEXT_SIZE,
-            default_text_size: DEFAULT_TEXT_SIZE,
+            model: InterfaceModel::new(DEFAULT_TEXT_SIZE, text_size_steps(DEFAULT_TEXT_SIZE)),
             chosen_default_text_size: None,
             launch_environment: None,
             view: None,
@@ -224,12 +224,9 @@ impl NotebookApp {
             drawn_paper_in_place_of_blocks: 0,
             drawn_scrolled_distance: 0,
             scroller: None,
-            selection: None,
             selection_head_note: None,
             pointer_selecting: None,
             click_counting: ClickCounting::default(),
-            caret_goal: None,
-            held_typing_format: None,
             scroller_move_reason: None,
             drawn_bounce: 0,
             caret_blink: CaretBlink::new(None),
@@ -310,10 +307,11 @@ impl NotebookApp {
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
-        self.default_text_size = self.default_text_size_on(state);
-        self.text_size = self.text_size_at_start();
-        let environment = text_layout_environment(state, self.text_size);
-        self.scrolling = scrolling_for(state, self.text_size);
+        let default_text_size = self.default_text_size_on(state);
+        let text_size = self.text_size_at_start(default_text_size);
+        self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
+        let environment = text_layout_environment(state, text_size);
+        self.scrolling = scrolling_for(state, text_size);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);
@@ -332,7 +330,7 @@ impl NotebookApp {
         let before = self.host_state.replace(state);
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
-        let scrolling = |state| scrolling_for(state, self.text_size);
+        let scrolling = |state| scrolling_for(state, self.model.text_size());
         if before.map(scrolling) != Some(scrolling(state)) {
             self.scrolling = scrolling(state);
         }
@@ -351,7 +349,7 @@ impl NotebookApp {
 
     fn blocks_per_screen(&self) -> u32 {
         self.viewport_height()
-            .div_ceil(u32::from(body_line_height(self.text_size).max(1)))
+            .div_ceil(u32::from(body_line_height(self.model.text_size()).max(1)))
             + 1
     }
 }
@@ -485,6 +483,13 @@ impl App for NotebookApp {
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
         self.library
             .wake_on_reply(ReplyWake::new(move || waker.wake()));
+    }
+}
+
+const fn text_size_steps(default: u16) -> TextSizeSteps {
+    TextSizeSteps {
+        sizes: &TEXT_SIZES,
+        default,
     }
 }
 

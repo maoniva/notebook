@@ -84,7 +84,7 @@ impl NotebookApp {
     }
 
     pub(super) fn lift_held_list_item(&mut self, time: HostTime) -> bool {
-        let indent_step = Typography::at_text_size(self.text_size).indent_step;
+        let indent_step = Typography::at_text_size(self.model.text_size()).indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {
             return false;
@@ -199,7 +199,7 @@ impl NotebookApp {
             self.host_state
                 .is_some_and(|state| state.preferences.reduce_motion),
         );
-        let indent_step = Typography::at_text_size(self.text_size).indent_step;
+        let indent_step = Typography::at_text_size(self.model.text_size()).indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {
             return false;

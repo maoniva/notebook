@@ -1,0 +1,362 @@
+use host_contract::ClipboardContent;
+use notebook_editing::{LoadedRun, Patch, PlannedEdit, StepJoining};
+use notebook_model::{Block, BlockId, Formats, NoteId, Selection, TextOffset, TextPosition};
+
+use crate::actions::{NamedAction, NotebookEnd, TextSizeChange};
+use crate::caret_movement::{CaretBlock, SelectionWithCaretGoal};
+use crate::typing::typing_formats;
+
+mod applying;
+mod named;
+mod new_note;
+
+use applying::Applying;
+
+/// The interface model: what the app holds about what the person is doing that is not content.
+///
+/// It holds the selection with its caret goal, the typing format, whether the toolbar shows, the text size and
+/// whether the window has the keyboard's focus. It changes only when an action is applied, through [`InterfaceModel::apply`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct InterfaceModel {
+    selection: Option<SelectionWithCaretGoal>,
+    typing_format: Option<TypingFormat>,
+    toolbar: ToolbarShowing,
+    text_size: u16,
+    text_size_steps: TextSizeSteps,
+    window_focused: bool,
+}
+
+/// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TypingFormat {
+    /// The caret the formats were set at, or typing has moved them to.
+    pub caret: Selection,
+    /// The formats.
+    pub formats: Formats,
+}
+
+/// Whether the toolbar shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ToolbarShowing {
+    /// It does not show.
+    #[default]
+    Hidden,
+    /// It floats beside the selection.
+    Shown,
+}
+
+/// The text sizes the keys for the text size step through, in whole pixels from the smallest, and the one the key
+/// for the default text size goes back to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextSizeSteps {
+    /// The sizes, smallest first.
+    pub sizes: &'static [u16],
+    /// The default size.
+    pub default: u16,
+}
+
+impl TextSizeSteps {
+    /// The size `change` steps `text_size` to: the next size up or down, staying at the largest or smallest, or the
+    /// default.
+    #[must_use]
+    pub fn stepped(self, text_size: u16, change: TextSizeChange) -> u16 {
+        let larger = self.sizes.iter().copied().find(|size| *size > text_size);
+        let smaller = self
+            .sizes
+            .iter()
+            .rev()
+            .copied()
+            .find(|size| *size < text_size);
+        match change {
+            TextSizeChange::Larger => larger.unwrap_or(text_size),
+            TextSizeChange::Smaller => smaller.unwrap_or(text_size),
+            TextSizeChange::Default => self.default,
+        }
+    }
+}
+
+/// Something the interface asks the app to do: a named action, or one that carries what input made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    /// An action from the action table, named by a key, a text command, a control or a script.
+    Named(NamedAction),
+    /// Puts the caret at the text position, once the notebook view opens with no selection.
+    PlaceCaretAtLaunch(TextPosition),
+    /// Notes whether the window has the keyboard's focus.
+    FocusWindow(bool),
+    /// Shows the toolbar.
+    ShowToolbar,
+    /// Hides the toolbar.
+    HideToolbar,
+    /// A change made by input that does not send its own actions yet.
+    Unmoved(UnmovedChange),
+}
+
+/// A change to the interface model from input that does not send its own actions yet.
+///
+/// Typing, the platform's text input calls, composing, pointer gestures, checkbox clicks, list drag and the edits the
+/// app still plans itself make their changes through it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnmovedChange {
+    /// Sets the selection, with no caret goal.
+    SetSelection(Selection),
+    /// Moves the typing format to the selection when it was set at `typed_at`, as typing at it does.
+    KeepTypingFormatAt(Selection),
+    /// Lets go of the typing format unless it was set at `selection`.
+    LetGoOfTypingFormatUnless(Selection),
+    /// Lets go of the typing format.
+    LetGoOfTypingFormat,
+}
+
+/// What applying an action reads, and the ids it is given for what it makes.
+pub trait LoadedNotebook {
+    /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
+    fn run(&self) -> LoadedRun<'_>;
+    /// The loaded blocks that are laid out, as moving the caret sees them.
+    fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
+    /// The notebook's notes in order, each with its block count.
+    fn notes(&self) -> &[NoteBlockCount];
+    /// The patch Undo would apply, or why there is none.
+    fn step_to_undo(&self) -> StepPatch<'_>;
+    /// The patch Redo would apply, or why there is none.
+    fn step_to_redo(&self) -> StepPatch<'_>;
+    /// The reads already made for the action being applied.
+    fn reads_made(&self) -> &[ReadFirst];
+    /// An id for a block the action makes.
+    fn new_block_id(&mut self) -> BlockId;
+    /// An id for a note the action makes.
+    fn new_note_id(&mut self) -> NoteId;
+}
+
+/// A note of the notebook, with how many blocks it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteBlockCount {
+    /// The note.
+    pub note: NoteId,
+    /// How many blocks it holds, loaded or not.
+    pub block_count: u64,
+}
+
+/// The patch an undo or a redo would apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepPatch<'a> {
+    /// There is no step.
+    NoStep,
+    /// There is a step, but the blocks it changes are not loaded.
+    NotLoaded,
+    /// The patch, ready to apply.
+    Ready(&'a Patch),
+}
+
+/// What applying an action gives back.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Applied {
+    /// Whether the action applies here at all, so that a key that named it is not passed on.
+    pub taken: bool,
+    /// The changes to the content, in order.
+    pub changes: Vec<ContentChange>,
+    /// What to ask of the host and of the notebook view, in order.
+    pub asks: Vec<Ask>,
+}
+
+/// A change to the content an applied action makes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ContentChange {
+    /// Apply the planned edit and record it as an undo step, joined to the open one as `joining` allows.
+    Edit {
+        /// The edit.
+        planned: PlannedEdit,
+        /// How it joins the open undo step.
+        joining: StepJoining,
+    },
+    /// Apply the planned edit without recording an undo step, as adding a note does.
+    EditWithoutUndo(PlannedEdit),
+    /// End the open undo step.
+    EndUndoStep,
+    /// Apply the patch that [`LoadedNotebook::step_to_undo`] gave.
+    Undo,
+    /// Apply the patch that [`LoadedNotebook::step_to_redo`] gave.
+    Redo,
+}
+
+/// What an applied action asks of the host or of the notebook view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ask {
+    /// Move the viewport as little as it must to show the text position, above an on-screen keyboard.
+    Reveal(TextPosition),
+    /// Jump the viewport to the start or the end of the notebook.
+    JumpToNotebookEnd(NotebookEnd),
+    /// Jump the viewport so that the note's view starts at its top.
+    JumpToNoteView(NoteId),
+    /// Write the content to the clipboard, and for a cut, delete `cut` once it is written.
+    WriteClipboard {
+        /// What to write.
+        content: ClipboardContent,
+        /// The selection a cut deletes.
+        cut: Option<Selection>,
+    },
+    /// Read the clipboard, to paste what it holds.
+    ReadClipboard,
+    /// Show the platform's edit menu.
+    ShowEditMenu,
+    /// Tell the platform's text input that the selection changed, and the text when `text` is true.
+    TellTextInput {
+        /// Whether the text changed too.
+        text: bool,
+    },
+}
+
+/// Blocks an action needs that are not loaded, which the app reads before applying it again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadFirst {
+    /// The blocks the selection is in, which were let go of while the person scrolled away.
+    Selection,
+    /// A screen of blocks past the loaded ones, when the text position is in the first or last loaded block.
+    BlocksBeside(TextPosition),
+    /// The first screen of the notebook, in place of the loaded blocks.
+    NotebookStart,
+    /// The last screen of the notebook, in place of the loaded blocks.
+    NotebookEnd,
+    /// The whole of a note, in place of the loaded blocks.
+    WholeNote(NoteId),
+    /// The rest of the notes the selection is in, added to the loaded blocks.
+    RestOfNotes(Selection),
+    /// The notes of the step to undo.
+    UndoStep,
+    /// The notes of the step to redo.
+    RedoStep,
+}
+
+impl InterfaceModel {
+    /// A model at `text_size`, with no selection, no typing format, the toolbar hidden and the window without the
+    /// keyboard's focus.
+    #[must_use]
+    pub const fn new(text_size: u16, text_size_steps: TextSizeSteps) -> Self {
+        Self {
+            selection: None,
+            typing_format: None,
+            toolbar: ToolbarShowing::Hidden,
+            text_size,
+            text_size_steps,
+            window_focused: false,
+        }
+    }
+
+    /// The selection, or `None` until the caret is placed at launch.
+    #[must_use]
+    pub fn selection(&self) -> Option<Selection> {
+        self.selection.map(|selection| selection.selection())
+    }
+
+    /// The typing format a format action at a caret set, if it still holds.
+    #[must_use]
+    pub const fn typing_format(&self) -> Option<TypingFormat> {
+        self.typing_format
+    }
+
+    /// The formats text typed over `selection` at `start` of `block` takes: the typing format when it was set at
+    /// `selection`, and otherwise the formats of the text before `start`.
+    #[must_use]
+    pub fn typing_formats_at(
+        &self,
+        selection: Selection,
+        block: &Block,
+        start: TextOffset,
+    ) -> Formats {
+        match self.typing_format {
+            Some(held) if held.caret == selection => held.formats,
+            _ => typing_formats(block, start),
+        }
+    }
+
+    /// Whether the toolbar shows.
+    #[must_use]
+    pub const fn toolbar(&self) -> ToolbarShowing {
+        self.toolbar
+    }
+
+    /// The text size, in whole pixels.
+    #[must_use]
+    pub const fn text_size(&self) -> u16 {
+        self.text_size
+    }
+
+    /// Whether the window has the keyboard's focus.
+    #[must_use]
+    pub const fn window_focused(&self) -> bool {
+        self.window_focused
+    }
+
+    /// Applies `action` over `notebook`: changes the model, plans the edits it makes, and gives back the changes to
+    /// the content and what to ask of the host, in order. When the action needs blocks that are not loaded, it
+    /// changes nothing and says which to read; it never names a read that `notebook` says was made.
+    ///
+    /// # Errors
+    ///
+    /// Returns the blocks to read first when the action needs blocks that are not loaded.
+    pub fn apply(
+        &mut self,
+        action: Action,
+        notebook: &mut impl LoadedNotebook,
+    ) -> Result<Applied, ReadFirst> {
+        let mut changed = self.clone();
+        let mut applying = Applying::new(notebook);
+        let taken = match action {
+            Action::Named(named) => changed.apply_named(named, &mut applying)?,
+            Action::PlaceCaretAtLaunch(caret) => changed.place_caret_at_launch(caret),
+            Action::FocusWindow(focused) => {
+                changed.window_focused = focused;
+                true
+            }
+            Action::ShowToolbar => {
+                changed.toolbar = ToolbarShowing::Shown;
+                true
+            }
+            Action::HideToolbar => {
+                changed.toolbar = ToolbarShowing::Hidden;
+                true
+            }
+            Action::Unmoved(change) => {
+                changed.apply_unmoved(change);
+                true
+            }
+        };
+        let applied = applying.finish(taken);
+        *self = changed;
+        Ok(applied)
+    }
+
+    const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {
+        if self.selection.is_some() {
+            return false;
+        }
+        self.set_selection(Selection::caret(caret));
+        true
+    }
+
+    fn apply_unmoved(&mut self, change: UnmovedChange) {
+        match change {
+            UnmovedChange::SetSelection(selection) => self.set_selection(selection),
+            UnmovedChange::KeepTypingFormatAt(typed_at) => {
+                if let (Some(held), Some(selection)) = (self.typing_format.as_mut(), self.selection)
+                    && held.caret == typed_at
+                {
+                    held.caret = selection.selection();
+                }
+            }
+            UnmovedChange::LetGoOfTypingFormatUnless(selection) => {
+                if self
+                    .typing_format
+                    .is_some_and(|held| held.caret != selection)
+                {
+                    self.typing_format = None;
+                }
+            }
+            UnmovedChange::LetGoOfTypingFormat => self.typing_format = None,
+        }
+    }
+
+    const fn set_selection(&mut self, selection: Selection) {
+        self.selection = Some(SelectionWithCaretGoal::new(selection));
+    }
+}
