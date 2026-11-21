@@ -31,6 +31,10 @@ These are words for how the code is built. They are defined here and kept out of
 - **Host ability**: one fact about what a host does itself, such as "draws the caret", "scrolls with its own
   momentum" or "the pointer is a finger". Shared code asks about abilities and never about platforms.
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
+- **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
+  momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
+- **Scroll view**: the interface kit's control for one scroller, which uses the host's scroller where there is one
+  and our own momentum where there is not.
 - **Display list**: plain data that lists what to draw: runs of glyphs, fills, lines and clips. Shared code produces
   display lists and a renderer turns them into pixels.
 - **Frame**: one drawn result, presented to the screen once.
@@ -168,9 +172,11 @@ Time and randomness are passed in from outside, so a test can run the whole path
   that redraws while nothing changes.
 - **Text input is a document the platform queries** (ADR 0007). A focused text field in the interface kit uses the
   same path, so it gets input methods the same way the editor does.
-- **Scrolling.** A host that has its own momentum scrolling uses it and reports where the viewport is. Otherwise
-  the shared code supplies the momentum. Either way, only the app moves the viewport offset on its own initiative,
-  and each such move states its reason.
+- **Scrolling.** A host that has its own momentum scrolling keeps one platform scroller for each scroller the app
+  names, and reports where each is. Otherwise the shared code supplies the momentum. Either way, only the app moves
+  a scroller on its own initiative, and each such move says how it is applied. The interface kit's scroll view
+  hides which of the two a host does, and nothing else in the app talks to the host about scrolling
+  (`docs/design/scroll-view.md`, ADR 0014).
 - **Host services answer by message.** Anything that answers later, such as a file dialog, is a request out and an
   event back, which keeps the app predictable under test.
 - **Host abilities replace platform checks.** Touch behaviour, for example, depends on "the pointer is a finger",
