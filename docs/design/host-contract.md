@@ -465,7 +465,8 @@ ScrollerMove { KeepMotion, Animate, Jump }
 
 - **Scrollers nest by region.** A scroller whose region lies wholly inside the region of one set before it, which
   still lives, is that one's child: the host lays it over its parent, and a gesture that starts on the child across
-  the child's axis goes to the parent, as nested scroll views behave on iOS. Any other two scrollers do not overlap.
+  the child's axis goes to the parent, as nested scroll views behave on iOS, except a finger's pan that starts where
+  `hit_kind` answers `Toolbar`, which goes to no parent (under "`hit_kind`"). Any other two scrollers do not overlap.
   On iOS a child is a subview of its parent's `UIScrollView`, put at its region plus the parent's offset in each
   layout pass, and UIKit passes the parent a pan across the child's axis by itself. On macOS a sideways
   `NSScrollView` swallows up-and-down scrolls, so the child's scroll view hands the parent's every event of a
@@ -730,11 +731,12 @@ A host whose platform runs its own gestures over the text (`handles_selection_ge
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
 
-The app answers `Toolbar` over the toolbar and its menu, so a host lets no text gesture of the platform begin there.
-Over the toolbar's row, a scroller of its own, the nesting rule under "Scrolling" decides which scroller a pan
-moves; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan begin
-(on iOS the scroll view's pan does not begin there). Until ticket #103 lands, the row is no scroller and no pan
-begins anywhere over the toolbar, where the person drags the row sideways with the app's own drag. It answers `Control`
+The app answers `Toolbar` over the toolbar and its menu, so a host lets no text gesture of the platform begin there,
+and a finger's pan that starts there scrolls the notebook nothing, whatever its direction (the owner's rule, 21
+November 2026). Over the toolbar's row, a scroller of its own, the row takes a pan along its axis and none goes on to
+its parent; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan
+begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
+trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling". It answers `Control`
 over the new note control and over a list marker, which a finger holds for 400 ms to drag its list
 item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
@@ -1129,7 +1131,8 @@ against the same promises a real host keeps:
 - **Wakes from another thread** are delivered right after the call to the app in which they were made, and those made
   between calls when the test passes them, so they come at the same point on every run.
 - **Scrollers:** it plays the platform's scrollers, one per name: it keeps each `SetScroller`, nests them by region,
-  forgets one at `RemoveScroller`, and moves one when the test says. A move of a name that does not live panics.
+  forgets one at `RemoveScroller`, and moves one when the test says, or as a wheel or a finger's pan that the test
+  sends would move it, by the nesting rule and the toolbar's. A move of a name that does not live panics.
 - **Input in:** pointer events, key presses and releases (dropping a release whose press it did not send), scroll
   events at a point, moves of a named scroller, text commands, and the input system's side of text input: typing
   text as `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret,

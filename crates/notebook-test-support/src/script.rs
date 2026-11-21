@@ -11,6 +11,7 @@ mod input_method_steps;
 mod launch_time;
 mod library_names;
 mod list_drag_steps;
+mod mouse_phase;
 mod pointer_place;
 mod recorded_storage;
 mod run;
@@ -41,8 +42,9 @@ use crate::script::steps::{BlockName, Step, read_step};
 use crate::script::words::split_into_words;
 
 pub use crate::script::input_method_steps::InputMethodInput;
+pub use crate::script::mouse_phase::MousePhase;
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
-pub use crate::script::script_host::{MousePhase, ScriptHost};
+pub use crate::script::script_host::ScriptHost;
 
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
 ///
