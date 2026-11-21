@@ -50,5 +50,5 @@ pub use fragment_bytes::{
 pub use fragments::{lift_fragment, selection_in_order};
 pub use list_items::{LiftedListItem, lift_list_item};
 pub use plain_text::{fragment_from_plain_text, fragment_plain_text};
-pub use plan::plan_edit;
+pub use plan::{block_with_text_replaced, plan_edit};
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps};

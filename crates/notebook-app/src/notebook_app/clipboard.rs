@@ -2,12 +2,9 @@ use host_contract::{
     ClipboardContent, EventOutcome, HostTime, PLAIN_TEXT_FORMAT, RequestId, ServiceRequest,
     ServiceResult,
 };
-use notebook_editing::{
-    Edit, FRAGMENT_FORMAT, FragmentPut, StepJoining, fragment_from_bytes, fragment_from_plain_text,
-    selection_in_order,
-};
-use notebook_editor::UnmovedChange;
-use notebook_model::{Formats, Fragment, Selection};
+use notebook_editing::{FRAGMENT_FORMAT, fragment_from_bytes, fragment_from_plain_text};
+use notebook_editor::Action;
+use notebook_model::{Fragment, Selection};
 
 use super::NotebookApp;
 
@@ -41,27 +38,9 @@ impl NotebookApp {
         let still_selected = self.model.selection() == Some(selection);
         if *result == ServiceResult::ClipboardWritten && still_selected {
             self.end_composition_for_own_change();
-            if self.delete_selection_alone() {
-                self.show_selection_moved(time, true);
-            }
+            self.apply_action(Action::CutWritten(selection), time);
         }
         true
-    }
-
-    fn delete_selection_alone(&mut self) -> bool {
-        let Some(selection) = self.model.selection() else {
-            return false;
-        };
-        let Ok((start, end)) = selection_in_order(self.library.loaded_run(), selection) else {
-            return false;
-        };
-        let edit = Edit::ReplaceAcross {
-            start,
-            end,
-            text: String::new(),
-            formats: Formats::NONE,
-        };
-        self.apply_edit_joining(&edit, StepJoining::Alone)
     }
 
     pub(super) fn take_service_reply(
@@ -85,32 +64,8 @@ impl NotebookApp {
         };
         self.bring_view_up_to_date();
         self.end_composition_for_own_change();
-        self.apply_unmoved(UnmovedChange::LetGoOfTypingFormat);
-        if self.put_fragment(fragment) {
-            self.show_selection_moved(time, true);
-        }
+        self.apply_action(Action::PasteArrived(fragment), time);
         EventOutcome::Handled
-    }
-
-    fn put_fragment(&mut self, fragment: Fragment) -> bool {
-        let Some(selection) = self.model.selection() else {
-            return false;
-        };
-        self.load_blocks_beside(selection.head);
-        self.load_blocks_beside(selection.anchor);
-        let Ok((start, end)) = selection_in_order(self.library.loaded_run(), selection) else {
-            return false;
-        };
-        let new_blocks = (1..fragment.blocks().len())
-            .map(|_| self.new_block_id())
-            .collect();
-        let edit = Edit::PutFragment(FragmentPut {
-            start,
-            end,
-            fragment,
-            new_blocks,
-        });
-        self.apply_edit_joining(&edit, StepJoining::Alone)
     }
 }
 
