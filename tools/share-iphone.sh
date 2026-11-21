@@ -7,15 +7,17 @@
 # minutes since the Unix epoch: on Linux with tools/build-apple-linux.sh and tools/bundle-ios-linux.sh, on the Mac in
 # the owner's login session with tools/bundle-ios.sh --device. It packages it, and serves the install page, the
 # manifest and the package under a new random token, through one Tailscale Serve entry of its own on HTTPS port 47443
-# that proxies to tools/share-iphone-server.py on 127.0.0.1:47480. It then fetches the three files through the link
-# and prints the install page's link, to open in Safari on the iPhone. What it keeps, the token among it, is in
+# that proxies to tools/share-iphone-server.py on 127.0.0.1:47480. It then fetches the three files through the link,
+# compares each with the one it built, byte for byte, and prints the install page's link, to open in Safari on the iPhone. What it keeps, the token among it, is in
 # /var/tmp/notebook-rust/share-iphone, readable only by its owner.
 #
 # One build is shared at a time: a run replaces the earlier build, whose link then stops working. The link expires
 # after --expires (7d unless given; whole days with d or hours with h, at most 30d, never past the provisioning
 # profile), when the server takes it down itself. --stop takes it down at once and --status says what is shared.
 # Every Serve entry but its own is left as it was: the command compares them before and after each change, and
-# fails, changing nothing more, when they differ.
+# fails, changing nothing more, when they differ. Funnel is never used: the command refuses to start while Funnel is
+# on for its port, and takes the share down if Funnel is on for it after serving. NOTEBOOK_TAILSCALE names another
+# tailscale command, for trying these checks against a stand-in.
 #
 # With --library, the build carries a starter library, which the app copies into its data folder and opens when it
 # starts with no library there: the library file named, or with `large` the large generated library, made by this
@@ -37,6 +39,7 @@ case "$machine" in
     Darwin) tailscale=/Applications/Tailscale.app/Contents/MacOS/Tailscale ;;
     *) tailscale=$(command -v tailscale || echo /usr/bin/tailscale) ;;
 esac
+tailscale=${NOTEBOOK_TAILSCALE:-$tailscale}
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large] | --stop | --status"
 umask 077
@@ -81,6 +84,29 @@ elif handlers and all(h == {"/": {"Proxy": target}} for h in handlers):
 else:
     print("other")
 ' "$serve_port" "http://127.0.0.1:$local_port"
+}
+
+# Says "on" when Tailscale Funnel publishes the share port to the internet, and "off" otherwise.
+funnel_on_share_port() {
+    serve_json=$(serve_status) || exit 1
+    printf '%s\n' "$serve_json" | python3 -c '
+import json, sys
+port = sys.argv[1]
+status = json.loads(sys.stdin.read() or "{}") or {}
+funnels = [key for key, on in (status.get("AllowFunnel") or {}).items() if on and key.rsplit(":", 1)[-1] == port]
+print("on" if funnels else "off")
+' "$serve_port"
+}
+
+refuse_funnel() {
+    funnel=$(funnel_on_share_port) || exit 1
+    if [ "$funnel" != off ]; then
+        echo "Tailscale Funnel is on for port $serve_port, which publishes what is served there to the internet." >&2
+        echo "This command never uses Funnel and shares only to the tailnet; turn it off with" >&2
+        echo "  tailscale funnel --https=$serve_port off" >&2
+        echo "and run it again. $1" >&2
+        exit 1
+    fi
 }
 
 check_serve_entries_kept() {
@@ -185,6 +211,7 @@ if [ "$port_holder" = other ]; then
     echo "Something other than this command serves HTTPS port $serve_port on the tailnet; it is left alone." >&2
     exit 1
 fi
+refuse_funnel "Nothing is changed."
 
 cd "$repository_root"
 branch=$(git symbolic-ref --quiet --short HEAD || echo "(no branch)")
@@ -402,6 +429,12 @@ else
 fi
 "$tailscale" serve --bg --https="$serve_port" "http://127.0.0.1:$local_port" >/dev/null
 check_serve_entries_kept
+if [ "$(funnel_on_share_port)" != off ]; then
+    take_down
+    echo "Tailscale Funnel came on for port $serve_port while sharing, which would publish the build to the" >&2
+    echo "internet; the share is taken down. Turn Funnel off with: tailscale funnel --https=$serve_port off" >&2
+    exit 1
+fi
 expiry_text=$(python3 -c '
 import sys, time
 print(time.strftime("%d %B %Y at %H:%M", time.localtime(int(sys.argv[1]))))' "$expiry")
@@ -414,7 +447,7 @@ PUBLISHED
 checked=no
 for attempt in 1 2 3 4 5 6; do
     if curl -fsS "$(link)" -o "$share_folder/check-page.html" \
-        && grep -q "commit <code>$short_commit</code>" "$share_folder/check-page.html"; then
+        && cmp -s "$share_folder/check-page.html" "$share_folder/build/index.html"; then
         if curl -fsS "$(link)manifest.plist" | cmp -s - "$share_folder/build/manifest.plist" \
             && [ "$(curl -fsS "$(link)app.ipa" | sha256)" = "$(sha256 < "$share_folder/build/app.ipa")" ] \
             && [ "$(curl -s -o /dev/null -w '%{http_code}' "https://$host:$serve_port/")" = 404 ]; then

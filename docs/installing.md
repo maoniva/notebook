@@ -113,7 +113,9 @@ build reads.
   issues, commits and notes. The server's log writes `<token>` in its place.
 - **Only the tailnet.** The command adds one Tailscale Serve entry of its own, HTTPS port 47443 to
   `127.0.0.1:47480`, never Funnel. It compares every other Serve entry before and after each change and stops when
-  one differs. It refuses to start when something else holds port 47443.
+  one differs. It refuses to start when something else holds port 47443, or when Funnel is on for that port, and
+  takes the share down if Funnel is on for it after serving. It fetches the page, the manifest and the package back
+  through the link and compares each with the one it built, byte for byte.
 - **The machine must be awake** and on the tailnet while the phone downloads. The server does not come back after
   the machine restarts; run the command again, or `--stop` to remove the Serve entry left behind. On Linux the
   server runs as the systemd user unit `notebook-rust-share-iphone`, which outlives the shell and a logout, since
