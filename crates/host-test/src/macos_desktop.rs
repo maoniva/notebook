@@ -6,8 +6,6 @@ use host_contract::{
     Preferences, Scrolling,
 };
 
-/// How far the title bar of a macOS window covers the top of its inside, in points, as `AppKit` gives it to the
-/// macOS host on macOS 26.
 const MACOS_TITLE_BAR_HEIGHT: f32 = 32.0;
 
 /// What the macOS host reports for a window whose inside is `size`.
