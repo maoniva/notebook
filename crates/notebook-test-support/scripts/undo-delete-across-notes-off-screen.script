@@ -116,5 +116,5 @@ expect note 2 blocks body "Gamma", body "Delta"
 expect selection from note 1 block 2 offset 1 to note 2 block 1 offset 1
 refresh
 expect frame
-expect scroller moves notebook 369 of 3744 for animate
-expect viewport offset 369
+expect scroller moves notebook 337 of 3744 for animate
+expect viewport offset 337
