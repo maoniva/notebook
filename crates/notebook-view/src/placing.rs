@@ -5,6 +5,7 @@ use crate::notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins,
 #[derive(Clone, Debug, Default)]
 pub struct Placed {
     pub notebook_height: u64,
+    pub last_note_view_bottom: u64,
     pub separator_tops: Vec<u64>,
     pub blocks: Vec<PlacedBlock>,
     pub tops_in_note: Vec<(NoteId, u64)>,
@@ -61,6 +62,7 @@ impl Placed {
     pub fn below_paper(&self, paper: u64) -> Self {
         Self {
             notebook_height: self.notebook_height + paper,
+            last_note_view_bottom: self.last_note_view_bottom + paper,
             separator_tops: self.separator_tops.iter().map(|top| top + paper).collect(),
             blocks: self
                 .blocks
@@ -161,6 +163,7 @@ impl Placing<'_> {
             last_bottom_margin = heights.bottom_margin;
         }
         let room_added = u64::from(self.room_below_last_note).saturating_sub(last_bottom_margin);
+        placed.last_note_view_bottom = note_view_top;
         placed.notebook_height = note_view_top + room_added;
         placed
     }

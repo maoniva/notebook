@@ -318,8 +318,11 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn set_selection(&mut self, selection: InputSelection) {
+        let selection_before = self.model.selection();
         self.set_input_selection(selection);
-        self.show_toolbar_for_platform_selection();
+        if self.model.selection() != selection_before {
+            self.hide_toolbar();
+        }
     }
 }
 

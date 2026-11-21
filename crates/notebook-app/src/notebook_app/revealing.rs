@@ -36,12 +36,11 @@ impl NotebookApp {
             whole_pixels_covering(covered) + self.toolbar_reach_below_caret(state)
         });
         self.keyboard_room = keyboard_room;
-        let room = self.room_below_last_note();
         let Some(view) = self.view.as_mut() else {
             return;
         };
         view.set_margins_held(state.area.keyboard.is_some());
-        view.set_room_below_last_note(room);
+        view.set_room_below_last_note(keyboard_room);
         let viewport = view.viewport_offset()..view.viewport_bottom();
         let Some(head) = self.model.selection().map(|selection| selection.head) else {
             return;

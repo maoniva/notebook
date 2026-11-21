@@ -25,6 +25,7 @@ expect viewport offset 0
 
 # The platform selects "Lunch" as its selection gestures do, and the toolbar floats above it: 336 - 8 - 50 = 278.
 platform selects 0 to 5
+platform asks for edit menu
 expect handled
 refresh
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5

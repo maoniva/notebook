@@ -293,7 +293,8 @@ impl NotebookApp {
         }
         let toolbar = self.model.toolbar();
         if toolbar == ToolbarShowing::Shown
-            && (before.toolbar == ToolbarShowing::Hidden || action == Action::ShowToolbar)
+            && (before.toolbar == ToolbarShowing::Hidden
+                || matches!(action, Action::ShowToolbar | Action::EditMenuWanted { .. }))
         {
             self.follow_toolbar_shown();
         }

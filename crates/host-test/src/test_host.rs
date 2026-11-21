@@ -238,6 +238,12 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::TextCommand(command))
     }
 
+    /// Tells the app the platform would show its own edit menu now, after a short tap that left the selection as it
+    /// was when `after_tap_in_place`.
+    pub fn send_edit_menu_wanted(&mut self, after_tap_in_place: bool) -> EventOutcome {
+        self.deliver(HostEventKind::EditMenuWanted { after_tap_in_place })
+    }
+
     /// The host service requests the app made that have no reply yet, oldest first.
     pub fn unanswered_services(&self) -> &[RequestId] {
         &self.unanswered_request_ids
