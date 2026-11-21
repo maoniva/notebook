@@ -5,20 +5,22 @@ use host_contract::{
 };
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
+use notebook_test_support::ScratchFolder;
 
 use crate::support::{LAUNCH_TIME, TESTS_WRITTEN_AT_TEXT_SIZE, WINDOW, new_test_folder};
 
 const LIGHT_SELECTION: Colour = Colour::opaque(199, 220, 250);
 
-fn open_small_library_in(state: HostState) -> TestHost<NotebookApp> {
-    let path = new_test_folder().join("library.sqlite");
+fn open_small_library_in(state: HostState) -> (TestHost<NotebookApp>, ScratchFolder) {
+    let test_folder = new_test_folder();
+    let path = test_folder.path().join("library.sqlite");
     notebook_test_support::make_generated_library(&notebook_test_support::Recipe::SMALL, &path)
         .expect("the small library is made");
     let storage = notebook_test_support::start_storage_that_answers_at_once()
         .expect("the storage thread starts");
     let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
         .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE);
-    TestHost::new(app, state)
+    (TestHost::new(app, state), test_folder)
 }
 
 fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
@@ -34,7 +36,7 @@ fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
 }
 
 fn frame_after_a_drag(state: HostState) -> Frame {
-    let mut host = open_small_library_in(state);
+    let (mut host, _library_folder) = open_small_library_in(state);
     host.refresh();
     host.send_pointer(mouse(PointerPhase::Down, 100.0, 100.0));
     host.send_pointer(mouse(PointerPhase::Move, 300.0, 300.0));

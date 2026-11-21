@@ -6,13 +6,15 @@ toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built
 our own code, the same on every platform (ADR 0009). The Swift sources are listed in issue #82.
 
 When the toolbar shows and hides is not part of this note: it floats beside the selection while a selection made with
-the pointer or a finger is shown, as `notebook-app` decides.
+the pointer or a finger is shown. Whether it shows is a field of the interface model, which only applying an action
+changes (`docs/design/interface-model.md`); that is where its rules live.
 
 ## One bar, one row
 
 The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.
 When the row is wider than the bar, the row **scrolls sideways inside the bar**, clipped to the bar's rounded inside,
-and it starts at its leading end each time the toolbar is placed afresh.
+and it starts at its leading end each time the toolbar is placed afresh. Ticket #103 makes the row the interface
+kit's first scroll view, with the platform's momentum and bounce and no scroll bar (`docs/design/scroll-view.md`).
 
 The bar is see-through glass as near as our renderer draws it: the paper's colour at 92% over what is behind it, a
 hairline of the ink at 12% drawn over its edge, and a shadow of one rounded fill behind it, a pixel wider on each

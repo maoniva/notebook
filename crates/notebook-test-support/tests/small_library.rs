@@ -46,7 +46,8 @@ fn read_at_launch(path: &std::path::Path) -> notebook_store::LaunchedNotebook {
 
 #[test]
 fn the_small_library_reads_back_as_its_recipe_wrote_it() {
-    let path = new_test_folder().join("small.sqlite");
+    let test_folder = new_test_folder();
+    let path = test_folder.path().join("small.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
 
     let notebook = read_at_launch(&path);
@@ -83,7 +84,7 @@ fn a_library_inside_an_apps_data_folder_is_refused_and_nothing_is_written() {
         "com.avinoam.notebook2",
         "com.avinoam.notebook-rust",
     ] {
-        let path = folder.join(data_folder).join("library.sqlite");
+        let path = folder.path().join(data_folder).join("library.sqlite");
 
         let refusal = make_generated_library(&Recipe::SMALL, &path);
 
@@ -91,7 +92,7 @@ fn a_library_inside_an_apps_data_folder_is_refused_and_nothing_is_written() {
             matches!(&refusal, Err(GeneratedLibraryError::InAppDataFolder(refused)) if *refused == path),
             "{refusal:?}"
         );
-        assert!(!folder.join(data_folder).exists());
+        assert!(!folder.path().join(data_folder).exists());
     }
 }
 
@@ -99,13 +100,13 @@ fn a_library_inside_an_apps_data_folder_is_refused_and_nothing_is_written() {
 fn a_library_reached_through_a_link_into_an_apps_data_folder_is_refused_and_nothing_there_changes()
 {
     let folder = new_test_folder();
-    let stand_in_data_folder = folder.join("share/com.avinoam.notebook");
+    let stand_in_data_folder = folder.path().join("share/com.avinoam.notebook");
     std::fs::create_dir_all(&stand_in_data_folder).unwrap();
     for name in ["library.sqlite", "library.sqlite-wal", "library.sqlite-shm"] {
         std::fs::write(stand_in_data_folder.join(name), b"real notes").unwrap();
     }
-    std::os::unix::fs::symlink(&stand_in_data_folder, folder.join("x")).unwrap();
-    let path = folder.join("x/library.sqlite");
+    std::os::unix::fs::symlink(&stand_in_data_folder, folder.path().join("x")).unwrap();
+    let path = folder.path().join("x/library.sqlite");
 
     let refusal = make_generated_library(&Recipe::SMALL, &path);
 

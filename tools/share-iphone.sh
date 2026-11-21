@@ -1,12 +1,15 @@
 #!/bin/sh
 # Shares an iPhone build of the current checkout by a link that only the tailnet can reach, for a phone that is not
-# connected to the Mac. Run on the Mac, from a checkout made by tools/sync-mac.sh, after `. tools/mac-env.sh`.
+# connected to the Mac. It runs on Linux, after tools/setup-apple-linux.sh ios, or on the Mac, from a checkout made by
+# tools/sync-mac.sh, after `. tools/mac-env.sh`.
 #
-# It builds notebook-ios for a device (or takes the binary --binary names), signs it in the owner's login session
-# with tools/bundle-ios.sh --device and a build number of minutes since the Unix epoch, packages it, and serves the
-# install page, the manifest and the package under a new random token, through one Tailscale Serve entry of its own
-# on HTTPS port 47443 that proxies to tools/share-iphone-server.py on 127.0.0.1:47480. It then fetches the three
-# files through the link and prints the install page's link, to open in Safari on the iPhone.
+# It builds notebook-ios for a device (or takes the binary --binary names) and signs it with a build number of
+# minutes since the Unix epoch: on Linux with tools/build-apple-linux.sh and tools/bundle-ios-linux.sh, on the Mac in
+# the owner's login session with tools/bundle-ios.sh --device. It packages it, and serves the install page, the
+# manifest and the package under a new random token, through one Tailscale Serve entry of its own on HTTPS port 47443
+# that proxies to tools/share-iphone-server.py on 127.0.0.1:47480. It then fetches the three files through the link
+# and prints the install page's link, to open in Safari on the iPhone. What it keeps, the token among it, is in
+# /var/tmp/notebook-rust/share-iphone, readable only by its owner.
 #
 # One build is shared at a time: a run replaces the earlier build, whose link then stops working. The link expires
 # after --expires (7d unless given; whole days with d or hours with h, at most 30d, never past the provisioning
@@ -23,9 +26,15 @@ app_identifier=com.avinoam.notebook-rust
 share_folder=/var/tmp/notebook-rust/share-iphone
 serve_port=47443
 local_port=47480
-tailscale=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+server_unit=notebook-rust-share-iphone
+machine=$(uname -s)
+case "$machine" in
+    Darwin) tailscale=/Applications/Tailscale.app/Contents/MacOS/Tailscale ;;
+    *) tailscale=$(command -v tailscale || echo /usr/bin/tailscale) ;;
+esac
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] | --stop | --status"
+umask 077
 
 serve_status() {
     status_json=$("$tailscale" serve status --json) || {
@@ -78,7 +87,18 @@ check_serve_entries_kept() {
     fi
 }
 
+sha256() {
+    if [ "$machine" = Darwin ]; then
+        shasum -a 256 | cut -d ' ' -f 1
+    else
+        sha256sum | cut -d ' ' -f 1
+    fi
+}
+
 stop_server() {
+    if [ "$machine" = Linux ] && [ "${1:-}" != --expired ]; then
+        systemctl --user stop "$server_unit" 2>/dev/null || true
+    fi
     if [ -f "$share_folder/server.pid" ]; then
         server_pid=$(cat "$share_folder/server.pid")
         if [ "${1:-}" != --expired ] && kill "$server_pid" 2>/dev/null; then
@@ -92,6 +112,7 @@ stop_server() {
 
 take_down() {
     mkdir -p "$share_folder"
+    chmod 700 "$share_folder"
     serve_entries_but_ours > "$share_folder/serve-before.json" || exit 1
     stop_server "${1:-}"
     port_holder=$(serve_port_holder) || exit 1
@@ -146,7 +167,10 @@ if [ "$expires_seconds" -lt 3600 ] || [ "$expires_seconds" -gt $((30 * 86400)) ]
     exit 2
 fi
 
-[ "$(uname -s)" = Darwin ] || { echo "Run this on the Mac, from a checkout made by tools/sync-mac.sh" >&2; exit 1; }
+case "$machine" in
+    Darwin | Linux) ;;
+    *) echo "Run this on Linux or on the Mac" >&2; exit 1 ;;
+esac
 [ -x "$tailscale" ] || { echo "Tailscale is not at $tailscale" >&2; exit 1; }
 host=$("$tailscale" status --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["CertDomains"][0])')
 port_holder=$(serve_port_holder) || exit 1
@@ -167,8 +191,12 @@ build_number=$(( $(date +%s) / 60 ))
 
 if [ -z "$binary" ]; then
     echo "Building notebook-ios for an iPhone from $branch at $(git rev-parse --short HEAD)"
-    IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- \
-        cargo build --locked --release -j 2 -p notebook-ios --target aarch64-apple-ios
+    if [ "$machine" = Darwin ]; then
+        IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- \
+            cargo build --locked --release -j 2 -p notebook-ios --target aarch64-apple-ios
+    else
+        livetree task --heavy -- tools/build-apple-linux.sh ios
+    fi
     binary=target/aarch64-apple-ios/release/notebook-ios
 fi
 [ -f "$binary" ] || { echo "$binary is not a file" >&2; exit 1; }
@@ -176,27 +204,38 @@ fi
 next=$share_folder/next
 rm -rf "$next"
 mkdir -p "$next/Payload" "$next/build"
-tools/in-login-session.sh tools/bundle-ios.sh --device --build-number "$build_number" "$binary" \
-    "$next/Payload/NotebookRust.app"
 bundle=$next/Payload/NotebookRust.app
-codesign --verify --strict "$bundle"
-[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$bundle/Info.plist")" = "$app_identifier" ] || {
+if [ "$machine" = Darwin ]; then
+    tools/in-login-session.sh tools/bundle-ios.sh --device --build-number "$build_number" "$binary" "$bundle"
+    codesign --verify --strict "$bundle"
+    security cms -D -i "$bundle/embedded.mobileprovision" > "$next/profile.plist"
+else
+    tools/bundle-ios-linux.sh --build-number "$build_number" "$binary" "$bundle"
+    openssl smime -verify -noverify -inform der -in "$bundle/embedded.mobileprovision" -out "$next/profile.plist" \
+        2>/dev/null
+fi
+[ "$(python3 -c 'import plistlib, sys; print(plistlib.load(open(sys.argv[1], "rb"))["CFBundleIdentifier"])' \
+    "$bundle/Info.plist")" = "$app_identifier" ] || {
     echo "The bundle's identifier is not $app_identifier" >&2
     exit 1
 }
-security cms -D -i "$bundle/embedded.mobileprovision" > "$next/profile.plist"
 profile_answer=$(python3 - "$next/profile.plist" <<'PYTHON'
 import plistlib, sys
 profile = plistlib.load(open(sys.argv[1], "rb"))
 print(int(profile["ExpirationDate"].timestamp()), len(profile.get("ProvisionedDevices", [])))
 PYTHON
 )
+rm -f "$next/profile.plist"
 profile_expiry=${profile_answer% *}
 provisioned_devices=${profile_answer#* }
 [ "$provisioned_devices" -gt 0 ] || { echo "The provisioning profile lists no device" >&2; exit 1; }
 expiry=$(( $(date +%s) + expires_seconds ))
 [ "$expiry" -le "$profile_expiry" ] || expiry=$profile_expiry
-(cd "$next" && ditto -c -k --sequesterRsrc --keepParent Payload build/app.ipa)
+if [ "$machine" = Darwin ]; then
+    (cd "$next" && ditto -c -k --sequesterRsrc --keepParent Payload build/app.ipa)
+else
+    (cd "$next" && zip -qry build/app.ipa Payload)
+fi
 
 token=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 python3 - "$next/build" "$host:$serve_port" "$token" "$app_identifier" "$build_number" "$branch" "$commit" \
@@ -283,14 +322,29 @@ printf '%s\n' "$host" > "$share_folder/host"
 (umask 077 && printf '%s\n' "$token" > "$share_folder/token")
 mkdir -p "$share_folder/bin"
 cp tools/share-iphone.sh tools/share-iphone-server.py "$share_folder/bin/"
-nohup python3 "$share_folder/bin/share-iphone-server.py" "$share_folder" "$local_port" "$expiry" \
-    < /dev/null >> "$share_folder/server.log" 2>&1 &
-printf '%s\n' "$!" > "$share_folder/server.pid"
+touch "$share_folder/server.log"
+if [ "$machine" = Darwin ]; then
+    nohup python3 "$share_folder/bin/share-iphone-server.py" "$share_folder" "$local_port" "$expiry" \
+        < /dev/null >> "$share_folder/server.log" 2>&1 &
+    printf '%s\n' "$!" > "$share_folder/server.pid"
+else
+    systemctl --user reset-failed "$server_unit" 2>/dev/null || true
+    systemd-run --user --quiet --collect --unit="$server_unit" --setenv=PATH="$PATH" \
+        -p StandardInput=null -p StandardOutput="append:$share_folder/server.log" \
+        -p StandardError="append:$share_folder/server.log" \
+        python3 "$share_folder/bin/share-iphone-server.py" "$share_folder" "$local_port" "$expiry"
+    server_pid=$(systemctl --user show -p MainPID --value "$server_unit")
+    [ "$server_pid" -gt 0 ] || { echo "The server did not start; see $share_folder/server.log" >&2; exit 1; }
+    printf '%s\n' "$server_pid" > "$share_folder/server.pid"
+fi
 "$tailscale" serve --bg --https="$serve_port" "http://127.0.0.1:$local_port" >/dev/null
 check_serve_entries_kept
+expiry_text=$(python3 -c '
+import sys, time
+print(time.strftime("%d %B %Y at %H:%M", time.localtime(int(sys.argv[1]))))' "$expiry")
 cat > "$share_folder/published" <<PUBLISHED
 Shared: Notebook Rust build $build_number, branch $branch, commit $commit
-Expires: $(date -r "$expiry" '+%d %B %Y at %H:%M')
+Expires: $expiry_text
 PUBLISHED
 
 checked=no
@@ -298,8 +352,7 @@ for attempt in 1 2 3 4 5 6; do
     if curl -fsS "$(link)" -o "$share_folder/check-page.html" \
         && grep -q "commit <code>$short_commit</code>" "$share_folder/check-page.html"; then
         if curl -fsS "$(link)manifest.plist" | cmp -s - "$share_folder/build/manifest.plist" \
-            && [ "$(curl -fsS "$(link)app.ipa" | shasum -a 256 | cut -d ' ' -f 1)" \
-                = "$(shasum -a 256 < "$share_folder/build/app.ipa" | cut -d ' ' -f 1)" ] \
+            && [ "$(curl -fsS "$(link)app.ipa" | sha256)" = "$(sha256 < "$share_folder/build/app.ipa")" ] \
             && [ "$(curl -s -o /dev/null -w '%{http_code}' "https://$host:$serve_port/")" = 404 ]; then
             checked=yes
             break

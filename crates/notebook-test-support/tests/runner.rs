@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use notebook_test_support::run_script;
 
+use crate::support::remove_kept_library;
+
 const SCENE: &str = "library small
 host linux desktop
 app area 480 by 360
@@ -15,6 +17,7 @@ fn script_path(name: &str) -> PathBuf {
 fn failure_of(name: &str, text: &str) -> String {
     let path = script_path(name);
     let failure = run_script(&path, text).expect_err("the script fails");
+    remove_kept_library(&failure);
     let message = failure.to_string();
     let prefix = format!("{}:", path.display());
     message
@@ -267,4 +270,46 @@ fn a_wrong_selection_is_shown_beside_the_selection_there_is() {
         "7: on linux desktop: expected the selection from note 1 block 1 offset 13 to note 1 block 1 offset 11, \
          but it is a selection from note 1 block 1 offset 13 to note 1 block 1 offset 12"
     );
+}
+
+fn script_libraries_of_this_process() -> Vec<PathBuf> {
+    let prefix = format!("{}-", std::process::id());
+    std::fs::read_dir("/var/tmp/notebook-rust/scripts")
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.file_name().to_string_lossy().starts_with(&prefix))
+                .map(|entry| entry.path())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_script_that_passes_leaves_no_library_on_disk() {
+    let text = format!("{SCENE}refresh\nexpect viewport offset 4761\n");
+
+    assert_eq!(run_script(&script_path("passing"), &text), Ok(()));
+    assert_eq!(script_libraries_of_this_process(), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn a_script_that_fails_keeps_its_library_and_says_where() {
+    let path = script_path("wrong-offset");
+    let text = format!("{SCENE}refresh\nexpect viewport offset 4180\n");
+
+    let failure = run_script(&path, &text).expect_err("the script fails");
+
+    let library = failure.kept_library.clone().expect("the library is kept");
+    assert!(library.starts_with("/var/tmp/notebook-rust/scripts"));
+    assert!(library.is_file());
+    assert_eq!(
+        failure.report(),
+        format!(
+            "{}:6: expected the viewport offset 4180, but it is 4761\nthe script's library is kept at {}",
+            path.display(),
+            library.display()
+        )
+    );
+    remove_kept_library(&failure);
 }

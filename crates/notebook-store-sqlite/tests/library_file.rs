@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use notebook_store::{LIBRARY_FILE_VERSION, StorageAnswer, StorageRequest, StoreError};
 use rusqlite::Connection;
 
-use crate::support::{Asker, new_library_path};
+use crate::support::{Asker, new_library};
 
 const NOTEBOOK_RUST_APPLICATION_ID: i64 = 0x4E62_5273;
 
@@ -36,7 +36,7 @@ fn open(path: &std::path::Path) -> Result<StorageAnswer, StoreError> {
 
 #[test]
 fn a_new_library_file_is_marked_with_its_application_id_and_version() {
-    let path = new_library_path();
+    let path = new_library();
     Asker::open(&path).close();
     assert_eq!(LIBRARY_FILE_VERSION, 5);
     assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 5));
@@ -44,14 +44,14 @@ fn a_new_library_file_is_marked_with_its_application_id_and_version() {
 
 #[test]
 fn a_library_file_opens_again() {
-    let path = new_library_path();
+    let path = new_library();
     Asker::open(&path).close();
     Asker::open(&path).close();
 }
 
 #[test]
 fn a_library_file_of_another_version_is_refused() {
-    let path = new_library_path();
+    let path = new_library();
     sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 2);
     let refusal = open(&path);
     assert_eq!(refusal, Err(StoreError::OtherVersion { file_version: 2 }));
@@ -63,10 +63,10 @@ fn a_library_file_of_another_version_is_refused() {
 
 #[test]
 fn a_sqlite_file_that_is_not_a_library_is_refused() {
-    let path = new_library_path();
+    let path = new_library();
     sqlite_file(&path, 0x1234, 1);
     assert_eq!(open(&path), Err(StoreError::NotALibrary));
-    let unmarked = new_library_path();
+    let unmarked = new_library();
     sqlite_file(&unmarked, 0, 0);
     assert_eq!(open(&unmarked), Err(StoreError::NotALibrary));
     assert_eq!(
@@ -77,7 +77,7 @@ fn a_sqlite_file_that_is_not_a_library_is_refused() {
 
 #[test]
 fn a_file_that_is_not_a_database_is_refused_with_sqlites_message() {
-    let path = new_library_path();
+    let path = new_library();
     std::fs::write(
         &path,
         "plain text, long enough to fill the header of a database file",
@@ -128,7 +128,7 @@ fn schema_text(path: &std::path::Path) -> String {
 
 #[test]
 fn the_tables_cannot_change_while_the_version_number_stays_the_same() {
-    let path = new_library_path();
+    let path = new_library();
     Asker::open(&path).close();
     let text = schema_text(&path);
     let hash = format!("{:016x}", fnv1a_64(&text));

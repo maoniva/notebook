@@ -2,7 +2,7 @@ use crate::support::{WINDOW, glyph_run_tops, open_small_library, places, wheel};
 
 #[test]
 fn launch_loads_only_the_blocks_near_the_viewport() {
-    let mut host = open_small_library(WINDOW);
+    let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     assert_eq!(
@@ -13,7 +13,7 @@ fn launch_loads_only_the_blocks_near_the_viewport() {
 
 #[test]
 fn scrolling_up_loads_the_blocks_above_and_lets_go_of_those_far_below() {
-    let mut host = open_small_library(WINDOW);
+    let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     for _ in 0..40 {

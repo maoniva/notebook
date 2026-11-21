@@ -18,6 +18,7 @@ mod random;
 mod reading_times;
 mod recipe;
 mod saving_times;
+mod scratch_folder;
 mod script;
 mod text;
 
@@ -27,6 +28,7 @@ pub use generated_library::{GeneratedLibraryError, make_generated_library, make_
 pub use reading_times::time_reads;
 pub use recipe::{LongNote, Recipe};
 pub use saving_times::time_saves;
+pub use scratch_folder::ScratchFolder;
 pub use script::{
     InputMethodInput, MousePhase, OpenScriptHost, ScriptFailure, ScriptHost,
     assert_script_file_passes, run_script, run_script_file, run_script_file_on, run_script_on,

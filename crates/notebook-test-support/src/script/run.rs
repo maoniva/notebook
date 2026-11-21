@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use geometry::{Point, Vector};
 use host_contract::{
@@ -11,6 +10,7 @@ use notebook_model::{NoteId, Time};
 use notebook_store::{Save, ViewportAnchorToSave};
 
 use crate::generated_library::{make_library_file, write_library_file};
+use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::haptic_steps::ScriptHaptics;
@@ -40,11 +40,9 @@ mod toolbar_checks;
 mod touch_checks;
 mod window_checks;
 
-const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
+const LIBRARIES_AREA: &str = "scripts";
 
 const MOST_REPEATS: u32 = 100_000;
-
-static NEXT_LIBRARY: AtomicU32 = AtomicU32::new(0);
 
 /// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
@@ -55,6 +53,7 @@ pub struct ScriptRun {
     requests: Vec<HostRequest>,
     drawn_frames: DrawnFrames,
     names: LibraryNames,
+    library_folder: ScratchFolder,
     library_path: PathBuf,
     launched_at: Time,
     app_settings: AppSettings,
@@ -82,12 +81,9 @@ impl ScriptRun {
             SceneLibrary::Written(notes) => written_library(notes)?,
             SceneLibrary::Empty => Save::default(),
         };
-        let folder = PathBuf::from(LIBRARIES_FOLDER).join(format!(
-            "{}-{}",
-            std::process::id(),
-            NEXT_LIBRARY.fetch_add(1, Ordering::Relaxed)
-        ));
-        let path = folder.join("library.sqlite");
+        let library_folder = ScratchFolder::new(LIBRARIES_AREA)
+            .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
+        let path = library_folder.path().join("library.sqlite");
         let names = LibraryNames::of(&save);
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
@@ -111,6 +107,7 @@ impl ScriptRun {
             requests: Vec::new(),
             drawn_frames: DrawnFrames::default(),
             names,
+            library_folder,
             library_path: path,
             launched_at: scene.launched_at,
             app_settings,
@@ -294,6 +291,11 @@ impl ScriptRun {
             position: middle,
             modifiers: Modifiers::NONE,
         }))
+    }
+
+    /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.
+    pub fn keep_library(self) -> PathBuf {
+        self.library_folder.keep().join("library.sqlite")
     }
 
     /// Ends the run once every step has passed.

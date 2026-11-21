@@ -22,8 +22,8 @@ fn generate_into(recipe: &str, path: &Path) {
 #[test]
 fn the_same_recipe_twice_gives_identical_library_files() {
     let folder = new_test_folder();
-    let first = folder.join("first.sqlite");
-    let second = folder.join("second.sqlite");
+    let first = folder.path().join("first.sqlite");
+    let second = folder.path().join("second.sqlite");
     generate_into("small", &first);
     generate_into("small", &second);
     generate_into("small", &second);
@@ -47,7 +47,10 @@ fn an_unknown_recipe_is_refused_with_the_usage() {
 
 #[test]
 fn the_program_refuses_an_apps_data_folder() {
-    let path = new_test_folder().join("com.avinoam.notebook-rust/library.sqlite");
+    let test_folder = new_test_folder();
+    let path = test_folder
+        .path()
+        .join("com.avinoam.notebook-rust/library.sqlite");
 
     let output = generate_library(&["small", "--path", path.to_str().expect("a UTF-8 path")]);
 
@@ -64,11 +67,11 @@ fn the_program_refuses_an_apps_data_folder() {
 #[test]
 fn the_program_refuses_a_path_that_reaches_an_apps_data_folder_through_a_link() {
     let folder = new_test_folder();
-    let stand_in_data_folder = folder.join("share/com.avinoam.notebook2");
+    let stand_in_data_folder = folder.path().join("share/com.avinoam.notebook2");
     std::fs::create_dir_all(&stand_in_data_folder).unwrap();
     std::fs::write(stand_in_data_folder.join("library.sqlite"), b"real notes").unwrap();
-    std::os::unix::fs::symlink(&stand_in_data_folder, folder.join("x")).unwrap();
-    let path = folder.join("x/library.sqlite");
+    std::os::unix::fs::symlink(&stand_in_data_folder, folder.path().join("x")).unwrap();
+    let path = folder.path().join("x/library.sqlite");
 
     let output = generate_library(&["small", "--path", path.to_str().expect("a UTF-8 path")]);
 
@@ -108,9 +111,9 @@ fn a_text_file_gives_one_note_with_a_body_block_for_each_line() {
 #[test]
 fn the_program_makes_a_library_from_a_text_file() {
     let folder = new_test_folder();
-    let text = folder.join("note.txt");
+    let text = folder.path().join("note.txt");
     std::fs::write(&text, "One\nTwo\n").expect("the text file is written");
-    let library = folder.join("from-text.sqlite");
+    let library = folder.path().join("from-text.sqlite");
 
     let output = generate_library(&[
         "--text",

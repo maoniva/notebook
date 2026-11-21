@@ -51,6 +51,27 @@ when written; check it still holds before relying on it, and fix this file when 
   - A window too large for the virtual monitor is maximised: give the monitor room for the window and the top bar.
 - Generated libraries are kept in a folder per library file version,
   `/var/tmp/notebook-rust/generated-libraries/version-<n>/`, so a branch that raises the version makes its own.
+- systemd-tmpfiles deletes a file under `/var/tmp` 30 days after it was last used, file by file. What must last, such
+  as the iOS SDK copied from the Mac, lives in the home folder instead (`~/.local/share/notebook-rust-apple/`).
+
+### Building the iPhone app on Linux
+
+- `tools/share-iphone.sh` builds, signs and shares the iPhone app here, with no Mac, after
+  `tools/setup-apple-linux.sh ios` (`docs/installing.md`). Apple's SDK and the owner's signing key are on this
+  machine with the owner's permission; keep both, and the link, out of the repository, commits, issues and logs.
+- `cc-rs` refuses an `SDKROOT` with `..` in it and then fails looking for `xcrun`: give it a plain absolute path.
+- Built without `-platform_version`, `rust-lld` records SDK 17.0 in the binary in place of the SDK's own version,
+  and iOS then gives the app older behaviours. `tools/build-apple-linux.sh` passes it.
+- The Mac's `tar` writes `SCHILY.fflags` headers, and GNU `tar` warns once for each unless given
+  `--warning=no-unknown-keyword`.
+
+### Tailscale on Linux
+
+- `tailscale` is on the `PATH`, and this user is Tailscale's operator, so `tailscale serve` needs no `sudo`. The
+  machine's name on the tailnet is the first of `CertDomains` in `tailscale status --json`.
+- The owner's Serve entries are on ports 443, 4443, 8443 and 10443: leave them exactly as they are. Foreground
+  sessions (`Foreground` in `serve status --json`) come and go as other agents' previews start and stop.
+  `tools/share-iphone.sh` uses 47443 to `127.0.0.1:47480`, as on the Mac. Never use Funnel.
 
 ## The Mac
 

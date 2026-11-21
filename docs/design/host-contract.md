@@ -419,38 +419,68 @@ it and its three momentum phases. Since macOS has a host of its own (ADR 0011), 
 that nothing sends cannot be tested against a real platform. A platform that delivers its momentum as events, if
 one comes, gets a way designed for it then.
 
-For a host with its own scroller:
+For a host with its own scrollers. Ticket #103 builds this shape; until it lands, the code has one unnamed scroller,
+moved by `SetScroller { extent, scroller_offset, reason }` with the reasons `KeepAnchor`, `Reveal` and `Jump`, which
+are `KeepMotion`, `Animate` and `Jump` below. `docs/design/scroll-view.md` holds the design and its reasons.
 
 ```
-HostRequest::SetScroller { extent: f64, scroller_offset: f64, reason: ScrollReason }
-HostEventKind::ScrollerMoved { scroller_offset: f64, motion: ScrollerMotion }   // Dragging, Decelerating, Animating, Settled
+HostRequest::SetScroller(Scroller)
+HostRequest::RemoveScroller(ScrollerName)
+HostEventKind::ScrollerMoved { scroller: ScrollerName, scroller_offset: f64, motion: ScrollerMotion }
+                                                    // Dragging, Decelerating, Animating, Settled
+
+Scroller { name: ScrollerName, axis: ScrollAxis, region: Rect, extent: f64, scroller_offset: f64,
+           scroll_bar: ScrollBar, moved: ScrollerMove }
+ScrollerName(&'static str)                          // chosen by the app, such as "notebook" or "toolbar row"
+ScrollAxis   { Vertical, Horizontal }
+ScrollBar    { Shown, Hidden }                      // Shown: the platform's own bar, following the person's setting
+ScrollerMove { KeepMotion, Animate, Jump }
 ```
 
-- **The extent** is the full length that scrolls, which `notebook-app` works out from the notebook height and the
-  margins. **The offset** is how far the scroller is moved from its start; `notebook-app` turns it into the viewport
-  offset. The two come in one request, so the platform scroller never shows an extent from one layout with an offset
-  from another.
-- **One writer.** Only the app moves the offset on its own initiative, and each move states its reason. The person
-  moves it through the platform scroller. The host applies a `SetScroller` and does not report it back as a
-  `ScrollerMoved`; it reports only the moves the person and the platform's momentum make, with the motion they are
-  in. The offset reported may lie outside `0..extent` while the platform bounces at an end, and the app draws there
-  too.
-- **`ScrollReason`** tells the host how to apply the move:
+- **A scroller is a region of the app area that scrolls along one axis**, and the host keeps one platform scroller,
+  such as an `NSScrollView` or a `UIScrollView`, for each name. It lives from the first `SetScroller` that names it to
+  the `RemoveScroller` that names it, and while it lives it takes the gestures that start in its region. The host
+  never invents a name, and reports moves only of a scroller that lives.
+- **Every `SetScroller` describes the scroller whole**, so the platform scroller never shows a region, an extent or
+  an offset from one layout beside another from the next. The app sends one whenever anything in it changed, which
+  for a scroller that floats beside the selection is every frame, and the host changes only what differs.
+- **The extent** is the full length that scrolls along the axis; for the notebook's scroller, `notebook-app` works it
+  out from the notebook height and the margins. **The offset** is how far the scroller is moved from its start;
+  `notebook-app` turns the notebook scroller's offset into the viewport offset.
+- **One writer, per scroller.** Only the app moves an offset on its own initiative, and each move says how it is
+  applied. The person moves it through the platform scroller. The host applies a `SetScroller` and does not report
+  it back as a `ScrollerMoved`; it reports only the moves the person and the platform's momentum make, with the
+  motion they are in. The offset reported may lie outside `0..extent` while the platform bounces at an end, and
+  the app draws there too.
+- **`ScrollerMove`** tells the host how to apply a change of the offset. Why the app moved it is the app's business:
+  the notebook view's reasons (keep the anchor, reveal, jump) map onto these. A change of the region, the extent or
+  the bar alone moves nothing.
 
-| Reason | When | How the host applies it |
+| `ScrollerMove` | How the host applies it | The notebook view sends it |
 |---|---|---|
-| `KeepAnchor` | The extent or the offset changed while the viewport anchor stays where it was: heights above or below the viewport changed, or the app area changed size. The scroller must learn a new extent whatever caused it, and only heights above move the offset. | At once, without stopping a drag or momentum in progress: the platform scroller's motion carries on from the new offset |
-| `Reveal` | The caret or a selection must come into view | Animated, in the platform's own way; `ScrollerMoved` with `Animating`, then `Settled` |
-| `Jump` | Opening at the saved viewport anchor, or going to a place | At once, stopping any motion |
+| `KeepMotion` | At once, without stopping a drag or momentum in progress: the platform scroller's motion carries on from the new offset. The scroller must learn a new extent whatever caused it. | When heights above or below the viewport changed, or the app area changed size, while the viewport anchor stays where it was; only heights above move the offset |
+| `Animate` | Animated, in the platform's own way; `ScrollerMoved` with `Animating`, then `Settled`. Both Apple hosts apply it as a `Jump` for now (under "Settled by the iOS editor"). | When the caret or a selection must come into view |
+| `Jump` | At once, stopping any motion | When it opens at the saved viewport anchor, or goes to a place |
 
-- With `AppMomentum` the app owns the offset outright, and no scroller request is sent. The same
-  three reasons still apply inside the app, so a test can tell every move the app made apart.
-- **Pulling past the end.** The host reports `Dragging` while the person's finger moves the scroller and another
+- **Scrollers nest by region.** A scroller whose region lies wholly inside the region of one set before it, which
+  still lives, is that one's child: the host lays it over its parent, and a gesture that starts on the child across
+  the child's axis goes to the parent, as nested scroll views behave on iOS. Any other two scrollers do not overlap.
+  On iOS a child is a subview of its parent's `UIScrollView`, put at its region plus the parent's offset in each
+  layout pass, and UIKit passes the parent a pan across the child's axis by itself. On macOS a sideways
+  `NSScrollView` swallows up-and-down scrolls, so the child's scroll view hands the parent's every event of a
+  gesture whose first move is mostly across its axis, deciding once per gesture, and each wheel click that is
+  (`docs/research/scroll-view-prototype.md`).
+- **The layout pass draws every scroller's moves.** On iOS the host's root view, which does not scroll, runs the
+  layout pass, and each scroller's `scrollViewDidScroll:` marks it as needing layout, so a move of any scroller is
+  drawn in the commit that shows it. On macOS the content view's pass is marked by a move of any clip view.
+- **Touches and presses on a scroller reach the app** as pointer events of the app area, as on the notebook's. On
+  iOS a scroller's pan, once it begins, cancels the touch, which reaches the app as `Cancel`.
+- With `AppMomentum` the app owns every offset outright, and no scroller request is sent. The same three ways of
+  applying a move still apply inside the app, so a test can tell every move the app made apart.
+- **Pulling past the end.** The host reports `Dragging` while the person's finger moves a scroller and another
   motion from the moment it lifts, so the offsets reported past the extent while `Dragging` are how far the person
   pulls the notebook past its end, and the first move in another motion is letting go. The app makes a new note
   from that pull, so the host needs nothing more for it than these moves.
-- **One scroller per host.** A second scrolled region in a host that owns its scroller is a row in
-  `docs/not-yet.md`.
 
 ## Text input
 
@@ -528,7 +558,8 @@ through `ScrollerHost::with_text_input_at`.
 ```
 HostRequest::TextInput(TextInputRequest)
 
-TextInputRequest::Start(InputContentType)   // text input is wanted, by this kind of text
+TextInputRequest::Start { content_type: InputContentType, scroller: Option<ScrollerName> }
+                                            // text input is wanted, by this kind of text
 TextInputRequest::Stop                      // nothing takes text any more
 TextInputRequest::Changed(InputChanges)     // the app changed the text, the selection or where they sit on screen
 TextInputRequest::EndComposing              // the app needs the composition to end, keeping its text
@@ -546,6 +577,10 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   elsewhere. The host tells its platform to let go of the composition, then calls `end_composing` itself, so the
   composing text stays, even on a platform whose way of letting go throws the text away.
 - `Start` while text input is already started changes the content type.
+- **`Start` names the scroller the input text scrolls with**, or none for a field of the kit that does not scroll. A
+  host whose platform draws the caret keeps its text input view inside that scroller, so the caret and the selection
+  move with the text in the platform's own commit (under "Settled by the iOS text input"). Until ticket #103 lands,
+  `Start` takes the content type alone, and the iOS host's text input view lies in its one scroller.
 
 ### Rules for the host
 
@@ -677,7 +712,7 @@ and the primary selection on Linux, each a row.
 | `WakeAt(HostTime)` | One `Wake` event at or after that time |
 | `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab` or `Grabbing`. Hosts without a pointer to shape ignore it. |
 | `TextInput(TextInputRequest)` | As under "Text input" |
-| `SetScroller { … }` | As under "Scrolling" |
+| `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
 
@@ -693,8 +728,11 @@ A host whose platform runs its own gestures over the text (`handles_selection_ge
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
 
-The app answers `Toolbar` over the toolbar and its menu, where the person drags the row sideways, so a host lets
-no scroll gesture of the platform begin there (on iOS the scroll view's pan does not begin over it), and `Control`
+The app answers `Toolbar` over the toolbar and its menu, so a host lets no text gesture of the platform begin there.
+Over the toolbar's row, a scroller of its own, the nesting rule under "Scrolling" decides which scroller a pan
+moves; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan begin
+(on iOS the scroll view's pan does not begin there). Until ticket #103 lands, the row is no scroller and no pan
+begins anywhere over the toolbar, where the person drags the row sideways with the app's own drag. It answers `Control`
 over the new note control and over a list marker, which a finger holds for 400 ms to drag its list
 item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
@@ -872,7 +910,9 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   buttons sit over it. The band they sit in is reported as `covered.top`, and its height comes from AppKit (the
   content view's height less that of `contentLayoutRect`), not from a number in the host.
 - **The scroll view.** The window's content view holds a view the frames are drawn into, a layer the host owns, and
-  over it a transparent `NSScrollView` that takes the person's scrolling. The scroll view bounces at either end of
+  over it a transparent `NSScrollView` that takes the person's scrolling. This is the notebook's scroller; with named
+  scrollers each scroller is such a scroll view, with its bar and its elasticity on its own axis, and a child hands
+  its parent the gestures across its axis (under "Scrolling"). The scroll view bounces at either end of
   the vertical axis and never horizontally, and shows the platform's own scroll bar, which follows the person's
   setting for when it appears. Its document view is an empty flipped view, as wide as the scroll view and as tall as
   the extent. The scroll view's place is its clip view's bounds origin, which lies outside `0..extent` while it
@@ -1015,7 +1055,7 @@ pub enum HostEventKind {
     Pointer(PointerEvent),
     Key(KeyEvent),
     Scroll(ScrollEvent),
-    ScrollerMoved { scroller_offset: f64, motion: ScrollerMotion },
+    ScrollerMoved { scroller: ScrollerName, scroller_offset: f64, motion: ScrollerMotion },
     TextCommand(TextCommand),
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
@@ -1051,7 +1091,8 @@ pub enum HostRequest {
     WakeAt(HostTime),
     PointerShape(PointerShape),
     TextInput(TextInputRequest),
-    SetScroller { extent: f64, scroller_offset: f64, reason: ScrollReason },
+    SetScroller(Scroller),                      // under "Scrolling"
+    RemoveScroller(ScrollerName),
     Service { id: RequestId, service: ServiceRequest },
     Close,
 }
@@ -1077,10 +1118,12 @@ against the same promises a real host keeps:
 - **Time moves only when the test says.** Advancing the clock delivers `Wake` when a requested time is reached.
 - **Wakes from another thread** are delivered right after the call to the app in which they were made, and those made
   between calls when the test passes them, so they come at the same point on every run.
+- **Scrollers:** it plays the platform's scrollers, one per name: it keeps each `SetScroller`, nests them by region,
+  forgets one at `RemoveScroller`, and moves one when the test says. A move of a name that does not live panics.
 - **Input in:** pointer events, key presses and releases (dropping a release whose press it did not send), scroll
-  events, scroller moves, text commands, and the input system's side of text input: typing text as
-  `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret, moving
-  the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
+  events at a point, moves of a named scroller, text commands, and the input system's side of text input: typing
+  text as `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret,
+  moving the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
 - **The window's place:** the test can send `WindowPlaced` with any place.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
