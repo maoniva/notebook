@@ -13,9 +13,8 @@ use crate::apple::Utf16Range;
 use crate::ios::handle_edge_scrolling::HandleEdgeScrolling;
 use crate::ios::text_positions::TextPosition;
 
-/// The selection the host moves itself once it scrolls under a handle drag: UIKit stops following the finger then.
 #[derive(Clone, Copy, Debug)]
-struct TakenOverDrag {
+struct SelectionDragTakenOver {
     kept_end: usize,
     is_caret: bool,
     from_finger_to_dragged_end: CGPoint,
@@ -26,7 +25,7 @@ struct TakenOverDrag {
 pub struct HandleDrag {
     scrolling: RefCell<HandleEdgeScrolling>,
     display_link: RefCell<Option<Retained<CADisplayLink>>>,
-    taken_over: Cell<Option<TakenOverDrag>>,
+    taken_over: Cell<Option<SelectionDragTakenOver>>,
 }
 
 impl TextInputView {
@@ -62,8 +61,6 @@ impl TextInputView {
         }
     }
 
-    /// Scrolls the scroll view on to `at_s`, the time of the refresh, and moves the dragged end of the selection to
-    /// the text that came under the finger.
     pub(super) fn scroll_at_edge(&self, at_s: f64) {
         let drag = &self.ivars().handle_drag;
         let finger = self
@@ -89,7 +86,7 @@ impl TextInputView {
         self.move_taken_over_selection(finger.now);
     }
 
-    fn take_drag_over(&self, finger: FingerPlaces) -> Option<TakenOverDrag> {
+    fn take_drag_over(&self, finger: FingerPlaces) -> Option<SelectionDragTakenOver> {
         let selected = self.with_document(|document| document.selected_range())?;
         let down = self.convertPoint_fromView(finger.down, None);
         let start = caret_middle(self.caret_rect(&TextPosition::at(self.mtm(), selected.start)));
@@ -100,7 +97,7 @@ impl TextInputView {
         } else {
             (selected.end, start)
         };
-        Some(TakenOverDrag {
+        Some(SelectionDragTakenOver {
             kept_end,
             is_caret: selected.start == selected.end,
             from_finger_to_dragged_end: CGPoint::new(dragged.x - down.x, dragged.y - down.y),
