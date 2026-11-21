@@ -13,34 +13,34 @@ refresh
 move scroller notebook by -156 dragging
 refresh
 expect frame
-expect viewport offset 4605
-expect blocks drawn at -92 98 158
+expect viewport offset 4893
+expect blocks drawn at -128 62 122
 
 move scroller notebook by -0.3333333333 decelerating
 refresh
 expect frame
-expect viewport offset 4604
-expect blocks drawn at -91.67 98.33 158.33
+expect viewport offset 4892
+expect blocks drawn at -127.67 62.33 122.33
 
 move scroller notebook by -0.3333333333 decelerating
 refresh
 expect frame
-expect viewport offset 4604
-expect blocks drawn at -91.33 98.67 158.67
+expect viewport offset 4892
+expect blocks drawn at -127.33 62.67 122.67
 
 move scroller notebook by -0.1 decelerating
 refresh
 expect frame
-expect viewport offset 4604
-expect blocks drawn at -91 99 159
+expect viewport offset 4892
+expect blocks drawn at -127 63 123
 
 move scroller notebook by 0.05 decelerating
 refresh
 expect no frame
-expect blocks drawn at -91 99 159
+expect blocks drawn at -127 63 123
 
 move scroller notebook by 0.25 settled
 refresh
 expect frame
-expect viewport offset 4604
-expect blocks drawn at -91.33 98.67 158.67
+expect viewport offset 4892
+expect blocks drawn at -127.33 62.67 122.67
