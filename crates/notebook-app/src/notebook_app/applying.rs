@@ -9,7 +9,7 @@ use notebook_editor::{
     NotebookEnd, ReadFirst, StepPatch, ToolbarShowing, UnmovedChange,
 };
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Time};
+use notebook_model::{BlockId, NoteId, Selection, Time};
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
@@ -183,6 +183,7 @@ impl NotebookApp {
             ReadFirst::BlocksBeside(position) => self.load_blocks_beside(position),
             ReadFirst::NotebookStart | ReadFirst::NotebookEnd => self.read_notebook_end(read),
             ReadFirst::WholeNote(note) => self.take_in_note(note, NotePart::Whole),
+            ReadFirst::RestOfNotes(selection) => self.read_rest_of_notes(selection),
             ReadFirst::UndoStep => {
                 if self.library.read_to_undo() {
                     self.take_in_read_note();
@@ -199,6 +200,18 @@ impl NotebookApp {
                     }
                 }
             }
+        }
+    }
+
+    fn read_rest_of_notes(&mut self, selection: Selection) {
+        self.wait_for_storage();
+        let notes: Vec<NoteId> = [selection.anchor.block, selection.head.block]
+            .iter()
+            .filter_map(|block| self.library.loaded_note_block(*block))
+            .map(|note_block| note_block.note)
+            .collect();
+        if self.library.read_rest_of_notes(&notes) {
+            self.wait_for_storage();
         }
     }
 

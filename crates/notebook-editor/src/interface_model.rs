@@ -219,6 +219,8 @@ pub enum ReadFirst {
     NotebookEnd,
     /// The whole of a note, in place of the loaded blocks.
     WholeNote(NoteId),
+    /// The rest of the notes the selection is in, added to the loaded blocks.
+    RestOfNotes(Selection),
     /// The notes of the step to undo.
     UndoStep,
     /// The notes of the step to redo.
