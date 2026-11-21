@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use geometry::{Point, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, PointerId, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker,
-    WindowPlace,
+    HostState, HostTime, Lifecycle, PointerId, PointerShape, ScrollerMove, TextInputDocument,
+    ThreadWaker, WindowPlace,
 };
 use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
 use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting, TextSizeSteps};

@@ -139,7 +139,10 @@ fn filled_with(display_list: &DisplayList, colour: Colour) -> Vec<Rect> {
         .items()
         .iter()
         .filter_map(|item| match item {
-            DisplayItem::FillRect { rect, colour: filled } if *filled == colour => Some(*rect),
+            DisplayItem::FillRect {
+                rect,
+                colour: filled,
+            } if *filled == colour => Some(*rect),
             _ => None,
         })
         .collect()

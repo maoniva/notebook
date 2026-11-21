@@ -81,8 +81,7 @@ impl NotebookApp {
         }
         match pointer.phase {
             PointerPhase::Down => {
-                self.finger_in_margin = (self.kind_of_hit(pointer.position)
-                    == HitKind::Background)
+                self.finger_in_margin = (self.kind_of_hit(pointer.position) == HitKind::Background)
                     .then_some(pointer.pointer);
                 None
             }

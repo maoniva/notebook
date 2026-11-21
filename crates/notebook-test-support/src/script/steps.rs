@@ -12,7 +12,8 @@ use crate::script::drawn_frames::DRAWN_STEPS;
 use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_caret_rect_answered,
-    read_expect_composing_range, read_expect_selection_drawn, read_expect_selection_rects_answered, read_replaces,
+    read_expect_composing_range, read_expect_selection_drawn, read_expect_selection_rects_answered,
+    read_replaces,
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};

@@ -75,7 +75,10 @@ impl TextInputView {
             } else {
                 if kind == Some(HitKind::Background) {
                     self.send_touch(&touch, PointerPhase::Down);
-                    self.ivars().paper_touches.borrow_mut().push(touch_id(&touch));
+                    self.ivars()
+                        .paper_touches
+                        .borrow_mut()
+                        .push(touch_id(&touch));
                 }
                 passed_on.push(touch);
             }
