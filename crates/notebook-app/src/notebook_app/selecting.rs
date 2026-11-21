@@ -45,7 +45,11 @@ impl NotebookApp {
         EventOutcome::Handled
     }
 
-    pub(super) fn show_toolbar_on_right_click(&mut self, point: Point, time: HostTime) -> EventOutcome {
+    pub(super) fn show_toolbar_on_right_click(
+        &mut self,
+        point: Point,
+        time: HostTime,
+    ) -> EventOutcome {
         let Some(position) = self
             .placing_caret()
             .and_then(|placing| placing.text_position_at(point))
