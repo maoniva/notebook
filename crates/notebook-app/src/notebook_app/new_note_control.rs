@@ -1,5 +1,5 @@
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size, pixels_from_whole, pixels_from_whole_i64};
+use geometry::{Point, Rect, Size, pixels_from_whole};
 use host_contract::{
     EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
 };
@@ -11,6 +11,7 @@ use text_layout::TextStyle;
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
+use crate::caret_placing::NotesShift;
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
 
@@ -67,7 +68,7 @@ impl NotebookApp {
             let mouse_at = (pointer.phase != PointerPhase::Leave).then_some(pointer.position);
             self.new_note_control.shown.as_mut()?.mouse_at = mouse_at;
         }
-        let faded = self.fade_new_note_control(time, self.last_frame.bounce);
+        let faded = self.fade_new_note_control(time, self.last_frame.shift);
         let control = self.new_note_control.shown.as_mut()?;
         if pointer.phase == PointerPhase::Down && control.drawn.is_none() {
             return None;
@@ -95,9 +96,9 @@ impl NotebookApp {
         &mut self,
         state: HostState,
         time: HostTime,
-        bounce: i32,
+        shift: NotesShift,
     ) {
-        self.fade_new_note_control(time, bounce);
+        self.fade_new_note_control(time, shift);
         let Some(control) = self.new_note_control.shown.as_mut() else {
             return;
         };
@@ -135,9 +136,9 @@ impl NotebookApp {
         Some((NEW_NOTE_ACTION_NAME, rect))
     }
 
-    fn fade_new_note_control(&mut self, time: HostTime, bounce: i32) -> bool {
+    fn fade_new_note_control(&mut self, time: HostTime, shift: NotesShift) -> bool {
         let place = self
-            .control_place_on_screen(bounce)
+            .control_place_on_screen(shift)
             .filter(|_| !self.toolbar_shown());
         let Some(state) = self.host_state else {
             return false;
@@ -157,20 +158,20 @@ impl NotebookApp {
         control.fade.show(over_place, time, &theme_for(state))
     }
 
-    fn control_place_on_screen(&self, bounce: i32) -> Option<Rect> {
+    fn control_place_on_screen(&self, shift: NotesShift) -> Option<Rect> {
         let view = self.view.as_ref()?;
         let state = self.host_state?;
         let place_top = view
             .last_note_view_bottom()
             .checked_sub(u64::from(NEW_NOTE_CONTROL_HEIGHT))?;
-        let screen_top = view.distance_below_viewport_top(place_top) - i64::from(bounce);
+        let screen_top = view.distance_below_viewport_top(place_top) - i64::from(shift.bounce);
         let height = i32::try_from(NEW_NOTE_CONTROL_HEIGHT).ok()?;
         let viewport_height = i64::from(view.viewport_height());
         if screen_top >= viewport_height || screen_top + i64::from(height) <= 0 {
             return None;
         }
         Some(Rect::new(
-            Point::new(0.0, pixels_from_whole_i64(screen_top)),
+            Point::new(0.0, shift.on_screen(view.distance_below_viewport_top(place_top))),
             Size::new(state.area.size.width, pixels_from_whole(height)),
         ))
     }

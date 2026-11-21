@@ -1,0 +1,46 @@
+# On a host that owns its scroller, the notes are drawn where the scroller's offset puts them, to the device pixel at
+# or above it, while the viewport offset stays a whole pixel. A phone's momentum moves the scroller a third of a
+# point a refresh as it slows down, and the notes then move a device pixel each refresh, as the platform's own text
+# does, rather than holding still for three refreshes and jumping a whole pixel. A move within a device pixel draws
+# no frame.
+
+library small
+host ios
+app area 480 by 360 at scale 3
+launched at 2026-09-21 14:13:20
+
+refresh
+move scroller notebook by -156 dragging
+refresh
+expect frame
+expect viewport offset 4605
+expect blocks drawn at -92 98 158
+
+move scroller notebook by -0.3333333333 decelerating
+refresh
+expect frame
+expect viewport offset 4604
+expect blocks drawn at -91.67 98.33 158.33
+
+move scroller notebook by -0.3333333333 decelerating
+refresh
+expect frame
+expect viewport offset 4604
+expect blocks drawn at -91.33 98.67 158.67
+
+move scroller notebook by -0.1 decelerating
+refresh
+expect frame
+expect viewport offset 4604
+expect blocks drawn at -91 99 159
+
+move scroller notebook by 0.05 decelerating
+refresh
+expect no frame
+expect blocks drawn at -91 99 159
+
+move scroller notebook by 0.25 settled
+refresh
+expect frame
+expect viewport offset 4604
+expect blocks drawn at -91.33 98.67 158.67

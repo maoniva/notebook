@@ -1,4 +1,4 @@
-use geometry::Size;
+use geometry::{Scale, Size};
 use host_contract::{Haptics, HostState};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 use notebook_model::Time;
@@ -30,6 +30,13 @@ impl HostKind {
         }
     }
 
+    /// The state the host reports with an app area of `size` at `scale` device pixels to a pixel.
+    pub const fn state_at(self, size: Size, scale: Scale) -> HostState {
+        let mut state = self.state(size);
+        state.area.scale = scale;
+        state
+    }
+
     pub fn words(self) -> &'static str {
         HOSTS
             .iter()
@@ -52,6 +59,7 @@ pub struct Scene {
     pub library: SceneLibrary,
     pub hosts: Vec<HostKind>,
     pub app_area: Size,
+    pub scale: Scale,
     pub launched_at: Time,
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
@@ -126,7 +134,7 @@ pub struct SceneLines {
     named_library: Option<SceneLibrary>,
     notes: Vec<WrittenNote>,
     hosts: Option<Vec<HostKind>>,
-    app_area: Option<Size>,
+    app_area: Option<(Size, Scale)>,
     launched_at: Option<Time>,
     default_text_size: Option<DefaultTextSize>,
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
@@ -166,7 +174,7 @@ impl SceneLines {
             }
             SceneWord::AppArea => set_once(
                 &mut self.app_area,
-                app_area_size(&mut values)?,
+                read_app_area(&mut values)?,
                 "an app area",
             )?,
             SceneWord::LaunchedAt => {
@@ -231,10 +239,12 @@ impl SceneLines {
                 });
             }
         };
+        let (app_area, scale) = self.app_area.ok_or_else(|| missing("app area"))?;
         Ok(Scene {
             library,
             hosts: self.hosts.ok_or_else(|| missing("host"))?,
-            app_area: self.app_area.ok_or_else(|| missing("app area"))?,
+            app_area,
+            scale,
             launched_at: self.launched_at.ok_or_else(|| missing("launch time"))?,
             default_text_size: self
                 .default_text_size
@@ -245,6 +255,20 @@ impl SceneLines {
             first_step_line: line,
         })
     }
+}
+
+fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
+    let size = app_area_size(values)?;
+    if !values.next_is("at") {
+        return Ok((size, Scale(1.0)));
+    }
+    values.exactly("at")?;
+    values.exactly("scale")?;
+    let scale: f32 = values.number("a scale, in device pixels to a pixel")?;
+    if !(scale > 0.0) {
+        return Err(format!("a scale is above 0, and {scale} is not"));
+    }
+    Ok((size, Scale(scale)))
 }
 
 fn read_default_text_size(values: &mut Values<'_>) -> Result<DefaultTextSize, String> {

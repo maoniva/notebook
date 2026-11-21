@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
+use geometry::{Point, Rect, Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
     ScrollBar, ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
@@ -34,7 +34,7 @@ impl Default for NotebookScroll {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ViewportMove {
     NeedsFrame,
-    WithinAPixel,
+    WithinADevicePixel,
     None,
 }
 
@@ -68,6 +68,21 @@ impl NotebookScroll {
         };
         i32::try_from(past_an_end).unwrap_or(0)
     }
+
+    fn scroller_fraction(&self, scale: Scale) -> f32 {
+        self.scroller_fraction_at(self.scroll_view.offset(), scale)
+    }
+
+    fn scroller_fraction_at(&self, offset: f64, scale: Scale) -> f32 {
+        if self.followed_viewport_offset.is_none() || scale.0 <= 0.0 {
+            return 0.0;
+        }
+        let whole = f64::from(whole_pixels_at_most(pixels_from_f64(offset)));
+        let scale = f64::from(scale.0);
+        let device_pixels_past_whole =
+            whole_pixels_at_most(pixels_from_f64((offset - whole) * scale)).max(0);
+        pixels_from_f64((f64::from(device_pixels_past_whole) / scale).min(1.0))
+    }
 }
 
 impl NotebookApp {
@@ -77,7 +92,7 @@ impl NotebookApp {
     /// The viewport offset stops at either end, so this is how a script sees the notes drawn moving with a bounce.
     #[must_use]
     pub const fn drawn_bounce(&self) -> i32 {
-        self.last_frame.bounce
+        self.last_frame.shift.bounce
     }
 
     pub(super) fn owns_scroller(&self) -> bool {
@@ -86,13 +101,12 @@ impl NotebookApp {
     }
 
     pub(super) fn bounced_picture(&self, state: HostState) -> ViewportPicture {
-        let bounce = self
-            .view
-            .as_ref()
-            .filter(|_| self.owns_scroller())
-            .map_or(0, |view| self.notebook_scroll.bounce(view));
+        let owned = self.view.as_ref().filter(|_| self.owns_scroller());
         ViewportPicture {
-            bounce,
+            bounce: owned.map_or(0, |view| self.notebook_scroll.bounce(view)),
+            scroller_fraction: owned.map_or(0.0, |_| {
+                self.notebook_scroll.scroller_fraction(state.area.scale)
+            }),
             ..picture(state)
         }
     }
@@ -198,13 +212,21 @@ impl NotebookApp {
     fn follow_notebook_scroll(&mut self, offset_before: f64) {
         match self.move_viewport_with_notebook_scroll(offset_before) {
             ViewportMove::NeedsFrame => self.requests.push(HostRequest::Frame),
-            ViewportMove::WithinAPixel => self.place_input_again_after_a_move_within_a_pixel(),
+            ViewportMove::WithinADevicePixel => {
+                self.place_input_again_after_a_move_within_a_device_pixel();
+            }
             ViewportMove::None => {}
         }
     }
 
     fn move_viewport_with_notebook_scroll(&mut self, offset_before: f64) -> ViewportMove {
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
+        let scale = self
+            .host_state
+            .map_or(Scale(1.0), |state| state.area.scale);
+        let fraction_before = self
+            .notebook_scroll
+            .scroller_fraction_at(offset_before, scale);
         let Some(view) = self.view.as_mut() else {
             return ViewportMove::None;
         };
@@ -219,10 +241,13 @@ impl NotebookApp {
         let scrolled = view.scrolled_distance() != scrolled_before;
         self.notebook_scroll.followed_viewport_offset =
             Some(view.viewport_offset() + paper_put_right);
-        if scrolled || bounce_before != self.notebook_scroll.bounce(view) {
+        let fraction_moved = fraction_before
+            .total_cmp(&self.notebook_scroll.scroller_fraction(scale))
+            .is_ne();
+        if scrolled || bounce_before != self.notebook_scroll.bounce(view) || fraction_moved {
             ViewportMove::NeedsFrame
         } else if offset_before.total_cmp(&offset).is_ne() {
-            ViewportMove::WithinAPixel
+            ViewportMove::WithinADevicePixel
         } else {
             ViewportMove::None
         }
