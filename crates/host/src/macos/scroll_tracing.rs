@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
-use objc2_app_kit::{NSEvent, NSEventType, NSScrollView, NSWindow};
+use objc2::{ClassType, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2_app_kit::{NSEvent, NSEventType, NSScrollView, NSTextView, NSView, NSWindow};
 use objc2_core_foundation::{
     CFRetained, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver, kCFRunLoopCommonModes,
 };
@@ -39,6 +39,7 @@ struct Tracing {
     drawn_since_commit: bool,
     seen_extent: Option<(f64, f64)>,
     pressed_pointer: Option<NSPoint>,
+    pressed_view: Option<Retained<NSView>>,
     trace_file: PathBuf,
     display_link: Option<Retained<CADisplayLink>>,
     commit_observers: Vec<CFRetained<CFRunLoopObserver>>,
@@ -123,6 +124,7 @@ pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTrace
         drawn_since_commit: false,
         seen_extent: None,
         pressed_pointer: None,
+        pressed_view: None,
         trace_file: options.trace_file,
         display_link,
         commit_observers,
@@ -378,11 +380,12 @@ fn play(played: &Played) {
         ScrollInputStep::KnobDrag { track_fraction } => {
             drag_knob(&window, &scroll_view, track_fraction);
         }
-        ScrollInputStep::KnobRelease | ScrollInputStep::SelectionRelease => {
+        ScrollInputStep::KnobRelease => {
             if let Some(pointer) = pressed_pointer {
                 post_mouse(&window, NSEventType::LeftMouseUp, pointer);
             }
         }
+        ScrollInputStep::SelectionRelease => release_selection(&window, pressed_pointer),
         ScrollInputStep::SelectionPress => press_selection(&window, &scroll_view),
         ScrollInputStep::SelectionDrag { past_the_end } => {
             drag_selection(&window, &scroll_view, past_the_end);
@@ -429,9 +432,18 @@ fn press_selection(window: &NSWindow, scroll_view: &NSScrollView) {
         frame.origin.x + frame.size.width / 2.0,
         frame.origin.y + frame.size.height / 2.0,
     );
-    with_tracing(|tracing| tracing.pressed_pointer = Some(pointer));
-    if let Some(press) = mouse_event(window, NSEventType::LeftMouseDown, pointer) {
-        window.sendEvent(&press);
+    let pressed_view = window
+        .contentView()
+        .and_then(|content_view| content_view.hitTest(pointer));
+    with_tracing(|tracing| {
+        tracing.pressed_pointer = Some(pointer);
+        tracing.pressed_view.clone_from(&pressed_view);
+    });
+    if let (Some(view), Some(press)) = (
+        pressed_view,
+        mouse_event(window, NSEventType::LeftMouseDown, pointer),
+    ) {
+        view.mouseDown(&press);
     }
 }
 
@@ -443,7 +455,15 @@ fn drag_selection(window: &NSWindow, scroll_view: &NSScrollView, past_the_end: f
         frame.origin.y - past_the_end
     };
     let pointer = NSPoint::new(frame.origin.x + frame.size.width / 2.0, y);
-    post_mouse(window, NSEventType::LeftMouseDragged, pointer);
+    let pressed_view = TRACING.with_borrow(|slot| slot.as_ref().and_then(|tracing| tracing.pressed_view.clone()));
+    match pressed_view {
+        Some(view) if !view.isKindOfClass(NSTextView::class()) => {
+            if let Some(drag) = mouse_event(window, NSEventType::LeftMouseDragged, pointer) {
+                view.mouseDragged(&drag);
+            }
+        }
+        _ => post_mouse(window, NSEventType::LeftMouseDragged, pointer),
+    }
     with_tracing(|tracing| {
         let at_ms = tracing.ms_now();
         tracing.pressed_pointer = Some(pointer);
@@ -452,4 +472,19 @@ fn drag_selection(window: &NSWindow, scroll_view: &NSScrollView, past_the_end: f
             past_the_end,
         });
     });
+}
+
+fn release_selection(window: &NSWindow, pointer: Option<NSPoint>) {
+    let Some(pointer) = pointer else {
+        return;
+    };
+    let pressed_view = TRACING.with_borrow_mut(|slot| slot.as_mut().and_then(|tracing| tracing.pressed_view.take()));
+    match pressed_view {
+        Some(view) if !view.isKindOfClass(NSTextView::class()) => {
+            if let Some(release) = mouse_event(window, NSEventType::LeftMouseUp, pointer) {
+                view.mouseUp(&release);
+            }
+        }
+        _ => post_mouse(window, NSEventType::LeftMouseUp, pointer),
+    }
 }

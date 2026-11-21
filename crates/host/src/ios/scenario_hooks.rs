@@ -10,7 +10,10 @@ use objc2_core_foundation::{
     CFString, CGRect,
 };
 use objc2_foundation::NSRange;
-use objc2_ui_kit::{UITextInput, UITextPosition, UITextRange, UITextView, UIView};
+use objc2_quartz_core::CACurrentMediaTime;
+use objc2_ui_kit::{
+    UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView,
+};
 
 use super::Scenario;
 use super::scroll_view::HostScrollView;
@@ -125,7 +128,7 @@ fn act(verb: &str, argument: &str) {
             }
             Some(HookTarget::Reference(text_view)) => {
                 if let Some(text_view) = text_view.load() {
-                    act_on_reference(&text_view, verb, argument.parse().unwrap_or(0));
+                    act_on_reference(&text_view, verb, argument);
                 }
             }
             None => {}
@@ -202,23 +205,15 @@ fn act_on_app_scrolling(
             }
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
-        "scrolled" => {
-            let scrolled = format!(
-                "{:.1},{:.1}",
-                scroll_view.contentOffset().y,
-                scroll_view.contentSize().height
-            );
-            let _ = std::fs::write(
-                documents().join(format!("scrolled-{argument}.txt")),
-                scrolled,
-            );
-        }
+        "scrolled" => write_scrolled(scroll_view, argument),
         _ => {}
     }
 }
 
-fn act_on_reference(text_view: &UITextView, verb: &str, units: usize) {
+fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
+    let units = argument.parse::<usize>().unwrap_or(0);
     match verb {
+        "scrolled" => write_scrolled(text_view, argument),
         "dump" => write_state(&reference_state(text_view)),
         "focus" => {
             text_view.becomeFirstResponder();
@@ -253,6 +248,18 @@ fn act_on_reference(text_view: &UITextView, verb: &str, units: usize) {
         }
         _ => {}
     }
+}
+
+/// Writes where `scroll_view` is scrolled to, the height of its content and the time on the system's clock, in
+/// seconds, to `Documents/scrolled-<name>.txt`.
+fn write_scrolled(scroll_view: &UIScrollView, name: &str) {
+    let scrolled = format!(
+        "{:.1},{:.1},{:.4}",
+        scroll_view.contentOffset().y,
+        scroll_view.contentSize().height,
+        CACurrentMediaTime()
+    );
+    let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
 }
 
 fn reference_state(text_view: &UITextView) -> InputState {

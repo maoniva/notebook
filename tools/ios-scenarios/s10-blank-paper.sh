@@ -25,7 +25,7 @@ python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
 out = sys.argv[1]
 def scrolled(name):
-    offset, height = open(os.path.join(out, f"app-scrolled-{name}.txt")).read().split(",")
+    offset, height = open(os.path.join(out, f"app-scrolled-{name}.txt")).read().split(",")[:2]
     return float(offset), float(height)
 def selection(name):
     return json.load(open(os.path.join(out, f"app-{name}.json")))["selection"]
