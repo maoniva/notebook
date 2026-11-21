@@ -66,7 +66,8 @@ build() {
 copy() {
     [ -d "$bundle" ] || { echo "No bundle at $bundle: run $0 build first" >&2; exit 1; }
     built_checksum=$(sha256sum "$bundle/$binary_in_bundle" | cut -d ' ' -f 1)
-    staging=$(mktemp -d)
+    mkdir -p /var/tmp/notebook-rust/mac-app-from-linux
+    staging=$(mktemp -d /var/tmp/notebook-rust/mac-app-from-linux/staging.XXXXXX)
     trap 'rm -rf "$staging"' EXIT
     cp -R "$bundle" "$staging/"
     cp "$repository_root/tools/install-mac.sh" "$repository_root/tools/mac-agent-display.sh" \

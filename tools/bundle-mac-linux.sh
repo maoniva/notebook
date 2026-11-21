@@ -28,7 +28,8 @@ icon_folder=$(mac_icon_folder)
     exit 1
 }
 
-scratch=$(mktemp -d)
+mkdir -p /var/tmp/notebook-rust/mac-bundle
+scratch=$(mktemp -d /var/tmp/notebook-rust/mac-bundle/scratch.XXXXXX)
 trap 'rm -rf "$scratch"' EXIT
 
 rm -rf "$bundle"
