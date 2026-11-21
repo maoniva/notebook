@@ -295,6 +295,10 @@ between its points:
 | Before, top, held still | 18.5 | 24 | 85 | 6,900 | 17,000 |
 | Now, both edges | 150 | 180 | 240 | 480 | 600 |
 
+- In the simulator, with the same scenario and a jittering finger, the app now scrolled 85, 193, 564 and 1,141
+  points by 0.5, 1, 2 and 3 s at the top (62 and 5 points) and at the bottom (570, 860, and 870 still), each run
+  within 10 % of those; the curve gives 75, 180, 540 and 1,110 from the moment the finger comes into the band, and
+  the scenario counts from the first refresh at which the view moved, a little later on the curve.
 - The edges themselves, `HANDLE_TOP_BAND` and `HANDLE_BOTTOM_REACH`, are still `UITextView`'s, from "Finger depths at
   both edges".
 - For the owner: whether the speeds feel right on the phone. Each is one number in `HANDLE_EDGE_SCROLL_SPEEDS`.
