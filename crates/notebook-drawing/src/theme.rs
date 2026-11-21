@@ -90,11 +90,11 @@ pub const LONGEST_TEXT_WIDTH: u16 = 640;
 /// The least room between the text and each side of the app area, in pixels.
 pub const SIDE_MARGIN: u16 = 24;
 
-/// The room the notebook view keeps at its end, below the last note, for the new note control, in whole pixels.
+/// The height of the new note control's place, the end of the last note view's bottom margin, in whole pixels.
 ///
-/// It is kept unless the pointer is a finger. It is no taller than the bottom margin, so it lies in the last note
-/// view's bottom margin.
-pub const NEW_NOTE_CONTROL_ROOM: u32 = 64;
+/// It is no taller than any note view's bottom margin, so the control always fits there and adds nothing to the
+/// notebook height.
+pub const NEW_NOTE_CONTROL_HEIGHT: u32 = 64;
 
 /// How far a finger pulls the notebook view past its end to arm a new note, and how the new note control shows the
 /// pull in the room past the end.
