@@ -154,6 +154,10 @@ pub struct Typography {
     pub section_break_thickness: u16,
     /// How wide the caret is, in pixels.
     pub caret_width: u16,
+    /// How wide a selection that runs on past a block's end is filled past the end of its text, for the line break,
+    /// in pixels: about a space, as the platforms' text views show a selected line break, so that an empty block in
+    /// a selection shows that it is selected.
+    pub line_break_width: u16,
 }
 
 const BASE_TEXT_SIZE: u16 = 17;
@@ -195,6 +199,7 @@ const BASE: Typography = Typography {
     section_break_width: 84,
     section_break_thickness: 1,
     caret_width: 2,
+    line_break_width: 5,
 };
 
 impl Typography {
@@ -222,6 +227,7 @@ impl Typography {
             section_break_width: scale(BASE.section_break_width),
             section_break_thickness: scale(BASE.section_break_thickness),
             caret_width: scale(BASE.caret_width),
+            line_break_width: scale(BASE.line_break_width),
         }
     }
 }

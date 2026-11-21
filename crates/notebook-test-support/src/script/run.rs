@@ -352,6 +352,7 @@ impl ScriptRun {
             Expectation::SelectionRectsAnswered(expected) => {
                 self.check_selection_rects_answered(expected)
             }
+            Expectation::SelectionDrawn(expected) => self.check_selection_drawn(expected),
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),

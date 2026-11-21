@@ -1,3 +1,4 @@
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect};
 use host_contract::{Frame, FrameRequest, HostState, HostTime};
 use notebook_drawing::{
@@ -19,6 +20,7 @@ pub(super) struct LastFrame {
     pub(super) scrolled_distance: i64,
     pub(super) shift: NotesShift,
     pub(super) caret: Option<Rect>,
+    pub(super) selection_rects: Vec<Rect>,
     pub(super) blocks_at: Vec<(BlockId, Point)>,
     pub(super) lifted_item: Option<Point>,
 }
@@ -80,6 +82,7 @@ impl NotebookApp {
                 (display_list, places, view.blocks_in_viewport())
             },
         );
+        let selection_rects = filled_with(&display_list, picture.theme.selection);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
             places
                 .iter()
@@ -113,6 +116,7 @@ impl NotebookApp {
                     .map_or(0, NotebookView::scrolled_distance),
                 shift: NotesShift::of(picture),
                 caret,
+                selection_rects,
                 blocks_at: places,
                 lifted_item,
             },
@@ -128,4 +132,15 @@ impl NotebookApp {
         self.host_state
             .expect("a host draws a frame only after it has started the app")
     }
+}
+
+fn filled_with(display_list: &DisplayList, colour: Colour) -> Vec<Rect> {
+    display_list
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::FillRect { rect, colour: filled } if *filled == colour => Some(*rect),
+            _ => None,
+        })
+        .collect()
 }

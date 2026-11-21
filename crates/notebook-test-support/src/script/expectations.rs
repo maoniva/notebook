@@ -45,6 +45,7 @@ pub enum Expectation {
         rect: geometry::Rect,
     },
     SelectionRectsAnswered(Vec<geometry::Rect>),
+    SelectionDrawn(Vec<geometry::Rect>),
     NoteCount(usize),
     PaperInPlaceOfBlocks(u32),
     ListDrag(ListDragExpectation),

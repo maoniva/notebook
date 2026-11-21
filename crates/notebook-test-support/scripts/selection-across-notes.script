@@ -1,7 +1,8 @@
 # A selection dragged from one note into the next is drawn across both, and across the note separator between them:
-# behind the text it covers, from the selection anchor to the end of each line it runs on from, the whole of each
-# block between, and on to the selection head. The space between blocks and the note views' margins are left
-# unfilled, so the note separator stays drawn.
+# behind the text it covers, from the selection anchor to the end of each block's text and its line break, the whole
+# of each block between, and on to the selection head. The space between blocks, the paper after each block's text
+# and the note views' margins are left unfilled, so the note separator stays drawn
+# (selection-leaves-paragraph-gaps-unfilled).
 #
 # The app area is 480 wide, so the text starts 24 from the left and is 432 wide, and a bullet's text sits one indent
 # step of 28 further right. Two lines up from the end the viewport offset is 205, so the first note's bullet is at

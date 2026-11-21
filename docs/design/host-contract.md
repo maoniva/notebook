@@ -841,9 +841,12 @@ code units with the platforms' way of placing inserted and marked text, and the 
   holds a touch it took. UIKit asks about a pan once the finger has moved, so the host looks where it started. A touch
   that starts where `hit_kind` answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a
   `PointerId` per touch; when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take
-  from the view arrives as `touchesCancelled:` and reaches the app as `Cancel`. A lifted list item holds the scroll view
-  still with nothing more from the host: the touch the app took never begins the scroll view's pan (under "Settled by
-  the iOS editor").
+  from the view arrives as `touchesCancelled:` and reaches the app as `Cancel`. A touch that starts where `hit_kind`
+  answers `Background` goes on to UIKit and also reaches the app, as its `Down` and then its `Up`, or its `Cancel` when
+  the scroll view's pan takes it: the app takes the tap as a click in a note view's margin, which puts the caret at
+  the note's start or end and so removes the selection (`tap-beside-notes-removes-the-selection`). A lifted list
+  item holds the scroll view still with nothing more from the host: the touch the app took never begins the scroll
+  view's pan (under "Settled by the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
   type, but does not make it first responder: the keyboard rises when the person taps the text and
   `UITextInteraction` makes the view first responder, as the old app did. The app may start text input at launch

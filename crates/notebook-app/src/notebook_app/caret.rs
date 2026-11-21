@@ -25,6 +25,15 @@ impl NotebookApp {
         self.last_frame.caret
     }
 
+    /// The rectangles the last frame filled behind the text the selection covers, in the order it drew them.
+    ///
+    /// A host sees the frame's pixels but not which of them are the selection, so this is how a script sees where
+    /// it was drawn.
+    #[must_use]
+    pub fn selection_rects_drawn(&self) -> &[Rect] {
+        &self.last_frame.selection_rects
+    }
+
     pub(super) fn placing_caret(&self) -> Option<PlacingCaret<'_>> {
         self.placing_caret_shifted(self.last_frame.shift)
     }

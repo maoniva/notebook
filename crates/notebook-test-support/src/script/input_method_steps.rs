@@ -128,6 +128,17 @@ pub fn read_expect_selection_rects_answered(values: &mut Values) -> Result<Step,
     }
 }
 
+pub fn read_expect_selection_drawn(values: &mut Values) -> Result<Step, String> {
+    let mut rects = Vec::new();
+    loop {
+        rects.push(answered_rect(values)?);
+        if values.rest_is_empty() {
+            return Ok(Step::Expect(Expectation::SelectionDrawn(rects)));
+        }
+        values.exactly(",")?;
+    }
+}
+
 fn answered_rect(values: &mut Values) -> Result<Rect, String> {
     let x = values.number("an x in pixels")?;
     let y = values.number("a y in pixels")?;
