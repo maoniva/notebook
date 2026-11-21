@@ -5,6 +5,7 @@ mod other_hosts;
 mod reading_while_scrolling;
 mod recipes;
 mod runner;
+mod scratch_folders;
 mod small_library;
 mod support;
 

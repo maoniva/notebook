@@ -1,6 +1,6 @@
 use notebook_store::{Save, SavedWindowPlace, StorageAnswer, StorageRequest};
 
-use crate::support::{Asker, new_library_path};
+use crate::support::{Asker, new_library};
 
 fn read_window_place(asker: &mut Asker) -> Option<SavedWindowPlace> {
     match asker.ask(StorageRequest::ReadWindowPlace) {
@@ -22,13 +22,13 @@ fn save_window_place(asker: &mut Asker, place: SavedWindowPlace) {
 
 #[test]
 fn a_new_library_file_holds_no_window_place() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     assert_eq!(read_window_place(&mut asker), None);
 }
 
 #[test]
 fn a_saved_window_place_is_read_back_after_reopening() {
-    let path = new_library_path();
+    let path = new_library();
     let mut asker = Asker::open(&path);
     save_window_place(
         &mut asker,
@@ -54,7 +54,7 @@ fn a_saved_window_place_is_read_back_after_reopening() {
 
 #[test]
 fn a_later_save_replaces_the_window_place() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save_window_place(
         &mut asker,
         SavedWindowPlace {
