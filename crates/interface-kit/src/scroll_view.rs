@@ -1,12 +1,14 @@
-use geometry::{Point, Rect, Vector};
+use geometry::{Point, Rect};
 use host_contract::{
     HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollBar, Scroller,
     ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
 };
 
 mod app_scrolling;
+mod axis;
 mod momentum;
 
+use axis::AlongAxis;
 use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
 
 /// How far a finger moves along a scroll view before its touch becomes a drag of the scroll view.
@@ -248,10 +250,7 @@ impl ScrollView {
             .place
             .map_or(Point::new(0.0, 0.0), |place| place.region.origin);
         let offset = geometry::pixels_from_f64(self.offset);
-        match self.axis {
-            ScrollAxis::Horizontal => Point::new(corner.x - offset, corner.y),
-            ScrollAxis::Vertical => Point::new(corner.x, corner.y - offset),
-        }
+        self.axis.moved_back(corner, offset)
     }
 
     /// Whether it is dragged, decelerating, animating or settled, whoever moves it.
@@ -318,10 +317,7 @@ impl ScrollView {
 
     fn farthest_offset(&self) -> f64 {
         self.place.map_or(0.0, |place| {
-            let length = match self.axis {
-                ScrollAxis::Horizontal => place.region.size.width,
-                ScrollAxis::Vertical => place.region.size.height,
-            };
+            let length = self.axis.of_size(place.region.size);
             let farthest = (place.content_length - f64::from(length)).max(0.0);
             if self.makes_momentum() {
                 farthest.floor()
@@ -351,13 +347,6 @@ impl ScrollView {
 
     fn in_region(&self, point: Point) -> bool {
         self.place.is_some_and(|place| place.region.contains(point))
-    }
-
-    const fn along(&self, delta: Vector) -> (f32, f32) {
-        match self.axis {
-            ScrollAxis::Horizontal => (delta.x, delta.y),
-            ScrollAxis::Vertical => (delta.y, delta.x),
-        }
     }
 
     fn scroll_by(&mut self, distance: f32) {

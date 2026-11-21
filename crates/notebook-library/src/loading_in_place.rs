@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, NoteBlock, NoteId, Selection};
+use notebook_model::{BlockId, NoteBlock, NoteId};
 use notebook_store::{
     BlocksAround, BlocksRead, Direction, NotePart, NoteRequest, PlaceRequest, StorageRequest,
 };
@@ -70,12 +70,12 @@ impl OpenLibrary {
     }
 
     /// Once the reads [`Self::read_rest_of_notes`] asked for at the ends `read` are taken in, lets go of the blocks
-    /// they brought beyond the block beside `notes`, keeping what `selection` keeps, as [`Self::unload`] does.
+    /// they brought beyond the block beside `notes`, keeping `kept` loaded, as [`Self::unload`] does.
     pub fn let_go_beyond_rest_of_notes(
         &mut self,
         notes: &[NoteId],
         read: &[Direction],
-        selection: Option<Selection>,
+        kept: &[BlockId],
     ) {
         let in_notes = |note_block: &NoteBlock| notes.contains(&note_block.note);
         let (Some(first), Some(last)) = (
@@ -86,10 +86,10 @@ impl OpenLibrary {
         };
         let beyond_after = self.loaded_blocks.len().saturating_sub(last + 2);
         if read.contains(&Direction::Backward) {
-            self.unload(Direction::Backward, first.saturating_sub(1), selection);
+            self.unload(Direction::Backward, first.saturating_sub(1), kept);
         }
         if read.contains(&Direction::Forward) {
-            self.unload(Direction::Forward, beyond_after, selection);
+            self.unload(Direction::Forward, beyond_after, kept);
         }
     }
 

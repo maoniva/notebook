@@ -1,16 +1,20 @@
 use host_contract::{ClipboardContent, ComposingClause, InputRange, PointerButton};
-use notebook_editing::{LoadedRun, Patch, PlannedEdit, StepJoining};
+use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteId, Selection, TextOffset, TextPosition,
+    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, Selection, TextOffset,
+    TextPosition,
 };
 
-use crate::actions::{NamedAction, NotebookEnd, TextSizeChange};
-use crate::caret_movement::{CaretBlock, SelectionWithCaretGoal};
+use crate::actions::{NamedAction, NotebookEnd};
+use crate::caret_movement::SelectionWithCaretGoal;
+use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
 mod applying;
 mod composing;
+mod following;
 mod gestures;
+mod loaded_notebook;
 mod named;
 mod new_note;
 mod note_ends;
@@ -18,6 +22,7 @@ mod typing;
 
 use applying::Applying;
 pub use composing::Composition;
+pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
@@ -55,36 +60,6 @@ pub enum ToolbarShowing {
     Shown,
 }
 
-/// The text sizes the keys for the text size step through, in whole pixels from the smallest, and the one the key
-/// for the default text size goes back to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TextSizeSteps {
-    /// The sizes, smallest first.
-    pub sizes: &'static [u16],
-    /// The default size.
-    pub default: u16,
-}
-
-impl TextSizeSteps {
-    /// The size `change` steps `text_size` to: the next size up or down, staying at the largest or smallest, or the
-    /// default.
-    #[must_use]
-    pub fn stepped(self, text_size: u16, change: TextSizeChange) -> u16 {
-        let larger = self.sizes.iter().copied().find(|size| *size > text_size);
-        let smaller = self
-            .sizes
-            .iter()
-            .rev()
-            .copied()
-            .find(|size| *size < text_size);
-        match change {
-            TextSizeChange::Larger => larger.unwrap_or(text_size),
-            TextSizeChange::Smaller => smaller.unwrap_or(text_size),
-            TextSizeChange::Default => self.default,
-        }
-    }
-}
-
 /// Something the interface asks the app to do: a named action, or one that carries what input made.
 ///
 /// A text position that an action from the platform's text input names in the composing block is in the block as it
@@ -99,7 +74,7 @@ pub enum Action {
     /// Puts the caret at the text position, once the notebook view opens with no selection.
     PlaceCaretAtLaunch(TextPosition),
     /// Notes whether the window has the keyboard's focus.
-    FocusWindow(bool),
+    FocusWindow(WindowFocus),
     /// Shows the toolbar.
     ShowToolbar,
     /// Hides the toolbar.
@@ -181,6 +156,24 @@ impl Action {
     }
 }
 
+/// Whether the window gained or lost the keyboard's focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowFocus {
+    /// The window has the keyboard's focus.
+    Gained,
+    /// Another window has it.
+    Lost,
+}
+
+/// What changed that the platform's text input is told of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextInputChange {
+    /// The selection, and not the text.
+    Selection,
+    /// The text, and with it the selection.
+    TextAndSelection,
+}
+
 /// A stretch of text between two text positions, from `start` to `end` in notebook order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextRange {
@@ -190,44 +183,14 @@ pub struct TextRange {
     pub end: TextPosition,
 }
 
-/// What applying an action reads, and the ids it is given for what it makes.
-pub trait LoadedNotebook {
-    /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
-    fn run(&self) -> LoadedRun<'_>;
-    /// The loaded blocks that are laid out, as moving the caret sees them.
-    fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
-    /// The notebook's notes in order, each with its block count.
-    fn notes(&self) -> &[NoteBlockCount];
-    /// The patch Undo would apply, or why there is none.
-    fn step_to_undo(&self) -> StepPatch<'_>;
-    /// The patch Redo would apply, or why there is none.
-    fn step_to_redo(&self) -> StepPatch<'_>;
-    /// The reads already made for the action being applied.
-    fn reads_made(&self) -> &[ReadFirst];
-    /// An id for a block the action makes.
-    fn new_block_id(&mut self) -> BlockId;
-    /// An id for a note the action makes.
-    fn new_note_id(&mut self) -> NoteId;
-}
-
-/// A note of the notebook, with how many blocks it holds.
+/// The reads applying a named action starts with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NoteBlockCount {
-    /// The note.
-    pub note: NoteId,
-    /// How many blocks it holds, loaded or not.
-    pub block_count: u64,
-}
-
-/// The patch an undo or a redo would apply.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StepPatch<'a> {
-    /// There is no step.
-    NoStep,
-    /// There is a step, but the blocks it changes are not loaded.
-    NotLoaded,
-    /// The patch, ready to apply.
-    Ready(&'a Patch),
+pub struct NamedActionReads {
+    /// The selection's blocks are read back first, as [`ReadFirst::Selection`], since they were let go of.
+    pub selection_back: bool,
+    /// A screen of blocks past the loaded ones is read beside this selection, as [`ReadFirst::BlocksBeside`] of its
+    /// head and then its anchor, where either is in the first or the last loaded block.
+    pub beside_selection: Option<Selection>,
 }
 
 /// What applying an action gives back.
@@ -285,11 +248,8 @@ pub enum Ask {
     ShowEditMenu,
     /// Tell the platform the composition ended, when the app ended it.
     EndPlatformComposing,
-    /// Tell the platform's text input that the selection changed, and the text when `text` is true.
-    TellTextInput {
-        /// Whether the text changed too.
-        text: bool,
-    },
+    /// Tell the platform's text input that the selection changed, or the text and the selection.
+    TellTextInput(TextInputChange),
 }
 
 /// Blocks an action needs that are not loaded, which the app reads before applying it again.
@@ -311,6 +271,12 @@ pub enum ReadFirst {
     UndoStep,
     /// The notes of the step to redo.
     RedoStep,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HeadMove {
+    MakesCaret,
+    KeepsAnchor,
 }
 
 impl InterfaceModel {
@@ -381,6 +347,46 @@ impl InterfaceModel {
         self.window_focused
     }
 
+    /// The blocks to keep loaded when the person scrolls far from them: the composing block, whose text is not in the
+    /// library until the composition ends, and the ends of a selection that holds characters. A caret's block is let
+    /// go of like any other, so that the loaded blocks do not stretch from a caret to wherever the viewport goes; the
+    /// app reads its note back when it next acts on the caret.
+    #[must_use]
+    pub fn blocks_kept_loaded(&self) -> Vec<BlockId> {
+        let selection_ends = self
+            .selection()
+            .filter(|selection| !selection.is_caret())
+            .map(|selection| [selection.anchor.block, selection.head.block]);
+        self.composition
+            .as_ref()
+            .map(Composition::block)
+            .into_iter()
+            .chain(selection_ends.into_iter().flatten())
+            .collect()
+    }
+
+    /// Whether every block the selection is in is loaded, as it is until the person scrolls far from it.
+    #[must_use]
+    pub fn selection_is_loaded(&self, run: LoadedRun<'_>) -> bool {
+        self.selection().is_none_or(|selection| {
+            [selection.anchor.block, selection.head.block]
+                .into_iter()
+                .all(|block| NoteBlock::place_in(run.blocks, block).is_some())
+        })
+    }
+
+    /// The reads applying `action` over `run` starts with, before it changes anything. The app makes the first
+    /// before it ends a composition, which needs the selection's block, and waits for storage before the second.
+    #[must_use]
+    pub fn reads_before_named(&self, action: NamedAction, run: LoadedRun<'_>) -> NamedActionReads {
+        NamedActionReads {
+            selection_back: action.acts_on_selection() && !self.selection_is_loaded(run),
+            beside_selection: self
+                .selection()
+                .filter(|_| named::reads_beside_selection(action)),
+        }
+    }
+
     /// Applies `action` over `notebook`: changes the model, plans the edits it makes, and gives back the changes to
     /// the content and what to ask of the host, in order. When the action needs blocks that are not loaded, it
     /// changes nothing and says which to read; it never names a read that `notebook` says was made.
@@ -399,29 +405,19 @@ impl InterfaceModel {
             Action::Named(named) => changed.apply_named(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
             Action::PlaceCaretAtLaunch(caret) => changed.place_caret_at_launch(caret),
-            Action::FocusWindow(focused) => {
-                changed.window_focused = focused;
-                true
+            Action::FocusWindow(focused) => changed.focus_window(focused),
+            Action::ShowToolbar => changed.set_toolbar(ToolbarShowing::Shown),
+            Action::HideToolbar => changed.set_toolbar(ToolbarShowing::Hidden),
+            Action::Press { selection, button } => changed.press(selection, button, &mut applying),
+            Action::ReleasePress => changed.release_press(),
+            Action::DragSelection(selection) => changed.drag_selection(selection),
+            Action::ToggleCheckedAt(item) => changed.toggle_checked_at(item, &mut applying)?,
+            Action::LiftListItem(item) => changed.lift_list_item(item),
+            Action::DropListItem { gap, indent } => {
+                changed.drop_list_item(gap, indent, &mut applying)?
             }
-            Action::ShowToolbar => {
-                changed.toolbar = ToolbarShowing::Shown;
-                true
-            }
-            Action::HideToolbar => {
-                changed.toolbar = ToolbarShowing::Hidden;
-                true
-            }
-            Action::Press { .. }
-            | Action::ReleasePress
-            | Action::DragSelection(_)
-            | Action::ToggleCheckedAt(_)
-            | Action::LiftListItem(_)
-            | Action::DropListItem { .. }
-            | Action::PutBackListItem => changed.apply_gesture(&action, &mut applying)?,
-            Action::SelectFromPlatform(selection) => {
-                changed.select_from_platform(selection);
-                true
-            }
+            Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
+            Action::SelectFromPlatform(selection) => changed.select_from_platform(selection),
             Action::Type { over, text } => changed.type_text(over, &text, &mut applying)?,
             Action::Compose {
                 over,
@@ -443,8 +439,7 @@ impl InterfaceModel {
             Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
             Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
             Action::EditMenuWanted { after_tap_in_place } => {
-                changed.toolbar = self.toolbar_when_edit_menu_wanted(after_tap_in_place);
-                true
+                changed.edit_menu_wanted(after_tap_in_place)
             }
         };
         let applied = applying.finish(taken);
@@ -452,16 +447,27 @@ impl InterfaceModel {
         Ok(applied)
     }
 
-    fn toolbar_when_edit_menu_wanted(&self, after_tap_in_place: bool) -> ToolbarShowing {
+    fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
         let caret_tapped_in_place = after_tap_in_place
             && self
                 .selection
                 .is_some_and(|selection| selection.selection().is_caret());
-        if caret_tapped_in_place && self.toolbar == ToolbarShowing::Shown {
+        self.toolbar = if caret_tapped_in_place && self.toolbar == ToolbarShowing::Shown {
             ToolbarShowing::Hidden
         } else {
             ToolbarShowing::Shown
-        }
+        };
+        true
+    }
+
+    const fn focus_window(&mut self, focus: WindowFocus) -> bool {
+        self.window_focused = matches!(focus, WindowFocus::Gained);
+        true
+    }
+
+    const fn set_toolbar(&mut self, toolbar: ToolbarShowing) -> bool {
+        self.toolbar = toolbar;
+        true
     }
 
     const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {
