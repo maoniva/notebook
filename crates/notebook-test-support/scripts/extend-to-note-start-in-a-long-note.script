@@ -1,6 +1,7 @@
 # Shift with the key for a note's start, from the middle of the 8,200-block note of the large generated library,
-# reads the rest of the note first and selects up to its start, and the note's blocks stay loaded while they are
-# selected. Pressed again, it reads the rest of the note before and selects on to its start.
+# reads the rest of the note first, keeping one block beside it at either end and no more, and selects up to its
+# start, and the note's blocks stay loaded while they are selected. Pressed again, it reads the rest of the note
+# before and selects on to its start.
 
 library large
 host linux desktop, macos desktop
@@ -14,6 +15,7 @@ expect blocks loaded from note 121 block 4096 to note 121 block 4122 and no othe
 
 press keys for extend selection to note start
 expect handled
+expect blocks loaded from note 120 block 53 to note 122 block 1 and no others
 refresh
 expect frame
 expect selection from note 121 block 4100 offset 0 to note 121 block 1 offset 0
