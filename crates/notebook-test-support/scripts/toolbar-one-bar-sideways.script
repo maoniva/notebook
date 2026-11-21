@@ -42,18 +42,19 @@ expect toolbar at 12 184 296 by 36
 expect control for bold at 69 189, 26 by 26
 expect control for body at 281 189, 30 by 26
 
-# A press after the drag reaches the control now under it, and leaves the row where it was.
+# A press after the drag reaches the control now under it, and leaves the row where it was. The large heading is
+# taller, so the short note's text moves up by 12 and the bar with it.
 click control for large heading
 expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
 refresh
-expect toolbar at 12 184 296 by 36
-expect control for bold at 69 189, 26 by 26
+expect toolbar at 12 172 296 by 36
+expect control for bold at 69 177, 26 by 26
 
 # The row goes no further than its trailing end.
 press at 150 202
 move pointer to 10 202
 release at 10 202
 refresh
-expect control for bold at 61 189, 26 by 26
+expect control for bold at 61 177, 26 by 26
 expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
 refresh

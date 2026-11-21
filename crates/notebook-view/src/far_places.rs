@@ -55,6 +55,7 @@ impl NotebookView {
             });
         self.run = run;
         self.place_again(Anchoring::KeepViewportOffset);
+        self.notes_changed_since_run.clear();
     }
 
     /// The place `notebook_y` pixels from the top of the notebook view, as the note heights estimate it: in the
