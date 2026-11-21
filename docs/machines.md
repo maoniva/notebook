@@ -59,16 +59,16 @@ when written; check it still holds before relying on it, and fix this file when 
 
 ### Build folders
 
-- Each worktree has its own `target` folder. Built cold, the test programs take about five minutes (294 s, 278
-  crates, 6.7 GB). Run `tools/warm-worktree.sh` first in a new worktree: it makes a reflink copy of each build
-  folder of the primary checkout's `target`, `debug`, `release` and each other target's, such as
-  `aarch64-apple-ios/debug`, in about 5 s, which owns no disk of its own until it builds, then trims from the copies
-  every build the latest builds of the workspace's crates do not reach, in about 6 s more. Its first build then
-  compiles only the workspace's own 22 crates, whose paths differ from the primary checkout's: about 20 to 50 s, and
-  4 GB of its own. Every crate from the registry stays fresh. A branch whose `Cargo.lock` differs from the primary
-  checkout's compiles what changed on top. Run again, it keeps each folder that is there and copies the others; it
-  holds cargo's locks in each source folder while it copies that folder, so a build there waits a few seconds; and
-  where no reflink copy can be made it refuses rather than copy for real.
+- Each worktree has its own `target` folder. Built cold, the test programs take about five minutes (294 s, 278 crates,
+  6.7 GB). Run `tools/warm-worktree.sh` first in a new worktree: it makes a reflink copy of each build folder of the
+  primary checkout's `target`, `debug`, `release` and each other target's, such as `aarch64-apple-ios/debug`, in about
+  5 s, which owns no disk of its own until it builds, then trims from the copies every build the latest builds of the
+  workspace's crates do not reach, in about 6 s more. Its first build then compiles only the workspace's own 22
+  crates, whose paths differ from the primary checkout's: about 20 to 50 s, and about 5 GB of its own after a
+  `verify`. Every crate from the registry stays fresh. A branch whose `Cargo.lock` differs from the primary checkout's
+  compiles what changed on top. Run again, it keeps each folder that is there and copies the others; it holds cargo's
+  locks in each source folder while it copies that folder, so a build there waits a few seconds; and where no reflink
+  copy can be made it refuses rather than copy for real.
 - Measured on 21 November 2026 in new worktrees at load averages of 8 to 12 on 12 cores: `livetree task verify`
   took 343 s with only `target/debug` copied, 232 s of it the architecture's checks compiling for iOS, macOS, the
   web and Android, and 153 s with every folder copied, 31 s of it those checks; `cargo build --release -p
