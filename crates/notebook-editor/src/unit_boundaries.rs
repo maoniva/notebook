@@ -1,4 +1,5 @@
 use host_contract::{InputOffset, TextDirection, TextUnit};
+use text_layout::CaretOffset;
 
 use crate::{CaretBlock, InputText};
 
@@ -48,19 +49,21 @@ impl UnitBoundaries<'_> {
             (TextUnit::Word, false) => {
                 (in_block > 0).then(|| paragraph.word_start_before(in_block).unwrap_or(0))
             }
-            (TextUnit::Line, true) => Some(paragraph.line_end(in_block))
-                .filter(|line_end| *line_end > in_block)
-                .or_else(|| {
-                    paragraph
-                        .character_after(in_block)
-                        .map(|next| paragraph.line_end(next))
-                }),
-            (TextUnit::Line, false) => Some(paragraph.line_start(in_block))
+            (TextUnit::Line, true) => {
+                Some(paragraph.line_end(CaretOffset::after(in_block)).text_offset)
+                    .filter(|line_end| *line_end > in_block)
+                    .or_else(|| {
+                        paragraph
+                            .character_after(in_block)
+                            .map(|next| paragraph.line_end(CaretOffset::after(next)).text_offset)
+                    })
+            }
+            (TextUnit::Line, false) => Some(paragraph.line_start(CaretOffset::after(in_block)))
                 .filter(|line_start| *line_start < in_block)
                 .or_else(|| {
                     paragraph
                         .character_before(in_block)
-                        .map(|before| paragraph.line_start(before))
+                        .map(|before| paragraph.line_start(CaretOffset::after(before)))
                 }),
             (TextUnit::Sentence | TextUnit::Paragraph | TextUnit::Document, true) => {
                 (in_block < end).then_some(end)

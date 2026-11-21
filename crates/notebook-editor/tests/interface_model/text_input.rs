@@ -4,7 +4,7 @@ use notebook_editor::{
     Action, Applied, Ask, InterfaceModel, NamedAction, ReadFirst, TextRange, ToolbarShowing,
     TypingFormat,
 };
-use notebook_model::{Formats, Selection, TextPosition};
+use notebook_model::{Affinity, Formats, Selection, TextPosition};
 
 use super::{FixedNotebook, at, caret, described, model_with};
 
@@ -112,7 +112,10 @@ fn typing_over_the_one_line_break_between_two_blocks_joins_them() {
         &mut notebook,
     );
 
-    assert_eq!(described(&applied.changes), ["Typing edit putting \"abcd\""]);
+    assert_eq!(
+        described(&applied.changes),
+        ["Typing edit putting \"abcd\""]
+    );
     assert_eq!(model.selection(), Some(caret(1, "abcd", 2)));
 }
 
@@ -219,7 +222,10 @@ fn ending_a_composition_puts_its_text_in_as_one_edit_and_keeps_the_input_method_
 
     let applied = applied(&mut model, Action::EndComposing, &mut notebook);
 
-    assert_eq!(described(&applied.changes), ["Alone edit putting \"aかなb\""]);
+    assert_eq!(
+        described(&applied.changes),
+        ["Alone edit putting \"aかなb\""]
+    );
     assert_eq!(applied.asks, []);
     assert_eq!(model.composition(), None);
     assert_eq!(model.selection(), Some(caret(1, "aかなb", 7)));
@@ -239,7 +245,10 @@ fn finishing_a_composition_the_app_ends_tells_the_platform() {
     let applied = applied(&mut model, Action::FinishComposing, &mut notebook);
 
     assert_eq!(nothing_open, Applied::default());
-    assert_eq!(described(&applied.changes), ["Alone edit putting \"aかなb\""]);
+    assert_eq!(
+        described(&applied.changes),
+        ["Alone edit putting \"aかなb\""]
+    );
     assert_eq!(applied.asks, [Ask::EndPlatformComposing]);
 }
 
@@ -415,4 +424,22 @@ fn splitting_where_the_next_block_of_the_note_may_not_be_loaded_reads_the_rest_o
 
     assert_eq!(split, Err(ReadFirst::RestOfNotes(caret(1, "ab", 1))));
     assert_eq!(typed_break, Err(ReadFirst::RestOfNotes(caret(1, "ab", 1))));
+}
+
+#[test]
+fn a_platform_selection_at_the_caret_s_own_offset_keeps_the_caret_s_affinity() {
+    let mut notebook = FixedNotebook::of(&[(1, "abc")]);
+    let line_end = TextPosition {
+        affinity: Affinity::Before,
+        ..at(1, "abc", 2)
+    };
+    let mut model = model_with(Selection::caret(line_end));
+
+    applied(
+        &mut model,
+        Action::SelectFromPlatform(caret(1, "abc", 2)),
+        &mut notebook,
+    );
+
+    assert_eq!(model.selection(), Some(Selection::caret(line_end)));
 }

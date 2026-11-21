@@ -349,10 +349,7 @@ impl NotebookApp {
 
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
         let block_top = self.block_top_on_screen(position.block)?;
-        let rect = self
-            .layouts
-            .get(&position.block)?
-            .caret_rect(position.text_offset.get());
+        let rect = self.layouts.get(&position.block)?.caret_rect(position);
         let text_left = f32::from(crate::environment::picture(self.host_state?).text_left);
         Some(Rect::new(
             Point::new(rect.origin.x + text_left, rect.origin.y + block_top),

@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use drawing::FontData;
 
-use crate::moving::words_of;
+use crate::moving::{lines_broken_inside_a_word, words_of};
 use crate::paragraph::{Highlighted, ParagraphLayout};
 use crate::style::{Paragraph, TextStyle};
 
@@ -125,6 +125,8 @@ impl Fonts {
         let mut laid_out =
             ParagraphLayout::from_parley(&layout, style.line_height, &self.font_data_by_blob);
         laid_out.words = words_of(&layout, paragraph.text);
+        laid_out.broken_inside_a_word =
+            lines_broken_inside_a_word(laid_out.lines(), paragraph.text);
         laid_out
     }
 }

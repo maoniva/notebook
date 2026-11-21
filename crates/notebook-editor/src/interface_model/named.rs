@@ -180,8 +180,7 @@ impl InterfaceModel {
             let Some(edit) = edit else {
                 return Ok(false);
             };
-            let Some(after) =
-                applying.edit_reading_notes(&edit, selection, StepJoining::Typing)?
+            let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Typing)?
             else {
                 return Ok(false);
             };

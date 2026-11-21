@@ -69,8 +69,7 @@ impl Composition {
     /// `position`, named in the block as it is shown, in the block as the library holds it, when it lies outside the
     /// composing text.
     fn in_stored_block(&self, position: TextPosition, run: LoadedRun<'_>) -> TextPosition {
-        if position.block != self.block || position.text_offset.get() < self.in_shown_block().end
-        {
+        if position.block != self.block || position.text_offset.get() < self.in_shown_block().end {
             return position;
         }
         let byte = position
@@ -79,16 +78,20 @@ impl Composition {
             .saturating_add_signed(-self.growth());
         loaded_block(run, self.block)
             .and_then(|stored| TextOffset::new(stored.block.text(), byte).ok())
-            .map_or(position, |text_offset| TextPosition {
-                block: self.block,
-                text_offset,
+            .map_or(position, |text_offset| {
+                TextPosition::new(self.block, text_offset)
             })
     }
 
     /// `over` in the blocks as the library holds them, when it covers the whole composing text.
-    pub(super) fn range_without_it(&self, over: TextRange, run: LoadedRun<'_>) -> Option<TextRange> {
+    pub(super) fn range_without_it(
+        &self,
+        over: TextRange,
+        run: LoadedRun<'_>,
+    ) -> Option<TextRange> {
         let place = |position: TextPosition| {
-            NoteBlock::place_in(run.blocks, position.block).map(|place| (place, position.text_offset.get()))
+            NoteBlock::place_in(run.blocks, position.block)
+                .map(|place| (place, position.text_offset.get()))
         };
         let composing = self.in_shown_block();
         let block_place = NoteBlock::place_in(run.blocks, self.block)?;
@@ -130,7 +133,7 @@ impl InterfaceModel {
             .filter(|character| !matches!(character, '\n' | '\r'))
             .collect();
         if text.is_empty() {
-            if range.start != range.end {
+            if !range.start.is_at(range.end) {
                 self.replace_range(range, "", applying)?;
             } else if had_composition {
                 self.select_from_platform(Selection::caret(range.start));
@@ -210,10 +213,7 @@ impl InterfaceModel {
             let byte = start.text_offset.get() + offset.min(text.len());
             TextOffset::new(shown.text(), byte)
                 .ok()
-                .map(|text_offset| TextPosition {
-                    block: start.block,
-                    text_offset,
-                })
+                .map(|text_offset| TextPosition::new(start.block, text_offset))
         };
         let anchor = at_text(selection_in_text.start.0).unwrap_or(start);
         let head = at_text(selection_in_text.end.0).unwrap_or(anchor);
@@ -267,10 +267,7 @@ impl InterfaceModel {
             let at = |byte: usize| {
                 TextOffset::new(stored.block.text(), byte)
                     .ok()
-                    .map(|text_offset| TextPosition {
-                        block: composition.block,
-                        text_offset,
-                    })
+                    .map(|text_offset| TextPosition::new(composition.block, text_offset))
             };
             Some(TextRange {
                 start: at(replaced.start)?,
@@ -329,10 +326,7 @@ impl InterfaceModel {
         ) else {
             return Ok(true);
         };
-        let at = |text_offset| TextPosition {
-            block: composition.block,
-            text_offset,
-        };
+        let at = |text_offset| TextPosition::new(composition.block, text_offset);
         self.select_from_to(TextRange {
             start: at(start),
             end: at(end),

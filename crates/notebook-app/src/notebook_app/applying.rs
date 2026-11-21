@@ -255,10 +255,7 @@ impl NotebookApp {
             .flatten()
             .collect();
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
-        let reveals = applied
-            .asks
-            .iter()
-            .any(|ask| matches!(ask, Ask::Reveal(_)));
+        let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
             self.make_change(change);
         }
@@ -375,10 +372,7 @@ impl NotebookApp {
             self.keep_input_stretch_after_typing();
         }
         let selection_moved = self.model.selection() != before.model.selection();
-        if reveals
-            || selection_moved
-            || matches!(before.action, Action::SelectFromPlatform(_))
-        {
+        if reveals || selection_moved || matches!(before.action, Action::SelectFromPlatform(_)) {
             self.caret_blink.restart(time);
         }
         if asked_anything || self.model != before.model {

@@ -434,7 +434,17 @@ impl InterfaceModel {
         }
     }
 
+    /// Sets the selection the platform names, keeping the affinity of the selection's anchor and head where the
+    /// platform names the same text offsets, since its offsets carry none.
     fn select_from_platform(&mut self, selection: Selection) {
+        let selection = self.selection().map_or(selection, |kept| {
+            let keep =
+                |set: TextPosition, kept: TextPosition| if set.is_at(kept) { kept } else { set };
+            Selection {
+                anchor: keep(selection.anchor, kept.anchor),
+                head: keep(selection.head, kept.head),
+            }
+        });
         self.let_go_of_typing_format_unless(selection);
         self.set_selection(selection);
     }

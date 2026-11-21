@@ -236,6 +236,7 @@ impl TextInputDocument for NotebookApp {
     fn caret_rect(&self, offset: InputOffset) -> Rect {
         self.input_text()
             .text_position(offset)
+            .map(|position| self.with_head_affinity(position))
             .and_then(|position| self.rect_at(position))
             .unwrap_or_default()
     }
@@ -306,7 +307,8 @@ impl TextInputDocument for NotebookApp {
             return;
         };
         let deletes = over.start.block != over.end.block
-            || (over.start != over.end && composition.text.chars().all(|c| matches!(c, '\n' | '\r')));
+            || (!over.start.is_at(over.end)
+                && composition.text.chars().all(|c| matches!(c, '\n' | '\r')));
         if deletes {
             self.wait_for_storage();
         }
@@ -350,5 +352,15 @@ impl NotebookApp {
                 anchor: offset_of(selection.anchor),
                 head: offset_of(selection.head),
             })
+    }
+}
+
+impl NotebookApp {
+    fn with_head_affinity(&self, position: TextPosition) -> TextPosition {
+        self.model
+            .selection()
+            .map(|selection| selection.head)
+            .filter(|head| head.is_at(position))
+            .unwrap_or(position)
     }
 }
