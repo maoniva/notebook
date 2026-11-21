@@ -251,8 +251,6 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
     }
 }
 
-/// Writes where `scroll_view` is scrolled to, the height of its content and the time on the system's clock, in
-/// seconds, to `Documents/scrolled-<name>.txt`.
 fn write_scrolled(scroll_view: &UIScrollView, name: &str) {
     let scrolled = format!(
         "{:.1},{:.1},{:.4}",
@@ -263,8 +261,6 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str) {
     let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
 }
 
-/// Records where `scroll_view` is scrolled to at each refresh for the seconds `argument` gives, into
-/// `Documents/scrolled-recording.txt`.
 fn record(scroll_view: &UIScrollView, argument: &str) {
     let seconds = argument.parse().unwrap_or(0.0);
     record_scrolling(

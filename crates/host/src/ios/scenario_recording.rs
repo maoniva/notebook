@@ -51,11 +51,9 @@ pub fn record_scrolling(scroll_view: &UIScrollView, seconds: f64, file: PathBuf)
         unsafe { CADisplayLink::displayLinkWithTarget_selector(target_object, sel!(refresh:)) };
     // SAFETY: `NSRunLoopCommonModes` is a constant Foundation defines and never frees, and the main run loop is this,
     // the main, thread's.
-    unsafe {
-        display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes);
-    }
+    unsafe { display_link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
     let recording = Recording {
-        scroll_view: Weak::from_retained(&scroll_view.retain()),
+        scroll_view: Weak::new(scroll_view),
         until_s: objc2_quartz_core::CACurrentMediaTime() + seconds,
         lines: String::new(),
         file,
