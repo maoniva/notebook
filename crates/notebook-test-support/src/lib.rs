@@ -22,7 +22,7 @@ mod scratch_folder;
 mod script;
 mod text;
 
-pub use content::note_of_lines;
+pub use content::notes_of_lines;
 pub use generate_command::generate_library;
 pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
 pub use reading_times::time_reads;

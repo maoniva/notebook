@@ -829,13 +829,17 @@ code units with the platforms' way of placing inserted and marked text, and the 
 - **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
   `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
   leave the gestures to the app.
-- **`hit_kind` and `Cancel`.** UIKit asks the text input view's `gestureRecognizerShouldBegin:` before any of its
-  text gestures begins, and the host lets one begin only where `hit_kind` answers `Text`. A touch that starts where
-  it answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch;
-  when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take from the view
-  arrives as `touchesCancelled:` and reaches the app as `Cancel`. A lifted list item holds the scroll view still
-  with nothing more from the host: the touch the app took never begins the scroll view's pan (under "Settled by the
-  iOS editor").
+- **`hit_kind` and `Cancel`.** UIKit asks the text input view's `gestureRecognizerShouldBegin:` before any gesture over
+  it begins: its own text gestures, which `UITextInteraction` adds to it, and the gestures of the views it lies in, such
+  as the scroll view's pan. The gate covers the text gestures only: the host lets one begin only where `hit_kind`
+  answers `Text`. The scroll view's pan begins anywhere, on text as on a note's margin, a note separator or the paper
+  below the last note, except where `hit_kind` answers `Toolbar` at the place the finger went down and while the app
+  holds a touch it took. UIKit asks about a pan once the finger has moved, so the host looks where it started. A touch
+  that starts where `hit_kind` answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a
+  `PointerId` per touch; when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take
+  from the view arrives as `touchesCancelled:` and reaches the app as `Cancel`. A lifted list item holds the scroll view
+  still with nothing more from the host: the touch the app took never begins the scroll view's pan (under "Settled by
+  the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
   type, but does not make it first responder: the keyboard rises when the person taps the text and
   `UITextInteraction` makes the view first responder, as the old app did. The app may start text input at launch

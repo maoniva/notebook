@@ -4,8 +4,11 @@ use host_contract::{
 };
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadOnly, msg_send};
+use objc2_core_foundation::CGPoint;
 use objc2_foundation::NSSet;
-use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIPress, UIPressesEvent, UITouch, UIView};
+use objc2_ui_kit::{
+    UIEvent, UIGestureRecognizer, UIPress, UIPressesEvent, UITouch, UIView,
+};
 
 use super::TextInputView;
 use crate::apple::KeyTaker;
@@ -163,6 +166,33 @@ impl TextInputView {
             // the superclass as here, and is called with the presses the app did not take and the event UIKit passed.
             let () = unsafe { msg_send![super(self), pressesEnded: &*rest, withEvent: event] };
         }
+    }
+
+    /// The window's middle and what lies under each point down it, as runs of one kind from top to bottom in the
+    /// window's points, for a scenario to aim a drag at blank paper.
+    pub fn hit_kinds_down_the_middle(&self) -> (f64, Vec<(HitKind, f64, f64)>) {
+        let Some(window) = self.window() else {
+            return (0.0, Vec::new());
+        };
+        let size = window.bounds().size;
+        let mut runs: Vec<(HitKind, f64, f64)> = Vec::new();
+        let mut y = 0.0;
+        while y < size.height {
+            let place = self.convertPoint_fromView(CGPoint::new(size.width / 2.0, y), None);
+            let kind = self
+                .app_point_of(place)
+                .and_then(|point| self.hit_kind_at(point));
+            let Some(kind) = kind else {
+                y += 1.0;
+                continue;
+            };
+            match runs.last_mut() {
+                Some((last, _, bottom)) if *last == kind => *bottom = y,
+                _ => runs.push((kind, y, y)),
+            }
+            y += 1.0;
+        }
+        (size.width / 2.0, runs)
     }
 
     fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {
