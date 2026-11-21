@@ -222,8 +222,7 @@ fn the_other_conventions_modifier_cancels_the_chord() {
 }
 
 #[test]
-fn control_with_alt_and_an_arrow_away_from_macos_runs_nothing_since_it_may_be_alt_gr_or_gnome_workspaces()
-{
+fn control_with_alt_and_an_arrow_away_from_macos_runs_nothing_as_alt_gr_or_gnome_may_mean_it() {
     use NamedKey::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp};
     let actions = [ArrowLeft, ArrowRight, ArrowUp, ArrowDown].map(|arrow| {
         action_for_key(
