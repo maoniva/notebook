@@ -12,7 +12,6 @@ use crate::environment::text_layout_environment;
 use crate::notebook_app::NotebookApp;
 
 impl NotebookApp {
-    /// The composing block as it is shown, with the composing text in it.
     pub(in crate::notebook_app) fn shown_composing_block(&self) -> Option<Block> {
         let composition = self.model.composition()?;
         let block = self.loaded_block(composition.block())?;
@@ -40,8 +39,6 @@ impl NotebookApp {
             .push(HostRequest::TextInput(TextInputRequest::EndComposing));
     }
 
-    /// Lays out the blocks a change of the composition shows differently: the block of a composition let go of as the
-    /// library holds it, unless an edit just put it, and the composing block as it is shown.
     pub(in crate::notebook_app) fn follow_composition(
         &mut self,
         before: Option<&Composition>,

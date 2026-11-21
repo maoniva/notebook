@@ -385,6 +385,7 @@ impl InterfaceModel {
                     text,
                     selection_in_text,
                     clauses,
+                    finishes_deletion: false,
                 },
                 &mut applying,
             )?,
@@ -410,7 +411,7 @@ impl InterfaceModel {
         true
     }
 
-    fn apply_unmoved(&mut self, change: UnmovedChange) {
+    const fn apply_unmoved(&mut self, change: UnmovedChange) {
         match change {
             UnmovedChange::SetSelection(selection) => self.set_selection(selection),
             UnmovedChange::LetGoOfTypingFormat => self.typing_format = None,
@@ -434,8 +435,6 @@ impl InterfaceModel {
         }
     }
 
-    /// Sets the selection the platform names, keeping the affinity of the selection's anchor and head where the
-    /// platform names the same text offsets, since its offsets carry none.
     fn select_from_platform(&mut self, selection: Selection) {
         let selection = self.selection().map_or(selection, |kept| {
             let keep =

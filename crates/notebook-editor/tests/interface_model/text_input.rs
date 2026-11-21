@@ -8,7 +8,7 @@ use notebook_model::{Affinity, Formats, Selection, TextPosition};
 
 use super::{FixedNotebook, at, caret, described, model_with};
 
-fn over(start: TextPosition, end: TextPosition) -> TextRange {
+const fn over(start: TextPosition, end: TextPosition) -> TextRange {
     TextRange { start, end }
 }
 
@@ -19,7 +19,7 @@ fn typed(start: TextPosition, end: TextPosition, text: &str) -> Action {
     }
 }
 
-fn input_range(start: usize, end: usize) -> InputRange {
+const fn input_range(start: usize, end: usize) -> InputRange {
     InputRange {
         start: InputOffset(start),
         end: InputOffset(end),

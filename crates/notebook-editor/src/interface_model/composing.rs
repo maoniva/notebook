@@ -27,11 +27,12 @@ pub struct Composition {
     pub(super) finishes_deletion: bool,
 }
 
-/// The composing text a [`super::Action::Compose`] carries.
+/// The composing text a [`super::Action::Compose`] carries, and whether opening it finishes a deletion's undo step.
 pub struct ComposingText {
     pub text: String,
     pub selection_in_text: InputRange,
     pub clauses: Vec<ComposingClause>,
+    pub finishes_deletion: bool,
 }
 
 impl Composition {
@@ -66,8 +67,6 @@ impl Composition {
             - isize::try_from(self.replaced.len()).unwrap_or(isize::MAX)
     }
 
-    /// `position`, named in the block as it is shown, in the block as the library holds it, when it lies outside the
-    /// composing text.
     fn in_stored_block(&self, position: TextPosition, run: LoadedRun<'_>) -> TextPosition {
         if position.block != self.block || position.text_offset.get() < self.in_shown_block().end {
             return position;
@@ -83,7 +82,6 @@ impl Composition {
             })
     }
 
-    /// `over` in the blocks as the library holds them, when it covers the whole composing text.
     pub(super) fn range_without_it(
         &self,
         over: TextRange,
@@ -105,7 +103,6 @@ impl Composition {
 }
 
 impl InterfaceModel {
-    /// Opens or changes the composition with `composing` over `over`.
     pub(super) fn compose(
         &mut self,
         over: TextRange,
@@ -145,15 +142,16 @@ impl InterfaceModel {
         };
         self.open_composition(
             range,
-            ComposingText { text, ..composing },
-            carries_deletion || deleted,
+            ComposingText {
+                text,
+                finishes_deletion: carries_deletion || deleted,
+                ..composing
+            },
             applying,
         );
         Ok(true)
     }
 
-    /// Where composing over `range` starts: the range itself within a block, or the caret that deleting it leaves
-    /// when it runs across blocks, with whether it deleted.
     fn start_of_composing(
         &mut self,
         range: TextRange,
@@ -182,13 +180,13 @@ impl InterfaceModel {
         &mut self,
         range: TextRange,
         composing: ComposingText,
-        finishes_deletion: bool,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) {
         let ComposingText {
             text,
             selection_in_text,
             clauses,
+            finishes_deletion,
         } = composing;
         let (start, end) = (range.start, range.end);
         let selection_before = self.selection();
@@ -230,15 +228,15 @@ impl InterfaceModel {
         applying.ask(Ask::Reveal(head));
     }
 
-    /// Types `text` over `over` when it lies beside the composition in its block, and opens the composition again
-    /// over the same text. Gives back whether it did.
     pub(super) fn type_beside_composition(
         &mut self,
         over: TextRange,
         text: &str,
-        composition: &Composition,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
+        let Some(composition) = self.composition.clone() else {
+            return Ok(false);
+        };
         let composing = composition.in_shown_block();
         let in_block = over.start.block == composition.block && over.end.block == composition.block;
         let before = over.end.text_offset.get() <= composing.start;
@@ -278,11 +276,11 @@ impl InterfaceModel {
             self.open_composition(
                 positions,
                 ComposingText {
-                    text: composition.text.clone(),
+                    text: composition.text,
                     selection_in_text,
-                    clauses: composition.clauses.clone(),
+                    clauses: composition.clauses,
+                    finishes_deletion: false,
                 },
-                false,
                 applying,
             );
         }
@@ -306,8 +304,6 @@ impl InterfaceModel {
             })
     }
 
-    /// Ends the composition, putting its text in as one edit, joined to the step before when it finishes a deletion,
-    /// and keeps the selection the input method left.
     pub(super) fn end_composition(
         &mut self,
         applying: &mut Applying<'_, impl LoadedNotebook>,
@@ -359,8 +355,6 @@ impl InterfaceModel {
         Ok(true)
     }
 
-    /// Ends the composition as [`InterfaceModel::end_composition`] does, for a change of the app's own, and asks to
-    /// tell the platform.
     pub(super) fn finish_composition(
         &mut self,
         applying: &mut Applying<'_, impl LoadedNotebook>,
@@ -373,7 +367,6 @@ impl InterfaceModel {
         Ok(true)
     }
 
-    /// Lets go of the composition without putting it in, and puts back the selection from before it.
     pub(super) fn let_go_of_composition(&mut self) -> Option<Composition> {
         let composition = self.composition.take()?;
         if let Some(before) = composition.selection_before {

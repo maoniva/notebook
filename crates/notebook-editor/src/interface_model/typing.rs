@@ -7,8 +7,6 @@ use super::{ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange,
 use crate::typing::{TypedPiece, typed_pieces};
 
 impl InterfaceModel {
-    /// Types `text` over `over` for the platform's text input: over the whole composition it goes in as an undo step
-    /// of its own, beside it in its block the composition stays open, and otherwise the composition ends first.
     pub(super) fn type_text(
         &mut self,
         over: TextRange,
@@ -28,7 +26,7 @@ impl InterfaceModel {
                 applying.change(ContentChange::EndUndoStep);
                 return Ok(true);
             }
-            if self.type_beside_composition(over, text, &composition, applying)? {
+            if self.type_beside_composition(over, text, applying)? {
                 return Ok(true);
             }
             self.end_composition(applying)?;
@@ -37,8 +35,6 @@ impl InterfaceModel {
         Ok(true)
     }
 
-    /// Replaces `range` with `text`, a line break splitting the block, and asks to reveal the selection head. A range
-    /// that is exactly the line break between two blocks joins them. Gives back whether it changed the text.
     pub(super) fn replace_range(
         &mut self,
         range: TextRange,
@@ -59,15 +55,13 @@ impl InterfaceModel {
                 }
                 None => None,
             };
-            match after {
-                Some(after) => self.set_selection(after),
-                None => {
-                    if let Some(before) = before {
-                        self.set_selection(before);
-                    }
-                    return Ok(false);
+            let Some(after) = after else {
+                if let Some(before) = before {
+                    self.set_selection(before);
                 }
-            }
+                return Ok(false);
+            };
+            self.set_selection(after);
         }
         let mut pieces = typed_pieces(text);
         if pieces.is_empty() {
@@ -107,8 +101,6 @@ impl InterfaceModel {
         Ok(edited)
     }
 
-    /// Replaces `selection` with `text` in the typing formats, as a typing edit, and moves the typing format along
-    /// with the caret. Gives back whether it planned, or had nothing to do at a caret with no text.
     pub(super) fn type_over_selection(
         &mut self,
         selection: Selection,
@@ -141,7 +133,6 @@ impl InterfaceModel {
         Ok(after.is_some())
     }
 
-    /// Splits the block at the caret as a typing edit. Gives back whether it planned.
     pub(super) fn split_at_caret(
         &mut self,
         applying: &mut Applying<'_, impl LoadedNotebook>,
@@ -164,7 +155,6 @@ impl InterfaceModel {
         Ok(after.is_some())
     }
 
-    /// Selects `range`, unless the selection is already the same range the other way round.
     pub(super) fn select_from_to(&mut self, range: TextRange) {
         let backward = Selection {
             anchor: range.end,

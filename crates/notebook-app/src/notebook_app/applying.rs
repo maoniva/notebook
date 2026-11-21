@@ -143,7 +143,7 @@ impl NotebookApp {
                     self.read_first(read);
                     reads_made.push(read);
                 }
-                Ok(applied) => return self.carry_out(applied, before, time),
+                Ok(applied) => return self.carry_out(applied, &before, time),
             }
         }
     }
@@ -242,7 +242,7 @@ impl NotebookApp {
         self.let_go_of_layouts_not_loaded();
     }
 
-    fn carry_out(&mut self, applied: Applied, before: Watched, time: HostTime) -> EventOutcome {
+    fn carry_out(&mut self, applied: Applied, before: &Watched, time: HostTime) -> EventOutcome {
         let put: HashSet<BlockId> = applied
             .changes
             .iter()
@@ -260,9 +260,12 @@ impl NotebookApp {
             self.make_change(change);
         }
         self.follow_composition(before.model.composition(), &put);
-        self.follow_model(&before, time);
+        self.follow_model(before, time);
         if from_text_input(&before.action) {
-            self.follow_text_input(&before, asked_anything, reveals, time);
+            self.follow_text_input(before, reveals, time);
+            if asked_anything || self.model != before.model {
+                self.requests.push(HostRequest::Frame);
+            }
         }
         for ask in applied.asks {
             self.carry_out_ask(ask, time);
@@ -358,25 +361,13 @@ impl NotebookApp {
         }
     }
 
-    /// Follows an action from the platform's text input or the clipboard: the input stretch takes in the blocks
-    /// typing made, the caret's blink restarts when the selection moved, the platform set it or the action reveals
-    /// the caret, and a frame is asked for when anything changed.
-    fn follow_text_input(
-        &mut self,
-        before: &Watched,
-        asked_anything: bool,
-        reveals: bool,
-        time: HostTime,
-    ) {
+    fn follow_text_input(&mut self, before: &Watched, reveals: bool, time: HostTime) {
         if matches!(before.action, Action::Type { .. } | Action::Compose { .. }) {
             self.keep_input_stretch_after_typing();
         }
         let selection_moved = self.model.selection() != before.model.selection();
         if reveals || selection_moved || matches!(before.action, Action::SelectFromPlatform(_)) {
             self.caret_blink.restart(time);
-        }
-        if asked_anything || self.model != before.model {
-            self.requests.push(HostRequest::Frame);
         }
     }
 
