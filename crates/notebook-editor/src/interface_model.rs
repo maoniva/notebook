@@ -1,12 +1,12 @@
 use host_contract::{ClipboardContent, ComposingClause, InputRange, PointerButton};
-use notebook_editing::{LoadedRun, Patch, PlannedEdit, StepJoining};
+use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
     Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, Selection, TextOffset,
     TextPosition,
 };
 
 use crate::actions::{NamedAction, NotebookEnd};
-use crate::caret_movement::{CaretBlock, SelectionWithCaretGoal};
+use crate::caret_movement::SelectionWithCaretGoal;
 use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
@@ -14,6 +14,7 @@ mod applying;
 mod composing;
 mod following;
 mod gestures;
+mod loaded_notebook;
 mod named;
 mod new_note;
 mod note_ends;
@@ -21,6 +22,7 @@ mod typing;
 
 use applying::Applying;
 pub use composing::Composition;
+pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
@@ -191,46 +193,6 @@ pub struct NamedActionReads {
     pub beside_selection: Option<Selection>,
 }
 
-/// What applying an action reads, and the ids it is given for what it makes.
-pub trait LoadedNotebook {
-    /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
-    fn run(&self) -> LoadedRun<'_>;
-    /// The loaded blocks that are laid out, as moving the caret sees them.
-    fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
-    /// The notebook's notes in order, each with its block count.
-    fn notes(&self) -> &[NoteBlockCount];
-    /// The patch Undo would apply, or why there is none.
-    fn step_to_undo(&self) -> StepPatch<'_>;
-    /// The patch Redo would apply, or why there is none.
-    fn step_to_redo(&self) -> StepPatch<'_>;
-    /// The reads already made for the action being applied.
-    fn reads_made(&self) -> &[ReadFirst];
-    /// An id for a block the action makes.
-    fn new_block_id(&mut self) -> BlockId;
-    /// An id for a note the action makes.
-    fn new_note_id(&mut self) -> NoteId;
-}
-
-/// A note of the notebook, with how many blocks it holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NoteBlockCount {
-    /// The note.
-    pub note: NoteId,
-    /// How many blocks it holds, loaded or not.
-    pub block_count: u64,
-}
-
-/// The patch an undo or a redo would apply.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StepPatch<'a> {
-    /// There is no step.
-    NoStep,
-    /// There is a step, but the blocks it changes are not loaded.
-    NotLoaded,
-    /// The patch, ready to apply.
-    Ready(&'a Patch),
-}
-
 /// What applying an action gives back.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Applied {
@@ -311,8 +273,6 @@ pub enum ReadFirst {
     RedoStep,
 }
 
-/// What a move of the selection head does with the selection anchor: moving makes the selection a caret at the head,
-/// and extending keeps the anchor where it was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum HeadMove {
     MakesCaret,

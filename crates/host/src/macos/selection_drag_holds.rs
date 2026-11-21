@@ -33,7 +33,6 @@ impl SelectionDragHold {
     }
 }
 
-/// A selection drag being held, from the drag that started it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct HoldStart {
     past_the_end: f64,

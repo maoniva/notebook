@@ -352,9 +352,6 @@ fn blocks_touched_by(run: LoadedRun<'_>, selection: Selection) -> Vec<NoteBlock>
     }
 }
 
-/// Whether applying the action reads a screen of blocks past the loaded ones beside the selection first, as moving and
-/// extending the selection, splitting a block, deleting and the changes to blocks do, since each may reach past the
-/// first or the last loaded block.
 pub(super) const fn reads_beside_selection(action: NamedAction) -> bool {
     matches!(
         action,
