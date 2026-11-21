@@ -205,11 +205,10 @@ fn act_on_app_scrolling(
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
         "scrolled" => {
-            let children: String = scroll_view
-                .child_offsets()
-                .into_iter()
-                .map(|(name, offset)| format!(",{}={offset:.1}", name.0))
-                .collect();
+            let mut children = String::new();
+            for (name, offset) in scroll_view.child_offsets() {
+                let _ = write!(children, ",{}={offset:.1}", name.0);
+            }
             write_scrolled(scroll_view, argument, &children);
         }
         "record" => record(scroll_view, argument),

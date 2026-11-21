@@ -1,12 +1,12 @@
 use geometry::whole_pixels_nearest;
-use objc2::MainThreadMarker;
 use objc2::rc::Retained;
+use objc2::{ClassType, MainThreadMarker};
 use objc2_app_kit::{
     NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSScrollView, NSScroller,
-    NSScrollerPart, NSWindow,
+    NSScrollerPart, NSTextView, NSView, NSWindow,
 };
 use objc2_core_graphics::{CGEvent, CGEventField, CGScrollEventUnit};
-use objc2_foundation::NSPoint;
+use objc2_foundation::{NSObjectProtocol, NSPoint};
 use objc2_quartz_core::CACurrentMediaTime;
 
 use super::ScrollEventPhase;
@@ -117,4 +117,44 @@ pub fn mouse_event(
         1,
         1.0,
     )
+}
+
+pub fn selection_press_point(scroll_view: &NSScrollView) -> NSPoint {
+    let frame = scroll_view.convertRect_toView(scroll_view.bounds(), None);
+    NSPoint::new(
+        frame.origin.x + frame.size.width / 2.0,
+        frame.origin.y + frame.size.height / 2.0,
+    )
+}
+
+pub fn selection_drag_point(scroll_view: &NSScrollView, past_the_end: f64) -> NSPoint {
+    let frame = scroll_view.convertRect_toView(scroll_view.bounds(), None);
+    let y = if past_the_end < 0.0 {
+        frame.origin.y + frame.size.height - past_the_end
+    } else {
+        frame.origin.y - past_the_end
+    };
+    NSPoint::new(frame.origin.x + frame.size.width / 2.0, y)
+}
+
+/// Gives a drag or a release at `pointer` to the view a selection drag pressed: posted to the program's queue for an
+/// `NSTextView`, whose own tracking loop takes it, and straight to any other view.
+pub fn give_pressed_view(
+    window: &NSWindow,
+    pressed_view: Option<&NSView>,
+    kind: NSEventType,
+    pointer: NSPoint,
+) {
+    match pressed_view {
+        Some(view) if !view.isKindOfClass(NSTextView::class()) => {
+            if let Some(event) = mouse_event(window, kind, pointer) {
+                if kind == NSEventType::LeftMouseUp {
+                    view.mouseUp(&event);
+                } else {
+                    view.mouseDragged(&event);
+                }
+            }
+        }
+        _ => post_mouse(window, kind, pointer),
+    }
 }
