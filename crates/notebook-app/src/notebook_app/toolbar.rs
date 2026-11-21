@@ -409,11 +409,9 @@ impl NotebookApp {
     fn block_top_on_screen(&self, block: BlockId) -> Option<f32> {
         let view = self.view.as_ref()?;
         let placed = view.placed(block)?;
-        let shift = self
-            .host_state
-            .map_or_else(NotesShift::default, |state| {
-                NotesShift::of(self.bounced_picture(state))
-            });
+        let shift = self.host_state.map_or_else(NotesShift::default, |state| {
+            NotesShift::of(self.bounced_picture(state))
+        });
         Some(shift.on_screen(view.distance_below_viewport_top(placed.block_top)))
     }
 

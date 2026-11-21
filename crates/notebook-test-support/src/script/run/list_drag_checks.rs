@@ -29,7 +29,10 @@ impl ScriptRun {
             .collect();
         let within_a_hundredth = |one: &f32, other: &f32| (one - other).abs() < 0.005;
         if drawn.len() == expected.len()
-            && drawn.iter().zip(expected).all(|(one, other)| within_a_hundredth(one, other))
+            && drawn
+                .iter()
+                .zip(expected)
+                .all(|(one, other)| within_a_hundredth(one, other))
         {
             return Ok(());
         }

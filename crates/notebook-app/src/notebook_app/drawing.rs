@@ -9,8 +9,8 @@ use notebook_model::BlockId;
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookApp;
-use crate::caret_placing::NotesShift;
 use super::list_dragging::block_moves;
+use crate::caret_placing::NotesShift;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct LastFrame {

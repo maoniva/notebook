@@ -171,7 +171,10 @@ impl NotebookApp {
             return None;
         }
         Some(Rect::new(
-            Point::new(0.0, shift.on_screen(view.distance_below_viewport_top(place_top))),
+            Point::new(
+                0.0,
+                shift.on_screen(view.distance_below_viewport_top(place_top)),
+            ),
             Size::new(state.area.size.width, pixels_from_whole(height)),
         ))
     }

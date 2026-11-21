@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use geometry::{Point, pixels_from_whole_i64, whole_pixels_at_most};
-use notebook_drawing::ViewportPicture;
 use notebook_drawing::BlockLayout;
+use notebook_drawing::ViewportPicture;
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
 use notebook_store::NoteBlock;
@@ -49,8 +49,9 @@ impl PlacingCaret<'_> {
     }
 
     pub fn notebook_y(&self, point: Point) -> u64 {
-        let below_viewport_top = i64::from(whole_pixels_at_most(point.y + self.shift.scroller_fraction))
-            + i64::from(self.shift.bounce);
+        let below_viewport_top =
+            i64::from(whole_pixels_at_most(point.y + self.shift.scroller_fraction))
+                + i64::from(self.shift.bounce);
         u64::try_from(self.viewport_top() + below_viewport_top).unwrap_or(0)
     }
 

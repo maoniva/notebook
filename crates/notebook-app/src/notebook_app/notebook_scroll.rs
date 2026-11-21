@@ -221,9 +221,7 @@ impl NotebookApp {
 
     fn move_viewport_with_notebook_scroll(&mut self, offset_before: f64) -> ViewportMove {
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
-        let scale = self
-            .host_state
-            .map_or(Scale(1.0), |state| state.area.scale);
+        let scale = self.host_state.map_or(Scale(1.0), |state| state.area.scale);
         let fraction_before = self
             .notebook_scroll
             .scroller_fraction_at(offset_before, scale);
