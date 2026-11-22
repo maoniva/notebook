@@ -990,6 +990,19 @@ Paths below are in `services/sync`. Its tests run with `pnpm` under `vitest` and
 The Durable Object migration `v1` lists only `Library`. Nothing was ever deployed, so the first migration can
 change.
 
+What went with the cut, found while making it (#148):
+
+- With no way to remove a device, the `revoked_at` column of `devices`, the `deviceRevoked` error, and the check of
+  it in sessions went too. The close code 4401, which the `revoked` frame shared with `unauthorized`, stays as
+  `unauthorizedCloseCode`.
+- `DELETE /lib/:id` no longer sets an alarm: it was there to collect the library's blobs. The alarm now only closes
+  sockets that never said hello.
+- The `records` table loses `blob_key` and `blob_bytes`, and the `blobs` and `link_offers` tables are gone.
+- The tests that linked a second device admit it by the recovery proof instead (`admitDevice` in
+  `test/Support/Client.ts`). The test of records by name that revoked a device while its request was read now
+  deletes the library instead, which goes through the same check in `commit`. `test/CutRoutes.test.ts` shows that every cut route answers `notFound` and
+  that no answer carries a CORS header.
+
 ### Changed
 
 | Change | Files | Why |
