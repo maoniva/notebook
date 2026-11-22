@@ -9,7 +9,7 @@ use host_contract::{
 };
 use host_macos::{
     AppKitWindowFrame, MACOS_ABILITIES, ScreenRegion, ScrollEventPhase, ScrollerMotionTracker,
-    covered_by_title_bar, frame_top_left, window_place,
+    covered_by_title_bar, frame_top_left, macos_abilities, window_place,
 };
 
 use host_test_apps::RecordingApp;
@@ -92,6 +92,22 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
             },
             preferences: PREFERENCES,
         })]
+    );
+}
+
+#[test]
+fn a_mac_app_signed_for_the_keychain_keeps_secrets_shared() {
+    assert_eq!(
+        macos_abilities(true).secrets,
+        host_contract::Secrets::Shared
+    );
+}
+
+#[test]
+fn a_mac_app_not_signed_for_the_keychain_keeps_no_secrets() {
+    assert_eq!(
+        macos_abilities(false).secrets,
+        host_contract::Secrets::Unavailable
     );
 }
 

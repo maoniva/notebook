@@ -1,6 +1,43 @@
-use host_contract::{SecretBytes, SecretStore, ServiceResult};
+use host_contract::{Secret, SecretBytes, SecretStore, ServiceFailure, ServiceResult};
 
 use crate::{PlatformKeyStore, SecretWrite};
+
+/// The service of the store the check writes its throwaway key in: the test library keys, which no library uses.
+///
+/// So the check never touches the owner's real library key. Its items sync through iCloud Keychain as library keys do.
+pub const KEY_STORE_CHECK_SERVICE: &str = "com.avinoam.notebook-rust.test-library-key";
+
+/// The store [`check_key_store`] is given on a device: [`KEY_STORE_CHECK_SERVICE`], shared as a library key is.
+#[must_use]
+pub fn key_store_check_store() -> SecretStore {
+    SecretStore {
+        service: KEY_STORE_CHECK_SERVICE.to_owned(),
+        shared: true,
+    }
+}
+
+/// The key store of a host that keeps no secrets: every request is answered unavailable.
+#[derive(Debug, Default)]
+pub struct UnavailableKeyStore;
+
+impl PlatformKeyStore for UnavailableKeyStore {
+    fn read_all(&mut self, _store: &SecretStore) -> Result<Vec<Secret>, ServiceFailure> {
+        Err(ServiceFailure::Unavailable)
+    }
+
+    fn write_new(
+        &mut self,
+        _store: &SecretStore,
+        _account: &str,
+        _bytes: &SecretBytes,
+    ) -> Result<SecretWrite, ServiceFailure> {
+        Err(ServiceFailure::Unavailable)
+    }
+
+    fn delete(&mut self, _store: &SecretStore, _account: &str) -> Result<(), ServiceFailure> {
+        Err(ServiceFailure::Unavailable)
+    }
+}
 
 /// The account of the throwaway key the check writes.
 pub const KEY_STORE_CHECK_ACCOUNT: &str = "key-store-check";

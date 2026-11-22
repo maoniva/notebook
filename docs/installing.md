@@ -42,7 +42,7 @@ tools/install-iphone.sh /var/tmp/notebook-rust/bundles/NotebookRust-device.app \
 |---|---|---|
 | The app | `/Applications/Notebook Rust.app`, or `~/Applications` when `/Applications` is not writable | installed by `xcrun devicectl device install app` |
 | The library | `~/Library/Application Support/com.avinoam.notebook-rust/library.sqlite` | `Library/Application Support/com.avinoam.notebook-rust/library.sqlite` in the app's own data container, copied by `xcrun devicectl device copy to --domain-type appDataContainer --domain-identifier com.avinoam.notebook-rust` |
-| Signing | ad hoc, by `codesign` on the Mac or `rcodesign` on Linux | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.avinoam.notebook-rust` (the team's wildcard profile if there is no exact one) and lists the phone |
+| Signing | on Linux, Apple Development with the owner's Mac development profile for `com.avinoam.notebook-rust` in the signing folder, which lets the app reach iCloud Keychain, or ad hoc when there is none; ad hoc by `codesign` on the Mac | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.avinoam.notebook-rust` (the team's wildcard profile if there is no exact one) and lists the phone |
 | The icon | `assets/icon/AppIcon.icon`, compiled by `actool` | the same |
 
 Each script keeps a library already in place, so a later install keeps what the app wrote there. `--replace-library`
@@ -63,10 +63,14 @@ tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/versio
   `tools/build-apple-linux.sh macos`, as a heavy `livetree` task, into this checkout's `target` folder, recording the
   SDK's version in the binary as a build on the Mac does. `tools/bundle-mac-linux.sh` then makes
   `target/aarch64-apple-darwin/release/Notebook Rust.app` as `tools/bundle-mac.sh` does, with the same `Info.plist`
-  (both write it with `tools/mac-info-plist.py`) and the icon compiled on the Mac, and signs it ad hoc with
-  `rcodesign`. Linux checks that the signature is ad hoc, names `com.avinoam.notebook-rust` and seals the
-  `Info.plist` and the resources; `rcodesign verify` itself fails on any ad hoc signature, so the full check is the
-  Mac's. A first build takes a few minutes, and one after a small change a few seconds.
+  (both write it with `tools/mac-info-plist.py`) and the icon compiled on the Mac, and signs it with `rcodesign`.
+  With a Mac profile in the signing folder (below) it embeds it as `Contents/embedded.provisionprofile` and signs
+  with `signing.p12`, claiming `com.apple.application-identifier`, the team and the keychain access group of
+  `com.avinoam.notebook-rust`; Linux checks that the signature names the team and claims them, and that
+  `rcodesign verify` accepts it. With none it signs ad hoc, and the app keeps no secrets and cannot sync; Linux
+  checks that the signature is ad hoc. Either way Linux checks that it names `com.avinoam.notebook-rust` and seals
+  the `Info.plist` and the resources, and the full check is the Mac's. A first build takes a few minutes, and one
+  after a small change a few seconds.
 - **`install <library>`** copies the bundle, with the library file and the tools it runs there, into
   `/var/tmp/notebook-rust/mac-app-from-linux/` on the Mac, replacing an earlier copy, and runs `tools/install-mac.sh`
   on it. That refuses while the installed app is running and keeps a library already in place; `--replace-library`
@@ -75,6 +79,16 @@ tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/versio
 - **`copy`** only copies the bundle into that folder and checks it there, and **`first-frame <library>`** copies it
   and opens its program once on a copy of the library on the display marked for agents, queueing for the lease. It
   fails unless the window is on that display and the frame log, kept in that folder, says a frame was presented.
+- **`key-store-check`** copies a bundle signed with the profile and runs its program once in the owner's login
+  session with `NOTEBOOK_KEY_STORE_CHECK` set: it writes a throwaway key in the test store
+  `com.avinoam.notebook-rust.test-library-key`, reads it back and deletes it, as the iPhone's check below does, and
+  fails unless each answer was right.
+- **The Mac profile, once, by the owner:** `tools/mac-signing-profile-wizard.sh`, on Linux with the Mac reachable,
+  walks through choosing the paid team in a throwaway Xcode project for `com.avinoam.notebook-rust`, which makes
+  "Mac Team Provisioning Profile: com.avinoam.notebook-rust"; copies it into the signing folder as
+  `mac-development.provisionprofile`, refusing one that lasts under 30 days, which is a personal team's; then
+  builds and runs `key-store-check`. The profile lasts a year and runs only on the Macs it lists; running the
+  wizard again replaces it.
 - **Once, and again when Xcode's SDK or the icon changes:** `tools/setup-apple-linux.sh macos` copies the macOS SDK
   (673 MB) and the icon as `actool` compiles it for the Mac, as for the iPhone below.
 - Tests that run on the Mac are still built there, in a checkout made by `tools/sync-mac.sh`.
@@ -133,6 +147,16 @@ build reads.
 Linux builds, bundles and signs the same app as the Mac. The owner allowed Apple's SDK and the signing key on the
 Linux machine, outside the repository (`docs/research/iphone-builds-without-the-mac.md`).
 
+- **`key-store-check`** copies a bundle signed with the profile and runs its program once in the owner's login
+  session with `NOTEBOOK_KEY_STORE_CHECK` set: it writes a throwaway key in the test store
+  `com.avinoam.notebook-rust.test-library-key`, reads it back and deletes it, as the iPhone's check below does, and
+  fails unless each answer was right.
+- **The Mac profile, once, by the owner:** `tools/mac-signing-profile-wizard.sh`, on Linux with the Mac reachable,
+  walks through choosing the paid team in a throwaway Xcode project for `com.avinoam.notebook-rust`, which makes
+  "Mac Team Provisioning Profile: com.avinoam.notebook-rust"; copies it into the signing folder as
+  `mac-development.provisionprofile`, refusing one that lasts under 30 days, which is a personal team's; then
+  builds and runs `key-store-check`. The profile lasts a year and runs only on the Macs it lists; running the
+  wizard again replaces it.
 - **Once, and again when Xcode's SDK or the icon changes:** `tools/setup-linux.sh` installs `clang`, `llvm`, `zip`
   and `rcodesign`, and `tools/setup-apple-linux.sh ios` copies the iOS SDK and the icon compiled by `actool` from the
   Mac into `~/.local/share/notebook-rust-apple/`. Nothing on Linux compiles the icon, so it is kept for each hash of
