@@ -38,7 +38,7 @@ pub enum ControlGroup {
     Copy,
     /// Paste, shown while the clipboard holds something to paste.
     Paste,
-    /// Bold, italic, underline, strikethrough and highlight.
+    /// Bold, italic, underline and strikethrough.
     Formats,
     /// The list control.
     List,
@@ -78,7 +78,6 @@ const BOLD: ToolbarControl = letters("bold", "B", TextStyle::BOLD);
 const ITALIC: ToolbarControl = letters("italic", "I", TextStyle::ITALIC);
 const UNDERLINE: ToolbarControl = letters("underline", "U", TextStyle::UNDERLINE);
 const STRIKETHROUGH: ToolbarControl = letters("strikethrough", "S", TextStyle::STRIKETHROUGH);
-const HIGHLIGHT: ToolbarControl = letters("highlight", "A", TextStyle::HIGHLIGHT);
 const LIST: ToolbarControl = picture("list", pictures::BULLET_LIST, ControlGroup::List);
 const OUTDENT: ToolbarControl = picture("outdent", pictures::OUTDENT, ControlGroup::Indents);
 const INDENT: ToolbarControl = picture("indent", pictures::INDENT, ControlGroup::Indents);
@@ -96,7 +95,6 @@ pub const FINGER_CONTROLS: &[ToolbarControl] = &[
     ITALIC,
     UNDERLINE,
     STRIKETHROUGH,
-    HIGHLIGHT,
     LIST,
     OUTDENT,
     INDENT,
@@ -122,7 +120,6 @@ pub const MOUSE_CONTROLS: &[ToolbarControl] = &[
     ITALIC,
     UNDERLINE,
     STRIKETHROUGH,
-    HIGHLIGHT,
     LARGE_HEADING,
     SMALL_HEADING,
     BODY,

@@ -1,9 +1,9 @@
-# With a mouse the toolbar is one bar of one row, as wide as its controls, 354 as `toolbar-every-control` works out,
+# With a mouse the toolbar is one bar of one row, as wide as its controls, 326 as `toolbar-every-control` works out,
 # and never wider than the app area less 12 on each side. At 390 wide it fits: it floats 8 above "Lunch", whose
 # block's top is 266, at 266 - 8 - 36 = 222, kept 12 from the left edge, so its right end is at 366.
 #
 # At 320 wide the block's top is 256, so the bar floats at 256 - 44 = 212, and it is 320 - 24 = 296 wide: its row of
-# 354 scrolls inside it, by at most 58. Bold's middle is 107 + 13 from the row's start.
+# 326 scrolls inside it, by at most 30. Bold's middle is 107 + 13 from the row's start.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -16,9 +16,9 @@ click at 60 279
 click at 60 279
 refresh
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
-expect toolbar at 12 222 354 by 36
+expect toolbar at 12 222 326 by 36
 expect control for bold at 119 227, 26 by 26
-expect control for body at 331 227, 30 by 26
+expect control for body at 303 227, 30 by 26
 
 app area 320 by 600
 refresh
@@ -26,8 +26,8 @@ expect toolbar at 12 212 296 by 36
 expect control for bold at 119 217, 26 by 26
 expect no control for body
 
-# A press on highlight that moves 50 to the left holds highlight until the mouse leaves it, scrolls nothing, and
-# highlights nothing once released away from it: a mouse's drag never scrolls the row (`toolbar-row-scrolls-on-linux`
+# A press on large heading that moves 50 to the left holds large heading until the mouse leaves it, scrolls nothing,
+# and changes nothing once released away from it: a mouse's drag never scrolls the row (`toolbar-row-scrolls-on-linux`
 # and `toolbar-row-scroller` scroll it).
 press at 250 230
 move pointer to 200 230

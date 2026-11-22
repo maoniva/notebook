@@ -3,7 +3,7 @@
 # a double click, and on the next move of the mouse after selecting with keys.
 #
 # It floats 8 above the selection's line, centred on the selection: the block's top is 246, so the 36 tall
-# toolbar's top is 266 - 8 - 36 = 222, and it is 354 wide, as `toolbar-every-control` works out.
+# toolbar's top is 266 - 8 - 36 = 222, and it is 326 wide, as `toolbar-every-control` works out.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -30,7 +30,7 @@ expect selection from note 1 block 1 offset 29 to note 1 block 1 offset 35
 expect no toolbar
 release at 380 279
 refresh
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36
 
 # A click hides it again.
 wait 1000 ms
@@ -44,7 +44,7 @@ click at 350 279
 click at 350 279
 refresh
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36
 
 # Selecting with keys hides it, and the next move of the mouse shows it over the new selection.
 press keys for move right
@@ -54,4 +54,4 @@ expect selection from note 1 block 1 offset 34 to note 1 block 1 offset 30
 expect no toolbar
 move pointer to 400 307
 refresh
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36

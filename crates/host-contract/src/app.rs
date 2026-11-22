@@ -134,6 +134,11 @@ pub struct PlatformPasteControl {
     pub ink: Colour,
     /// The colour behind its word, opaque, since a platform may draw a see-through one as black.
     pub fill: Colour,
+    /// How much of it shows, as the toolbar it lies on fades: from 0 for none of it to 255 for all of it.
+    pub opacity: u8,
+    /// It takes a press. While the toolbar fades out it takes none, and a press there goes where it would without
+    /// the control.
+    pub takes_presses: bool,
 }
 
 /// Where a view of the platform's goes over the app's drawing, in the app area: the whole rectangle it takes, and

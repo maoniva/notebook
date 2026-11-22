@@ -54,7 +54,10 @@ impl PasteControlView {
     }
 
     /// Lays the control over the place `laid` names, in the app area, which is the root view's coordinates, in its
-    /// colours, or hides it when none of it would show.
+    /// colours and at its opacity, taking touches only when it takes presses, or hides it when none of it would show.
+    ///
+    /// Its opacity is the whole view's alpha, so it fades with the toolbar drawn under it. A view that takes no touches
+    /// passes a touch on to the view under it, as a press on the fading toolbar goes where it would without it.
     ///
     /// UIKit draws the control in a process of its own from colours fixed when it is made, and does not follow a
     /// dynamic colour into another appearance, so new colours make a new control. A tap on the part that shows of a
@@ -78,6 +81,10 @@ impl PasteControlView {
             .layer()
             .setCornerRadius(CGFloat::from(clip_corner_radius));
         set_frame(&self.control.borrow(), moved_into(rect, clip));
+        self.shown_part
+            .setAlpha(CGFloat::from(laid.opacity) / CGFloat::from(u8::MAX));
+        self.shown_part
+            .setUserInteractionEnabled(laid.takes_presses);
         self.shown_part.setHidden(false);
     }
 

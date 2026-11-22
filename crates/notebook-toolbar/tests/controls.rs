@@ -112,13 +112,12 @@ fn a_mouse_has_the_list_control_indents_formats_and_headings_and_no_more_control
             "italic",
             "underline",
             "strikethrough",
-            "highlight",
             "large heading",
             "small heading",
             "body on",
         ]
     );
-    assert_eq!(toolbar.size(), Size::new(354.0, 36.0));
+    assert_eq!(toolbar.size(), Size::new(326.0, 36.0));
 }
 
 #[test]
@@ -149,7 +148,6 @@ fn a_finger_has_the_clipboard_words_while_they_apply_undo_redo_and_more() {
             "italic",
             "underline",
             "strikethrough",
-            "highlight",
             "list next bullet",
             "outdent",
             "indent",

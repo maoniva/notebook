@@ -1,0 +1,84 @@
+# The raised fill that marks the chosen heading slides from the segment chosen before to the one chosen now, over
+# 220 ms, easing out as a cubic: t ms after the change it has moved 1 - (1 - t / 220)³ of the way, so 0.578125 of it
+# after 55 ms and 0.875 after 110 ms. It slides whether the choice changed by a press on the headings or by a key,
+# and from where it is drawn when the choice changes again halfway. It does not slide as the toolbar shows: it starts
+# at the chosen segment. The app asks for frames only while it slides.
+#
+# A double click selects "noon", and the toolbar floats at 193, 222, as in `toolbar-bold`. The headings' segments are
+# 30 wide from 193 + 5 + 226 = 424, and the raised fill is drawn 2 inside a segment's track of 24, centred on the bar:
+# at 426, 456 or 486, 230, 26 by 20.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 350 279
+click at 350 279
+refresh
+expect toolbar at 193 222 326 by 36
+expect chosen heading at 486 230 26 by 20
+refresh
+expect no frame
+
+# A press on large heading slides the fill from body's segment to large heading's. The heading's taller line moves
+# the bar 10 up, as the bar keeps its distance from the block's top (`toolbar-stays-still-while-formatting`).
+click control for large heading
+expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
+refresh
+expect frame
+expect toolbar at 193 212 326 by 36
+expect chosen heading at 486 220 26 by 20
+wait 55 ms
+refresh
+expect frame
+expect chosen heading at 451.3125 220 26 by 20
+expect frame like toolbar-heading-sliding
+wait 55 ms
+refresh
+expect frame
+expect chosen heading at 433.5 220 26 by 20
+wait 110 ms
+refresh
+expect frame
+expect chosen heading at 426 220 26 by 20
+refresh
+expect no frame
+
+# The keys for small heading slide it one segment on, and a press on body halfway there slides it on from where it
+# is drawn, 0.875 of the way to small heading, the remaining 1.125 segments to body. The bar moves with the block's
+# line, 4 below large heading's place and 4 above body's.
+press keys for small heading
+refresh
+wait 110 ms
+refresh
+expect toolbar at 193 218 326 by 36
+expect chosen heading at 452.25 226 26 by 20
+click control for body
+refresh
+expect chosen heading at 452.25 230 26 by 20
+wait 110 ms
+refresh
+expect chosen heading at 481.78125 230 26 by 20
+wait 110 ms
+refresh
+expect chosen heading at 486 230 26 by 20
+refresh
+expect no frame
+
+# Hidden, the toolbar follows no choice; shown again, by a right-click that puts the caret in the large heading's
+# taller line, it starts at the chosen segment and slides nothing.
+press keys for cancel
+refresh
+wait 240 ms
+refresh
+press keys for large heading
+right click at 350 279
+refresh
+expect toolbar at 186 230 326 by 36
+expect toolbar opacity 255
+expect chosen heading at 419 238 26 by 20
+refresh
+expect no frame

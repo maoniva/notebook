@@ -1,11 +1,11 @@
-use drawing::{Colour, DisplayList};
+use drawing::DisplayList;
 use geometry::{Point, Rect, Size, whole_pixels_covering};
 use host_contract::{
     Appearance, EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime,
-    PLAIN_TEXT_FORMAT, PlatformPasteControl, PointerEvent, PointerKind, RequestId, ScrollerMotion,
-    ServiceRequest, ServiceResult,
+    PLAIN_TEXT_FORMAT, PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest,
+    ServiceResult,
 };
-use interface_kit::Theme;
+use interface_kit::{Fade, Theme};
 use notebook_editing::FRAGMENT_FORMAT;
 use notebook_editor::{Action, NamedAction, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
@@ -23,9 +23,11 @@ fn toolbar_width(state: HostState) -> f32 {
 
 #[derive(Debug, Default)]
 pub struct ShownToolbar {
-    toolbar: Option<Toolbar>,
+    pub(super) toolbar: Option<Toolbar>,
     placement: ToolbarPlacement,
-    drawn: bool,
+    pub(super) placed: bool,
+    fade: Fade,
+    pub(super) opacity: u8,
     clipboard_check: Option<RequestId>,
     clipboard_holds_paste: bool,
     hidden_over: Option<Selection>,
@@ -113,10 +115,7 @@ impl NotebookApp {
     pub(super) fn follow_toolbar_hidden(&mut self, by_cancel: bool) {
         self.toolbar.hidden_over = self.model.selection().filter(|_| by_cancel);
         self.toolbar.placement.forget();
-        if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
-            toolbar.hide();
-        }
-        if self.toolbar.drawn {
+        if self.toolbar.opacity > 0 {
             self.requests.push(HostRequest::Frame);
         }
     }
@@ -150,7 +149,7 @@ impl NotebookApp {
         pointer: &PointerEvent,
         time: HostTime,
     ) -> Option<EventOutcome> {
-        if !self.toolbar.drawn {
+        if !self.toolbar.placed {
             return None;
         }
         let response = self.toolbar.toolbar.as_mut()?.handle_pointer(pointer, time);
@@ -167,7 +166,7 @@ impl NotebookApp {
     }
 
     pub(super) fn toolbar_contains(&self, point: Point) -> bool {
-        self.toolbar.drawn
+        self.toolbar.placed
             && self
                 .toolbar
                 .toolbar
@@ -182,20 +181,33 @@ impl NotebookApp {
         shift: NotesShift,
     ) {
         let mut shown = std::mem::take(&mut self.toolbar);
+        let wanted = self.model.toolbar() == ToolbarShowing::Shown;
         if let Some(toolbar) = shown.toolbar.as_mut() {
+            if wanted && shown.opacity == 0 {
+                toolbar.hide();
+            }
             toolbar.advance(time);
         }
-        shown.drawn = self.model.toolbar() == ToolbarShowing::Shown
-            && self.place_toolbar(state, &mut shown, shift).is_some();
-        if let Some(toolbar) = shown.toolbar.as_mut().filter(|_| !shown.drawn) {
+        shown.placed = wanted && self.place_toolbar(state, &mut shown, shift).is_some();
+        if let Some(toolbar) = shown.toolbar.as_mut().filter(|_| !shown.placed) {
             toolbar.stop_scrolling();
+        }
+        let fade_times = theme_for(state).bar_fade;
+        shown.fade.show(shown.placed, time, fade_times);
+        shown.opacity = shown.fade.opacity(time, fade_times);
+        let sliding = shown
+            .toolbar
+            .as_ref()
+            .is_some_and(|toolbar| shown.opacity > 0 && !toolbar.is_still());
+        if sliding || !shown.fade.is_still(time, fade_times) {
+            self.requests.push(HostRequest::Frame);
         }
         self.toolbar = shown;
     }
 
     pub(super) fn draw_toolbar(&self, display_list: &mut DisplayList) {
-        if let (true, Some(toolbar)) = (self.toolbar.drawn, self.toolbar.toolbar.as_ref()) {
-            toolbar.draw(display_list);
+        if let Some(toolbar) = self.toolbar.toolbar.as_ref() {
+            toolbar.draw(self.toolbar.opacity, display_list);
         }
     }
 
@@ -232,7 +244,12 @@ impl NotebookApp {
     }
 
     pub(super) fn toolbar_takes_scroll(&mut self, event: &HostEvent) -> bool {
-        let Some(toolbar) = self.toolbar.toolbar.as_mut().filter(|_| self.toolbar.drawn) else {
+        let Some(toolbar) = self
+            .toolbar
+            .toolbar
+            .as_mut()
+            .filter(|_| self.toolbar.placed)
+        else {
             return false;
         };
         let response = toolbar.handle_scroll_event(event);
@@ -240,51 +257,6 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
         response.taken
-    }
-
-    /// The toolbar the last frame drew, with where it was and each control of its row, from the leading end, or
-    /// `None` when it drew none.
-    ///
-    /// A frame holds the toolbar as shapes and glyphs, so this is how a script sees where it floated and what its
-    /// controls showed.
-    #[must_use]
-    pub fn drawn_toolbar(&self) -> Option<(Rect, Vec<DrawnToolbarControl>)> {
-        let toolbar = self
-            .toolbar
-            .toolbar
-            .as_ref()
-            .filter(|_| self.toolbar.drawn)?;
-        let controls = toolbar
-            .control_looks()
-            .into_iter()
-            .map(|(action_name, look)| DrawnToolbarControl {
-                action_name,
-                on: look.on,
-                enabled: look.enabled,
-            })
-            .collect();
-        Some((toolbar.rect(), controls))
-    }
-
-    /// The controls the last frame drew, the toolbar's and the new note control, each by the name of its action,
-    /// with where it is.
-    ///
-    /// A frame holds the controls as shapes and glyphs, so this is how a script finds a control to press.
-    #[must_use]
-    pub fn drawn_controls(&self) -> Vec<(&'static str, Rect)> {
-        let mut controls = match &self.toolbar.toolbar {
-            Some(toolbar) if self.toolbar.drawn => toolbar.control_rects(),
-            _ => Vec::new(),
-        };
-        controls.extend(self.drawn_new_note_control());
-        controls
-    }
-
-    pub(super) fn drawn_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
-        let toolbar = self.toolbar.toolbar.as_ref()?;
-        toolbar
-            .platform_paste_control(paper)
-            .filter(|_| self.toolbar.drawn)
     }
 
     pub(super) fn toolbar_reach_below_caret(&mut self, state: HostState) -> u32 {

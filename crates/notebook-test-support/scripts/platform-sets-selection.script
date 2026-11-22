@@ -36,6 +36,10 @@ platform selects 12 to 12
 expect caret at note 1 block 1 offset 12
 refresh
 expect no caret drawn
+# The toolbar, hidden as the platform moved the selection, fades out over 240 ms (`toolbar-fades`).
+wait 240 ms
+refresh
+expect frame
 wait 2000 ms
 refresh
 expect no frame

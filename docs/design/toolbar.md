@@ -53,6 +53,24 @@ The owner's rule (spec #87, ticket #99):
   way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
   item back first, and hides the toolbar only when no list item is lifted.
 
+## How it appears and fades
+
+As the owner asked on 21 November 2026, the toolbar appears and fades as the context menus of macOS do, on every
+platform (`docs/research/macos-context-menu-fade.md`): it **shows whole at once**, and **fades out over 240 ms,
+easing out as a cubic**, so t ms after it hides it is drawn at (1 - t / 240)³ of its opacity. The times are the
+interface kit's `Theme::bar_fade`, and a fade in of more than no time would fade it in evenly.
+
+- All of it fades as one picture (`DisplayItem::Faded`): its shadow, fill and edge, its controls, its open menu, and
+  on a host whose paste control is the platform's, that control, at the opacity each frame names
+  (`PlatformPasteControl::opacity`).
+- A fade starts with the first frame after the toolbar shows or hides. Shown while it fades out, it goes back from
+  where it was, as does one hidden while it fades in.
+- While it fades out it stays where it was, showing what it showed, and **takes no press**: the pointer and a
+  finger reach what is under it, the platform's paste control takes no touch (`PlatformPasteControl::takes_presses`),
+  and `HitKind::Toolbar` is not answered over it. Its row and menu go back to their start when it is shown again
+  after it has faded out wholly.
+- The app asks for frames only while it fades, and draws nothing more once it is still.
+
 ## One bar, one row
 
 The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.
@@ -75,16 +93,16 @@ From the leading end, with dividers (`|`) between groups:
 
 | Pointer | Controls |
 |---|---|
-| Finger | Cut \| Copy \| Paste \| bold, italic, underline, strikethrough, highlight \| list \| outdent, indent \| headings \| Select All \| undo, redo \| more |
-| Mouse or pen | list \| outdent, indent \| bold, italic, underline, strikethrough, highlight \| headings \| more |
+| Finger | Cut \| Copy \| Paste \| bold, italic, underline, strikethrough \| list \| outdent, indent \| headings \| Select All \| undo, redo \| more |
+| Mouse or pen | list \| outdent, indent \| bold, italic, underline, strikethrough \| headings \| more |
 
 - **Cut, Copy, Paste and Select All** are words, and each is in the row only while it applies, as the Swift app's
   were: Cut and Copy while the selection holds characters, Paste while the clipboard holds something the app can
   paste (a host says so through the service `CheckClipboard`, below), and Select All while the selection holds
   characters and is not the whole note. Each runs the action of the same name, as its keys do. A word's divider comes
   and goes with it. A mouse's toolbar has none of them: the keys and the platform's menus do that work there.
-- **Highlight** sits with the formats, though the Swift toolbar had none: Phase 1 has no other way to highlight with a
-  finger.
+- **Highlight** has no control, as on the Swift toolbar: the owner took it off on 21 November 2026, for now
+  (`docs/not-yet.md`). Its keys still highlight.
 - **The list control** is one control that shows the list kind a press gives next, in the order bullet, numbered,
   checkbox, none: bullet when the blocks the selection touches are not all one list kind, numbered when they are all
   bullets, checkbox when they are all numbered, and none when they are all checkboxes. A press runs `bullet`,
@@ -92,6 +110,13 @@ From the leading end, with dividers (`|`) between groups:
 - **The headings** are one segmented control of three segments, large heading, small heading and body, on a shared
   track. The segment of the kind every block the selection touches has is drawn raised; none is when they differ. A
   press on a segment runs its action.
+- **The headings' raised fill slides** from the segment chosen before to the one chosen now, over 220 ms, easing out
+  as a cubic, as the platforms' own segmented controls move theirs, whether the choice changed by a press on a
+  segment, by a key or by the selection changing while the toolbar shows; changed again while it slides, it slides
+  on from where it is drawn. It does not slide as the toolbar shows, but starts at the chosen segment, nor when no
+  segment was chosen before or none is now. It is drawn under every segment's label, and the interface kit slides
+  any segmented control's this way (`Row::slide_segment_choices`, `Theme::segment_slide_millis`), by the time of the
+  frame, so the app asks for frames only while it slides.
 - **Undo and redo** are on a finger's toolbar only, since a phone has no keys for them, and are disabled while there is
   no step to undo or redo.
 - **More** opens a small menu by the toolbar: its items as worded controls on the same glass, 8 below the bar with
@@ -116,7 +141,7 @@ In pixels, which are points on Apple platforms.
 | Room between items | 2 | 2 |
 | Padding inside the bar, at the ends and above and below | 5 | 6 |
 | Divider: a line 1 wide with 3 on each side, this high | 16 | 20 |
-| Letters (B, I, U, S, the highlighted A), size and line | 14 / 18 | 17 / 22 |
+| Letters (B, I, U, S), size and line | 14 / 18 | 17 / 22 |
 | Words (Cut, the menu's items), size and line, with 10 on each side | 13 / 18 | 15 / 20 |
 | Segment of the headings, wide; the track's height | 30; 24 | 44; 32 |
 | Room before the headings' track | 3 | 3 |
@@ -133,7 +158,7 @@ a grid of 24 units scaled to the picture's size, stroked with round ends at 1.75
 Apple's symbols may not be bundled. The display list draws them with `DisplayItem::StrokePath` and `FillRoundedRect`,
 the bar's clip with `DisplayItem::Clip` and its shadow with `DisplayItem::RoundedRectShadow`; both renderer targets draw
 these, and the test in `drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are
-letters drawn in their own formats, the highlighted A in highlight, and the headings' segments read T1, T2 and Aa.
+letters drawn in their own formats, and the headings' segments read T1, T2 and Aa.
 
 ## Scrolling sideways
 

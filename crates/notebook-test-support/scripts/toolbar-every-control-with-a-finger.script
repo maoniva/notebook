@@ -6,8 +6,8 @@
 #
 # The row is wider than the bar, so it scrolls sideways inside it, in the platform's scroller named "toolbar row",
 # which takes a sideways pan that starts on the bar and cancels the touch it began with, so the control the finger
-# pressed does nothing. A press after the scroll reaches the control now under it. Undo starts at 811 along the row,
-# so a scroll of 560 brings it to 251.
+# pressed does nothing. A press after the scroll reaches the control now under it. Undo starts at 771 along the row,
+# so a scroll of 520 brings it to 251.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -27,14 +27,14 @@ expect no control for undo
 clipboard holds plain text "Dinner"
 clipboard answers
 refresh
-expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 
 click control for bold
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
 refresh
 expect toolbar at 16 306 358 by 50
 expect control for cut at 22 312, 46 by 38
-expect toolbar controls cut, copy, paste, bold on, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo, redo disabled, more
+expect toolbar controls cut, copy, paste, bold on, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo, redo disabled, more
 
 # Pulled past its leading end while the platform bounces, the row is drawn past it too.
 move scroller "toolbar row" to -12 dragging
@@ -48,8 +48,8 @@ expect control for cut at 22 312, 46 by 38
 move scroller "toolbar row" to 12 dragging
 finger cancelled at 338 331
 move scroller "toolbar row" to 280 dragging
-move scroller "toolbar row" to 560 decelerating
-move scroller "toolbar row" to 560 settled
+move scroller "toolbar row" to 520 decelerating
+move scroller "toolbar row" to 520 settled
 refresh
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
 expect toolbar at 16 306 358 by 50
@@ -62,10 +62,10 @@ expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
 refresh
 expect toolbar at 16 306 358 by 50
 expect control for undo at 251 312, 38 by 38
-expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo, more
+expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo, more
 
 click control for redo
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
 refresh
-expect toolbar controls cut, copy, paste, bold on, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo, redo disabled, more
+expect toolbar controls cut, copy, paste, bold on, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo, redo disabled, more
 refresh

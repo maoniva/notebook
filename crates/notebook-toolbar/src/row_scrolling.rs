@@ -20,8 +20,10 @@ impl Toolbar {
         response
     }
 
-    /// Moves the row's own momentum on to `time`, the time of the frame about to be drawn.
+    /// Moves the row's own momentum and the slide of the headings' raised fill on to `time`, the time of the frame
+    /// about to be drawn.
     pub fn advance(&mut self, time: HostTime) {
+        self.row.advance(time);
         self.row_scroll.advance(time);
         self.follow_row_scroll();
     }

@@ -12,7 +12,7 @@ click at 345 279
 click at 345 279
 refresh
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36
 press keys for move to note end
 refresh
 expect no toolbar
@@ -22,7 +22,7 @@ wait 1000 ms
 click at 345 279
 click at 345 279
 refresh
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36
 press keys for extend selection to note start
 refresh
 expect no toolbar

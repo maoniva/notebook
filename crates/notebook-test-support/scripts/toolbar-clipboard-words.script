@@ -17,10 +17,10 @@ platform selects 0 to 5
 platform asks for edit menu
 refresh
 expect unanswered clipboard requests 1
-expect toolbar controls cut, copy, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+expect toolbar controls cut, copy, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 clipboard answers
 refresh
-expect toolbar controls cut, copy, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+expect toolbar controls cut, copy, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 
 # Copy writes the selection to the clipboard, and Paste joins the row.
 click control for copy
@@ -29,16 +29,16 @@ expect unanswered clipboard requests 1
 clipboard answers
 expect clipboard plain text "Lunch"
 refresh
-expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 
 # At a caret only Paste is left of the four.
 platform selects 6 to 6
 platform asks for edit menu
 refresh
-expect toolbar controls paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo disabled, redo disabled, more
+expect toolbar controls paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, undo disabled, redo disabled, more
 clipboard answers
 refresh
-expect toolbar controls paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo disabled, redo disabled, more
+expect toolbar controls paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, undo disabled, redo disabled, more
 
 # On iOS the Paste control is the platform's own, so that iOS does not ask the person to allow the paste: the
 # toolbar keeps its place, after Cut, 46 wide, and Copy, 58, each with a divider of 7 and gaps of 2. Each frame
@@ -98,7 +98,7 @@ tap at 61 331
 expect note 1 blocks body "Lunch Lunch Lunch on March 14 at noon."
 refresh
 expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
-expect scroller "toolbar row" at 0 of 928
+expect scroller "toolbar row" at 0 of 888
 
 # In the dark appearance the word takes the dark toolbar's ink and fill, from the next frame.
 appearance changes to dark
@@ -117,17 +117,35 @@ clipboard answers
 expect note 1 blocks body "Lunch Lunch Lunch on March 14 at ."
 expect clipboard plain text "noon"
 
-# Select All, scrolled 400 into the bar, selects the whole note, and then leaves the row, since there is
+# Select All, scrolled 360 into the bar, selects the whole note, and then leaves the row, since there is
 # nothing more to select.
 platform selects 0 to 5
 platform asks for edit menu
 refresh
 clipboard answers
-move scroller "toolbar row" to 400 settled
+move scroller "toolbar row" to 360 settled
 refresh
 expect control for select all at 312 312, 88 by 38
 click control for select all
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
 refresh
-expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, undo, redo disabled, more
+expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, undo, redo disabled, more
 refresh
+
+# While the toolbar fades out (`toolbar-fades`), the platform's paste control fades with it, at the opacity each frame
+# names, and takes no press, as the toolbar takes none.
+move scroller "toolbar row" to 0 settled
+refresh
+expect paste control opacity 255 taking presses
+platform selects 3 to 3
+refresh
+expect paste control opacity 255 taking no presses
+wait 60 ms
+refresh
+expect paste control opacity 108 taking no presses
+expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
+wait 180 ms
+refresh
+expect no paste control
+refresh
+expect no frame

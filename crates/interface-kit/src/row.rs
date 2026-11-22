@@ -1,10 +1,12 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
+use host_contract::{HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 use crate::{Button, ButtonShape, Theme};
+use segment_choice::SegmentChoice;
 
 mod bar_drawing;
+mod segment_choice;
 
 /// Controls and dividers laid out side by side in one row on a rounded bar of glass, which follows the pointer over
 /// them, scrolled sideways inside the bar.
@@ -24,6 +26,8 @@ pub struct Row {
     hovered: Option<usize>,
     press: Option<Press>,
     focused: Option<usize>,
+    now: HostTime,
+    segment_choices: Vec<SegmentChoice>,
 }
 
 /// One item of a row.
@@ -100,6 +104,8 @@ impl Row {
             hovered: None,
             press: None,
             focused: None,
+            now: HostTime(std::time::Duration::ZERO),
+            segment_choices: Vec::new(),
         }
     }
 

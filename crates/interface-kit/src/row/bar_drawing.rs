@@ -25,6 +25,14 @@ impl Row {
         });
         let mut inside = DisplayList::new();
         self.draw_segment_tracks(theme, &mut inside);
+        for rect in self.segment_choice_rects() {
+            rounded(
+                &mut inside,
+                rect,
+                rect.size.width.min(rect.size.height) / 2.0,
+                theme.segment_on_fill,
+            );
+        }
         for (index, item) in self.items.iter().enumerate() {
             if *item == RowItem::Divider {
                 self.draw_divider(theme, index, &mut inside);
@@ -88,7 +96,7 @@ impl Row {
         }
     }
 
-    fn segment_rect(&self, theme: &Theme, index: usize) -> Option<Rect> {
+    pub(super) fn segment_rect(&self, theme: &Theme, index: usize) -> Option<Rect> {
         let rect = self.control_rect(index)?;
         let height = f32::from(theme.sizes.segment_track_height);
         Some(Rect::new(
@@ -118,14 +126,10 @@ impl Row {
         let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
         let fill = match (look.pointer, look.on, button.shape) {
             (PointerLook::Held, _, _) => Some(theme.held_fill),
-            (_, true, ButtonShape::Segment) => Some(theme.segment_on_fill),
-            (_, true, _) => Some(theme.on_fill),
+            (_, true, ButtonShape::Square | ButtonShape::Worded) => Some(theme.on_fill),
             (PointerLook::Hovered, false, _) => Some(theme.hovered_fill),
-            (PointerLook::Away, false, _) => None,
+            (_, true, ButtonShape::Segment) | (PointerLook::Away, false, _) => None,
         };
-        if look.on && look.pointer == PointerLook::Held && button.shape == ButtonShape::Segment {
-            rounded(display_list, fill_rect, radius, theme.segment_on_fill);
-        }
         if let Some(fill) = fill {
             rounded(display_list, fill_rect, radius, fill);
         }
@@ -168,7 +172,7 @@ fn draw_face(theme: &Theme, button: &Button, rect: Rect, display_list: &mut Disp
     }
 }
 
-fn inset(rect: Rect, by: f32) -> Rect {
+pub(super) fn inset(rect: Rect, by: f32) -> Rect {
     Rect::new(
         Point::new(rect.origin.x + by, rect.origin.y + by),
         Size::new(

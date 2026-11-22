@@ -2,15 +2,22 @@ use drawing::Colour;
 use host_contract::PointerKind;
 use text_layout::{ParagraphStyle, TextColours};
 
+use crate::{Easing, FadeTimes};
+
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Theme {
     /// The sizes, for the pointer the controls are pressed with.
     pub sizes: ControlSizes,
-    /// How long a control takes to fade in, in milliseconds.
-    pub fade_in_millis: u16,
-    /// How long a control takes to fade out, in milliseconds.
-    pub fade_out_millis: u16,
+    /// How a control fades in and out on its own, such as one shown while the mouse is over its place.
+    pub control_fade: FadeTimes,
+    /// How a bar of controls floating over the content, such as a toolbar, fades in and out: whole at once, and out
+    /// over 240 ms easing out as a cubic, as the context menus of macOS do
+    /// (`docs/research/macos-context-menu-fade.md`).
+    pub bar_fade: FadeTimes,
+    /// How long the raised fill of a segmented control takes to slide from one segment to the next, in milliseconds,
+    /// easing out as a cubic.
+    pub segment_slide_millis: u16,
     /// A row's hairline edge, drawn over its fill.
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
@@ -197,8 +204,17 @@ impl Theme {
     /// Dark ink on a light row, sized for a mouse.
     pub const LIGHT: Self = Self {
         sizes: ControlSizes::MOUSE,
-        fade_in_millis: 150,
-        fade_out_millis: 200,
+        control_fade: FadeTimes {
+            in_millis: 150,
+            out_millis: 200,
+            out_easing: Easing::Linear,
+        },
+        bar_fade: FadeTimes {
+            in_millis: 0,
+            out_millis: 240,
+            out_easing: Easing::CubicOut,
+        },
+        segment_slide_millis: 220,
         row_edge: with_alpha(LIGHT_INK, 31),
         row_fill: Colour {
             red: 255,

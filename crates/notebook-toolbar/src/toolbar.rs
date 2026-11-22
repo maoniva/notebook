@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayList};
+use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     ClippedPlace, EditMenu, HostAbilities, HostTime, PasteControl, PlatformPasteControl,
@@ -166,9 +166,11 @@ impl Toolbar {
         self.place_menu();
     }
 
-    /// Closes the menu, scrolls the row back to its leading end and stops its scrolling, as the toolbar hides.
+    /// Closes the menu, scrolls the row back to its leading end, stops its scrolling and forgets which heading was
+    /// chosen, so that the toolbar shows afresh with its raised fill at the chosen heading, sliding from nowhere.
     pub fn hide(&mut self) {
         self.menu_open = false;
+        self.row.forget_segment_choices();
         self.scroll_row_to_leading_end();
         self.stop_scrolling();
     }
@@ -244,7 +246,8 @@ impl Toolbar {
     /// Where and how the platform's paste control goes over the Paste control, when the platform draws it, with the
     /// toolbar over `paper`: the control's whole place, clipped to the bar as the toolbar's own controls are, in the
     /// toolbar's ink on the bar's fill as it shows over the paper, which the bar's shadow leaves clear, opaque, since
-    /// the platform draws a see-through fill as black; `None` when none of it lies inside the bar.
+    /// the platform draws a see-through fill as black; `None` when none of it lies inside the bar. It is drawn whole
+    /// and takes presses, as the toolbar does while it is shown.
     #[must_use]
     pub fn platform_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
         let index = self
@@ -262,6 +265,8 @@ impl Toolbar {
             },
             ink: self.theme.ink,
             fill: self.theme.row_fill.over(paper),
+            opacity: u8::MAX,
+            takes_presses: true,
         })
     }
 
@@ -328,15 +333,7 @@ impl Toolbar {
         response
     }
 
-    /// Adds the toolbar to a display list, and its menu over it when it is open.
-    pub fn draw(&self, display_list: &mut DisplayList) {
-        self.row.draw(display_list);
-        if let Some(menu) = self.open_menu() {
-            menu.draw(display_list);
-        }
-    }
-
-    fn open_menu(&self) -> Option<&Row> {
+    pub(crate) fn open_menu(&self) -> Option<&Row> {
         self.menu.as_ref().filter(|_| self.menu_open)
     }
 
@@ -366,6 +363,7 @@ impl Toolbar {
             self.row.set_on(place, on);
             self.row.set_enabled(place, enabled);
         }
+        self.row.slide_segment_choices();
         self.fit_width();
     }
 

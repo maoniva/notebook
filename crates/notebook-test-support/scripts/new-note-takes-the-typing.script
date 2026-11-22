@@ -18,7 +18,7 @@ press keys for select all
 expect selection from note 2 block 1 offset 0 to note 2 block 2 offset 5
 move pointer to 400 300
 refresh
-expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body on
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, large heading, small heading, body on
 
 press keys for new note
 expect handled
