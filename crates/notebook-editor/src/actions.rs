@@ -2,6 +2,7 @@ use host_contract::{KeyConventions, KeyEvent, KeyState, ModifierKey, NamedKey};
 use notebook_editing::MoveDirection;
 use notebook_model::{Formats, Kind};
 
+pub use crate::caret_movement::CaretMovement;
 use crate::key_chords::KeyChord;
 pub use crate::notebook_and_note_ends::{NoteEnd, NotebookEnd};
 pub use crate::text_size::TextSizeChange;
@@ -26,7 +27,10 @@ pub enum NamedAction {
     /// Splits the block at the caret, as Return does, after deleting the selection if there is one.
     SplitBlock,
     /// Deletes the selection, or the text from the caret to where the movement would take it: a character or a
-    /// word, to the left or the right. At a block's start or end it joins the block to its neighbour in the note.
+    /// word, to the left or the right, or back to the start of the line as laid out. At a block's start or end,
+    /// deleting by a character or a word joins the block to its neighbour in the note; deleting to the line start
+    /// deletes nothing at a line's start, as `NSTextView`'s `deleteToBeginningOfLine:` does, and still takes the key,
+    /// so that the platform does not delete by a rule of its own.
     Delete(CaretMovement),
     /// Writes the selection to the clipboard as a fragment, with its plain text beside it, and deletes it.
     Cut,
@@ -102,27 +106,6 @@ impl NamedAction {
                 | Self::Cancel
         )
     }
-}
-
-/// Where a move of the caret or of the selection head goes, in left to right text.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CaretMovement {
-    /// One character towards the start.
-    Left,
-    /// One character towards the end.
-    Right,
-    /// To the start of the word before.
-    WordLeft,
-    /// To the end of the word after.
-    WordRight,
-    /// One line up, keeping the caret goal.
-    Up,
-    /// One line down, keeping the caret goal.
-    Down,
-    /// To the start of the line as laid out.
-    LineStart,
-    /// To the end of the line as laid out.
-    LineEnd,
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].
@@ -346,6 +329,12 @@ pub const ACTIONS: &[ActionRow] = &[
         "delete word forward",
         &[control(DELETE)],
         &[alt(DELETE)],
+    ),
+    row(
+        Delete(LineStart),
+        "delete to line start",
+        &[shift(control(BACKSPACE))],
+        &[command(BACKSPACE)],
     ),
     row(NamedAction::Cut, "cut", &[control(X)], &[command(X)]),
     row(NamedAction::Copy, "copy", &[control(C)], &[command(C)]),

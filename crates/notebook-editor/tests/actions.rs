@@ -57,6 +57,7 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("delete forward", &["Delete"]),
     ("delete word backward", &["Control+Backspace"]),
     ("delete word forward", &["Control+Delete"]),
+    ("delete to line start", &["Shift+Control+Backspace"]),
     ("cut", &["Control+X"]),
     ("copy", &["Control+C"]),
     ("paste", &["Control+V"]),
@@ -132,6 +133,7 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("delete forward", &["Delete"]),
     ("delete word backward", &["Alt+Backspace"]),
     ("delete word forward", &["Alt+Delete"]),
+    ("delete to line start", &["Command+Backspace"]),
     ("cut", &["Command+X"]),
     ("copy", &["Command+C"]),
     ("paste", &["Command+V"]),
@@ -417,6 +419,7 @@ fn a_line_break_and_a_deletion_from_the_platform_name_the_typing_actions() {
             action_for_text_command(delete(Forward, TextUnit::Character)),
             action_for_text_command(delete(Backward, TextUnit::Word)),
             action_for_text_command(delete(Forward, TextUnit::Word)),
+            action_for_text_command(delete(Backward, TextUnit::Line)),
             action_for_text_command(delete(Forward, TextUnit::Paragraph)),
         ],
         [
@@ -425,6 +428,7 @@ fn a_line_break_and_a_deletion_from_the_platform_name_the_typing_actions() {
             Some(NamedAction::Delete(CaretMovement::Right)),
             Some(NamedAction::Delete(CaretMovement::WordLeft)),
             Some(NamedAction::Delete(CaretMovement::WordRight)),
+            Some(NamedAction::Delete(CaretMovement::LineStart)),
             None,
         ]
     );
