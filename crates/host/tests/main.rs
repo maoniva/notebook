@@ -14,6 +14,7 @@ mod macos_host;
 mod macos_keys;
 #[cfg(target_os = "macos")]
 mod macos_pasteboard;
+mod one_present_per_commit;
 mod recording_app;
 mod refresh_rates;
 mod scroll_comparison;

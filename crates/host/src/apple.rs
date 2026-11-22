@@ -20,6 +20,8 @@ pub use key_rule::{KeyFacts, KeyTaker};
 pub use layer_drawing::LayerDrawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) use main_thread_wake::MainThreadWake;
+#[cfg(target_os = "ios")]
+pub(crate) use main_thread_wake::{release_arc, retain_arc};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) use pasteboard_types::pasteboard_type;
 pub use scroller_host::{ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize};

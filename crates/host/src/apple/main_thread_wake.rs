@@ -24,8 +24,8 @@ impl MainThreadWake {
         let mut context = CFRunLoopSourceContext {
             version: 0,
             info: Arc::as_ptr(&perform).cast_mut().cast::<c_void>(),
-            retain: Some(retain::<F>),
-            release: Some(release::<F>),
+            retain: Some(retain_arc::<F>),
+            release: Some(release_arc::<F>),
             copyDescription: None,
             equal: None,
             hash: None,
@@ -65,14 +65,24 @@ impl MainThreadWake {
     }
 }
 
-unsafe extern "C-unwind" fn retain<F>(info: *const c_void) -> *const c_void {
-    // SAFETY: `info` is the pointer `MainThreadWake::new` took from `Arc::as_ptr`, whose `Arc` is still counted.
+/// A run loop context's `retain` for an `info` that points at the value of an `Arc<F>`: counts one more `Arc`.
+///
+/// # Safety
+///
+/// `info` must be a pointer taken from `Arc::as_ptr` of an `Arc<F>` that is still counted.
+pub unsafe extern "C-unwind" fn retain_arc<F>(info: *const c_void) -> *const c_void {
+    // SAFETY: the caller promises `info` came from `Arc::as_ptr` of an `Arc<F>` that is still counted.
     unsafe { Arc::increment_strong_count(info.cast::<F>()) };
     info
 }
 
-unsafe extern "C-unwind" fn release<F>(info: *const c_void) {
-    // SAFETY: `info` is the pointer `MainThreadWake::new` took from `Arc::as_ptr`, retained once for this release.
+/// A run loop context's `release` for an `info` that [`retain_arc`] retained: counts one `Arc` fewer.
+///
+/// # Safety
+///
+/// `info` must be a pointer taken from `Arc::as_ptr` of an `Arc<F>`, counted once for this release.
+pub unsafe extern "C-unwind" fn release_arc<F>(info: *const c_void) {
+    // SAFETY: the caller promises `info` came from `Arc::as_ptr` of an `Arc<F>` counted once for this release.
     unsafe { Arc::decrement_strong_count(info.cast::<F>()) };
 }
 

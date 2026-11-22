@@ -23,7 +23,9 @@ mod root_view;
 mod scroller_applying;
 
 use super::IOS_ABILITIES;
+use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
+use super::one_present_per_commit::AfterCommit;
 use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
@@ -65,6 +67,8 @@ pub struct ScrollViewIvars {
     scroller: Cell<Option<ScrollerName>>,
     children: RefCell<ChildScrollViews>,
     moving_refreshes: MovingRefreshes,
+    held_frame_refresh: MovingRefreshes,
+    commit_ends: OnceCell<CommitEnds>,
 }
 
 struct AfterLayout {
@@ -111,6 +115,12 @@ define_class!(
 
         #[unsafe(method(keepMovingRefreshRate:))]
         fn keep_moving_refresh_rate(&self, _display_link: &CADisplayLink) {}
+
+        #[unsafe(method(presentHeldFrame:))]
+        fn present_held_frame(&self, _display_link: &CADisplayLink) {
+            self.ivars().held_frame_refresh.stop();
+            self.need_layout();
+        }
     }
 
     unsafe impl NSObjectProtocol for HostScrollView {}
@@ -173,6 +183,8 @@ impl HostScrollView {
             scroller: Cell::new(None),
             children: RefCell::new(ChildScrollViews::default()),
             moving_refreshes: MovingRefreshes::default(),
+            held_frame_refresh: MovingRefreshes::default(),
+            commit_ends: OnceCell::new(),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -194,6 +206,13 @@ impl HostScrollView {
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
+        let weak_scroll_view = Weak::new(&*scroll_view);
+        let commit_ends = CommitEnds::observe(mtm, move || {
+            if let Some(scroll_view) = weak_scroll_view.load() {
+                scroll_view.end_commit();
+            }
+        });
+        let _ = scroll_view.ivars().commit_ends.set(commit_ends);
         let center = NSNotificationCenter::defaultCenter();
         let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
         // SAFETY: the name is a constant string that UIKit defines and never frees.
@@ -287,6 +306,20 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
+        }
+    }
+
+    fn end_commit(&self) {
+        let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
+            return;
+        };
+        if running.drawing.end_commit() == AfterCommit::LayOutAtNextRefresh {
+            drop(running);
+            let target: &AnyObject = self.as_ref();
+            // SAFETY: the scroll view defines `presentHeldFrame:` taking the display link as its one argument.
+            unsafe {
+                (self.ivars().held_frame_refresh).start(target, sel!(presentHeldFrame:));
+            };
         }
     }
 
@@ -398,7 +431,9 @@ impl HostScrollView {
             self.need_layout();
         }
         self.cover_content_with_text_input_view();
-        if let Some(paste_control) = self.ivars().paste_control.get() {
+        if let Some(paste_control) = self.ivars().paste_control.get()
+            && !running.drawing.frame_owed()
+        {
             paste_control.place(host.paste_control());
         }
         Some(AfterLayout {
