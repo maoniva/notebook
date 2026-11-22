@@ -1,4 +1,9 @@
-use host_ios::{CaretBox, FloatingCaret, TextCaretLook};
+use host_ios::{CaretBox, FloatingCaret, TextCaretLook, TextShown};
+
+const SHOWN: TextShown = TextShown {
+    top: 1250.0,
+    bottom: 1728.0,
+};
 
 const TEXT_CARET_AT_THE_START: CaretBox = CaretBox {
     x: 4.0,
@@ -165,7 +170,7 @@ fn the_caret_in_the_text_follows_a_floating_caret_held_above_the_text_shown_from
     caret.text_scrolled(-300.0);
 
     assert_eq!(
-        caret.text_caret_aim(TEXT_CARET_AT_THE_START, 1250.0, 1728.0),
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN),
         Some((5.0, 1261.0))
     );
 }
@@ -176,7 +181,7 @@ fn the_caret_in_the_text_follows_a_floating_caret_held_below_the_text_shown_from
     caret.begin(5.0, 1752.8);
 
     assert_eq!(
-        caret.text_caret_aim(TEXT_CARET_AT_THE_START, 1250.0, 1728.0),
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN),
         Some((5.0, 1717.0))
     );
 }
@@ -187,7 +192,27 @@ fn the_caret_in_the_text_follows_a_floating_caret_within_the_text_shown_to_its_m
     caret.begin(49.3, 1500.0);
 
     assert_eq!(
-        caret.text_caret_aim(TEXT_CARET_AT_THE_START, 1250.0, 1728.0),
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN),
         Some((49.3, 1500.0))
+    );
+}
+
+#[test]
+fn the_keyboards_hit_test_past_the_text_shown_lands_inside_it() {
+    let mut caret = FloatingCaret::default();
+    caret.begin(5.0, 1500.0);
+    caret.text_scrolled(-300.0);
+
+    assert_eq!(
+        caret.in_text_shown((5.0, 1500.0), 20.0, SHOWN),
+        (5.0, 1260.0)
+    );
+    assert_eq!(
+        caret.in_text_shown((5.0, 2100.0), 20.0, SHOWN),
+        (5.0, 1718.0)
+    );
+    assert_eq!(
+        caret.in_text_shown((5.0, 1700.0), 20.0, SHOWN),
+        (5.0, 1400.0)
     );
 }

@@ -31,6 +31,25 @@ pub struct CaretBox {
     pub height: f64,
 }
 
+/// The part of the text input view the person sees, in points from its top: the text between the status bar and the
+/// keyboard or the home indicator.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextShown {
+    /// Where it starts.
+    pub top: f64,
+    /// Where it ends.
+    pub bottom: f64,
+}
+
+impl TextShown {
+    /// `y` kept at least half a caret of `caret_height` inside it.
+    #[must_use]
+    pub fn keep_caret_inside(self, y: f64, caret_height: f64) -> f64 {
+        let half = caret_height / 2.0;
+        y.clamp(self.top + half, (self.bottom - half).max(self.top + half))
+    }
+}
+
 /// The caret that follows the finger while the keyboard's space bar is held and dragged, as `UITextView` draws it.
 ///
 /// The keyboard moves the selection itself, a character at a time; this caret moves with every point it reports,
@@ -111,21 +130,28 @@ impl FloatingCaret {
     }
 
     /// The point the caret in the text is put nearest while the text scrolls under the floating caret: the floating
-    /// caret's middle, kept between `shown_top` and `shown_bottom`, the part of the text input view the person sees,
-    /// so that the caret stays on screen when the floating caret is held past an edge.
+    /// caret's middle, kept inside the text shown, so that the caret stays on screen when the floating caret is held
+    /// past an edge.
     #[must_use]
-    pub fn text_caret_aim(
-        &self,
-        text_caret: CaretBox,
-        shown_top: f64,
-        shown_bottom: f64,
-    ) -> Option<(f64, f64)> {
+    pub fn text_caret_aim(&self, text_caret: CaretBox, shown: TextShown) -> Option<(f64, f64)> {
         let floating = self.floating_box(text_caret)?;
-        let half = floating.height / 2.0;
-        let middle_y = (floating.y + half).clamp(
-            shown_top + half,
-            (shown_bottom - half).max(shown_top + half),
-        );
-        Some((floating.x + floating.width / 2.0, middle_y))
+        let middle_y = floating.y + floating.height / 2.0;
+        Some((
+            floating.x + floating.width / 2.0,
+            shown.keep_caret_inside(middle_y, floating.height),
+        ))
+    }
+
+    /// Where a point `(x, y)` the keyboard gives during this float lies in the text, kept inside the text shown: a
+    /// hit test there puts a caret of `caret_height` on screen however far past an edge the floating caret is held.
+    #[must_use]
+    pub fn in_text_shown(
+        &self,
+        point: (f64, f64),
+        caret_height: f64,
+        shown: TextShown,
+    ) -> (f64, f64) {
+        let (x, y) = self.in_text(point.0, point.1);
+        (x, shown.keep_caret_inside(y, caret_height))
     }
 }
