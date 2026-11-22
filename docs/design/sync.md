@@ -324,10 +324,9 @@ the client sends exactly these fields (after the changes in "The server"):
 | `GET /lib/:id/socket` | first frame `{"type":"hello","token":…}` | `ready`, `changesAvailable`, `libraryDeleted`, `unauthorized` |
 
 - **Refusals** are `{error}` with the HTTP status of each: `badRequest` (400, with a `message`), `unauthorized`,
-  `notLinked` and `deviceRevoked` (401), `notFound` (404), `generationMismatch` (409, with the `generation`),
-  `libraryExists` (409), `cursorExpired` (410), `tooLarge` (413), `retry` (429, with `retryAfter` in seconds, 1 to
-  86,400), `internal` (500) and `quotaExceeded` (507). `blobExists` is cut with the blobs; `deviceRevoked` stays
-  because the Worker still checks a device's revoked time when a session opens, though nothing now revokes one.
+  and `notLinked` (401), `notFound` (404), `generationMismatch` (409, with the `generation`), `libraryExists` (409),
+  `cursorExpired` (410), `tooLarge` (413), `retry` (429, with `retryAfter` in seconds, 1 to 86,400), `internal`
+  (500) and `quotaExceeded` (507). `blobExists` and `deviceRevoked` are cut with the blobs and the revoke route.
 - **The admission counter is at most 4,294,967,295**, since a proof's info holds it in four bytes; a reply with a
   larger counter is refused as a body that breaks the protocol.
 - **A version is the server's sequence number** of the write that made it. A save with `expectedVersion: null`

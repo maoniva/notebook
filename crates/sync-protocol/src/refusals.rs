@@ -16,8 +16,6 @@ pub enum ErrorReply {
     Unauthorized,
     /// The device is not one of the library's devices.
     NotLinked,
-    /// The device was removed from the library.
-    DeviceRevoked,
     /// The library or the record does not exist, or an admission proof is wrong.
     NotFound,
     /// The request is of another generation.
@@ -49,7 +47,7 @@ impl ErrorReply {
     pub const fn http_status(&self) -> u16 {
         match self {
             Self::BadRequest { .. } => 400,
-            Self::Unauthorized | Self::NotLinked | Self::DeviceRevoked => 401,
+            Self::Unauthorized | Self::NotLinked => 401,
             Self::NotFound => 404,
             Self::GenerationMismatch { .. } | Self::LibraryExists => 409,
             Self::CursorExpired => 410,
