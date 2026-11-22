@@ -18,6 +18,10 @@ The owner's rule (spec #87, ticket #98): the toolbar shows at the moments iOS wo
 - A tap anywhere outside the toolbar hides it: on the text, where the platform moves the selection, and on the paper
   or a control, where the touch comes to the app. Starting to type or compose hides it, and so does a scroll by the
   person, as before.
+- A tap on the paper above a note's first block or below its last, which puts the caret at the note's start or end,
+  shows it while the keyboard is up, as the owner asked on 21 November 2026: the note is already being edited, and
+  the paper holds no caret of the platform's to tap in place. With the keyboard down the tap only places the caret
+  and raises the keyboard, as a first tap on the text does.
 
 A host whose `edit_menu` is `OnRequest` never shows the platform's edit menu by itself, and sends
 `HostEventKind::EditMenuWanted` in its place, which the app applies as `Action::EditMenuWanted`. It says whether a

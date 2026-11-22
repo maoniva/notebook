@@ -110,9 +110,18 @@ impl NotebookApp {
             },
             time,
         );
-        if near.is_some() {
-            self.raise_keyboard();
+        if near.is_none() {
+            return;
         }
+        if self.keyboard_is_up() {
+            self.apply_action(Action::ShowToolbar, time);
+        }
+        self.raise_keyboard();
+    }
+
+    fn keyboard_is_up(&self) -> bool {
+        self.host_state
+            .is_some_and(|state| state.area.keyboard.is_some())
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
