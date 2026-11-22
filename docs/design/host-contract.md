@@ -694,13 +694,14 @@ HostEventKind::ServiceReply { id: RequestId, result: ServiceResult }
 - `ServiceResult::Failed(ServiceFailure)` is the reply when the platform refused (`Refused`) or has no such service
   (`Unavailable`).
 
-Phase 1 needs two services, the clipboard and haptics:
+Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key store:
 
 | `ServiceRequest` | Reply | Notes |
 |---|---|---|
 | `WriteClipboard(ClipboardContent)` | `ClipboardWritten` | What cut and copy carry |
 | `ReadClipboard { formats: Vec<String> }` | `ClipboardRead(ClipboardContent)` | What paste reads |
 | `PlayHaptic(Haptic)` | `HapticPlayed` | Sent only to a host whose `haptics` is `Played` (below). The app waits for nothing in the reply. |
+| `ReadSecrets { store }`, `WriteSecret { store, account, bytes }`, `DeleteSecret { store, account }` | `SecretsRead(Vec<Secret>)`; `SecretWritten` or `SecretAlreadyThere(bytes)`; `SecretDeleted` | The host's key store, which never overwrites a secret: `docs/design/sync.md`, "The host's key store" |
 | `CheckClipboard { formats: Vec<String> }` | `ClipboardChecked(bool)` | Whether the clipboard holds any of the formats, without reading it, so the platform does not ask the person to allow a paste. Asked for a finger's toolbar, which shows Paste only while it is `true` (`docs/design/toolbar.md`). A host that cannot tell answers `Failed(Unavailable)`. |
 
 ```
@@ -805,6 +806,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `PlatformPasteControlPressed`, which the app takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
+| `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and shows no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
@@ -1274,7 +1276,7 @@ against the same promises a real host keeps:
   comes back as a `Frame` holding its display list. An image of a frame, `host_test::draw_image`, through
   `drawing-vello`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
-  answers them.
+  answers them; the key store's, from a `TestKeyStore` the test gives it, when the test asks it to answer them.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a
   unit boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a
   service request id is never used twice, `Close` comes only after `CloseRequested`, and a change made through

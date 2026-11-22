@@ -62,7 +62,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, and the scene watcher a scenario tool is told of the scene by | Notebook types |
 | `host-linux` | The host for Linux, on winit: its window, drawn on the graphics card through Vulkan, the window's input and input methods, and the X11 clipboard | Notebook types |
 | `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard | Notebook types |
-| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
+| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
 | `host-test` | The test host | A window |
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
@@ -78,6 +78,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, edge scrolling while selecting and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
 | `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
 | `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
+| `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
@@ -104,7 +105,7 @@ A crate depends only on crates in a lower layer.
 3  notebook-editor     notebook-drawing     interface-kit
 2  notebook-library    notebook-view        text-layout     host-contract
 1  notebook-editing    notebook-store       drawing
-0  notebook-model      geometry
+0  notebook-model      geometry         sync-protocol
 
 adapters, used only by layer 6 and by tests:
    host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite
@@ -128,8 +129,10 @@ kit crates and which crates may see each heavy library, and the folders where `u
    `host-driving`, graphics libraries in `drawing-vello`, and the renderer in `drawing-vello` alone; Apple bindings
    in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
    the graphics card and windowing libraries reach them; the SQLite driver in
-   `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
-   libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
+   `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
+   `sync-protocol`. All but `text-layout` and `sync-protocol` are adapters, so those heavy libraries and the
+   Notebook code are two trees that meet only in the programs, which keeps builds fast. `sync-protocol`'s libraries
+   are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
 4. Database queries appear only in `notebook-store`.
 5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
    `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
@@ -279,6 +282,8 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
+| Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
+| Sync's JSON | serde_json, on serde | `sync-protocol` |
 
 The clipboard is clipboard-rs rather than the survey's arboard because arboard writes only text, HTML and images
 on Linux, and the host contract's clipboard carries representations under any name, the app's own format among them.

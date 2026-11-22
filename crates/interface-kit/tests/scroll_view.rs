@@ -35,6 +35,7 @@ fn state(scrolling: Scrolling) -> HostState {
             edit_menu: EditMenu::None,
             paste_control: PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
+            secrets: host_contract::Secrets::Unavailable,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

@@ -204,6 +204,22 @@ the next, and telling the person why a library was refused, are not built (`docs
 - A development profile lasts a year. When Xcode's team profile has expired, opening any iOS project in Xcode with
   the team signed in makes a new one.
 
+## Checking the key store on the iPhone
+
+With the phone connected to the Mac and the app installed by `tools/install-iphone.sh`, this launches the app's key
+store check instead of the notebook (`docs/design/sync.md`, "The host's key store"):
+
+```
+xcrun devicectl device process launch --device <device> --terminate-existing --console \
+  --environment-variables '{"NOTEBOOK_KEY_STORE_CHECK": "1"}' com.avinoam.notebook-rust
+```
+
+It writes a throwaway key of 17 bytes as the account `key-store-check` of the test store
+`com.avinoam.notebook-rust.test-library-key`, which no library uses, so the owner's library key is never touched;
+writes it again with other bytes; reads it back; deletes it; and reads again. Each call and its answer goes to the
+console, without the key's bytes, and the last line says `key store check passed` or `failed`. The item syncs while
+it lives, so another device may see it for a moment; the delete removes it from every device.
+
 ## Deploying the sync Worker
 
 The sync Worker in `services/sync` runs on the owner's Cloudflare account, on the free plan

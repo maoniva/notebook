@@ -1,6 +1,7 @@
 //! Tests of `host-test` through its public interface, driving small apps.
 
 mod events;
+mod key_store;
 mod moving_rectangle;
 mod recording_app;
 mod requests;

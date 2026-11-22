@@ -88,6 +88,7 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 edit_menu: host_contract::EditMenu::None,
                 paste_control: host_contract::PasteControl::Drawn,
                 covered_top: host_contract::CoveredTop::Backed,
+                secrets: host_contract::Secrets::Unavailable,
             },
             preferences: PREFERENCES,
         })]

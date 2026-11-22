@@ -299,6 +299,12 @@ The Solid tests to port beside these:
 | `services/sync/test/AuthExpiry.test.ts` | A challenge lives 60 s and a session 7 days, to the millisecond |
 | `services/sync/test/Recovery.test.ts`, `packages/sync-client/test/Account/Recovery.test.ts` (first two tests) | A proof admits a device and moves the counter; a used proof is refused and the next works; a wrong proof leaves the counter |
 
+`sync-protocol` holds the rules of these tests that need no server: the vectors, base64url, the bodies, the envelope,
+a key whose hash is not the device id, a signature over another library's message, the lifetimes of a challenge and a
+session, and a proof against its verifier and the next. What the server keeps between requests, such as the claim's
+retry, a challenge used once and bound to its device, `notLinked`, and a counter that moves, is tested on
+`sync-test-server` and the Worker by the contract scenarios under "Testing".
+
 ## Talking to the server
 
 Every body is JSON; bytes travel as unpadded base64url. The Worker refuses a body with a field it does not know, so
@@ -317,6 +323,12 @@ the client sends exactly these fields (after the changes in "The server"):
 | `DELETE /lib/:id` | | `{ok}` |
 | `GET /lib/:id/socket` | first frame `{"type":"hello","token":…}` | `ready`, `changesAvailable`, `libraryDeleted`, `unauthorized` |
 
+- **Refusals** are `{error}` with the HTTP status of each: `badRequest` (400, with a `message`), `unauthorized`,
+  and `notLinked` (401), `notFound` (404), `generationMismatch` (409, with the `generation`), `libraryExists` (409),
+  `cursorExpired` (410), `tooLarge` (413), `retry` (429, with `retryAfter` in seconds, 1 to 86,400), `internal`
+  (500) and `quotaExceeded` (507). `blobExists` and `deviceRevoked` are cut with the blobs and the revoke route.
+- **The admission counter is at most 4,294,967,295**, since a proof's info holds it in four bytes; a reply with a
+  larger counter is refused as a body that breaks the protocol.
 - **A version is the server's sequence number** of the write that made it. A save with `expectedVersion: null`
   creates; with a version it updates and conflicts with any other live version.
 - **Limits the client keeps**: at most 400 records and 2,000,000 bytes of sealed payloads in one push, below the
@@ -859,11 +871,19 @@ Heavy libraries, each seen only by the crates beside it:
 | Kind | Libraries | Crates |
 |---|---|---|
 | Cryptography | `p256` 0.14.0 (with `ecdsa`), `aes-gcm` 0.11.1, `hkdf` 0.13.0, `sha2` 0.11.1 | `sync-protocol` |
-| JSON | `serde` 1.0.229, `serde_json` 1.0.154 | `sync-protocol` |
+| JSON | `serde_json` 1.0.154, on `serde` 1.0.229 | `sync-protocol` |
 | Network | `ureq` 3.5.2, `tungstenite` 0.30.0, `rustls` 0.23.46 (no default features, `ring`), `rustls-platform-verifier` 0.7.1, `ring` | `notebook-sync-net` |
 
 Versions were read from crates.io on 22 November 2026; those below 1.0 are pinned exactly (`docs/architecture.md`,
 "Libraries").
+
+- **`serde` is not kept to one crate.** winit and parley reach it already, so `layers.toml` names only `serde_json`
+  as heavy, seen by `sync-protocol` and by the `xtask` tool. A crate that depends on `sync-protocol` reaches
+  `serde_json` and the cryptography through it, and is added beside them in `layers.toml` when its code lands.
+- **No randomness in the cryptography.** `p256` and `aes-gcm` are built without default features, so neither brings
+  `getrandom`, which does not build for the web without a feature of its own. The device key is made from a scalar
+  of 32 random bytes the caller passes (and tries again in the rare case it is not below the curve's order), and a
+  signature takes its nonce from RFC 6979, which needs none.
 
 - **RustCrypto in the protocol, ring only under TLS.** `sync-protocol` must compile for the web and Android (rule 7).
   The RustCrypto crates are Rust alone; ring builds C and assembly for its target, which the check for Android cannot
@@ -881,7 +901,10 @@ A host service, since it answers later (`docs/design/host-contract.md`, "Host se
 |---|---|---|
 | `ReadSecrets { store }` | `SecretsRead(Vec<Secret { account, bytes }>)` | Every item of the store |
 | `WriteSecret { store, account, bytes }` | `SecretWritten` or `SecretAlreadyThere(bytes)` | Never overwrites |
-| `DeleteSecret { store, account }` | `SecretDeleted` | |
+| `DeleteSecret { store, account }` | `SecretDeleted` | Also when the store did not hold it |
+
+The bytes are `SecretBytes`, which print as their count alone, so that no log, panic or failed test prints a key.
+A host refuses (`Failed(Refused)`) an account it cannot keep, such as one that is not a plain file name on Linux.
 
 `SecretStore { service, shared }` names the items: `shared` true for library keys, which reach the person's other
 devices, and false for the device key, which stays on this one. A host answers `Failed(Unavailable)` when it cannot
@@ -889,8 +912,8 @@ keep secrets.
 
 | | iPhone, and the Mac once signed with a profile | Linux | The Mac signed ad hoc |
 |---|---|---|---|
-| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.avinoam.notebook-rust.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and renamed | `Failed(Unavailable)` |
-| The device key | The same calls with the service `com.avinoam.notebook-rust.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-key` in the data folder, 0600 | `Failed(Unavailable)` |
+| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.avinoam.notebook-rust.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update; `errSecMissingEntitlement` answers `Failed(Unavailable)` (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and hard-linked into place, which fails when the file is there, so not even another program writing at once overwrites a key | `Failed(Unavailable)` |
+| The device key | The same calls with the service `com.avinoam.notebook-rust.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-keys/<account>` in the data folder, kept as library keys are | `Failed(Unavailable)` |
 
 The host ability `secrets: Secrets` says which: `Shared` (the iPhone, and the Mac once signed), `DeviceOnly`
 (Linux) or `Unavailable` (the Mac signed ad hoc, and the test host unless a test gives it a store). Shared code runs
@@ -898,7 +921,24 @@ the same way for `Shared` and `DeviceOnly`; on Linux only a test or a developer 
 place (`tools/sync-library-key.py`), and joining from the app on Linux is a row in `docs/not-yet.md`. With
 `Unavailable` the app starts no sync and shows no sync status: until the Mac is signed with a profile it cannot sync.
 
-On Linux the service names the folder or file: `library-keys` for `…library-key`, `device-key` for `…device-key`.
+On Linux the service names the folder: the service's last part after a `.`, followed by `s`, so `library-keys` for
+`…library-key`, `device-keys` for `…device-key` and `test-library-keys` for `…test-library-key`. One rule for every
+store keeps each secret's account, which a single file named `device-key` would lose. The Linux host keeps its key
+store in the data folder `WindowOptions::data_folder` names (`host_linux::FileKeyStore`); with none, it answers
+`Failed(Unavailable)`. The iOS host answers from the keychain (`host_apple::SyncedKeychain`); the macOS host answers
+`Failed(Unavailable)` and reports `Unavailable` until it is signed with a profile. The test host answers from a
+`host_test::TestKeyStore` a test gives it, when the test calls `answer_key_store_requests`; the shared items of one
+test key store reach every key store made from it by `another_device`, as iCloud Keychain does, so the multi-device
+harness gives each device its own.
+
+`tools/sync-library-key.py <from data folder> <to data folder> [--library <id>] [--store <folder>]` copies library
+keys between two data folders under `/var/tmp`, kept as the Linux host keeps them, never over a different key, and
+refuses any path through `com.avinoam.notebook` or `com.avinoam.notebook2`.
+
+On the iPhone, `notebook-ios` launched with `NOTEBOOK_KEY_STORE_CHECK` set opens no library: it writes a throwaway key
+in the store `com.avinoam.notebook-rust.test-library-key`, writes it again with other bytes, reads it back, deletes
+it, prints each call and its answer without the bytes, and exits with success when each answer was right
+(`host_shared::check_key_store`, which the Linux host's tests run on files).
 The app passes the service names, and every test that runs on the Mac or the iPhone passes
 `com.avinoam.notebook-rust.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
 real library key.

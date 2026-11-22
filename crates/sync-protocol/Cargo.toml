@@ -1,0 +1,27 @@
+[package]
+name = "sync-protocol"
+description = "The sync server's protocol as plain data, and the client's cryptography: derived keys, the envelope, admission proofs and the device key."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "sync-protocol"
+path = "tests/main.rs"
+
+[dependencies]
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc"] }
+hkdf = "=0.13.0"
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = { version = "=0.11.1", default-features = false }
+
+[lints]
+workspace = true

@@ -2,6 +2,8 @@ use std::fmt;
 
 use host_contract::{ClipboardContent, Haptic, ServiceFailure, ServiceRequest, ServiceResult};
 
+use crate::{PlatformKeyStore, SecretWrite};
+
 /// A clipboard a host answers the app's clipboard requests from, as the contract's host services say.
 pub trait PlatformClipboard: fmt::Debug {
     /// Puts every representation of `content` on the clipboard.
@@ -36,20 +38,43 @@ pub trait PlatformHaptics: fmt::Debug {
     fn play(&mut self, haptic: Haptic);
 }
 
-/// The answer to a host service request from `clipboard`.
+/// The platform's services a host answers the app's service requests from, each `None` where the host has none.
+#[derive(Debug, Default)]
+pub struct PlatformServices<'services> {
+    /// The clipboard.
+    pub clipboard: Option<&'services mut (dyn PlatformClipboard + 'static)>,
+    /// The key store.
+    pub key_store: Option<&'services mut (dyn PlatformKeyStore + 'static)>,
+}
+
+/// The answer to a host service request from `services`.
 ///
-/// It is what the clipboard wrote or read, whether it holds any of the formats a check asks about, or why not. Every
-/// service but the clipboard, and the clipboard when there is none, is unavailable.
-pub fn service_result(
-    clipboard: Option<&mut (dyn PlatformClipboard + '_)>,
-    service: ServiceRequest,
-) -> ServiceResult {
-    let unavailable = ServiceResult::Failed(ServiceFailure::Unavailable);
-    let Some(clipboard) = clipboard else {
-        return unavailable;
-    };
+/// It is what the clipboard wrote or read, whether it holds any of the formats a check asks about, what the key store
+/// read, wrote or removed, or why not. A haptic, and a service whose part of `services` is `None`, is unavailable.
+pub fn service_result(services: PlatformServices<'_>, service: ServiceRequest) -> ServiceResult {
     let answer = match service {
-        ServiceRequest::PlayHaptic(_) => return unavailable,
+        ServiceRequest::PlayHaptic(_) => Err(ServiceFailure::Unavailable),
+        ServiceRequest::WriteClipboard(_)
+        | ServiceRequest::ReadClipboard { .. }
+        | ServiceRequest::CheckClipboard { .. } => services
+            .clipboard
+            .ok_or(ServiceFailure::Unavailable)
+            .and_then(|clipboard| clipboard_result(clipboard, service)),
+        ServiceRequest::ReadSecrets { .. }
+        | ServiceRequest::WriteSecret { .. }
+        | ServiceRequest::DeleteSecret { .. } => services
+            .key_store
+            .ok_or(ServiceFailure::Unavailable)
+            .and_then(|key_store| key_store_result(key_store, service)),
+    };
+    answer.unwrap_or_else(ServiceResult::Failed)
+}
+
+fn clipboard_result(
+    clipboard: &mut dyn PlatformClipboard,
+    service: ServiceRequest,
+) -> Result<ServiceResult, ServiceFailure> {
+    match service {
         ServiceRequest::WriteClipboard(content) => clipboard
             .write(&content)
             .map(|()| ServiceResult::ClipboardWritten),
@@ -59,6 +84,31 @@ pub fn service_result(
         ServiceRequest::CheckClipboard { formats } => clipboard
             .holds(&formats)
             .map(ServiceResult::ClipboardChecked),
-    };
-    answer.unwrap_or_else(ServiceResult::Failed)
+        _ => Err(ServiceFailure::Unavailable),
+    }
+}
+
+fn key_store_result(
+    key_store: &mut dyn PlatformKeyStore,
+    service: ServiceRequest,
+) -> Result<ServiceResult, ServiceFailure> {
+    match service {
+        ServiceRequest::ReadSecrets { store } => {
+            key_store.read_all(&store).map(ServiceResult::SecretsRead)
+        }
+        ServiceRequest::WriteSecret {
+            store,
+            account,
+            bytes,
+        } => key_store
+            .write_new(&store, &account, &bytes)
+            .map(|write| match write {
+                SecretWrite::Written => ServiceResult::SecretWritten,
+                SecretWrite::AlreadyThere(held) => ServiceResult::SecretAlreadyThere(held),
+            }),
+        ServiceRequest::DeleteSecret { store, account } => key_store
+            .delete(&store, &account)
+            .map(|()| ServiceResult::SecretDeleted),
+        _ => Err(ServiceFailure::Unavailable),
+    }
 }

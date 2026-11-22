@@ -9,6 +9,7 @@
 #![cfg(target_os = "linux")]
 
 mod event_loop;
+mod file_key_store;
 mod linux;
 mod window_drawing;
 mod window_host;
@@ -24,6 +25,7 @@ use geometry::Size;
 use host_contract::HostAbilities;
 
 pub use event_loop::run;
+pub use file_key_store::FileKeyStore;
 pub use linux::{cache_folder, data_folder, emoji_font};
 pub use window_host::{
     InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
@@ -58,6 +60,9 @@ pub struct WindowOptions {
     /// a later launch need not compile them again. With none, every launch compiles them, or finds them in the
     /// driver's own cache.
     pub cache_folder: Option<PathBuf>,
+    /// The app's own data folder, where the host's key store keeps each secret in a file only the user can read
+    /// ([`FileKeyStore`]). With none, the key store's requests are answered unavailable.
+    pub data_folder: Option<PathBuf>,
 }
 
 /// Why [`run`] stopped before the app closed the window.
