@@ -989,6 +989,19 @@ Paths below are in `services/sync`. Its tests run with `pnpm` under `vitest` and
 The Durable Object migration `v1` lists only `Library`. Nothing was ever deployed, so the first migration can
 change.
 
+What went with the cut, found while making it (#148):
+
+- With no way to remove a device, the `revoked_at` column of `devices`, the `deviceRevoked` error, and the check of
+  it in sessions went too. The close code 4401, which the `revoked` frame shared with `unauthorized`, stays as
+  `unauthorizedCloseCode`.
+- `DELETE /lib/:id` no longer sets an alarm: it was there to collect the library's blobs. The alarm now only closes
+  sockets that never said hello.
+- The `records` table loses `blob_key` and `blob_bytes`, and the `blobs` and `link_offers` tables are gone.
+- The tests that linked a second device admit it by the recovery proof instead (`admitDevice` in
+  `test/Support/Client.ts`). The test of records by name that revoked a device while its request was read now
+  deletes the library instead, which goes through the same check in `commit`. `test/CutRoutes.test.ts` shows that every cut route answers `notFound` and
+  that no answer carries a CORS header.
+
 ### Changed
 
 | Change | Files | Why |
@@ -1024,8 +1037,19 @@ The Worker's tests that change, and the ones added:
 | New: "creating over a tombstone answers the tombstone's version and changes nothing" | `test/Records.test.ts` |
 | New: "two saves against one tombstone's version: the first brings it back and the second conflicts with it", from two devices | `test/Records.test.ts` |
 | New: "a save against a pruned tombstone is notFound, and a create succeeds", with the frozen clock past 90 days | `test/Tombstones.test.ts` |
-| New: "prepare writes no row", through a test build hook that reports the rows the last request wrote | `test/Records.test.ts`, `test/Worker/Hooks.ts` |
+| New: "prepare writes no row", through a test build hook that reports the rows the last request wrote | `test/Records.test.ts`, `test/Worker/Entry.ts` |
+| New: "the deployed quota refuses a push past 500,000,000 bytes and still answers a pull", through a test build hook that sets a library's used bytes | `test/Quota.test.ts`, `test/Worker/Entry.ts` |
 | Every test of a cut route is removed with it | as under "Cut" |
+
+What the changes brought, found while making them (#149):
+
+- The test build's `Library` counts the rows each request writes by wrapping `sql.exec` and summing each cursor's
+  `rowsWritten`; `/__test/rows-written/<library>` answers the count for that library's last request. The same
+  build answers `/__test/used-bytes/<library>?bytes=<n>`, so the 500 MB quota is tested without pushing 500 MB.
+- A test server started without a setting takes it from the `[vars]` of `wrangler.toml`, so a test that sets
+  nothing runs what is deployed, and a change to a deployed limit is seen by the tests.
+- A save is checked against the row whether deleted or not; a deletion still reads only live rows, so deleting a
+  tombstone answers `deleted`, as before.
 
 ## Testing
 
