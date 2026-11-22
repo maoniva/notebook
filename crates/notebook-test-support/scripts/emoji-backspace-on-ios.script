@@ -1,0 +1,19 @@
+# On iOS, Backspace after a family of people joined by zero-width joiners deletes the whole family, and after a flag
+# deletes the whole flag, as UITextView does (issue #117): each is one character of the emoji font.
+
+note
+  body "Families and flags: 👨‍👩‍👧‍👦 🇧🇷"
+host ios
+app area 390 by 300 at scale 3
+launched at 2026-11-22 09:00:00
+
+window gains focus
+refresh
+expect caret at note 1 block 1 offset 54
+
+press keys for delete backward
+expect note 1 blocks body "Families and flags: 👨‍👩‍👧‍👦 "
+press keys for delete backward
+press keys for delete backward
+expect note 1 blocks body "Families and flags: "
+refresh

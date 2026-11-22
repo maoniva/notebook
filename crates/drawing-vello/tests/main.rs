@@ -1,5 +1,6 @@
 //! Tests of `drawing-vello` through its public interface.
 
+mod emoji;
 mod fading_rect;
 mod frame_renderer;
 #[cfg(feature = "graphics-card")]

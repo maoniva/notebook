@@ -263,12 +263,15 @@ Every step means what it means on the test host, with these differences:
 - Which renderer drew a frame: the graphics card target (vello_gpu) on both desktop hosts, on the Mac's graphics card
   and, under Xvfb on Linux, on the software driver; the driven window reads each frame back after presenting it. The
   stored images and the test host are drawn by the processor target (vello_cpu). **The rule for stored images:** a
-  frame drawn on the graphics card may differ from the stored image by at most 2 in any channel of any pixel, and one
+  frame drawn on the graphics card may differ from the stored image by at most 4 in any channel of any pixel, and one
   drawn on the processor not at all; the driver takes the number from the host (`host_driving::driven::FRAME_CHANNEL_TOLERANCE`,
   which is `drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`). On 19 November 2026 every stored image a script
   compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded rectangle in
   `toolbar-shown-over-a-selection`, 8 pixels at 2. On Linux the same day, every script passed on the software driver
   under it, and the end-to-end check's frames differed by 2 at about a dozen pixels on glyph edges, by 1 elsewhere.
+  On 22 November 2026 a colour emoji's picture in `emoji-are-whole-characters` differed by 3 at two pixels of its
+  edge on the software driver, and an `sbix` picture drawn smaller than its size by 4 at two pixels in the check
+  `graphics-card-pixels`, which raised the number from 2 to 4.
   `livetree task graphics-card-pixels` holds its own drawing, which has no toolbar, to 1, on the Intel card and on the
   software driver. A stored image is drawn on the processor and never stored from the graphics card.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so

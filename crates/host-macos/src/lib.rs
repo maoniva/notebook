@@ -175,6 +175,17 @@ pub const fn data_folder(_identifier: &str) -> Option<PathBuf> {
     None
 }
 
+/// Apple Color Emoji, [`host_shared::emoji_font::MACOS_EMOJI_FONT_FILE`], sized as Core Text sizes it, or `None`
+/// when it is not there or on any platform other than macOS.
+#[must_use]
+pub fn emoji_font() -> Option<host_contract::EmojiFont> {
+    let file = PathBuf::from(host_shared::emoji_font::MACOS_EMOJI_FONT_FILE);
+    (cfg!(target_os = "macos") && file.is_file()).then_some(host_contract::EmojiFont {
+        file,
+        sizing: host_contract::EmojiFontSizing::CoreText,
+    })
+}
+
 /// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds it
 /// in this process's environment.
 #[cfg(target_os = "macos")]

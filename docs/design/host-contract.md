@@ -813,6 +813,32 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 - `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55. The macOS host reports
   `Played` since the list drag's haptics (#87), and plays only `PlaceChanged`.
 
+## The platform's emoji font
+
+Emoji are drawn from the platform's own colour emoji font, which the app's bundled fonts leave out. Which file that
+is, and how the platform's text system sizes its glyphs beside text, differ by platform, so the host says
+(ADR 0006). It is not part of `HostState`: the font is part of the layout fingerprint the app reads saved note heights
+by, so the program hands it to the app when it makes it, beside the data folder (`ProgramPlaces::emoji_font`,
+`NotebookApp::with_emoji_font`), before the host starts the app.
+
+```
+EmojiFont
+  file:   PathBuf
+  sizing: EmojiFontSizing   TextSize | CoreText
+```
+
+| | Linux desktop | macOS | iOS |
+|---|---|---|---|
+| `file` | Noto Color Emoji at the first of the paths Debian, Ubuntu and Arch install it at | `/System/Library/Fonts/Apple Color Emoji.ttc` | `/System/Library/Fonts/CoreAddition/AppleColorEmoji-160px.ttc`, under `SIMULATOR_ROOT` in the simulator |
+| `sizing` | `TextSize`: at the text's size, as wide as the font says | `CoreText`: as Core Text sizes Apple Color Emoji | `CoreText` |
+
+- The host opens the file by its path and never scans the system's fonts; `None` when the file is not there leaves
+  emoji drawn as boxes. `text-layout` maps the file into memory, so the 192 MB Apple font costs nothing at launch.
+- `CoreText` is the rule measured in `docs/research/emoji.md`: below 24 points the glyph is drawn larger than the
+  text, spaced by the font's `trak` table, each emoji a whole number of points wide.
+- The test host's scripts draw emoji from a subset of Noto Color Emoji in `assets/fonts/test/`, at `TextSize`, so a
+  script's frames do not depend on the machine.
+
 ## What the iOS experiment could change
 
 Ticket #10's verdict is in (`docs/research/ios-host-in-rust.md`): the iOS host can be written in Rust, with no

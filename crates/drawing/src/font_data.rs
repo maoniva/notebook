@@ -34,6 +34,34 @@ impl FontData {
     pub const fn index(&self) -> u32 {
         self.index
     }
+
+    /// The bytes of the font's table tagged `tag`, such as `*b"head"`, or `None` when the font has no such table or
+    /// the file is not a font.
+    #[must_use]
+    pub fn table(&self, tag: [u8; 4]) -> Option<&[u8]> {
+        let file = self.bytes();
+        let read_u32 = |at: usize| {
+            let bytes = file.get(at..at + 4)?;
+            usize::try_from(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])).ok()
+        };
+        let font_start = if file.starts_with(b"ttcf") {
+            read_u32(12 + 4 * usize::try_from(self.index).ok()?)?
+        } else {
+            0
+        };
+        let table_count = file
+            .get(font_start + 4..font_start + 6)
+            .map(|bytes| usize::from(u16::from_be_bytes([bytes[0], bytes[1]])))?;
+        (0..table_count).find_map(|table| {
+            let record = font_start + 12 + 16 * table;
+            if file.get(record..record + 4)? != tag {
+                return None;
+            }
+            let offset = read_u32(record + 8)?;
+            let length = read_u32(record + 12)?;
+            file.get(offset..offset + length)
+        })
+    }
 }
 
 impl PartialEq for FontData {
