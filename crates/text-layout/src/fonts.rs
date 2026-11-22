@@ -1,10 +1,14 @@
-use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
+use parley::fontique::{
+    Blob, Collection, CollectionOptions, GenericFamily, SourceCache, SourceId, SourceInfo,
+    SourceKind,
+};
 use parley::{
-    Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, LayoutContext,
-    LineHeight, OverflowWrap, StyleProperty,
+    Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontStyle, FontWeight,
+    LayoutContext, LineHeight, OverflowWrap, StyleProperty,
 };
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
 
 use drawing::FontData;
@@ -15,6 +19,11 @@ use crate::style::{Paragraph, TextStyle};
 
 const BUNDLED_FAMILY: &str = "Inter";
 
+const FONT_STACK: [FontFamilyName<'static>; 2] = [
+    FontFamilyName::named(BUNDLED_FAMILY),
+    FontFamilyName::Generic(GenericFamily::Emoji),
+];
+
 const BUNDLED_FONT_FILES: [&[u8]; 4] = [
     include_bytes!("../../../assets/fonts/Inter-Latin.ttf"),
     include_bytes!("../../../assets/fonts/Inter-Latin-Italic.ttf"),
@@ -24,12 +33,13 @@ const BUNDLED_FONT_FILES: [&[u8]; 4] = [
 
 /// The fonts text is laid out with, and what laying out needs to keep between paragraphs.
 ///
-/// The fonts are the ones bundled in `assets/fonts/`, built into the program. The system's fonts are never scanned
-/// or read.
+/// The fonts are the ones bundled in `assets/fonts/`, built into the program, and the platform's emoji font when
+/// one is added ([`Fonts::add_emoji_font`]). The system's fonts are never scanned.
 pub struct Fonts {
     font_context: FontContext,
     layout_context: LayoutContext<Highlighted>,
     font_data_by_blob: HashMap<(u64, u32), FontData>,
+    emoji_font_identity: Option<Vec<u8>>,
 }
 
 impl std::fmt::Debug for Fonts {
@@ -68,14 +78,45 @@ impl Fonts {
             font_context,
             layout_context: LayoutContext::new(),
             font_data_by_blob,
+            emoji_font_identity: None,
         }
+    }
+
+    /// Adds the font file at `font_file` as the emoji font: text the bundled fonts cannot draw, and every emoji, is
+    /// drawn in it. The file is mapped into memory, not read, so a large font such as Apple Color Emoji costs nothing
+    /// until a glyph of it is drawn. The fonts stay as they were when the file cannot be opened.
+    pub fn add_emoji_font(&mut self, font_file: &Path) {
+        let source = SourceInfo::new(SourceId::new(), SourceKind::Path(Arc::from(font_file)));
+        let Some(blob) = self.font_context.source_cache.get(&source) else {
+            return;
+        };
+        let shared_bytes: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(blob.clone());
+        let blob_id = blob.id();
+        let mut emoji_families = Vec::new();
+        for (family, fonts) in self.font_context.collection.register_fonts(blob.clone(), None) {
+            emoji_families.push(family);
+            for font in fonts {
+                let index = font.index();
+                self.font_data_by_blob.insert(
+                    (blob_id, index),
+                    FontData::new(Arc::clone(&shared_bytes), index),
+                );
+            }
+        }
+        self.font_context
+            .collection
+            .set_generic_families(GenericFamily::Emoji, emoji_families.into_iter());
+        self.emoji_font_identity = Some(crate::fingerprint::font_file_identity(blob.data()));
     }
 
     /// Eight bytes that change whenever the fonts or the way lines break change, so that a note height saved in
     /// one text layout environment is never taken for a height in another.
     #[must_use]
     pub fn layout_fingerprint(&self) -> [u8; 8] {
-        crate::fingerprint::layout_fingerprint(&BUNDLED_FONT_FILES)
+        crate::fingerprint::layout_fingerprint(
+            &BUNDLED_FONT_FILES,
+            self.emoji_font_identity.as_deref(),
+        )
     }
 
     /// Lays out one paragraph in lines no wider than `text_width` pixels.
@@ -88,7 +129,9 @@ impl Fonts {
         let mut builder =
             self.layout_context
                 .ranged_builder(&mut self.font_context, paragraph.text, 1.0, true);
-        builder.push_default(StyleProperty::FontFamily(FontFamily::named(BUNDLED_FAMILY)));
+        builder.push_default(StyleProperty::FontFamily(FontFamily::List(
+            FONT_STACK[..].into(),
+        )));
         builder.push_default(StyleProperty::FontSize(f32::from(style.font_size)));
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(f32::from(
             style.weight,

@@ -28,7 +28,7 @@ drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 pollster = { version = "=0.4.0", optional = true }
 vello_cpu = "=0.4.0"
-vello_gpu = { version = "=0.4.0", default-features = false, features = ["blurred_rounded_rect", "std", "text", "wgpu"], optional = true }
+vello_gpu = { version = "=0.4.0", default-features = false, features = ["blurred_rounded_rect", "full_image_support", "std", "text", "wgpu"], optional = true }
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl"], optional = true }
 
 [dev-dependencies]

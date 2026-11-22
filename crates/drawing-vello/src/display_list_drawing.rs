@@ -37,7 +37,17 @@ pub trait VelloCanvas {
     fn pop_opacity(&mut self);
     /// Fills a run of glyphs of `font`, hinted, and gives how many were left blank because the font could not
     /// draw them.
-    fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize;
+    fn fill_glyphs(&mut self, font: &PreparedFont, glyph_run: &GlyphRun) -> usize;
+}
+
+/// A font as vello takes it, and whether its glyphs are pictures rather than outlines.
+#[derive(Clone)]
+pub struct PreparedFont {
+    /// The font as vello takes it.
+    pub vello_font: peniko::FontData,
+    /// Its glyphs are pictures, as a colour emoji font's are in its `CBDT` or `sbix` table, which the graphics card
+    /// target can draw only from its glyph atlas.
+    pub has_picture_glyphs: bool,
 }
 
 /// A rectangle with rounded corners, blurred as vello blurs it. Vello's edge falls off as the error function of the
@@ -55,7 +65,7 @@ pub struct BlurredRoundedRect {
 /// The fonts of the display lists drawn so far, as vello takes them, kept between frames.
 #[derive(Default)]
 pub struct PreparedFonts {
-    fonts: Vec<(FontData, peniko::FontData)>,
+    fonts: Vec<(FontData, PreparedFont)>,
 }
 
 impl PreparedFonts {
@@ -63,16 +73,19 @@ impl PreparedFonts {
         self.fonts.len()
     }
 
-    fn vello_font(&mut self, font: &FontData) -> peniko::FontData {
-        if let Some((_, vello_font)) = self.fonts.iter().find(|(known, _)| known == font) {
-            return vello_font.clone();
+    fn prepared_font(&mut self, font: &FontData) -> PreparedFont {
+        if let Some((_, prepared)) = self.fonts.iter().find(|(known, _)| known == font) {
+            return prepared.clone();
         }
-        let vello_font = peniko::FontData::new(
-            Blob::new(std::sync::Arc::clone(font.shared_bytes())),
-            font.index(),
-        );
-        self.fonts.push((font.clone(), vello_font.clone()));
-        vello_font
+        let prepared = PreparedFont {
+            vello_font: peniko::FontData::new(
+                Blob::new(std::sync::Arc::clone(font.shared_bytes())),
+                font.index(),
+            ),
+            has_picture_glyphs: has_picture_glyph_table(font.bytes(), font.index()),
+        };
+        self.fonts.push((font.clone(), prepared.clone()));
+        prepared
     }
 }
 
@@ -157,7 +170,7 @@ fn fill_glyph_run(
     glyph_run: &GlyphRun,
     scaling: Affine,
 ) -> usize {
-    let font = fonts.vello_font(&glyph_run.font);
+    let font = fonts.prepared_font(&glyph_run.font);
     let origin = (f64::from(glyph_run.origin.x), f64::from(glyph_run.origin.y));
     canvas.set_transform(scaling * Affine::translate(origin));
     canvas.set_paint(paint_of(glyph_run.colour));
@@ -247,4 +260,31 @@ const SHADOW_REACH_IN_DEVIATIONS: f64 = 3.0;
 
 const fn paint_of(colour: Colour) -> peniko::Color {
     peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)
+}
+
+const PICTURE_GLYPH_TABLES: [&[u8; 4]; 2] = [b"CBDT", b"sbix"];
+
+fn has_picture_glyph_table(font_file: &[u8], index: u32) -> bool {
+    let read_u32 = |at: usize| {
+        font_file
+            .get(at..at + 4)
+            .map(|bytes| u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize)
+    };
+    let font_start = if font_file.starts_with(b"ttcf") {
+        read_u32(12 + 4 * index as usize)
+    } else {
+        Some(0)
+    };
+    let Some(font_start) = font_start else {
+        return false;
+    };
+    let table_count = font_file
+        .get(font_start + 4..font_start + 6)
+        .map_or(0, |bytes| usize::from(u16::from_be_bytes([bytes[0], bytes[1]])));
+    (0..table_count).any(|table| {
+        let record = font_start + 12 + 16 * table;
+        font_file
+            .get(record..record + 4)
+            .is_some_and(|tag| PICTURE_GLYPH_TABLES.iter().any(|picture| tag == &picture[..]))
+    })
 }

@@ -5,7 +5,7 @@ use vello_cpu::peniko;
 use vello_cpu::{RenderContext, Resources};
 
 use crate::display_list_drawing::{
-    BlurredRoundedRect, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
+    BlurredRoundedRect, PreparedFont, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
 };
 use crate::{Image, ImageSize};
 
@@ -138,9 +138,9 @@ impl VelloCanvas for ProcessorCanvas<'_> {
         self.context.pop_layer();
     }
 
-    fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize {
+    fn fill_glyphs(&mut self, font: &PreparedFont, glyph_run: &GlyphRun) -> usize {
         self.context
-            .glyph_run(self.resources, font)
+            .glyph_run(self.resources, &font.vello_font)
             .font_size(glyph_run.font_size)
             .normalized_coords(&glyph_run.normalized_coords)
             .hint(true)

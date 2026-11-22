@@ -23,6 +23,13 @@ pub fn data_folder(identifier: &str) -> Option<PathBuf> {
     linux_data_folder(identifier, &DataFolderEnvironment::of_process())
 }
 
+/// The platform's colour emoji font: the first of [`host_shared::emoji_font::LINUX_EMOJI_FONT_FILES`] that is there,
+/// or `None` when none is.
+#[must_use]
+pub fn emoji_font_file() -> Option<PathBuf> {
+    host_shared::emoji_font::linux_emoji_font_file(std::path::Path::is_file)
+}
+
 /// The cache folder of the app named `identifier`, as [`linux_cache_folder`] finds it in this process's environment.
 #[must_use]
 pub fn cache_folder(identifier: &str) -> Option<PathBuf> {

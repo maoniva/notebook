@@ -9,6 +9,13 @@ use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize};
 
 const RANDOM_SEED: u64 = 32;
 
+/// A few emoji of Noto Color Emoji, the colour emoji font of Linux, which every script's app draws emoji in, so that a
+/// script's frames do not depend on the fonts of the machine it runs on.
+const TEST_EMOJI_FONT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/fonts/test/NotoColorEmoji-Subset.ttf"
+);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct AppSettings {
     pub default_text_size: DefaultTextSize,
@@ -28,7 +35,8 @@ pub(super) fn launched_app(
         library_path.to_path_buf(),
         launched_at,
         RANDOM_SEED,
-    );
+    )
+    .with_emoji_font(Path::new(TEST_EMOJI_FONT));
     let app = match settings.default_text_size {
         DefaultTextSize::Pixels(default_text_size) => app.with_default_text_size(default_text_size),
         DefaultTextSize::TheApps => app,

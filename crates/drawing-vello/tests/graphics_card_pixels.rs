@@ -65,6 +65,15 @@ fn page_with_a_paragraph() -> DisplayList {
         },
         &mut display_list,
     );
+    for item in crate::emoji::emoji_lines(
+        192.0,
+        Colour::opaque(30, 30, 40),
+        Colour::WHITE,
+    )
+    .items()
+    {
+        display_list.push(item.clone());
+    }
     display_list.push(toolbar_picture_in_a_clip());
     display_list.push(growing_bar());
     display_list

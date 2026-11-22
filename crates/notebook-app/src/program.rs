@@ -26,20 +26,24 @@ pub struct ProgramApp {
     pub frame_log: Option<Instant>,
 }
 
-/// Where a program looks for the library it opens when its arguments name none.
+/// Where a program finds what it opens: the library, when its arguments name none, and the platform's emoji font.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct LibraryPlaces<'a> {
+pub struct ProgramPlaces<'a> {
     /// The app's data folder, which holds the library.
     pub data_folder: Option<&'a Path>,
     /// A library file the program brings with it, such as one in an iOS app's bundle, which is copied into the data
     /// folder when no library is there yet ([`place_starter_library`]).
     pub starter_library: Option<&'a Path>,
+    /// The platform's colour emoji font, which its host names ([`NotebookApp::with_emoji_font`]), or `None` when
+    /// the platform has none.
+    pub emoji_font: Option<&'a Path>,
 }
 
 impl ProgramApp {
     /// Opens the library file `arguments` name, which start with the program as [`named_library_file`] takes them,
     /// or else the one in the data folder of `places`, first copying the starter library there when the data folder
-    /// holds none. It opens through `storage`, launched at the wall clock's time now with a random seed of its own.
+    /// holds none. It opens through `storage`, launched at the wall clock's time now with a random seed of its own,
+    /// and draws emoji in the emoji font of `places`.
     /// The frame log is asked for when [`FRAME_LOG_VARIABLE`] is set.
     ///
     /// # Errors
@@ -48,7 +52,7 @@ impl ProgramApp {
     pub fn open(
         storage: Storage,
         arguments: impl IntoIterator<Item = OsString>,
-        places: LibraryPlaces<'_>,
+        places: ProgramPlaces<'_>,
         program_started: Instant,
     ) -> Result<Self, LibraryFileRefused> {
         let launch_time = wall_clock();
@@ -57,8 +61,12 @@ impl ProgramApp {
         if let (None, Some(starter_library)) = (&named, places.starter_library) {
             place_starter_library(&library_file, starter_library)?;
         }
+        let app = NotebookApp::new(storage, library_file, launch_time, random_seed());
         Ok(Self {
-            app: NotebookApp::new(storage, library_file, launch_time, random_seed()),
+            app: match places.emoji_font {
+                Some(emoji_font) => app.with_emoji_font(emoji_font),
+                None => app,
+            },
             frame_log: std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started),
         })
     }

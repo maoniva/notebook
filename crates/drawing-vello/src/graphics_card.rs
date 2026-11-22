@@ -14,7 +14,7 @@ pub use preparation::{
 pub use surface::GraphicsCardSurface;
 
 use crate::display_list_drawing::{
-    BlurredRoundedRect, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
+    BlurredRoundedRect, PreparedFont, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
 };
 
 const SURFACE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
@@ -143,6 +143,7 @@ impl FrameRenderer for GraphicsCardRenderer {
         let mut canvas = GraphicsCardCanvas {
             scene: &mut self.scene,
             resources: &mut self.resources,
+            transform: Affine::IDENTITY,
         };
         let _skipped_glyph_count =
             draw_display_list(&mut canvas, &mut self.fonts, display_list, scale);
@@ -169,10 +170,14 @@ impl FrameRenderer for GraphicsCardRenderer {
 struct GraphicsCardCanvas<'a> {
     scene: &'a mut vello_gpu::Scene,
     resources: &'a mut vello_gpu::Resources,
+    transform: Affine,
 }
+
+const LARGEST_ATLAS_GLYPH_PIXELS: f64 = 128.0;
 
 impl VelloCanvas for GraphicsCardCanvas<'_> {
     fn set_transform(&mut self, transform: Affine) {
+        self.transform = transform;
         self.scene.set_transform(transform);
     }
 
@@ -233,9 +238,14 @@ impl VelloCanvas for GraphicsCardCanvas<'_> {
         self.scene.pop_layer();
     }
 
-    fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize {
+    fn fill_glyphs(&mut self, font: &PreparedFont, glyph_run: &GlyphRun) -> usize {
+        let pixels_per_em = f64::from(glyph_run.font_size) * self.transform.as_coeffs()[0].abs();
+        if font.has_picture_glyphs && pixels_per_em > LARGEST_ATLAS_GLYPH_PIXELS {
+            return glyph_run.glyphs.len();
+        }
         self.scene
-            .glyph_run(self.resources, font)
+            .glyph_run(self.resources, &font.vello_font)
+            .atlas_cache(font.has_picture_glyphs)
             .font_size(glyph_run.font_size)
             .normalized_coords(&glyph_run.normalized_coords)
             .hint(true)

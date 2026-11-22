@@ -131,6 +131,15 @@ pub const fn data_folder(_identifier: &str) -> Option<PathBuf> {
     None
 }
 
+/// Apple Color Emoji, as [`host_shared::emoji_font::ios_emoji_font_file`] finds it from this process's environment,
+/// or `None` when it is not there or on any platform other than iOS.
+#[must_use]
+pub fn emoji_font_file() -> Option<PathBuf> {
+    let simulator_root = std::env::var_os("SIMULATOR_ROOT").map(PathBuf::from);
+    let file = host_shared::emoji_font::ios_emoji_font_file(simulator_root.as_deref());
+    (cfg!(target_os = "ios") && file.is_file()).then_some(file)
+}
+
 /// The folder of the app's bundle, which holds the program and the files it was bundled with, or `None` when the
 /// program's own path cannot be read.
 #[cfg(target_os = "ios")]

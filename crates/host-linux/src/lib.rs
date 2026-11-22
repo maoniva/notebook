@@ -24,7 +24,7 @@ use geometry::Size;
 use host_contract::HostAbilities;
 
 pub use event_loop::run;
-pub use linux::{cache_folder, data_folder};
+pub use linux::{cache_folder, data_folder, emoji_font_file};
 pub use window_host::{
     InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
     SurfaceSize, SurroundingText, WheelDelta, WindowHost, surrounding_text,
