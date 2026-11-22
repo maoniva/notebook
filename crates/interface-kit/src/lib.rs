@@ -3,8 +3,8 @@
 //! A [`Button`] is a control, square with letters or a [`Picture`], wide with a word, or one segment of a segmented
 //! control, which can be shown on and can be disabled. A [`Row`] lays controls and dividers out side by side on a
 //! rounded bar of glass, says which control a point hits, follows the pointer to hover, hold and activate them,
-//! scrolls sideways inside the bar when it is narrower than its controls, and draws them into a display list, faded
-//! part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
+//! scrolls sideways inside the bar when it is narrower than its controls, slides the raised fill of a segmented control
+//! to a newly chosen segment, and draws them into a display list, faded part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
 //! scroller where the host has scrollers and with momentum of its own where it has none. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer.
 

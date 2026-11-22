@@ -15,6 +15,7 @@ pub enum ToolbarStep {
     PlatformAsksForEditMenu { after_tap_in_place: bool },
     ExpectToolbar(Option<Rect>),
     ExpectToolbarOpacity(u8),
+    ExpectChosenHeading(Option<Rect>),
     ExpectControls(Vec<ExpectedControl>),
     ExpectEditMenusShown(usize),
     ExpectPasteControl(Option<ClippedPlace>),
@@ -82,6 +83,17 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
     ("expect toolbar opacity", |values| {
         let opacity = values.number("an opacity from 0 to 255")?;
         Ok(Step::Toolbar(ToolbarStep::ExpectToolbarOpacity(opacity)))
+    }),
+    ("expect chosen heading at", |values| {
+        let x = values.number("an x in pixels")?;
+        let y = values.number("a y in pixels")?;
+        let size: Size = app_area_size(values)?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectChosenHeading(Some(
+            Rect::new(Point::new(x, y), size),
+        ))))
+    }),
+    ("expect no chosen heading", |_| {
+        Ok(Step::Toolbar(ToolbarStep::ExpectChosenHeading(None)))
     }),
     ("expect toolbar controls", read_expect_controls),
     ("expect paste control at", |values| {

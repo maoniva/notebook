@@ -13,6 +13,7 @@ mod pictures;
 mod placement;
 mod row_scrolling;
 mod toolbar;
+mod toolbar_drawing;
 
 pub use controls::{
     ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, OWN_CONTROL_NAMES,

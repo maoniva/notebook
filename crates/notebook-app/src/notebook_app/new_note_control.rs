@@ -147,7 +147,9 @@ impl NotebookApp {
             return false;
         };
         let Some(place) = place else {
-            return control.fade.show(false, time, theme_for(state).control_fade);
+            return control
+                .fade
+                .show(false, time, theme_for(state).control_fade);
         };
         let row_size = control.row.size();
         control.row.place_at(Point::new(
@@ -155,7 +157,9 @@ impl NotebookApp {
             place.origin.y + ((place.size.height - row_size.height) / 2.0).floor(),
         ));
         let over_place = control.mouse_at.is_some_and(|point| place.contains(point));
-        control.fade.show(over_place, time, theme_for(state).control_fade)
+        control
+            .fade
+            .show(over_place, time, theme_for(state).control_fade)
     }
 
     fn control_place_on_screen(&self, shift: NotesShift) -> Option<Rect> {

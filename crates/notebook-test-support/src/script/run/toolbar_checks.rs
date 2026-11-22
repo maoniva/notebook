@@ -26,15 +26,8 @@ impl ScriptRun {
                 self.host.ask_for_edit_menu(after_tap_in_place)?
             }
             ToolbarStep::ExpectToolbar(expected) => return self.check_toolbar(expected),
-            ToolbarStep::ExpectToolbarOpacity(expected) => {
-                let drawn = self.host.app().drawn_toolbar_opacity();
-                return if drawn == expected {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the toolbar drawn at an opacity of {expected}, but the last frame drew it at {drawn}"
-                    ))
-                };
+            ToolbarStep::ExpectChosenHeading(_) | ToolbarStep::ExpectToolbarOpacity(_) => {
+                return self.check_toolbar_animation(step);
             }
             ToolbarStep::ExpectControls(ref expected) => {
                 return self.check_toolbar_controls(expected);
@@ -60,6 +53,33 @@ impl ScriptRun {
         };
         self.last_outcome = Some(outcome);
         Ok(())
+    }
+
+    fn check_toolbar_animation(&self, step: &ToolbarStep) -> Result<(), String> {
+        let app = self.host.app();
+        match *step {
+            ToolbarStep::ExpectChosenHeading(expected) => {
+                let drawn = app.drawn_chosen_heading();
+                if drawn == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the chosen heading's raised fill at {expected:?}, but the last frame drew it at {drawn:?}"
+                    ))
+                }
+            }
+            ToolbarStep::ExpectToolbarOpacity(expected) => {
+                let drawn = app.drawn_toolbar_opacity();
+                if drawn == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the toolbar drawn at an opacity of {expected}, but the last frame drew it at {drawn}"
+                    ))
+                }
+            }
+            _ => Ok(()),
+        }
     }
 
     fn check_paste_control(&self, step: &ToolbarStep) -> Result<(), String> {

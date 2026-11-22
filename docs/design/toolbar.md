@@ -106,6 +106,13 @@ From the leading end, with dividers (`|`) between groups:
 - **The headings** are one segmented control of three segments, large heading, small heading and body, on a shared
   track. The segment of the kind every block the selection touches has is drawn raised; none is when they differ. A
   press on a segment runs its action.
+- **The headings' raised fill slides** from the segment chosen before to the one chosen now, over 220 ms, easing out
+  as a cubic, as the platforms' own segmented controls move theirs, whether the choice changed by a press on a
+  segment, by a key or by the selection changing while the toolbar shows; changed again while it slides, it slides
+  on from where it is drawn. It does not slide as the toolbar shows, but starts at the chosen segment, nor when no
+  segment was chosen before or none is now. It is drawn under every segment's label, and the interface kit slides
+  any segmented control's this way (`Row::slide_segment_choices`, `Theme::segment_slide_millis`), by the time of the
+  frame, so the app asks for frames only while it slides.
 - **Undo and redo** are on a finger's toolbar only, since a phone has no keys for them, and are disabled while there is
   no step to undo or redo.
 - **More** opens a small menu by the toolbar: its items as worded controls on the same glass, 8 below the bar with

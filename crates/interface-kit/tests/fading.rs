@@ -9,7 +9,7 @@ const TIMES: FadeTimes = FadeTimes {
     out_easing: Easing::CubicOut,
 };
 
-fn at(millis: u64) -> HostTime {
+const fn at(millis: u64) -> HostTime {
     HostTime(Duration::from_millis(millis))
 }
 
