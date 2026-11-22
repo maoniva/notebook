@@ -9,8 +9,10 @@ use objc2_core_foundation::{
 
 use host_apple::{release_arc, retain_arc};
 
+const CORE_ANIMATION_COMMIT_ORDER: CFIndex = 2_000_000;
+
 /// A call at the end of each turn of the main run loop, after Core Animation has committed that turn's
-/// transaction, which it does in an observer of the same moment with an earlier order.
+/// transaction, which it does in an observer of the same moment with an earlier order, or just before it commits.
 pub struct CommitEnds {
     observer: CFRetained<CFRunLoopObserver>,
 }
@@ -18,6 +20,20 @@ pub struct CommitEnds {
 impl CommitEnds {
     /// Calls `perform` on the main thread after each commit, until the value is dropped.
     pub fn observe<F: Fn() + 'static>(mtm: MainThreadMarker, perform: F) -> Self {
+        Self::observe_in_order(mtm, CFIndex::MAX, perform)
+    }
+
+    /// Calls `perform` on the main thread at the end of each turn, just before Core Animation commits, until the
+    /// value is dropped.
+    pub fn observe_before_commit<F: Fn() + 'static>(mtm: MainThreadMarker, perform: F) -> Self {
+        Self::observe_in_order(mtm, CORE_ANIMATION_COMMIT_ORDER - 1, perform)
+    }
+
+    fn observe_in_order<F: Fn() + 'static>(
+        mtm: MainThreadMarker,
+        order: CFIndex,
+        perform: F,
+    ) -> Self {
         let perform = Arc::new(perform);
         let mut context = CFRunLoopObserverContext {
             version: 0,
@@ -37,7 +53,7 @@ impl CommitEnds {
                 None,
                 activities.0,
                 true,
-                CFIndex::MAX,
+                order,
                 Some(call::<F>),
                 &raw mut context,
             )

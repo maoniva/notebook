@@ -37,6 +37,7 @@ mod text_input_view;
 pub const IOS_BODY_TEXT_SIZE: u16 = 17;
 #[cfg(target_os = "ios")]
 mod text_positions;
+mod typing_turn;
 
 pub use handle_edge_scrolling::{
     HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HandleEdgeScrolling, SeenSpan,
@@ -48,6 +49,7 @@ pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
 use std::path::PathBuf;
 use std::time::Instant;
+pub use typing_turn::TypingTurn;
 
 use host_contract::{
     App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,

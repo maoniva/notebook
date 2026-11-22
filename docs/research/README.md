@@ -26,6 +26,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `edge-scrolling.md` | Ticket #105: how fast `NSTextView` and `UITextView` scroll while a selection is dragged past an edge, who scrolls on the iPhone, and how the app compares |
 | `iphone-scroll-smoothness.md` | Why the iPhone's scrolling jumped as it slowed down: the notes drawn at whole points, measured against `UITextView` per refresh and on video, before and after drawing them at device pixels |
 | `macos-context-menu-fade.md` | How an AppKit context menu appears (whole at once) and fades out (240 ms, a cubic ease-out), measured for the toolbar's fade |
+| `key-to-glass.md` | Issue #87: where the time goes from a key to the refresh its frame reaches the glass on, on the Mac, in the iOS simulator and on Linux, and what was tried to bring it to the very next refresh |
 | `ios-edit-menu-animation.md` | How iOS's edit menu grows in and shrinks away (springs from and to a scale of 0.2 about the edge facing the selection, 380 and 450 ms), measured for the toolbar's motion with a finger |
 | `ios-edit-menu-placement.md` | How far iOS's edit menu floats from the selection (15 points, above or below, over a word, several lines or a caret) and which side it takes, measured for the toolbar's place with a finger |
 

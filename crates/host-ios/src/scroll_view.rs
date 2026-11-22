@@ -30,6 +30,7 @@ use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
+use super::typing_turn::TypingTurn;
 use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
 use host_apple::{
     MainThreadWake, ScrollViewPlace, ScrollerHost, StartingState, ViewSize, WakeTimer,
@@ -69,6 +70,8 @@ pub struct ScrollViewIvars {
     moving_refreshes: MovingRefreshes,
     held_frame_refresh: MovingRefreshes,
     commit_ends: OnceCell<CommitEnds>,
+    typing_turn: Cell<TypingTurn>,
+    before_commits: OnceCell<CommitEnds>,
 }
 
 struct AfterLayout {
@@ -185,6 +188,8 @@ impl HostScrollView {
             moving_refreshes: MovingRefreshes::default(),
             held_frame_refresh: MovingRefreshes::default(),
             commit_ends: OnceCell::new(),
+            typing_turn: Cell::new(TypingTurn::default()),
+            before_commits: OnceCell::new(),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -207,6 +212,7 @@ impl HostScrollView {
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         scroll_view.present_frames_held_at_commit_ends(mtm);
+        scroll_view.lay_out_typing_turns_before_commit(mtm);
         let center = NSNotificationCenter::defaultCenter();
         let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
         // SAFETY: the name is a constant string that UIKit defines and never frees.

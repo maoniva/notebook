@@ -56,6 +56,13 @@ impl TextInputView {
     pub(super) fn note_typed(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.note_happening("text typed", "");
+            scroll_view.note_typing();
+        }
+    }
+
+    pub(super) fn note_composing(&self) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_typing();
         }
     }
 

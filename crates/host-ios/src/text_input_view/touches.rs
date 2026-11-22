@@ -143,6 +143,9 @@ impl TextInputView {
                     scroll_view.with_host(|host, now| host.send_key(key_event, now))
                 }) == Some(EventOutcome::Handled);
             if let Some(scroll_view) = self.ivars().scroll_view.load() {
+                if handled {
+                    scroll_view.note_typing();
+                }
                 scroll_view.note_happening(
                     "key pressed",
                     &format!("code={} taken_by_app={handled}", key.keyCode().0),
