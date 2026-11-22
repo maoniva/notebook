@@ -54,6 +54,23 @@ pub enum DisplayItem {
         /// The colour it is filled with.
         colour: Colour,
     },
+    /// The soft shadow a rectangle with its corners rounded to quarter circles casts, as a floating control's:
+    /// the rectangle moved down by `drop`, blurred with a Gaussian of `blur_deviation`, in one colour, and drawn
+    /// only outside the rectangle itself, so that a see-through fill drawn over the rectangle shows what is behind
+    /// it with no shadow mixed in.
+    RoundedRectShadow {
+        /// Where the rectangle casting the shadow is, corners and all.
+        rect: Rect,
+        /// The radius of each corner's quarter circle, at most half the rectangle's shorter side.
+        corner_radius: f32,
+        /// How far below the rectangle its shadow falls.
+        drop: f32,
+        /// The standard deviation of the blur, how far the shadow's edge spreads as it fades: it is all but clear
+        /// three times this far out.
+        blur_deviation: f32,
+        /// The colour where the shadow is deepest.
+        colour: Colour,
+    },
     /// Glyphs from one font, at one size, in one colour.
     GlyphRun(GlyphRun),
     /// A path's line drawn with a pen of one width, with round ends and round corners, in one colour.

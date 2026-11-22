@@ -243,8 +243,8 @@ impl Toolbar {
 
     /// Where and how the platform's paste control goes over the Paste control, when the platform draws it, with the
     /// toolbar over `paper`: the control's whole place, clipped to the bar as the toolbar's own controls are, in the
-    /// toolbar's ink on the bar's fill as it shows over its shadow and the paper, opaque, since the platform draws a
-    /// see-through fill as black; `None` when none of it lies inside the bar.
+    /// toolbar's ink on the bar's fill as it shows over the paper, which the bar's shadow leaves clear, opaque, since
+    /// the platform draws a see-through fill as black; `None` when none of it lies inside the bar.
     #[must_use]
     pub fn platform_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
         let index = self
@@ -261,7 +261,7 @@ impl Toolbar {
                 clip_corner_radius: bar.size.height / 2.0,
             },
             ink: self.theme.ink,
-            fill: self.theme.row_fill.over(self.theme.row_shadow.over(paper)),
+            fill: self.theme.row_fill.over(paper),
         })
     }
 

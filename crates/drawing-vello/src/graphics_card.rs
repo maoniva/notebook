@@ -190,6 +190,24 @@ impl VelloCanvas for GraphicsCardCanvas<'_> {
         self.scene.fill_path(path);
     }
 
+    fn fill_path_with_blurred_rounded_rect(
+        &mut self,
+        path: &kurbo::BezPath,
+        rect: &kurbo::Rect,
+        corner_radius: f32,
+        vello_blur_deviation: f32,
+    ) {
+        self.scene.set_fill_rule(peniko::Fill::EvenOdd);
+        self.scene.fill_blurred_rounded_rect_in(
+            path,
+            rect,
+            corner_radius,
+            vello_blur_deviation,
+            false,
+        );
+        self.scene.set_fill_rule(peniko::Fill::NonZero);
+    }
+
     fn stroke_path(&mut self, path: &kurbo::BezPath, width: f64) {
         self.scene.set_stroke(
             kurbo::Stroke::new(width)

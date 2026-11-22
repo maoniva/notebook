@@ -43,6 +43,18 @@ fn page_with_a_paragraph() -> DisplayList {
         corner_radius: 8.0,
         colour: Colour::opaque(200, 40, 40),
     });
+    display_list.push(DisplayItem::RoundedRectShadow {
+        rect: Rect::new(Point::new(160.0, 150.0), Size::new(180.0, 36.0)),
+        corner_radius: 18.0,
+        drop: 3.0,
+        blur_deviation: 6.0,
+        colour: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 40,
+        },
+    });
     paragraph.draw(
         Point::new(20.0, 12.0),
         TextColours {

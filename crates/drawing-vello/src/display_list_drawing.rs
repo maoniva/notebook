@@ -16,6 +16,17 @@ pub trait VelloCanvas {
     fn fill_rect(&mut self, rect: &kurbo::Rect);
     /// Fills a closed path.
     fn fill_path(&mut self, path: &kurbo::BezPath);
+    /// Fills the parts of `path` covered by its even-odd rule with `rect`, its corners rounded by `corner_radius`,
+    /// blurred as vello blurs it, in the colour of [`Self::set_paint`]. Vello's edge falls off as the error function
+    /// of the distance over `vello_blur_deviation`: the edge of a Gaussian whose standard deviation is
+    /// `vello_blur_deviation` over the square root of two.
+    fn fill_path_with_blurred_rounded_rect(
+        &mut self,
+        path: &kurbo::BezPath,
+        rect: &kurbo::Rect,
+        corner_radius: f32,
+        vello_blur_deviation: f32,
+    );
     /// Strokes a path with a pen of `width`, with round ends and corners.
     fn stroke_path(&mut self, path: &kurbo::BezPath, width: f64);
     /// Draws what follows only inside a closed path, until [`Self::pop_clip`].
@@ -94,6 +105,26 @@ fn draw_items(
                 canvas.set_transform(scaling);
                 canvas.set_paint(paint_of(*colour));
                 canvas.fill_path(&rounded_path(*rect, *corner_radius));
+            }
+            DisplayItem::RoundedRectShadow {
+                rect,
+                corner_radius,
+                drop,
+                blur_deviation,
+                colour,
+            } => {
+                canvas.set_transform(scaling);
+                canvas.set_paint(paint_of(*colour));
+                let shadow = kurbo_rect(*rect) + kurbo::Vec2::new(0.0, f64::from(*drop));
+                let reach = f64::from(*blur_deviation) * SHADOW_REACH_IN_DEVIATIONS;
+                let mut outside_the_rect = shadow.inflate(reach, reach).to_path(0.0);
+                outside_the_rect.extend(&rounded_path(*rect, *corner_radius));
+                canvas.fill_path_with_blurred_rounded_rect(
+                    &outside_the_rect,
+                    &shadow,
+                    *corner_radius,
+                    *blur_deviation * std::f32::consts::SQRT_2,
+                );
             }
             DisplayItem::GlyphRun(glyph_run) => {
                 let font = fonts.vello_font(&glyph_run.font);
@@ -193,6 +224,7 @@ fn fill_rect_fading_down(
 }
 
 const ROUNDED_CORNER_TOLERANCE: f64 = 0.01;
+const SHADOW_REACH_IN_DEVIATIONS: f64 = 3.0;
 
 const fn paint_of(colour: Colour) -> peniko::Color {
     peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)
