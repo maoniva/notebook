@@ -86,7 +86,7 @@ The steps of a script mean one thing on every host. The script runner in `notebo
 a **script host**, a trait with the few things a step needs: the app to read, the state the host reports, a
 refresh and a forced frame, the clock, scrolling input at the middle of the app area, a move of the host's
 scroller, a new app area, the mouse moved, pressed or released at a point, a key pressed or released, the window's focus, a new app in place of
-the old, the requests the app made, the answer to a service request and an image of the last frame. The test host is one script
+the old, the requests the app made, the answer to a service request, and an image of the last frame at one image pixel per pixel and another as a screen of its scale shows it. The test host is one script
 host, built in `notebook-test-support`. The driven window is the other, built in the driver program,
 `notebook-script-driver` in `apps/script-driver`, so that `notebook-test-support` never reaches the host's
 windowing libraries and `notebook-desktop` never reaches the runner.

@@ -178,6 +178,7 @@ In pixels, which are points on Apple platforms.
 | Room: the app area less the covered parts and, on each side, | 12 | 16 |
 | Control, square | 26 | 38 |
 | Picture on a control | 12 | 15 |
+| Plus on a control, each bar's length and thickness | 8 and 1.4 | 10 and 1.75 |
 | Room between items | 2 | 2 |
 | Padding inside the bar, at the ends and above and below | 5 | 6 |
 | Divider: a line 1 wide with 3 on each side, this high | 16 | 20 |
@@ -199,6 +200,25 @@ Apple's symbols may not be bundled. The display list draws them with `DisplayIte
 the bar's clip with `DisplayItem::Clip` and its shadow with `DisplayItem::RoundedRectShadow`; both renderer targets draw
 these, and the test in `drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are
 letters drawn in their own formats, and the headings' segments read T1, T2 and Aa.
+
+## The plus
+
+The new note control shows a **plus**, which the interface kit draws as filled bars on whole device pixels
+(`Button::plus`), not as a picture or as the letter +. The letter was centred by its line, and a font puts + on its
+mathematical axis, below the line's middle: it sat a pixel low and up to half a pixel left, and its strokes fell
+between device pixels at scales 1 and 2. A picture is stroked where its grid falls, so it is not on the device pixels
+either.
+
+- Each bar is 8 long and 1.4 thick under a mouse, 10 and 1.75 with a finger, about 15% longer than the letter, which
+  was 7 long and 1.3 thick. A thicker bar would look heavier than its share of the length, so the thickness grows by
+  about half as much as the length.
+- At the screen's scale, which the row is told (`Row::set_device_scale`), the thickness is rounded to whole device
+  pixels, at least one, and the length to whole device pixels, made one longer where needed so that length and
+  thickness are both even or both odd. The bars then share their middle: the control's middle when the thickness is
+  even, and half a device pixel right of and below it when it is odd, the nearest a plus with odd bars can come.
+- The new note control is 26 wide under a mouse and with a finger, so its plus is 9 by 1 device pixels at a scale of
+  1, 17 by 3 at 2, and 24 by 4 at 3, which is exactly in the middle. The scripts `new-note-plus-centred-*` hold its
+  ink to those device pixels.
 
 ## Scrolling sideways
 

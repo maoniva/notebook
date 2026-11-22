@@ -1,0 +1,28 @@
+# The plus on the new note control a pull past the end shows is centred in it to within half a device pixel, its bars
+# on whole device pixels, at a scale of 2, in light and in dark. Pulled 100 pixels, the control is 26 by 26 at 187
+# 737, as in `pull-shows-the-new-note-control`, which is 374 1474 to 426 1526 in device pixels. The plus is 8 pixels
+# long and 1.4 thick, each rounded to whole device pixels and the length made odd or even as the thickness is. Its
+# bars are 3 device pixels thick and 17 long, both odd, so they cross at the middle of a device pixel half a device
+# pixel right of and below the control's middle: 18 device pixels of paper to the left and above the ink, 17 to the
+# right and below.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios
+app area 400 by 800 at scale 2
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+move scroller notebook by 100 dragging
+refresh
+expect frame
+expect control for new note at 187 737, 26 by 26
+expect control for new note ink at 392 1492, 17 by 17 device pixels
+
+appearance changes to dark
+refresh
+expect frame
+expect control for new note ink at 392 1492, 17 by 17 device pixels

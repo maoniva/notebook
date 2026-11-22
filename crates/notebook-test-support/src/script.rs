@@ -22,6 +22,7 @@ mod script_host;
 mod scroller_steps;
 mod steps;
 mod stored_image;
+mod test_script_host;
 mod toolbar_steps;
 mod touch_steps;
 mod window_steps;

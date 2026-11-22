@@ -8,6 +8,16 @@ use crate::script::list_drag_steps::ListDragExpectation;
 use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
 use crate::script::steps::{BlockName, PositionName, SavedAnchor};
 
+/// A rectangle of an image drawn at one image pixel per device pixel, from its top left corner, in whole device
+/// pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DevicePixelRect {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
 /// An expectation of what the app did.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expectation {
@@ -51,6 +61,7 @@ pub enum Expectation {
     ListDrag(ListDragExpectation),
     NoteBlockCount(usize, usize),
     Control(&'static str, Option<Rect>),
+    ControlInk(&'static str, DevicePixelRect),
     NotebookHeight(u64),
     BlocksDrawn,
     Haptics(Vec<PlayedHaptic>),
