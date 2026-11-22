@@ -188,8 +188,6 @@ impl TextInputView {
     }
 }
 
-/// Scrolls `scroll_view` by `distance` points, down the text when positive, within its content, and gives how far
-/// it moved.
 fn scroll_by(scroll_view: &UIScrollView, distance: f64) -> f64 {
     let offset = scroll_view.contentOffset();
     let furthest = (scroll_view.contentSize().height - scroll_view.bounds().size.height).max(0.0);

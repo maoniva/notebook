@@ -68,6 +68,9 @@ impl TextInputView {
             delegate.selectionDidChange(me);
         }
         self.redraw_selection();
+        if self.ivars().floating.is_floating() {
+            self.show_floating_caret();
+        }
     }
 
     /// Undoes or redoes the app's latest change, as the app's undo command does.

@@ -34,7 +34,7 @@ use super::scroll_view::HostScrollView;
 use super::text_positions::{TextPosition, TextRange};
 use edge_scrolling::HandleDrag;
 use floating::FloatingCaretState;
-use host_apple::{Utf16Document, Utf16Range};
+use host_apple::Utf16Range;
 use tap_watch::TapWatch;
 
 /// What the text input view keeps between UIKit's calls.
@@ -149,11 +149,6 @@ define_class!(
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             self.touches_up(touches, event, true);
-        }
-
-        #[unsafe(method(removeFloatingCaret:))]
-        fn remove_floating_caret_later(&self, _ignored: Option<&AnyObject>) {
-            self.remove_floating_caret();
         }
 
         #[unsafe(method(scrollAtHandleEdge:))]
@@ -273,9 +268,6 @@ define_class!(
                 self.note_selection_set(range);
                 self.note_selection_changed_unless(range);
                 self.select_and_tell(range);
-                if self.ivars().floating.is_floating() {
-                    self.show_floating_caret();
-                }
             }
         }
 
@@ -503,24 +495,5 @@ impl TextInputView {
         view.addGestureRecognizer(&tap_watch);
         let _ = view.ivars().tap_watch.set(tap_watch);
         view
-    }
-
-    /// Lets the app's text input document answer, counted in UTF-16 code units, unless the host is busy or nothing
-    /// takes text.
-    pub fn with_document<R>(&self, call: impl FnOnce(&mut Utf16Document<'_>) -> R) -> Option<R> {
-        self.with_document_at(|document, _| call(document))
-    }
-
-    fn with_document_at<R>(
-        &self,
-        call: impl FnOnce(&mut Utf16Document<'_>, f64) -> R,
-    ) -> Option<R> {
-        let scroll_view = self.ivars().scroll_view.load()?;
-        scroll_view
-            .with_host(|host, now| {
-                let offset = host.text_input_scroller_offset();
-                host.with_text_input_at(now, |document| call(document, offset))
-            })
-            .flatten()
     }
 }

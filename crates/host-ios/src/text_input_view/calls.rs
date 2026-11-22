@@ -7,9 +7,28 @@ use objc2_ui_kit::{UITextInputDelegate, UITextInputTokenizer};
 use super::TextInputView;
 use crate::line_tokenizer::LineTokenizer;
 use crate::text_positions::TextRange;
-use host_apple::Utf16Range;
+use host_apple::{Utf16Document, Utf16Range};
 
 impl TextInputView {
+    /// Lets the app's text input document answer, counted in UTF-16 code units, unless the host is busy or nothing
+    /// takes text.
+    pub fn with_document<R>(&self, call: impl FnOnce(&mut Utf16Document<'_>) -> R) -> Option<R> {
+        self.with_document_at(|document, _| call(document))
+    }
+
+    pub(super) fn with_document_at<R>(
+        &self,
+        call: impl FnOnce(&mut Utf16Document<'_>, f64) -> R,
+    ) -> Option<R> {
+        let scroll_view = self.ivars().scroll_view.load()?;
+        scroll_view
+            .with_host(|host, now| {
+                let offset = host.text_input_scroller_offset();
+                host.with_text_input_at(now, |document| call(document, offset))
+            })
+            .flatten()
+    }
+
     pub(super) fn input_delegate(
         &self,
     ) -> Option<Retained<ProtocolObject<dyn UITextInputDelegate>>> {
