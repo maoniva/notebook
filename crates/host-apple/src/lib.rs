@@ -1,6 +1,7 @@
 //! What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
 //!
-//! Drawing is on the graphics card onto a Metal layer ([`LayerDrawing`]). The data folder is here too.
+//! Drawing is on the graphics card onto a Metal layer ([`LayerDrawing`]). The data folder is here too, and the key
+//! store in the keychain ([`SyncedKeychain`]).
 //!
 //! [`ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that talk to
 //! Apple's libraries are built for macOS and iOS alone.
@@ -14,6 +15,8 @@ mod main_thread_wake;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod pasteboard_types;
 mod scroller_host;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod synced_keychain;
 mod utf16_document;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod wake_timer;
@@ -30,6 +33,8 @@ pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use pasteboard_types::pasteboard_type;
 pub use scroller_host::{ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize};
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub use synced_keychain::SyncedKeychain;
 pub use utf16_document::{MarkedText, ParagraphLines, Utf16Clause};
 pub use utf16_document::{Utf16Document, Utf16Range, Utf16Rect};
 #[cfg(any(target_os = "macos", target_os = "ios"))]

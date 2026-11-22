@@ -49,6 +49,7 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 | `livetree task speed` | Measure against the budgets in `docs/architecture.md`: the cold open, scrolling with drift, reading, typing and saving; only when a change could affect speed |
 | `livetree task large-library` | Make the large generated library |
 | `livetree task sync-worker-test`, `sync-worker-dev`, `sync-worker` | Check the types and run the tests of the sync Worker in `services/sync`, on its own toolchain of pnpm and wrangler; start it locally under `wrangler dev`; run the contract scenarios of `sync-test-server` against it |
+| `tools/deploy-sync-worker.sh` | The owner's wizard that deploys the sync Worker to Cloudflare and writes its address; never run by an agent. `livetree task deploy-sync-worker-test` runs it against a local stand-in |
 | `tools/setup-linux.sh`, `tools/setup-mac.sh` | Install what the machine lacks |
 | `tools/warm-worktree.sh` | On Linux, run first in a new worktree: copy the primary checkout's compiled `target` folders by reflink, debug, release and each other target's, so the first build of any of them compiles only the workspace's own crates |
 | `tools/trim-build-folders.py --dry-run` | Report what the daily trim of every checkout's `target` would remove; without `--dry-run`, remove it |

@@ -7,9 +7,12 @@ use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, Scroller, Scrolling, ServiceResult, TextCommand, TextInputRequest,
-    ThreadWaker, WindowPlace,
+    RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, TextCommand,
+    TextInputRequest, ThreadWaker, WindowPlace,
 };
+use host_shared::{PlatformKeyStore, PlatformServices, service_result};
+
+use crate::TestKeyStore;
 
 mod scrollers;
 
@@ -49,6 +52,8 @@ pub struct TestHost<A: App> {
     window_place_at_open: Option<WindowPlace>,
     woken_by_thread: Arc<AtomicBool>,
     edit_menus_shown: usize,
+    key_store: Option<TestKeyStore>,
+    key_store_requests: Vec<(RequestId, ServiceRequest)>,
 }
 
 impl<A: App> TestHost<A> {
@@ -80,6 +85,8 @@ impl<A: App> TestHost<A> {
             window_place_at_open,
             woken_by_thread,
             edit_menus_shown: 0,
+            key_store: None,
+            key_store_requests: Vec::new(),
         };
         host.deliver(HostEventKind::Started(state));
         host
@@ -256,6 +263,32 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::ServiceReply { id, result })
     }
 
+    /// Answers the app's key store requests from `key_store` when [`Self::answer_key_store_requests`] is called, in
+    /// place of answering them unavailable.
+    pub fn use_key_store(&mut self, key_store: TestKeyStore) {
+        self.key_store = Some(key_store);
+    }
+
+    /// Answers every key store request the app made that has no reply yet, oldest first, each reply an event of its
+    /// own: from the key store given to [`Self::use_key_store`], or unavailable when there is none. A request the app
+    /// makes on taking a reply waits for the next call.
+    pub fn answer_key_store_requests(&mut self) {
+        for (id, service) in std::mem::take(&mut self.key_store_requests) {
+            if !self.unanswered_request_ids.contains(&id) {
+                continue;
+            }
+            let services = PlatformServices {
+                clipboard: None,
+                key_store: self
+                    .key_store
+                    .as_mut()
+                    .map(|key_store| key_store as &mut dyn PlatformKeyStore),
+            };
+            let result = service_result(services, service);
+            self.answer_service(id, result);
+        }
+    }
+
     /// Every request the app made since the last call, in order.
     pub fn take_requests(&mut self) -> Vec<HostRequest> {
         std::mem::take(&mut self.requests)
@@ -379,12 +412,20 @@ impl<A: App> TestHost<A> {
             HostRequest::TextInput(TextInputRequest::EndComposing) => {
                 self.end_composing_wanted = true;
             }
-            HostRequest::Service { id, .. } => {
+            HostRequest::Service { id, service } => {
                 assert!(
                     self.used_request_ids.insert(*id),
                     "the app used the service request id {id:?} twice"
                 );
                 self.unanswered_request_ids.push(*id);
+                if matches!(
+                    service,
+                    ServiceRequest::ReadSecrets { .. }
+                        | ServiceRequest::WriteSecret { .. }
+                        | ServiceRequest::DeleteSecret { .. }
+                ) {
+                    self.key_store_requests.push((*id, service.clone()));
+                }
             }
             HostRequest::Close => {
                 assert_ne!(

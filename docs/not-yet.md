@@ -237,7 +237,13 @@ Left out of the sync phase, when its scope was agreed and in `docs/design/sync.m
 | Showing the person what a plain field lost when both devices changed it. The server's value wins silently | `notebook-sync`, `notebook-app` |
 | Telling the server's limits and failures apart. Over the quota, over a daily limit of the free plan and the server down all show "Sync unavailable" and retry with the backoff | the Worker, `notebook-sync` |
 | Syncing a library larger than a day's rows written on Cloudflare's free plan, about 33,000 records (`docs/research/cloudflare-free-plan.md`). Such a library is not supported | `notebook-sync`, or a paid plan |
+| A build reading `config/sync-server`. `tools/deploy-sync-worker.sh` writes the deployed address there, and nothing on `phase-3-sync` reads it yet, nor `NOTEBOOK_SYNC_SERVER` | `notebook-sync-net` or the app's build, with the bundle scripts' option to build with the address |
 | Choosing the sync server from inside the app. Its address is built into the program | the settings sheet |
 | Naming the field of a refused body by its path, as the Worker does (`$.saves[0].kind must be a record kind`). `sync-protocol` says what is wrong by line and column, as serde_json reports it, so a refusal by the in-memory server words its `badRequest` message differently from the Worker; nothing reads the message | `sync-protocol`, with a path-tracking deserializer |
 | Sync on the Mac until it is signed with a profile: the host's key store is unavailable, and the app shows no sync status | `tools/bundle-mac-linux.sh`, with the owner's profile |
+<<<<<<< HEAD
 | The in-memory server's rules on request bodies and sockets: it takes typed requests, so it never answers `tooLarge` or a `badRequest` for a body that breaks the protocol, and its sockets have no hello deadline and no ping. The Worker's own tests cover them | `sync-test-server`, with requests as text |
+=======
+| The key store answered off the main thread. The iOS host calls `SecItemAdd`, `SecItemCopyMatching` and `SecItemDelete` on the main thread when it ends a turn, and the Linux host reads and writes its files there; each is a few small calls, made at launch, at a return to the front and every 10 minutes, but a slow keychain would hold a frame | `host-apple`, `host-linux` |
+| The key store in a window a script drives (`host-driving`). Its key store requests are answered unavailable, so a script on a real window cannot sync | `host-driving` |
+>>>>>>> phase-3-sync

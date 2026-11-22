@@ -131,7 +131,12 @@ impl ScriptClipboard {
             ServiceRequest::CheckClipboard { formats } => {
                 ServiceResult::ClipboardChecked(!self.read(&formats).representations.is_empty())
             }
-            ServiceRequest::PlayHaptic(_) => unreachable!("the clipboard keeps no haptic request"),
+            ServiceRequest::PlayHaptic(_)
+            | ServiceRequest::ReadSecrets { .. }
+            | ServiceRequest::WriteSecret { .. }
+            | ServiceRequest::DeleteSecret { .. } => {
+                unreachable!("the clipboard keeps no request but the clipboard's")
+            }
         };
         Ok((id, result))
     }
