@@ -13,6 +13,7 @@ pub enum ToolbarStep {
     Keyboard(Option<f32>),
     PlatformSelects(InputSelection),
     PlatformAsksForEditMenu { after_tap_in_place: bool },
+    PlatformDragsSelection { started: bool },
     ExpectToolbar(Option<Rect>),
     ExpectToolbarOpacity(u8),
     ExpectToolbarScaling(Scaling),
@@ -68,6 +69,16 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         }
         Ok(Step::Toolbar(ToolbarStep::PlatformAsksForEditMenu {
             after_tap_in_place,
+        }))
+    }),
+    ("platform starts dragging the selection", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PlatformDragsSelection {
+            started: true,
+        }))
+    }),
+    ("platform stops dragging the selection", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PlatformDragsSelection {
+            started: false,
         }))
     }),
     ("expect toolbar at", |values| {

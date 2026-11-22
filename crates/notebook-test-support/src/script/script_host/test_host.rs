@@ -1,0 +1,243 @@
+use std::time::Duration;
+
+use drawing_vello::Image;
+use geometry::{Insets, Point, Rect, Size, Vector};
+use host_contract::{
+    Appearance, EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
+    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
+    ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+};
+use host_test::{TestHost, draw_image};
+use notebook_app::NotebookApp;
+
+use crate::script::input_method_steps::InputMethodInput;
+use crate::script::mouse_phase::MousePhase;
+use crate::script::platform_steps::{change_appearance, press_platform_paste_control};
+
+use super::ScriptHost;
+
+impl ScriptHost for TestHost<NotebookApp> {
+    fn app(&self) -> &NotebookApp {
+        Self::app(self)
+    }
+
+    fn state(&self) -> HostState {
+        Self::state(self)
+    }
+
+    fn refresh(&mut self) -> Result<bool, String> {
+        Ok(Self::refresh(self).is_some())
+    }
+
+    fn finish(&mut self) -> Result<(), String> {
+        let on_screen = self.last_frame().cloned();
+        match Self::refresh(self) {
+            Some(frame) if Some(frame) != on_screen.as_ref() => Err(
+                "the app asked for a frame that differs from the one on screen, which a \
+                     driven host presents while nothing happens"
+                    .to_owned(),
+            ),
+            _ => Ok(()),
+        }
+    }
+
+    fn force_frame(&mut self) -> Result<(), String> {
+        Self::force_frame(self);
+        Ok(())
+    }
+
+    fn pass_thread_wakes(&mut self) {
+        Self::pass_thread_wakes(self);
+    }
+
+    fn advance_time(&mut self, duration: Duration) {
+        Self::advance_time(self, duration);
+    }
+
+    fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome {
+        Self::send_scroll(self, scroll)
+    }
+
+    fn move_scroller(
+        &mut self,
+        name: ScrollerName,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+    ) -> EventOutcome {
+        Self::move_scroller(self, name, scroller_offset, motion)
+    }
+
+    fn scrollers(&self) -> Vec<Scroller> {
+        Self::scrollers(self).to_vec()
+    }
+
+    fn turn_platform_wheel(&mut self, scroll: ScrollEvent) -> Result<EventOutcome, String> {
+        Ok(Self::turn_platform_wheel(self, scroll))
+    }
+
+    fn pan_platform_finger(
+        &mut self,
+        start: Point,
+        movement: Vector,
+    ) -> Result<EventOutcome, String> {
+        Ok(Self::pan_platform_finger(self, start, movement))
+    }
+
+    fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self);
+        state.area.size = size;
+        Ok(self.set_state(state))
+    }
+
+    fn place_window(&mut self, place: WindowPlace) -> Result<EventOutcome, String> {
+        if !place.maximised && Self::state(self).area.size != place.size {
+            self.resize_app_area(place.size)?;
+        }
+        Ok(Self::place_window(self, place))
+    }
+
+    fn window_place_at_open(&self) -> Option<WindowPlace> {
+        Self::window_place_at_open(self)
+    }
+
+    fn send_mouse(
+        &mut self,
+        phase: MousePhase,
+        position: Point,
+        modifiers: Modifiers,
+    ) -> EventOutcome {
+        let (phase, button) = match phase {
+            MousePhase::Move => (PointerPhase::Move, None),
+            MousePhase::Press => (PointerPhase::Down, Some(PointerButton::Primary)),
+            MousePhase::Release => (PointerPhase::Up, Some(PointerButton::Primary)),
+            MousePhase::SecondaryPress => (PointerPhase::Down, Some(PointerButton::Secondary)),
+            MousePhase::SecondaryRelease => (PointerPhase::Up, Some(PointerButton::Secondary)),
+        };
+        self.send_pointer(PointerEvent {
+            pointer: PointerId(0),
+            kind: PointerKind::Mouse,
+            phase,
+            position,
+            button,
+            modifiers,
+        })
+    }
+
+    fn send_finger(
+        &mut self,
+        pointer: PointerId,
+        phase: PointerPhase,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
+            .then_some(PointerButton::Primary);
+        Ok(self.send_pointer(PointerEvent {
+            pointer,
+            kind: PointerKind::Finger,
+            phase,
+            position,
+            button,
+            modifiers: Modifiers::NONE,
+        }))
+    }
+
+    fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
+        Self::send_key(self, key).unwrap_or(EventOutcome::Ignored)
+    }
+
+    fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
+        Self::set_window_focus(self, focused)
+    }
+
+    fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
+        Self::send_lifecycle(self, lifecycle);
+    }
+
+    fn commit_text(&mut self, text: &str) -> EventOutcome {
+        Self::commit_text(self, text);
+        EventOutcome::Handled
+    }
+
+    fn use_input_method(&mut self, input: &InputMethodInput) -> Result<EventOutcome, String> {
+        match input {
+            InputMethodInput::Composes {
+                text,
+                selection_in_text,
+                clauses,
+            } => self.compose(text, *selection_in_text, clauses.clone()),
+            InputMethodInput::EndsComposing => self.end_composing(),
+            InputMethodInput::DeletesAroundSelection {
+                before_bytes,
+                after_bytes,
+            } => self.delete_surrounding(*before_bytes, *after_bytes),
+            InputMethodInput::Replaces { range, text } => self.replace_text(*range, text),
+        }
+        Ok(EventOutcome::Handled)
+    }
+
+    fn cover_app_area(
+        &mut self,
+        covered: Insets,
+        keyboard: Option<Rect>,
+    ) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self);
+        state.area.covered = covered;
+        state.area.keyboard = keyboard;
+        Ok(self.set_state(state))
+    }
+
+    fn change_appearance(&mut self, appearance: Appearance) -> Result<EventOutcome, String> {
+        Ok(change_appearance(self, appearance))
+    }
+
+    fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
+        self.set_selection(selection);
+        Ok(EventOutcome::Handled)
+    }
+
+    fn edit_menus_shown(&self) -> Option<usize> {
+        Some(Self::edit_menus_shown(self))
+    }
+
+    fn ask_for_edit_menu(&mut self, after_tap_in_place: bool) -> Result<EventOutcome, String> {
+        Ok(self.send_edit_menu_wanted(after_tap_in_place))
+    }
+
+    fn drag_selection_by_platform(&mut self, started: bool) -> Result<EventOutcome, String> {
+        Ok(self.send_platform_selection_drag(started))
+    }
+
+    fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
+        Ok(self.last_frame().and_then(|frame| frame.paste_control))
+    }
+
+    fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
+        press_platform_paste_control(self)
+    }
+
+    fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
+        let state = Self::state(self);
+        *self = Self::new(app, state);
+        Ok(())
+    }
+
+    fn take_requests(&mut self) -> Vec<HostRequest> {
+        Self::take_requests(self)
+    }
+
+    fn answer_service(
+        &mut self,
+        id: RequestId,
+        result: ServiceResult,
+    ) -> Result<EventOutcome, String> {
+        Ok(Self::answer_service(self, id, result))
+    }
+
+    fn has_drawn_frame(&self) -> bool {
+        self.last_frame().is_some()
+    }
+
+    fn last_frame_image(&self) -> Result<Option<Image>, String> {
+        Ok(self.last_frame().map(draw_image))
+    }
+}

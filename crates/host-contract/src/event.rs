@@ -58,6 +58,13 @@ pub enum HostEventKind {
         /// It follows a short tap that left the selection as it was, such as a tap on the caret in place.
         after_tap_in_place: bool,
     },
+    /// A finger began dragging the selection by a gesture of the platform's, on a host whose
+    /// [`HostAbilities::handles_selection_gestures`](crate::HostAbilities) is set: a selection handle at its first
+    /// movement, or the loupe of a long press. The platform moves the selection through the text input document while
+    /// it lasts, edge scrolling included, until [`HostEventKind::PlatformSelectionDragEnded`].
+    PlatformSelectionDragStarted,
+    /// The finger that dragged the selection lifted, or the platform took it away.
+    PlatformSelectionDragEnded,
     /// The person pressed the platform's own paste control, laid where the last frame's
     /// [`Frame::paste_control`](crate::Frame) named it, on a host whose
     /// [`HostAbilities::paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl). The

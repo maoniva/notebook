@@ -26,6 +26,7 @@ pub struct HandleDrag {
     scrolling: RefCell<HandleEdgeScrolling>,
     display_link: RefCell<Option<Retained<CADisplayLink>>>,
     taken_over: Cell<Option<SelectionDragTakenOver>>,
+    app_told_of_drag: Cell<bool>,
 }
 
 impl TextInputView {
@@ -39,6 +40,7 @@ impl TextInputView {
             .get()
             .and_then(|watch| watch.finger_in_text_gesture());
         let scroll_view = self.ivars().scroll_view.load();
+        self.tell_app_of_selection_drag(finger.is_some());
         match (finger, scroll_view) {
             (Some(finger), Some(scroll_view)) if !scroll_view.isDragging() => {
                 let in_content = scroll_view.convertPoint_fromView(finger.now, None);
@@ -59,6 +61,20 @@ impl TextInputView {
             self.start_edge_refreshes();
         } else {
             self.stop_edge_refreshes();
+        }
+    }
+
+    fn tell_app_of_selection_drag(&self, dragging: bool) {
+        let told = &self.ivars().handle_drag.app_told_of_drag;
+        if told.get() == dragging {
+            return;
+        }
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening("selection drag", &format!("dragging={dragging}"));
+            let delivered = scroll_view
+                .with_host(|host, now| host.send_platform_selection_drag(dragging, now))
+                .is_some();
+            told.set(dragging && delivered);
         }
     }
 
