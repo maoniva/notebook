@@ -10,12 +10,48 @@ const clearAlarmHeader = "x-notebook-test-clear-alarm";
 
 const socketsHeader = "x-notebook-test-sockets";
 
+const rowsWrittenHeader = "x-notebook-test-rows-written";
+
+const usedBytesHeader = "x-notebook-test-used-bytes";
+
+function countedCursors(sql: SqlStorage): SqlStorageCursor<Record<string, SqlStorageValue>>[] {
+  const cursors: SqlStorageCursor<Record<string, SqlStorageValue>>[] = [];
+  const exec = sql.exec.bind(sql);
+
+  sql.exec = <T extends Record<string, SqlStorageValue>>(query: string, ...bindings: unknown[]): SqlStorageCursor<T> => {
+    const cursor = exec<T>(query, ...bindings);
+
+    cursors.push(cursor);
+
+    return cursor;
+  };
+
+  return cursors;
+}
+
 export class Library extends OrdinaryLibrary {
+  readonly #lastRequestCursors: SqlStorageCursor<Record<string, SqlStorageValue>>[];
+
   constructor(ctx: DurableObjectState, env: Env) {
+    const cursors = countedCursors(ctx.storage.sql);
+
     super(ctx, env, now);
+    this.#lastRequestCursors = cursors;
   }
 
   override async fetch(request: Request): Promise<Response> {
+    if (request.headers.has(rowsWrittenHeader)) {
+      return new Response(String(this.#lastRequestCursors.reduce((total, cursor) => total + cursor.rowsWritten, 0)));
+    }
+
+    const usedBytes = request.headers.get(usedBytesHeader);
+
+    if (usedBytes !== null) {
+      this.ctx.storage.sql.exec("UPDATE meta SET used_bytes = ?", Number(usedBytes));
+
+      return new Response(null, { status: 204 });
+    }
+
     if (request.headers.has(clearAlarmHeader)) {
       await this.ctx.storage.deleteAlarm();
 
@@ -26,6 +62,8 @@ export class Library extends OrdinaryLibrary {
       return new Response(String(this.ctx.getWebSockets().filter((socket) => attachmentOf(socket).deviceID !== null).length));
     }
 
+    this.#lastRequestCursors.length = 0;
+
     const id = request.headers.get(gateHeader);
     const body: ReadableStream<Uint8Array> | null = request.body;
 
@@ -33,8 +71,16 @@ export class Library extends OrdinaryLibrary {
   }
 }
 
-async function control(env: Env, action: string, id: string): Promise<Response> {
+async function control(env: Env, action: string, id: string, query: URLSearchParams): Promise<Response> {
   switch (action) {
+    case "rows-written": {
+      return env.LIBRARIES.getByName(id).fetch(new Request("https://library/", { headers: { [rowsWrittenHeader]: "1" } }));
+    }
+
+    case "used-bytes": {
+      return env.LIBRARIES.getByName(id).fetch(new Request("https://library/", { headers: { [usedBytesHeader]: query.get("bytes") ?? "0" } }));
+    }
+
     case "clear-alarm": {
       return env.LIBRARIES.getByName(id).fetch(new Request("https://library/", { headers: { [clearAlarmHeader]: "1" } }));
     }
@@ -71,10 +117,11 @@ async function control(env: Env, action: string, id: string): Promise<Response> 
 
 export default {
   fetch(request, env): Promise<Response> {
-    const [, prefix, action, id] = new URL(request.url).pathname.split("/");
+    const url = new URL(request.url);
+    const [, prefix, action, id] = url.pathname.split("/");
 
     if (prefix === "__test" && action !== undefined && id !== undefined) {
-      return control(env, action, id);
+      return control(env, action, id, url.searchParams);
     }
 
     return ordinary.fetch(request, env);
