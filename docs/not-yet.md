@@ -129,13 +129,13 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| Upgrading a library file from one version to the next. Until real data exists, a file with a different version number is refused. | `notebook-store` |
+| Upgrading a library file of version 1, 2 or 3. No real notes were kept in one, so it is refused, and the upgrade steps start at version 4. | `notebook-store` |
 | Undo that survives closing the app | `notebook-editing`, `notebook-store` |
 | Choosing which notebook opens at launch when a library holds several. Launch opens the one with the smallest row number (`docs/design/storage.md`). | `notebook-store`, `notebook-library` |
 | Saving the selection, so the caret comes back where it was on reopening. Only the viewport anchor is saved. | `notebook-store`, `notebook-library` |
 | A second instance of the app on one library file. Each would save over the other's blocks and viewport anchor without knowing, and nothing stops a second launch (spec question 18). | the program, with a lock on the library file, or `notebook-store` |
 | Saving when the program is stopped by a signal, such as `SIGTERM` at logout on Linux or a `kill`. Only `Background` and `CloseRequested` save at once, so edits from the last 800 ms are lost (spec question 18). | the desktop host, as a `Lifecycle` event |
-| Telling the person a library file was refused. A library of another version, or a file that is not a library, opens to a blank page with nothing said, which on the iPhone looks like a broken app; the install page of `tools/share-iphone.sh` says what to do instead. | `notebook-app`, with a way to show it |
+| Telling the person a library file was refused. A library too old or too new to open, one whose upgrade failed, or a file that is not a library, opens to a blank page with nothing said, which on the iPhone looks like a broken app; the install page of `tools/share-iphone.sh` says what to do instead. | `notebook-app`, with a way to show it |
 | Telling the person a save failed. A refused save is tried again every 5 s without end, and nothing is shown. A close request while storage refuses saves keeps the window open and tries again every 500 ms; the window closes once a save is taken, or 5 s after the request, losing what was unsaved, and nothing tells the person. | `notebook-app`, with a way to show it |
 | A read that starts at a note or around a place after a refused save showing the blocks made since. Going to a notebook end, Select All or a viewport far from the loaded blocks sends the unsaved blocks to be saved before the read, so the read finds them; if storage refuses that save, the read gives the note as it was stored, with the unsaved versions of the blocks it holds put over it and removed blocks left out, but without the new blocks. They stay unsaved and are saved on the next try. | `notebook-library` |
 | Shortening order keys that have grown long. Keys only grow, slowly (`docs/design/storage.md`). | `notebook-editing`, as an ordinary edit |

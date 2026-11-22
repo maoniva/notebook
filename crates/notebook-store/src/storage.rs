@@ -242,7 +242,7 @@ fn answer<D: Database>(
         StorageRequest::Open(path) => {
             *library = None;
             let mut database = open_database(&path)?;
-            open_library_file(&mut database)?;
+            open_library_file(&mut database, &path)?;
             *library = Some(database);
             Ok(StorageAnswer::Opened)
         }

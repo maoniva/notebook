@@ -374,9 +374,11 @@ else:
 <ul>
 <li>No Notebook Rust on this phone yet: it opens a new library with one empty note to write in.</li>
 <li>A Notebook Rust whose library is of version {library_version}: it opens that library as it was.</li>
-<li>A Notebook Rust whose library is of an older version: it shows a blank page, refuses that library and leaves
-it untouched. To start again, touch and hold the app on the Home Screen, choose Remove App, then Delete App, which
-deletes its library, and install from this page again.</li>
+<li>A Notebook Rust whose library is of an older version, from version 4 on: it keeps a copy of that library
+beside it, upgrades it to version {library_version} and opens it.</li>
+<li>A Notebook Rust whose library is of version 3 or older, or newer than {library_version}: it shows a blank page,
+refuses that library and leaves it untouched. To start again, touch and hold the app on the Home Screen, choose
+Remove App, then Delete App, which deletes its library, and install from this page again.</li>
 </ul>"""
 (folder / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
