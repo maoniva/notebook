@@ -56,7 +56,7 @@ positions resulting from hit testing." That second sentence is the app today, an
   caret is within about 15 points of it (14.1 points hid it, 15.5 showed it, in both directions), its alpha is 0.01,
   so only the floating caret shows. Further away it shows at alpha 1 in grey, as a ghost of where the text will take
   the caret (the picture).
-- **The ghost fades in.** Recorded at each refresh from the views' presentation layers (s18 below), the caret in the
+- **The ghost fades in.** Recorded at each refresh from the views' presentation layers (s19 below), the caret in the
   text went from an opacity of 0.01 to 1 over about 0.13 s once the floating caret passed 15 points from it, rather
   than at once.
 - **At the end** the floating caret moves towards the caret in the text and goes. Recorded at each refresh, it moved
@@ -91,7 +91,7 @@ caret's place in the window and the offset.
 
 ## The edit menu
 
-`s18` taps the caret before the drag, which shows `UITextView`'s edit menu (Paste, Select, Select All, AutoFill).
+`s19` taps the caret before the drag, which shows `UITextView`'s edit menu (Paste, Select, Select All, AutoFill).
 The menu stayed shown, at the place it had, while the caret moved under the drag, and was still there a second after
 the finger lifted, though the caret had moved four characters and a line from where it was tapped.
 
@@ -115,23 +115,23 @@ the caret floats and draws the caret in the text itself.
 
 ## Proving it
 
-`tools/ios-scenarios/s18-space-bar-drag.sh` plays the drag of the first run on `note.txt` and records every caret
+`tools/ios-scenarios/s19-space-bar-drag.sh` plays the drag of the first run on `note.txt` and records every caret
 view's place and opacity at each refresh, through the scenario hook `record`. It prints how many places the caret
 that shows took while the finger moved and its largest step between two refreshes.
-`tools/ios-scenarios/s19-space-bar-edges.sh` holds the floating caret past each edge of `long-note.txt` and prints how
+`tools/ios-scenarios/s20-space-bar-edges.sh` holds the floating caret past each edge of `long-note.txt` and prints how
 far the text scrolled and where the caret was left after the lift.
 
 With the host's floating caret built, on 22 November 2026 on `phase-1-fixes` merged in:
 
 | Run | `UITextView` | The app |
 |---|---|---|
-| s18: places the caret that shows took while the finger moved, and its largest step | 65, 2.3 points | 62, 4.6 points |
-| s18: the caret in the text near the floating caret | opacity 0.01, and opaque past 15 points | the same |
-| s18: the lift | the floating caret moves towards the caret over 0.06 s and goes | the same, over 0.06 s |
-| s18: the text after the drag | "Rust Proto 2" | "Rust Proto 2" (before: "Rust Protocol 2") |
-| s18: the edit menu or the toolbar shown before the drag | stays shown, in its place, through the drag and after | the same |
-| s19 bottom: scrolled; the caret after the lift | 6,468 points; 5,892 points above the screen | 1,258 points; 529 points from the top, above the keyboard |
-| s19 top: scrolled; the caret after the lift | did not scroll in this run (it did in the first, above) | 1,517 points; 58 points from the top, below the status bar |
+| s19: places the caret that shows took while the finger moved, and its largest step | 65, 2.3 points | 62, 4.6 points |
+| s19: the caret in the text near the floating caret | opacity 0.01, and opaque past 15 points | the same |
+| s19: the lift | the floating caret moves towards the caret over 0.06 s and goes | the same, over 0.06 s |
+| s19: the text after the drag | "Rust Proto 2" | "Rust Proto 2" (before: "Rust Protocol 2") |
+| s19: the edit menu or the toolbar shown before the drag | stays shown, in its place, through the drag and after | the same |
+| s20 bottom: scrolled; the caret after the lift | 6,468 points; 5,892 points above the screen | 1,258 points; 529 points from the top, above the keyboard |
+| s20 top: scrolled; the caret after the lift | did not scroll in this run (it did in the first, above) | 1,517 points; 58 points from the top, below the status bar |
 
 Both floating carets moved 2.3 points a refresh while the finger moved, 60 times in `UITextView` and 58 in the
 app; the app's one step of 4.6 is a refresh that passed without a move. Why that refresh was missed was not looked

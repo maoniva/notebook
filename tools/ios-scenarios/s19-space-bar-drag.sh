@@ -11,7 +11,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-name="s18-space-bar-drag"
+name="s19-space-bar-drag"
 out="$SCENARIO_RESULTS/$name"
 bash "$here/run-scenario.sh" "$name" \
   select:0 sleep:1 shot:before dump:before placeat:0:tap sleep:1.5 shot:menu "bgshot:3.5,$out/{mode}-moving.png" \

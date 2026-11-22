@@ -14,9 +14,9 @@ source "$here/env.sh"
 hold="${S19_HOLD:-3}"
 for edge in bottom top; do
   if [ "$edge" = bottom ]; then at=480; path="0,90"; else at=150; path="0,-250"; fi
-  bash "$here/run-scenario.sh" "s19-space-bar-edges-$edge" \
+  bash "$here/run-scenario.sh" "s20-space-bar-edges-$edge" \
     show:middle sleep:1 "tap:30,$at" sleep:1 shot:before \
-    "bgshot:$(python3 -I -c "print(2.6 + $hold / 2)"),$SCENARIO_RESULTS/s19-space-bar-edges-$edge/held.png" \
+    "bgshot:$(python3 -I -c "print(2.6 + $hold / 2)"),$SCENARIO_RESULTS/s20-space-bar-edges-$edge/held.png" \
     "record:$((${hold%.*} + 5))" "spacedrag:1.0,0.6,$hold,$path" sleep:1.5 shot:after dump:after \
     >/dev/null || true
 done
@@ -24,7 +24,7 @@ python3 -I - "$SCENARIO_RESULTS" <<'PY'
 import os, sys
 results = sys.argv[1]
 for edge in ("bottom", "top"):
-    out = os.path.join(results, f"s19-space-bar-edges-{edge}")
+    out = os.path.join(results, f"s20-space-bar-edges-{edge}")
     for mode in ("ref", "app"):
         path = os.path.join(out, f"{mode}-scrolled-recording.txt")
         if not os.path.exists(path):
