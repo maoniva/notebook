@@ -1,5 +1,6 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::Rect;
+use geometry::{Point, Rect, Scaling};
+use interface_kit::BarLook;
 
 use crate::Toolbar;
 
@@ -18,18 +19,33 @@ impl Toolbar {
         self.row.is_still()
     }
 
-    /// Adds the toolbar to a display list, and its menu over it when it is open, all of it as one picture laid over
-    /// what is behind it at `opacity` 255ths, as part way through a fade: from 0 for not drawn to 255 for drawn whole.
-    pub fn draw(&self, opacity: u8, display_list: &mut DisplayList) {
-        match opacity {
-            0 => {}
-            u8::MAX => self.draw_whole(display_list),
-            _ => {
-                let mut items = DisplayList::new();
-                self.draw_whole(&mut items);
-                display_list.push(DisplayItem::Faded { opacity, items });
-            }
+    /// Adds the toolbar to a display list, and its menu over it when it is open, all of it as one picture drawn as
+    /// `look` says part way through its coming or going: at its opacity, from 0 for not drawn to 255 for drawn whole,
+    /// and at its scale about `grows_from`.
+    pub fn draw(&self, look: BarLook, grows_from: Point, display_list: &mut DisplayList) {
+        let opacity = look.opacity;
+        let scaling = Scaling::new(grows_from, look.scale);
+        if opacity == 0 {
+            return;
         }
+        if opacity == u8::MAX && scaling.is_none() {
+            self.draw_whole(display_list);
+            return;
+        }
+        let mut items = DisplayList::new();
+        self.draw_whole(&mut items);
+        if scaling.is_none() {
+            display_list.push(DisplayItem::Faded { opacity, items });
+            return;
+        }
+        let scaled = DisplayItem::Scaled { scaling, items };
+        if opacity == u8::MAX {
+            display_list.push(scaled);
+            return;
+        }
+        let mut items = DisplayList::new();
+        items.push(scaled);
+        display_list.push(DisplayItem::Faded { opacity, items });
     }
 
     fn draw_whole(&self, display_list: &mut DisplayList) {

@@ -28,7 +28,8 @@ fn glyph_runs_of(text: &str, origin: Point) -> Vec<drawing::GlyphRun> {
             | DisplayItem::StrokePath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
-            | DisplayItem::Faded { .. } => {
+            | DisplayItem::Faded { .. }
+            | DisplayItem::Scaled { .. } => {
                 panic!("a paragraph draws only glyphs")
             }
         })

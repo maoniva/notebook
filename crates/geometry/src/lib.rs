@@ -139,3 +139,26 @@ impl Insets {
 /// Only a renderer multiplies by it: everything else is in pixels that do not depend on the screen's density.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scale(pub f32);
+
+/// A uniform scaling about a point, which stays where it is while everything else moves towards it or away from it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scaling {
+    /// The point that stays where it is.
+    pub about: Point,
+    /// How many times its size each thing is drawn: below 1 smaller, 1 as it is.
+    pub factor: f32,
+}
+
+impl Scaling {
+    /// A scaling about `about` by `factor`.
+    #[must_use]
+    pub const fn new(about: Point, factor: f32) -> Self {
+        Self { about, factor }
+    }
+
+    /// Whether it leaves everything as it is.
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        (self.factor - 1.0).abs() < f32::EPSILON
+    }
+}

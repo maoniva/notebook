@@ -91,6 +91,7 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
             DisplayItem::FillRectFadingDown { .. } => {
                 panic!("a row of controls draws no fade into the paper")
             }
+            DisplayItem::Scaled { .. } => panic!("a row of controls draws nothing scaled"),
         })
         .collect()
 }

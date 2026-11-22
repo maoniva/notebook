@@ -1,14 +1,14 @@
 use std::cell::{Cell, RefCell};
 
 use drawing::Colour;
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Scaling};
 use host_contract::{ClippedPlace, PlatformPasteControl};
 use objc2::MainThreadMarker;
 use objc2::MainThreadOnly;
 use objc2::Message;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2_core_foundation::{CGFloat, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
 use objc2_ui_kit::{
     UIButtonConfigurationCornerStyle, UIColor, UIPasteControl, UIPasteControlConfiguration,
     UIPasteControlDisplayMode, UIView,
@@ -54,7 +54,11 @@ impl PasteControlView {
     }
 
     /// Lays the control over the place `laid` names, in the app area, which is the root view's coordinates, in its
-    /// colours and at its opacity, taking touches only when it takes presses, or hides it when none of it would show.
+    /// colours, at its opacity and scaled as it says, taking touches only when it takes presses, or hides it when
+    /// none of it would show.
+    ///
+    /// Its scaling is the whole view's transform, so it grows and shrinks with the toolbar drawn under it: the view is
+    /// framed at its whole size first, with no transform, and then scaled about the point the frame names.
     ///
     /// Its opacity is the whole view's alpha, so it fades with the toolbar drawn under it. A view that takes no touches
     /// passes a touch on to the view under it, as a press on the fading toolbar goes where it would without it.
@@ -75,12 +79,15 @@ impl PasteControlView {
             clip,
             clip_corner_radius,
         } = laid.place;
+        self.shown_part.setTransform(IDENTITY);
         set_frame(&self.shown_part, shown);
         set_frame(&self.clip, moved_into(clip, shown));
         self.clip
             .layer()
             .setCornerRadius(CGFloat::from(clip_corner_radius));
         set_frame(&self.control.borrow(), moved_into(rect, clip));
+        self.shown_part
+            .setTransform(scaled_about(laid.scaling, shown));
         self.shown_part
             .setAlpha(CGFloat::from(laid.opacity) / CGFloat::from(u8::MAX));
         self.shown_part
@@ -141,6 +148,31 @@ fn set_frame(view: &UIView, rect: Rect) {
     );
     if view.frame() != frame {
         view.setFrame(frame);
+    }
+}
+
+const IDENTITY: CGAffineTransform = CGAffineTransform {
+    a: 1.0,
+    b: 0.0,
+    c: 0.0,
+    d: 1.0,
+    tx: 0.0,
+    ty: 0.0,
+};
+
+/// The transform of a view framed at `frame` that scales it by `scaling` about its point: UIKit applies a view's
+/// transform about the middle of its frame, so the move makes up the difference.
+fn scaled_about(scaling: Scaling, frame: Rect) -> CGAffineTransform {
+    let factor = CGFloat::from(scaling.factor);
+    let middle_x = CGFloat::from(frame.origin.x + frame.size.width / 2.0);
+    let middle_y = CGFloat::from(frame.origin.y + frame.size.height / 2.0);
+    CGAffineTransform {
+        a: factor,
+        b: 0.0,
+        c: 0.0,
+        d: factor,
+        tx: (1.0 - factor) * (CGFloat::from(scaling.about.x) - middle_x),
+        ty: (1.0 - factor) * (CGFloat::from(scaling.about.y) - middle_y),
     }
 }
 

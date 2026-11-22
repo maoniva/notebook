@@ -50,11 +50,14 @@ expect toolbar controls paste, bold, italic, underline, strikethrough, list next
 # controls, and the word's colours: the toolbar's ink, on the colour the bar shows over the paper, which the bar's
 # shadow leaves clear, opaque, since UIKit draws a see-through fill behind the word as black. A press on the
 # platform's control is the platform's paste, which reads the clipboard and puts what it holds in place of the
-# selection.
+# selection. The platform's control takes presses once the toolbar has grown whole, 266 ms after it shows
+# (`toolbar-grows-and-shrinks-with-a-finger`).
 platform selects 11 to 14
 platform asks for edit menu
 refresh
 clipboard answers
+refresh
+wait 266 ms
 refresh
 expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
 expect paste control ink 55 52 44 255 on 255 254 252 255
@@ -72,6 +75,8 @@ refresh
 clipboard answers
 move scroller "toolbar row" to 150 settled
 refresh
+wait 266 ms
+refresh
 expect paste control at -2 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
 move scroller "toolbar row" to 200 settled
 refresh
@@ -83,6 +88,8 @@ platform asks for edit menu
 refresh
 clipboard answers
 move scroller "toolbar row" to 150 settled
+refresh
+wait 266 ms
 refresh
 expect paste control at -2 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
 platform paste control pressed
@@ -97,6 +104,8 @@ platform asks for edit menu
 refresh
 clipboard answers
 move scroller "toolbar row" to 150 settled
+refresh
+wait 266 ms
 refresh
 tap at 61 331
 expect note 1 blocks body "Lunch Lunch Lunch on March 14 at noon."
@@ -136,9 +145,10 @@ refresh
 expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, undo, redo disabled, more
 refresh
 
-# While the toolbar fades out (`toolbar-fades`), the platform's paste control fades with it, at the opacity each frame
-# names, and takes no press, as the toolbar takes none.
+# While the toolbar shrinks away (`toolbar-grows-and-shrinks-with-a-finger`), the platform's paste control shrinks and
+# fades with it, at the opacity each frame names, and takes no press, as the toolbar takes none.
 move scroller "toolbar row" to 0 settled
+wait 266 ms
 refresh
 expect paste control opacity 255 taking presses
 platform selects 3 to 3
@@ -146,7 +156,7 @@ refresh
 expect paste control opacity 255 taking no presses
 wait 60 ms
 refresh
-expect paste control opacity 108 taking no presses
+expect paste control opacity 117 taking no presses
 expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
 wait 180 ms
 refresh

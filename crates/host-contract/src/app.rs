@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayList};
-use geometry::{Point, Rect, Scale, Size};
+use geometry::{Point, Rect, Scale, Scaling, Size};
 
 use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace};
 
@@ -136,8 +136,12 @@ pub struct PlatformPasteControl {
     pub fill: Colour,
     /// How much of it shows, as the toolbar it lies on fades: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
-    /// It takes a press. While the toolbar fades out it takes none, and a press there goes where it would without
-    /// the control.
+    /// How it is drawn smaller or larger, about a point of the app area, as the toolbar it lies on grows in or
+    /// shrinks away, so that it stays in its place on the toolbar: its place and its clip are where they are at its
+    /// whole size, and the scaling moves them, with the control, as the app draws the toolbar.
+    pub scaling: Scaling,
+    /// It takes a press. Until the toolbar it lies on has come wholly, and while it goes, it takes none, and a press
+    /// there goes where it would without the control.
     pub takes_presses: bool,
 }
 

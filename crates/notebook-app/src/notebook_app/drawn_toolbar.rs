@@ -1,5 +1,5 @@
 use drawing::Colour;
-use geometry::Rect;
+use geometry::{Rect, Scaling};
 use host_contract::PlatformPasteControl;
 
 use super::NotebookApp;
@@ -39,7 +39,7 @@ impl NotebookApp {
         self.toolbar
             .toolbar
             .as_ref()
-            .filter(|_| self.toolbar.opacity > 0)?
+            .filter(|_| self.toolbar.coming_and_going.look.opacity > 0)?
             .chosen_heading_rect()
     }
 
@@ -48,7 +48,19 @@ impl NotebookApp {
     /// A frame holds the fading toolbar as one faded picture, so this is how a script sees how far it has faded.
     #[must_use]
     pub const fn drawn_toolbar_opacity(&self) -> u8 {
-        self.toolbar.opacity
+        self.toolbar.coming_and_going.look.opacity
+    }
+
+    /// How the last frame scaled the toolbar as it grew in or shrank away: about which point, and by how much, 1
+    /// when it drew it at its whole size.
+    ///
+    /// A frame holds the growing toolbar as one scaled picture, so this is how a script sees how far it has grown.
+    #[must_use]
+    pub const fn drawn_toolbar_scaling(&self) -> Scaling {
+        Scaling::new(
+            self.toolbar.coming_and_going.grows_from,
+            self.toolbar.coming_and_going.look.scale,
+        )
     }
 
     /// The controls the last frame drew, the toolbar's and the new note control, each by the name of its action,
@@ -68,9 +80,10 @@ impl NotebookApp {
     pub(super) fn drawn_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
         let toolbar = self.toolbar.toolbar.as_ref()?;
         let control = toolbar.platform_paste_control(paper)?;
-        (self.toolbar.opacity > 0).then_some(PlatformPasteControl {
-            opacity: self.toolbar.opacity,
-            takes_presses: self.toolbar.placed,
+        (self.toolbar.coming_and_going.look.opacity > 0).then_some(PlatformPasteControl {
+            opacity: self.toolbar.coming_and_going.look.opacity,
+            scaling: self.drawn_toolbar_scaling(),
+            takes_presses: self.toolbar.placed && self.toolbar.coming_and_going.whole,
             ..control
         })
     }

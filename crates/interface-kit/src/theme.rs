@@ -2,7 +2,7 @@ use drawing::Colour;
 use host_contract::PointerKind;
 use text_layout::{ParagraphStyle, TextColours};
 
-use crate::{Easing, FadeTimes};
+use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -11,10 +11,11 @@ pub struct Theme {
     pub sizes: ControlSizes,
     /// How a control fades in and out on its own, such as one shown while the mouse is over its place.
     pub control_fade: FadeTimes,
-    /// How a bar of controls floating over the content, such as a toolbar, fades in and out: whole at once, and out
-    /// over 240 ms easing out as a cubic, as the context menus of macOS do
-    /// (`docs/research/macos-context-menu-fade.md`).
-    pub bar_fade: FadeTimes,
+    /// How a bar of controls floating over the content, such as a toolbar, comes and goes. For a mouse or a pen it
+    /// shows whole at once and fades out over 240 ms easing out as a cubic, as the context menus of macOS do
+    /// (`docs/research/macos-context-menu-fade.md`). For a finger it grows in and shrinks away as the edit menu of
+    /// iOS does, on its springs with every time 30% shorter (`docs/research/ios-edit-menu-animation.md`).
+    pub bar_motion: BarMotion,
     /// How long the raised fill of a segmented control takes to slide from one segment to the next, in milliseconds,
     /// easing out as a cubic.
     pub segment_slide_millis: u16,
@@ -197,11 +198,31 @@ const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
     Colour { alpha, ..colour }
 }
 
+const MOUSE_BAR_MOTION: BarMotion = BarMotion::Fade(FadeTimes {
+    in_millis: 0,
+    out_millis: 240,
+    out_easing: Easing::CubicOut,
+});
+
+const FINGER_BAR_MOTION: BarMotion = BarMotion::Grow(GrowTimes {
+    grow: Spring {
+        response_millis: 192,
+        damping_percent: 85,
+        settle_millis: 266,
+    },
+    shrink: Spring {
+        response_millis: 228,
+        damping_percent: 85,
+        settle_millis: 315,
+    },
+    smallest_percent: 20,
+});
+
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(237, 233, 223);
 
 impl Theme {
-    /// Dark ink on a light row, sized for a mouse.
+    /// Dark ink on a light row, for a mouse.
     pub const LIGHT: Self = Self {
         sizes: ControlSizes::MOUSE,
         control_fade: FadeTimes {
@@ -209,11 +230,7 @@ impl Theme {
             out_millis: 200,
             out_easing: Easing::Linear,
         },
-        bar_fade: FadeTimes {
-            in_millis: 0,
-            out_millis: 240,
-            out_easing: Easing::CubicOut,
-        },
+        bar_motion: MOUSE_BAR_MOTION,
         segment_slide_millis: 220,
         row_edge: with_alpha(LIGHT_INK, 31),
         row_fill: Colour {
@@ -240,7 +257,7 @@ impl Theme {
         label_highlight: Colour::opaque(255, 236, 153),
     };
 
-    /// Light ink on a dark row, sized for a mouse.
+    /// Light ink on a dark row, for a mouse.
     pub const DARK: Self = Self {
         row_edge: with_alpha(DARK_INK, 31),
         row_fill: Colour {
@@ -268,11 +285,15 @@ impl Theme {
         ..Self::LIGHT
     };
 
-    /// This theme sized for `pointer`.
+    /// This theme for `pointer`: sized for it, with the motion of a bar of controls on its platform.
     #[must_use]
-    pub const fn sized_for(self, pointer: PointerKind) -> Self {
+    pub const fn for_pointer(self, pointer: PointerKind) -> Self {
         Self {
             sizes: ControlSizes::for_pointer(pointer),
+            bar_motion: match pointer {
+                PointerKind::Finger => FINGER_BAR_MOTION,
+                PointerKind::Mouse | PointerKind::Pen => MOUSE_BAR_MOTION,
+            },
             ..self
         }
     }

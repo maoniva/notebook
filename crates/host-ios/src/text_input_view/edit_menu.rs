@@ -10,6 +10,7 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
+use host_apple::ScrollerHost;
 use host_apple::pasteboard_type;
 
 impl TextInputView {
@@ -84,7 +85,7 @@ impl TextInputView {
 
     pub(super) fn paste_from_paste_control(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            scroll_view.with_host(|host, now| host.send_platform_paste_control_press(now));
+            scroll_view.with_host(ScrollerHost::send_platform_paste_control_press);
         }
     }
 }

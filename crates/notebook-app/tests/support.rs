@@ -65,7 +65,8 @@ pub fn glyph_run_tops(frame: &Frame) -> Vec<f32> {
             | drawing::DisplayItem::StrokePath { .. }
             | drawing::DisplayItem::Clip { .. }
             | drawing::DisplayItem::FillRectFadingDown { .. }
-            | drawing::DisplayItem::Faded { .. } => None,
+            | drawing::DisplayItem::Faded { .. }
+            | drawing::DisplayItem::Scaled { .. } => None,
         })
         .collect();
     tops.dedup();
