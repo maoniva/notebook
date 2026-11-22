@@ -51,10 +51,11 @@ kit = [
     "host-test",
     "host-test-apps",
     "interface-kit",
+    "sync-protocol",
 ]
 
 [layers]
-0 = ["notebook-model", "geometry"]
+0 = ["notebook-model", "geometry", "sync-protocol"]
 1 = ["notebook-editing", "notebook-store", "drawing"]
 2 = ["notebook-library", "notebook-view", "text-layout", "host-contract"]
 3 = ["notebook-editor", "notebook-drawing", "interface-kit"]
@@ -96,3 +97,15 @@ crates = [
 kind = "SQLite"
 libraries = ["rusqlite", "libsqlite3-sys"]
 crates = ["notebook-store-sqlite"]
+
+[[heavy]]
+kind = "cryptography"
+libraries = ["p256", "aes-gcm", "hkdf", "sha2"]
+crates = ["sync-protocol"]
+
+[[heavy]]
+kind = "JSON"
+# Not serde itself, which winit and parley reach already.
+libraries = ["serde_json"]
+# xtask reads `cargo metadata` with it; it is a tool and never ships.
+crates = ["sync-protocol", "xtask"]
