@@ -36,4 +36,31 @@ impl InterfaceModel {
         drag.edit_menu_wanted = true;
         true
     }
+
+    pub(super) fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
+        if self.note_edit_menu_wanted_during_drag() {
+            return true;
+        }
+        let caret_tapped_in_place = after_tap_in_place
+            && self
+                .selection
+                .is_some_and(|selection| selection.selection().is_caret());
+        self.toolbar = if caret_tapped_in_place && self.toolbar == ToolbarShowing::Shown {
+            ToolbarShowing::Hidden
+        } else {
+            ToolbarShowing::Shown
+        };
+        true
+    }
+
+    /// Whether the keyboard floats the caret, from the start of its float to its end.
+    #[must_use]
+    pub const fn keyboard_floats_caret(&self) -> bool {
+        self.keyboard_caret_float
+    }
+
+    pub(super) const fn float_caret_by_keyboard(&mut self, floats: bool) -> bool {
+        self.keyboard_caret_float = floats;
+        true
+    }
 }

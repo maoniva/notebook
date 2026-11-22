@@ -14,6 +14,7 @@ use objc2_quartz_core::CACurrentMediaTime;
 use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView};
 
 use super::Scenario;
+use super::caret_views::caret_views_on_screen;
 use super::recording::record_scrolling;
 use host_apple::Utf16Range;
 use host_ios::AppScene;
@@ -280,7 +281,11 @@ fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
             .map_or(0.0, |bounds| bounds.size.width);
         let shown =
             scene.units_at_screen_point(CGPoint::new(width / 2.0, TEXT_READING_Y_BELOW_STATUS_BAR));
-        text_reading(selection, shown)
+        let carets = scene
+            .scroll_view()
+            .and_then(|scroll_view| scroll_view.window())
+            .map_or_else(|| "-".to_owned(), |window| caret_views_on_screen(&window));
+        format!("{} {carets}", text_reading(selection, shown))
     };
     record(scroll_view, argument, Box::new(reading));
 }
@@ -304,7 +309,13 @@ fn record_reference(text_view: &UITextView, argument: &str) {
                         usize::try_from(text_view.offsetFromPosition_toPosition(&start, &position))
                             .ok()
                     });
-                text_reading(Some(reference_state_selection(&text_view)), shown)
+                let carets = view
+                    .window()
+                    .map_or_else(|| "-".to_owned(), |window| caret_views_on_screen(&window));
+                format!(
+                    "{} {carets}",
+                    text_reading(Some(reference_state_selection(&text_view)), shown)
+                )
             })
             .unwrap_or_default()
     };

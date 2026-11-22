@@ -56,9 +56,13 @@ impl TextInputView {
 
     /// Moves the selection and tells UIKit's input delegate around the move, whoever asked for it: UIKit itself
     /// through `setSelectedTextRange:`, or a script. The keyboard works out whether to offer a capital only when
-    /// told, so a paragraph that a triple tap selects is otherwise typed over in lowercase.
+    /// told, so a paragraph that a triple tap selects is otherwise typed over in lowercase. While the keyboard floats
+    /// the caret it is not told: told of each step, it took the caret passing a word and a space as that word typed,
+    /// and replaced it with its correction (`docs/research/ios-space-bar-caret.md`).
     pub fn select_and_tell(&self, range: Utf16Range) {
-        let delegate = self.input_delegate();
+        let delegate = self
+            .input_delegate()
+            .filter(|_| !self.ivars().floating.is_floating());
         let me: Option<&ProtocolObject<dyn UITextInput>> = Some(ProtocolObject::from_ref(self));
         if let Some(delegate) = &delegate {
             delegate.selectionWillChange(me);
@@ -68,6 +72,9 @@ impl TextInputView {
             delegate.selectionDidChange(me);
         }
         self.redraw_selection();
+        if self.ivars().floating.is_floating() {
+            self.show_floating_caret();
+        }
     }
 
     pub(super) fn keep_selection_for_caret_tap(&self, refused: Utf16Range) {

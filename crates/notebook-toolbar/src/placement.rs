@@ -177,6 +177,14 @@ impl ToolbarPlacement {
         self.kept = None;
     }
 
+    /// Keeps the place the toolbar has for `selection` as well, as when the keyboard moves the caret while it floats it
+    /// and the toolbar stays where it is, as iOS's edit menu does.
+    pub const fn carry_to(&mut self, selection: Selection) {
+        if let Some(kept) = self.kept.as_mut() {
+            kept.selection = selection;
+        }
+    }
+
     fn kept_place(&self, input: &PlacementInput<'_>) -> Option<(KeptPlace, f32)> {
         let kept = self.kept?;
         let selection = input.selection;

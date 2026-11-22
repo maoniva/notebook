@@ -33,7 +33,7 @@ impl InterfaceModel {
                 head: keep(selection.head, kept.head),
             }
         });
-        if self.selection() != Some(selection) {
+        if self.selection() != Some(selection) && !self.keyboard_caret_float {
             self.toolbar = ToolbarShowing::Hidden;
         }
         self.let_go_of_typing_format_unless(selection);

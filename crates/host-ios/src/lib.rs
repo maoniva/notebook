@@ -12,6 +12,7 @@ mod application;
 mod caret_tap;
 #[cfg(target_os = "ios")]
 mod commit_ends;
+mod floating_caret;
 #[cfg(target_os = "ios")]
 mod frame_drawing;
 mod handle_edge_scrolling;
@@ -43,6 +44,9 @@ mod typing_turn;
 pub use caret_tap::{
     CARET_TAP_ABOVE_AND_BELOW, CARET_TAP_MOVEMENT, CARET_TAP_SIDEWAYS, CaretPlace, CaretTap,
     DOUBLE_TAP_INTERVAL, FingerPoint,
+};
+pub use floating_caret::{
+    CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, TextCaretLook, TextShown,
 };
 pub use handle_edge_scrolling::{
     HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HandleEdgeScrolling, SeenSpan,

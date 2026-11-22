@@ -668,6 +668,7 @@ missing. The last column is the gap, and how it is resolved.
 | `TextCommand` event | `deleteBackward`, `insertText:("\n")` (taken as `replace_range`), standard edit actions (`copy:`, `cut:`, `paste:`, `selectAll:`, `toggleBoldface:`) | `doCommandBySelector:`; a selector the contract has no command for, such as `insertTab:` or `moveToBeginningOfLine:`, is dropped | `sendKeyEvent`, `performEditorAction`, `performContextMenuAction` | Not sent: keys arrive as `KeyEvent`s and the app maps them with `key_conventions` | `beforeinput` input types, `cut`, `copy`, `paste` | None |
 | `EditMenuWanted` event | `editMenuForTextRange:suggestedActions:`, answered with an empty menu; `after_tap_in_place` from a gesture recognizer that recognizes nothing and watches every touch on the text input view | Not sent: AppKit has no edit menu of its own beside the text | Not sent | Not sent | Not sent | None |
 | `PlatformSelectionDragStarted`, `PlatformSelectionDragEnded` events | The same watching gesture recognizer: started once one finger's touch drives a gesture of UIKit's over the text that has begun or changed, such as a selection handle's drag or the loupe, and ended when that finger lifts or is cancelled | Not sent: the app runs the selection gestures | Not sent | Not sent | Not sent | None |
+| `KeyboardCaretFloatStarted`, `KeyboardCaretFloatEnded` events | `beginFloatingCursorAtPoint:` and `endFloatingCursor`, while the keyboard's space bar is held and dragged | Not sent: no keyboard floats the caret | Not sent | Not sent | Not sent | None |
 | No call: batches | `inputDelegate` brackets | Not applicable | `beginBatchEdit`, `endBatchEdit` | text-input-v3 `done`, which winit delivers as consecutive events | Not applicable | Resolved by the rule that a host never draws inside a batch |
 | Not in the contract | `insertTextPlaceholderWithSize:`, `removeTextPlaceholder:` (dictation placeholders), `textStylingAtPosition:inDirection:` (optional; the default is used) | `validAttributesForMarkedText` (the host answers the underline and the marked clause segment), `fractionOfDistanceThroughGlyphForPoint:`, `baselineDeltaForCharacterAtIndex:`, `windowLevel` (optional; defaults) | `commitContent` (images and stickers), `commitCorrection`, `performPrivateCommand`, `reportFullscreenMode` (ignored) | None | `EditContext` exists in Chromium-based browsers only | Dictation placeholders, content from the keyboard, and the web's other browsers: rows. The rest are optional calls whose defaults are right for a plain text editor. |
 
@@ -940,6 +941,26 @@ code units with the platforms' way of placing inserted and marked text, and the 
   the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept. ⌘V
   is the other: it goes to UIKit, which sends `paste:`, so that reading the pasteboard asks the person nothing
   (under "Settled by the iOS editor").
+- **The caret under a space bar drag.** The keyboard moves the selection itself while its space bar is held and
+  dragged, by `closestPositionToPoint:` and `setSelectedTextRange:`, one character at a time, as for `UITextView`
+  (`docs/research/ios-space-bar-caret.md`). A text input that answers `beginFloatingCursorAtPoint:`,
+  `updateFloatingCursorAtPoint:` and `endFloatingCursor` is also told where the finger has taken the caret, and must
+  draw that itself: UIKit draws no floating caret for a text input other than its own views. The host draws it, as
+  it draws the platform's caret through `UITextInteraction` and the app knows nothing of it: a
+  `UIStandardTextCursorView`, the platform's own caret view, in the text input view, centred on each point and as
+  tall as the caret in the text, while the caret in the text is faded within 15 points of it and grey further away,
+  as in `UITextView` (`host_ios::FloatingCaret`). When the finger lifts, the floating caret settles onto the caret in
+  the text over 0.06 s and goes. While it floats, the platform's own caret is hidden by switching its
+  `UITextSelectionDisplayInteraction` off, and the host draws the caret in the text too, as a second
+  `UIStandardTextCursorView`: UIKit puts back the look of its own cursor view whenever it lays it out. The host tells
+  the app with `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, not as a drag of the selection, since iOS
+  leaves its edit menu as it was (`docs/design/toolbar.md`), and does not tell the keyboard's input delegate of the
+  selection moves the float makes. Held past the top or the bottom of the text shown, the floating caret scrolls the scroll view as a
+  selection handle held there does, at the same speeds, and keeps its place on screen while the text moves under
+  it; the host puts the caret in the text nearest it, kept within the text shown. The keyboard does not see that
+  scroll: its later points, and its hit tests through `closestPositionToPoint:`, are moved by as much as the text
+  scrolled, so that lifting the finger leaves the selection where the scroll took it. Across notes nothing changes:
+  the input text holds every block on screen, so the keyboard's hit tests reach the notes around the selection.
 
 ### Settled by the iOS editor
 
@@ -1164,6 +1185,8 @@ pub enum HostEventKind {
     EditMenuWanted { after_tap_in_place: bool },
     PlatformSelectionDragStarted,
     PlatformSelectionDragEnded,
+    KeyboardCaretFloatStarted,
+    KeyboardCaretFloatEnded,
     PlatformPasteControlPressed,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),

@@ -144,6 +144,11 @@ The horizontal place that moving the caret up or down tries to keep, set by the 
 click.
 _Avoid_: Goal column, sticky x
 
+**Floating caret**:
+The caret that follows the finger while the person holds the on-screen keyboard's space bar and drags, drawn where
+the finger has taken it, between characters, while the caret itself moves from character to character beneath it.
+_Avoid_: Floating cursor, trackpad cursor
+
 **Edit**:
 One change to a notebook's content, stated as data. The same edit on the same blocks always gives the same result.
 _Avoid_: Command, operation, mutation

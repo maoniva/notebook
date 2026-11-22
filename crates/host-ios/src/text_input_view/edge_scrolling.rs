@@ -5,6 +5,7 @@ use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly, sel};
 use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
+use objc2_ui_kit::UIScrollView;
 
 use super::TextInputView;
 use super::tap_watch::FingerPlaces;
@@ -40,17 +41,21 @@ impl TextInputView {
             .get()
             .and_then(|watch| watch.finger_in_text_gesture());
         let scroll_view = self.ivars().scroll_view.load();
+        let floating_caret = self.floating_caret_middle_in_window();
         self.tell_app_of_selection_drag(finger.is_some());
-        match (finger, scroll_view) {
-            (Some(finger), Some(scroll_view)) if !scroll_view.isDragging() => {
-                let in_content = scroll_view.convertPoint_fromView(finger.now, None);
+        let at_edge = finger.map(|finger| finger.now).or(floating_caret);
+        match (at_edge, scroll_view) {
+            (Some(at_edge), Some(scroll_view)) if !scroll_view.isDragging() => {
+                let in_content = scroll_view.convertPoint_fromView(at_edge, None);
                 let finger_y = in_content.y - scroll_view.contentOffset().y;
                 drag.scrolling.borrow_mut().finger_at(
                     finger_y,
                     scroll_view.seen_span(),
                     CACurrentMediaTime(),
                 );
-                self.move_taken_over_selection(finger.now);
+                if let Some(finger) = finger {
+                    self.move_taken_over_selection(finger.now);
+                }
             }
             _ => {
                 drag.scrolling.borrow_mut().finger_lifted();
@@ -85,7 +90,16 @@ impl TextInputView {
             .tap_watch
             .get()
             .and_then(|watch| watch.finger_in_text_gesture());
-        let (Some(finger), Some(scroll_view)) = (finger, self.ivars().scroll_view.load()) else {
+        let Some(scroll_view) = self.ivars().scroll_view.load() else {
+            return;
+        };
+        if finger.is_none() && self.ivars().floating.is_floating() {
+            let distance = drag.scrolling.borrow_mut().advance(at_s);
+            let scrolled = scroll_by(&scroll_view, distance);
+            self.follow_scroll_with_floating_caret(scrolled);
+            return;
+        }
+        let Some(finger) = finger else {
             return;
         };
         let distance = drag.scrolling.borrow_mut().advance(at_s);
@@ -172,6 +186,16 @@ impl TextInputView {
             display_link.invalidate();
         }
     }
+}
+
+fn scroll_by(scroll_view: &UIScrollView, distance: f64) -> f64 {
+    let offset = scroll_view.contentOffset();
+    let furthest = (scroll_view.contentSize().height - scroll_view.bounds().size.height).max(0.0);
+    let scrolled_to = (offset.y + distance).clamp(0.0, furthest);
+    if (scrolled_to - offset.y).abs() >= f64::EPSILON {
+        scroll_view.setContentOffset_animated(CGPoint::new(offset.x, scrolled_to), false);
+    }
+    scrolled_to - offset.y
 }
 
 fn caret_middle(caret: CGRect) -> CGPoint {

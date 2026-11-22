@@ -1,0 +1,76 @@
+1017187.3718 ref setSelectedTextRange selected 80+0 caret 220.3,89.3 offset -62.0
+1017190.9832 ref setSelectedTextRange selected 3240+0 caret 4.0,1692.0 offset -62.0
+1017197.3968 ref beginFloatingCursorAtPoint 5.0,1641.0
+1017197.3989 ref after begin selected 3240+0 caret 4.0,480.0 offset 1150.0
+1017198.0305 ref updateFloatingCursorAtPoint 5.0,1644.4
+1017198.0514 ref updateFloatingCursorAtPoint 5.0,1647.2
+1017198.0705 ref updateFloatingCursorAtPoint 5.0,1650.6
+1017198.0916 ref updateFloatingCursorAtPoint 5.0,1653.4
+1017198.0939 ref setSelectedTextRange selected 3291+0 caret 4.0,500.3 offset 1150.0
+1017198.1180 ref updateFloatingCursorAtPoint 5.0,1656.8
+1017198.1346 ref updateFloatingCursorAtPoint 5.0,1659.6
+1017198.1512 ref updateFloatingCursorAtPoint 5.0,1663.0
+1017198.1678 ref updateFloatingCursorAtPoint 5.0,1665.8
+1017198.1850 ref updateFloatingCursorAtPoint 5.0,1669.2
+1017198.2026 ref updateFloatingCursorAtPoint 5.0,1672.0
+1017198.2049 ref setSelectedTextRange selected 3321+0 caret 4.0,520.7 offset 1150.0
+1017198.2342 ref updateFloatingCursorAtPoint 5.0,1675.4
+1017198.2509 ref updateFloatingCursorAtPoint 5.0,1678.3
+1017198.2676 ref updateFloatingCursorAtPoint 5.0,1681.6
+1017198.2842 ref updateFloatingCursorAtPoint 5.0,1684.5
+1017198.3009 ref updateFloatingCursorAtPoint 5.0,1687.8
+1017198.3175 ref updateFloatingCursorAtPoint 5.0,1690.7
+1017198.3510 ref updateFloatingCursorAtPoint 5.0,1694.0
+1017198.3521 ref setSelectedTextRange selected 3372+0 caret 4.0,539.7 offset 1151.0
+1017198.3676 ref updateFloatingCursorAtPoint 5.0,1696.9
+1017198.3843 ref updateFloatingCursorAtPoint 5.0,1700.3
+1017198.4009 ref updateFloatingCursorAtPoint 5.0,1703.1
+1017198.4176 ref updateFloatingCursorAtPoint 5.0,1706.5
+1017198.4342 ref updateFloatingCursorAtPoint 5.0,1709.3
+1017198.4509 ref updateFloatingCursorAtPoint 5.0,1712.7
+1017198.4521 ref setSelectedTextRange selected 3402+0 caret 4.0,560.0 offset 1151.0
+1017198.4675 ref updateFloatingCursorAtPoint 5.0,1715.5
+1017198.4842 ref updateFloatingCursorAtPoint 5.0,1718.9
+1017198.5009 ref updateFloatingCursorAtPoint 5.0,1721.7
+1017198.5175 ref updateFloatingCursorAtPoint 5.0,1725.1
+1017198.5509 ref updateFloatingCursorAtPoint 5.0,1727.9
+1017198.5676 ref updateFloatingCursorAtPoint 5.0,1731.3
+1017198.5842 ref updateFloatingCursorAtPoint 5.0,1734.1
+1017198.5855 ref setSelectedTextRange selected 3453+0 caret 4.0,580.3 offset 1151.0
+1017198.6009 ref updateFloatingCursorAtPoint 5.0,1737.5
+1017198.6176 ref updateFloatingCursorAtPoint 5.0,1740.3
+1017198.6343 ref updateFloatingCursorAtPoint 5.0,1743.7
+1017198.6509 ref updateFloatingCursorAtPoint 5.0,1746.6
+1017198.6675 ref updateFloatingCursorAtPoint 5.0,1749.9
+1017198.6842 ref updateFloatingCursorAtPoint 5.0,1752.8
+1017198.6856 ref setSelectedTextRange selected 3483+0 caret 4.0,600.7 offset 1151.0
+1017199.3613 ref setSelectedTextRange selected 3534+0 caret 4.0,598.3 offset 1173.7
+1017199.7373 ref setSelectedTextRange selected 3564+0 caret 4.0,593.3 offset 1199.0
+1017199.9613 ref setSelectedTextRange selected 3615+0 caret 4.0,587.3 offset 1225.3
+1017200.1117 ref setSelectedTextRange selected 3645+0 caret 4.0,581.7 offset 1251.3
+1017200.2615 ref setSelectedTextRange selected 3777+0 caret 4.0,584.7 offset 1309.0
+1017200.4115 ref setSelectedTextRange selected 4263+0 caret 4.0,591.0 offset 1546.0
+1017200.5616 ref setSelectedTextRange selected 6075+0 caret 4.0,593.7 offset 2456.3
+1017200.7115 ref setSelectedTextRange selected 7989+0 caret 4.0,592.3 offset 3411.3
+1017200.8616 ref setSelectedTextRange selected 9963+0 caret 4.0,597.7 offset 4400.0
+1017201.0114 ref setSelectedTextRange selected 12039+0 caret 4.0,586.3 offset 5446.0
+1017201.1614 ref setSelectedTextRange selected 14226+0 caret 4.0,593.0 offset 6534.7
+1017201.3119 ref setSelectedTextRange selected 16524+0 caret 4.0,590.3 offset 7693.7
+1017201.4614 ref setSelectedTextRange selected 19005+0 caret 4.0,589.3 offset 8932.3
+1017201.6112 ref setSelectedTextRange selected 21678+0 caret 4.0,581.0 offset 10279.7
+1017201.6876 ref setSelectedTextRange selected 21708+0 caret 4.0,593.7 offset 10287.3
+1017201.8410 ref setSelectedTextRange selected 24918+0 caret 4.0,588.0 offset 11895.7
+1017201.9904 ref setSelectedTextRange selected 28512+0 caret 4.0,593.7 offset 13695.3
+1017202.1408 ref setSelectedTextRange selected 32643+0 caret 4.0,584.7 offset 15773.7
+1017202.2107 ref setSelectedTextRange selected 32694+0 caret 4.0,592.7 offset 15786.0
+1017202.2877 ref setSelectedTextRange selected 32724+0 caret 4.0,589.7 offset 15809.3
+1017202.3609 ref setSelectedTextRange selected 32775+0 caret 4.0,589.3 offset 15830.0
+1017202.4377 ref setSelectedTextRange selected 32805+0 caret 4.0,587.0 offset 15852.7
+1017202.5116 ref setSelectedTextRange selected 32856+0 caret 4.0,587.3 offset 15872.7
+1017202.5874 ref setSelectedTextRange selected 32886+0 caret 4.0,585.0 offset 15895.0
+1017202.6610 ref setSelectedTextRange selected 32937+0 caret 4.0,585.3 offset 15915.0
+1017202.7373 ref setSelectedTextRange selected 32967+0 caret 4.0,584.0 offset 15936.7
+1017202.8009 ref updateFloatingCursorAtPoint 5.0,1752.8
+1017202.8022 ref setSelectedTextRange selected 3483+0 caret 4.0,-14196.3 offset 15948.0
+1017202.8025 ref endFloatingCursor
+1017202.8028 ref after end selected 3483+0 caret 4.0,-14196.3 offset 15948.0

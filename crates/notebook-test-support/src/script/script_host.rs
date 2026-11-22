@@ -262,6 +262,17 @@ pub trait ScriptHost {
         Err("this host's platform runs no selection gestures of its own".to_owned())
     }
 
+    /// The keyboard begins floating the caret when `started`, as the person holds its space bar and drags, or the
+    /// finger lifts.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform whose selection gestures the app runs itself.
+    fn float_caret_by_keyboard(&mut self, started: bool) -> Result<EventOutcome, String> {
+        let _ = started;
+        Err("this host's keyboard floats no caret".to_owned())
+    }
+
     /// Where the last frame named the platform's paste control, or an error for a host that cannot tell.
     ///
     /// # Errors
