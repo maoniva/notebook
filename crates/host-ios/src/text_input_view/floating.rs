@@ -44,6 +44,7 @@ impl FloatingCaretState {
 impl TextInputView {
     /// The keyboard's space bar was held, and the caret floats from `point`.
     pub fn begin_floating_caret(&self, point: CGPoint) {
+        let point = self.kept_within_text(point);
         self.ivars()
             .floating
             .caret
@@ -69,6 +70,7 @@ impl TextInputView {
 
     /// The finger on the space bar moved, and the floating caret with it.
     pub fn move_floating_caret(&self, point: CGPoint) {
+        let point = self.kept_within_text(point);
         self.ivars()
             .floating
             .caret
@@ -247,13 +249,29 @@ impl TextInputView {
 
     fn text_caret_box(&self) -> Option<CaretBox> {
         let range = self.with_document(|document| document.selected_range())?;
-        let rect = self.caret_rect(&TextPosition::at(self.mtm(), range.end));
-        Some(CaretBox {
+        Some(self.caret_box_at(range.end))
+    }
+
+    fn caret_box_at(&self, units: usize) -> CaretBox {
+        let rect = self.caret_rect(&TextPosition::at(self.mtm(), units));
+        CaretBox {
             x: rect.origin.x,
             y: rect.origin.y,
             width: rect.size.width,
             height: rect.size.height,
-        })
+        }
+    }
+
+    fn kept_within_text(&self, point: CGPoint) -> CGPoint {
+        let Some(length) = self.with_document(|document| document.len()) else {
+            return point;
+        };
+        let y = FloatingCaret::kept_within_text(
+            point.y,
+            self.caret_box_at(0),
+            self.caret_box_at(length),
+        );
+        CGPoint::new(point.x, y)
     }
 
     fn look_text_caret(&self, look: TextCaretLook, text_caret: Option<CaretBox>) {

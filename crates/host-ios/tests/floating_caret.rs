@@ -105,14 +105,60 @@ fn the_caret_in_the_text_shows_as_a_ghost_while_the_floating_caret_is_further_th
 }
 
 #[test]
-fn the_caret_in_the_text_shows_as_a_ghost_when_the_floating_caret_is_a_line_above() {
+fn the_caret_in_the_text_stays_faded_while_the_floating_caret_is_on_another_line() {
     let mut caret = FloatingCaret::default();
     caret.begin(5.0, 18.0);
-    caret.move_to(5.0, -4.0);
+    caret.move_to(60.0, -4.0);
 
     assert_eq!(
         caret.text_caret_look(TEXT_CARET_AT_THE_START),
-        TextCaretLook::Ghost
+        TextCaretLook::Faded
+    );
+}
+
+#[test]
+fn the_caret_at_the_end_of_the_text_stays_faded_with_the_floating_caret_14_points_past_it() {
+    let mut caret = FloatingCaret::default();
+    caret.begin(5.0, 18.0);
+    caret.move_to(19.0, 20.0);
+
+    assert_eq!(
+        caret.text_caret_look(TEXT_CARET_AT_THE_START),
+        TextCaretLook::Faded
+    );
+}
+
+#[test]
+fn the_floating_caret_goes_no_lower_than_the_middle_of_the_texts_last_caret() {
+    let last_caret = CaretBox {
+        x: 139.0,
+        y: 391.0,
+        width: 2.0,
+        height: 20.0,
+    };
+
+    assert_eq!(
+        FloatingCaret::kept_within_text(410.0, TEXT_CARET_AT_THE_START, last_caret),
+        401.0
+    );
+}
+
+#[test]
+fn the_floating_caret_goes_no_higher_than_the_top_of_the_texts_first_caret() {
+    let last_caret = CaretBox {
+        x: 139.0,
+        y: 391.0,
+        width: 2.0,
+        height: 20.0,
+    };
+
+    assert_eq!(
+        FloatingCaret::kept_within_text(-30.0, TEXT_CARET_AT_THE_START, last_caret),
+        7.0
+    );
+    assert_eq!(
+        FloatingCaret::kept_within_text(200.0, TEXT_CARET_AT_THE_START, last_caret),
+        200.0
     );
 }
 
