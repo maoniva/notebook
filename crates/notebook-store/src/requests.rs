@@ -106,8 +106,9 @@ pub struct BlocksRead {
 
 pub use notebook_model::NoteBlock;
 
-/// One note as the launch read gives it: enough to know its note height without reading its blocks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// One note as the launch read gives it: enough to know its note height without reading its blocks, and what its
+/// note list row shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NoteSummary {
     /// The note.
     pub id: NoteId,
@@ -125,6 +126,8 @@ pub struct NoteSummary {
     pub small_heading_count: u64,
     /// Its saved note height in the launch's text layout environment, when one is saved.
     pub height: Option<u32>,
+    /// Its note preview, or `None` for a blank note.
+    pub preview: Option<String>,
 }
 
 /// The viewport anchor a notebook opens at.

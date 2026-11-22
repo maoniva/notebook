@@ -8,14 +8,15 @@ use crate::error::StoreError;
 ///
 /// A file of an older version is upgraded to it, one step at a time; a file of a newer one is refused, never misread.
 /// A test in `notebook-store-sqlite` fails when the tables change while this number does not.
-pub const LIBRARY_FILE_VERSION: i64 = 6;
+pub const LIBRARY_FILE_VERSION: i64 = 7;
 
 const APPLICATION_ID: i64 = 0x4E62_5273;
 const TABLES: &str = include_str!("schema.sql");
 
-const UPGRADE_STEPS: [(i64, &str); 2] = [
+const UPGRADE_STEPS: [(i64, &str); 3] = [
     (4, include_str!("upgrades/from_version_4.sql")),
     (5, include_str!("upgrades/from_version_5.sql")),
+    (6, include_str!("upgrades/from_version_6.sql")),
 ];
 
 /// Checks that the file behind `database` is a library of [`LIBRARY_FILE_VERSION`], makes the tables in a new file,
@@ -72,6 +73,7 @@ fn upgrade(database: &mut impl Database, path: &Path, file_version: i64) -> Resu
         .ok_or(StoreError::TooOldToUpgrade { file_version })?;
     database.run("PRAGMA wal_checkpoint(TRUNCATE)", &[])?;
     database.copy_file(&copy_path(path, file_version))?;
+    database.set_pragma("foreign_keys", Value::Text("OFF".to_owned()))?;
     in_write_transaction(database, |database| {
         for (from_version, sql) in &UPGRADE_STEPS[first_step..] {
             database.run_batch(sql)?;
