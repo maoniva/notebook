@@ -119,7 +119,7 @@ for step in "$@"; do
     kinds) flush; bash "$scenario" notify kinds; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;
-    *) pending+=("$step") ;;
+    *) pending+=("${step//\{mode\}/$mode}") ;;
   esac
 done
 flush

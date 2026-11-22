@@ -5,14 +5,16 @@
 # window and its opacity, into <mode>-scrolled-recording.txt. The last line gives, for each mode, how many places the
 # caret that shows (opacity over a half) took while the finger moved, the largest step it made between two refreshes,
 # and how many caret views showed at once at most. A caret that moves under the finger takes many places in small
-# steps; one that jumps between characters takes few, in steps as wide as a character.
+# steps; one that jumps between characters takes few, in steps as wide as a character. Before the drag a tap on the
+# caret shows the edit menu, or the app's toolbar, in <mode>-menu.png, and <mode>-moving.png shows whether it hid
+# while the finger moved.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
 name="s18-space-bar-drag"
 out="$SCENARIO_RESULTS/$name"
 bash "$here/run-scenario.sh" "$name" \
-  select:0 sleep:1 shot:before dump:before "bgshot:3,$out/moving.png" \
+  select:0 sleep:1 shot:before dump:before placeat:0:tap sleep:1.5 shot:menu "bgshot:3.5,$out/{mode}-moving.png" \
   record:9 "spacedrag:1.0,2,0.6,120,0,120,40" sleep:1 shot:after dump:after \
   >/dev/null || true
 python3 -I - "$out" <<'PY'

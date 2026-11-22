@@ -218,6 +218,9 @@ impl TextInputView {
                 && display.isActivated() == floating
             {
                 display.setActivated(!floating);
+                if !floating {
+                    display.layoutManagedSubviews();
+                }
             }
         }
         let mut text_caret_view = self.ivars().floating.text_caret_view.borrow_mut();
