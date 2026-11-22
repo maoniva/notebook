@@ -1,10 +1,8 @@
 import {
-  type BlobKey,
   type Cursor,
   type FetchReply,
   type FetchRequest,
   type FetchResult,
-  isBlobKey,
   isRecordKind,
   isRecordName,
   isWriter,
@@ -20,7 +18,6 @@ import {
   type ServerRecord,
 } from "./Protocol/index.ts";
 
-import { settleReferences, storedBlobBytes } from "./Blobs.ts";
 import { quotaExceeded, Refusal } from "./Http.ts";
 import type { Meta } from "./Schema.ts";
 
@@ -32,8 +29,6 @@ interface RecordRow extends Record<string, SqlStorageValue> {
   readonly version: number;
   readonly seq: number;
   readonly payload: ArrayBuffer;
-  readonly blob_key: string | null;
-  readonly blob_bytes: number | null;
   readonly deleted: number;
 }
 
@@ -45,7 +40,6 @@ interface PageRow extends Record<string, SqlStorageValue> {
 export interface PushOutcome {
   readonly reply: PushReply;
   readonly cursor: Cursor | null;
-  readonly released: boolean;
 }
 
 export interface PushLimits {
@@ -54,12 +48,10 @@ export interface PushLimits {
   readonly quotaBytes: number;
 }
 
-const columns = "name, kind, parent, writer, version, seq, payload, blob_key, blob_bytes, deleted";
+const columns = "name, kind, parent, writer, version, seq, payload, deleted";
 
 function storedRecord(row: RecordRow): ServerRecord {
-  const blobKey = row.blob_key;
-
-  if (!isRecordName(row.name) || !isRecordKind(row.kind) || !isWriter(row.writer) || (blobKey !== null && !isBlobKey(blobKey))) {
+  if (!isRecordName(row.name) || !isRecordKind(row.kind) || !isWriter(row.writer)) {
     throw new RangeError(`stored record ${row.name} is corrupt`);
   }
 
@@ -70,7 +62,6 @@ function storedRecord(row: RecordRow): ServerRecord {
     writer: row.writer,
     version: row.version,
     payload: new Uint8Array(row.payload),
-    blob: blobKey === null ? null : { key: blobKey, bytes: row.blob_bytes ?? 0 },
   };
 }
 
@@ -81,15 +72,12 @@ function liveRecord(sql: SqlStorage, name: RecordName): RecordRow | undefined {
 class Batch {
   readonly #sql: SqlStorage;
   readonly #now: number;
-  readonly #generation: number;
-  readonly touchedBlobs = new Set<BlobKey>();
   seq: number;
   addedBytes = 0;
   written = false;
 
   constructor(sql: SqlStorage, meta: Meta, now: number) {
     this.#sql = sql;
-    this.#generation = meta.generation;
     this.#now = now;
     this.seq = meta.nextSeq;
   }
@@ -103,16 +91,8 @@ class Batch {
     return seq;
   }
 
-  #replace(current: RecordRow | undefined, next: BlobKey | null, payloadBytes: number): void {
-    const previous = current?.blob_key ?? null;
-
+  #replace(current: RecordRow | undefined, payloadBytes: number): void {
     this.addedBytes += payloadBytes - (current?.payload.byteLength ?? 0);
-
-    for (const key of [previous, next]) {
-      if (key !== null && isBlobKey(key)) {
-        this.touchedBlobs.add(key);
-      }
-    }
   }
 
   save(save: RecordSave): PushResult {
@@ -126,21 +106,14 @@ class Batch {
       return { status: "notFound", name: save.name };
     }
 
-    const blobBytes = save.blob === null ? null : storedBlobBytes(this.#sql, this.#generation, save.blob);
-
-    if (blobBytes === undefined) {
-      return { status: "failed", name: save.name, reason: "missingBlob" };
-    }
-
     const seq = this.#nextSeq();
 
-    this.#replace(current, save.blob, save.payload.byteLength);
+    this.#replace(current, save.payload.byteLength);
     this.#sql.exec(
-      `INSERT INTO records (name, kind, parent, writer, version, seq, payload, blob_key, blob_bytes, deleted, changed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+      `INSERT INTO records (name, kind, parent, writer, version, seq, payload, deleted, changed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
        ON CONFLICT (name) DO UPDATE SET kind = excluded.kind, parent = excluded.parent, writer = excluded.writer,
-         version = excluded.version, seq = excluded.seq, payload = excluded.payload, blob_key = excluded.blob_key,
-         blob_bytes = excluded.blob_bytes, deleted = 0, changed_at = excluded.changed_at`,
+         version = excluded.version, seq = excluded.seq, payload = excluded.payload, deleted = 0, changed_at = excluded.changed_at`,
       save.name,
       save.kind,
       save.parent,
@@ -148,8 +121,6 @@ class Batch {
       seq,
       seq,
       save.payload,
-      save.blob,
-      blobBytes,
       this.#now,
     );
 
@@ -169,10 +140,9 @@ class Batch {
 
     const seq = this.#nextSeq();
 
-    this.#replace(current, null, 0);
+    this.#replace(current, 0);
     this.#sql.exec(
-      `UPDATE records SET parent = NULL, version = ?, seq = ?, payload = X'', blob_key = NULL, blob_bytes = NULL,
-         deleted = 1, changed_at = ? WHERE name = ?`,
+      `UPDATE records SET parent = NULL, version = ?, seq = ?, payload = X'', deleted = 1, changed_at = ? WHERE name = ?`,
       seq,
       seq,
       this.#now,
@@ -218,7 +188,6 @@ export function push(sql: SqlStorage, meta: Meta, request: PushRequest, pushLimi
   return {
     reply: { results },
     cursor: batch.written ? { generation: meta.generation, seq: batch.seq - 1, floor } : null,
-    released: settleReferences(sql, meta.generation, batch.touchedBlobs, now),
   };
 }
 
@@ -299,9 +268,4 @@ export function fetchRecords(sql: SqlStorage, meta: Meta, request: FetchRequest)
   }
 
   return { results };
-}
-
-export function resetRecords(sql: SqlStorage): void {
-  sql.exec("DELETE FROM records");
-  sql.exec("UPDATE meta SET generation = generation + 1, tombstone_floor = 0, used_bytes = 0");
 }

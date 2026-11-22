@@ -1,21 +1,16 @@
-import { type LibraryID, revokedCloseCode } from "./Protocol/index.ts";
+import { unauthorizedCloseCode } from "./Protocol/index.ts";
 
-import { collectBlobs, nextCollection } from "./Blobs.ts";
 import type { LibraryContext } from "./Context.ts";
-import { libraryState } from "./Schema.ts";
 import { attach, nextHelloDeadline, refuse, silentSockets } from "./Sockets.ts";
 
-function nextAlarm(context: LibraryContext): number | null {
-  const now = context.settings.now();
-  const blobs = libraryState(context.sql).state === "none" ? null : nextCollection(context.sql, now, context.settings.blobGraceMs);
-  const hello = nextHelloDeadline(context.sockets());
-  const delays = [...(blobs === null ? [] : [blobs]), ...(hello === null ? [] : [hello - now])];
+function nextAlarm(sockets: readonly WebSocket[], now: number): number | null {
+  const hello = nextHelloDeadline(sockets);
 
-  return delays.length === 0 ? null : Date.now() + Math.max(0, Math.min(...delays));
+  return hello === null ? null : Date.now() + Math.max(0, hello - now);
 }
 
 export async function wake(context: LibraryContext): Promise<void> {
-  const at = nextAlarm(context);
+  const at = nextAlarm(context.sockets(), context.settings.now());
 
   if (at === null) {
     return;
@@ -34,25 +29,15 @@ export async function repair(context: LibraryContext): Promise<void> {
   }
 }
 
-export async function ring(sql: SqlStorage, sockets: readonly WebSocket[], now: number, contextFor: (library: LibraryID) => LibraryContext): Promise<void> {
+export async function ring(storage: DurableObjectStorage, sockets: readonly WebSocket[], now: number): Promise<void> {
   for (const socket of silentSockets(sockets, now)) {
     attach(socket, { deviceID: null, expiresAt: 0 });
-    refuse(socket, { type: "unauthorized" }, revokedCloseCode);
+    refuse(socket, { type: "unauthorized" }, unauthorizedCloseCode);
   }
 
-  const state = libraryState(sql);
-
-  if (state.state === "none") {
-    return;
-  }
-
-  const context = contextFor(state.state === "active" ? state.meta.libraryID : state.libraryID);
-
-  await collectBlobs(context);
-
-  const at = nextAlarm(context);
+  const at = nextAlarm(sockets, now);
 
   if (at !== null) {
-    await context.storage.setAlarm(at);
+    await storage.setAlarm(at);
   }
 }

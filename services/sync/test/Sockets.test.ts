@@ -1,8 +1,7 @@
-import { libraryReply, okReply, pingFrame, pongFrame, type SessionToken } from "../src/Protocol/index.ts";
+import { okReply, pingFrame, pongFrame, type SessionToken } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 
-import { claimedLibrary } from "./Support/Client.ts";
-import { linkDevice } from "./Support/Linking.ts";
+import { admitDevice, claimedLibrary } from "./Support/Client.ts";
 import { setClock } from "./Support/Paused.ts";
 import { save } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
@@ -66,7 +65,7 @@ test("pings get pongs without a session", async () => {
 
 test("a push notifies the other devices' sockets and not the pusher's", async () => {
   const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
+  const second = await admitDevice(linked);
   const mine = await Socket.open(server.base, linked.client.library);
   const theirs = await Socket.open(server.base, linked.client.library);
 
@@ -91,32 +90,6 @@ test("a push notifies the other devices' sockets and not the pusher's", async ()
   ]);
 });
 
-test("a reset tells the other devices to pull the new generation", async () => {
-  const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
-  const theirs = await Socket.open(server.base, linked.client.library);
-
-  await theirs.hello(tokenOf(second.client.token));
-  await linked.client.call(linked.client.route("reset"), null, null, libraryReply);
-
-  const frame = await theirs.next();
-
-  theirs.close();
-
-  expect(frame).toEqual({ type: "changesAvailable", cursor: { generation: 2, seq: 0, floor: 0 } });
-});
-
-test("revoking a device sends its sockets a revoked frame and closes them", async () => {
-  const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
-  const theirs = await Socket.open(server.base, linked.client.library);
-
-  await theirs.hello(tokenOf(second.client.token));
-  await linked.client.call({ kind: "revokeDevice", libraryID: linked.client.library, deviceID: second.device.deviceID }, null, null, okReply);
-
-  expect([await theirs.next(), await theirs.closed]).toEqual([{ type: "revoked" }, { code: 4401 }]);
-});
-
 test("deleting the library tells every socket and closes it", async () => {
   const linked = await claimedLibrary(server.base);
   const socket = await Socket.open(server.base, linked.client.library);
@@ -139,7 +112,7 @@ test("a socket that never says hello is closed after the hello timeout, even whi
 
 test("a ready socket outlives the hello timeout", async () => {
   const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
+  const second = await admitDevice(linked);
   const theirs = await Socket.open(server.base, linked.client.library);
 
   await theirs.hello(tokenOf(second.client.token));

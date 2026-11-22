@@ -2,7 +2,6 @@ import {
   authMessage,
   challengeReply,
   challengeRequest,
-  devicesReply,
   type LibraryID,
   pushRequest,
   type SessionToken,
@@ -97,9 +96,9 @@ test("an ordinary build ignores CLOCK_MS", async () => {
   server = await startServer({ persist: state, build: "ordinary", bindings: { CLOCK_MS: "1000000000000" } });
 
   const before = Date.now();
-  const { client } = await claimedLibrary(server.base);
-  const { devices } = await client.call(client.route("devices"), null, null, devicesReply);
+  const { client, device } = await claimedLibrary(server.base);
+  const { expiresAt } = await client.call(client.route("challenge"), challengeRequest, { deviceID: device.deviceID }, challengeReply);
   const after = Date.now();
 
-  expect(devices.map((entry) => [entry.addedAt >= before, entry.addedAt <= after])).toEqual([[true, true]]);
+  expect([expiresAt >= before + 60_000, expiresAt <= after + 60_000]).toEqual([true, true]);
 });

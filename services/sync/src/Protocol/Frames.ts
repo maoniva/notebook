@@ -1,5 +1,5 @@
 import { type Codec, literal, ProtocolError, struct, tagAt } from "./Codec.ts";
-import { type DeviceID, deviceID, type OfferID, offerID, type SessionToken, sessionToken } from "./Identifiers.ts";
+import { type DeviceID, deviceID, type SessionToken, sessionToken } from "./Identifiers.ts";
 import { type Cursor, cursor } from "./Records.ts";
 
 export interface HelloFrame {
@@ -19,15 +19,6 @@ export interface ChangesAvailableFrame {
   readonly cursor: Cursor;
 }
 
-export interface LinkClaimedFrame {
-  readonly type: "linkClaimed";
-  readonly offerID: OfferID;
-}
-
-export interface RevokedFrame {
-  readonly type: "revoked";
-}
-
 export interface LibraryDeletedFrame {
   readonly type: "libraryDeleted";
 }
@@ -36,13 +27,13 @@ export interface UnauthorizedFrame {
   readonly type: "unauthorized";
 }
 
-export type ServerFrame = ReadyFrame | ChangesAvailableFrame | LinkClaimedFrame | RevokedFrame | LibraryDeletedFrame | UnauthorizedFrame;
+export type ServerFrame = ReadyFrame | ChangesAvailableFrame | LibraryDeletedFrame | UnauthorizedFrame;
 
 export const pingFrame = '{"type":"ping"}';
 
 export const pongFrame = '{"type":"pong"}';
 
-export const revokedCloseCode = 4401;
+export const unauthorizedCloseCode = 4401;
 
 export const deletedCloseCode = 4404;
 
@@ -51,10 +42,6 @@ export const clientFrame: Codec<ClientFrame> = struct<HelloFrame>({ type: litera
 const readyFrame = struct<ReadyFrame>({ type: literal("ready"), deviceID });
 
 const changesAvailableFrame = struct<ChangesAvailableFrame>({ type: literal("changesAvailable"), cursor });
-
-const linkClaimedFrame = struct<LinkClaimedFrame>({ type: literal("linkClaimed"), offerID });
-
-const revokedFrame = struct<RevokedFrame>({ type: literal("revoked") });
 
 const libraryDeletedFrame = struct<LibraryDeletedFrame>({ type: literal("libraryDeleted") });
 
@@ -69,14 +56,6 @@ export const serverFrame: Codec<ServerFrame> = {
 
       case "changesAvailable": {
         return changesAvailableFrame.decode(value, path);
-      }
-
-      case "linkClaimed": {
-        return linkClaimedFrame.decode(value, path);
-      }
-
-      case "revoked": {
-        return revokedFrame.decode(value, path);
       }
 
       case "libraryDeleted": {
@@ -99,14 +78,6 @@ export const serverFrame: Codec<ServerFrame> = {
 
     if (value.type === "changesAvailable") {
       return changesAvailableFrame.encode(value);
-    }
-
-    if (value.type === "linkClaimed") {
-      return linkClaimedFrame.encode(value);
-    }
-
-    if (value.type === "revoked") {
-      return revokedFrame.encode(value);
     }
 
     if (value.type === "libraryDeleted") {

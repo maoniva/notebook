@@ -1,18 +1,7 @@
-import {
-  activeMeta,
-  isAccessRoute,
-  isClaimRoute,
-  isDeviceRoute,
-  isOfferRoute,
-  isRecordRoute,
-  type LibraryContext,
-  type LibraryRoute,
-  type Signed,
-} from "./Context.ts";
+import { activeMeta, isAccessRoute, isDeviceRoute, isRecordRoute, type LibraryContext, type LibraryRoute, type Signed } from "./Context.ts";
 import { accessRoute, claimLibrary, deviceRoute } from "./DeviceRoutes.ts";
 import { sessionFor, tokenHash } from "./Devices.ts";
 import { notFound, Refusal, refusalReply, unauthorized } from "./Http.ts";
-import { claimRoute, offerRoute } from "./OfferRoutes.ts";
 import { recordRoute } from "./RecordRoutes.ts";
 import type { Throttle } from "./Throttle.ts";
 
@@ -63,18 +52,10 @@ export async function dispatch(context: LibraryContext, route: LibraryRoute, req
     return accessRoute(context, route, request);
   }
 
-  if (isClaimRoute(route)) {
-    return claimRoute(context, route, request);
-  }
-
   const signed = await signedRequest(context, request, handlers.throttle);
 
   if (isRecordRoute(route)) {
     return recordRoute(context, route, signed, request);
-  }
-
-  if (isOfferRoute(route)) {
-    return offerRoute(context, route, signed, request);
   }
 
   return isDeviceRoute(route) ? deviceRoute(context, route, signed) : refusalReply(notFound);

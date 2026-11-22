@@ -1,5 +1,4 @@
 import {
-  type BlobKey,
   isRecordKind,
   isRecordName,
   isWriter,
@@ -38,7 +37,6 @@ export interface SaveOptions {
   readonly name?: RecordName;
   readonly text?: string;
   readonly version?: number | null;
-  readonly blob?: BlobKey | null;
   readonly payload?: Uint8Array;
 }
 
@@ -50,7 +48,6 @@ export function save(options: SaveOptions = {}): RecordSave {
     writer: deviceOne,
     expectedVersion: options.version ?? null,
     payload: options.payload ?? bytesOf(options.text ?? "alpha"),
-    blob: options.blob ?? null,
   };
 }
 

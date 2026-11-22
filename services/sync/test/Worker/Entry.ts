@@ -1,11 +1,8 @@
-import ordinary, { Directory, Library as OrdinaryLibrary } from "../../src/index.ts";
+import ordinary, { Library as OrdinaryLibrary } from "../../src/index.ts";
 import type { Env } from "../../src/Env.ts";
 import { attachmentOf } from "../../src/Sockets.ts";
 
-import { HeldBucket } from "./HeldBucket.ts";
 import { armGate, freezeClock, gateReached, heldBody, now, releaseGate } from "./Hooks.ts";
-
-export { Directory };
 
 const gateHeader = "x-notebook-test-gate";
 
@@ -15,7 +12,7 @@ const socketsHeader = "x-notebook-test-sockets";
 
 export class Library extends OrdinaryLibrary {
   constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, { ...env, BLOBS: new HeldBucket(env.BLOBS) }, now);
+    super(ctx, env, now);
   }
 
   override async fetch(request: Request): Promise<Response> {

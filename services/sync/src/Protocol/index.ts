@@ -12,8 +12,6 @@ export * from "./Library.ts";
 
 export * from "./Limits.ts";
 
-export * from "./Linking.ts";
-
 export * from "./Records.ts";
 
 export * from "./Recovery.ts";

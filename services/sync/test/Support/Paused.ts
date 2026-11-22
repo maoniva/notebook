@@ -57,12 +57,3 @@ export async function pausedSend(base: string, route: Route, body: Uint8Array, t
 
   return heldAt(base, id, replyOf(fetch(new URL(path, base), { method, headers, body })));
 }
-
-export async function pausedDownload(base: string, route: Route & { readonly kind: "getBlob" }, token: SessionToken | null): Promise<Paused> {
-  const id = `blob-${route.key}`;
-  const headers = new Headers(token === null ? {} : { authorization: `Bearer ${token}` });
-
-  await control(base, "arm", id);
-
-  return heldAt(base, id, replyOf(fetch(new URL(endpoint(route).path, base), { headers })));
-}

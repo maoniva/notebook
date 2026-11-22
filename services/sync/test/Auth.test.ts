@@ -3,21 +3,16 @@ import {
   challengeReply,
   challengeRequest,
   claimLibraryRequest,
-  devicesReply,
   okReply,
   prepareReply,
-  pushRequest,
   sessionRequest,
   stringifyJson,
 } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { bytesOf, textOf } from "./Support/Bytes.ts";
+import { bytesOf } from "./Support/Bytes.ts";
 import { Device } from "./Support/Device.ts";
-import { Client, claimedLibrary, newLibraryID, refusalOf } from "./Support/Client.ts";
-import { linkDevice } from "./Support/Linking.ts";
-import { pausedSend } from "./Support/Paused.ts";
-import { save } from "./Support/Records.ts";
+import { Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 
 let state: string;
@@ -125,72 +120,6 @@ test("a device the library has never seen is not linked", async () => {
     status: 401,
     body: { error: "notLinked" },
   });
-});
-
-test("the device list shows who added each device", async () => {
-  const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
-  const { devices } = await linked.client.call(linked.client.route("devices"), null, null, devicesReply);
-
-  expect(devices.map((entry) => [entry.deviceID, textOf(entry.label), entry.addedBy, entry.revokedAt])).toEqual([
-    [linked.device.deviceID, "first", null, null],
-    [second.device.deviceID, "second", linked.device.deviceID, null],
-  ]);
-});
-
-test("revoking a device kills its session and refuses its next sign-in", async () => {
-  const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
-
-  await linked.client.call({ kind: "revokeDevice", libraryID: linked.client.library, deviceID: second.device.deviceID }, null, null, okReply);
-
-  const stale = await second.client.refused(second.client.route("prepare"));
-  const nonce = await challenge(second.client, second.device);
-  const signature = await second.device.sign(authMessage(second.client.library, nonce));
-
-  const again = await second.client.refused(
-    second.client.route("session"),
-    stringifyJson(sessionRequest, { deviceID: second.device.deviceID, nonce, signature }),
-  );
-
-  expect([stale, again]).toEqual([
-    { status: 401, body: { error: "unauthorized" } },
-    { status: 401, body: { error: "deviceRevoked" } },
-  ]);
-});
-
-test("a push that resumes after its device was revoked is refused and stores nothing", async () => {
-  const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
-
-  const paused = await pausedSend(
-    server.base,
-    second.client.route("push"),
-    bytesOf(stringifyJson(pushRequest, { generation: 1, saves: [save()], deletions: [] })),
-    second.client.token,
-  );
-
-  await linked.client.call({ kind: "revokeDevice", libraryID: linked.client.library, deviceID: second.device.deviceID }, null, null, okReply);
-
-  const refused = refusalOf(await paused.finish());
-
-  expect([refused, (await linked.client.pull({ generation: 1, seq: 0, floor: 0 })).records]).toEqual([{ status: 401, body: { error: "unauthorized" } }, []]);
-});
-
-test("revoking an unknown or already revoked device is notFound", async () => {
-  const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
-  const route = { kind: "revokeDevice", libraryID: linked.client.library, deviceID: second.device.deviceID } as const;
-
-  await linked.client.call(route, null, null, okReply);
-
-  expect([
-    await linked.client.refused(route),
-    await linked.client.refused({ kind: "revokeDevice", libraryID: linked.client.library, deviceID: (await Device.create()).deviceID }),
-  ]).toEqual([
-    { status: 404, body: { error: "notFound" } },
-    { status: 404, body: { error: "notFound" } },
-  ]);
 });
 
 test("a deleted library answers notFound everywhere and its ID cannot be claimed again", async () => {

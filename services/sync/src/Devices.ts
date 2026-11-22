@@ -2,7 +2,6 @@ import {
   type Bytes,
   type ChallengeReply,
   type ChallengeRequest,
-  type DeviceEntry,
   type DeviceID,
   deviceIDFor,
   type DeviceRegistration,
@@ -25,7 +24,6 @@ interface DeviceRow extends Record<string, SqlStorageValue> {
   readonly added_at: number;
   readonly added_by: string | null;
   readonly last_seen_at: number | null;
-  readonly revoked_at: number | null;
 }
 
 interface ChallengeRow extends Record<string, SqlStorageValue> {
@@ -61,9 +59,9 @@ function deviceRow(sql: SqlStorage, device: DeviceID): DeviceRow | undefined {
 
 export function admitDevice(sql: SqlStorage, device: DeviceRegistration, addedBy: DeviceID | null, now: number): void {
   sql.exec(
-    `INSERT INTO devices (device_id, sign_pub, label, added_at, added_by, last_seen_at, revoked_at) VALUES (?, ?, ?, ?, ?, NULL, NULL)
+    `INSERT INTO devices (device_id, sign_pub, label, added_at, added_by, last_seen_at) VALUES (?, ?, ?, ?, ?, NULL)
      ON CONFLICT (device_id) DO UPDATE SET sign_pub = excluded.sign_pub, label = excluded.label, added_at = excluded.added_at,
-       added_by = excluded.added_by, last_seen_at = NULL, revoked_at = NULL`,
+       added_by = excluded.added_by, last_seen_at = NULL`,
     device.deviceID,
     device.signPub,
     device.label,
@@ -75,7 +73,7 @@ export function admitDevice(sql: SqlStorage, device: DeviceRegistration, addedBy
 export function isFounder(sql: SqlStorage, device: DeviceRegistration): boolean {
   const row = deviceRow(sql, device.deviceID);
 
-  return row?.added_by === null && row.revoked_at === null;
+  return row !== undefined && row.added_by === null;
 }
 
 export function issueChallenge(sql: SqlStorage, request: ChallengeRequest, now: number): ChallengeReply {
@@ -124,8 +122,8 @@ export async function newSession(): Promise<NewSession> {
 }
 
 export function openSession(sql: SqlStorage, device: DeviceID, session: NewSession, now: number): SessionReply | Refusal {
-  if (deviceRow(sql, device)?.revoked_at !== null) {
-    return new Refusal({ error: "deviceRevoked" });
+  if (deviceRow(sql, device) === undefined) {
+    return new Refusal({ error: "notLinked" });
   }
 
   const expiresAt = now + limits.sessionSeconds * 1000;
@@ -146,7 +144,7 @@ export function sessionFor(sql: SqlStorage, hash: Bytes, now: number): Session |
     .exec<SessionRow>(
       `SELECT sessions.device_id AS device_id, sessions.expires_at AS expires_at FROM sessions
        JOIN devices ON devices.device_id = sessions.device_id
-       WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND devices.revoked_at IS NULL`,
+       WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
       hash,
       now,
     )
@@ -157,42 +155,4 @@ export function sessionFor(sql: SqlStorage, hash: Bytes, now: number): Session |
 
 export function touchDevice(sql: SqlStorage, device: DeviceID, now: number): void {
   sql.exec("UPDATE devices SET last_seen_at = ? WHERE device_id = ?", now, device);
-}
-
-export function listDevices(sql: SqlStorage): readonly DeviceEntry[] {
-  return sql
-    .exec<DeviceRow>("SELECT * FROM devices ORDER BY added_at, device_id")
-    .toArray()
-    .flatMap((row) => {
-      const addedBy = row.added_by;
-
-      if (!isDeviceID(row.device_id) || (addedBy !== null && !isDeviceID(addedBy))) {
-        return [];
-      }
-
-      return [
-        {
-          deviceID: row.device_id,
-          label: new Uint8Array(row.label),
-          addedAt: row.added_at,
-          addedBy,
-          lastSeenAt: row.last_seen_at,
-          revokedAt: row.revoked_at,
-        },
-      ];
-    });
-}
-
-export function revokeDevice(sql: SqlStorage, device: DeviceID, now: number): boolean {
-  const row = deviceRow(sql, device);
-
-  if (row === undefined || row.revoked_at !== null) {
-    return false;
-  }
-
-  sql.exec("UPDATE devices SET revoked_at = ? WHERE device_id = ?", now, device);
-  sql.exec("DELETE FROM sessions WHERE device_id = ?", device);
-  sql.exec("DELETE FROM challenges WHERE device_id = ?", device);
-
-  return true;
 }

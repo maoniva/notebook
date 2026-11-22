@@ -27,6 +27,10 @@ tasks:
   window-place: tools/window-place-linux.sh
   clipboard: tools/clipboard-linux.sh
   end-to-end: tools/end-to-end-linux.sh
+  sync-worker-test: tools/sync-worker.sh test
+  sync-worker-dev:
+    cmd: tools/sync-worker.sh dev
+    class: light
   speed: tools/speed.sh
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling

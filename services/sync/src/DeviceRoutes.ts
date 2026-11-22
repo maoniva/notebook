@@ -4,7 +4,6 @@ import {
   challengeRequest,
   claimLibraryRequest,
   deletedCloseCode,
-  devicesReply,
   libraryReply,
   okReply,
   recoverRequest,
@@ -15,13 +14,11 @@ import {
 
 import { type AccessRoute, commit, type DeviceRoute, type LibraryContext, requestBody, type Signed } from "./Context.ts";
 import { sha256, verifySignature } from "./Crypto.ts";
-import { admitDevice, checkRegistration, isFounder, issueChallenge, listDevices, newSession, openSession, revokeDevice, takeChallenge } from "./Devices.ts";
-import { directoryShard } from "./Env.ts";
+import { admitDevice, checkRegistration, isFounder, issueChallenge, newSession, openSession, takeChallenge } from "./Devices.ts";
 import { jsonReply, notFound, Refusal, refusalReply, reply, unauthorized } from "./Http.ts";
-import { allOffers } from "./Linking.ts";
 import { installRecovery, recover, recoveryCounter } from "./Recovery.ts";
 import { createLibrary, eraseLibrary, libraryState } from "./Schema.ts";
-import { closeDevice, refuse } from "./Sockets.ts";
+import { refuse } from "./Sockets.ts";
 
 export async function claimLibrary(context: LibraryContext, request: Request): Promise<Response> {
   const claim = await requestBody(request, claimLibraryRequest);
@@ -52,41 +49,19 @@ export async function claimLibrary(context: LibraryContext, request: Request): P
 }
 
 async function deleteLibrary(context: LibraryContext, signed: Signed): Promise<Response> {
-  const offers = commit(context, signed.credential, (_meta, now) => {
-    const listed = allOffers(context.sql);
-
+  commit(context, signed.credential, (_meta, now) => {
     eraseLibrary(context.sql, now);
-
-    return listed;
   });
-
-  await context.storage.setAlarm(Date.now());
 
   for (const socket of context.sockets()) {
     refuse(socket, { type: "libraryDeleted" }, deletedCloseCode);
   }
-
-  await Promise.all(offers.map((offer) => context.env.DIRECTORY.getByName(directoryShard(offer)).remove(offer)));
 
   return jsonReply(okReply, { ok: true });
 }
 
 export function deviceRoute(context: LibraryContext, route: DeviceRoute, signed: Signed): Response | Promise<Response> {
   switch (route.kind) {
-    case "devices": {
-      return jsonReply(devicesReply, { devices: listDevices(context.sql) });
-    }
-
-    case "revokeDevice": {
-      if (!commit(context, signed.credential, (_meta, now) => revokeDevice(context.sql, route.deviceID, now))) {
-        return refusalReply(notFound);
-      }
-
-      closeDevice(context.sockets(), route.deviceID);
-
-      return jsonReply(okReply, { ok: true });
-    }
-
     case "deleteLibrary": {
       return deleteLibrary(context, signed);
     }

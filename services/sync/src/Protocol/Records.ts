@@ -1,16 +1,11 @@
 import { bytes, type Bytes, type Codec, flag, integer, list, literal, nullable, ProtocolError, struct, tagAt } from "./Codec.ts";
-import { type BlobKey, blobKey, type RecordKind, recordKind, type RecordName, recordName, type Writer, writer } from "./Identifiers.ts";
+import { type RecordKind, recordKind, type RecordName, recordName, type Writer, writer } from "./Identifiers.ts";
 import { limits } from "./Limits.ts";
 
 export interface Cursor {
   readonly generation: number;
   readonly seq: number;
   readonly floor: number;
-}
-
-export interface BlobReference {
-  readonly key: BlobKey;
-  readonly bytes: number;
 }
 
 export interface RecordSave {
@@ -20,7 +15,6 @@ export interface RecordSave {
   readonly writer: Writer;
   readonly expectedVersion: number | null;
   readonly payload: Bytes;
-  readonly blob: BlobKey | null;
 }
 
 export interface RecordDeletion {
@@ -41,7 +35,6 @@ export interface ServerRecord {
   readonly writer: Writer;
   readonly version: number;
   readonly payload: Bytes;
-  readonly blob: BlobReference | null;
 }
 
 export interface SavedResult {
@@ -66,15 +59,7 @@ export interface NotFoundResult {
   readonly name: RecordName;
 }
 
-export type FailureReason = "missingBlob";
-
-export interface FailedResult {
-  readonly status: "failed";
-  readonly name: RecordName;
-  readonly reason: FailureReason;
-}
-
-export type PushResult = SavedResult | DeletedResult | ConflictResult | NotFoundResult | FailedResult;
+export type PushResult = SavedResult | DeletedResult | ConflictResult | NotFoundResult;
 
 export interface PushReply {
   readonly results: readonly PushResult[];
@@ -117,8 +102,6 @@ const parent = nullable(bytes(1, limits.parentBytes));
 
 const payload = bytes(0, limits.inlinePayloadBytes);
 
-export const blobReference = struct<BlobReference>({ key: blobKey, bytes: integer(0, limits.blobBytes) });
-
 const recordSave = struct<RecordSave>({
   name: recordName,
   kind: recordKind,
@@ -126,7 +109,6 @@ const recordSave = struct<RecordSave>({
   writer,
   expectedVersion: nullable(version),
   payload,
-  blob: nullable(blobKey),
 });
 
 const recordDeletion = struct<RecordDeletion>({ name: recordName, expectedVersion: nullable(version) });
@@ -167,7 +149,6 @@ export const serverRecord = struct<ServerRecord>({
   writer,
   version,
   payload,
-  blob: nullable(blobReference),
 });
 
 const savedResult = struct<SavedResult>({ status: literal("saved"), name: recordName, version });
@@ -177,8 +158,6 @@ const deletedResult = struct<DeletedResult>({ status: literal("deleted"), name: 
 const conflictResult = struct<ConflictResult>({ status: literal("conflict"), name: recordName, server: serverRecord });
 
 const notFoundResult = struct<NotFoundResult>({ status: literal("notFound"), name: recordName });
-
-const failedResult = struct<FailedResult>({ status: literal("failed"), name: recordName, reason: literal("missingBlob") });
 
 export const pushResult: Codec<PushResult> = {
   decode(value, path) {
@@ -199,10 +178,6 @@ export const pushResult: Codec<PushResult> = {
         return notFoundResult.decode(value, path);
       }
 
-      case "failed": {
-        return failedResult.decode(value, path);
-      }
-
       default: {
         throw new ProtocolError(`${path}.status is unknown`);
       }
@@ -221,11 +196,7 @@ export const pushResult: Codec<PushResult> = {
       return conflictResult.encode(value);
     }
 
-    if (value.status === "notFound") {
-      return notFoundResult.encode(value);
-    }
-
-    return failedResult.encode(value);
+    return notFoundResult.encode(value);
   },
 };
 

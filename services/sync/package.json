@@ -7,7 +7,6 @@
     "node": ">=24.12.0"
   },
   "scripts": {
-    "dev": "wrangler dev --local --ip 127.0.0.1 --port \"${NOTEBOOK_SYNC_PORT:-8787}\" --persist-to \"$NOTEBOOK_SYNC_STATE\" --show-interactive-dev-session=false",
     "typecheck": "tsc -p tsconfig.src.json && tsc -p tsconfig.test.json && tsc -p tsconfig.worker.json",
     "test": "vitest run",
     "measure": "vitest run --config vitest.measure.config.ts"

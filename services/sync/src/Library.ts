@@ -48,7 +48,7 @@ export class Library extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    await ring(this.ctx.storage.sql, this.ctx.getWebSockets(), this.#settings.now(), (library) => this.#context(library));
+    await ring(this.ctx.storage, this.ctx.getWebSockets(), this.#settings.now());
   }
 
   #context(library: LibraryID): LibraryContext {

@@ -3,7 +3,7 @@ import {
   type DeviceID,
   isDeviceID,
   parseJson,
-  revokedCloseCode,
+  unauthorizedCloseCode,
   type ServerFrame,
   serverFrame,
   stringifyJson,
@@ -62,7 +62,7 @@ export function broadcast(
 
     if (deviceID !== null && expiresAt <= now) {
       attach(socket, pending);
-      refuse(socket, { type: "unauthorized" }, revokedCloseCode);
+      refuse(socket, { type: "unauthorized" }, unauthorizedCloseCode);
     } else if (deviceID !== null && include(deviceID)) {
       send(socket, frame);
     }
@@ -91,22 +91,13 @@ export function nextHelloDeadline(sockets: readonly WebSocket[]): number | null 
   return deadlines.length === 0 ? null : Math.min(...deadlines);
 }
 
-export function closeDevice(sockets: readonly WebSocket[], device: DeviceID): void {
-  for (const socket of sockets) {
-    if (attachmentOf(socket).deviceID === device) {
-      attach(socket, pending);
-      refuse(socket, { type: "revoked" }, revokedCloseCode);
-    }
-  }
-}
-
 export async function greet(socket: WebSocket, message: string, sql: SqlStorage, now: () => number): Promise<void> {
   let token: string;
 
   try {
     token = parseJson(clientFrame, message).token;
   } catch {
-    refuse(socket, { type: "unauthorized" }, revokedCloseCode);
+    refuse(socket, { type: "unauthorized" }, unauthorizedCloseCode);
 
     return;
   }
@@ -120,7 +111,7 @@ export async function greet(socket: WebSocket, message: string, sql: SqlStorage,
   const session = sessionFor(sql, hash, now());
 
   if (session === null) {
-    refuse(socket, { type: "unauthorized" }, revokedCloseCode);
+    refuse(socket, { type: "unauthorized" }, unauthorizedCloseCode);
 
     return;
   }

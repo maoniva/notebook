@@ -5,11 +5,9 @@ export type PlainErrorCode =
   | "notFound"
   | "unauthorized"
   | "notLinked"
-  | "deviceRevoked"
   | "cursorExpired"
   | "tooLarge"
   | "libraryExists"
-  | "blobExists"
   | "quotaExceeded"
   | "internal";
 
@@ -40,11 +38,9 @@ export const errorStatus: Readonly<Record<ErrorCode, number>> = {
   badRequest: 400,
   unauthorized: 401,
   notLinked: 401,
-  deviceRevoked: 401,
   notFound: 404,
   generationMismatch: 409,
   libraryExists: 409,
-  blobExists: 409,
   cursorExpired: 410,
   tooLarge: 413,
   retry: 429,
@@ -56,11 +52,9 @@ const plainCodes: readonly PlainErrorCode[] = [
   "notFound",
   "unauthorized",
   "notLinked",
-  "deviceRevoked",
   "cursorExpired",
   "tooLarge",
   "libraryExists",
-  "blobExists",
   "quotaExceeded",
   "internal",
 ];

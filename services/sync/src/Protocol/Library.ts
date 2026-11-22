@@ -1,5 +1,5 @@
 import { encodeBase64Url } from "./Base64Url.ts";
-import { accepted, bytes, type Bytes, integer, list, nullable, ProtocolError, struct } from "./Codec.ts";
+import { accepted, bytes, type Bytes, integer, ProtocolError, struct } from "./Codec.ts";
 import { type DeviceID, deviceID, isDeviceID, type LibraryID, libraryID, type SessionToken, sessionToken } from "./Identifiers.ts";
 import { limits } from "./Limits.ts";
 import { generation } from "./Records.ts";
@@ -46,26 +46,11 @@ export interface PrepareReply {
   readonly deviceID: DeviceID;
 }
 
-export interface DeviceEntry {
-  readonly deviceID: DeviceID;
-  readonly label: Bytes;
-  readonly addedAt: number;
-  readonly addedBy: DeviceID | null;
-  readonly lastSeenAt: number | null;
-  readonly revokedAt: number | null;
-}
-
-export interface DevicesReply {
-  readonly devices: readonly DeviceEntry[];
-}
-
 export interface OkReply {
   readonly ok: true;
 }
 
 export const signPublicKeyBytes = 91;
-
-export const ecdhPublicKeyBytes = 65;
 
 export const secretBytes = 32;
 
@@ -98,17 +83,6 @@ export const sessionRequest = struct<SessionRequest>({
 export const sessionReply = struct<SessionReply>({ token: sessionToken, expiresAt: timestamp });
 
 export const prepareReply = struct<PrepareReply>({ libraryID, generation, deviceID });
-
-const deviceEntry = struct<DeviceEntry>({
-  deviceID,
-  label: deviceLabel,
-  addedAt: timestamp,
-  addedBy: nullable(deviceID),
-  lastSeenAt: nullable(timestamp),
-  revokedAt: nullable(timestamp),
-});
-
-export const devicesReply = struct<DevicesReply>({ devices: list(deviceEntry, 1_000) });
 
 export const okReply = struct<OkReply>({ ok: accepted });
 

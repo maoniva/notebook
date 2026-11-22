@@ -1,10 +1,9 @@
 import { prepareReply, pullRequest, pushRequest, stringifyJson } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 
-import { claimedLibrary, newBlobKey, refusalOf, tokenOf } from "./Support/Client.ts";
-import { linkDevice } from "./Support/Linking.ts";
+import { admitDevice, claimedLibrary, refusalOf, tokenOf } from "./Support/Client.ts";
 import { setClock } from "./Support/Paused.ts";
-import { deletion, firstName, save, savedVersion, secondName, texts } from "./Support/Records.ts";
+import { save, savedVersion, secondName, texts } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 
 let state: string;
@@ -39,28 +38,14 @@ test("a push past the quota is refused whole, pulls still work and the budget is
   expect([over, texts(page.records), page.moreComing, savedVersion(fits.results)]).toEqual([quotaExceeded, ["12345"], false, 2]);
 });
 
-test("blob uploads count against the quota and deletions free it", async () => {
-  const { client } = await claimedLibrary(server.base);
-  const key = newBlobKey();
-
-  await client.push({ generation: 1, saves: [save({ text: "sixteen bytes!!!" })], deletions: [] });
-
-  const full = refusalOf(await client.send({ kind: "putBlob", libraryID: client.library, key }, new Uint8Array([1])));
-
-  await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, 1)] });
-
-  const freed = await client.send({ kind: "putBlob", libraryID: client.library, key }, new Uint8Array([1]));
-
-  expect([full, freed.status]).toEqual([quotaExceeded, 200]);
-});
-
 test("a device past its request rate is told when to retry, alone, until the window passes", async () => {
   const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
+  const second = await admitDevice(linked);
   const { client } = linked;
 
-  await client.call(client.route("prepare"), null, null, prepareReply);
-  await client.call(client.route("prepare"), null, null, prepareReply);
+  for (let request = 0; request < 4; request += 1) {
+    await client.call(client.route("prepare"), null, null, prepareReply);
+  }
 
   const pulled = await client.send(client.route("pull"), stringifyJson(pullRequest, { cursor: { generation: 1, seq: 0, floor: 0 } }));
   const pushed = await client.send(client.route("push"), stringifyJson(pushRequest, { generation: 1, saves: [save()], deletions: [] }));

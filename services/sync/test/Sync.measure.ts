@@ -3,8 +3,7 @@ import { loadavg } from "node:os";
 import type { Cursor, PushReply, RecordName } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { type Client, claimedLibrary, tokenOf } from "./Support/Client.ts";
-import { linkDevice } from "./Support/Linking.ts";
+import { admitDevice, type Client, claimedLibrary, tokenOf } from "./Support/Client.ts";
 import { recordAt, save } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 import { Socket } from "./Support/Socket.ts";
@@ -100,7 +99,7 @@ async function delivery(writer: Client, socket: Socket, number: number): Promise
 
 test("400-record push and pull, and WebSocket delivery", async () => {
   const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
+  const second = await admitDevice(linked);
   const first = await linked.client.push({ generation: 1, saves: names.map((name) => save({ name, payload })), deletions: [] });
   const rounds = new Rounds(linked.client, second.client, first, (await second.client.pull({ generation: 1, seq: 0, floor: 0 })).cursor);
   const measured: Round[] = [];

@@ -5,10 +5,6 @@ declare const libraryIDBrand: unique symbol;
 
 declare const deviceIDBrand: unique symbol;
 
-declare const offerIDBrand: unique symbol;
-
-declare const blobKeyBrand: unique symbol;
-
 declare const sessionTokenBrand: unique symbol;
 
 declare const recordNameBrand: unique symbol;
@@ -20,10 +16,6 @@ declare const writerBrand: unique symbol;
 export type LibraryID = string & { readonly [libraryIDBrand]: true };
 
 export type DeviceID = string & { readonly [deviceIDBrand]: true };
-
-export type OfferID = string & { readonly [offerIDBrand]: true };
-
-export type BlobKey = string & { readonly [blobKeyBrand]: true };
 
 export type SessionToken = string & { readonly [sessionTokenBrand]: true };
 
@@ -45,14 +37,6 @@ export function isDeviceID(value: string): value is DeviceID {
   return encodesBytes(value, 32);
 }
 
-export function isOfferID(value: string): value is OfferID {
-  return encodesBytes(value, 16);
-}
-
-export function isBlobKey(value: string): value is BlobKey {
-  return encodesBytes(value, 16);
-}
-
 export function isSessionToken(value: string): value is SessionToken {
   return encodesBytes(value, 32);
 }
@@ -72,10 +56,6 @@ export function isWriter(value: string): value is Writer {
 export const libraryID = text(isLibraryID, "a library ID");
 
 export const deviceID = text(isDeviceID, "a device ID");
-
-export const offerID = text(isOfferID, "an offer ID");
-
-export const blobKey = text(isBlobKey, "a blob key");
 
 export const sessionToken = text(isSessionToken, "a session token");
 

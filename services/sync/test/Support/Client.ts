@@ -1,6 +1,5 @@
 import {
   authMessage,
-  type BlobKey,
   type Bytes,
   challengeReply,
   type Codec,
@@ -9,13 +8,10 @@ import {
   endpoint,
   type ErrorReply,
   errorReply,
-  isBlobKey,
   isLibraryID,
-  isOfferID,
   type LibraryAction,
   type LibraryID,
   libraryReply,
-  type OfferID,
   parseJson,
   type PullReply,
   pullReply,
@@ -35,6 +31,8 @@ import {
   challengeRequest,
   sessionRequest,
   claimLibraryRequest,
+  recoverRequest,
+  recoveryCounterReply,
   type LibraryReply,
 } from "../../src/Protocol/index.ts";
 
@@ -53,14 +51,6 @@ function randomID<T extends string>(count: number, isValid: (value: string) => v
 
 export function newLibraryID(): LibraryID {
   return randomID(16, isLibraryID);
-}
-
-export function newOfferID(): OfferID {
-  return randomID(16, isOfferID);
-}
-
-export function newBlobKey(): BlobKey {
-  return randomID(16, isBlobKey);
 }
 
 export interface Reply {
@@ -169,7 +159,11 @@ export interface Linked {
   readonly verifier: Uint8Array;
 }
 
-export async function claimedLibrary(base: string, recovery: Bytes = bytesOf("recovery-0")): Promise<Linked> {
+export function recoverySecret(counter: number): Uint8Array {
+  return bytesOf(`recovery-${String(counter)}`.padEnd(32, "."));
+}
+
+export async function claimedLibrary(base: string, recovery: Bytes = recoverySecret(0)): Promise<Linked> {
   const client = new Client(base, newLibraryID());
   const device = await Device.create("first");
   const verifier = await sha256(recovery);
@@ -178,4 +172,25 @@ export async function claimedLibrary(base: string, recovery: Bytes = bytesOf("re
   await client.signIn(device);
 
   return { client, device, verifier };
+}
+
+export interface AdmittedDevice {
+  readonly client: Client;
+  readonly device: Device;
+}
+
+export async function admitDevice(linked: Linked, label = "second"): Promise<AdmittedDevice> {
+  const device = await Device.create(label);
+  const client = new Client(linked.client.base, linked.client.library);
+  const { counter } = await client.call(client.route("recoveryCounter"), null, null, recoveryCounterReply);
+
+  await client.call(
+    client.route("recover"),
+    recoverRequest,
+    { device: device.registration(), proof: recoverySecret(counter), nextVerifier: await sha256(recoverySecret(counter + 1)) },
+    recoveryCounterReply,
+  );
+  await client.signIn(device);
+
+  return { client, device };
 }

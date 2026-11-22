@@ -82,6 +82,13 @@ the `notebook-` prefix. Crates without it are kit crates.
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
 
+One part is not Rust: the sync server, a Cloudflare Worker in TypeScript in `services/sync` (ADR 0018). It is the
+repository's second toolchain: Node 24 or later, pnpm at the version its `package.json` names, wrangler, and vitest
+with Miniflare for its tests, all locked in its `pnpm-lock.yaml`. It shares no code with the crates, and the Rust
+client meets it only over HTTP and its socket, so no crate depends on it and no check of `layers.toml` covers it.
+`livetree task sync-worker-test` runs its type checks and tests, outside `cargo xtask check` and `verify`, and
+`livetree task sync-worker-dev` runs it locally (`docs/tasks.md`).
+
 Code that only a test or a test tool runs, such as a driven window, a trace of scrolling or the iPhone's scenario
 hooks, lives in a test-only
 crate, which the programs that ship cannot depend on (ADR 0016, `docs/design/host-crates.md`).
@@ -292,6 +299,7 @@ The aim is that time on the Mac finds host bugs only. Everything else fails on L
 | Scripts on the test host | The whole app with no screen: keys, pointer, touch and scrolling in; display lists, requests and database rows out. Most behaviour tests live here. | Linux |
 | Checks for other platforms | The shared code compiles for Apple, Android and the web | Linux |
 | The real Linux app | Input methods, speed budgets, screenshots, and scripts run through the script driver, under a virtual screen | Linux |
+| The sync Worker's tests | The server's routes, records, admission, sockets and limits, under Miniflare with a frozen clock, through `livetree task sync-worker-test` | Linux |
 | The Mac | The macOS app and the iOS simulator | Mac, when it is free |
 
 The first six levels need no screen, no graphics card and no waiting, so they run on every change. The last two

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
@@ -41,7 +41,6 @@ export interface ServerOptions {
   readonly persist: string;
   readonly port?: number;
   readonly retentionMs?: number;
-  readonly blobGraceMs?: number;
   readonly quotaBytes?: number;
   readonly rateLimitRequests?: number;
   readonly rateLimitWindowMs?: number;
@@ -59,7 +58,6 @@ interface TextBinding {
 function textBindings(options: ServerOptions): Readonly<Record<string, TextBinding>> {
   const values: readonly (readonly [string, number])[] = [
     ["TOMBSTONE_RETENTION_MS", options.retentionMs ?? 7_776_000_000],
-    ["BLOB_GRACE_MS", options.blobGraceMs ?? 86_400_000],
     ["QUOTA_BYTES", options.quotaBytes ?? 5_368_709_120],
     ["RATE_LIMIT_REQUESTS", options.rateLimitRequests ?? 1200],
     ["RATE_LIMIT_WINDOW_MS", options.rateLimitWindowMs ?? 60_000],
@@ -89,11 +87,9 @@ export async function startServer(options: ServerOptions): Promise<TestServer> {
           name: "notebook-sync",
           compatibilityDate: "2026-10-19",
           manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: await bundle(options.build ?? "test") } } },
-          exports: { Library: { type: "durable-object", storage: "sqlite" }, Directory: { type: "durable-object", storage: "sqlite" } },
+          exports: { Library: { type: "durable-object", storage: "sqlite" } },
           env: {
             LIBRARIES: { type: "durable-object", worker: "notebook-sync", exportName: "Library" },
-            DIRECTORY: { type: "durable-object", worker: "notebook-sync", exportName: "Directory" },
-            BLOBS: { type: "r2", name: "notebook-sync-blobs" },
             ...textBindings(options),
           },
         },
@@ -110,8 +106,12 @@ export async function startServer(options: ServerOptions): Promise<TestServer> {
   return { base: url.origin, miniflare };
 }
 
-export function stateDirectory(): Promise<string> {
-  return mkdtemp("/var/tmp/notebook-sv-sync-");
+const stateRoot = "/var/tmp/notebook-rust/sync-worker-tests";
+
+export async function stateDirectory(): Promise<string> {
+  await mkdir(stateRoot, { recursive: true });
+
+  return mkdtemp(`${stateRoot}/state-`);
 }
 
 export async function removeState(directory: string): Promise<void> {

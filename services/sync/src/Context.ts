@@ -9,15 +9,11 @@ export type LibraryRoute = Exclude<Route, { readonly kind: "health" }>;
 
 type Group<K extends LibraryRoute["kind"]> = LibraryRoute & { readonly kind: K };
 
-export type RecordRoute = Group<"prepare" | "pull" | "fetchRecords" | "push" | "reset" | "putBlob" | "getBlob">;
+export type RecordRoute = Group<"prepare" | "pull" | "fetchRecords" | "push">;
 
-export type DeviceRoute = Group<"devices" | "revokeDevice" | "deleteLibrary">;
-
-export type OfferRoute = Group<"createOffer" | "offerStatus" | "cancelOffer" | "approveLink">;
+export type DeviceRoute = Group<"deleteLibrary">;
 
 export type AccessRoute = Group<"challenge" | "session" | "recoveryCounter" | "recover">;
-
-export type ClaimRoute = Group<"claimLink" | "linkResult">;
 
 export interface LibraryContext {
   readonly sql: SqlStorage;
@@ -45,23 +41,15 @@ function isGroup<K extends LibraryRoute["kind"]>(route: LibraryRoute, kinds: rea
 }
 
 export function isRecordRoute(route: LibraryRoute): route is RecordRoute {
-  return isGroup(route, ["prepare", "pull", "fetchRecords", "push", "reset", "putBlob", "getBlob"]);
+  return isGroup(route, ["prepare", "pull", "fetchRecords", "push"]);
 }
 
 export function isDeviceRoute(route: LibraryRoute): route is DeviceRoute {
-  return isGroup(route, ["devices", "revokeDevice", "deleteLibrary"]);
-}
-
-export function isOfferRoute(route: LibraryRoute): route is OfferRoute {
-  return isGroup(route, ["createOffer", "offerStatus", "cancelOffer", "approveLink"]);
+  return isGroup(route, ["deleteLibrary"]);
 }
 
 export function isAccessRoute(route: LibraryRoute): route is AccessRoute {
   return isGroup(route, ["challenge", "session", "recoveryCounter", "recover"]);
-}
-
-export function isClaimRoute(route: LibraryRoute): route is ClaimRoute {
-  return isGroup(route, ["claimLink", "linkResult"]);
 }
 
 export function requestBody<T>(request: Request, codec: Codec<T>): Promise<T> {

@@ -50,7 +50,7 @@ export function releaseGate(id: string): boolean {
   return true;
 }
 
-export async function hold(id: string): Promise<void> {
+async function hold(id: string): Promise<void> {
   const gate = gates.get(id);
 
   if (gate !== undefined) {

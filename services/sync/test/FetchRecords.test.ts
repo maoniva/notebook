@@ -2,8 +2,7 @@ import { fetchRequest, okReply, stringifyJson } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { bytesOf } from "./Support/Bytes.ts";
-import { Client, claimedLibrary } from "./Support/Client.ts";
-import { linkDevice } from "./Support/Linking.ts";
+import { admitDevice, Client, claimedLibrary } from "./Support/Client.ts";
 import { pausedSend } from "./Support/Paused.ts";
 import { blockKind, deletion, deviceOne, firstName, recordAt, save, secondName } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
@@ -31,7 +30,7 @@ test("records by name answer the current version, a deletion or notFound in the 
   expect(await client.fetchRecords({ generation: 1, names: [recordAt(9), secondName, firstName] })).toEqual({
     results: [
       { status: "notFound", name: recordAt(9) },
-      { status: "current", record: { name: secondName, kind: blockKind, parent: null, writer: deviceOne, version: 3, payload: bytesOf("beta again"), blob: null } },
+      { status: "current", record: { name: secondName, kind: blockKind, parent: null, writer: deviceOne, version: 3, payload: bytesOf("beta again") } },
       { status: "deleted", name: firstName },
     ],
   });
@@ -54,18 +53,18 @@ test("records by name stop before the reply would pass 2,000,000 payload bytes",
   ]);
 });
 
-test("records by name disclose nothing when the device is revoked while the request body is being read", async () => {
+test("records by name disclose nothing when the library is deleted while the request body is being read", async () => {
   const linked = await claimedLibrary(server.base);
-  const second = await linkDevice(linked);
+  const second = await admitDevice(linked);
 
   await linked.client.push({ generation: 1, saves: [save({ text: "private record" })], deletions: [] });
 
   const paused = await pausedSend(server.base, second.client.route("fetchRecords"),
     bytesOf(stringifyJson(fetchRequest, { generation: 1, names: [firstName] })), second.client.token);
 
-  await linked.client.call({ kind: "revokeDevice", libraryID: linked.client.library, deviceID: second.device.deviceID }, null, null, okReply);
+  await linked.client.call(linked.client.route("deleteLibrary"), null, null, okReply);
 
-  expect(await paused.finish()).toEqual({ status: 401, text: '{"error":"unauthorized"}' });
+  expect(await paused.finish()).toEqual({ status: 404, text: '{"error":"notFound"}' });
 });
 
 test("records by name refuse another generation, a repeated name, too many names and a stranger", async () => {

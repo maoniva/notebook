@@ -1,9 +1,8 @@
-import { devicesReply, libraryReply, prepareReply, pullRequest, pushRequest, type RecordSave, recoveryCounterReply, stringifyJson } from "../src/Protocol/index.ts";
+import { prepareReply, pushRequest, type RecordSave, stringifyJson } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { bytesOf } from "./Support/Bytes.ts";
-import { Client, claimedLibrary, newLibraryID, refusalOf } from "./Support/Client.ts";
-import { pausedSend } from "./Support/Paused.ts";
+import { Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
 import { blockKind, deletion, deviceOne, firstName, recordAt, save, savedVersion, secondName, texts } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 
@@ -44,8 +43,8 @@ test("a full pull returns every live record with its writer and version", async 
 
   expect(await client.pull({ generation: 1, seq: 0, floor: 0 })).toEqual({
     records: [
-      { name: firstName, kind: blockKind, parent: null, writer: deviceOne, version: 1, payload: bytesOf("alpha"), blob: null },
-      { name: secondName, kind: blockKind, parent: null, writer: deviceOne, version: 2, payload: bytesOf("beta"), blob: null },
+      { name: firstName, kind: blockKind, parent: null, writer: deviceOne, version: 1, payload: bytesOf("alpha") },
+      { name: secondName, kind: blockKind, parent: null, writer: deviceOne, version: 2, payload: bytesOf("beta") },
     ],
     deletions: [],
     cursor: { generation: 1, seq: 2, floor: 0 },
@@ -75,7 +74,7 @@ test("a stale update conflicts with the server record", async () => {
     {
       status: "conflict",
       name: firstName,
-      server: { name: firstName, kind: blockKind, parent: null, writer: deviceOne, version: 2, payload: bytesOf("server"), blob: null },
+      server: { name: firstName, kind: blockKind, parent: null, writer: deviceOne, version: 2, payload: bytesOf("server") },
     },
   ]);
 });
@@ -91,7 +90,7 @@ test("creating over an existing record conflicts, which is how a lost push respo
     {
       status: "conflict",
       name: firstName,
-      server: { name: firstName, kind: blockKind, parent: null, writer: deviceOne, version: 1, payload: bytesOf("alpha"), blob: null },
+      server: { name: firstName, kind: blockKind, parent: null, writer: deviceOne, version: 1, payload: bytesOf("alpha") },
     },
   ]);
   expect(texts((await client.pull({ generation: 1, seq: 0, floor: 0 })).records)).toEqual(["alpha"]);
@@ -260,47 +259,4 @@ test("malformed and oversized pushes are refused", async () => {
     { status: 400, body: { error: "badRequest", message: "$.saves[0].payload must be base64url of 0 to 1048576 bytes" } },
     { status: 413, body: { error: "tooLarge" } },
   ]);
-});
-
-test("reset bumps the generation so the old generation's cursors and pushes mismatch", async () => {
-  const { client, device } = await claimedLibrary(server.base);
-
-  await client.push({ generation: 1, saves: [save()], deletions: [] });
-
-  const reset = await client.call(client.route("reset"), null, null, libraryReply);
-  const stalePull = await client.refused(client.route("pull"), JSON.stringify({ cursor: { generation: 1, seq: 1, floor: 0 } }));
-  const stalePush = await client.refused(client.route("push"), stringifyJson(pushRequest, { generation: 1, saves: [save()], deletions: [] }));
-  const prepared = await client.call(client.route("prepare"), null, null, prepareReply);
-
-  await client.push({ generation: 2, saves: [save({ text: "recreated" })], deletions: [] });
-
-  expect([reset, stalePull, stalePush, prepared, texts((await client.pull({ generation: 2, seq: 0, floor: 0 })).records)]).toEqual([
-    { libraryID: client.library, generation: 2 },
-    { status: 409, body: { error: "generationMismatch", generation: 2 } },
-    { status: 409, body: { error: "generationMismatch", generation: 2 } },
-    { libraryID: client.library, generation: 2, deviceID: device.deviceID },
-    ["recreated"],
-  ]);
-});
-
-test("reset keeps devices and the recovery counter", async () => {
-  const { client, device } = await claimedLibrary(server.base);
-
-  await client.call(client.route("reset"), null, null, libraryReply);
-  await client.signIn(device);
-
-  const devices = await client.call(client.route("devices"), null, null, devicesReply);
-  const recovery = await client.call(client.route("recoveryCounter"), null, null, recoveryCounterReply);
-
-  expect([devices.devices.map((entry) => entry.deviceID), recovery]).toEqual([[device.deviceID], { counter: 0 }]);
-});
-
-test("a pull that resumes after a reset is told the new generation instead of reading it", async () => {
-  const { client } = await claimedLibrary(server.base);
-  const paused = await pausedSend(server.base, client.route("pull"), bytesOf(stringifyJson(pullRequest, { cursor: { generation: 1, seq: 0, floor: 0 } })), client.token);
-
-  await client.call(client.route("reset"), null, null, libraryReply);
-  await client.push({ generation: 2, saves: [save()], deletions: [] });
-
-  expect(refusalOf(await paused.finish())).toEqual({ status: 409, body: { error: "generationMismatch", generation: 2 } });
 });

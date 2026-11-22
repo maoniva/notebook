@@ -78,18 +78,3 @@ export async function readText(request: Request, maximum: number): Promise<strin
 export async function readJson<T>(request: Request, codec: Codec<T>, maximum: number): Promise<T> {
   return parseJson(codec, await readText(request, maximum));
 }
-
-export function withCors(response: Response): Response {
-  if (response.status === 101) {
-    return response;
-  }
-
-  const headers = new Headers(response.headers);
-
-  headers.set("access-control-allow-origin", "*");
-  headers.set("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
-  headers.set("access-control-allow-headers", "authorization, content-type");
-  headers.set("access-control-max-age", "600");
-
-  return new Response(response.body, { status: response.status, headers });
-}
