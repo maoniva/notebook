@@ -1,3 +1,12 @@
+//! The host for iOS, written in Rust on `UIKit`.
+//!
+//! [`run`] runs an app in the app's one scene, in a `UIScrollView` that the host owns and whose place it reports to
+//! the app through a `host_apple::ScrollerHost`.
+//!
+//! The crate is built on every platform, not only on iOS, so that its logic is compiled and tested on Linux with the
+//! rest of the workspace; only the parts that talk to `UIKit` are built for iOS alone. That is a decision, and its
+//! cost is two stand-ins on other platforms: [`run`] returns [`NotIos`] at once, and [`data_folder`] gives `None`.
+
 #[cfg(target_os = "ios")]
 mod application;
 #[cfg(target_os = "ios")]

@@ -6,7 +6,7 @@ use objc2_foundation::{NSObject, NSSet};
 use objc2_ui_kit::{UIColor, UIEvent, UIResponder, UIScrollView, UITouch, UIView};
 
 use super::HostScrollView;
-use crate::ios::text_input_view::TextInputView;
+use crate::text_input_view::TextInputView;
 use host_apple::ChildScrollView;
 
 pub struct ChildScrollViewIvars {

@@ -349,7 +349,7 @@ impl HostScrollView {
         Some(answer)
     }
 
-    pub(super) fn lay_out(&self) {
+    pub fn lay_out(&self) {
         let Some(after) = self.lay_out_pass() else {
             return;
         };

@@ -190,7 +190,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | Warm copies and trimming of build folders on the Mac. `tools/warm-worktree.sh` and `tools/trim-build-folders.py` run on Linux; the Mac's checkouts under `/var/tmp/notebook-rust/` keep their own `target` and compile cold the first time. APFS clones files with `cp -c`. | `tools/` |
-| The `host` crate split along a concept, such as each platform's host in a crate of its own. It held over 20,000 lines of Rust, the limit of the `source-size` check, and is being split as `docs/design/host-crates.md` says. | `host`, and the crates of `docs/architecture.md` |
 
 ## Later phases
 

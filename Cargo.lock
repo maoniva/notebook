@@ -818,20 +818,10 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 name = "host"
 version = "0.0.0"
 dependencies = [
- "drawing",
  "drawing-vello",
- "geometry",
- "host-apple",
- "host-contract",
  "host-linux",
  "host-macos",
  "host-shared",
- "host-test-apps",
- "objc2",
- "objc2-core-foundation",
- "objc2-foundation",
- "objc2-quartz-core",
- "objc2-ui-kit",
 ]
 
 [[package]]
@@ -856,6 +846,24 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "geometry",
+]
+
+[[package]]
+name = "host-ios"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
 ]
 
 [[package]]
@@ -1580,7 +1588,7 @@ dependencies = [
 name = "notebook-ios"
 version = "0.0.0"
 dependencies = [
- "host",
+ "host-ios",
  "notebook-app",
  "notebook-store-sqlite",
 ]

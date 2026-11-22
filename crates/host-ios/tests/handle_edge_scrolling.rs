@@ -1,4 +1,4 @@
-use host::ios::{HandleEdgeScrolling, SeenSpan};
+use host_ios::{HandleEdgeScrolling, SeenSpan};
 
 const SEEN: SeenSpan = SeenSpan {
     top: 62.0,

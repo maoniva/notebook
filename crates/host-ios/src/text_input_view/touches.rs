@@ -12,7 +12,7 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
-use crate::ios::key_presses::key_event;
+use crate::key_presses::key_event;
 use host_apple::KeyTaker;
 
 impl TextInputView {

@@ -13,7 +13,7 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
-use crate::ios::text_positions::{SelectionRectIvars, TextPosition, TextRange, TextSelectionRect};
+use crate::text_positions::{SelectionRectIvars, TextPosition, TextRange, TextSelectionRect};
 use host_apple::{Utf16Document, Utf16Range};
 
 pub fn compare(position: &UITextPosition, other: &UITextPosition) -> NSComparisonResult {

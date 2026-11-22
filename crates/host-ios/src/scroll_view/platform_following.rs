@@ -9,9 +9,9 @@ use objc2_ui_kit::{
 };
 
 use super::HostScrollView;
-use crate::ios::handle_edge_scrolling::SeenSpan;
-use crate::ios::keyboard_following::KeyboardMove;
-use crate::ios::text_input_view::TextInputView;
+use crate::handle_edge_scrolling::SeenSpan;
+use crate::keyboard_following::KeyboardMove;
+use crate::text_input_view::TextInputView;
 use host_apple::{ScrollerHost, ViewSize};
 use host_shared::fallback_preferences;
 
@@ -90,7 +90,7 @@ impl HostScrollView {
 
 pub const fn ios_preferences(appearance: Appearance) -> Preferences {
     Preferences {
-        body_text_size: crate::ios::IOS_BODY_TEXT_SIZE,
+        body_text_size: crate::IOS_BODY_TEXT_SIZE,
         ..fallback_preferences(appearance)
     }
 }

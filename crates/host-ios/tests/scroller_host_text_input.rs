@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use geometry::{Insets, Point};
-use host::ios::IOS_ABILITIES;
 use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host_contract::{
     Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
@@ -9,6 +8,7 @@ use host_contract::{
     ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
     TextCommand, TextDirection, TextInputRequest, TextUnit,
 };
+use host_ios::IOS_ABILITIES;
 
 use host_test_apps::DocumentApp;
 

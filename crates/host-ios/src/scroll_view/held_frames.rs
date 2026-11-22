@@ -3,8 +3,8 @@ use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, sel};
 
 use super::HostScrollView;
-use crate::ios::commit_ends::CommitEnds;
-use crate::ios::one_present_per_commit::AfterCommit;
+use crate::commit_ends::CommitEnds;
+use crate::one_present_per_commit::AfterCommit;
 
 impl HostScrollView {
     pub(super) fn present_frames_held_at_commit_ends(&self, mtm: MainThreadMarker) {

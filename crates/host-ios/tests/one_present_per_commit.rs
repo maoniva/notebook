@@ -1,4 +1,4 @@
-use host::ios::{AfterCommit, OnePresentPerCommit, PresentChoice};
+use host_ios::{AfterCommit, OnePresentPerCommit, PresentChoice};
 
 #[test]
 fn frames_of_successive_commits_are_each_presented_at_once() {

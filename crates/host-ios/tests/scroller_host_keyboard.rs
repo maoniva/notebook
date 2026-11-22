@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use geometry::{Insets, Point, Rect, Size};
-use host::ios::IOS_ABILITIES;
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{Appearance, HostEventKind, HostTime, Preferences};
+use host_ios::IOS_ABILITIES;
 
 use host_test_apps::RecordingApp;
 

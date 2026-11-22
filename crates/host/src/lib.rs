@@ -1,25 +1,12 @@
-//! Runs any app that implements the host contract, with one folder per platform.
+//! The one window of a desktop program, on its platform's own host: `host-linux` on Linux and `host-macos` on macOS.
 //!
-//! `host-linux` is the host for Linux: one window through winit, whose frames are drawn on the graphics card with
-//! `drawing-vello`, through Vulkan, onto a surface of the window. [`macos`] is the host for macOS, on `AppKit`, and
-//! [`ios`] the host for iOS, on `UIKit`: each owns a scroll view of its platform's that takes the person's
-//! scrolling, and draws its frames on the graphics card, onto a Metal layer that presents with the scroll view's
-//! commit. Every host draws through the seam `drawing::FrameRenderer`. `host-apple` holds what the two Apple hosts share.
+//! A program that runs on both platforms takes its window from [`window`] and never asks which platform it runs on.
+//! Each host is a crate of its own: `host-linux`, `host-macos` and `host-ios`, with `host-apple` for what the two
+//! Apple hosts share and `host-shared` for what every host shares.
 
-/// The host for iOS, written in Rust on `UIKit`.
-///
-/// [`ios::run`] runs an app in the app's one scene, in a `UIScrollView` that the host owns and whose place it
-/// reports to the app through an [`host_apple::ScrollerHost`].
-///
-/// The module is built on every platform, not only on iOS, so that its logic is compiled and tested on Linux with
-/// the rest of the workspace; only the parts that talk to `UIKit` are built for iOS alone. That is a decision, and
-/// its cost is two stand-ins on other platforms: [`ios::run`] returns [`ios::NotIos`] at once, and
-/// [`ios::data_folder`] gives `None`.
-pub mod ios;
 /// The host for macOS, `host-macos`.
 pub use host_macos as macos;
 
-pub use host_shared::{PlatformClipboard, PlatformHaptics};
 /// The driven window of the desktop program's host on its platform, for running a script against the real program.
 ///
 /// It is `host_linux::DrivenWindow` on Linux and `host_macos::DrivenWindow` on macOS, with the same calls, beside the

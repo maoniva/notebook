@@ -1,4 +1,4 @@
-use host::ios::{MOVING_REFRESH_RATES, RefreshRates};
+use host_ios::{MOVING_REFRESH_RATES, RefreshRates};
 
 #[test]
 fn while_the_notebook_moves_the_iphone_asks_for_120_refreshes_a_second_and_no_fewer_than_80() {

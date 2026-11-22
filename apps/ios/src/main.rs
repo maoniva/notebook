@@ -13,7 +13,7 @@ use std::error::Error;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use host::ios::{IosOptions, NotIos, Scenario, bundle_folder, data_folder, run};
+use host_ios::{IosOptions, NotIos, Scenario, bundle_folder, data_folder, run};
 use notebook_app::{
     APP_IDENTIFIER, LibraryPlaces, ProgramApp, STARTER_LIBRARY_FILE_NAME, text_input_scenario,
 };

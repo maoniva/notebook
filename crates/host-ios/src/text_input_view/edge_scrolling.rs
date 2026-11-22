@@ -8,9 +8,9 @@ use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use super::TextInputView;
 use super::tap_watch::FingerPlaces;
-use crate::ios::handle_edge_scrolling::HandleEdgeScrolling;
-use crate::ios::refresh_rate::moving_display_link;
-use crate::ios::text_positions::TextPosition;
+use crate::handle_edge_scrolling::HandleEdgeScrolling;
+use crate::refresh_rate::moving_display_link;
+use crate::text_positions::TextPosition;
 use host_apple::Utf16Range;
 
 #[derive(Clone, Copy, Debug)]

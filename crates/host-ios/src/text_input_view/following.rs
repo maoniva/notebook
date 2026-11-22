@@ -6,7 +6,7 @@ use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_ui_kit::{UITextInput, UITextInputDelegate, UITextSelectionDisplayInteraction};
 
 use super::TextInputView;
-use crate::ios::text_positions::TextPosition;
+use crate::text_positions::TextPosition;
 use host_apple::Utf16Range;
 
 impl TextInputView {

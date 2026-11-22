@@ -3,13 +3,13 @@ use std::time::Duration;
 use drawing::{FrameRenderer, FrameSize};
 use drawing_vello::{Image, ProcessorRenderer};
 use geometry::{Insets, Point, Rect, Scale, Size};
-use host::ios::IOS_ABILITIES;
 use host_apple::{ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize};
 use host_contract::{
     AppArea, Appearance, HostEventKind, HostRequest, HostState, HostTime, Lifecycle, Preferences,
     RequestId, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
     ServiceFailure, ServiceRequest, ServiceResult,
 };
+use host_ios::IOS_ABILITIES;
 
 use host_test_apps::RecordingApp;
 
