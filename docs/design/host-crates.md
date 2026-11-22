@@ -1,7 +1,8 @@
 # Splitting the host crate
 
 How `crates/host` becomes one crate per platform, and how the code that only test tools use leaves the programs
-that ship. It is written before the move, as its design. Today `host` holds about 20,200 lines (15,500 of source,
+that ship. It was written before the move, as its design, and "How the move went" says where the code made the
+move depart from it. Before the move `host` held about 20,200 lines (15,500 of source,
 4,700 of tests), over the `source-size` limit of `docs/architecture.md`'s rule 8, which `exceptions.txt` excuses
 until it is split (`docs/not-yet.md`, "Building").
 
@@ -372,22 +373,70 @@ Steps 7 to 9 change Apple code that Linux can compile but not run. Each keeps th
 (moving code, and calls through a trait in place of direct calls), and each waits for the checks on the Mac below
 before it is called done.
 
+## How the move went
+
+Steps 1 to 8 and 10 are on the branch `phase-1-fixes-host-crate-split`, each checked on Linux as the order of the
+moves says: `livetree task verify`, the tasks that run the real Linux program, and the Apple programs cross-built.
+Step 9, the iPhone's scenarios, is on `phase-1-fixes-host-ios-scenarios` on top of it, kept until the scenarios
+pass in the simulator, so this section and the rest of the repository describe the tree without it. Where the code
+made the move depart from the note:
+
+- **`release_arc` and `retain_arc` stay in `host-apple`**, public: `MainThreadWake` uses them as well as the iOS
+  host's commit ends, so they have two users and not one.
+- **The `source-size` exception went in step 1**, not step 6: once the test apps left, `host` was under 20,000
+  lines, and an exception that matches nothing fails. Its row in `docs/not-yet.md` went in step 6, once the crate was
+  split.
+- **`platform-crates` came in step 3**, with `host-apple`, the first crate besides `host` with a platform check.
+- **`host-shared` has no platform check.** The two methods of the frame log that were built for Linux or macOS
+  alone are built everywhere, so the crate is plain Rust on every platform.
+- **`host-linux` is built for Linux alone** (`#![cfg(target_os = "linux")]` on the crate), as its folder was, and
+  `layers.toml` lists it among the crates that may see the Apple bindings: Cargo's graph has winit and clipboard-rs
+  reach them through their code for Apple targets, which Linux never builds.
+- **The watcher is set with `watch_windows`, not passed to a `run_watched`.** The native reference opens a window of
+  its own in the host's own scroll view, whose scroll events and moves must reach the tracer too, so the watcher is
+  set for the main thread and `run` tells it when its window opens.
+- **`host_macos::parts`** holds `make_window`, `stop_application`, `host_scroll_view` (which gives the host's scroll
+  view as a plain `NSScrollView`), `phase_of`, `HostViews` with its fields public and the free functions
+  `lay_out_pass`, `draw_frame` and `view_size_of` as they were, and the key routing with `mouse_event` beside the
+  others. Folding the three functions into methods of `HostViews` would have been a change of design, not a move.
+- **`host_linux::parts`** holds the four window helpers, which moved from `event_loop.rs` into a file of their own,
+  `window_parts.rs`, to keep `event_loop.rs` under 500 lines; `RunError::from_platform` is public on `RunError`.
+- **`ScrollTracer`**, the watcher that records a trace, is a file of its own in `host-driving`, since
+  `scroll_tracing.rs` passed 500 lines with it.
+- **`host_driving::scroll_trace` re-exports `RunError`, `WindowOptions` and `ScrollEventPhase`** of `host-macos`,
+  which its calls take and its entries hold, so the script driver depends on `host-driving` alone and not on `host`.
+- **`host` has no test program.** Its last test file went to `host-driving`.
+- **`tools/build-apple-linux.sh` takes a second argument**, the program to build, such as
+  `tools/build-apple-linux.sh macos notebook-script-driver`, in place of new platform names.
+- **The two small copies stay.** Presenting a frame on Linux and the Mac's `unmark` are still written twice; merging
+  them is a change of the driven windows' code, which the move did not need.
+
+The shipped programs were checked on Linux after step 8: `notebook-desktop` cross-built for macOS holds neither
+`HostTraceRefreshTarget` nor `HostNativeReferenceDelegate`, which the script driver cross-built for macOS holds, and
+`cargo tree` reaches no test-only crate from `notebook-desktop` or `notebook-ios`.
+
 ## Checks that need the Mac
 
-Run together once the owner says the Mac is back, on the branch after step 9:
+Run together once the owner says the Mac is back. On `phase-1-fixes-host-crate-split`:
 
-- `cargo nextest run -p host-apple -p host-macos -p host-ios -p host-driving` on the Mac, which also runs
-  `macos_pasteboard.rs` and every test built for macOS alone.
-- `tools/drive-mac.sh`: every script through the Mac's driven window.
-- `tools/compare-scrolling-mac.sh`: the scroll traces of the app and of `NSTextView`, against the budget of
-  "Scrolling on the Mac" in `docs/architecture.md`.
+- `cargo nextest run -p host-shared -p host-apple -p host-macos -p host-ios -p host-driving` on the Mac, which also
+  runs `macos_pasteboard.rs` and every test built for macOS alone.
+- `tools/drive-mac.sh`: every script through the Mac's driven window, now built in `host-driving` from
+  `host_macos::parts`.
+- `tools/compare-scrolling-mac.sh`: the scroll traces of the app and of `NSTextView`, through the window watcher,
+  against the budget of "Scrolling on the Mac" in `docs/architecture.md`.
 - `tools/speed-mac.sh`: typing and saving through the driven window, against the Mac's budgets.
 - `tools/first-frame-mac.sh`: the Mac app opens and presents its first frame, placed by `HOST_WINDOW_REGION`.
-- `tools/ios-scenarios/run-all.sh` in the simulator, with the bundle made from `notebook-ios-scenarios`.
 - The shipped apps installed and opened: the Mac app (`tools/mac-app-linux.sh install`) and an iPhone build
   (`tools/share-iphone.sh`), for the owner to try by hand.
 
+On `phase-1-fixes-host-ios-scenarios`, before it is merged:
+
+- `tools/ios-scenarios/run-all.sh` in the simulator, with the bundle made from `notebook-ios-scenarios`.
+
 ## Open questions
+
+The owner decided all six as recommended on 21 November 2026.
 
 1. **The names.** `host-shared`, `host-apple`, `host-linux`, `host-macos`, `host-ios`, `host-driving`,
    `host-ios-scenarios`, `host-test-apps` and `notebook-ios-scenarios`. Recommended as they stand; `host-linux`

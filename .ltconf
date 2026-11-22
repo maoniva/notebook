@@ -19,7 +19,7 @@ tasks:
     cmd: cargo fmt --all
     class: light
   graphics-card-pixels:
-    cmd: cargo nextest run --locked --profile graphics-card-pixels -p drawing-vello -p host
+    cmd: cargo nextest run --locked --profile graphics-card-pixels -p drawing-vello
     testThreads: share
   screenshot: tools/screenshot-linux.sh
   drive: tools/drive.sh
