@@ -7,7 +7,7 @@ use winit::window::{
 };
 
 use super::window_host::{InputMethodEvent, InputMethodRequest, InputMethodState};
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 pub fn input_method_event(ime: &Ime) -> InputMethodEvent {
     match ime {

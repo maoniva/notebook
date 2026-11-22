@@ -274,14 +274,14 @@ pub const fn data_folder(_identifier: &str) -> Option<PathBuf> {
     None
 }
 
-/// The cache folder of the app named `identifier` on macOS, as [`crate::data_folder::apple_cache_folder`] finds it
+/// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds it
 /// in this process's environment.
 #[cfg(target_os = "macos")]
 #[must_use]
 pub fn cache_folder(identifier: &str) -> Option<PathBuf> {
-    crate::data_folder::apple_cache_folder(
+    host_shared::data_folder::apple_cache_folder(
         identifier,
-        &crate::data_folder::DataFolderEnvironment::of_process(),
+        &host_shared::data_folder::DataFolderEnvironment::of_process(),
     )
 }
 

@@ -36,9 +36,10 @@ pub trait PlatformHaptics: fmt::Debug {
     fn play(&mut self, haptic: Haptic);
 }
 
-/// The answer to a host service request from `clipboard`: what it wrote or read, whether it holds any of the formats
-/// a check asks about, or why not. Every service but the
-/// clipboard, and the clipboard when there is none, is unavailable.
+/// The answer to a host service request from `clipboard`.
+///
+/// It is what the clipboard wrote or read, whether it holds any of the formats a check asks about, or why not. Every
+/// service but the clipboard, and the clipboard when there is none, is unavailable.
 pub fn service_result(
     clipboard: Option<&mut (dyn PlatformClipboard + '_)>,
     service: ServiceRequest,

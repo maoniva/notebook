@@ -10,7 +10,7 @@ use host_contract::{
     ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
 };
 
-use crate::thread_wakes::ThreadWakes;
+use host_shared::ThreadWakes;
 
 mod platform_requests;
 mod text_input;

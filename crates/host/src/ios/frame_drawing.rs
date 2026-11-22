@@ -9,7 +9,7 @@ use objc2_ui_kit::UIView;
 
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 use crate::apple::{LayerDrawing, ScrollerHost};
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
 /// the commit that also moves the scroll view.

@@ -26,7 +26,7 @@ use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
 use super::{DesktopError, WindowOptions};
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
 

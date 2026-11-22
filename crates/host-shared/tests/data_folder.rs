@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use host::data_folder::{
+use host_shared::data_folder::{
     DataFolderEnvironment, apple_cache_folder, apple_data_folder, linux_cache_folder,
     linux_data_folder,
 };

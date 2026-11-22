@@ -20,7 +20,7 @@ use super::event_loop::{cursor_icon, log_frame_sizes, surface_size, window_attri
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
 use super::winit_input_method::tell_input_method;
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 mod placing;
 mod scroller;

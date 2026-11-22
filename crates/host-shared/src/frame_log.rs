@@ -4,6 +4,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use drawing_vello::PreparationTimes;
 
+/// The log a host writes for measuring: a line for each step of opening and each frame presented, with the time
+/// since the program started and the wall clock.
 pub struct FrameLog {
     program_started: Instant,
     program_started_unix: Option<Duration>,
@@ -11,11 +13,23 @@ pub struct FrameLog {
     destination: RefCell<Box<dyn Write>>,
 }
 
+impl std::fmt::Debug for FrameLog {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FrameLog")
+            .field("presented_frames", &self.presented_frames)
+            .finish_non_exhaustive()
+    }
+}
+
 impl FrameLog {
+    /// A log of the program started at `program_started`, written to standard error.
+    #[must_use]
     pub fn new(program_started: Instant) -> Self {
         Self::writing_to(program_started, Box::new(std::io::stderr()))
     }
 
+    /// A log of the program started at `program_started`, written to `destination`.
+    #[must_use]
     pub fn writing_to(program_started: Instant, destination: Box<dyn Write>) -> Self {
         let now = Instant::now();
         let program_started_unix = SystemTime::now()
@@ -30,6 +44,7 @@ impl FrameLog {
         }
     }
 
+    /// Writes `line` as it is, or to standard error when the destination cannot be written.
     pub fn write_line(&self, line: &str) {
         let mut destination = self.destination.borrow_mut();
         if writeln!(destination, "{line}").is_err() {
@@ -37,22 +52,27 @@ impl FrameLog {
         }
     }
 
+    /// Writes the moment the program started.
     pub fn program_started(&self) {
         self.write_moment("program started", self.program_started);
     }
 
+    /// Writes the moment `at` the app was made.
     pub fn app_made(&self, at: Instant) {
         self.write_moment("app made", at);
     }
 
+    /// Writes the moment `at` the platform's event loop was made.
     pub fn event_loop_made(&self, at: Instant) {
         self.write_moment("event loop made", at);
     }
 
+    /// Writes that the window opened now.
     pub fn window_opened(&self) {
         self.write_moment("window opened", Instant::now());
     }
 
+    /// Counts a frame presented now, and writes how long the app's part and the drawing took.
     pub fn frame_presented(&mut self, frame_started: Instant, frame_drawn: Instant) {
         self.presented_frames += 1;
         let presented = Instant::now();
@@ -65,7 +85,7 @@ impl FrameLog {
         ));
     }
 
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    /// Writes a key that arrived at `arrived` and was handled by `handled`.
     pub fn key_pressed(&self, arrived: Instant, handled: Instant) {
         self.write_line(&format!(
             "key pressed: {} handled_ms={:.3}",
@@ -74,7 +94,7 @@ impl FrameLog {
         ));
     }
 
-    #[cfg(target_os = "linux")]
+    /// Writes the sizes of the last frame presented: what it was drawn for, what was presented, and the window.
     pub fn frame_sizes(&self, drawn_for: (u32, u32), presented: (u32, u32), window: (u32, u32)) {
         let size = |(width, height): (u32, u32)| format!("{width}x{height}");
         self.write_line(&format!(
@@ -86,6 +106,7 @@ impl FrameLog {
         ));
     }
 
+    /// Writes that the graphics card is ready, with how long its device and its shaders took.
     pub fn graphics_card_ready(&self, times: PreparationTimes, details: &str) {
         let separator = if details.is_empty() { "" } else { " " };
         self.happening(
@@ -98,6 +119,7 @@ impl FrameLog {
         );
     }
 
+    /// Writes that `happening` happened now, with its `details`.
     pub fn happening(&self, happening: &str, details: &str) {
         self.write_line(&format!(
             "{happening}: {} {details}",

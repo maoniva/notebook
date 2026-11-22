@@ -19,7 +19,7 @@ use super::frame_drawing::note_unavailable;
 use super::scenario_hooks::{self, HookTarget};
 use super::scroll_view::{HostScrollView, Launch, Timing};
 use super::text_view_reference::reference_root;
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 const APP_DELEGATE_CLASS: &str = "HostAppDelegate";
 

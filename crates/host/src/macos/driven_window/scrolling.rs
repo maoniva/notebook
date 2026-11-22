@@ -6,7 +6,7 @@ use objc2_core_graphics::CGScrollEventUnit;
 use super::super::ScrollEventPhase;
 use super::super::scroll_playing::send_scroll_event;
 use super::DrivenWindow;
-use crate::platform_input::WheelDelta;
+use host_shared::WheelDelta;
 
 const SCROLL_SETTLING_TURN: Duration = Duration::from_millis(20);
 const SCROLL_SETTLING_TURNS: usize = 50;

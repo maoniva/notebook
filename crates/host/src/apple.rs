@@ -31,7 +31,7 @@ pub use utf16_document::{Utf16Document, Utf16Range, Utf16Rect};
 pub(crate) use wake_timer::WakeTimer;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-use crate::data_folder::{DataFolderEnvironment, apple_data_folder};
+use host_shared::data_folder::{DataFolderEnvironment, apple_data_folder};
 
 /// The data folder of the app named `identifier`, such as `com.example.app`, as [`apple_data_folder`] finds it in
 /// this process's environment.

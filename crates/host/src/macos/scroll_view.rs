@@ -12,7 +12,7 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, 
 
 use super::scroll_tracing;
 use super::{ScrollEventPhase, ScrollerMotionTracker};
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 pub struct ScrollViewIvars {
     motion: Cell<ScrollerMotionTracker>,

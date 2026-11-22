@@ -58,6 +58,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
+| `host-shared` | What every host shares: the frame log, the data folder rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
 | `host-test` | The test host | A window |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). | Notebook types |
@@ -89,7 +90,7 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry
 
 adapters, used only by layer 6 and by tests:
-   host    host-test    drawing-vello    notebook-store-sqlite
+   host    host-shared    host-test    drawing-vello    notebook-store-sqlite
 
 used only by tests and tools:
    notebook-test-support    host-test-apps

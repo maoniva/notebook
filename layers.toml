@@ -18,7 +18,7 @@ unsafe-folders = [
     "crates/host/src/macos",
 ]
 
-adapters = ["host", "host-test", "drawing-vello", "notebook-store-sqlite"]
+adapters = ["host", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
 test-only = ["notebook-test-support", "host-test-apps"]
 tools = ["notebook-script-driver", "xtask"]
 kit = [
@@ -28,6 +28,7 @@ kit = [
     "text-layout",
     "host-contract",
     "host",
+    "host-shared",
     "host-test",
     "host-test-apps",
     "interface-kit",

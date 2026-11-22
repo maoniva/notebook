@@ -33,7 +33,7 @@ use super::text_input_view::TextInputView;
 use crate::apple::{
     MainThreadWake, ScrollViewPlace, ScrollerHost, StartingState, ViewSize, WakeTimer,
 };
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
 use moving_refreshes::MovingRefreshes;
 use platform_following::ios_preferences;

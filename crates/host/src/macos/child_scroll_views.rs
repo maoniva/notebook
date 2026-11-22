@@ -6,7 +6,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::scroll_view::{HostDocumentView, HostScrollView, apply};
 use crate::apple::{self, ChildScrollView};
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 /// The scroll views of the scrollers laid over the window's scroll view, one for each child scroller the app sets,
 /// each over its region, handing the gestures across its axis to the window's scroll view.

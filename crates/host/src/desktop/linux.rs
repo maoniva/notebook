@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
+use host_shared::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
 use host_contract::{EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
 
 pub const ABILITIES: HostAbilities = HostAbilities {

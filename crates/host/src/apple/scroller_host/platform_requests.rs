@@ -6,7 +6,7 @@ use host_contract::{
 use super::ScrollerHost;
 use host_contract::ServiceResult;
 
-use crate::platform_clipboard::{PlatformClipboard, PlatformHaptics, service_result};
+use host_shared::{PlatformClipboard, PlatformHaptics, service_result};
 
 #[derive(Debug, Default)]
 pub(super) struct PlatformRequests {

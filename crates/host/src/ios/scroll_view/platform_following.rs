@@ -10,7 +10,7 @@ use objc2_ui_kit::{
 
 use super::HostScrollView;
 use crate::apple::{ScrollerHost, ViewSize};
-use crate::fallback_preferences::fallback_preferences;
+use host_shared::fallback_preferences;
 use crate::ios::handle_edge_scrolling::SeenSpan;
 use crate::ios::keyboard_following::KeyboardMove;
 use crate::ios::text_input_view::TextInputView;

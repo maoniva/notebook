@@ -1,7 +1,7 @@
 use host_contract::{App, HostEventKind, HostTime};
 
 use super::WindowHost;
-use crate::platform_clipboard::{PlatformClipboard, service_result};
+use host_shared::{PlatformClipboard, service_result};
 
 impl<A: App> WindowHost<A> {
     /// Answers the app's clipboard requests from `clipboard` from now on, in place of answering them unavailable.

@@ -10,7 +10,7 @@ use host_contract::Frame;
 use winit::window::Window;
 
 use super::DesktopError;
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a window's surface, each presented when it is drawn.
 ///

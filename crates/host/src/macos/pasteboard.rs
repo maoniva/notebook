@@ -4,7 +4,7 @@ use objc2_app_kit::NSPasteboard;
 use objc2_foundation::{NSData, NSString};
 
 use crate::apple::pasteboard_type;
-use crate::platform_clipboard::PlatformClipboard;
+use host_shared::PlatformClipboard;
 
 /// A pasteboard of `AppKit`'s as the host's clipboard: the general one, which every app shares, or one of its own.
 ///

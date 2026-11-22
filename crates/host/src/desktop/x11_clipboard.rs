@@ -3,7 +3,7 @@ use std::fmt;
 use clipboard_rs::{Clipboard, ClipboardContent as X11Content, ClipboardContext};
 use host_contract::{ClipboardContent, ClipboardRepresentation, PLAIN_TEXT_FORMAT, ServiceFailure};
 
-use crate::platform_clipboard::PlatformClipboard;
+use host_shared::PlatformClipboard;
 
 const PLAIN_TEXT_TARGETS: [&str; 2] = ["UTF8_STRING", PLAIN_TEXT_FORMAT];
 

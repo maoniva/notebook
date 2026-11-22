@@ -5,7 +5,7 @@ use objc2_core_foundation::{CGPoint, CGSize};
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use crate::apple::ScrollerChange;
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 impl HostScrollView {
     pub(super) fn apply(&self, change: ScrollerChange, frame_log: Option<&FrameLog>) -> bool {

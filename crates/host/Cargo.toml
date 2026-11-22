@@ -23,6 +23,7 @@ drawing = { path = "../drawing" }
 drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
+host-shared = { path = "../host-shared" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 clipboard-rs = { version = "=0.3.5", default-features = false }

@@ -21,7 +21,7 @@ use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracing;
 use super::window_placing::frame_top_left;
 use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 struct Launch {
     app: Box<dyn App>,

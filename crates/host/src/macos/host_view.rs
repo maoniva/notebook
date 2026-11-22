@@ -19,7 +19,7 @@ use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
 use crate::apple::{MainThreadWake, ScrollerHost, StartingState};
-use crate::frame_log::FrameLog;
+use host_shared::FrameLog;
 
 mod following;
 mod input;

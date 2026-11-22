@@ -7,8 +7,8 @@ use objc2_foundation::{NSArray, NSData, NSDictionary, NSString};
 use objc2_ui_kit::{UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIView};
 
 use crate::apple::pasteboard_type;
-use crate::frame_log::FrameLog;
-use crate::platform_clipboard::{PlatformClipboard, PlatformHaptics};
+use host_shared::FrameLog;
+use host_shared::{PlatformClipboard, PlatformHaptics};
 
 /// UIKit's general pasteboard as the host's clipboard, which copy and paste in every app use.
 ///

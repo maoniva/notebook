@@ -13,12 +13,6 @@
 /// [`apple::ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that
 /// talk to Apple's libraries are built for macOS and iOS alone.
 pub mod apple;
-/// Where each platform keeps an app's data folder, as pure functions of what the environment holds.
-///
-/// They are built on every platform, so the rule for Linux, macOS and iOS can each be tested on Linux against
-/// made-up paths. The data folder each host offers, such as `desktop::data_folder`, applies the rule for its own
-/// platform to this process's environment.
-pub mod data_folder;
 /// The host for Linux.
 ///
 /// [`desktop::run`] opens one window and runs an app in it until the app closes it. [`desktop::DrivenWindow`] opens
@@ -27,10 +21,6 @@ pub mod data_folder;
 /// can be tested with no screen.
 #[cfg(target_os = "linux")]
 pub mod desktop;
-#[cfg(any(target_os = "linux", target_os = "macos", target_os = "ios"))]
-mod fallback_preferences;
-#[cfg(any(target_os = "linux", target_os = "macos", target_os = "ios"))]
-mod frame_log;
 /// The host for iOS, written in Rust on `UIKit`.
 ///
 /// [`ios::run`] runs an app in the app's one scene, in a `UIScrollView` that the host owns and whose place it
@@ -49,12 +39,8 @@ pub mod ios;
 /// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
 /// [`macos::run`] returns [`macos::RunError::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
 pub mod macos;
-mod platform_clipboard;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-mod platform_input;
 
-pub use platform_clipboard::{PlatformClipboard, PlatformHaptics};
-mod thread_wakes;
+pub use host_shared::{PlatformClipboard, PlatformHaptics};
 /// The driven window of the desktop program's host on its platform, for running a script against the real program.
 ///
 /// It is [`desktop::DrivenWindow`] on Linux and [`macos::DrivenWindow`] on macOS, with the same calls, beside the
@@ -78,7 +64,7 @@ pub mod driven {
     /// How far each channel of each pixel of a frame the driven window presents may differ from the processor
     /// renderer's: both desktop hosts draw on the graphics card (`docs/design/scripts.md`).
     pub const FRAME_CHANNEL_TOLERANCE: u8 = drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE;
-    pub use crate::platform_input::{InputMethodEvent, WheelDelta};
+    pub use host_shared::{InputMethodEvent, WheelDelta};
 }
 /// The one window of a desktop program, on its platform's own host: [`desktop`] on Linux and [`macos`] on macOS.
 ///

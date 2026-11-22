@@ -823,6 +823,7 @@ dependencies = [
  "drawing-vello",
  "geometry",
  "host-contract",
+ "host-shared",
  "host-test-apps",
  "objc2",
  "objc2-app-kit",
@@ -840,6 +841,14 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "geometry",
+]
+
+[[package]]
+name = "host-shared"
+version = "0.0.0"
+dependencies = [
+ "drawing-vello",
+ "host-contract",
 ]
 
 [[package]]
