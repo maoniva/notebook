@@ -131,6 +131,22 @@ impl NotebookApp {
         self.apply_action(action, time)
     }
 
+    pub(super) fn take_keyboard_caret_float(&mut self, started: bool, time: HostTime) -> EventOutcome {
+        if !self.platform_runs_selection_gestures() {
+            return EventOutcome::Ignored;
+        }
+        let action = if started {
+            Action::StartKeyboardCaretFloat
+        } else {
+            Action::EndKeyboardCaretFloat
+        };
+        let outcome = self.apply_action(action, time);
+        if let Some(selection) = self.model.selection() {
+            self.toolbar.placement.carry_to(selection);
+        }
+        outcome
+    }
+
     pub(super) fn hide_toolbar(&mut self) {
         if self.model.toolbar() == ToolbarShowing::Shown {
             self.apply_action(Action::HideToolbar, self.last_event_time);
@@ -321,6 +337,9 @@ impl NotebookApp {
         };
         let toolbar = shown.toolbar.as_mut()?;
         let placement = &mut shown.placement;
+        if self.model.keyboard_floats_caret() {
+            placement.carry_to(selection);
+        }
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));

@@ -31,7 +31,9 @@ impl Action {
             | Self::PutBackListItem
             | Self::EditMenuWanted { .. }
             | Self::StartPlatformSelectionDrag
-            | Self::EndPlatformSelectionDrag => false,
+            | Self::EndPlatformSelectionDrag
+            | Self::StartKeyboardCaretFloat
+            | Self::EndKeyboardCaretFloat => false,
         }
     }
 
@@ -56,6 +58,8 @@ impl Action {
             | Self::FocusWindow(_)
             | Self::HideToolbar
             | Self::StartPlatformSelectionDrag
+            | Self::StartKeyboardCaretFloat
+            | Self::EndKeyboardCaretFloat
             | Self::DragSelection(_)
             | Self::ToggleCheckedAt(_)
             | Self::LiftListItem(_)

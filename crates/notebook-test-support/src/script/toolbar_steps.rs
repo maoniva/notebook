@@ -14,6 +14,7 @@ pub enum ToolbarStep {
     PlatformSelects(InputSelection),
     PlatformAsksForEditMenu { after_tap_in_place: bool },
     PlatformDragsSelection { started: bool },
+    KeyboardFloatsCaret { started: bool },
     ExpectToolbar(Option<Rect>),
     ExpectToolbarOpacity(u8),
     ExpectToolbarScaling(Scaling),
@@ -80,6 +81,12 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::PlatformDragsSelection {
             started: false,
         }))
+    }),
+    ("keyboard starts floating the caret", |_| {
+        Ok(Step::Toolbar(ToolbarStep::KeyboardFloatsCaret { started: true }))
+    }),
+    ("keyboard stops floating the caret", |_| {
+        Ok(Step::Toolbar(ToolbarStep::KeyboardFloatsCaret { started: false }))
     }),
     ("expect toolbar at", |values| {
         let x = values.number("an x in pixels")?;

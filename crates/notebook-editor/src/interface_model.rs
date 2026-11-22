@@ -38,6 +38,7 @@ pub struct InterfaceModel {
     toolbar: ToolbarShowing,
     dragged_list_item: Option<BlockId>,
     platform_selection_drag: Option<platform_selection_drag::PlatformSelectionDrag>,
+    keyboard_caret_float: bool,
     text_size: u16,
     text_size_steps: TextSizeSteps,
     window_focused: bool,
@@ -151,6 +152,11 @@ pub enum Action {
     /// The finger that dragged the selection lifted or was taken away. The toolbar shows again when it showed as the
     /// drag started and the selection holds characters, or when the platform wanted its edit menu during the drag.
     EndPlatformSelectionDrag,
+    /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
+    /// moving the selection leaves the toolbar as it was, as iOS leaves its edit menu.
+    StartKeyboardCaretFloat,
+    /// The finger on the keyboard lifted, and the caret no longer floats.
+    EndKeyboardCaretFloat,
 }
 
 impl Action {
@@ -301,6 +307,7 @@ impl InterfaceModel {
             toolbar: ToolbarShowing::Hidden,
             dragged_list_item: None,
             platform_selection_drag: None,
+            keyboard_caret_float: false,
             text_size,
             text_size_steps,
             window_focused: false,
@@ -454,26 +461,12 @@ impl InterfaceModel {
             }
             Action::StartPlatformSelectionDrag => changed.start_platform_selection_drag(),
             Action::EndPlatformSelectionDrag => changed.end_platform_selection_drag(),
+            Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
+            Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
         };
         let applied = applying.finish(taken);
         *self = changed;
         Ok(applied)
-    }
-
-    fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
-        if self.note_edit_menu_wanted_during_drag() {
-            return true;
-        }
-        let caret_tapped_in_place = after_tap_in_place
-            && self
-                .selection
-                .is_some_and(|selection| selection.selection().is_caret());
-        self.toolbar = if caret_tapped_in_place && self.toolbar == ToolbarShowing::Shown {
-            ToolbarShowing::Hidden
-        } else {
-            ToolbarShowing::Shown
-        };
-        true
     }
 
     const fn focus_window(&mut self, focus: WindowFocus) -> bool {

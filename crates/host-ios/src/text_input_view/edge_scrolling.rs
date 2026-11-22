@@ -42,7 +42,7 @@ impl TextInputView {
             .and_then(|watch| watch.finger_in_text_gesture());
         let scroll_view = self.ivars().scroll_view.load();
         let floating_caret = self.floating_caret_middle_in_window();
-        self.tell_app_of_selection_drag(finger.is_some() || floating_caret.is_some());
+        self.tell_app_of_selection_drag(finger.is_some());
         let at_edge = finger.map(|finger| finger.now).or(floating_caret);
         match (at_edge, scroll_view) {
             (Some(at_edge), Some(scroll_view)) if !scroll_view.isDragging() => {

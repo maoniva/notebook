@@ -226,6 +226,16 @@ impl<A: App> TestHost<A> {
         })
     }
 
+    /// Tells the app the keyboard began floating the caret (`true`), as the person holds its space bar and drags, or
+    /// that the finger lifted.
+    pub fn send_keyboard_caret_float(&mut self, started: bool) -> EventOutcome {
+        self.deliver(if started {
+            HostEventKind::KeyboardCaretFloatStarted
+        } else {
+            HostEventKind::KeyboardCaretFloatEnded
+        })
+    }
+
     /// The host service requests the app made that have no reply yet, oldest first.
     pub fn unanswered_services(&self) -> &[RequestId] {
         &self.unanswered_request_ids

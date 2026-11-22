@@ -89,11 +89,29 @@ caret's place in the window and the offset.
   edge, 2319 after the top), off screen. A real finger is never quite still and keeps the keyboard sending points;
   whether those take the scroll into account was not measured on a phone.
 
+## The edit menu
+
+`s18` taps the caret before the drag, which shows `UITextView`'s edit menu (Paste, Select, Select All, AutoFill).
+The menu stayed shown, at the place it had, while the caret moved under the drag, and was still there a second after
+the finger lifted, though the caret had moved four characters and a line from where it was tapped.
+
 ## What the app did
 
 The host leaves the three methods out, so UIKit shows nothing but the selection the keyboard sets: the platform's
 caret, drawn by `UITextInteraction`, jumps from one character to the next, as the owner saw. With the methods
 present and doing nothing, the calls arrive as in `UITextView`, and the caret still jumps.
+
+The drag also changed the text. Passing "Proto 2" on the first line, the app's text became "Protocol 2", with or
+without the three methods, and `UITextView`'s never did. Logged, the keyboard called `replaceRange:withText:` over
+"Proto" with "Protocol" in the turn after it set the caret after "Proto ": the host tells the keyboard's input
+delegate `selectionWillChange:` and `selectionDidChange:` around every selection UIKit sets, which a triple tap
+needs (`docs/research/ios-text-input.md`), and the keyboard took a caret after a word and a space, newly told, as
+that word typed, and replaced it with its correction. Not telling it during the float stopped it.
+
+UIKit also puts back the alpha of its own cursor view whenever its selection display lays it out, the refresh after
+the host fades it: recorded at each refresh, the caret in the text was faded for one and opaque for the next, and
+then opaque throughout once the host laid the display out first. The host therefore switches the display off while
+the caret floats and draws the caret in the text itself.
 
 ## Proving it
 
@@ -106,14 +124,16 @@ far the text scrolled and where the caret was left after the lift.
 ## What follows for a design
 
 Matching `UITextView` needs the host to draw the floating caret itself, since UIKit offers custom text inputs no
-part that does it: a `UIStandardTextCursorView` of its own moved to each point, the
-`UITextSelectionDisplayInteraction`'s `cursorView` made nearly transparent near it and grey further away, and the
-floating caret brought onto the caret in the text at the end. The keyboard keeps moving the selection as it does now.
+part that does it: a `UIStandardTextCursorView` of its own moved to each point, the caret in the text nearly
+transparent near it and grey further away, drawn by the host too while the platform's selection display is off, and
+the floating caret brought onto the caret in the text at the end. The keyboard keeps moving the selection as it does
+now, and is not told of each step. The toolbar, like the edit menu, stays as it was.
 
 At the edges, the app takes from `UITextView` that holding the floating caret past the top or the bottom of the text
 shown scrolls, and that the caret in the text follows. It departs from it in three ways. The speed is the host's
 for a selection handle held at an edge (`host_ios::HANDLE_EDGE_SCROLL_SPEEDS`), which the owner chose over
 `UITextView`'s race for handles (`docs/research/edge-scrolling.md`). The floating caret keeps its place on screen
 while the text scrolls under it, rather than scrolling away. And the keyboard's points after the scroll are moved
-by as much as the text scrolled, so that the selection stays where the scroll left it when the finger lifts.
+by as much as the text scrolled and kept within the text shown, so that the selection stays where the scroll left it,
+on screen, when the finger lifts.
 

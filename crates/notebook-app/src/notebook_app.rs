@@ -362,6 +362,12 @@ impl NotebookApp {
             HostEventKind::PlatformSelectionDragEnded => {
                 return self.take_platform_selection_drag(false, event.time);
             }
+            HostEventKind::KeyboardCaretFloatStarted => {
+                return self.take_keyboard_caret_float(true, event.time);
+            }
+            HostEventKind::KeyboardCaretFloatEnded => {
+                return self.take_keyboard_caret_float(false, event.time);
+            }
             HostEventKind::PlatformPasteControlPressed => {
                 return self.run_action(NamedAction::Paste, event.time);
             }

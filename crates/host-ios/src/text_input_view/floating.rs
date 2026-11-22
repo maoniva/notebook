@@ -56,6 +56,7 @@ impl TextInputView {
             .clone();
         view.layer().removeAllAnimations();
         view.layer().setOpacity(1.0);
+        self.tell_app_of_caret_float(true);
         self.show_floating_caret();
         self.follow_handle_drag();
     }
@@ -81,6 +82,14 @@ impl TextInputView {
         }
         self.look_text_caret(TextCaretLook::Usual, None);
         self.follow_handle_drag();
+        self.tell_app_of_caret_float(false);
+    }
+
+    fn tell_app_of_caret_float(&self, started: bool) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening("keyboard caret float", &format!("started={started}"));
+            scroll_view.with_host(|host, now| host.send_keyboard_caret_float(started, now));
+        }
     }
 
     /// Puts the floating caret where the keyboard's point is, and shows the caret in the text faded or as a ghost,

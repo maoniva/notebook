@@ -28,6 +28,9 @@ impl ScriptRun {
             ToolbarStep::PlatformDragsSelection { started } => {
                 self.host.drag_selection_by_platform(started)?
             }
+            ToolbarStep::KeyboardFloatsCaret { started } => {
+                self.host.float_caret_by_keyboard(started)?
+            }
             ToolbarStep::ExpectToolbar(expected) => return self.check_toolbar(expected),
             ToolbarStep::ExpectChosenHeading(_)
             | ToolbarStep::ExpectToolbarOpacity(_)
