@@ -109,4 +109,23 @@ impl FloatingCaret {
             TextCaretLook::Faded
         }
     }
+
+    /// The point the caret in the text is put nearest while the text scrolls under the floating caret: the floating
+    /// caret's middle, kept between `shown_top` and `shown_bottom`, the part of the text input view the person sees,
+    /// so that the caret stays on screen when the floating caret is held past an edge.
+    #[must_use]
+    pub fn text_caret_aim(
+        &self,
+        text_caret: CaretBox,
+        shown_top: f64,
+        shown_bottom: f64,
+    ) -> Option<(f64, f64)> {
+        let floating = self.floating_box(text_caret)?;
+        let half = floating.height / 2.0;
+        let middle_y = (floating.y + half).clamp(
+            shown_top + half,
+            (shown_bottom - half).max(shown_top + half),
+        );
+        Some((floating.x + floating.width / 2.0, middle_y))
+    }
 }

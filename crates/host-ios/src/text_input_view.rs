@@ -12,7 +12,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use host_contract::{InputContentType, TextCommand, TextDirection, TextUnit};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{
     NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSItemProvider,
@@ -20,13 +20,12 @@ use objc2_foundation::{
 };
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    NSWritingDirection, UIColor, UIEditMenuConfiguration, UIEditMenuInteraction,
+    NSWritingDirection, UIEditMenuConfiguration, UIEditMenuInteraction,
     UIEditMenuInteractionDelegate, UIEvent, UIGestureRecognizer, UIKeyInput, UIMenu, UIMenuElement,
     UIPasteConfigurationSupporting, UIPress, UIPressesEvent, UIResponder, UIReturnKeyType,
     UITextAutocapitalizationType, UITextAutocorrectionType, UITextInput, UITextInputDelegate,
-    UITextInputTokenizer, UITextInputTraits, UITextInteraction, UITextInteractionMode,
-    UITextLayoutDirection, UITextPosition, UITextRange, UITextSelectionRect,
-    UITextSpellCheckingType, UITextStorageDirection, UITouch, UIView,
+    UITextInputTokenizer, UITextInputTraits, UITextLayoutDirection, UITextPosition, UITextRange,
+    UITextSelectionRect, UITextSpellCheckingType, UITextStorageDirection, UITouch, UIView,
 };
 
 use super::line_tokenizer::LineTokenizer;
@@ -149,6 +148,13 @@ define_class!(
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             self.touches_up(touches, event, true);
+        }
+
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: UIView's `layoutSubviews` takes no arguments and returns nothing.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            self.keep_floating_caret_look();
         }
 
         #[unsafe(method(scrollAtHandleEdge:))]
@@ -463,37 +469,3 @@ define_class!(
         fn set_selection_affinity(&self, _affinity: UITextStorageDirection) {}
     }
 );
-
-impl TextInputView {
-    /// A view for the text in `scroll_view`'s content, with `UITextInteraction` on it.
-    pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(TextInputIvars {
-            scroll_view: Weak::from(scroll_view),
-            input_delegate: RefCell::new(None),
-            tokenizer: OnceCell::new(),
-            content_type: Cell::new(None),
-            app_touches: RefCell::new(Vec::new()),
-            toolbar_touches: RefCell::new(Vec::new()),
-            paper_touches: RefCell::new(Vec::new()),
-            app_keys: RefCell::new(Vec::new()),
-            edit_menu: OnceCell::new(),
-            tap_watch: OnceCell::new(),
-            handle_drag: HandleDrag::default(),
-            floating: FloatingCaretState::default(),
-        });
-        // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
-        let view: Retained<Self> = unsafe { msg_send![super(this), init] };
-        view.setBackgroundColor(Some(&UIColor::clearColor()));
-        let interaction =
-            UITextInteraction::textInteractionForMode(UITextInteractionMode::Editable, mtm);
-        let responder: &UIResponder = view.as_ref();
-        // SAFETY: the interaction holds its text input weakly; the view holds the interaction, so it lives as long.
-        unsafe { interaction.setTextInput(Some(responder)) };
-        view.addInteraction(ProtocolObject::from_ref(&*interaction));
-        view.take_edit_menu_and_paste();
-        let tap_watch = TapWatch::new(mtm);
-        view.addGestureRecognizer(&tap_watch);
-        let _ = view.ivars().tap_watch.set(tap_watch);
-        view
-    }
-}

@@ -145,31 +145,38 @@ impl TextInputView {
         let Some(text_caret) = self.text_caret_box() else {
             return;
         };
-        let floating = self
-            .ivars()
-            .floating
-            .caret
-            .borrow()
-            .floating_box(text_caret);
-        if let Some(floating) = floating {
-            let middle = CGPoint::new(
-                floating.x + floating.width / 2.0,
-                floating.y + floating.height / 2.0,
-            );
-            if let Some(units) = self
-                .closest(middle, None)
+        let Some(scroll_view) = self.ivars().scroll_view.load() else {
+            return;
+        };
+        let seen = scroll_view.seen_span();
+        let offset = scroll_view.contentOffset().y;
+        let aim = self.ivars().floating.caret.borrow().text_caret_aim(
+            text_caret,
+            offset + seen.top,
+            offset + seen.bottom,
+        );
+        let units = aim.and_then(|(x, y)| {
+            self.closest(CGPoint::new(x, y), None)
                 .and_then(|position| TextPosition::units_of(&position))
-            {
-                let caret = host_apple::Utf16Range {
-                    start: units,
-                    end: units,
-                };
-                if self.with_document(|document| document.selected_range()) != Some(caret) {
-                    self.select_and_tell(caret);
-                }
+        });
+        if let Some(units) = units {
+            let caret = host_apple::Utf16Range {
+                start: units,
+                end: units,
+            };
+            if self.with_document(|document| document.selected_range()) != Some(caret) {
+                self.select_and_tell(caret);
             }
         }
         self.show_floating_caret();
+    }
+
+    /// Shows the caret in the text faded or as a ghost again after UIKit laid out its selection views, which puts the
+    /// caret's look back as it moves it.
+    pub fn keep_floating_caret_look(&self) {
+        if self.ivars().floating.is_floating() {
+            self.show_floating_caret();
+        }
     }
 
     fn text_caret_box(&self) -> Option<CaretBox> {
@@ -187,11 +194,15 @@ impl TextInputView {
         for interaction in &self.interactions() {
             let object: &AnyObject = interaction.as_ref();
             if let Some(display) = object.downcast_ref::<UITextSelectionDisplayInteraction>() {
-                display.layoutManagedSubviews();
                 let cursor = display.cursorView();
                 let (alpha, tint, blinking) = match look {
                     TextCaretLook::Usual => (1.0, None, true),
-                    TextCaretLook::Faded => (FADED_TEXT_CARET_ALPHA, None, false),
+                    TextCaretLook::Faded => (
+                        FADED_TEXT_CARET_ALPHA,
+                        self.tintColor()
+                            .map(|tint| tint.colorWithAlphaComponent(FADED_TEXT_CARET_ALPHA)),
+                        false,
+                    ),
                     TextCaretLook::Ghost => (1.0, Some(UIColor::systemGrayColor()), false),
                 };
                 cursor.setAlpha(alpha);

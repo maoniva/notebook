@@ -157,3 +157,37 @@ fn a_new_float_starts_from_the_keyboards_own_point() {
 
     assert_eq!(caret.in_text(5.0, 18.0), (5.0, 18.0));
 }
+
+#[test]
+fn the_caret_in_the_text_follows_a_floating_caret_held_above_the_text_shown_from_inside_it() {
+    let mut caret = FloatingCaret::default();
+    caret.begin(5.0, 1500.0);
+    caret.text_scrolled(-300.0);
+
+    assert_eq!(
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, 1250.0, 1728.0),
+        Some((5.0, 1261.0))
+    );
+}
+
+#[test]
+fn the_caret_in_the_text_follows_a_floating_caret_held_below_the_text_shown_from_inside_it() {
+    let mut caret = FloatingCaret::default();
+    caret.begin(5.0, 1752.8);
+
+    assert_eq!(
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, 1250.0, 1728.0),
+        Some((5.0, 1717.0))
+    );
+}
+
+#[test]
+fn the_caret_in_the_text_follows_a_floating_caret_within_the_text_shown_to_its_middle() {
+    let mut caret = FloatingCaret::default();
+    caret.begin(49.3, 1500.0);
+
+    assert_eq!(
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, 1250.0, 1728.0),
+        Some((49.3, 1500.0))
+    );
+}
