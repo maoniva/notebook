@@ -32,6 +32,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `ios-space-bar-caret.md` | Issue #87: what the keyboard calls while the space bar is held and dragged, the floating caret `UITextView` draws in reply, and why the app's caret jumps |
 | `cloudflare-free-plan.md` | Ticket #144: yes, the sync Worker runs within Cloudflare's free plan, with the rows each request reads and writes, a first upload and an ordinary day worked out, the owner's deploying steps, and the Rust crates for HTTPS and the WebSocket without an async runtime |
 | `apple-synced-keychain.md` | Ticket #145: whether the Mac and iPhone apps can share the library key through iCloud Keychain with the signing they have (iPhone yes, ad hoc Mac no), what the Mac would need, and the host ability's calls |
+| `transcription-providers.md` | Ticket #179: what Anthropic, OpenAI, Gemini, xAI and OpenRouter take and return for photos on 22 November 2026 (request shapes, models, prices, limits, thinking, cut-off and refused replies, rate limit headers, listing models), whether `ureq` is enough, and what changed since October |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.
