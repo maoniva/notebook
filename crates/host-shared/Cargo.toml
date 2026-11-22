@@ -19,5 +19,4 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
-drawing-vello = { path = "../drawing-vello" }
 host-contract = { path = "../host-contract" }

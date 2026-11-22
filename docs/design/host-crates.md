@@ -51,7 +51,7 @@ Read from the source on 21 November 2026 (head `9b75b13`):
 
 | Crate | Purpose | Source lines | Depends on | In `layers.toml` |
 |---|---|---|---|---|
-| `host-shared` | What every host shares: the frame log, the data folder rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and the wakes from another thread | about 420 | `host-contract`, `drawing-vello` (for `PreparationTimes`) | adapter, kit |
+| `host-shared` | What every host shares: the frame log, the data folder rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and the wakes from another thread | about 420 | `host-contract` | adapter, kit |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the UTF-16 document, the key rule, child scroll views, drawing onto a Metal layer, the main thread's wake, the wake timer and the pasteboard's types | about 1,660 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello` (`metal`), objc2 | adapter, kit |
 | `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 1,750 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello` (`vulkan`), winit, clipboard-rs | adapter, kit |
 | `host-macos` | The host for macOS, on AppKit, without driving or tracing | about 3,050 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello`, objc2 with AppKit | adapter, kit |
@@ -387,6 +387,9 @@ made the move depart from the note:
   lines, and an exception that matches nothing fails. Its row in `docs/not-yet.md` went in step 6, once the crate was
   split.
 - **`platform-crates` came in step 3**, with `host-apple`, the first crate besides `host` with a platform check.
+- **`host-shared` depends on `host-contract` alone.** The frame log took `drawing-vello`'s `PreparationTimes`,
+  which exists only with the graphics card feature that a host turns on, so `host-shared` built alone failed; it
+  takes the two durations instead.
 - **`host-shared` has no platform check.** The two methods of the frame log that were built for Linux or macOS
   alone are built everywhere, so the crate is plain Rust on every platform.
 - **`host-linux` is built for Linux alone** (`#![cfg(target_os = "linux")]` on the crate), as its folder was, and

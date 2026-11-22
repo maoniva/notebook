@@ -149,8 +149,9 @@ fn note_ready(frame_log: Option<&FrameLog>, renderer: &GraphicsCardRenderer) {
         return;
     };
     let adapter = renderer.adapter();
+    let times = renderer.preparation_times();
     frame_log.graphics_card_ready(
-        renderer.preparation_times(),
+        (times.device, times.shaders),
         &format!(
             "adapter=\"{}\" driver=\"{}\" software_driver={} kept_pipelines={}",
             adapter.name,

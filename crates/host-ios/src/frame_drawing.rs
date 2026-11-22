@@ -45,7 +45,8 @@ impl FrameDrawing {
     /// shows its background, the paper's colour, and nothing else.
     pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
-            frame_log.graphics_card_ready(renderer.preparation_times(), "");
+            let times = renderer.preparation_times();
+            frame_log.graphics_card_ready((times.device, times.shaders), "");
         }
         match LayerDrawing::new(renderer) {
             Ok(layer_drawing) => {

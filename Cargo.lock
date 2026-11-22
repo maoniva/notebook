@@ -922,7 +922,6 @@ dependencies = [
 name = "host-shared"
 version = "0.0.0"
 dependencies = [
- "drawing-vello",
  "host-contract",
 ]
 
