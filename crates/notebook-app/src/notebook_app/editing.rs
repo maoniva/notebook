@@ -11,12 +11,13 @@ use crate::environment::text_layout_environment;
 
 impl NotebookApp {
     pub(super) fn report_own_change(&mut self, text: bool) {
+        let stretch_before = self.input_stretch;
         self.follow_selection_with_input_text();
         if self.text_input_started {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(
                     InputChanges {
-                        text,
+                        text: text || self.input_stretch != stretch_before,
                         selection: true,
                         geometry: false,
                     },
