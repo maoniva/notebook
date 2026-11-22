@@ -15,7 +15,7 @@ pub const CHECK: Check = Check {
     summary: "every crate but the adapters compiles for the web and Android, and with them for macOS and iOS",
     limits: Some(
         "linking a program, the targets x86_64-apple-darwin and aarch64-apple-ios-sim, the programs, the tools \
-         and the test-only crates, Objective-C method names in defined classes, which system versions have an \
+         and the test-only crates but the platform crates, Objective-C method names in defined classes, which system versions have an \
          API, and running (docs/research/apple-check-from-linux.md)",
     ),
     run,
@@ -77,7 +77,10 @@ fn crates_checked(layers: &Layers, graph: &DependencyGraph, platform: &Platform)
         .filter(|member| match layers.placement(member) {
             Some(Placement::Layer(number)) => number < top_layer,
             Some(Placement::Adapter) => platform.checks_adapters,
-            Some(Placement::TestOnly) | None => false,
+            Some(Placement::TestOnly) => {
+                platform.checks_adapters && layers.is_platform_crate(member)
+            }
+            None => false,
         })
         .cloned()
         .collect()

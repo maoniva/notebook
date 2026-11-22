@@ -1,8 +1,8 @@
-use crate::fixture::{ALLOW_HINT, small_workspace};
+use crate::fixture::{ALLOW_HINT, SMALL_LAYERS, small_workspace};
 
 const NOT_CHECKED: &str = "  not checked: linking a program, the targets x86_64-apple-darwin and \
-aarch64-apple-ios-sim, the programs, the tools and the test-only crates, Objective-C method names in defined \
-classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n";
+aarch64-apple-ios-sim, the programs, the tools and the test-only crates but the platform crates, Objective-C \
+method names in defined classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n";
 
 #[test]
 fn crates_that_compile_for_every_platform_pass() {
@@ -57,6 +57,43 @@ fn an_adapter_is_checked_for_apple_and_not_for_the_web_or_android() {
             + ALLOW_HINT
     );
     assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_test_only_platform_crate_is_checked_for_apple_like_an_adapter() {
+    let outcome = small_workspace("platforms_test_only_platform_crate")
+        .layers(&format!(
+            "platform-crates = [\"notebook-test-support\"]\n{SMALL_LAYERS}"
+        ))
+        .file(
+            "crates/notebook-test-support/src/lib.rs",
+            "//! Support.\n\npub use std::os::linux::fs::MetadataExt;\n",
+        )
+        .check(&["platforms"]);
+
+    assert!(outcome.output.starts_with(
+        "platforms | notebook-test-support for aarch64-apple-darwin | rule 7: notebook-test-support does not \
+         compile for macOS (aarch64-apple-darwin)"
+    ));
+    assert!(
+        outcome
+            .output
+            .contains("platforms | notebook-test-support for aarch64-apple-ios |")
+    );
+    assert!(!outcome.output.contains("wasm32"));
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_test_only_crate_that_is_not_a_platform_crate_is_not_checked() {
+    let outcome = small_workspace("platforms_test_only")
+        .file(
+            "crates/notebook-test-support/src/lib.rs",
+            "//! Support.\n\npub use std::os::linux::fs::MetadataExt;\n",
+        )
+        .check(&["platforms"]);
+
+    assert_eq!(outcome.output, "platforms: ok\n".to_owned() + NOT_CHECKED);
 }
 
 #[test]
