@@ -777,7 +777,8 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
 1. **The choices, the notebooks and the notebook.** The row of `saved_choices`, if there is one, and every notebook
    ("Reading the notebooks"). None means an empty library, and the answer says so. The notebook to open is the one
    the request names; at launch, the one `current_notebook_row` names; and when that is null or there is no row,
-   the first by name. The note order is the one the request names, or at launch the saved one, or Written.
+   the first by name. A request that names a notebook the file does not hold is refused, naming it as unknown.
+   The note order is the one the request names, or at launch the saved one, or Written.
 2. **The environment.** Find the row with the three values, or insert it. Set its `last_used`. If there are now
    more than four, clear the saved anchors that refer to the oldest, then delete it (its heights go with it).
 3. **The notes.** One row per note, in order, with its saved height in this environment if it has one:
