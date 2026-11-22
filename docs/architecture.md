@@ -391,6 +391,11 @@ other than the scroll.
   14 to 18 ms. The owner accepted slower numbers on this machine (ADR 0010), and the budgets record them.
 - What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac's scrolling and
   reading, a real reboot and screens beyond 1200 × 900.
+- The time to a key's frame on Linux is drawing, not waiting for a refresh (`docs/research/key-to-glass.md`, 22
+  November 2026): nothing waits between handling the key and drawing, the present takes 0.17 ms, and building
+  vello_gpu's scene from the display list on the processor takes 18.5 ms of the 20; the graphics card then needs 2.7
+  ms. A key's frame cannot reach the refresh after the key until building the scene is several times faster
+  (`docs/not-yet.md`, glyph outlines kept between frames).
 
 ### On the Mac
 
@@ -418,7 +423,13 @@ presenting into the `CAMetalLayer`, not to the glass. The same budgets apply, th
   0.43 to 0.47 ms and 6.20 to 7.58 ms (median 5.3 to 5.5 ms) on the commit the table was measured at and on
   `phase-1-fixes` with the old conversion; 0.45 ms and 11.30 ms (median 5.35 ms) with the new conversion followed
   by a 44 ms busy wait. The app's own code did not slow down: the table's figures are those of a Mac kept busy.
-
+- The time to the frame presented is not the time to the glass (`docs/research/key-to-glass.md`, 22 November 2026,
+  from the drawable's presented time through a patched wgpu-hal, with keys sent through `keyDown:` inside the real
+  program). AppKit lays a key's frame out in the turn that handled it, 0.35 ms later, and building vello_gpu's scene
+  takes 12 to 14.5 ms of the drawing. The window server then takes at least 16 to 17.5 ms from the present to the
+  glass, and 29 to 33 typically, so a key reaches the glass a median of 47 to 50 ms after it, at the third refresh
+  after the key for about half the keys and the fourth for most of the rest; an empty frame reaches it at the second
+  at the soonest. Laying out at once and presenting without the transaction changed nothing.
 
 ### In the iOS simulator
 
@@ -435,6 +446,13 @@ budgets; the same budgets as on the Mac are set beside them.
 | A key press to its frame | 99 in 100 within 36 ms, each in one frame | 99 in 100 within 21.0 ms over 175 keys, the median 16.3 ms and 95 in 100 within 18.7 ms, each in one frame; the slowest 40.6 ms. The frame itself takes a median of 0.06 ms of the app's and 3.4 ms of drawing on the graphics card (95 in 100 within 4.0 ms): the rest is waiting for UIKit's next layout pass |
 | Cold open, a later launch: from the process starting to its first frame presented | none | 506.1 to 526.1 ms over nine launches, about 410 ms of it UIKit launching the app before the scene exists, 15 to 20 ms from the scene's window to the first frame |
 | Cold open, a first launch after installing: the same, while the graphics card compiles its shaders | none | 1.75, 1.98 and 1.75 s over three installs, of which the shaders 1.66 to 1.87 s (ADR 0010); the simulator's Metal device runs vello_gpu with no patch |
+
+- Since 22 November 2026 a turn in which the person typed runs the layout pass before Core Animation commits
+  (`host_ios::TypingTurn`), rather than at UIKit's next update, which came a median of 16.2 ms after the key. The key
+  to its frame presented went from a median of 19.2 to 19.5 ms to 11.8 to 11.9 ms over three runs of 200 keys
+  typed 40 to 70 ms apart, 99 in 100 within 30.9 to 35.5 ms. The commit that carries the frame targets the refresh
+  after the key for 95 keys in 100, against 1 to 2 before (`docs/research/key-to-glass.md`). The table's figures are
+  from before the change.
 
 ### Scrolling on the Mac
 

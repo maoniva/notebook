@@ -9,3 +9,4 @@ This is not the list of things not built yet (`docs/not-yet.md`) and not the lis
 |---|---|
 | [0001 A parent pointer on each list item](0001-parent-pointer-on-list-items.md) | Sync between devices is designed, or indenting a long list item is slow in use |
 | [0002 A shared compile cache for the Linux machine's checkouts](0002-shared-compile-cache.md) | Worktrees often start from a `Cargo.lock` the primary checkout has not built, or a compile cache learns to cache incremental builds |
+| [0003 Presenting on macOS without display sync](0003-macos-present-without-display-sync.md) | A camera or a slow-motion video can show when a frame reaches the Mac's glass, or a frame no longer has to share a commit with the scroll view's move |

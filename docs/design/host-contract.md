@@ -172,7 +172,7 @@ Each host builds the waker from its platform's own way of waking the main thread
 | Host | `wake` | `WokenByThread` is delivered from |
 |---|---|---|
 | Linux desktop | sets a flag and calls winit's `EventLoopProxy::wake_up`, which merges its own calls | `ApplicationHandler::proxy_wake_up`, when the flag is set |
-| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set; the host then asks for its layout pass if the app asked for a frame or a move of the scroller. UIKit lays out at the end of that turn of the run loop. AppKit lays out only at its next display cycle, which is also when the next input of a drag arrives, so the macOS host runs the layout pass at once (`layoutSubtreeIfNeeded`): a reply that comes between two refreshes reaches the screen at the next one |
+| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set; the host then asks for its layout pass if the app asked for a frame or a move of the scroller. UIKit lays out at its next update, which the iOS 26.5 simulator ran about a refresh after a key (`docs/research/key-to-glass.md`). AppKit lays out only at its next display cycle, which is also when the next input of a drag arrives, so the macOS host runs the layout pass at once (`layoutSubtreeIfNeeded`): a reply that comes between two refreshes reaches the screen at the next one |
 | Test host | sets a flag | right after the call to the app during which the flag was set, and whenever the test passes the wakes made outside a call (`TestHost::pass_thread_wakes`), so a test sees every wake at a point of its own choosing |
 
 A host that also checks the flag after each call it makes to the app, as the test host does, delivers a wake made
@@ -314,8 +314,12 @@ pixels exist only inside the host, between the renderer and its target.
 ### When frames are drawn
 
 - **On demand.** The app sends `HostRequest::Frame` when something it draws has changed. The host calls `draw_frame`
-  once, at the next screen refresh: winit's `request_redraw` and the redraw it delivers on the desktop, the display
-  link or the layout pass on iOS. Many `Frame` requests before one refresh make one frame. An animation sends
+  once, in the platform's next pass: winit's `request_redraw` and the redraw it delivers, which on Wayland comes at
+  once unless a frame callback is pending; AppKit's layout pass, which runs before the turn of the run loop ends; and
+  on iOS the display link or UIKit's layout pass at its next update, about a refresh later. A turn in which the person
+  typed on iOS runs the layout pass before Core Animation commits instead (`host_ios::TypingTurn`), so that a key's
+  frame is presented with the commit of the turn that handled it (`docs/research/key-to-glass.md`). Many `Frame`
+  requests before one pass make one frame. An animation sends
   `Frame` again from each `draw_frame` until it ends. Nothing redraws while nothing changes.
 - **The host may also draw unasked** when the platform needs the window's content again: the first time it shows, a
   resize, a window that was covered. The app can always draw.

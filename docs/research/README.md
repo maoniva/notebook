@@ -26,6 +26,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `edge-scrolling.md` | Ticket #105: how fast `NSTextView` and `UITextView` scroll while a selection is dragged past an edge, who scrolls on the iPhone, and how the app compares |
 | `iphone-scroll-smoothness.md` | Why the iPhone's scrolling jumped as it slowed down: the notes drawn at whole points, measured against `UITextView` per refresh and on video, before and after drawing them at device pixels |
 | `macos-context-menu-fade.md` | How an AppKit context menu appears (whole at once) and fades out (240 ms, a cubic ease-out), measured for the toolbar's fade |
+| `key-to-glass.md` | Issue #87: where the time goes from a key to the refresh its frame reaches the glass on, on the Mac, in the iOS simulator and on Linux, and what was tried to bring it to the very next refresh |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.
