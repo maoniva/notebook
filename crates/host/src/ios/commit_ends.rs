@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use objc2::MainThreadMarker;
 use objc2_core_foundation::{
-    CFIndex, CFRetained, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver,
-    CFRunLoopObserverContext, kCFRunLoopCommonModes,
+    CFIndex, CFRetained, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver, CFRunLoopObserverContext,
+    kCFRunLoopCommonModes,
 };
 
 use crate::apple::{release_arc, retain_arc};

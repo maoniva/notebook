@@ -16,6 +16,7 @@ use objc2_ui_kit::{
 };
 
 mod child_scroll_views;
+mod held_frames;
 mod moving_refreshes;
 mod notebook_pan;
 mod platform_following;
@@ -25,7 +26,6 @@ mod scroller_applying;
 use super::IOS_ABILITIES;
 use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
-use super::one_present_per_commit::AfterCommit;
 use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
@@ -206,13 +206,7 @@ impl HostScrollView {
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
-        let weak_scroll_view = Weak::new(&*scroll_view);
-        let commit_ends = CommitEnds::observe(mtm, move || {
-            if let Some(scroll_view) = weak_scroll_view.load() {
-                scroll_view.end_commit();
-            }
-        });
-        let _ = scroll_view.ivars().commit_ends.set(commit_ends);
+        scroll_view.present_frames_held_at_commit_ends(mtm);
         let center = NSNotificationCenter::defaultCenter();
         let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
         // SAFETY: the name is a constant string that UIKit defines and never frees.
@@ -306,20 +300,6 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
-        }
-    }
-
-    fn end_commit(&self) {
-        let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
-            return;
-        };
-        if running.drawing.end_commit() == AfterCommit::LayOutAtNextRefresh {
-            drop(running);
-            let target: &AnyObject = self.as_ref();
-            // SAFETY: the scroll view defines `presentHeldFrame:` taking the display link as its one argument.
-            unsafe {
-                (self.ivars().held_frame_refresh).start(target, sel!(presentHeldFrame:));
-            };
         }
     }
 
