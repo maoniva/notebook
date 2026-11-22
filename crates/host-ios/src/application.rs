@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use drawing_vello::RendererPreparation;
 use host_contract::{App, Lifecycle};
-use objc2::rc::{Allocated, Retained, Weak};
+use objc2::rc::{Allocated, Retained};
 use objc2::runtime::AnyObject;
 use objc2::{ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::CGRect;
@@ -16,9 +16,8 @@ use objc2_ui_kit::{
 
 use super::IosOptions;
 use super::frame_drawing::note_unavailable;
-use super::scenario_hooks::{self, HookTarget};
+use super::scene_watcher::{keep_watcher, root_in_place_of_app, tell_app_shown};
 use super::scroll_view::{HostScrollView, Launch, Timing};
-use super::text_view_reference::reference_root;
 use host_shared::FrameLog;
 
 const APP_DELEGATE_CLASS: &str = "HostAppDelegate";
@@ -39,7 +38,7 @@ pub fn run(app: Box<dyn App>, options: IosOptions) -> ! {
     let renderer_preparation = RendererPreparation::start();
     let mtm = MainThreadMarker::new().expect("the iOS host is run on the main thread");
     let frame_log = options.frame_log.map(FrameLog::new);
-    scenario_hooks::keep_scenario(options.scenario);
+    keep_watcher(options.scene_watcher);
     if let Some(frame_log) = &frame_log {
         frame_log.program_started();
         frame_log.app_made(started);
@@ -170,22 +169,11 @@ fn scene_root(
     frame: CGRect,
     launch: Launch,
 ) -> (Retained<UIView>, Option<Retained<HostScrollView>>) {
-    let scenario = scenario_hooks::kept_scenario();
-    if let Some(text) = scenario
-        .as_ref()
-        .and_then(|scenario| scenario.text_view_reference.as_deref())
-    {
-        let above_keyboard = scenario
-            .as_ref()
-            .is_some_and(|scenario| scenario.text_view_reference_above_keyboard);
-        let (root, text_view) = reference_root(mtm, frame, text, above_keyboard);
-        scenario_hooks::listen(HookTarget::Reference(Weak::from(&*text_view)));
+    if let Some(root) = root_in_place_of_app(mtm, frame) {
         return (root, None);
     }
     let (root, scroll_view) = HostScrollView::new_root(mtm, frame, launch);
-    if scenario.is_some() {
-        scenario_hooks::listen(HookTarget::App(Weak::from(&*scroll_view)));
-    }
+    tell_app_shown(&scroll_view);
     (root, Some(scroll_view))
 }
 

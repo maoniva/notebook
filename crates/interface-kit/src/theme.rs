@@ -22,7 +22,9 @@ pub struct Theme {
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
     pub row_fill: Colour,
-    /// The shadow behind a row, [`ControlSizes::row_shadow_spread`] wider on each side and lower.
+    /// The colour of a row's soft shadow where it is deepest. The shadow falls
+    /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
+    /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
     pub row_shadow: Colour,
     /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
     /// label is drawn over one fill.
@@ -76,8 +78,11 @@ pub struct ControlSizes {
     pub focus_ring_width: u16,
     /// How thick a row's hairline edge is.
     pub row_edge_width: u16,
-    /// How much wider on each side and lower than its row a row's shadow is.
-    pub row_shadow_spread: u16,
+    /// How far below its row a row's shadow falls.
+    pub row_shadow_drop: u16,
+    /// The standard deviation of the blur of a row's shadow: the shadow is all but clear three times this far out
+    /// from where it falls.
+    pub row_shadow_blur_deviation: u16,
     /// How wide the line between two groups of controls is.
     pub divider_width: u16,
     /// How far inside its segment's place the raised fill of the segment that is on is drawn.
@@ -111,7 +116,8 @@ impl ControlSizes {
         segment_lead: 3,
         focus_ring_width: 2,
         row_edge_width: 1,
-        row_shadow_spread: 1,
+        row_shadow_drop: 3,
+        row_shadow_blur_deviation: 6,
         divider_width: 1,
         segment_on_inset: 2,
         bar_gap: 8,
@@ -151,7 +157,8 @@ impl ControlSizes {
         segment_lead: 3,
         focus_ring_width: 2,
         row_edge_width: 1,
-        row_shadow_spread: 1,
+        row_shadow_drop: 3,
+        row_shadow_blur_deviation: 6,
         divider_width: 1,
         segment_on_inset: 2,
         bar_gap: 8,
@@ -219,7 +226,7 @@ impl Theme {
             red: 0,
             green: 0,
             blue: 0,
-            alpha: 20,
+            alpha: 40,
         },
         hovered_fill: Colour::opaque(241, 240, 237),
         on_fill: Colour::opaque(229, 228, 225),
@@ -246,7 +253,7 @@ impl Theme {
             red: 0,
             green: 0,
             blue: 0,
-            alpha: 48,
+            alpha: 110,
         },
         hovered_fill: Colour::opaque(43, 41, 38),
         on_fill: Colour::opaque(55, 54, 50),

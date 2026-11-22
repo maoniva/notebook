@@ -79,9 +79,13 @@ and it starts at its leading end each time the toolbar is placed afresh. Ticket 
 kit's first scroll view, with the platform's momentum and bounce and no scroll bar (`docs/design/scroll-view.md`).
 
 The bar is see-through glass as near as our renderer draws it: the paper's colour at 92% over what is behind it, a
-hairline of the ink at 12% drawn over its edge, and a shadow of one rounded fill behind it, a pixel wider on each
-side and a pixel lower. Few layers overlap at its curved ends, so the graphics card draws them within the stored
-images' tolerance. A blur of what is behind it is not drawn (`docs/not-yet.md`, "A blur behind the toolbar").
+hairline of the ink at 12% drawn over its edge, and a soft shadow that floats it over the note, as the platforms'
+own menus and toolbars float. The shadow is the bar's capsule moved 3 down and blurred by a Gaussian whose standard
+deviation is 6, so it fades smoothly to nothing about 18 out and lies mostly below the bar; it is black at 16% where
+deepest in the light appearance and at 43% in the dark one, whose darker paper shows less of it. It is drawn only
+outside the bar (`DisplayItem::RoundedRectShadow`), so the bar's see-through fill shows the paper with no shadow in
+it, and the hairline, not the shadow, draws the bar's outline. A blur of what is behind it is not drawn
+(`docs/not-yet.md`, "A blur behind the toolbar").
 
 ## What it holds
 
@@ -149,12 +153,12 @@ draws them within the stored images' tolerance. A disabled control's picture and
 
 ## Pictures
 
-The controls for the list kinds, outdent, indent, undo, redo and more are **drawn pictures**: lines, curves and dots
-on a grid of 24 units scaled to the picture's size, stroked with round ends at 1.75 units. They are drawn by us,
-since Apple's symbols may not be bundled. The display list draws them with `DisplayItem::StrokePath` and
-`FillRoundedRect`, and the bar's clip with `DisplayItem::Clip`; both renderer targets draw these, and the test in
-`drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are letters drawn in their
-own formats, and the headings' segments read T1, T2 and Aa.
+The controls for the list kinds, outdent, indent, undo, redo and more are **drawn pictures**: lines, curves and dots on
+a grid of 24 units scaled to the picture's size, stroked with round ends at 1.75 units. They are drawn by us, since
+Apple's symbols may not be bundled. The display list draws them with `DisplayItem::StrokePath` and `FillRoundedRect`,
+the bar's clip with `DisplayItem::Clip` and its shadow with `DisplayItem::RoundedRectShadow`; both renderer targets draw
+these, and the test in `drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are
+letters drawn in their own formats, and the headings' segments read T1, T2 and Aa.
 
 ## Scrolling sideways
 
@@ -206,16 +210,16 @@ room the app keeps between the caret and the keyboard is the bar's reach below a
 - **Paste must be the platform's own paste where the platform asks before an app reads the clipboard.** On iOS an app
   that reads the pasteboard for a paste of its own makes iOS ask "Notebook Rust would like to paste from ..."; a paste
   the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a `UIPasteControl`)
-  asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and `Drawn` elsewhere.
-  With `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word, and each frame names
-  that place in `Frame::paste_control`, clipped to the bar as the toolbar clips its own controls, with the toolbar's
-  ink on the colour the bar shows over its shadow and the paper, opaque (`UIPasteControl` draws a see-through fill as
-  black), while any of it lies inside the bar (`None` otherwise). The host lays the platform's paste control over it,
-  showing only its part inside the clip, and a press on that control reaches the app as `TextCommand::Paste`, as the
-  edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own paste. A tap on the part that shows
-  of a partly clipped control is the platform's paste too, and iOS asks nothing (checked in the simulator, iOS 26.5,
-  on 21 November 2026). A press on the drawn Paste control, which only a finger's tap beside the platform's control
-  takes, scrolls the row back to its leading end, where the platform's control lies wholly in the bar.
+  asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and `Drawn` elsewhere. With
+  `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word, and each frame names that
+  place in `Frame::paste_control`, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
+  the colour the bar shows over the paper, which its shadow leaves clear, opaque (`UIPasteControl` draws a see-through
+  fill as black), while any of it lies inside the bar (`None` otherwise). The host lays the platform's paste control
+  over it, showing only its part inside the clip, and a press on that control reaches the app as `TextCommand::Paste`,
+  as the edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own paste. A tap on the part that
+  shows of a partly clipped control is the platform's paste too, and iOS asks nothing (checked in the simulator, iOS
+  26.5, on 21 November 2026). A press on the drawn Paste control, which only a finger's tap beside the platform's
+  control takes, scrolls the row back to its leading end, where the platform's control lies wholly in the bar.
 - A finger's pan that starts on the toolbar scrolls the notebook nothing, whatever its direction, which the owner
   set on 21 November 2026: a sideways one on the row scrolls the row, and the toolbar stays shown. The app answers
   `HitKind::Toolbar` over the bar and its menu. On iOS the host delivers touches to its content at once

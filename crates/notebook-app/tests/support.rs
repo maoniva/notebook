@@ -61,6 +61,7 @@ pub fn glyph_run_tops(frame: &Frame) -> Vec<f32> {
             drawing::DisplayItem::GlyphRun(run) => Some(run.origin.y),
             drawing::DisplayItem::FillRect { .. }
             | drawing::DisplayItem::FillRoundedRect { .. }
+            | drawing::DisplayItem::RoundedRectShadow(_)
             | drawing::DisplayItem::StrokePath { .. }
             | drawing::DisplayItem::Clip { .. }
             | drawing::DisplayItem::FillRectFadingDown { .. }
