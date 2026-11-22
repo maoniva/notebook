@@ -1,3 +1,13 @@
+//! The host for Linux: one window through winit, whose frames are drawn on the graphics card with `drawing-vello`,
+//! through Vulkan, onto a surface of the window.
+//!
+//! [`run`] opens one window and runs an app in it until the app closes it. [`DrivenWindow`] opens one whose event
+//! loop, clock and input a program gives instead, to run a script against it. [`WindowHost`] keeps the host
+//! contract's rules for that window without the window itself, so the rules can be tested with no screen.
+//!
+//! The crate holds nothing on any other platform.
+#![cfg(target_os = "linux")]
+
 mod driven_window;
 mod event_loop;
 mod linux;
@@ -44,11 +54,11 @@ pub struct WindowOptions {
 
 /// Why [`run`] stopped before the app closed the window.
 #[derive(Debug)]
-pub struct DesktopError {
+pub struct RunError {
     message: String,
 }
 
-impl DesktopError {
+impl RunError {
     fn from_platform(error: impl std::fmt::Display) -> Self {
         Self {
             message: error.to_string(),
@@ -56,10 +66,10 @@ impl DesktopError {
     }
 }
 
-impl std::fmt::Display for DesktopError {
+impl std::fmt::Display for RunError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "the window system failed: {}", self.message)
     }
 }
 
-impl std::error::Error for DesktopError {}
+impl std::error::Error for RunError {}

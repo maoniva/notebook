@@ -15,7 +15,7 @@ use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
-use super::DesktopError;
+use super::RunError;
 use super::event_loop::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
@@ -98,10 +98,10 @@ impl<A: App> DrivenWindow<A> {
     ///
     /// Returns an error when the window system cannot be reached, or the window or its drawing surface cannot be
     /// made.
-    pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, DesktopError> {
+    pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, RunError> {
         let program_started = Instant::now();
         let preparation = WindowDrawingPreparation::start(None);
-        let mut event_loop = EventLoop::new().map_err(DesktopError::from_platform)?;
+        let mut event_loop = EventLoop::new().map_err(RunError::from_platform)?;
         let window_place_at_open = app.window_place_at_open();
         let attributes = window_attributes(
             WindowAttributes::default().with_title(options.title),
@@ -118,7 +118,7 @@ impl<A: App> DrivenWindow<A> {
                 break opened?;
             }
             if Instant::now() > deadline {
-                return Err(DesktopError::from_platform(
+                return Err(RunError::from_platform(
                     "the platform never let the window be made",
                 ));
             }
@@ -176,7 +176,7 @@ impl<A: App> DrivenWindow<A> {
     /// # Errors
     ///
     /// Returns an error when the platform never asks for the window's content, or the frame cannot be presented.
-    pub fn refresh(&mut self) -> Result<Option<&Image>, DesktopError> {
+    pub fn refresh(&mut self) -> Result<Option<&Image>, RunError> {
         if !self.parts.host.wants_frame() {
             return Ok(None);
         }
@@ -189,7 +189,7 @@ impl<A: App> DrivenWindow<A> {
     /// # Errors
     ///
     /// Returns an error when the platform never asks for the window's content, or the frame cannot be presented.
-    pub fn force_frame(&mut self) -> Result<&Image, DesktopError> {
+    pub fn force_frame(&mut self) -> Result<&Image, RunError> {
         self.redraw()
     }
 
@@ -208,7 +208,7 @@ impl<A: App> DrivenWindow<A> {
     /// # Errors
     ///
     /// Returns an error when the event loop stops.
-    pub fn turn_event_loop(&mut self, duration: Duration) -> Result<(), DesktopError> {
+    pub fn turn_event_loop(&mut self, duration: Duration) -> Result<(), RunError> {
         let until = Instant::now() + duration;
         let mut turning = Turning::dropping(&mut self.parts);
         while Instant::now() < until {
@@ -284,7 +284,7 @@ impl<A: App> DrivenWindow<A> {
     ///
     /// None on Linux, where the window's drawing carries on for the new app; it gives a result as the macOS driven
     /// window does, whose calls it shares.
-    pub fn launch_again(&mut self, mut app: A) -> Result<(), DesktopError> {
+    pub fn launch_again(&mut self, mut app: A) -> Result<(), RunError> {
         self.parts.window_place_at_open = app.window_place_at_open();
         let mut host =
             WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
@@ -352,7 +352,7 @@ impl<A: App> DrivenWindow<A> {
         }
     }
 
-    fn redraw(&mut self) -> Result<&Image, DesktopError> {
+    fn redraw(&mut self) -> Result<&Image, RunError> {
         self.parts.window.request_redraw();
         let deadline = Instant::now() + PLATFORM_WAIT_LIMIT;
         {
@@ -362,7 +362,7 @@ impl<A: App> DrivenWindow<A> {
                     return Err(error);
                 }
                 if Instant::now() > deadline {
-                    return Err(DesktopError::from_platform(
+                    return Err(RunError::from_platform(
                         "the platform never asked for the window's content after a redraw was asked for",
                     ));
                 }
@@ -372,18 +372,18 @@ impl<A: App> DrivenWindow<A> {
         self.parts
             .last_image
             .as_ref()
-            .ok_or_else(|| DesktopError::from_platform("no image was presented"))
+            .ok_or_else(|| RunError::from_platform("no image was presented"))
     }
 }
 
 impl<A: App> DrivenParts<A> {
-    fn present(&mut self) -> Result<(), DesktopError> {
+    fn present(&mut self) -> Result<(), RunError> {
         let frame_started = Instant::now();
         let frame = self.host.frame(self.time);
         let frame_drawn = Instant::now();
         self.drawing
             .draw(&frame, self.host.frame_size())
-            .map_err(|not_presented| DesktopError::from_platform(not_presented.reason()))?;
+            .map_err(|not_presented| RunError::from_platform(not_presented.reason()))?;
         self.frame_log.frame_presented(frame_started, frame_drawn);
         log_frame_sizes(&self.frame_log, &frame, self.drawing.size(), &*self.window);
         self.last_image = self.drawing.last_frame();
@@ -392,13 +392,10 @@ impl<A: App> DrivenParts<A> {
     }
 }
 
-fn pump(
-    event_loop: &mut EventLoop,
-    handler: &mut impl ApplicationHandler,
-) -> Result<(), DesktopError> {
+fn pump(event_loop: &mut EventLoop, handler: &mut impl ApplicationHandler) -> Result<(), RunError> {
     match event_loop.pump_app_events(Some(PLATFORM_TURN), handler) {
         PumpStatus::Continue => Ok(()),
-        PumpStatus::Exit(code) => Err(DesktopError::from_platform(format!(
+        PumpStatus::Exit(code) => Err(RunError::from_platform(format!(
             "the event loop stopped with {code}"
         ))),
     }
@@ -406,7 +403,7 @@ fn pump(
 
 struct Opening {
     attributes: Option<WindowAttributes>,
-    opened: Option<Result<Arc<dyn Window>, DesktopError>>,
+    opened: Option<Result<Arc<dyn Window>, RunError>>,
 }
 
 impl ApplicationHandler for Opening {
@@ -417,7 +414,7 @@ impl ApplicationHandler for Opening {
         let opened = event_loop
             .create_window(attributes)
             .map(Arc::from)
-            .map_err(DesktopError::from_platform);
+            .map_err(RunError::from_platform);
         self.opened = Some(opened);
     }
 
@@ -428,7 +425,7 @@ struct Turning<'a, A: App> {
     parts: &'a mut DrivenParts<A>,
     redraw_wanted: bool,
     presented: bool,
-    error: Option<DesktopError>,
+    error: Option<RunError>,
 }
 
 impl<'a, A: App> Turning<'a, A> {

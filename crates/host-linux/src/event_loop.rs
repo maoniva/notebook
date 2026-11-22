@@ -25,7 +25,7 @@ use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
-use super::{DesktopError, WindowOptions};
+use super::{RunError, WindowOptions};
 use host_shared::FrameLog;
 
 const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
@@ -42,7 +42,7 @@ const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
 ///
 /// Returns an error when the window system cannot be reached, or the window or its drawing surface cannot be made
 /// or presented to.
-pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), DesktopError> {
+pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
     let app_made = Instant::now();
     let preparation = WindowDrawingPreparation::start(
         options
@@ -50,7 +50,7 @@ pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), Deskt
             .as_ref()
             .map(|folder| folder.join(PIPELINES_FOLDER)),
     );
-    let event_loop = EventLoop::new().map_err(DesktopError::from_platform)?;
+    let event_loop = EventLoop::new().map_err(RunError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
     if let Some(frame_log) = &frame_log {
@@ -70,7 +70,7 @@ pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), Deskt
     };
     event_loop
         .run_app(desktop)
-        .map_err(DesktopError::from_platform)?;
+        .map_err(RunError::from_platform)?;
     error.take().map_or(Ok(()), Err)
 }
 
@@ -80,7 +80,7 @@ struct DesktopLoop<A: App> {
     waiting_app: Option<A>,
     preparation: Option<WindowDrawingPreparation>,
     open_window: Option<OpenWindow<A>>,
-    error: Rc<RefCell<Option<DesktopError>>>,
+    error: Rc<RefCell<Option<RunError>>>,
     frame_log: Option<FrameLog>,
 }
 
@@ -95,7 +95,7 @@ impl<A: App> DesktopLoop<A> {
         HostTime(self.started.elapsed())
     }
 
-    fn open(&mut self, event_loop: &dyn ActiveEventLoop) -> Result<(), DesktopError> {
+    fn open(&mut self, event_loop: &dyn ActiveEventLoop) -> Result<(), RunError> {
         let (Some(mut app), Some(preparation)) = (self.waiting_app.take(), self.preparation.take())
         else {
             return Ok(());
@@ -109,7 +109,7 @@ impl<A: App> DesktopLoop<A> {
         let window: Arc<dyn Window> = Arc::from(
             event_loop
                 .create_window(attributes)
-                .map_err(DesktopError::from_platform)?,
+                .map_err(RunError::from_platform)?,
         );
         if let Some(frame_log) = &self.frame_log {
             frame_log.window_opened();
@@ -219,7 +219,7 @@ impl<A: App> DesktopLoop<A> {
         );
     }
 
-    fn stop(&self, event_loop: &dyn ActiveEventLoop, error: DesktopError) {
+    fn stop(&self, event_loop: &dyn ActiveEventLoop, error: RunError) {
         self.error.replace(Some(error));
         event_loop.exit();
     }
@@ -300,7 +300,7 @@ fn pass_window_change<A: App>(
     true
 }
 
-pub(super) fn window_attributes(
+pub fn window_attributes(
     attributes: WindowAttributes,
     default_size: Size,
     place: Option<WindowPlace>,
@@ -318,7 +318,7 @@ pub(super) fn window_attributes(
     }
 }
 
-pub(super) fn window_report(window: &dyn Window) -> WindowReport {
+pub fn window_report(window: &dyn Window) -> WindowReport {
     WindowReport {
         position: window.outer_position().ok().map(|position| ScreenPosition {
             x: position.x,
@@ -328,7 +328,7 @@ pub(super) fn window_report(window: &dyn Window) -> WindowReport {
     }
 }
 
-pub(super) fn log_frame_sizes(
+pub fn log_frame_sizes(
     frame_log: &FrameLog,
     frame: &Frame,
     presented: FrameSize,
@@ -347,7 +347,7 @@ pub(super) fn log_frame_sizes(
     );
 }
 
-pub(super) fn surface_size(window: &dyn Window) -> SurfaceSize {
+pub fn surface_size(window: &dyn Window) -> SurfaceSize {
     let size = window.surface_size();
     SurfaceSize {
         width: size.width,
@@ -356,7 +356,7 @@ pub(super) fn surface_size(window: &dyn Window) -> SurfaceSize {
     }
 }
 
-pub(super) const fn appearance(theme: Option<Theme>) -> Appearance {
+pub const fn appearance(theme: Option<Theme>) -> Appearance {
     match theme {
         Some(Theme::Dark) => Appearance::Dark,
         Some(Theme::Light) | None => Appearance::Light,
@@ -467,7 +467,7 @@ const fn pointer_button(button: MouseButton) -> Option<PointerButton> {
     })
 }
 
-pub(super) const fn cursor_icon(shape: PointerShape) -> CursorIcon {
+pub const fn cursor_icon(shape: PointerShape) -> CursorIcon {
     match shape {
         PointerShape::Arrow => CursorIcon::Default,
         PointerShape::Text => CursorIcon::Text,

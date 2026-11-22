@@ -74,7 +74,7 @@ pub struct WindowHost<A: App> {
     text_input: Option<InputContentType>,
     input_method: InputMethodPushes,
     kept_requests: Option<Vec<HostRequest>>,
-    pub(super) placing: WindowPlacing,
+    pub(crate) placing: WindowPlacing,
     thread_wakes: Arc<ThreadWakes>,
 }
 
@@ -406,7 +406,7 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::WindowFocus(focused))
     }
 
-    pub(super) fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
+    pub(crate) fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
         let outcome = self.app.handle_event(HostEvent { time: now, kind });
         self.take_app_requests();
         self.pass_thread_wakes(now);

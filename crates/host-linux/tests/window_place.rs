@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use geometry::Size;
-use host::desktop::{SurfaceSize, WindowHost, WindowReport};
 use host_contract::{HostEventKind, HostTime, ScreenPosition, WindowPlace};
+use host_linux::{SurfaceSize, WindowHost, WindowReport};
 
 use host_test_apps::RecordingApp;
 

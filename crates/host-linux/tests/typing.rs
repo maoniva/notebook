@@ -2,13 +2,13 @@ use std::time::Duration;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect};
-use host::desktop::{KeyPress, SurfaceSize, WindowHost};
 use host_contract::{
     App, Capitalize, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent,
     HostEventKind, HostRequest, HostTime, InputContentType, InputOffset, InputRange,
     InputSelection, Key, NamedKey, RangeRect, ReturnKey, TextDirection, TextInputDocument,
     TextInputRequest, TextUnit, WritingDirection,
 };
+use host_linux::{KeyPress, SurfaceSize, WindowHost};
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 

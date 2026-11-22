@@ -27,14 +27,7 @@ host-apple = { path = "../host-apple" }
 host-shared = { path = "../host-shared" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-clipboard-rs = { version = "=0.3.5", default-features = false }
-drawing-vello = { path = "../drawing-vello", features = ["vulkan"] }
-winit = { version = "=0.31.0-beta.4", default-features = false, features = [
-    "x11",
-    "wayland",
-    "wayland-dlopen",
-    "wayland-csd-adwaita-notitle",
-] }
+host-linux = { path = "../host-linux" }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 drawing-vello = { path = "../drawing-vello", features = ["metal"] }

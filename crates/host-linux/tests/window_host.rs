@@ -3,7 +3,6 @@ use std::time::Duration;
 use drawing::{FrameRenderer, FrameSize};
 use drawing_vello::{Image, ProcessorRenderer};
 use geometry::{Insets, Point, Scale, Size, Vector};
-use host::desktop::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 use host_contract::{
     AppArea, Appearance, EventOutcome, Haptics, HostAbilities, HostEventKind, HostRequest,
     HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey,
@@ -11,6 +10,7 @@ use host_contract::{
     PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
     ServiceFailure, ServiceRequest, ServiceResult,
 };
+use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
 
 use host_test_apps::RecordingApp;
 

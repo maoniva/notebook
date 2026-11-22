@@ -9,7 +9,7 @@ use drawing_vello::{
 use host_contract::Frame;
 use winit::window::Window;
 
-use super::DesktopError;
+use super::RunError;
 use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a window's surface, each presented when it is drawn.
@@ -65,11 +65,11 @@ impl WindowDrawing {
         window: &Arc<dyn Window>,
         size: FrameSize,
         frame_log: Option<&FrameLog>,
-    ) -> Result<Self, DesktopError> {
+    ) -> Result<Self, RunError> {
         let renderer = preparation
             .preparation
             .finish()
-            .map_err(DesktopError::from_platform)?;
+            .map_err(RunError::from_platform)?;
         note_ready(frame_log, &renderer);
         let (renderer, surface) = match renderer.surface_on_window(Arc::clone(window), size) {
             Ok(surface) => (renderer, surface),
@@ -80,7 +80,7 @@ impl WindowDrawing {
                 }
                 on_software_driver(preparation.settings, window, size, frame_log)?
             }
-            Err(unavailable) => return Err(DesktopError::from_platform(unavailable)),
+            Err(unavailable) => return Err(RunError::from_platform(unavailable)),
         };
         Ok(Self {
             renderer,
@@ -122,17 +122,17 @@ fn on_software_driver(
     window: &Arc<dyn Window>,
     size: FrameSize,
     frame_log: Option<&FrameLog>,
-) -> Result<(GraphicsCardRenderer, GraphicsCardSurface), DesktopError> {
+) -> Result<(GraphicsCardRenderer, GraphicsCardSurface), RunError> {
     let renderer = RendererPreparation::start_with(PreparationSettings {
         software_driver: true,
         ..settings
     })
     .finish()
-    .map_err(DesktopError::from_platform)?;
+    .map_err(RunError::from_platform)?;
     note_ready(frame_log, &renderer);
     let surface = renderer
         .surface_on_window(Arc::clone(window), size)
-        .map_err(DesktopError::from_platform)?;
+        .map_err(RunError::from_platform)?;
     Ok((renderer, surface))
 }
 

@@ -818,12 +818,12 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 name = "host"
 version = "0.0.0"
 dependencies = [
- "clipboard-rs",
  "drawing",
  "drawing-vello",
  "geometry",
  "host-apple",
  "host-contract",
+ "host-linux",
  "host-shared",
  "host-test-apps",
  "objc2",
@@ -833,7 +833,6 @@ dependencies = [
  "objc2-foundation",
  "objc2-quartz-core",
  "objc2-ui-kit",
- "winit",
 ]
 
 [[package]]
@@ -858,6 +857,20 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "geometry",
+]
+
+[[package]]
+name = "host-linux"
+version = "0.0.0"
+dependencies = [
+ "clipboard-rs",
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "winit",
 ]
 
 [[package]]

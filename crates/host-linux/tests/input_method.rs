@@ -2,15 +2,15 @@ use std::time::Duration;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host::desktop::{
-    InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
-    SurfaceSize, SurroundingText, WindowHost,
-};
 use host_contract::{
     App, Capitalize, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent,
     HostEventKind, HostRequest, HostTime, InputChanges, InputContentType, InputOffset, InputRange,
     InputSelection, Key, NamedKey, RangeRect, ReturnKey, TextDirection, TextInputDocument,
     TextInputRequest, TextUnit, WritingDirection,
+};
+use host_linux::{
+    InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
+    SurfaceSize, SurroundingText, WindowHost,
 };
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
@@ -368,7 +368,7 @@ fn the_surrounding_text_is_cut_on_character_boundaries_around_the_caret() {
         head: caret,
     };
 
-    let surrounding = host::desktop::surrounding_text(&app);
+    let surrounding = host_linux::surrounding_text(&app);
 
     assert_eq!(surrounding.text.len(), 3_998);
     assert!(surrounding.text.len() <= MOST_SURROUNDING_TEXT_BYTES);

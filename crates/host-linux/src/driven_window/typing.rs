@@ -1,8 +1,8 @@
 use host_contract::{App, EventOutcome, Key};
 
 use super::DrivenWindow;
-use crate::desktop::DesktopError;
-use crate::desktop::window_host::{InputMethodEvent, KeyPress, winit_sends};
+use crate::RunError;
+use crate::window_host::{InputMethodEvent, KeyPress, winit_sends};
 
 impl<A: App> DrivenWindow<A> {
     /// Presses `key`, which types `text` if it types, as the platform reports it, and gives what the app answered.
@@ -28,9 +28,9 @@ impl<A: App> DrivenWindow<A> {
     /// # Errors
     ///
     /// Returns an error for a call of `AppKit`'s that winit has none for, such as composing text in clauses.
-    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) -> Result<(), DesktopError> {
+    pub fn pass_input_method_event(&mut self, event: InputMethodEvent) -> Result<(), RunError> {
         if !winit_sends(&event) {
-            return Err(DesktopError::from_platform(format!(
+            return Err(RunError::from_platform(format!(
                 "winit has no input method event for {event:?}"
             )));
         }

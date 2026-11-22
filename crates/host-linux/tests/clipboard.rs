@@ -2,12 +2,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use host::PlatformClipboard;
-use host::desktop::{SurfaceSize, WindowHost};
 use host_contract::{
     ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, HostTime, RequestId,
     ServiceFailure, ServiceRequest, ServiceResult,
 };
+use host_linux::{SurfaceSize, WindowHost};
+use host_shared::PlatformClipboard;
 
 use host_test_apps::RecordingApp;
 

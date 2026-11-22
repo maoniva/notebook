@@ -20,8 +20,8 @@ unsafe-folders = [
     "crates/host/src/macos",
 ]
 
-platform-crates = ["host", "host-apple"]
-adapters = ["host", "host-apple", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
+platform-crates = ["host", "host-apple", "host-linux"]
+adapters = ["host", "host-apple", "host-linux", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
 test-only = ["notebook-test-support", "host-test-apps"]
 tools = ["notebook-script-driver", "xtask"]
 kit = [
@@ -32,6 +32,7 @@ kit = [
     "host-contract",
     "host",
     "host-apple",
+    "host-linux",
     "host-shared",
     "host-test",
     "host-test-apps",
@@ -50,7 +51,7 @@ kit = [
 [[heavy]]
 kind = "graphics and windowing"
 libraries = ["wgpu", "wgpu-*", "naga", "winit", "tiny-skia", "ash", "metal"]
-crates = ["host", "drawing-vello"]
+crates = ["host", "host-linux", "drawing-vello"]
 
 [[heavy]]
 kind = "renderer"
@@ -65,8 +66,9 @@ crates = ["text-layout"]
 [[heavy]]
 kind = "Apple binding"
 libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
-# drawing-vello reaches them only through wgpu's Metal backend, and calls none itself.
-crates = ["host", "host-apple", "drawing-vello"]
+# drawing-vello reaches them only through wgpu's Metal backend, and calls none itself. host-linux reaches them only
+# through winit's and clipboard-rs's code for Apple targets, which it never builds.
+crates = ["host", "host-apple", "host-linux", "drawing-vello"]
 
 [[heavy]]
 kind = "SQLite"
