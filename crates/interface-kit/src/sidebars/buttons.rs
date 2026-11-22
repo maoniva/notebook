@@ -3,7 +3,10 @@ use geometry::{Point, Rect, Size};
 use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 use super::{SidebarSide, Sidebars};
-use crate::{Picture, PictureStep};
+use crate::{
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Picture,
+    PictureStep, Role,
+};
 
 const LEFT_SIDEBAR: Picture = Picture {
     steps: &[
@@ -69,6 +72,34 @@ impl Sidebars {
             }
         };
         Some(Rect::new(origin, button_size))
+    }
+
+    /// Describes the sidebar of `side` while any of it shows, as a group, and its button while it is shown, as a
+    /// button shown on while the sidebar is open, each with the id and the label its user names.
+    pub fn describe_side(
+        &self,
+        side: SidebarSide,
+        sidebar: (ControlId, &str),
+        button: (ControlId, &str),
+        descriptions: &mut ControlDescriptions,
+    ) {
+        let place = self.place_of(side);
+        if place.shown.size.width > 0.0 {
+            descriptions.push(described(
+                sidebar,
+                Role::Group,
+                place.shown,
+                ControlStates::NONE,
+            ));
+        }
+        if let Some(rect) = self.button_place(side) {
+            let open = match side {
+                SidebarSide::Left => self.open.left,
+                SidebarSide::Right => self.open.right,
+            };
+            let states = ControlStates::NONE.with_if(ControlState::On, open);
+            descriptions.push(described(button, Role::Button, rect, states));
+        }
     }
 
     pub(super) fn press_button(&mut self, pointer: &PointerEvent) -> Option<ButtonPress> {
@@ -146,4 +177,23 @@ pub(super) enum ButtonPress {
     LooksDifferent,
     Held,
     Pressed(SidebarSide),
+}
+
+fn described(
+    (id, label): (ControlId, &str),
+    role: Role,
+    rect: Rect,
+    states: ControlStates,
+) -> ControlDescription {
+    ControlDescription {
+        id,
+        parent: None,
+        role,
+        label: label.to_owned(),
+        value: None,
+        rect,
+        states,
+        place_in_set: None,
+        problem: None,
+    }
 }

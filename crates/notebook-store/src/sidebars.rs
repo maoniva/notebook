@@ -28,7 +28,10 @@ pub fn save_sidebars(
     database: &mut impl Database,
     sidebars: &SavedSidebars,
 ) -> Result<(), StoreError> {
-    for (sidebar, saved) in [(NOTES_SIDEBAR, sidebars.notes), (INFO_SIDEBAR, sidebars.info)] {
+    for (sidebar, saved) in [
+        (NOTES_SIDEBAR, sidebars.notes),
+        (INFO_SIDEBAR, sidebars.info),
+    ] {
         let Some(saved) = saved else {
             continue;
         };

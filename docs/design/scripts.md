@@ -219,7 +219,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
 
-The sidebars' button is pressed with `click at` its place until it carries a role and a label (`docs/not-yet.md`).
+The notes sidebar is described as `group "Notes sidebar"` while any of it shows, and its button as
+`button "Show notes sidebar"`, shown `on` while the sidebar is open.
 
 ### A control by its role and label
 

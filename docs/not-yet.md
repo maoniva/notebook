@@ -238,7 +238,6 @@ Left out by the sidebars' design (`docs/design/sidebars.md`), before any of it w
 | `window_growth` of `Never` on the Mac in full screen. The macOS host reports `EitherSide` always, so in full screen the app asks for a growth that does nothing and narrows the text column once the sidebar settles. | `host-macos`, reporting it from the window's style mask as it changes (#139) |
 | Growing the window on the Mac along the sidebar's spring. The macOS host sets the window's frame at once. | `host-macos`'s `change_window` (#139) |
 | The toolbar floating only in the room between the sidebars. It is placed in the whole app area, so near an open sidebar it may lie over it. | `notebook-app`'s toolbar room, from `Sidebars::places` |
-| A role and a label on the sidebars and their buttons. The labels are chosen ("Notes sidebar", "Show notes sidebar"), but the kit has no `ControlDescriptions` to carry them yet, so scripts press the button by its place. | `interface-kit`'s `Sidebars::describe`, once #127 or #142 builds the descriptions |
 
 Left out of the sync phase, when its scope was agreed and in `docs/design/sync.md`, before any of it was built:
 

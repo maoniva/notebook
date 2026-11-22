@@ -213,6 +213,23 @@ impl NotebookApp {
         (response.taken || response.over_edge || in_a_panel).then_some(EventOutcome::Handled)
     }
 
+    pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {
+        if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
+            sidebars.describe_side(
+                SidebarSide::Left,
+                (
+                    interface_kit::ControlId::new("notes sidebar", 0),
+                    "Notes sidebar",
+                ),
+                (
+                    interface_kit::ControlId::new("notes sidebar button", 0),
+                    "Show notes sidebar",
+                ),
+                descriptions,
+            );
+        }
+    }
+
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
         if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
             sidebars.draw(paper, display_list);
