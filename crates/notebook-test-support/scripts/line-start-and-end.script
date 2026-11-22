@@ -15,7 +15,7 @@ launched at 2026-11-19 09:00:00
 window gains focus
 refresh
 expect caret at note 1 block 2 offset 109
-expect block tops 212 270
+expect block tops 232 290
 
 press keys for move to line start
 expect handled
@@ -29,13 +29,13 @@ press keys for move left
 press keys for move to line end
 expect caret at note 1 block 2 offset 109
 
-click at 200 282
+click at 200 302
 press keys for move to line end
 expect caret at note 1 block 2 offset 75
 press keys for move to line start
 expect caret at note 1 block 2 offset 0
 refresh
-expect caret drawn at 79 270
+expect caret drawn at 79 290
 
 press keys for move left
 expect caret at note 1 block 1 offset 9

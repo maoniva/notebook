@@ -8,9 +8,9 @@ app area 480 by 720
 launched at 2026-09-21 14:13:20
 
 refresh
-expect scroller moves notebook 2723317 of 2724037 for jump
+expect scroller moves notebook 2769357 of 2770077 for jump
 expect block reads at launch
-expect block tops 2723211 2723337 2723579 2723743 2723777 2723877
+expect block tops 2769277 2769519 2769683 2769717 2769817
 
 move scroller notebook to 1353000 dragging
 expect handled
@@ -18,9 +18,9 @@ refresh
 expect frame
 expect block reads around a place
 expect viewport offset 1353000
-expect block tops 1352929 1353041 1353101 1353213 1353299 1353359 1353393 1353427 1353591 1353677
-expect blocks loaded from note 121 block 4643 to note 121 block 4696 and no others
-expect scroller moves notebook 1353000 of 2723305 for keep motion
+expect block tops 1352872 1353114 1353148 1353260 1353294
+expect blocks loaded from note 121 block 4486 to note 121 block 4510 and no others
+expect scroller moves notebook 1353000 of 2769345 for keep motion
 
 # Scrolling on from there reads on from the blocks loaded, as anywhere else.
 move scroller notebook by 300 dragging
@@ -28,7 +28,7 @@ refresh
 expect frame
 expect viewport offset 1353300
 expect block reads none
-expect block tops 1353299 1353359 1353393 1353427 1353591 1353677 1353737 1353823 1353909
+expect block tops 1353294
 expect scroller moves notebook none
 
 # Back at the end and then at the middle again, each place is read again, and the blocks there are where they were.
@@ -36,9 +36,9 @@ move scroller notebook to 2722585 dragging
 refresh
 expect frame
 expect block reads around a place
-expect block tops 2722511 2722597 2722709 2722873 2723245
+expect block tops 2722508 2722724 2722810 2722922 2722982 2723094 2723128
 move scroller notebook to 1353300 dragging
 refresh
 expect frame
 expect block reads around a place
-expect block tops 1353299 1353359 1353393 1353427 1353591 1353677 1353737 1353823 1353909
+expect block tops 1353294

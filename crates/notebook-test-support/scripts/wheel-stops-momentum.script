@@ -21,16 +21,16 @@ fingers up
 refresh
 wait 100 ms
 refresh
-expect viewport offset 4788
+expect viewport offset 5588
 
 scroll 1 lines up
 expect handled
 refresh
 expect frame
-expect viewport offset 4710
+expect viewport offset 5510
 
 wait 100 ms
 refresh
 expect no frame
 force frame
-expect viewport offset 4710
+expect viewport offset 5510

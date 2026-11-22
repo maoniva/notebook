@@ -3,7 +3,8 @@
 #
 # The first note's second block is narrow letters, which fit about twice as many to a line as an estimate counts.
 # Blocks are read a screen ahead of the viewport, so the paper is needed only when one scroll moves more than a
-# screen while a block taller than the screen is still on it.
+# screen while a block taller than the screen is still on it. The app area is 460 tall, so that the tall block can
+# stand 415 pixels below the viewport's top, under the first note's top margin of 200 and its first block.
 
 note
   body "The first block"
@@ -37,17 +38,25 @@ note
   body "Line 27"
   body "Line 28"
   body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
 note
   body "The newest note"
 
 host linux desktop
-app area 480 by 360
+app area 480 by 460
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 3231
+expect viewport offset 3729
 
-# Scrolling up reads the tall block of narrow letters, and then lets go of the blocks far below it. Its top is 457
+# Scrolling up reads the tall block of narrow letters, and then lets go of the blocks far below it. Its top is 490
 # pixels above the viewport, and the first block of the note is not read yet: what is above the tall block is the
 # rest of the note's estimate.
 scroll 800 pixels up
@@ -56,20 +65,20 @@ expect no drift
 scroll 400 pixels up
 refresh
 expect no drift
-scroll 400 pixels up
+scroll 739 pixels up
 refresh
 expect no drift
-expect viewport offset 1631
-expect block tops 1174
+expect viewport offset 1790
+expect block tops 1300
 
-# One scroll of 772 pixels brings the tall block's top 315 pixels below the top of the viewport. The first block is
-# read, and the two take far less room than their estimate: 34 pixels below the top margin of 100. Keeping the tall
+# One scroll of 905 pixels brings the tall block's top 415 pixels below the top of the viewport. The first block is
+# read, and the two take far less room than their estimate: 34 pixels below the top margin of 200. Keeping the tall
 # block where it is on screen leaves 181 pixels of blank paper above the first note.
-scroll 772 pixels up
+scroll 905 pixels up
 refresh
 expect no drift
 expect viewport offset 0
-expect block tops 281 315
+expect block tops 381 415
 
 # Nothing is above the paper, so scrolling up moves nothing and asks for no frame.
 scroll 1 lines up
@@ -81,7 +90,7 @@ scroll 100 pixels down
 refresh
 expect no drift
 expect viewport offset 0
-expect block tops 181 215
+expect block tops 281 315
 # A flick down starts momentum, which goes on putting the paper right as it carries the viewport down.
 fingers down
 wait 10 ms
@@ -93,19 +102,19 @@ fingers up
 refresh
 expect no drift
 expect viewport offset 0
-expect block tops 161 195
+expect block tops 261 295
 wait 50 ms
 refresh
 expect no drift
 expect viewport offset 0
-expect block tops 114 148
+expect block tops 214 248
 wait 1000 ms
 refresh
 expect no drift
 expect viewport offset 377
-expect block tops 134
+expect block tops 234
 
 # Back at the start, the first note sits below its top margin, with no paper above it.
 repeat until no frame, scroll 100 pixels up, refresh, expect no drift
 expect viewport offset 0
-expect block tops 100 134
+expect block tops 200 234

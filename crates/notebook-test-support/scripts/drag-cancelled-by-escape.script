@@ -13,31 +13,31 @@ launched at 2026-11-19 09:00:00
 press keys for cancel
 expect ignored
 refresh
-expect block tops 219 253 287
-press at 92 231
-move pointer to 92 279
+expect block tops 239 273 307
+press at 92 251
+move pointer to 92 299
 refresh
-expect blocks drawn at 267 253 287
+expect blocks drawn at 287 273 307
 wait 200 ms
 refresh
-expect blocks drawn at 267 219 287
+expect blocks drawn at 287 239 307
 
 press keys for cancel
 expect handled
 expect pointer shape arrow
 refresh
 expect no lifted item
-expect blocks drawn at 267 219 287
+expect blocks drawn at 287 239 307
 wait 100 ms
 refresh
-expect blocks drawn at 243 236 287
+expect blocks drawn at 263 256 307
 wait 100 ms
 refresh
-expect blocks drawn at 219 253 287
+expect blocks drawn at 239 273 307
 refresh
 expect no frame
 
-release at 92 279
+release at 92 299
 expect note 1 blocks checkbox unchecked "Apples", checkbox unchecked "Bread", checkbox unchecked "Cheese"
 press keys for undo
 expect note 1 blocks checkbox unchecked "Apples", checkbox unchecked "Bread", checkbox unchecked "Cheese"

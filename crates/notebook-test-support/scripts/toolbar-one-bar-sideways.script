@@ -12,36 +12,36 @@ app area 390 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 60 259
-click at 60 259
+click at 60 279
+click at 60 279
 refresh
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
-expect toolbar at 12 202 354 by 36
-expect control for bold at 119 207, 26 by 26
-expect control for body at 331 207, 30 by 26
+expect toolbar at 12 222 354 by 36
+expect control for bold at 119 227, 26 by 26
+expect control for body at 331 227, 30 by 26
 
 app area 320 by 600
 refresh
-expect toolbar at 12 192 296 by 36
-expect control for bold at 119 197, 26 by 26
+expect toolbar at 12 212 296 by 36
+expect control for bold at 119 217, 26 by 26
 expect no control for body
 
 # A press on highlight that moves 50 to the left holds highlight until the mouse leaves it, scrolls nothing, and
 # highlights nothing once released away from it: a mouse's drag never scrolls the row (`toolbar-row-scrolls-on-linux`
 # and `toolbar-row-scroller` scroll it).
-press at 250 210
-move pointer to 200 210
-release at 200 202
+press at 250 230
+move pointer to 200 230
+release at 200 222
 expect handled
 refresh
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
-expect toolbar at 12 192 296 by 36
-expect control for bold at 119 197, 26 by 26
+expect toolbar at 12 212 296 by 36
+expect control for bold at 119 217, 26 by 26
 
 # A press that does not move presses the control under it. The large heading is taller, so the short note's text moves
 # up by 13 and the bar with it.
 click control for large heading
 expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
 refresh
-expect toolbar at 12 179 296 by 36
-expect control for bold at 119 184, 26 by 26
+expect toolbar at 12 199 296 by 36
+expect control for bold at 119 204, 26 by 26

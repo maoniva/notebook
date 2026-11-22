@@ -3,8 +3,8 @@
 # the viewport with the reason `Reveal` only once the keyboard's top comes within that of the caret. A keyboard going
 # down moves nothing until its room below the last note is gone.
 #
-# The note is 24 blocks of 26 + 8 pixels, and the viewport opens at the end, at 172. The caret is at the end of Line
-# 20, whose line is 574 to 600 on screen.
+# The note is 24 blocks of 26 + 8 pixels, and the viewport opens at the end, at 372. The caret is at the end of Line
+# 23, whose line is 576 to 602 on screen.
 
 note
   body "Line 1"
@@ -36,37 +36,38 @@ app area 390 by 844
 launched at 2026-11-19 09:00:00
 
 refresh
-expect viewport offset 172
-expect scroller moves notebook 172 of 1016 for jump
-platform selects 136 to 136
-expect caret at note 1 block 20 offset 7
+expect viewport offset 372
+expect scroller moves notebook 372 of 1216 for jump
+platform selects 139 to 139
+expect caret at note 1 block 23 offset 7
 refresh
 
-# At 100 tall, the keyboard's top is at 744, and 744 - 58 is below the caret's bottom at 600: nothing moves yet, but
-# the scroller is given the room kept below the last note, 100 + 58 in place of the bottom margin's 100. From then on
-# the caret's bottom, 772 in the notebook view, is kept at 844 - k - 58 on screen, so the viewport goes to k - 14.
+# At 100 tall, the keyboard's top is at 744, and 744 - 58 is below the caret's bottom at 602: nothing moves yet, and
+# the room kept below the last note, 100 + 58, is less than the bottom margin's 200, so the scroller is told nothing.
+# From then on the caret's bottom, 974 in the notebook view, is kept at 844 - k - 58 on screen, so the viewport goes
+# to k + 188, and the scroller is given k + 58 in place of the bottom margin.
 keyboard shows 100 pixels tall
 refresh
-expect viewport offset 172
-expect scroller moves notebook 172 of 1074 for keep motion
+expect viewport offset 372
+expect scroller moves notebook none
 keyboard shows 200 pixels tall
 refresh
-expect viewport offset 186
-expect scroller moves notebook 186 of 1174 for animate
+expect viewport offset 388
+expect scroller moves notebook 388 of 1274 for animate
 keyboard shows 300 pixels tall
 refresh
-expect viewport offset 286
-expect scroller moves notebook 286 of 1274 for animate
+expect viewport offset 488
+expect scroller moves notebook 488 of 1374 for animate
 keyboard shows 336 pixels tall
 refresh
-expect viewport offset 322
-expect scroller moves notebook 322 of 1310 for animate
+expect viewport offset 524
+expect scroller moves notebook 524 of 1410 for animate
 
-keyboard shows 200 pixels tall
+keyboard shows 300 pixels tall
 refresh
-expect viewport offset 322
-expect scroller moves notebook 322 of 1174 for keep motion
+expect viewport offset 524
+expect scroller moves notebook 524 of 1374 for keep motion
 keyboard hides
 refresh
-expect viewport offset 172
-expect scroller moves notebook 172 of 1016 for keep motion
+expect viewport offset 372
+expect scroller moves notebook 372 of 1216 for keep motion

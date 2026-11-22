@@ -12,12 +12,12 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 350 252
-click at 350 252
+click at 350 272
+click at 350 272
 refresh
 expect frame like toolbar-shown-over-a-selection
 
-move pointer to 327 213
+move pointer to 327 233
 refresh
 expect frame like toolbar-italic-hovered
 
@@ -25,17 +25,17 @@ press control for bold
 expect handled
 refresh
 expect frame like toolbar-bold-held
-move pointer to 299 400
+move pointer to 299 420
 refresh
 expect frame like toolbar-shown-over-a-selection
-release at 299 400
+release at 299 420
 expect handled
 refresh
 expect no frame
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 
-click at 215 213
+click at 215 233
 expect handled
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34

@@ -5,8 +5,9 @@
 # (selection-leaves-paragraph-gaps-unfilled).
 #
 # The app area is 480 wide, so the text starts 24 from the left and is 432 wide, and a bullet's text sits one indent
-# step of 28 further right. Two lines up from the end the viewport offset is 205, so the first note's bullet is at
-# 221 - 205 = 16 from the viewport's top, and the second note's body blocks at 319 and 353.
+# step of 28 further right. The app area is 700 tall, so that both notes' blocks are in view across the margins between
+# them: 341 pixels up from the end the viewport offset is 360, so the first note's bullet is at 377 - 360 = 17 from
+# the viewport's top, and the second note's body blocks at 660 and 694.
 
 note
   large heading "Monday"
@@ -17,20 +18,20 @@ note
   body "The tap is fixed, and the plumber left a card."
   body "Next visit in spring."
 host linux desktop
-app area 480 by 360
+app area 480 by 700
 launched at 2026-11-19 09:00:00
 
 refresh
-scroll 2 lines up
+scroll 341 pixels up
 refresh
-expect viewport offset 205
-expect block tops 161 221 480 524 558
+expect viewport offset 360
+expect block tops 317 377 976 1020 1054
 
 # From inside "Buy" in the first note to the end of "fixed" in the second.
-press at 70 27
-move pointer to 150 332
+press at 70 28
+move pointer to 150 673
 expect selection from note 1 block 3 offset 2 to note 2 block 2 offset 16
-release at 150 332
+release at 150 673
 refresh
 expect frame
 expect no caret drawn

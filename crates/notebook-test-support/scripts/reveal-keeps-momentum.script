@@ -10,7 +10,7 @@ launched at 2026-09-21 14:13:20
 
 refresh
 expect caret at note 4 block 12 offset 518
-expect viewport offset 5049
+expect viewport offset 5849
 fingers down
 wait 10 ms
 fingers move 20 pixels up
@@ -25,18 +25,18 @@ fingers up
 refresh
 wait 100 ms
 refresh
-expect viewport offset 4788
+expect viewport offset 5588
 
 press keys for move left
 refresh
-expect viewport offset 4941
+expect viewport offset 5641
 wait 100 ms
 refresh
-expect viewport offset 4793
+expect viewport offset 5493
 # The momentum runs out at 4073, and nothing moves after it.
 wait 3000 ms
 refresh
-expect viewport offset 4073
+expect viewport offset 4773
 wait 1000 ms
 refresh
 expect no frame

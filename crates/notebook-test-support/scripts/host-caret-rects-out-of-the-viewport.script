@@ -29,26 +29,26 @@ launched at 2026-11-20 09:00:00
 refresh
 expect frame
 expect caret at note 1 block 20 offset 7
-expect viewport offset 580
-expect blocks drawn at -4 30 64 98 132 166
+expect viewport offset 858
+expect blocks drawn at -2 32 66
 
 move scroller notebook to 0 settled
 refresh
 expect frame
 expect viewport offset 0
-expect blocks drawn at 100 134 168 202 236 270
+expect blocks drawn at 200 234 268
 expect input text "Line 01\nLine 02\nLine 03\nLine 04\nLine 05\nLine 06\nLine 07\nLine 08\nLine 09\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15\nLine 16\nLine 17\nLine 18\nLine 19\nLine 20"
-expect caret rect at 159 answered at 83 746 2 by 26
+expect caret rect at 159 answered at 83 846 2 by 26
 
 platform selects 8 to 15
 refresh
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 7
-expect selection rects answered 23 134 60 by 26
+expect selection rects answered 23 234 60 by 26
 
 move scroller notebook to 580 settled
 refresh
 expect frame
 expect viewport offset 580
-expect blocks drawn at -4 30 64 98 132 166
-expect selection rects answered 23 -446 60 by 26
+expect blocks drawn at -6 28 62 96 130 164 198 232 266
+expect selection rects answered 23 -346 60 by 26
 

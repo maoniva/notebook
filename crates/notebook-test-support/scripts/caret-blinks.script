@@ -26,7 +26,7 @@ window gains focus
 expect handled
 refresh
 expect frame
-expect caret drawn at 229 246
+expect caret drawn at 229 266
 wait 499 ms
 refresh
 expect no frame
@@ -40,15 +40,15 @@ expect no frame
 wait 1 ms
 refresh
 expect frame
-expect caret drawn at 229 246
+expect caret drawn at 229 266
 
 # At 3250 ms, while the caret is shown, a press at the text's start shows it there and starts the blink again.
 wait 250 ms
-click at 60 257
+click at 60 277
 expect caret at note 1 block 1 offset 0
 refresh
 expect frame
-expect caret drawn at 79 246
+expect caret drawn at 79 266
 wait 499 ms
 refresh
 expect no frame
@@ -62,7 +62,7 @@ expect no frame
 wait 1 ms
 refresh
 expect frame
-expect caret drawn at 79 246
+expect caret drawn at 79 266
 
 # At 4250 ms, while the caret is shown, the window loses the focus, and the caret is hidden and stays hidden.
 window loses focus

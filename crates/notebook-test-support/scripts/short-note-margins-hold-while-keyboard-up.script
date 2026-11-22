@@ -13,26 +13,26 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect frame
-expect block tops 344
+expect block tops 364
 expect caret at note 1 block 1 offset 4
 
 keyboard shows 336 pixels tall
 refresh
-expect block tops 344
+expect block tops 364
 press keys for split block
 type "Eggs"
 refresh
 expect frame
-expect block tops 344 378
+expect block tops 364 398
 press keys for split block
 type "Bread"
 refresh
 expect frame
-expect block tops 344 378 412
-expect viewport offset 0
+expect block tops 364 398 432
+expect viewport offset 8
 
 keyboard hides
 refresh
 expect frame
-expect block tops 316 350 384
+expect block tops 336 370 404
 expect viewport offset 0

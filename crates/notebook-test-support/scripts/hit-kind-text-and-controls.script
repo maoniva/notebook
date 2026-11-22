@@ -15,16 +15,16 @@ app area 390 by 844
 launched at 2026-11-19 09:00:00
 
 refresh
-expect block tops 316 350 384
-expect hit kind at 100 329 text
-expect hit kind at 195 107 background
-expect hit kind at 100 363 text
-expect hit kind at 38 363 control
-expect hit kind at 26 357 control
-expect hit kind at 50 363 control
-expect hit kind at 55 363 text
-expect hit kind at 26 329 text
-expect hit kind at 36 397 control
+expect block tops 336 370 404
+expect hit kind at 100 349 text
+expect hit kind at 195 127 background
+expect hit kind at 100 383 text
+expect hit kind at 38 383 control
+expect hit kind at 26 377 control
+expect hit kind at 50 383 control
+expect hit kind at 55 383 text
+expect hit kind at 26 349 text
+expect hit kind at 36 417 control
 
 # The toolbar floats 8 above "Groceries", 316 - 8 - 50 = 258, one bar across the app area 16 in from each side. All
 # of it is the app's, as the toolbar, over which no scroll gesture of the platform begins, and above it there is
@@ -35,12 +35,12 @@ expect hit kind at 36 397 control
 platform selects 0 to 9
 platform asks for edit menu
 refresh
-expect toolbar at 16 258 358 by 50
-expect control for bold at 148 264, 38 by 38
-expect hit kind at 100 277 toolbar
-expect hit kind at 20 306 toolbar
-expect hit kind at 100 252 background
-tap at 160 305
+expect toolbar at 16 278 358 by 50
+expect control for bold at 148 284, 38 by 38
+expect hit kind at 100 297 toolbar
+expect hit kind at 20 326 toolbar
+expect hit kind at 100 272 background
+tap at 160 325
 expect handled
 expect note 1 blocks body "Groceries for the week" bold 0 to 9, bullet "Bread", checkbox unchecked "Milk"
 
@@ -50,8 +50,8 @@ move scroller notebook to -100 dragging
 refresh
 expect bounce -100
 expect no toolbar
-expect hit kind at 100 463 text
-expect hit kind at 38 463 control
-expect hit kind at 100 329 background
+expect hit kind at 100 483 text
+expect hit kind at 38 483 control
+expect hit kind at 100 349 background
 move scroller notebook to 0 settled
 refresh

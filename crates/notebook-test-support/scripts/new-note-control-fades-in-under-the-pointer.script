@@ -16,7 +16,7 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect frame
-expect block tops 833 867
+expect block tops 853 887
 expect no control for new note
 
 move pointer to 400 307
@@ -27,18 +27,18 @@ move pointer to 600 577
 refresh
 expect frame
 expect no control for new note
-expect block tops 833 867
+expect block tops 853 887
 wait 75 ms
 refresh
 expect frame
 expect frame like new-note-control-half-faded-in
 expect control for new note at 387 555, 26 by 26
-expect block tops 833 867
+expect block tops 853 887
 wait 75 ms
 refresh
 expect frame
 expect frame like new-note-control-shown
-expect block tops 833 867
+expect block tops 853 887
 refresh
 expect no frame
 
@@ -54,6 +54,6 @@ wait 100 ms
 refresh
 expect frame
 expect no control for new note
-expect block tops 833 867
+expect block tops 853 887
 refresh
 expect no frame

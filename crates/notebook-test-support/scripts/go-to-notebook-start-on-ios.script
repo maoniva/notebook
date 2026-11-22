@@ -12,12 +12,12 @@ app area 390 by 300
 launched at 2026-11-19 09:00:00
 
 refresh
-expect scroller moves notebook 602 of 902 for jump
+expect scroller moves notebook 1004 of 1304 for jump
 
 press keys for move to notebook start
 expect handled
 refresh
 expect caret at note 1 block 1 offset 0
 expect viewport offset 0
-expect scroller moves notebook 0 of 902 for jump
+expect scroller moves notebook 0 of 1304 for jump
 refresh

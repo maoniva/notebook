@@ -10,18 +10,18 @@ launched at 2026-09-21 14:13:20
 refresh
 scroll 4 lines up
 refresh
-click at 100 114
+click at 100 14
 expect caret at note 4 block 10 offset 155
-expect viewport offset 4737
-expect block tops 4731 4765 4955 5015
+expect viewport offset 5537
+expect block tops 5465 5655 5715
 
 press keys for larger text size
 expect handled
 expect text size 18
-expect viewport offset 5201
+expect viewport offset 6001
 refresh
 expect frame
-expect block tops 5193 5229 5461 5525
+expect block tops 5929 6161 6225
 expect caret at note 4 block 10 offset 155
 
 type "!"

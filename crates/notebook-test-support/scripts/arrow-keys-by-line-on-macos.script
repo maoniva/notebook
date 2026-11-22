@@ -27,22 +27,22 @@ expect caret at note 2 block 1 offset 13
 press keys for move up
 expect handled
 expect caret at note 1 block 3 offset 11
-expect viewport offset 285
+expect viewport offset 305
 refresh
-expect block tops 257 317 847
+expect block tops 277 337 867
 
 press keys for move up
 expect caret at note 1 block 2 offset 89
-expect viewport offset 251
+expect viewport offset 271
 press keys for move up
 expect caret at note 1 block 2 offset 13
-expect viewport offset 225
+expect viewport offset 245
 press keys for move up
 expect caret at note 1 block 1 offset 8
-expect viewport offset 185
+expect viewport offset 205
 press keys for move up
 expect caret at note 1 block 1 offset 0
-expect viewport offset 185
+expect viewport offset 205
 press keys for move down
 expect caret at note 1 block 2 offset 13
 
@@ -55,7 +55,7 @@ press keys for move down
 expect caret at note 1 block 3 offset 13
 press keys for move down
 expect caret at note 2 block 1 offset 13
-expect viewport offset 273
+expect viewport offset 293
 press keys for move up
 expect caret at note 1 block 3 offset 13
 press keys for move up

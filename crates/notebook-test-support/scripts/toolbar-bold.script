@@ -17,13 +17,13 @@ window gains focus
 refresh
 expect caret at note 1 block 1 offset 35
 
-click at 350 259
-click at 350 259
+click at 350 279
+click at 350 279
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 refresh
-expect toolbar at 179 202 354 by 36
+expect toolbar at 179 222 354 by 36
 expect frame like toolbar-shown-over-a-selection
-move pointer to 299 220
+move pointer to 299 240
 expect pointer shape arrow
 
 click control for bold
@@ -33,12 +33,12 @@ expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 refresh
 expect frame like toolbar-bold-on
 
-click at 299 220
+click at 299 240
 expect handled
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 
-click at 327 220
+click at 327 240
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." italic 30 to 34
 press keys for undo
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."

@@ -15,7 +15,7 @@ refresh
 expect no toolbar
 
 # A click places the caret and shows nothing, and the mouse moved on shows nothing either.
-click at 330 259
+click at 330 279
 move pointer to 400 307
 refresh
 expect caret at note 1 block 1 offset 29
@@ -23,28 +23,28 @@ expect no toolbar
 
 # A drag shows nothing while the button is held, and shows the toolbar when it is released.
 wait 1000 ms
-press at 330 259
-move pointer to 380 259
+press at 330 279
+move pointer to 380 279
 refresh
 expect selection from note 1 block 1 offset 29 to note 1 block 1 offset 35
 expect no toolbar
-release at 380 259
+release at 380 279
 refresh
-expect toolbar at 179 202 354 by 36
+expect toolbar at 179 222 354 by 36
 
 # A click hides it again.
 wait 1000 ms
-click at 330 259
+click at 330 279
 refresh
 expect no toolbar
 
 # A double click shows it.
 wait 1000 ms
-click at 350 259
-click at 350 259
+click at 350 279
+click at 350 279
 refresh
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
-expect toolbar at 179 202 354 by 36
+expect toolbar at 179 222 354 by 36
 
 # Selecting with keys hides it, and the next move of the mouse shows it over the new selection.
 press keys for move right
@@ -54,4 +54,4 @@ expect selection from note 1 block 1 offset 34 to note 1 block 1 offset 30
 expect no toolbar
 move pointer to 400 307
 refresh
-expect toolbar at 179 202 354 by 36
+expect toolbar at 179 222 354 by 36

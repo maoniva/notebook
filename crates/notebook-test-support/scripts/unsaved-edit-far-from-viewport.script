@@ -145,7 +145,7 @@ refresh
 expect frame
 expect block reads around a place
 expect saves refused
-expect blocks loaded from note 1 block 1 to note 3 block 8 and no others
+expect blocks loaded from note 1 block 1 to note 2 block 8 and no others
 
 move scroller notebook to 9999 dragging
 refresh

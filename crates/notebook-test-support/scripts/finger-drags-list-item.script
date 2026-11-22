@@ -18,37 +18,37 @@ app area 390 by 844
 launched at 2026-11-19 09:00:00
 
 refresh
-expect block tops 276 310 344 378 412 446
+expect block tops 296 330 364 398 432 466
 expect text input requests start, changed text and selection and geometry
 
 # Bread, Rye and the body block lift together after the hold, where they were, and go down by 34 below Cheese.
-finger down at 38 323
+finger down at 38 343
 expect handled
-expect hit kind at 38 323 control
+expect hit kind at 38 343 control
 wait 399 ms
 refresh
 expect no lifted item
 wait 1 ms
 refresh
 expect frame
-expect lifted item drawn at 24 310
-finger moves to 38 357
+expect lifted item drawn at 24 330
+finger moves to 38 377
 expect handled
 refresh
-expect lifted item drawn at 24 344
-expect blocks drawn at 276 344 378 412 412 446
+expect lifted item drawn at 24 364
+expect blocks drawn at 296 364 398 432 432 466
 wait 200 ms
 refresh
-expect blocks drawn at 276 344 378 412 310 446
-finger up at 38 357
+expect blocks drawn at 296 364 398 432 330 466
+finger up at 38 377
 expect handled
 expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet indent 1 "Rye", body indent 1 "From the baker", bullet "Dates"
 repeat until no frame, wait 100 ms, refresh
-expect blocks drawn at 276 310 344 378 412 446
+expect blocks drawn at 296 330 364 398 432 466
 
 # A quick tap on Apples' marker puts the caret at the start of its text, which the app tells the platform.
 expect text input requests changed text and selection
-tap at 38 289
+tap at 38 309
 expect handled
 expect caret at note 1 block 1 offset 0
 expect text input requests changed selection
@@ -56,53 +56,53 @@ refresh
 expect no lifted item
 
 # A swipe that starts on a marker is the platform's: the finger moves 19 pixels before the hold is up.
-finger down at 38 289
+finger down at 38 309
 expect handled
-finger moves to 38 308
+finger moves to 38 328
 expect ignored
 wait 500 ms
 refresh
 expect no lifted item
-finger up at 38 308
+finger up at 38 328
 expect ignored
 
 # A second finger once Dates is lifted puts it back, and lifting either finger drops nothing.
-finger down at 38 459
+finger down at 38 479
 wait 400 ms
 refresh
-expect lifted item drawn at 24 446
-finger moves to 38 408
+expect lifted item drawn at 24 466
+finger moves to 38 428
 refresh
-second finger down at 300 608
+second finger down at 300 628
 expect handled
 refresh
 expect no lifted item
-finger up at 38 408
-second finger up at 300 608
+finger up at 38 428
+second finger up at 300 628
 repeat until no frame, wait 100 ms, refresh
 expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet indent 1 "Rye", body indent 1 "From the baker", bullet "Dates"
 
 # A second finger during the hold stops the lift.
-finger down at 38 459
+finger down at 38 479
 wait 100 ms
-second finger down at 200 459
+second finger down at 200 479
 wait 400 ms
 refresh
 expect no lifted item
-finger up at 38 459
-second finger up at 200 459
+finger up at 38 479
+second finger up at 200 479
 
 # The platform taking the finger away puts a lifted item back.
-finger down at 38 289
+finger down at 38 309
 wait 400 ms
 refresh
-expect lifted item drawn at 24 276
-finger moves to 38 338
+expect lifted item drawn at 24 296
+finger moves to 38 358
 refresh
-finger cancelled at 38 338
+finger cancelled at 38 358
 expect handled
 repeat until no frame, wait 100 ms, refresh
-expect blocks drawn at 276 310 344 378 412 446
+expect blocks drawn at 296 330 364 398 432 466
 expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet indent 1 "Rye", body indent 1 "From the baker", bullet "Dates"
 
 # With the keyboard up, a lifted item scrolls the viewport within 44 above the keyboard's top, at 508 - 44 = 464,
@@ -110,17 +110,17 @@ expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet in
 keyboard shows 336 pixels tall
 refresh
 expect viewport offset 0
-finger down at 38 459
+finger down at 38 479
 wait 400 ms
 refresh
-finger moves to 38 468
+finger moves to 38 488
 wait 100 ms
 refresh
-expect viewport offset 0
-finger moves to 38 482
+expect viewport offset 48
+finger moves to 38 454
 refresh
 wait 100 ms
 refresh
-expect viewport offset 30
-finger cancelled at 38 482
+expect viewport offset 48
+finger cancelled at 38 484
 repeat until no frame, wait 100 ms, refresh

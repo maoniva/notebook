@@ -1,5 +1,5 @@
 # On Linux the app makes the scrolling itself, so the toolbar's row scrolls from the wheel and the trackpad over the
-# bar, with momentum of its own after the fingers lift. At 320 wide the bar of a mouse is 296 wide and floats at 12 192
+# bar, with momentum of its own after the fingers lift. At 320 wide the bar of a mouse is 296 wide and floats at 12 212
 # above "Lunch" (`toolbar-one-bar-sideways`), and its row of 354 scrolls inside it by at most 58. Bold starts 107 along
 # the row, at 119, and moves left by as far as the row scrolls. A scroll that is mostly sideways and starts over the bar
 # is the row's, and scrolling the row leaves the toolbar shown.
@@ -11,30 +11,30 @@ app area 320 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 60 248
-click at 60 248
+click at 60 268
+click at 60 268
 refresh
-expect toolbar at 12 192 296 by 36
-expect control for bold at 119 197, 26 by 26
+expect toolbar at 12 212 296 by 36
+expect control for bold at 119 217, 26 by 26
 
 # A smooth wheel moves the row by its pixels, and a wheel that clicks by one control's width, 26, a line.
-scroll 30 pixels right at 150 210
+scroll 30 pixels right at 150 230
 refresh
-expect toolbar at 12 192 296 by 36
-expect control for bold at 89 197, 26 by 26
-scroll 1 lines right at 150 210
+expect toolbar at 12 212 296 by 36
+expect control for bold at 89 217, 26 by 26
+scroll 1 lines right at 150 230
 refresh
-expect control for bold at 63 197, 26 by 26
-scroll 2 lines right at 150 210
+expect control for bold at 63 217, 26 by 26
+scroll 2 lines right at 150 230
 refresh
-expect control for bold at 61 197, 26 by 26
-scroll 58 pixels left at 150 210
+expect control for bold at 61 217, 26 by 26
+scroll 58 pixels left at 150 230
 refresh
-expect control for bold at 119 197, 26 by 26
+expect control for bold at 119 217, 26 by 26
 
 # Fingers on the trackpad move the row 4 pixels each 16 ms, 250 pixels a second, and lift while they move: the row
 # carries on after them, slowing, until it stops at its end, 58, far past the 12 the fingers moved it.
-fingers down at 150 210
+fingers down at 150 230
 wait 16 ms
 fingers move 4 pixels right
 wait 16 ms
@@ -45,11 +45,11 @@ fingers up
 refresh
 expect frame
 repeat until no frame, wait 16 ms, refresh
-expect toolbar at 12 192 296 by 36
-expect control for bold at 61 197, 26 by 26
+expect toolbar at 12 212 296 by 36
+expect control for bold at 61 217, 26 by 26
 
 # A scroll over the bar that is mostly up and down is the notebook view's, and hides the toolbar.
-scroll 1 lines down at 150 210
+scroll 1 lines down at 150 230
 refresh
 expect no toolbar
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5

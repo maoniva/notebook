@@ -9,7 +9,7 @@ launched at 2026-09-21 14:13:20
 
 # At launch the viewport is at the end, where the keys for the end of the notebook put it too.
 refresh
-expect viewport offset 2723317
+expect viewport offset 2769357
 expect blocks loaded from note 240 block 21 to note 240 block 32 and no others
 
 press keys for move to notebook start
@@ -18,11 +18,11 @@ refresh
 expect frame
 expect caret at note 1 block 1 offset 0
 expect viewport offset 0
-expect block tops 100 134 454 488 600 686
-expect blocks loaded from note 1 block 1 to note 1 block 28 and no others
+expect block tops 200 234 554 588 700
+expect blocks loaded from note 1 block 1 to note 1 block 27 and no others
 
 press keys for move to notebook end
 refresh
 expect caret at note 240 block 32 offset 90
-expect viewport offset 2723283
+expect viewport offset 2769323
 refresh

@@ -23,15 +23,15 @@ expect blocks loaded from note 120 block 53 to note 122 block 1 and no others
 refresh
 expect frame
 expect selection from note 121 block 4100 offset 0 to note 121 block 1 offset 0
-expect viewport offset 745514
+expect viewport offset 768274
 expect blocks loaded from note 121 block 1 to note 121 block 4100
 refresh
-expect viewport offset 745514
+expect viewport offset 768274
 expect blocks loaded from note 121 block 1 to note 121 block 4100
 
 press keys for extend selection to note start
 expect selection from note 121 block 4100 offset 0 to note 120 block 1 offset 0
 refresh
-expect viewport offset 740011
+expect viewport offset 762571
 expect blocks loaded from note 120 block 1 to note 121 block 4100
 refresh

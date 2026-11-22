@@ -20,53 +20,53 @@ window gains focus
 refresh
 expect frame
 expect viewport offset 0
-expect block tops 199 257 317
+expect block tops 219 277 337
 
-move pointer to 400 107
+move pointer to 400 127
 expect handled
 expect pointer shape arrow
-move pointer to 100 267
+move pointer to 100 287
 expect pointer shape text
 
 # Between two letters of "Eggs", on the body block's first line.
-press at 100 267
+press at 100 287
 expect handled
 expect caret at note 1 block 2 offset 2
 refresh
 expect frame
-expect caret drawn at 100 257
-release at 100 267
+expect caret drawn at 100 277
+release at 100 287
 expect handled
 
 # Left of the text, on the second line: its start.
-click at 70 292
+click at 70 312
 expect caret at note 1 block 2 offset 76
 refresh
-expect caret drawn at 79 283
+expect caret drawn at 79 303
 
 # Past the end of the first line, which wraps: the place before its last space.
-click at 790 269
+click at 790 289
 expect caret at note 1 block 2 offset 75
 refresh
-expect caret drawn at 691 257
+expect caret drawn at 691 277
 
 # Past the end of the block, and in the space below its text: the block's end.
-click at 790 297
+click at 790 317
 expect caret at note 1 block 2 offset 109
-click at 400 313
+click at 400 333
 expect caret at note 1 block 2 offset 109
 refresh
-expect caret drawn at 346 283
+expect caret drawn at 346 303
 
 # In the heading, whose line is 34 pixels tall below 18 of space above.
-click at 120 227
+click at 120 247
 expect caret at note 1 block 1 offset 3
 refresh
-expect caret drawn at 124 217
+expect caret drawn at 124 237
 expect frame like click-places-caret
 
 # Left of the bullet's list marker: the start of its text, which sits one indent step of 28 further right.
-click at 30 327
+click at 30 347
 expect caret at note 1 block 3 offset 0
 refresh
-expect caret drawn at 107 317
+expect caret drawn at 107 337

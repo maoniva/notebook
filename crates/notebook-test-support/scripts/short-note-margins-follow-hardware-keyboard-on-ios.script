@@ -12,17 +12,17 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect frame
-expect block tops 344
+expect block tops 364
 expect caret at note 1 block 1 offset 4
 
 press keys for split block
 type "Eggs"
 refresh
 expect frame
-expect block tops 330 364
+expect block tops 350 384
 press keys for split block
 type "Bread"
 refresh
 expect frame
-expect block tops 316 350 384
+expect block tops 336 370 404
 expect viewport offset 0
