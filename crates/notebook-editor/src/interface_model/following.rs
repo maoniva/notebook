@@ -29,7 +29,9 @@ impl Action {
             | Self::LiftListItem(_)
             | Self::DropListItem { .. }
             | Self::PutBackListItem
-            | Self::EditMenuWanted { .. } => false,
+            | Self::EditMenuWanted { .. }
+            | Self::StartPlatformSelectionDrag
+            | Self::EndPlatformSelectionDrag => false,
         }
     }
 
@@ -45,13 +47,15 @@ impl Action {
                 ..
             }
             | Self::ReleasePress
-            | Self::EditMenuWanted { .. } => true,
+            | Self::EditMenuWanted { .. }
+            | Self::EndPlatformSelectionDrag => true,
             Self::Press { .. }
             | Self::Named(_)
             | Self::NamedByKey(_)
             | Self::PlaceCaretAtLaunch(_)
             | Self::FocusWindow(_)
             | Self::HideToolbar
+            | Self::StartPlatformSelectionDrag
             | Self::DragSelection(_)
             | Self::ToggleCheckedAt(_)
             | Self::LiftListItem(_)

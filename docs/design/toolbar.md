@@ -31,6 +31,32 @@ The platform moving the selection somewhere new hides the toolbar, and a finger 
 toolbar does too; the platform asks for its edit menu after it selects, so selecting a word hides the toolbar and
 shows it again.
 
+**While a finger drags the selection** by a gesture of the platform's, the toolbar hides and shows again when the
+drag ends, as the owner asked on 22 November 2026 ("when the selection is being dragged, can we have the toolbar
+hide, then reappear on drag end"), and as iOS hides its edit menu while a handle or the loupe moves. A host whose
+platform runs the selection gestures sends `HostEventKind::PlatformSelectionDragStarted` and
+`PlatformSelectionDragEnded`, which the app applies as `Action::StartPlatformSelectionDrag` and
+`EndPlatformSelectionDrag`.
+
+- The drags are a selection handle's, the loupe's of a long press on the caret or the text, and any other gesture of
+  UIKit's over the text that moves the selection with the finger, edge scrolling included, since the host's own
+  edge scrolling moves the selection only while such a gesture lasts.
+- The drag starts when UIKit's gesture begins, which for a handle is its first movement: a touch on a handle that
+  does not move hides nothing. How soon iOS's own menu hides was not measured (`docs/not-yet.md`).
+- Starting it hides a shown toolbar, which shrinks away where it was. Until the drag ends nothing shows the toolbar:
+  the platform moving the selection hides it anyway, and the platform wanting its edit menu is noted and not shown.
+- The drag ends when its finger lifts, or when the platform takes the finger away, which ends it the same way. The
+  toolbar then shows, placed afresh for the selection as it now is and growing in, when it showed as the drag started
+  and the selection holds characters, or when the platform wanted its edit menu during the drag. A caret, as after
+  a drag of the loupe, keeps today's rule and shows nothing unless the platform asks after the drag.
+- A drag that starts with no toolbar shown, such as a handle's after Copy, shows nothing at its end by itself; the
+  toolbar shows when the platform asks for its edit menu after the drag, as it does after it selects.
+- A drag that ends while the toolbar still shrinks shows it again from where it was drawn, at the place for the new
+  selection, as a toolbar shown while it shrinks does.
+- The platform's paste control hides and shows with the toolbar, as on any hiding and showing.
+- With a mouse nothing changes: the app runs the selection gestures there and the host sends neither event, which
+  the app ignores on such a host.
+
 On iOS, UIKit asks for the edit menu through `editMenuForTextRange:suggestedActions:`, and the host answers an empty
 menu, so UIKit shows nothing and asks again at the next tap on the caret. It tells a tap in place as the Swift app
 did: a gesture recognizer that recognizes nothing watches every touch on the text input view, and a tap is in place
