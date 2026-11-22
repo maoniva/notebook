@@ -284,6 +284,34 @@ less than its height, or when the selection is off screen. While the selection i
 its distance from its block's top as before (ticket #44), and a format that reflows the block leaves it still. The
 room the app keeps between the caret and the keyboard is the bar's reach below a caret: the gap and the bar, 65.
 
+## What a host does about the platform's selection
+
+The toolbar floats over the note, and with a finger it can lie over selected text, as over a selection taller than
+the room, which pushes it between the covered parts. Wherever it lies, the selection shows **beneath** it, as the
+owner asked on 22 November 2026 ("the selection highlight paints above the toolbar ... it should really paint
+beneath the toolbar"): its highlight, its handles and the caret are covered by the bar's glass and dimmed by its
+shadow as the paper is, while it grows, shrinks and scrolls its row, and the platform's paste control stays over the
+bar and pressable.
+
+- Where the app draws the selection, with a mouse on the Mac and on Linux, the frame draws it before the toolbar,
+  so it is beneath it already (`selection-beneath-the-toolbar-with-a-mouse`).
+- Where the host draws it (`HostAbilities::draws_selection`), it draws it in views of its own laid over the frame,
+  so each frame names what of the toolbar lies over it, `Frame::selection_cover`: the glass of the bar and of its
+  open menu, their shadow, fill and edge without their controls, drawn whole, with the rectangle the shadow reaches,
+  at the toolbar's opacity and scale (`selection-beneath-the-toolbar-with-a-finger`). The controls are left out,
+  since the glass under them already hides 92% of the selection and their ink is thin, and so that scrolling the
+  row changes nothing the host must draw again.
+- On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text
+  input view, which lies over the app's drawing layer; the platform's paste control lies over both. The host masks
+  the text input view's layer by what the cover leaves clear (`SelectionCoverLayers`): an image of it drawn once for
+  each cover, on the processor with the renderer the tests draw with (`host_apple::SelectionCoverMask`), with
+  white bands around it out to far beyond the view, all scaled together about the point the toolbar grows from, and
+  a white layer over the image at the opacity the toolbar lacks as it fades. So the selection shows 8% under the
+  bar's 92% fill, as beneath a drawn fill, and as much as the shadow leaves of the paper beside it. Masking takes no
+  touch from UIKit's gestures.
+- The mask is exact under the bar. Beside it, the selection is a few percent lighter than beneath a shadow drawn
+  over it (`docs/not-yet.md`, "The selection beneath the toolbar's shadow on iOS").
+
 ## What a host does about the platform's edit menu
 
 - `HostAbilities::edit_menu` is `EditMenu::None` on a host with no edit menu of the platform's to show, and

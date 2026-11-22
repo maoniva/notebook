@@ -130,13 +130,11 @@ impl SelectionCoverLayers {
         self.clear_share.setContentsScale(CGFloat::from(scale));
         self.clear_share.setFrame(cg_rect(mask.rect));
         self.fading.setFrame(cg_rect(mask.rect));
-        self.lay_bands_around(mask.rect, 1.0 / f64::from(scale));
+        self.lay_bands_a_device_pixel_into(mask.rect, 1.0 / f64::from(scale));
         *self.drawn.borrow_mut() = Some(wanted);
     }
 
-    /// Lays the bands around `rect`, each reaching one device pixel into it, so that no seam shows between them and
-    /// the image as the toolbar is scaled: the image is all but wholly clear at its edges.
-    fn lay_bands_around(&self, rect: Rect, device_pixel: f64) {
+    fn lay_bands_a_device_pixel_into(&self, rect: Rect, device_pixel: f64) {
         let left = f64::from(rect.origin.x) + device_pixel;
         let top = f64::from(rect.origin.y) + device_pixel;
         let right = f64::from(rect.origin.x + rect.size.width) - device_pixel;
@@ -176,8 +174,6 @@ fn set_image(layer: &CALayer, image: &CGImage) {
     unsafe { layer.setContents(Some(object)) };
 }
 
-/// The mask as an image whose every channel is how much of the selection shows, which is white at that opacity
-/// with its colour premultiplied: only its opacity masks.
 fn clear_share_image(mask: &SelectionCoverMask) -> Option<CFRetained<CGImage>> {
     let pixels: Vec<u8> = mask.shown.iter().flat_map(|&shown| [shown; 4]).collect();
     rgba_image(usize::from(mask.width), usize::from(mask.height), &pixels)
