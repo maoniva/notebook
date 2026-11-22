@@ -814,11 +814,38 @@ a file that may not be ours:
 |---|---|---|---|
 | 0 | 0 | none | A new library: in one transaction, run the SQL text and set both numbers. Then set the pragmas. |
 | `0x4E625273` | `LIBRARY_FILE_VERSION` | any | Set the pragmas and open it. |
-| `0x4E625273` | another number | any | Refuse: the file is a library of another version, and the error names both numbers. |
+| `0x4E625273` | an older number | any | Keep a copy, upgrade it in place (below), then set the pragmas and open it. |
+| `0x4E625273` | a newer number | any | Refuse: the file is a library of a newer version, and the error names both numbers. |
 | anything else | anything | any | Refuse: the file is not a Notebook Rust library. |
 
-A file that SQLite cannot read as a database is refused with SQLite's own message. Nothing is upgraded from one
-version to another until real data exists (`docs/not-yet.md`).
+A file that SQLite cannot read as a database is refused with SQLite's own message.
+
+### Upgrading a file
+
+The owner's library holds real notes, so a change to the tables upgrades a file instead of refusing it.
+
+- **One step per version.** `notebook-store` holds a list of upgrade steps, each the version it upgrades from and one
+  SQL text, in `src/upgrades/from_version_<n>.sql`, that turns a file of that version into one of the next. Raising
+  `LIBRARY_FILE_VERSION` adds a step; no step is ever edited. A file runs every step from its own version on.
+- **A copy first.** Before the first step, the file is copied beside itself, named with the version it had:
+  `library.sqlite` of version 4 is kept as `library-version-4.sqlite`. The log is moved into the file first
+  (`PRAGMA wal_checkpoint(TRUNCATE)`), so the copy holds every save and is the file byte for byte. A copy left by an
+  earlier try is written over, since a failed try leaves the file as it was.
+- **One transaction.** Every step, and setting `user_version` after each, runs in one immediate transaction. A step
+  that fails rolls all of them back, so the file stays a file of its old version, the library is refused with
+  SQLite's message, and the next launch tries again.
+- **Too old.** The first step upgrades from version 4. A file of an older version is refused, and the error names its
+  version and 4: no real notes were ever kept in one (`docs/not-yet.md`).
+- **A step must build what a new file has.** A test opens a saved file of every version from 4 on, kept in
+  `notebook-store-sqlite/tests/library-files/version-<n>.sqlite`, reads its notes back, and checks that its
+  `sqlite_schema` is the same text as a new file's. So a step writes each `CREATE` exactly as `schema.sql` does,
+  since SQLite keeps the text it was given; a column added with `ALTER TABLE` gives another text than a table made
+  with it, and such a change makes the new table and copies the rows into it instead.
+- **Saving the file of the version before.** A change that raises the version saves a file of the version it starts
+  from: a library made by the current code, with two notes of three blocks written through a save as
+  `notebook_save(2, 3)` writes them, closed so its log is empty, then `VACUUM`ed. The version 4 file was made that
+  way from a file of version 5 with `saved_window_places` dropped, and its tables hash to version 4's line in the
+  test that guards the number.
 
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:

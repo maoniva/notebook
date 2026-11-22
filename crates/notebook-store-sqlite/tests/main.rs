@@ -10,4 +10,5 @@ mod reading_around_a_place;
 mod rebuilding;
 mod support;
 mod text_size;
+mod upgrading;
 mod window_place;

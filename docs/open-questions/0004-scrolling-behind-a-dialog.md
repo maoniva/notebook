@@ -1,0 +1,31 @@
+# Scrolling behind a dialog on a host that owns its scrollers
+
+**Comes up again when:** the owner scrolls the notebook under a dialog on the Mac and minds it; or the host contract
+gains a way to switch a scroller off for a while, for any other reason.
+
+**The question:** a dialog takes every key and every press while it shows (`docs/design/controls.md`, "The
+dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
+
+**What happens now:**
+
+- On Linux, where the app makes the scrolling, the app takes the scroll events and gives none to a scroll view while
+  a dialog shows.
+- On iOS the app answers `HitKind::Toolbar` everywhere while a dialog shows, so the notebook's scroll view lets no
+  pan begin.
+- On the Mac the platform's scroll views take a wheel's and a trackpad's events before the app sees them, so the
+  notebook and the note list still scroll under the scrim. Nothing can be pressed or typed there, and the dialog
+  does not move.
+
+**Ways to stop it:**
+
+- **A scroller with nothing to scroll over the whole app area**, set while a dialog shows. It needs no new call, but
+  what an `NSScrollView` with no length does with a gesture along its axis was not tried: it may swallow it, bounce,
+  or hand it to the scroll view under it.
+- **A field of `Scroller` that says it takes no input now.** A change to the host contract and to every host, for
+  one case.
+- **Removing every scroller while a dialog shows** and setting them again after. The scroll bars would vanish and
+  come back, and a momentum under way would be lost.
+
+**Why it is put off:** macOS itself scrolls a window that is not the key window when the pointer is over it, so the
+behaviour is not foreign there, nothing is lost by it, and each way to stop it costs a contract change or an
+untried trick.

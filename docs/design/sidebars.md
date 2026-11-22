@@ -119,7 +119,7 @@ as the Mac.
   sidebar" and "Show info sidebar", and the sidebars' own are "Notes sidebar" and "Info sidebar"; the roles are
   `docs/design/controls.md`'s.
 - **The window never shrinks by itself.** Closing a sidebar lowers the least width and leaves the window as it is
-  (`docs/open-questions/0005-window-width-after-a-sidebar-closes.md`).
+  (`docs/open-questions/0006-window-width-after-a-sidebar-closes.md`).
 
 ### Where the text column lies
 
@@ -182,10 +182,11 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
 ## The motion
 
 - **The spring.** A change of what is open moves progress on a spring of mass 1 with a response of 320 ms, damped
-  to 85% of what would stop it overshooting, cut off at its goal after 414 ms: the kit's
-  `Spring { response_millis: 320, damping_percent: 85, settle_millis: 414 }`. It starts still from the progress
-  drawn at that moment, so a sidebar toggled while it moves turns round from where it is. Progress is kept within
-  0 and 1, so the half a percent the spring overshoots is not drawn.
+  to 85% of what would stop it overshooting: the kit's `SpringValue` with `Theme::panel_spring`
+  (`docs/design/controls.md`, "Animation"). It carries on from the progress and the speed it has when its goal
+  changes, so a sidebar toggled while it moves turns round smoothly, and it has settled once the sidebar's edge is
+  still within half a pixel of its goal, about 0.4 s after it set off from rest. Progress is kept within 0 and 1,
+  so the half a percent the spring overshoots is not drawn.
 - **With `Preferences::reduce_motion`** progress goes to its goal at once.
 - **Frames.** `Sidebars` asks for a frame while a spring runs and for none once it settles.
 
@@ -489,7 +490,7 @@ not laid out is far outside the viewport on that side, where the estimated place
 - The same holds over the parts of the notes sidebar that no list covers, such as its header, under `Beside`.
 - **The platform's scroll bar** for the notebook is therefore at the app area's right edge, which is the far edge
   of the info sidebar when it is open and not the edge of the text
-  (`docs/open-questions/0004-notebook-scroll-bar-beside-the-info-sidebar.md`).
+  (`docs/open-questions/0005-notebook-scroll-bar-beside-the-info-sidebar.md`).
 - Under `Strip` the notebook's region must leave out the notes sidebar, where an up-and-down pan belongs to the
   note list or to nothing. With the notes sidebar filling the screen the region is empty; #140 settles whether the
   scroller is then removed or kept with nothing to take.

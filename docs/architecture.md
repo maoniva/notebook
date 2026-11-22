@@ -245,8 +245,8 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
   `notebook-store`.
 - Text offsets are stored as UTF-8 bytes (ADR 0004).
 - A version number is stored in the file and raised by hand whenever the tables change. A test fails if the tables
-  change and the number does not. A file with a different number is refused, never misread. There are no upgrades
-  from one version to the next until real data exists (`docs/not-yet.md`).
+  change and the number does not. A file of an older number is upgraded in place, one step per version, after a
+  copy of it is kept; a file of a newer number is refused, never misread.
 - Only the tables that Phase 1 uses are created.
 - Anything worked out from blocks, such as a saved note height, can be rebuilt from the blocks.
 
