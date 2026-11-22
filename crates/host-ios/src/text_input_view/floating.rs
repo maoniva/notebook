@@ -6,7 +6,8 @@ use objc2::{DefinedClass, MainThreadOnly, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNumber, NSString, NSValue};
 use objc2_quartz_core::{
-    CABasicAnimation, CAMediaTiming, CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut,
+    CABasicAnimation, CAMediaTiming, CAMediaTimingFunction, CATransaction,
+    kCAMediaTimingFunctionEaseOut,
 };
 use objc2_ui_kit::{
     NSValueUIGeometryExtensions, UIColor, UITextSelectionDisplayInteraction, UIView,
@@ -226,10 +227,13 @@ impl TextInputView {
             if let Some(display) = object.downcast_ref::<UITextSelectionDisplayInteraction>()
                 && display.isActivated() == floating
             {
+                CATransaction::begin();
+                CATransaction::setDisableActions(true);
+                display.setNeedsSelectionUpdate();
+                display.layoutManagedSubviews();
                 display.setActivated(!floating);
-                if !floating {
-                    display.layoutManagedSubviews();
-                }
+                display.layoutManagedSubviews();
+                CATransaction::commit();
             }
         }
         let mut text_caret_view = self.ivars().floating.text_caret_view.borrow_mut();
