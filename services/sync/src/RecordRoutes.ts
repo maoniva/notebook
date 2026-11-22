@@ -10,7 +10,6 @@ import {
 } from "./Protocol/index.ts";
 
 import { commit, type LibraryContext, type RecordRoute, requestBody, type Signed } from "./Context.ts";
-import { touchDevice } from "./Devices.ts";
 import { jsonReply, notFound, readJson, Refusal, refusalReply, reply } from "./Http.ts";
 import { fetchRecords, pull, push } from "./Records.ts";
 import { broadcast } from "./Sockets.ts";
@@ -36,11 +35,7 @@ export async function recordRoute(context: LibraryContext, route: RecordRoute, s
     case "prepare": {
       return jsonReply(
         prepareReply,
-        commit(context, signed.credential, (meta, now) => {
-          touchDevice(context.sql, signed.device, now);
-
-          return { libraryID: meta.libraryID, generation: meta.generation, deviceID: signed.device };
-        }),
+        commit(context, signed.credential, (meta) => ({ libraryID: meta.libraryID, generation: meta.generation, deviceID: signed.device })),
       );
     }
 

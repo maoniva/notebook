@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -55,13 +56,27 @@ interface TextBinding {
   readonly value: string;
 }
 
+const deployedVars: ReadonlyMap<string, string> = new Map(
+  [...readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8").matchAll(/^([A-Z_]+) = "([^"]*)"$/gmu)].map(([, name, value]): [string, string] => [name ?? "", value ?? ""]),
+);
+
+function deployed(name: string): string {
+  const value = deployedVars.get(name);
+
+  if (value === undefined) {
+    throw new Error(`wrangler.toml has no ${name} in [vars]`);
+  }
+
+  return value;
+}
+
 function textBindings(options: ServerOptions): Readonly<Record<string, TextBinding>> {
-  const values: readonly (readonly [string, number])[] = [
-    ["TOMBSTONE_RETENTION_MS", options.retentionMs ?? 7_776_000_000],
-    ["QUOTA_BYTES", options.quotaBytes ?? 5_368_709_120],
-    ["RATE_LIMIT_REQUESTS", options.rateLimitRequests ?? 1200],
-    ["RATE_LIMIT_WINDOW_MS", options.rateLimitWindowMs ?? 60_000],
-    ["HELLO_TIMEOUT_MS", options.helloTimeoutMs ?? 10_000],
+  const values: readonly (readonly [string, number | string])[] = [
+    ["TOMBSTONE_RETENTION_MS", options.retentionMs ?? deployed("TOMBSTONE_RETENTION_MS")],
+    ["QUOTA_BYTES", options.quotaBytes ?? deployed("QUOTA_BYTES")],
+    ["RATE_LIMIT_REQUESTS", options.rateLimitRequests ?? deployed("RATE_LIMIT_REQUESTS")],
+    ["RATE_LIMIT_WINDOW_MS", options.rateLimitWindowMs ?? deployed("RATE_LIMIT_WINDOW_MS")],
+    ["HELLO_TIMEOUT_MS", options.helloTimeoutMs ?? deployed("HELLO_TIMEOUT_MS")],
   ];
 
   const extra = Object.entries(options.bindings ?? {});

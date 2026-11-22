@@ -69,6 +69,22 @@ function liveRecord(sql: SqlStorage, name: RecordName): RecordRow | undefined {
   return sql.exec<RecordRow>(`SELECT ${columns} FROM records WHERE name = ? AND deleted = 0`, name).toArray()[0];
 }
 
+function storedRow(sql: SqlStorage, name: RecordName): RecordRow | undefined {
+  return sql.exec<RecordRow>(`SELECT ${columns} FROM records WHERE name = ?`, name).toArray()[0];
+}
+
+function refusedSave(current: RecordRow | undefined, save: RecordSave): PushResult | null {
+  if (current === undefined) {
+    return save.expectedVersion === null ? null : { status: "notFound", name: save.name };
+  }
+
+  if (save.expectedVersion === current.version) {
+    return null;
+  }
+
+  return current.deleted === 1 ? { status: "tombstone", name: save.name, version: current.version } : { status: "conflict", name: save.name, server: storedRecord(current) };
+}
+
 class Batch {
   readonly #sql: SqlStorage;
   readonly #now: number;
@@ -96,14 +112,11 @@ class Batch {
   }
 
   save(save: RecordSave): PushResult {
-    const current = liveRecord(this.#sql, save.name);
+    const current = storedRow(this.#sql, save.name);
+    const refusal = refusedSave(current, save);
 
-    if (current !== undefined && save.expectedVersion !== current.version) {
-      return { status: "conflict", name: save.name, server: storedRecord(current) };
-    }
-
-    if (current === undefined && save.expectedVersion !== null) {
-      return { status: "notFound", name: save.name };
+    if (refusal !== null) {
+      return refusal;
     }
 
     const seq = this.#nextSeq();

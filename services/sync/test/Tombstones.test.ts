@@ -100,3 +100,17 @@ test("a pull that resumes after its cursor's tombstones were pruned has expired"
 
   expect(refusalOf(await paused.finish())).toEqual({ status: 410, body: { error: "cursorExpired" } });
 });
+
+test("a save against a pruned tombstone is notFound, and a create succeeds", async () => {
+  const { client } = await claimedLibrary(server.base);
+
+  await client.push({ generation: 1, saves: [save()], deletions: [] });
+  await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, 1)] });
+  await setClock(server.base, 1_800_000_000_002);
+  await client.push({ generation: 1, saves: [save({ name: recordAt(2), text: "prunes" })], deletions: [] });
+
+  expect([
+    (await client.push({ generation: 1, saves: [save({ text: "back", version: 2 })], deletions: [] })).results,
+    (await client.push({ generation: 1, saves: [save({ text: "created" })], deletions: [] })).results,
+  ]).toEqual([[{ status: "notFound", name: firstName }], [{ status: "saved", name: firstName, version: 4 }]]);
+});

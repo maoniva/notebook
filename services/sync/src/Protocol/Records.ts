@@ -59,7 +59,13 @@ export interface NotFoundResult {
   readonly name: RecordName;
 }
 
-export type PushResult = SavedResult | DeletedResult | ConflictResult | NotFoundResult;
+export interface TombstoneResult {
+  readonly status: "tombstone";
+  readonly name: RecordName;
+  readonly version: number;
+}
+
+export type PushResult = SavedResult | DeletedResult | ConflictResult | NotFoundResult | TombstoneResult;
 
 export interface PushReply {
   readonly results: readonly PushResult[];
@@ -159,6 +165,8 @@ const conflictResult = struct<ConflictResult>({ status: literal("conflict"), nam
 
 const notFoundResult = struct<NotFoundResult>({ status: literal("notFound"), name: recordName });
 
+const tombstoneResult = struct<TombstoneResult>({ status: literal("tombstone"), name: recordName, version });
+
 export const pushResult: Codec<PushResult> = {
   decode(value, path) {
     switch (tagAt(value, "status", path)) {
@@ -176,6 +184,10 @@ export const pushResult: Codec<PushResult> = {
 
       case "notFound": {
         return notFoundResult.decode(value, path);
+      }
+
+      case "tombstone": {
+        return tombstoneResult.decode(value, path);
       }
 
       default: {
@@ -196,7 +208,11 @@ export const pushResult: Codec<PushResult> = {
       return conflictResult.encode(value);
     }
 
-    return notFoundResult.encode(value);
+    if (value.status === "notFound") {
+      return notFoundResult.encode(value);
+    }
+
+    return tombstoneResult.encode(value);
   },
 };
 
