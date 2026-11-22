@@ -149,6 +149,10 @@ pub enum Haptic {
     Armed,
     /// The gesture came back inside that distance, so letting go will do nothing.
     Disarmed,
+    /// A drag picked something up, such as a list item by its list marker.
+    Lifted,
+    /// Where the dragged thing would land changed by one step: another place among the others, or another depth.
+    PlaceChanged,
 }
 
 /// What a host service did.

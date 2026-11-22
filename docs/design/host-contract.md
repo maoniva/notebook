@@ -720,10 +720,22 @@ the clipboard has, in that order, and no others. A clipboard holding none of the
 A haptic is named for what the person's gesture did, not for how a platform plays it, so each host chooses the feel
 its platform gives that moment:
 
-| `Haptic` | When | iOS | Android |
-|---|---|---|---|
-| `Armed` | A gesture went past the distance from which letting go acts, such as the pull past the end that makes a note | `UIImpactFeedbackGenerator`, medium | `GESTURE_THRESHOLD_ACTIVATE` |
-| `Disarmed` | The gesture came back inside that distance, so letting go will do nothing | `UIImpactFeedbackGenerator`, light | `GESTURE_THRESHOLD_DEACTIVATE` |
+| `Haptic` | When | iOS | macOS | Android |
+|---|---|---|---|---|
+| `Armed` | A gesture went past the distance from which letting go acts, such as the pull past the end that makes a note | `UIImpactFeedbackGenerator`, medium | none | `GESTURE_THRESHOLD_ACTIVATE` |
+| `Disarmed` | The gesture came back inside that distance, so letting go will do nothing | `UIImpactFeedbackGenerator`, light | none | `GESTURE_THRESHOLD_DEACTIVATE` |
+| `Lifted` | A drag picked something up, such as a list item lifted by its list marker | `UIImpactFeedbackGenerator`, light, and the selection generator below is prepared | none | `DRAG_START` |
+| `PlaceChanged` | Where the dragged thing would land changed by one step: another place among the others, or another depth, such as a list item's gap or indent | `UISelectionFeedbackGenerator`, prepared again after each | `NSHapticFeedbackManager`'s `alignment`, now | `SEGMENT_TICK` |
+
+- **Why these feels.** Apple's guidance names selection feedback for "movement through a series of discrete values"
+  (`UISelectionFeedbackGenerator`) and impact feedback for "a view snaps into place"; a drag through a list's places
+  and depths is the first. On the Mac, the trackpad's `alignment` pattern is the one Apple gives for "an object the
+  user is dragging around" coming into line, and it plays only while a finger is on a Force Touch trackpad, so a
+  mouse feels nothing. AppKit gives no pattern for picking something up, nor for a threshold, so the Mac plays
+  none for the other three.
+- **Prepared before the first step.** A feedback generator that is not prepared can play late, so the iOS host
+  prepares the selection generator as it plays `Lifted`, which comes before the first `PlaceChanged` of a drag, and
+  again after each `PlaceChanged`.
 
 - **Only a host that says it can play them gets one.** `HostAbilities::haptics` is `Played` on such a host, and
   the app sends any other host no `PlayHaptic`, so no host answers `Unavailable` many times a second.
@@ -781,7 +793,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `draws_selection: bool` | | `false` | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles |
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
-| `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
+| `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `PlatformPasteControlPressed`, which the app takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
@@ -791,7 +803,8 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
 - The values in the iOS column are what the prototype did, and what the iOS host reports; ticket #54 settled them
   (below).
-- `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55.
+- `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55. The macOS host reports
+  `Played` since the list drag's haptics (#87), and plays only `PlaceChanged`.
 
 ## What the iOS experiment could change
 

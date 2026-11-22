@@ -26,7 +26,12 @@ impl fmt::Display for PlayedHaptic {
 /// The steps about haptics, read beside the others.
 pub const HAPTIC_STEPS: &[(&str, ReadStep)] = &[("expect haptics", read_expect_haptics)];
 
-const HAPTICS: &[(&str, Haptic)] = &[("armed", Haptic::Armed), ("disarmed", Haptic::Disarmed)];
+const HAPTICS: &[(&str, Haptic)] = &[
+    ("armed", Haptic::Armed),
+    ("disarmed", Haptic::Disarmed),
+    ("lifted", Haptic::Lifted),
+    ("place changed", Haptic::PlaceChanged),
+];
 
 fn read_expect_haptics(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {
@@ -36,7 +41,7 @@ fn read_expect_haptics(values: &mut Values) -> Result<Step, String> {
     let mut haptics = Vec::new();
     for haptic_words in values.rest().split(|word| !word.quoted && word.text == ",") {
         let mut haptic_values = Values::new(haptic_words);
-        let haptic = haptic_values.one_of("armed or disarmed", HAPTICS)?;
+        let haptic = haptic_values.one_of("armed, disarmed, lifted or place changed", HAPTICS)?;
         haptic_values.exactly("at")?;
         let millis = haptic_values.number("a whole number of milliseconds")?;
         haptic_values.exactly("ms")?;
