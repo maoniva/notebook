@@ -113,3 +113,73 @@ decoder, and for all 3,446 glyphs that are `emjc` in the iOS font and PNG in the
 `drawing-vello`'s decoder. The tests draw a picture encoded with that project's encoder from a Noto picture, so no Apple data is in
 the repository.
 
+## What is left, measured
+
+Measured on 22 November 2026: the same seven lines, "A ⟨emoji⟩ A" for 😀, 👍🏽, a family of four, 🇧🇷, 1️⃣, ❤ and ❤️,
+drawn at a scale of 2 at 13, 17 and 26 points by `NSTextView` (Inter, line height fixed at 20, 26 and 34) and by the
+app's drawing on the Mac's graphics card (Metal); each emoji's ink box and place measured in device pixels against the
+bottom of the first "A".
+
+| | 13 pt | 17 pt | 26 pt |
+|---|---|---|---|
+| An emoji's advance, from the caret places | the same: 17 | the same: 22 | the same: 26 |
+| Its ink, width and height | within 1 device pixel | within 1 | within 1 |
+| Its top and bottom against the baseline | within 1 device pixel | within 1 | within 1 |
+| The whole line, "A" to "A" | the same, 67 | the same, 86 | 117 against 113 |
+
+Every difference left, with its cause:
+
+- **Within a device pixel of each emoji's edges.** Core Text draws the picture at whole device pixels and samples it
+  its own way; the app draws it where the layout puts it, sampled bilinearly from the strike just larger than needed.
+- **Text around emoji at large sizes.** At 26 points the line is 2 points wider in the app: Core Text sets Inter's
+  optical size axis to the point size and parley leaves it at 14 (`docs/not-yet.md`). The same difference shows
+  against Pango on Linux. It is Inter's, not the emoji's.
+- **❤, ☺ and ☀ without U+FE0F.** Core Text draws them in the ink from Zapf Dingbats, Helvetica and Hiragino Sans; the
+  app draws them as colour emoji, having no symbol font (`docs/not-yet.md`).
+- **Where text sits in a fixed line.** `NSTextView` with a fixed line height puts all the extra height above the
+  text, 3 points lower than the app's baseline at 17 on 26. This is the app's line layout, the same for every line,
+  with or without emoji.
+- **A line growing with an emoji.** `NSTextView` and `UITextView` with no fixed line height make a line holding an
+  emoji 7 points taller at 17 points; the app's lines have fixed heights, which emoji keep.
+- **The graphics card against the processor.** The pictures are sampled from a texture on the graphics card and from
+  memory on the processor: at most 3 in a channel on the Mac's Metal, and 4 at two pixels on Linux's software driver
+  (`drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`).
+- **iOS.** In the iOS 26.5 simulator the app draws every emoji of the scenario note in colour where it drew boxes
+  before (`ios-simulator.png`). The scenario library opens at 13 points, where the app's emoji are 15.3 points tall,
+  Core Text's size at 13; the reference `UITextView` sets its text in the 17-point system font, beside which Core
+  Text uses `.AppleColorEmojiUI` and its own tracking, so the two are not measured against each other. The iOS font
+  has pictures at 40, 64, 96 and 160 pixels per em only, so the same emoji is sampled from another size than on the
+  Mac, as Core Text samples it there.
+- **Backspace on iOS (issue #117).** Not fixed by this work. With Apple Color Emoji the layout keeps a family, a flag,
+  a keycap and a skin tone each as one character (checked with the Mac's font, and in the scripts), and `deleteBackward`
+  deletes one such character, yet in the simulator one Backspace still deletes only 👦 of a family and one regional
+  indicator of a flag. So UIKit's keyboard deletes there by another route than `deleteBackward`, which #117 now has
+  to find; the missing font was not the cause.
+
+## Speed
+
+`livetree task speed` on the Linux machine, before (the integration branch at `2373541`) and after, each within its
+budget. The machine was shared with other agents throughout, and figures moved between runs of the same code as much
+as between before and after: scrolling on the base measured 4.65, 6.50 and 6.94 frames in 100 over 16.7 ms, and
+after the change 8.60, 7.19, 5.15 and 5.72. Laying out a plain paragraph took 87.7 µs on the base and 88.7 to 96.2 µs
+after, the emoji font added or not.
+
+| | Budget | Before | After |
+|---|---|---|---|
+| Cold open, first launch after an install | 350 ms | 299.3 | 304.6, 304.2 |
+| Cold open, first launch on a library file | 150 ms | 124.2 | 124.9, 127.5 |
+| Cold open, a later launch | 150 ms | 122.1 | 122.0, 123.0 |
+| Cold open after the page cache is dropped | 240 ms | 194.2 | 198.4, 196.3 |
+| Scrolling fast, frames over 16.7 ms | 12 in 100 | 4.65, 6.50, 6.94 | 8.60, 7.19, 5.15, 5.72 |
+| The work for one keystroke, 95 in 100 within | 3 ms | 2.15 | 2.06, 2.06 |
+| A key press to its frame, 99 in 100 within | 36 ms | 24.12 | 23.32, 29.39 |
+| The same with the toolbar shown | 36 ms | 26.88 | 28.67, 34.97 |
+| Saving 3 blocks, 95 in 100 within | 3 ms | 1.27 | 1.25, 1.31 |
+
+## Pictures
+
+In `/var/tmp/notebook-rust/implement-spec/emoji/`, each the platform's own text view, the app before and the app
+after: `mac-13.png`, `mac-17.png` and `mac-26.png` (`NSTextView`, and the app on the Mac's Metal), `linux-13.png`,
+`linux-17.png` and `linux-26.png` (Pango, which GTK's text view draws with, and the app on Vulkan), and
+`ios-simulator.png` (`UITextView` and the app in the simulator). `ios-font-*.png` draw the iOS font's `emjc` pictures
+on the processor and on the graphics card, and `native/` holds `NSTextView` in light and dark.
