@@ -315,8 +315,8 @@ One install of the app that syncs a library, known to the server by an id the de
 _Avoid_: Client, member, peer
 
 **Sync status**:
-What the line at the foot of the notes sidebar says about sync: up to date, syncing, offline, some changes not
-read, the server full, or an upload that continues tomorrow.
+What the line at the foot of the notes sidebar says about sync: up to date, syncing, offline, sync unavailable, or
+some changes not read.
 _Avoid_: Sync state, connection
 
 **Joining**:
