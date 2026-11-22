@@ -110,6 +110,9 @@ impl NotebookApp {
             },
             time,
         );
+        if near.is_some() {
+            self.raise_keyboard();
+        }
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {

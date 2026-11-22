@@ -25,19 +25,20 @@ platform selects 7 to 10
 expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 3
 tap at 400 20
 expect caret at note 2 block 1 offset 0
-expect text input requests changed selection
+expect text input requests changed selection, raise keyboard
 
 # Selected again, then a tap in the margin below the last block.
 platform selects 7 to 10
 tap at 400 580
 expect caret at note 2 block 2 offset 43
-expect text input requests changed selection
+expect text input requests changed selection, raise keyboard
 
 # Selected again, then a finger that touches the margin and is taken away by the platform's pan.
 platform selects 7 to 10
 finger down at 400 20
 finger cancelled at 400 20
 expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 3
+expect text input requests none
 
 # A tap on text is the platform's, which moves the selection itself through the text input document.
 tap at 400 260

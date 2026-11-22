@@ -47,3 +47,17 @@ expect caret at note 2 block 1 offset 0
 refresh
 expect frame
 expect caret drawn at 79 560
+
+# A click there while the window has no focus puts the caret there too, as one on text does, and the caret is drawn
+# once the window gains the focus. Whether the platform passes that click on to the app is the platform's: macOS
+# only brings the window forward with the first click.
+window loses focus
+click at 400 100
+expect handled
+expect caret at note 1 block 1 offset 25
+click at 400 400
+expect caret at note 2 block 1 offset 0
+window gains focus
+refresh
+expect frame
+expect caret drawn at 79 560

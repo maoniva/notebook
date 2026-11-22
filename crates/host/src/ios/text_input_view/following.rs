@@ -14,7 +14,7 @@ impl TextInputView {
     ///
     /// `Start` lets the view take the keyboard and gives UIKit the kind of text; the keyboard rises when the person
     /// taps the text and `UITextInteraction` makes the view first responder, not at `Start`, or when the app asks
-    /// with `RaiseKeyboard`, as for a note just made. `Stop` lets the keyboard go. A change the app made is told to UIKit after it, as `textWillChange:` and `textDidChange:` together, and
+    /// with `RaiseKeyboard`, as for a note just made or a tap on the paper beside a note. `Stop` lets the keyboard go. A change the app made is told to UIKit after it, as `textWillChange:` and `textDidChange:` together, and
     /// `selectionWillChange:` and `selectionDidChange:` together, and the caret and selection are drawn again.
     pub fn follow(&self, requests: Vec<TextInputRequest>) {
         for request in requests {
