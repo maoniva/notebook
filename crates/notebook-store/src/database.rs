@@ -1,5 +1,6 @@
 use std::error::Error;
 use std::fmt;
+use std::path::Path;
 
 /// One of the four values the tables hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,4 +73,12 @@ pub trait Database {
     ///
     /// Returns the database's failure.
     fn set_pragma(&mut self, name: &str, value: Value) -> Result<(), DatabaseError>;
+
+    /// Writes a copy of the database file at `copy`, byte for byte. `notebook-store` first moves the log into the
+    /// file, so the copy holds everything committed.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure, or the operating system's when the copy cannot be written.
+    fn copy_file(&mut self, copy: &Path) -> Result<(), DatabaseError>;
 }
