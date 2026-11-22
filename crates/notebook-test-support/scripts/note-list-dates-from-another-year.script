@@ -8,3 +8,5 @@ sidebars at first launch of the app
 
 refresh
 expect list row "From the first of January" reads "Jan 1, 2026"
+wait 200 ms
+refresh

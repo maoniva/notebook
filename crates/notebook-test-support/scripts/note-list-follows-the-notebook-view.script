@@ -19,3 +19,5 @@ refresh
 expect viewport anchor at note 2 block 3, -53 pixels below the viewport top
 expect list row 2 is marked
 expect list row 1 is plain
+wait 200 ms
+refresh
