@@ -1,11 +1,13 @@
 #!/bin/sh
 # The sync Worker in services/sync, on its own toolchain of Node, pnpm and wrangler (ADR 0018). `test` installs the
 # locked packages, checks the types and runs the Worker's own tests under Miniflare; `dev` starts the Worker under
-# `wrangler dev` on 127.0.0.1, with its state in /var/tmp/notebook-rust/sync-worker/<run>/. Run it through
-# `livetree task sync-worker-test` and `livetree task sync-worker-dev`.
+# `wrangler dev` on 127.0.0.1, with its state in /var/tmp/notebook-rust/sync-worker/<run>/; `contract` starts the
+# Worker's test build the same way on a free port and runs the contract scenarios of `sync-test-server` against it.
+# Run it through `livetree task sync-worker-test`, `sync-worker-dev` and `sync-worker`.
 #
 # Usage: tools/sync-worker.sh test [vitest argument ...]
 #        tools/sync-worker.sh dev [--run <name>] [--port <port>]
+#        tools/sync-worker.sh contract [cargo nextest argument ...]
 set -eu
 
 worker_folder="$(cd "$(dirname "$0")/.." && pwd)/services/sync"
@@ -49,11 +51,52 @@ run_dev() {
         --show-interactive-dev-session=false
 }
 
+free_port() {
+    python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
+}
+
+run_contract() {
+    repository="$(cd "$(dirname "$0")/.." && pwd)"
+    state="$state_root/contract-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    port=$(free_port)
+    mkdir -p "$state"
+    install_packages
+    (
+        cd "$worker_folder"
+        exec pnpm exec wrangler dev test/Worker/Entry.ts --local --ip 127.0.0.1 --port "$port" \
+            --persist-to "$state/objects" --show-interactive-dev-session=false
+    ) >"$state/wrangler.log" 2>&1 &
+    worker=$!
+    trap 'kill "$worker" 2>/dev/null; wait "$worker" 2>/dev/null' EXIT
+    waited=0
+    until curl -sf "http://127.0.0.1:$port/health" >/dev/null 2>&1; do
+        if ! kill -0 "$worker" 2>/dev/null || [ "$waited" -ge 120 ]; then
+            echo "sync-worker: the Worker did not answer on 127.0.0.1:$port; its log is $state/wrangler.log" >&2
+            exit 1
+        fi
+        sleep 0.5
+        waited=$((waited + 1))
+    done
+    echo "sync-worker: the Worker's test build on http://127.0.0.1:$port, state in $state"
+    cd "$repository"
+    if NOTEBOOK_SYNC_WORKER="http://127.0.0.1:$port" cargo nextest run --locked --profile sync-worker \
+        -p sync-test-server "$@"; then
+        kill "$worker" 2>/dev/null
+        wait "$worker" 2>/dev/null || true
+        trap - EXIT
+        rm -rf "$state"
+    else
+        echo "sync-worker: the contract failed against the Worker; its state and log are kept in $state" >&2
+        exit 1
+    fi
+}
+
 [ $# -gt 0 ] || usage
 command_name=$1
 shift
 case "$command_name" in
     test) run_tests "$@" ;;
     dev) run_dev "$@" ;;
+    contract) run_contract "$@" ;;
     *) usage ;;
 esac

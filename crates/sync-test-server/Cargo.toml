@@ -1,0 +1,25 @@
+[package]
+name = "sync-test-server"
+description = "The in-memory sync server, with the Worker's rules and knobs a test turns, and the contract scenarios that it and the real Worker pass alike."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "sync-test-server"
+path = "tests/main.rs"
+
+[dependencies]
+sync-protocol = { path = "../sync-protocol" }
+
+[dev-dependencies]
+serde = "1.0.229"
+
+[lints]
+workspace = true

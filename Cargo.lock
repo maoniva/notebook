@@ -3109,6 +3109,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sync-test-server"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "sync-protocol",
+]
+
+[[package]]
 name = "synstructure"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

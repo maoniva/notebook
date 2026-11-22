@@ -17,6 +17,7 @@ mod numbers;
 mod records;
 mod refusals;
 mod routes;
+mod server;
 
 pub use account::{
     AdmissionCounterReply, AdmissionRequest, ChallengeReply, ChallengeRequest, ClaimRequest,
@@ -52,3 +53,4 @@ pub use records::{
 };
 pub use refusals::ErrorReply;
 pub use routes::{Endpoint, LibraryAction, Method, Route};
+pub use server::{ServerAnswer, ServerFailure, SignedIn, SocketEvent, SocketId, SyncServer};

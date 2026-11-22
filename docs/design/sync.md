@@ -839,9 +839,9 @@ app, as every host service does.
 
 | Crate | Owns | Must not contain |
 |---|---|---|
-| `sync-protocol` | The Worker's protocol, as plain data: routes, request and reply bodies, base64url, cursors and results; and the client's cryptography: the derived keys, the envelope, the admission proofs, the device key, its id and the signed message. Nonces and keys are passed in. A kit crate: record names are text to it. | Input or output, time, randomness, Notebook types |
+| `sync-protocol` | The Worker's protocol, as plain data: routes, request and reply bodies, base64url, cursors and results; and the client's cryptography: the derived keys, the envelope, the admission proofs, the device key, its id and the signed message. Nonces and keys are passed in. The trait `SyncServer`, each request and its reply, which the network client and the in-memory server stand behind. A kit crate: record names are text to it. | Input or output, time, randomness, Notebook types |
 | `notebook-merge` | The merge rules: a notebook, a note and a block merged three ways against the last agreed copy, keeping both, the deleted state, numbered names and repaired order keys. Pure values. | Storage, the network, payloads |
-| `notebook-sync` | Records and payloads, their canonical encoding, rounds as a state machine with inputs (replies, frames, storage answers, the lifecycle) and outputs (requests), joining, the sync status, the remote patch it hands the interface, and the trait `SyncServer` the network stands behind | Input or output, threads, a TLS library |
+| `notebook-sync` | Records and payloads, their canonical encoding, rounds as a state machine with inputs (replies, frames, storage answers, the lifecycle) and outputs (requests), joining, the sync status, and the remote patch it hands the interface | Input or output, threads, a TLS library |
 | `notebook-sync-net` | The sync thread and the socket thread: HTTPS through ureq, the WebSocket through tungstenite, TLS through rustls with ring and rustls-platform-verifier, behind `SyncServer`; drives `notebook-sync`'s state machine | Merge rules, queries |
 | `sync-test-server` | The in-memory server: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, behind `SyncServer`, with knobs a test turns; the contract scenarios | Shipped code |
 
@@ -865,6 +865,12 @@ test-only:  … sync-test-server
   programs and tests.
 - `sync-test-server` depends only on `sync-protocol`, and is used by the tests of `notebook-sync` and of
   `notebook-test-support`, whose multi-device harness runs on it.
+- **`SyncServer` is in `sync-protocol`, not `notebook-sync`** (#152), so that `sync-test-server` stands behind it
+  while depending only on `sync-protocol`, and the contract scenarios, which live in `sync-test-server`, run through
+  it against both servers. It is plain data and a trait, with no input or output of its own: a reply is a
+  `ServerAnswer`, a refusal, no reply (`NoReply`, which a lost reply and a network that is down both give), or a
+  reply that breaks the protocol. A socket is a `SocketId` whose events, frames and its close, a caller asks for,
+  waiting up to a time it gives.
 
 Heavy libraries, each seen only by the crates beside it:
 
@@ -1081,10 +1087,31 @@ from a seeded source.
 | 19 an expired cursor fails and a pull from 0 recovers | ported |
 | 20 a deleted library answers `notFound` on every route and its socket closes with `libraryDeleted` | changed: deletion in place of reset |
 | 21 a push by another device sends `changesAvailable` | ported |
-| 24 throttling refuses pull and push with a delay; 25 the quota refuses only pushes; 26 a cancelled pull gives no part of a page | ported |
+| 24 throttling refuses pull and push with a delay; 25 the quota refuses only pushes | ported |
+| 26 a pull whose reply never arrives gives no part of a page, and the next pull gives the whole page | changed: a lost reply in place of a cancelled request, since no request is cancelled midway in Rust's blocking client |
 | 28 a save against the tombstone's version brings the record back under its name | new |
 | 29 two admissions at once both succeed, one after reading the counter again | new |
+| 30 a claim retried answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
+| 35 records by name answer the live copy, `deleted` or `notFound`; 36 a request of another generation is refused with the library's generation | new |
 | 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
+
+How the contract runs (#152):
+
+- **Each scenario is a function in `sync_test_server::contract`** that asserts literal values, run through
+  `ContractServer`: `SyncServer` and the three knobs both servers turn, setting the clock, losing the next reply,
+  and counting a library as holding some bytes. Each scenario has a library of its own, claimed and signed into by
+  its first device at a fixed time, 1,800,000,000,000 ms.
+- **Against the Worker**, `livetree task sync-worker` starts the Worker's test build (`test/Worker/Entry.ts`, the
+  real Worker with the test hooks of "Changed") under `wrangler dev` on a free port, and runs the same scenarios in
+  `sync-test-server`'s tests through a plain HTTP/1.1 client and WebSocket client on `std::net`, which need no TLS
+  and no heavy library. The clock is the test build's `/__test/clock/<ms>` and the bytes its
+  `/__test/used-bytes/<library>`; a lost reply is read and thrown away by the client. The test build has one clock,
+  so the scenarios run one at a time (the `sync-worker` profile of `.config/nextest.toml`), and the default profile
+  leaves them out.
+- **The throttle is the deployed one**, 1,200 requests a minute, so scenario 24 makes 1,200 requests, about 20 s
+  against the Worker.
+- **The in-memory server's settings are the deployed ones** of `wrangler.toml`, which a test reads, so a change to a
+  deployed limit fails until the in-memory server follows it.
 
 - **The multi-device harness**, in `notebook-test-support`: two to four apps on test hosts, each with its own library
   file under `/var/tmp/notebook-rust/sync/<test>/`, its own key store and device key, on one in-memory server. Each
@@ -1105,8 +1132,9 @@ from a seeded source.
   sync steps, lost replies and crashes. After every device syncs twice with nothing new, every library holds the same
   rows; every live note holds a block; order keys and notebook names are unique; and an edit that met a delete is
   present. A failure prints its seed, and the schedule is shrunk to the shortest that fails.
-- **Against the real Worker**: the contract scenarios, and one two-device run of the generated schedule, through
-  `notebook-sync-net` to `wrangler dev` on the Linux machine, as `livetree task sync-worker`.
+- **Against the real Worker**: the contract scenarios, through the plain client above, and one two-device run of the
+  generated schedule, through `notebook-sync-net`, to `wrangler dev` on the Linux machine, as
+  `livetree task sync-worker`.
 - **Speed**: the budgets under "Applying a slice", in `livetree task speed`.
 - **The owner's real library is never synced in a test.** Tests use generated libraries under `/var/tmp`, a server on
   this machine and the test key store names; the shipped program has no server address until the owner asks for one.
