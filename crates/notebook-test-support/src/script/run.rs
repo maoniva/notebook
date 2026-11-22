@@ -413,24 +413,6 @@ impl ScriptRun {
         }
     }
 
-    fn check_over_selection_like(&self, name: &str) -> Result<(), String> {
-        let image = self
-            .host
-            .last_over_selection_image()
-            .map_err(|why| format!("expected what goes over the selection like {name}, but {why}"))?
-            .ok_or_else(|| {
-                format!(
-                    "expected what goes over the selection like {name}, but no frame has been drawn"
-                )
-            })?;
-        compare_with_stored_image(
-            image,
-            &self.stored_images,
-            name,
-            self.host.frame_channel_tolerance(),
-        )
-    }
-
     fn check_frame_like(&self, name: &str) -> Result<(), String> {
         let image = self
             .host
