@@ -78,8 +78,7 @@ impl SealingRoot {
 }
 
 fixed_bytes!(
-    /// The proof that admits one device to a library. Every device with the library key can work out every proof,
-    /// and the server takes each only once.
+    "The proof that admits one device to a library. Every device with the library key can work out every proof, and the server takes each only once.",
     AdmissionProof,
     32
 );
@@ -87,7 +86,7 @@ fixed_bytes!(
 secret_debug!(AdmissionProof);
 
 fixed_bytes!(
-    /// What the server holds to check the next admission proof: its SHA-256.
+    "What the server holds to check the next admission proof: its SHA-256.",
     AdmissionVerifier,
     32
 );
@@ -113,7 +112,11 @@ impl AdmissionVerifier {
     /// Whether `proof` hashes to this verifier, compared in constant time.
     #[must_use]
     pub fn admits(&self, proof: &AdmissionProof) -> bool {
-        let difference = self.0.iter().zip(proof.verifier().0).fold(0, |difference, (held, given)| difference | (held ^ given));
+        let difference = self
+            .0
+            .iter()
+            .zip(proof.verifier().0)
+            .fold(0, |difference, (held, given)| difference | (held ^ given));
         difference == 0
     }
 }

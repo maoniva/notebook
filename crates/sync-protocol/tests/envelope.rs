@@ -32,7 +32,8 @@ fn a_flipped_bit_another_name_subkey_library_or_version_byte_and_a_short_envelop
     let root = vector_root();
     let subkey = root.payload_subkey();
     let envelope = subkey.seal(NONCE, b"hello", NAME);
-    let other_library = SealingRoot::derive(&vector_key(), LibraryId::new(counting_from(0x20))).payload_subkey();
+    let other_library =
+        SealingRoot::derive(&vector_key(), LibraryId::new(counting_from(0x20))).payload_subkey();
 
     assert_eq!(
         [
@@ -69,7 +70,11 @@ fn the_block_payload_sealed_matches_the_vector_and_opens_back() {
     let subkey = vector_root().payload_subkey();
 
     assert_eq!(
-        (payload.len(), hex(&subkey.seal(NONCE, &payload, NAME)), subkey.open(&from_hex(sealed), NAME)),
+        (
+            payload.len(),
+            hex(&subkey.seal(NONCE, &payload, NAME)),
+            subkey.open(&from_hex(sealed), NAME)
+        ),
         (51, sealed.to_owned(), Some(payload.clone()))
     );
 }

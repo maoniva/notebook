@@ -8,14 +8,14 @@ use crate::identifiers::{DeviceId, LibraryId};
 use crate::keys::sha256;
 
 const SPKI_PREFIX: [u8; 26] = [
-    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce,
-    0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
+    0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
 ];
 
 const SIGNED_MESSAGE_CONTEXT: &[u8] = b"notebook/auth/v1";
 
 fixed_bytes!(
-    /// A device's public key in its SPKI encoding: a fixed prefix and the 65-byte uncompressed P-256 point.
+    "A device's public key in its SPKI encoding: a fixed prefix and the 65-byte uncompressed P-256 point.",
     SignPub,
     91
 );
@@ -23,7 +23,7 @@ fixed_bytes!(
 public_debug!(SignPub);
 
 fixed_bytes!(
-    /// The 32 random bytes the server answers a sign-in with, which the device signs.
+    "The 32 random bytes the server answers a sign-in with, which the device signs.",
     ChallengeNonce,
     32
 );
@@ -31,7 +31,7 @@ fixed_bytes!(
 public_debug!(ChallengeNonce);
 
 fixed_bytes!(
-    /// An ECDSA P-256 signature with SHA-256, as `r ‖ s`.
+    "An ECDSA P-256 signature with SHA-256, as `r ‖ s`.",
     SessionSignature,
     64
 );
@@ -39,7 +39,7 @@ fixed_bytes!(
 public_debug!(SessionSignature);
 
 bounded_bytes!(
-    /// A device's name sealed under the device subkey, as the server keeps it: 1 to 256 bytes.
+    "A device's name sealed under the device subkey, as the server keeps it: 1 to 256 bytes.",
     DeviceLabel,
     1,
     256
@@ -50,8 +50,8 @@ bounded_bytes!(
 pub struct DeviceKey(SigningKey);
 
 impl std::fmt::Debug for DeviceKey {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "DeviceKey({})", self.device_id().to_text())
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "DeviceKey({})", self.device_id().to_text())
     }
 }
 
@@ -117,7 +117,9 @@ impl SignPub {
         if prefix != SPKI_PREFIX || point[0] != 4 {
             return None;
         }
-        VerifyingKey::from_sec1_bytes(point).ok().map(DevicePublicKey)
+        VerifyingKey::from_sec1_bytes(point)
+            .ok()
+            .map(DevicePublicKey)
     }
 }
 
@@ -125,7 +127,8 @@ impl DevicePublicKey {
     /// Whether `signature` is this key's signature of `message`.
     #[must_use]
     pub fn verifies(&self, message: &[u8], signature: &SessionSignature) -> bool {
-        Signature::from_slice(&signature.0).is_ok_and(|signature| self.0.verify(message, &signature).is_ok())
+        Signature::from_slice(&signature.0)
+            .is_ok_and(|signature| self.0.verify(message, &signature).is_ok())
     }
 }
 
@@ -133,7 +136,12 @@ impl DevicePublicKey {
 /// bytes.
 #[must_use]
 pub fn auth_message(library: LibraryId, nonce: &ChallengeNonce) -> Vec<u8> {
-    [SIGNED_MESSAGE_CONTEXT, library.to_text().as_bytes(), &nonce.0].concat()
+    [
+        SIGNED_MESSAGE_CONTEXT,
+        library.to_text().as_bytes(),
+        &nonce.0,
+    ]
+    .concat()
 }
 
 /// A device as it introduces itself to a library.
@@ -176,7 +184,7 @@ impl DeviceRegistration {
         if self.sign_pub.public_key().is_none() {
             return Some(RegistrationProblem::NotP256);
         }
-        (self.sign_pub.device_id() != self.device_id).then_some(RegistrationProblem::DeviceIdIsNotTheHash)
+        (self.sign_pub.device_id() != self.device_id)
+            .then_some(RegistrationProblem::DeviceIdIsNotTheHash)
     }
 }
-

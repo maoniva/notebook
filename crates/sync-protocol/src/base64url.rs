@@ -8,7 +8,12 @@ pub fn encode_base64url(bytes: &[u8]) -> String {
         let first = group[0];
         let second = group.get(1).copied().unwrap_or(0);
         let third = group.get(2).copied().unwrap_or(0);
-        let digits = [first >> 2, (first & 3) << 4 | second >> 4, (second & 15) << 2 | third >> 6, third & 63];
+        let digits = [
+            first >> 2,
+            (first & 3) << 4 | second >> 4,
+            (second & 15) << 2 | third >> 6,
+            third & 63,
+        ];
         for digit in &digits[..=group.len()] {
             text.push(char::from(ALPHABET[usize::from(*digit)]));
         }
@@ -16,8 +21,10 @@ pub fn encode_base64url(bytes: &[u8]) -> String {
     text
 }
 
-/// The bytes that `text` encodes, or `None` unless it is base64url exactly as the server writes it: no padding, no
-/// other alphabet, no length that leaves a single character, and no bits left over in the last character.
+/// The bytes that `text` encodes, or `None` unless it is base64url exactly as the server writes it.
+///
+/// It refuses padding, any other alphabet, a length that leaves a single character, and bits left over in the last
+/// character.
 #[must_use]
 pub fn decode_base64url(text: &str) -> Option<Vec<u8>> {
     let characters = text.as_bytes();
@@ -26,10 +33,16 @@ pub fn decode_base64url(text: &str) -> Option<Vec<u8>> {
     }
     let mut bytes = Vec::with_capacity(characters.len() * 3 / 4);
     for group in characters.chunks(4) {
-        let digits = group.iter().map(|character| digit_value(*character)).collect::<Option<Vec<u8>>>()?;
-        let value = digits.iter().enumerate().fold(0_u32, |value, (place, digit)| {
-            value | u32::from(*digit) << (18 - 6 * place)
-        });
+        let digits = group
+            .iter()
+            .map(|character| digit_value(*character))
+            .collect::<Option<Vec<u8>>>()?;
+        let value = digits
+            .iter()
+            .enumerate()
+            .fold(0_u32, |value, (place, digit)| {
+                value | u32::from(*digit) << (18 - 6 * place)
+            });
         let [_, first, second, third] = value.to_be_bytes();
         let decoded = &[first, second, third][..group.len() - 1];
         let bits_left_over = value & ((1 << (32 - 8 * group.len())) - 1);
@@ -41,7 +54,7 @@ pub fn decode_base64url(text: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn digit_value(character: u8) -> Option<u8> {
+const fn digit_value(character: u8) -> Option<u8> {
     match character {
         b'A'..=b'Z' => Some(character - b'A'),
         b'a'..=b'z' => Some(character - b'a' + 26),

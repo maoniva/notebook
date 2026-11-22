@@ -41,7 +41,13 @@ impl Subkey {
     pub fn seal(&self, nonce: [u8; NONCE_LENGTH], plaintext: &[u8], associated: &[u8]) -> Vec<u8> {
         let sealed = self
             .cipher()
-            .encrypt(&Nonce::from(nonce), Payload { msg: plaintext, aad: associated })
+            .encrypt(
+                &Nonce::from(nonce),
+                Payload {
+                    msg: plaintext,
+                    aad: associated,
+                },
+            )
             .expect("AES-GCM seals anything shorter than 64 GiB");
         [[ENVELOPE_FORMAT].as_slice(), &nonce, &sealed].concat()
     }
@@ -55,6 +61,14 @@ impl Subkey {
         }
         let nonce: [u8; NONCE_LENGTH] = envelope[1..=NONCE_LENGTH].try_into().ok()?;
         let sealed = &envelope[1 + NONCE_LENGTH..];
-        self.cipher().decrypt(&Nonce::from(nonce), Payload { msg: sealed, aad: associated }).ok()
+        self.cipher()
+            .decrypt(
+                &Nonce::from(nonce),
+                Payload {
+                    msg: sealed,
+                    aad: associated,
+                },
+            )
+            .ok()
     }
 }

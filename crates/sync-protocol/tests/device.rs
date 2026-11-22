@@ -1,6 +1,6 @@
 use sync_protocol::{
-    CHALLENGE_LIFETIME, ChallengeNonce, DeviceKey, DeviceRegistration, RegistrationProblem, SESSION_LIFETIME,
-    SealingRoot, SessionSignature, SignPub, Timestamp, auth_message,
+    CHALLENGE_LIFETIME, ChallengeNonce, DeviceKey, DeviceRegistration, RegistrationProblem,
+    SESSION_LIFETIME, SealingRoot, SessionSignature, SignPub, Timestamp, auth_message,
 };
 
 use crate::{counting_from, from_hex, hex, vector_key, vector_library};
@@ -44,7 +44,9 @@ fn the_device_key_gives_the_vectors_spki_and_device_id() {
 
 #[test]
 fn a_scalar_outside_the_curve_order_makes_no_device_key() {
-    assert!(DeviceKey::from_scalar([0; 32]).is_none() && DeviceKey::from_scalar([0xff; 32]).is_none());
+    assert!(
+        DeviceKey::from_scalar([0; 32]).is_none() && DeviceKey::from_scalar([0xff; 32]).is_none()
+    );
 }
 
 #[test]
@@ -52,7 +54,10 @@ fn the_label_is_the_empty_name_sealed_under_the_device_subkey() {
     let subkey = SealingRoot::derive(&vector_key(), vector_library()).device_subkey();
     let label = vector_device().map(|device| hex(device.label(&subkey, [7; 12]).bytes()));
 
-    assert_eq!(label.as_deref(), Some("01070707070707070707070707b8eebfc12942157e2d84001a6f2f62f8"));
+    assert_eq!(
+        label.as_deref(),
+        Some("01070707070707070707070707b8eebfc12942157e2d84001a6f2f62f8")
+    );
 }
 
 #[test]
@@ -69,8 +74,12 @@ fn the_signed_message_is_the_context_the_library_id_and_the_nonce() {
 
 #[test]
 fn a_web_crypto_signature_and_one_the_device_makes_both_verify() {
-    let Some(device) = vector_device() else { panic!("the vector's scalar makes a key") };
-    let Some(public_key) = device.sign_pub().public_key() else { panic!("the device's key is on the curve") };
+    let Some(device) = vector_device() else {
+        panic!("the vector's scalar makes a key")
+    };
+    let Some(public_key) = device.sign_pub().public_key() else {
+        panic!("the device's key is on the curve")
+    };
 
     assert_eq!(
         [
@@ -83,19 +92,34 @@ fn a_web_crypto_signature_and_one_the_device_makes_both_verify() {
 
 #[test]
 fn a_signature_over_another_librarys_message_is_refused() {
-    let Some(device) = vector_device() else { panic!("the vector's scalar makes a key") };
-    let Some(public_key) = device.sign_pub().public_key() else { panic!("the device's key is on the curve") };
-    let other_library = auth_message(sync_protocol::LibraryId::new(counting_from(0x20)), &ChallengeNonce::new(counting_from(0)));
+    let Some(device) = vector_device() else {
+        panic!("the vector's scalar makes a key")
+    };
+    let Some(public_key) = device.sign_pub().public_key() else {
+        panic!("the device's key is on the curve")
+    };
+    let other_library = auth_message(
+        sync_protocol::LibraryId::new(counting_from(0x20)),
+        &ChallengeNonce::new(counting_from(0)),
+    );
 
     assert!(!public_key.verifies(&vector_message(), &device.sign(&other_library)));
 }
 
 #[test]
 fn a_registration_must_carry_a_p256_key_whose_hash_is_the_device_id() {
-    let Some(device) = vector_device() else { panic!("the vector's scalar makes a key") };
-    let Some(other) = DeviceKey::from_scalar(counting_from(1)) else { panic!("a small scalar makes a key") };
+    let Some(device) = vector_device() else {
+        panic!("the vector's scalar makes a key")
+    };
+    let Some(other) = DeviceKey::from_scalar(counting_from(1)) else {
+        panic!("a small scalar makes a key")
+    };
     let subkey = SealingRoot::derive(&vector_key(), vector_library()).device_subkey();
-    let registration = |sign_pub| DeviceRegistration { device_id: device.device_id(), label: device.label(&subkey, [7; 12]), sign_pub };
+    let registration = |sign_pub| DeviceRegistration {
+        device_id: device.device_id(),
+        label: device.label(&subkey, [7; 12]),
+        sign_pub,
+    };
 
     assert_eq!(
         [
@@ -103,14 +127,19 @@ fn a_registration_must_carry_a_p256_key_whose_hash_is_the_device_id() {
             registration(other.sign_pub()).problem(),
             registration(SignPub::new([0; 91])).problem(),
         ],
-        [None, Some(RegistrationProblem::DeviceIdIsNotTheHash), Some(RegistrationProblem::NotP256)]
+        [
+            None,
+            Some(RegistrationProblem::DeviceIdIsNotTheHash),
+            Some(RegistrationProblem::NotP256)
+        ]
     );
 }
 
 #[test]
 fn a_challenge_lives_60_seconds_and_a_session_7_days_to_the_millisecond() {
     let issued = Timestamp::new(1_800_000_000_000).unwrap_or_default();
-    let at = |milliseconds: u64| Timestamp::new(1_800_000_000_000 + milliseconds).unwrap_or_default();
+    let at =
+        |milliseconds: u64| Timestamp::new(1_800_000_000_000 + milliseconds).unwrap_or_default();
     let challenge = CHALLENGE_LIFETIME.expiry(issued);
     let session = SESSION_LIFETIME.expiry(issued);
 

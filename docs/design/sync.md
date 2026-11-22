@@ -299,6 +299,12 @@ The Solid tests to port beside these:
 | `services/sync/test/AuthExpiry.test.ts` | A challenge lives 60 s and a session 7 days, to the millisecond |
 | `services/sync/test/Recovery.test.ts`, `packages/sync-client/test/Account/Recovery.test.ts` (first two tests) | A proof admits a device and moves the counter; a used proof is refused and the next works; a wrong proof leaves the counter |
 
+`sync-protocol` holds the rules of these tests that need no server: the vectors, base64url, the bodies, the envelope,
+a key whose hash is not the device id, a signature over another library's message, the lifetimes of a challenge and a
+session, and a proof against its verifier and the next. What the server keeps between requests, such as the claim's
+retry, a challenge used once and bound to its device, `notLinked`, and a counter that moves, is tested on
+`sync-test-server` and the Worker by the contract scenarios under "Testing".
+
 ## Talking to the server
 
 Every body is JSON; bytes travel as unpadded base64url. The Worker refuses a body with a field it does not know, so
@@ -317,6 +323,13 @@ the client sends exactly these fields (after the changes in "The server"):
 | `DELETE /lib/:id` | | `{ok}` |
 | `GET /lib/:id/socket` | first frame `{"type":"hello","token":…}` | `ready`, `changesAvailable`, `libraryDeleted`, `unauthorized` |
 
+- **Refusals** are `{error}` with the HTTP status of each: `badRequest` (400, with a `message`), `unauthorized`,
+  `notLinked` and `deviceRevoked` (401), `notFound` (404), `generationMismatch` (409, with the `generation`),
+  `libraryExists` (409), `cursorExpired` (410), `tooLarge` (413), `retry` (429, with `retryAfter` in seconds, 1 to
+  86,400), `internal` (500) and `quotaExceeded` (507). `blobExists` is cut with the blobs; `deviceRevoked` stays
+  because the Worker still checks a device's revoked time when a session opens, though nothing now revokes one.
+- **The admission counter is at most 4,294,967,295**, since a proof's info holds it in four bytes; a reply with a
+  larger counter is refused as a body that breaks the protocol.
 - **A version is the server's sequence number** of the write that made it. A save with `expectedVersion: null`
   creates; with a version it updates and conflicts with any other live version.
 - **Limits the client keeps**: at most 400 records and 2,000,000 bytes of sealed payloads in one push, below the
@@ -859,11 +872,19 @@ Heavy libraries, each seen only by the crates beside it:
 | Kind | Libraries | Crates |
 |---|---|---|
 | Cryptography | `p256` 0.14.0 (with `ecdsa`), `aes-gcm` 0.11.1, `hkdf` 0.13.0, `sha2` 0.11.1 | `sync-protocol` |
-| JSON | `serde` 1.0.229, `serde_json` 1.0.154 | `sync-protocol` |
+| JSON | `serde_json` 1.0.154, on `serde` 1.0.229 | `sync-protocol` |
 | Network | `ureq` 3.5.2, `tungstenite` 0.30.0, `rustls` 0.23.46 (no default features, `ring`), `rustls-platform-verifier` 0.7.1, `ring` | `notebook-sync-net` |
 
 Versions were read from crates.io on 22 November 2026; those below 1.0 are pinned exactly (`docs/architecture.md`,
 "Libraries").
+
+- **`serde` is not kept to one crate.** winit and parley reach it already, so `layers.toml` names only `serde_json`
+  as heavy, seen by `sync-protocol` and by the `xtask` tool. A crate that depends on `sync-protocol` reaches
+  `serde_json` and the cryptography through it, and is added beside them in `layers.toml` when its code lands.
+- **No randomness in the cryptography.** `p256` and `aes-gcm` are built without default features, so neither brings
+  `getrandom`, which does not build for the web without a feature of its own. The device key is made from a scalar
+  of 32 random bytes the caller passes (and tries again in the rare case it is not below the curve's order), and a
+  signature takes its nonce from RFC 6979, which needs none.
 
 - **RustCrypto in the protocol, ring only under TLS.** `sync-protocol` must compile for the web and Android (rule 7).
   The RustCrypto crates are Rust alone; ring builds C and assembly for its target, which the check for Android cannot

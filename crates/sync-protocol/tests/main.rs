@@ -1,16 +1,24 @@
 //! Tests of `sync-protocol` through its public interface, against the literal values of `docs/design/sync.md` and
 //! the ported tests of the Solid rewrite.
 
+mod account;
 mod admission;
 mod base64url;
 mod device;
 mod envelope;
 mod keys;
+mod messages;
+mod routes;
+
+use std::fmt::Write as _;
 
 use sync_protocol::{LibraryId, LibraryKey};
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    bytes.iter().fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "{byte:02x}");
+        text
+    })
 }
 
 fn from_hex(text: &str) -> Vec<u8> {
@@ -24,12 +32,10 @@ fn counting_from<const N: usize>(first: u8) -> [u8; N] {
     std::array::from_fn(|index| first + u8::try_from(index).unwrap_or_default())
 }
 
-/// The library id `00 01 … 0f` of the design note's vectors.
 fn vector_library() -> LibraryId {
     LibraryId::new(counting_from(0))
 }
 
-/// The library key `10 11 … 1f` of the design note's vectors.
 fn vector_key() -> LibraryKey {
     LibraryKey::new(counting_from(0x10))
 }

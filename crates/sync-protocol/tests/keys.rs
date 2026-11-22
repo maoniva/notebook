@@ -21,7 +21,10 @@ fn the_payload_and_device_subkeys_match_the_vectors() {
     let root = SealingRoot::derive(&vector_key(), vector_library());
 
     assert_eq!(
-        [hex(root.payload_subkey().bytes()), hex(root.device_subkey().bytes())],
+        [
+            hex(root.payload_subkey().bytes()),
+            hex(root.device_subkey().bytes())
+        ],
         [
             "c424686a75604d5fa4f50e50c19759589d3ac5ac8e7ee20511f86475c1c351e7",
             "739dda5340ee2e6116069117df01e31a3225a65976fd2e7bfb34968e75feeab9",
@@ -32,7 +35,15 @@ fn the_payload_and_device_subkeys_match_the_vectors() {
 #[test]
 fn a_library_id_is_written_as_22_characters_of_base64url() {
     assert_eq!(
-        (vector_library().to_text(), LibraryId::parse("AAECAwQFBgcICQoLDA0ODw"), LibraryId::parse("AAECAwQFBgcICQoLDA0ODx")),
-        ("AAECAwQFBgcICQoLDA0ODw".to_owned(), Some(vector_library()), None)
+        (
+            vector_library().to_text(),
+            LibraryId::parse("AAECAwQFBgcICQoLDA0ODw"),
+            LibraryId::parse("AAECAwQFBgcICQoLDA0ODx")
+        ),
+        (
+            "AAECAwQFBgcICQoLDA0ODw".to_owned(),
+            Some(vector_library()),
+            None
+        )
     );
 }

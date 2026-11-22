@@ -13,27 +13,42 @@ pub struct OutOfRange {
 }
 
 impl fmt::Display for OutOfRange {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "must be an integer from {} to {}", self.smallest, self.largest)
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "must be an integer from {} to {}",
+            self.smallest, self.largest
+        )
     }
 }
 
 impl std::error::Error for OutOfRange {}
 
 macro_rules! bounded_number {
-    ($(#[$doc:meta])* $name:ident, $smallest:expr, $largest:expr) => {
-        $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+    ($doc:literal, $name:ident, $smallest:expr, $largest:expr) => {
+        #[doc = $doc]
+        #[derive(
+            Clone,
+            Copy,
+            Debug,
+            PartialEq,
+            Eq,
+            PartialOrd,
+            Ord,
+            Hash,
+            serde::Serialize,
+            serde::Deserialize,
+        )]
         #[serde(try_from = "u64", into = "u64")]
         pub struct $name(u64);
 
         impl $name {
-            /// The smallest value the field allows.
+            #[doc = "The smallest value the field allows."]
             pub const SMALLEST: Self = Self($smallest);
-            /// The largest value the field allows.
+            #[doc = "The largest value the field allows."]
             pub const LARGEST: Self = Self($largest);
 
-            /// The value `value`, or `None` outside the field's range.
+            #[doc = "The value `value`, or `None` outside the field's range."]
             #[must_use]
             pub const fn new(value: u64) -> Option<Self> {
                 match value {
@@ -42,7 +57,7 @@ macro_rules! bounded_number {
                 }
             }
 
-            /// The number.
+            #[doc = "The number."]
             #[must_use]
             pub const fn get(self) -> u64 {
                 self.0
@@ -53,7 +68,10 @@ macro_rules! bounded_number {
             type Error = OutOfRange;
 
             fn try_from(value: u64) -> Result<Self, OutOfRange> {
-                Self::new(value).ok_or(OutOfRange { smallest: $smallest, largest: $largest })
+                Self::new(value).ok_or(OutOfRange {
+                    smallest: $smallest,
+                    largest: $largest,
+                })
             }
         }
 
@@ -66,43 +84,42 @@ macro_rules! bounded_number {
 }
 
 bounded_number!(
-    /// Which life of a library a cursor and a push belong to. Every library stays at its first, 1.
+    "Which life of a library a cursor and a push belong to. Every library stays at its first, 1.",
     Generation,
     1,
     2_147_483_647
 );
 
 bounded_number!(
-    /// The server's sequence number of the write that made a record's copy.
+    "The server's sequence number of the write that made a record's copy.",
     Version,
     1,
     LARGEST_EXACT_NUMBER
 );
 
 bounded_number!(
-    /// A place in the server's sequence of writes, from 0 before the first: a cursor's position and its floor.
+    "A place in the server's sequence of writes, from 0 before the first: a cursor's position and its floor.",
     Sequence,
     0,
     LARGEST_EXACT_NUMBER
 );
 
 bounded_number!(
-    /// A time in whole milliseconds since the Unix epoch, in UTC.
+    "A time in whole milliseconds since the Unix epoch, in UTC.",
     Timestamp,
     0,
     LARGEST_EXACT_NUMBER
 );
 
 bounded_number!(
-    /// How many devices a library has admitted by proof, which names the proof the next admission uses. It is at
-    /// most the largest number of four bytes, since a proof's info holds it in four.
+    "How many devices a library has admitted by proof, which names the proof the next admission uses. It is at most the largest number of four bytes, since a proof's info holds it in four.",
     AdmissionCounter,
     0,
     4_294_967_295
 );
 
 bounded_number!(
-    /// How many seconds a refused device waits before it asks again.
+    "How many seconds a refused device waits before it asks again.",
     RetryAfter,
     1,
     86_400
@@ -156,10 +173,14 @@ pub struct Lifetime {
 }
 
 /// A sign-in challenge lives 60 seconds.
-pub const CHALLENGE_LIFETIME: Lifetime = Lifetime { milliseconds: 60_000 };
+pub const CHALLENGE_LIFETIME: Lifetime = Lifetime {
+    milliseconds: 60_000,
+};
 
 /// A session lives 7 days.
-pub const SESSION_LIFETIME: Lifetime = Lifetime { milliseconds: 604_800_000 };
+pub const SESSION_LIFETIME: Lifetime = Lifetime {
+    milliseconds: 604_800_000,
+};
 
 impl Lifetime {
     /// The lifetime in milliseconds.
@@ -171,6 +192,11 @@ impl Lifetime {
     /// When something issued at `issued` expires, no later than the largest time.
     #[must_use]
     pub fn expiry(self, issued: Timestamp) -> Timestamp {
-        Timestamp(issued.0.saturating_add(self.milliseconds).min(LARGEST_EXACT_NUMBER))
+        Timestamp(
+            issued
+                .0
+                .saturating_add(self.milliseconds)
+                .min(LARGEST_EXACT_NUMBER),
+        )
     }
 }
