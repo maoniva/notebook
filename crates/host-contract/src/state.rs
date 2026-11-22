@@ -71,8 +71,9 @@ pub enum PasteControl {
     /// The app draws it, and a press on it reads the clipboard through the app.
     Drawn,
     /// The host lays the platform's own paste control over the place [`Frame::paste_control`](crate::Frame) names,
-    /// and sends a press on it as [`TextCommand::Paste`](crate::TextCommand::Paste), since the platform asks the
-    /// person before an app reads the clipboard for a paste of its own.
+    /// and sends a press on it as
+    /// [`HostEventKind::PlatformPasteControlPressed`](crate::HostEventKind::PlatformPasteControlPressed), since the
+    /// platform asks the person before an app reads the clipboard for a paste of its own.
     Platform,
 }
 

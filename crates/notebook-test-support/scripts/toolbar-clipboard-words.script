@@ -22,12 +22,16 @@ clipboard answers
 refresh
 expect toolbar controls cut, copy, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 
-# Copy writes the selection to the clipboard, and Paste joins the row.
+# Copy writes the selection to the clipboard and hides the toolbar (`toolbar-hides-after-cut-copy-paste`), and Paste
+# joins the row when it shows again.
 click control for copy
 expect handled
 expect unanswered clipboard requests 1
 clipboard answers
 expect clipboard plain text "Lunch"
+platform asks for edit menu after a tap in place
+refresh
+clipboard answers
 refresh
 expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 

@@ -1,4 +1,4 @@
-use host_contract::{Appearance, EventOutcome, PasteControl, TextCommand};
+use host_contract::{Appearance, EventOutcome, PasteControl};
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
@@ -29,7 +29,7 @@ pub fn press_platform_paste_control(
         }
         Some(_) => {}
     }
-    Ok(host.send_text_command(TextCommand::Paste))
+    Ok(host.send_platform_paste_control_press())
 }
 
 /// Changes the platform's appearance, as the person does in the platform's settings.

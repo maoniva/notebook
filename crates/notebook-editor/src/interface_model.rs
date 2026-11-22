@@ -66,7 +66,8 @@ pub enum ToolbarShowing {
 /// is shown, with the composing text in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
-    /// An action from the action table, named by a control, the new note control or the pull.
+    /// An action from the action table, named by a control, the new note control or the pull. Cut, copy and paste
+    /// hide the toolbar first, as a press on the toolbar's control for one does its action and then hides it.
     Named(NamedAction),
     /// An action from the action table, named by a key or a text command. It is applied as [`Action::Named`] is,
     /// and one that moves the caret hides the toolbar first, whether or not the caret can move.
@@ -404,7 +405,7 @@ impl InterfaceModel {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
         let taken = match action {
-            Action::Named(named) => changed.apply_named(named, &mut applying)?,
+            Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
             Action::PlaceCaretAtLaunch(caret) => changed.place_caret_at_launch(caret),
             Action::FocusWindow(focused) => changed.focus_window(focused),

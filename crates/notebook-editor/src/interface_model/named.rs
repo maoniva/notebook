@@ -73,6 +73,17 @@ impl InterfaceModel {
         }
     }
 
+    pub(super) fn apply_named_by_control(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        if action.uses_clipboard() {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
+        self.apply_named(action, applying)
+    }
+
     pub(super) fn apply_named_by_key(
         &mut self,
         action: NamedAction,

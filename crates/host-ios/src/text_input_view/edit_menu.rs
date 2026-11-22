@@ -1,4 +1,4 @@
-use host_contract::{PLAIN_TEXT_FORMAT, TextCommand};
+use host_contract::PLAIN_TEXT_FORMAT;
 use objc2::rc::Retained;
 use objc2::runtime::{ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadOnly, sel};
@@ -83,7 +83,9 @@ impl TextInputView {
     }
 
     pub(super) fn paste_from_paste_control(&self) {
-        self.send_command(TextCommand::Paste);
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.with_host(|host, now| host.send_platform_paste_control_press(now));
+        }
     }
 }
 
