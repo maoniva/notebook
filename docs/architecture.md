@@ -409,6 +409,16 @@ presenting into the `CAMetalLayer`, not to the glass. The same budgets apply, th
 | Cold open, a later launch: from spawning the process to its first frame presented, the median of 10 | none | 170.2 ms, from 149.9 to 176.8; about 85 ms of it is `AppKit` launching before the window exists. A first launch, which compiles the graphics card's shaders, took 1.27 s (ADR 0010) |
 | Select All in the 8,200-block note | none | 569.5 ms from the key to its frame, 559.2 ms of it handling the key |
 
+- The driven window reads each frame it presents back from the graphics card. Until 20 November 2026 turning those
+  rows from BGRA into RGBA took about 44 ms a frame in release on the M1, so between keys 50 ms apart the processor
+  never went idle and kept its clocks up. Merge `0eb4981` (#111) made it take about 1 ms, and the Mac now idles
+  between keys, as it does while a person types into the app, which reads nothing back. Measured on 21 and 22
+  November 2026 at one sitting: the work for one keystroke 95 in 100 within 1.43 to 1.50 ms and a key press to its
+  frame 99 in 100 within 17.88 to 20.90 ms (median 13.7 to 14.8 ms) on `phase-1-fixes`, every key in one frame;
+  0.43 to 0.47 ms and 6.20 to 7.58 ms (median 5.3 to 5.5 ms) on the commit the table was measured at and on
+  `phase-1-fixes` with the old conversion; 0.45 ms and 11.30 ms (median 5.35 ms) with the new conversion followed
+  by a 44 ms busy wait. The app's own code did not slow down: the table's figures are those of a Mac kept busy.
+
 
 ### In the iOS simulator
 
@@ -443,6 +453,9 @@ app is within it. It is not part of `livetree task speed`, which runs on Linux.
 - The budget is relative, so that it holds at another refresh rate, where both are measured on the same display: the
   scrolls play one input a refresh. One more frame leaves room for one frame the trace counts at the edge of a refresh.
 - The drag of the scroll bar misses it: `docs/research/macos-scrolling.md` says why, and `docs/not-yet.md` holds it.
+- On 21 and 22 November 2026 the trackpad drag measured 15 to 20 frames late against `NSTextView`'s 2 on the commit
+  this table was measured at, and 12 to 18 against 1 to 2 on `phase-1-fixes`, at one sitting: over the budget on
+  both, so what changed is the Mac or how it was loaded, not the app.
 - The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
   `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").
 
