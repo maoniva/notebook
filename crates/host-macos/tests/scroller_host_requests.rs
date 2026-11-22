@@ -25,6 +25,7 @@ const WINDOW: ViewSize = ViewSize {
     width: 800.0,
     height: 600.0,
     scale: 2.0,
+    window_buttons: None,
     covered: Insets {
         top: 32.0,
         right: 0.0,

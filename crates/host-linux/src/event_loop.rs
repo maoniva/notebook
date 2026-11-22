@@ -18,7 +18,9 @@ use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{KeyPress, WheelDelta, WindowHost};
-use super::window_parts::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
+use super::window_parts::{
+    change_window, cursor_icon, log_frame_sizes, surface_size, window_attributes,
+};
 use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
@@ -198,6 +200,7 @@ impl<A: App> DesktopLoop<A> {
         if let Some(shape) = open.host.take_pointer_shape() {
             open.window.set_cursor(cursor_icon(shape).into());
         }
+        change_window(&*open.window, &open.host.take_window_changes());
         for request in open.host.take_input_method_requests() {
             tell_input_method(&*open.window, request, self.frame_log.as_ref());
         }
@@ -304,6 +307,7 @@ pub fn window_report(window: &dyn Window) -> WindowReport {
             y: position.y,
         }),
         maximised: window.is_maximized(),
+        full_screen: window.fullscreen().is_some(),
     }
 }
 

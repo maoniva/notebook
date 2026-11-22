@@ -1,12 +1,14 @@
 use std::time::{Duration, Instant};
 
 use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
+use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{App, Appearance, Frame, HostTime, Preferences, ScrollerName};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSAutoresizingMaskOptions, NSEvent, NSView, NSWorkspace,
+    NSAutoresizingMaskOptions, NSEvent, NSView, NSWindow, NSWindowButton, NSWindowStyleMask,
+    NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSRect};
 
@@ -182,7 +184,30 @@ pub fn view_size_of(view: &NSView) -> Option<ViewSize> {
         height: bounds.size.height,
         scale: if scale > 0.0 { scale } else { 1.0 },
         covered: covered_by_title_bar(bounds.size.height, window.contentLayoutRect().size.height),
+        window_buttons: window_buttons_in(view, &window),
     })
+}
+
+/// The rectangle that holds the window's close, minimise and zoom buttons, in `view`'s coordinates, or `None` in
+/// full screen, where they are gone.
+fn window_buttons_in(view: &NSView, window: &NSWindow) -> Option<Rect> {
+    if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
+        return None;
+    }
+    let in_view = |kind| {
+        let button = window.standardWindowButton(kind)?;
+        Some(button.convertRect_toView(button.bounds(), Some(view)))
+    };
+    let close = in_view(NSWindowButton::CloseButton)?;
+    let zoom = in_view(NSWindowButton::ZoomButton).unwrap_or(close);
+    let left = close.origin.x.min(zoom.origin.x);
+    let top = close.origin.y.min(zoom.origin.y);
+    let right = (close.origin.x + close.size.width).max(zoom.origin.x + zoom.size.width);
+    let bottom = (close.origin.y + close.size.height).max(zoom.origin.y + zoom.size.height);
+    Some(Rect::new(
+        Point::new(pixels_from_f64(left), pixels_from_f64(top)),
+        Size::new(pixels_from_f64(right - left), pixels_from_f64(bottom - top)),
+    ))
 }
 
 /// The preferences the platform is set to, as `view` sees its appearance.

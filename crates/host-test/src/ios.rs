@@ -20,6 +20,7 @@ pub const fn ios_state(size: Size) -> HostState {
             scale: Scale(1.0),
             covered: Insets::ZERO,
             keyboard: None,
+            window_buttons: None,
         },
         abilities: HostAbilities {
             primary_pointer: PointerKind::Finger,
@@ -32,6 +33,7 @@ pub const fn ios_state(size: Size) -> HostState {
             edit_menu: EditMenu::OnRequest("Open iOS Menu"),
             paste_control: host_contract::PasteControl::Platform,
             covered_top: host_contract::CoveredTop::TextOnly,
+            window_growth: host_contract::WindowGrowth::Never,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

@@ -27,7 +27,7 @@ pub use event_loop::run;
 pub use linux::{cache_folder, data_folder, emoji_font};
 pub use window_host::{
     InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
-    SurfaceSize, SurroundingText, WheelDelta, WindowHost, surrounding_text,
+    SurfaceSize, SurroundingText, WheelDelta, WindowChange, WindowHost, surrounding_text,
 };
 pub use window_placing::WindowReport;
 
@@ -36,7 +36,9 @@ pub use window_placing::WindowReport;
 pub mod parts {
     pub use crate::window_drawing::{WindowDrawing, WindowDrawingPreparation};
     pub use crate::window_host::winit_sends;
-    pub use crate::window_parts::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
+    pub use crate::window_parts::{
+        change_window, cursor_icon, log_frame_sizes, surface_size, window_attributes,
+    };
     pub use crate::winit_input_method::tell_input_method;
 }
 

@@ -20,6 +20,7 @@ const PHONE: ViewSize = ViewSize {
     width: 375.0,
     height: 812.0,
     scale: 3.0,
+    window_buttons: None,
     covered: Insets {
         top: 50.0,
         right: 0.0,
@@ -119,6 +120,7 @@ fn starts_the_app_with_the_ios_state_for_the_view() {
                     left: 0.0,
                 },
                 keyboard: None,
+                window_buttons: None,
             },
             abilities: IOS_ABILITIES,
             preferences: Preferences {
@@ -144,6 +146,7 @@ fn a_frame_is_drawn_into_the_view_s_device_pixels() {
                 width: 20.0,
                 height: 15.0,
                 scale: 2.0,
+                window_buttons: None,
                 covered: Insets::ZERO,
             },
             abilities: IOS_ABILITIES,

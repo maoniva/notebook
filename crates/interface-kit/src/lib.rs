@@ -5,7 +5,9 @@
 //! rounded bar of glass, says which control a point hits, follows the pointer to hover, hold and activate them,
 //! scrolls sideways inside the bar when it is narrower than its controls, slides the raised fill of a segmented control
 //! to a newly chosen segment, and draws them into a display list, faded part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
-//! scroller where the host has scrollers and with momentum of its own where it has none. Every size, colour and timing comes from its [`Theme`], whose
+//! scroller where the host has scrollers and with momentum of its own where it has none. [`Sidebars`] divides the
+//! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
+//! narrower by their inner edges, and ask the host for a wider window when there is no room. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer.
 
 mod bar_motion;
@@ -16,6 +18,8 @@ mod picture;
 mod plus;
 mod row;
 mod scroll_view;
+mod sidebars;
+mod spring_value;
 mod theme;
 
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
@@ -25,4 +29,9 @@ pub use fade::{Fade, FadeTimes};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};
+pub use sidebars::{
+    OpenSidebars, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths,
+    Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,
+};
+pub use spring_value::{SpringTimes, SpringValue};
 pub use theme::{ControlSizes, Theme};

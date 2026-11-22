@@ -35,6 +35,7 @@ impl<A: App> DrivenWindow<A> {
         let report = WindowReport {
             position: place.position,
             maximised: place.maximised,
+            full_screen: false,
         };
         self.parts.host.report_window(report, self.parts.time);
         self.end_turn();

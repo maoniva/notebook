@@ -79,6 +79,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     edit_menu: EditMenu::None,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
+    window_growth: host_contract::WindowGrowth::EitherSide,
 };
 
 /// How [`run`] opens its window.

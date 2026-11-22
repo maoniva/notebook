@@ -40,6 +40,21 @@ pub struct SurfaceSize {
     pub scale_factor: f64,
 }
 
+/// A change to the window that the app asked for, in pixels, which the window makes at once.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WindowChange {
+    /// The least size of the window's inside. A window under it is enlarged to it.
+    LeastSize(Size),
+    /// Widen the window's inside by `left` on its left and `right` on its right, keeping the rest where it is on the
+    /// screen.
+    Grow {
+        /// How far the left edge moves out.
+        left: f32,
+        /// How far the right edge moves out.
+        right: f32,
+    },
+}
+
 /// A key going down, as the platform reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyPress {
@@ -74,6 +89,7 @@ pub struct WindowHost<A: App> {
     text_input: Option<InputContentType>,
     input_method: InputMethodPushes,
     kept_requests: Option<Vec<HostRequest>>,
+    window_changes: Vec<WindowChange>,
     pub(crate) placing: WindowPlacing,
     thread_wakes: Arc<ThreadWakes>,
 }
@@ -118,6 +134,7 @@ impl<A: App> WindowHost<A> {
             text_input: None,
             input_method: InputMethodPushes::default(),
             kept_requests,
+            window_changes: Vec::new(),
             placing: WindowPlacing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
@@ -229,6 +246,14 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::StateChanged(self.state));
     }
 
+    pub(crate) fn follow_window_growth(&mut self, growth: host_contract::WindowGrowth, now: HostTime) {
+        if growth == self.state.abilities.window_growth {
+            return;
+        }
+        self.state.abilities.window_growth = growth;
+        self.deliver(now, HostEventKind::StateChanged(self.state));
+    }
+
     /// Passes the app the mouse moving to `x` and `y` device pixels from the surface's top left corner, and notes
     /// the place for the presses and scrolling input that follow.
     pub fn move_pointer(&mut self, x: f64, y: f64, now: HostTime) -> EventOutcome {
@@ -248,6 +273,11 @@ impl<A: App> WindowHost<A> {
     /// Passes the app a mouse button going up at the pointer.
     pub fn release_button(&mut self, button: PointerButton, now: HostTime) -> EventOutcome {
         self.pass_mouse(PointerPhase::Up, Some(button), now)
+    }
+
+    /// The changes to the window the app asked for since the last call, in order, for the window to make.
+    pub fn take_window_changes(&mut self) -> Vec<WindowChange> {
+        std::mem::take(&mut self.window_changes)
     }
 
     /// The pointer shape the app asked for since the last call, for the window to show, or `None` when it asked for
@@ -437,6 +467,12 @@ impl<A: App> WindowHost<A> {
                     self.input_method.stale = true;
                 }
                 HostRequest::TextInput(TextInputRequest::EndComposing) => end_composing = true,
+                HostRequest::SetMinimumWindowSize(size) => {
+                    self.window_changes.push(WindowChange::LeastSize(size));
+                }
+                HostRequest::GrowWindow { left, right, .. } => {
+                    self.window_changes.push(WindowChange::Grow { left, right });
+                }
                 HostRequest::Service { .. }
                 | HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
                 | HostRequest::SetScroller(_)
@@ -461,5 +497,6 @@ fn app_area(surface: SurfaceSize) -> AppArea {
         scale: Scale(pixels_from_f64(scale_factor)),
         covered: Insets::ZERO,
         keyboard: None,
+        window_buttons: None,
     }
 }

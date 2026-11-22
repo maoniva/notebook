@@ -16,7 +16,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use host_linux::parts::{
-    WindowDrawing, WindowDrawingPreparation, cursor_icon, log_frame_sizes, surface_size,
+    WindowDrawing, WindowDrawingPreparation, change_window, cursor_icon, log_frame_sizes, surface_size,
     tell_input_method, window_attributes,
 };
 use host_linux::{RunError, SurfaceSize, WheelDelta, WindowHost};
@@ -347,6 +347,7 @@ impl<A: App> DrivenWindow<A> {
         if let Some(shape) = self.parts.host.take_pointer_shape() {
             self.parts.window.set_cursor(cursor_icon(shape).into());
         }
+        change_window(&*self.parts.window, &self.parts.host.take_window_changes());
         for request in self.parts.host.take_input_method_requests() {
             tell_input_method(&*self.parts.window, request, Some(&self.parts.frame_log));
         }

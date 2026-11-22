@@ -2,7 +2,7 @@ use drawing::Colour;
 use host_contract::PointerKind;
 use text_layout::{ParagraphStyle, TextColours};
 
-use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring};
+use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -48,6 +48,10 @@ pub struct Theme {
     pub disabled_ink: Colour,
     /// The fill behind a label's highlighted text.
     pub label_highlight: Colour,
+    /// The spring a sidebar opens and closes on.
+    pub panel_spring: SpringTimes,
+    /// The hairline along a sidebar's inner edge.
+    pub pane_border: Colour,
 }
 
 /// The sizes controls are laid out with, in pixels, for one kind of pointer.
@@ -96,6 +100,10 @@ pub struct ControlSizes {
     pub selection_gap: u16,
     /// The least room between a bar of controls and the sides of the area it is placed in.
     pub bar_edge_room: u16,
+    /// How wide the place that drags a sidebar's inner edge is, centred on the edge.
+    pub sidebar_edge_handle_width: u16,
+    /// How thick the hairline along a sidebar's inner edge is.
+    pub sidebar_hairline_width: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.
@@ -128,6 +136,8 @@ impl ControlSizes {
         bar_gap: 8,
         selection_gap: 8,
         bar_edge_room: 12,
+        sidebar_edge_handle_width: 16,
+        sidebar_hairline_width: 1,
         label: ParagraphStyle {
             font_size: 14,
             line_height: 18,
@@ -171,6 +181,8 @@ impl ControlSizes {
         bar_gap: 8,
         selection_gap: 15,
         bar_edge_room: 16,
+        sidebar_edge_handle_width: 16,
+        sidebar_hairline_width: 1,
         label: ParagraphStyle {
             font_size: 17,
             line_height: 22,
@@ -262,6 +274,16 @@ impl Theme {
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
         label_highlight: Colour::opaque(255, 236, 153),
+        panel_spring: SpringTimes {
+            response_millis: 320,
+            damping_percent: 85,
+        },
+        pane_border: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 18,
+        },
     };
 
     /// Light ink on a dark row, for a mouse.
@@ -289,6 +311,12 @@ impl Theme {
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),
         label_highlight: Colour::opaque(94, 80, 24),
+        pane_border: Colour {
+            red: 255,
+            green: 255,
+            blue: 255,
+            alpha: 61,
+        },
         ..Self::LIGHT
     };
 

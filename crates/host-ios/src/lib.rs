@@ -80,6 +80,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     edit_menu: EditMenu::OnRequest("Open iOS Menu"),
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
+    window_growth: host_contract::WindowGrowth::Never,
 };
 
 /// How [`run`] starts the app.
