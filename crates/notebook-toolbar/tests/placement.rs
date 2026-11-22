@@ -62,7 +62,6 @@ struct Case {
     block_tops: Vec<(BlockId, f32)>,
     room: ToolbarRoom,
     toolbar: Size,
-    line_above_top: Option<f32>,
 }
 
 impl Case {
@@ -78,7 +77,6 @@ impl Case {
                 keyboard: None,
             },
             toolbar: Size::new(300.0, 36.0),
-            line_above_top: None,
         }
     }
 
@@ -90,7 +88,6 @@ impl Case {
             block_tops: vec![(first(), 196.0)],
             room: phone_room(Some(300.0)),
             toolbar: Size::new(358.0, 50.0),
-            line_above_top: None,
         }
     }
 
@@ -118,7 +115,6 @@ impl Case {
             SelectionOnScreen {
                 selection: self.selection,
                 rect: self.rect,
-                line_above_top: self.line_above_top,
                 block_top: &block_top,
                 comes_before: &comes_before,
             },
@@ -308,41 +304,16 @@ fn a_selection_that_does_not_overlap_the_last_centres_the_toolbar_on_it_again() 
 }
 
 #[test]
-fn a_finger_spans_the_room_16_in_from_its_sides_8_above_the_selection() {
-    assert_eq!(Case::touch().placed(), Some((16.0, 142.0)));
+fn a_finger_spans_the_room_16_in_from_its_sides_15_above_the_selection() {
+    assert_eq!(Case::touch().placed(), Some((16.0, 135.0)));
 }
 
 #[test]
-fn a_finger_floats_the_toolbar_8_above_the_line_over_the_selection_when_it_is_on_screen() {
-    let over_a_line = Case {
-        line_above_top: Some(174.0),
-        ..Case::touch()
-    };
-    assert_eq!(over_a_line.placed(), Some((16.0, 116.0)));
-    let line_under_the_covered_top = Case {
-        line_above_top: Some(40.0),
-        ..Case::touch()
-    };
-    assert_eq!(line_under_the_covered_top.placed(), Some((16.0, 142.0)));
-}
-
-#[test]
-fn a_finger_floats_the_toolbar_8_below_the_selection_when_the_room_above_is_too_short() {
+fn a_finger_floats_the_toolbar_15_below_the_selection_when_the_room_above_is_too_short() {
     assert_eq!(
         Case::touch().at(rect(100.0, 80.0, 120.0, 22.0)).placed(),
-        Some((16.0, 110.0))
+        Some((16.0, 117.0))
     );
-}
-
-#[test]
-fn a_finger_floats_the_toolbar_above_the_selection_when_the_line_over_it_leaves_too_little_room_and_so_does_the_keyboard()
- {
-    let case = Case {
-        line_above_top: Some(60.0),
-        room: phone_room(Some(684.0)),
-        ..Case::touch().at(rect(100.0, 120.0, 120.0, 22.0))
-    };
-    assert_eq!(case.placed(), Some((16.0, 62.0)));
 }
 
 #[test]
@@ -351,7 +322,7 @@ fn with_no_keyboard_a_finger_keeps_the_toolbar_clear_of_the_covered_bottom() {
         room: phone_room(None),
         ..Case::touch().at(rect(100.0, 780.0, 120.0, 22.0))
     };
-    assert_eq!(case.placed(), Some((16.0, 722.0)));
+    assert_eq!(case.placed(), Some((16.0, 715.0)));
 }
 
 #[test]
@@ -396,9 +367,9 @@ fn a_kind_change_at_a_caret_keeps_the_toolbar_and_a_caret_moved_along_places_it_
     assert_eq!(
         [tapped, titled, moved],
         [
-            Some((16.0, 142.0)),
-            Some((16.0, 142.0)),
-            Some((16.0, 155.0))
+            Some((16.0, 135.0)),
+            Some((16.0, 135.0)),
+            Some((16.0, 148.0))
         ]
     );
 }
@@ -416,7 +387,7 @@ fn a_carets_toolbar_stays_above_its_line_while_the_keyboard_falls() {
             .place(&mut placement)
         })
         .collect();
-    assert_eq!(places, [Some((16.0, 422.0)); 3]);
+    assert_eq!(places, [Some((16.0, 415.0)); 3]);
 }
 
 #[test]
@@ -496,12 +467,12 @@ fn a_kept_place_whose_block_is_not_laid_out_places_afresh_at_the_grown_selection
 }
 
 #[test]
-fn a_toolbar_under_a_caret_reaches_a_gap_of_8_and_its_height_below_it() {
+fn a_toolbar_under_a_caret_reaches_its_gap_to_the_selection_and_its_height_below_it() {
     assert_eq!(
         [
             toolbar_reach_below_caret(Size::new(358.0, 50.0), PointerKind::Finger),
             toolbar_reach_below_caret(Size::new(352.0, 36.0), PointerKind::Mouse),
         ],
-        [58.0, 44.0]
+        [65.0, 44.0]
     );
 }

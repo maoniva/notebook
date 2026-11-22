@@ -6,7 +6,7 @@
 # and grows in as on any hiding and showing (`toolbar-grows-and-shrinks-with-a-finger`), and while the drag lasts
 # nothing shows it, not even the platform asking for its edit menu, which the drag's end then answers.
 #
-# "Lunch" is selected, and the toolbar floats above it at 16 306 358 by 50, so it grows from its bottom edge, 356,
+# "Lunch" is selected, and the toolbar floats above it at 16 299 358 by 50, so it grows from its bottom edge, 349,
 # across from the middle of "Lunch", 48.5.
 
 note
@@ -21,9 +21,9 @@ platform asks for edit menu
 refresh
 wait 300 ms
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 expect toolbar opacity 255
-expect toolbar scale 1 about 48.5 356
+expect toolbar scale 1 about 48.5 349
 
 # The handle's first movement starts the drag, and the toolbar shrinks where it was: 30 ms in 200 and 0.8289, 60 ms in
 # 117 and 0.5686, and drawn at no opacity by 200 ms. The platform moving the selection and asking for its edit menu
@@ -39,11 +39,11 @@ refresh
 wait 30 ms
 refresh
 expect toolbar opacity 200
-expect toolbar scale 0.8289 about 48.5 356
+expect toolbar scale 0.8289 about 48.5 349
 wait 30 ms
 refresh
 expect toolbar opacity 117
-expect toolbar scale 0.5686 about 48.5 356
+expect toolbar scale 0.5686 about 48.5 349
 wait 140 ms
 refresh
 expect toolbar opacity 0
@@ -61,17 +61,17 @@ platform stops dragging the selection
 expect handled
 refresh
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 14
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 expect toolbar opacity 0
-expect toolbar scale 0.2 about 88 356
+expect toolbar scale 0.2 about 88 349
 wait 30 ms
 refresh
 expect toolbar opacity 70
-expect toolbar scale 0.4211 about 88 356
+expect toolbar scale 0.4211 about 88 349
 wait 236 ms
 refresh
 expect toolbar opacity 255
-expect toolbar scale 1 about 88 356
+expect toolbar scale 1 about 88 349
 refresh
 expect no frame
 
@@ -85,23 +85,23 @@ refresh
 wait 30 ms
 refresh
 expect toolbar opacity 200
-expect toolbar scale 0.8289 about 88 356
+expect toolbar scale 0.8289 about 88 349
 platform stops dragging the selection
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 expect toolbar opacity 200
-expect toolbar scale 0.8289 about 68 356
+expect toolbar scale 0.8289 about 68 349
 wait 266 ms
 refresh
 expect toolbar opacity 255
-expect toolbar scale 1 about 68 356
+expect toolbar scale 1 about 68 349
 
 # The caret dragged with the loupe hides the toolbar that a tap on the caret in place showed, and its end leaves the
 # toolbar hidden, as a caret shows it only on a tap in place.
 platform selects 6 to 6
 platform asks for edit menu after a tap in place
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 platform starts dragging the selection
 platform selects 11 to 11
 platform stops dragging the selection
@@ -120,4 +120,4 @@ refresh
 expect no toolbar
 platform asks for edit menu
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50

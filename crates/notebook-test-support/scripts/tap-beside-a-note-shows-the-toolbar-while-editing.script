@@ -31,12 +31,12 @@ tap at 195 20
 refresh
 expect caret at note 1 block 1 offset 0
 expect text input requests changed selection, raise keyboard
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 
 tap at 195 520
 refresh
 expect caret at note 1 block 1 offset 35
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 
 type "!"
 refresh

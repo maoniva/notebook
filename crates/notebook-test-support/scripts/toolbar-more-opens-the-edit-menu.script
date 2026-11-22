@@ -4,7 +4,7 @@
 #
 # Before the clipboard answers, the row is 857 wide, so its scroller scrolls at most 857 - 358 = 499: scrolled there,
 # the more control ends 6 inside the bar's right end, at 368. The menu floats 8 below the bar,
-# 306 + 50 + 8 = 364, its right end at the more control's, and its one item is 133 wide.
+# 299 + 50 + 8 = 357, its right end at the more control's, and its one item is 133 wide.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -16,15 +16,15 @@ refresh
 platform selects 0 to 5
 platform asks for edit menu
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 move scroller "toolbar row" to 499 settled
 refresh
-expect control for more at 330 312, 38 by 38
+expect control for more at 330 305, 38 by 38
 expect no control for open edit menu
 
 click control for more
 refresh
-expect control for open edit menu at 229 370, 133 by 38
+expect control for open edit menu at 229 363, 133 by 38
 expect hit kind at 300 389 toolbar
 
 # A tap on the paper closes the menu and hides the toolbar, as a tap anywhere outside the toolbar does, and puts the
@@ -53,7 +53,7 @@ expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
 platform selects 0 to 5
 platform asks for edit menu
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 expect no control for open edit menu
 expect edit menus shown 1
 refresh

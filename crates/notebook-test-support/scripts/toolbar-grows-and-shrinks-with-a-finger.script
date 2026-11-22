@@ -7,7 +7,7 @@
 # is drawn at 255 × p of 255 and at 0.2 + 0.8 × p of its size: 60 ms into the grow p is 0.6423, so 164 and 0.7139.
 # Its shadow, fill, edge and controls grow as one picture. The app asks for frames only while it grows or shrinks.
 #
-# "Lunch" is selected, and the toolbar floats above it at 16 306 358 by 50, so it grows from its bottom edge, 356,
+# "Lunch" is selected, and the toolbar floats above it at 16 299 358 by 50, so it grows from its bottom edge, 349,
 # across from the middle of "Lunch", 48.5.
 
 note
@@ -21,26 +21,26 @@ platform selects 0 to 5
 platform asks for edit menu
 refresh
 expect frame
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 expect toolbar opacity 0
-expect toolbar scale 0.2 about 48.5 356
+expect toolbar scale 0.2 about 48.5 349
 wait 30 ms
 refresh
 expect toolbar opacity 70
-expect toolbar scale 0.4211 about 48.5 356
+expect toolbar scale 0.4211 about 48.5 349
 wait 30 ms
 refresh
 expect toolbar opacity 164
-expect toolbar scale 0.7139 about 48.5 356
+expect toolbar scale 0.7139 about 48.5 349
 expect frame like toolbar-growing-with-a-finger
 wait 140 ms
 refresh
 expect toolbar opacity 255
-expect toolbar scale 1.0044 about 48.5 356
+expect toolbar scale 1.0044 about 48.5 349
 wait 66 ms
 refresh
 expect toolbar opacity 255
-expect toolbar scale 1 about 48.5 356
+expect toolbar scale 1 about 48.5 349
 refresh
 expect no frame
 
@@ -55,7 +55,7 @@ platform asks for edit menu
 refresh
 wait 30 ms
 refresh
-expect toolbar scale 0.4211 about 48.5 356
+expect toolbar scale 0.4211 about 48.5 349
 click control for bold
 expect handled
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
@@ -68,15 +68,15 @@ platform selects 6 to 6
 refresh
 expect no toolbar
 expect toolbar opacity 255
-expect toolbar scale 1 about 49.5 356
+expect toolbar scale 1 about 49.5 349
 wait 30 ms
 refresh
 expect toolbar opacity 200
-expect toolbar scale 0.8289 about 49.5 356
+expect toolbar scale 0.8289 about 49.5 349
 wait 30 ms
 refresh
 expect toolbar opacity 117
-expect toolbar scale 0.5686 about 49.5 356
+expect toolbar scale 0.5686 about 49.5 349
 expect frame like toolbar-shrinking-with-a-finger
 wait 140 ms
 refresh
@@ -95,24 +95,24 @@ expect toolbar opacity 164
 platform selects 6 to 6
 refresh
 expect toolbar opacity 164
-expect toolbar scale 0.7139 about 49.5 356
+expect toolbar scale 0.7139 about 49.5 349
 wait 60 ms
 refresh
 expect toolbar opacity 75
-expect toolbar scale 0.4367 about 49.5 356
+expect toolbar scale 0.4367 about 49.5 349
 platform selects 0 to 5
 platform asks for edit menu
 refresh
 expect toolbar opacity 75
-expect toolbar scale 0.4367 about 49.5 356
+expect toolbar scale 0.4367 about 49.5 349
 wait 60 ms
 refresh
 expect toolbar opacity 191
-expect toolbar scale 0.7985 about 49.5 356
+expect toolbar scale 0.7985 about 49.5 349
 wait 206 ms
 refresh
 expect toolbar opacity 255
-expect toolbar scale 1 about 49.5 356
+expect toolbar scale 1 about 49.5 349
 refresh
 expect no frame
 
@@ -129,20 +129,20 @@ refresh
 wait 60 ms
 refresh
 expect toolbar opacity 164
-expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
+expect paste control at 148 305 60 by 38 clipped to 16 299 358 by 50 rounded 25
 expect paste control opacity 164 taking no presses
-expect paste control scale 0.7139 about 136.5 356
+expect paste control scale 0.7139 about 136.5 349
 wait 206 ms
 refresh
 expect paste control opacity 255 taking presses
-expect paste control scale 1 about 136.5 356
+expect paste control scale 1 about 136.5 349
 platform selects 6 to 6
 refresh
 expect paste control opacity 255 taking no presses
 wait 60 ms
 refresh
 expect paste control opacity 117 taking no presses
-expect paste control scale 0.5686 about 136.5 356
+expect paste control scale 0.5686 about 136.5 349
 wait 140 ms
 refresh
 expect no paste control

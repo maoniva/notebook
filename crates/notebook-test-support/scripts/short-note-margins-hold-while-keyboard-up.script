@@ -29,7 +29,7 @@ type "Bread"
 refresh
 expect frame
 expect block tops 364 398 432
-expect viewport offset 8
+expect viewport offset 15
 
 keyboard hides
 refresh
