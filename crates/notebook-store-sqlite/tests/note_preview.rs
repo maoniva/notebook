@@ -1,5 +1,5 @@
 use notebook_model::{NoteId, OrderKey, Time};
-use notebook_store::{LaunchRequest, Save, StorageAnswer, StorageRequest};
+use notebook_store::{LaunchRequest, NoteBlock, Save, StorageAnswer, StorageRequest};
 use rusqlite::Connection;
 
 use crate::support::{
@@ -60,10 +60,26 @@ fn a_note_preview_is_its_first_line_that_is_not_blank_trimmed_and_cut_at_60_char
     );
 }
 
+fn put_before(asker: &mut Asker, mut note_block: NoteBlock, before: &OrderKey) {
+    note_block.block = notebook_model::Block::new(notebook_model::BlockParts {
+        order_key: OrderKey::between(None, Some(before)),
+        ..note_block.block.into_parts()
+    })
+    .expect("a block");
+    save(
+        asker,
+        Save {
+            blocks: vec![note_block],
+            ..Save::default()
+        },
+    );
+}
+
 #[test]
 fn a_note_preview_follows_a_block_added_changed_removed_and_moved_to_another_note() {
     let mut asker = Asker::open_new();
-    save(&mut asker, notebook_save(2, 2));
+    let notebook = notebook_save(2, 2);
+    save(&mut asker, notebook.clone());
     assert_eq!(
         previews(&mut asker),
         [
@@ -72,37 +88,19 @@ fn a_note_preview_follows_a_block_added_changed_removed_and_moved_to_another_not
         ]
     );
 
-    let first_key = notebook_save(2, 2).blocks[0].block.order_key().clone();
-    let mut added = note_blocks(0, &["added first"], 9).remove(0);
-    added.block = notebook_model::Block::new(notebook_model::BlockParts {
-        order_key: OrderKey::between(None, Some(&first_key)),
-        ..added.block.into_parts()
-    })
-    .expect("a block");
-    save(
+    let first_key = notebook.blocks[0].block.order_key().clone();
+    put_before(
         &mut asker,
-        Save {
-            blocks: vec![added],
-            ..Save::default()
-        },
+        note_blocks(0, &["added first"], 9).remove(0),
+        &first_key,
     );
     assert_eq!(previews(&mut asker)[0].1.as_deref(), Some("added first"));
-
-    let mut changed = note_blocks(0, &["changed"], 9).remove(0);
-    changed.block = notebook_model::Block::new(notebook_model::BlockParts {
-        order_key: OrderKey::between(None, Some(&first_key)),
-        ..changed.block.into_parts()
-    })
-    .expect("a block");
-    save(
+    put_before(
         &mut asker,
-        Save {
-            blocks: vec![changed],
-            ..Save::default()
-        },
+        note_blocks(0, &["changed"], 9).remove(0),
+        &first_key,
     );
     assert_eq!(previews(&mut asker)[0].1.as_deref(), Some("changed"));
-
     save(
         &mut asker,
         Save {
@@ -112,20 +110,9 @@ fn a_note_preview_follows_a_block_added_changed_removed_and_moved_to_another_not
     );
     assert_eq!(previews(&mut asker)[0].1.as_deref(), Some("note 0 block 0"));
 
-    let mut moved = notebook_save(2, 2).blocks.remove(0);
+    let mut moved = notebook.blocks[0].clone();
     moved.note = note_id(1);
-    moved.block = notebook_model::Block::new(notebook_model::BlockParts {
-        order_key: OrderKey::between(None, Some(notebook_save(2, 2).blocks[2].block.order_key())),
-        ..moved.block.into_parts()
-    })
-    .expect("a block");
-    save(
-        &mut asker,
-        Save {
-            blocks: vec![moved],
-            ..Save::default()
-        },
-    );
+    put_before(&mut asker, moved, notebook.blocks[2].block.order_key());
     assert_eq!(
         previews(&mut asker),
         [
