@@ -4,7 +4,7 @@ use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSArray, NSString};
 use objc2_ui_kit::{NSLayoutConstraint, UIColor, UIFont, UITextView, UIView, UIViewAutoresizing};
 
-use super::IOS_BODY_TEXT_SIZE;
+use host_ios::IOS_BODY_TEXT_SIZE;
 
 /// The root view of a scene that shows `text` in the platform's own `UITextView` in place of the app, with the caret
 /// at its start, for a scenario to compare the app with. The text view fills the scene, or with `above_keyboard` it

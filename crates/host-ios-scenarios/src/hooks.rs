@@ -14,10 +14,9 @@ use objc2_quartz_core::CACurrentMediaTime;
 use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView};
 
 use super::Scenario;
-use super::scenario_recording::record_scrolling;
-use super::scroll_view::HostScrollView;
-use super::text_input_view::TextInputView;
+use super::recording::record_scrolling;
 use host_apple::Utf16Range;
+use host_ios::AppScene;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const TEXT_READING_Y_BELOW_STATUS_BAR: f64 = 120.0;
@@ -29,8 +28,8 @@ const VERBS: [&str; 12] = [
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
 /// compares it with.
 pub enum HookTarget {
-    /// The app, through its scroll view and text input view.
-    App(Weak<HostScrollView>),
+    /// The app, through its scene as the host shows it.
+    App(AppScene),
     /// The `UITextView` the program shows in place of the app.
     Reference(Weak<UITextView>),
 }
@@ -46,11 +45,6 @@ thread_local! {
     static TARGET: RefCell<Option<HookTarget>> = const { RefCell::new(None) };
 }
 
-/// Keeps how the program runs a scenario until the scene connects, or nothing when it runs none.
-pub fn keep_scenario(scenario: Option<Scenario>) {
-    SCENARIO.with(|kept| kept.replace(scenario));
-}
-
 /// How the program runs a scenario, if it runs one.
 pub fn kept_scenario() -> Option<Scenario> {
     SCENARIO.with(|kept| kept.borrow().clone())
@@ -59,7 +53,8 @@ pub fn kept_scenario() -> Option<Scenario> {
 /// Listens for the scenario's Darwin notifications, each named the scenario's notification prefix and a verb, and
 /// acts on `target` for each. A verb's argument is read from `Documents/scenario-argument.txt` in the app's container,
 /// and what a verb reports goes to `Documents/state.json` or `Documents/point.txt` there.
-pub fn listen(target: HookTarget) {
+pub fn listen(scenario: Scenario, target: HookTarget) {
+    SCENARIO.with(|kept| kept.replace(Some(scenario)));
     TARGET.with(|kept| kept.replace(Some(target)));
     let (Some(center), Some(scenario)) = (
         CFNotificationCenter::darwin_notify_center(),
@@ -122,11 +117,7 @@ fn act(verb: &str, argument: &str) {
     TARGET.with(|target| {
         let target = target.borrow();
         match target.as_ref() {
-            Some(HookTarget::App(scroll_view)) => {
-                if let Some(scroll_view) = scroll_view.load() {
-                    act_on_app(&scroll_view, verb, argument);
-                }
-            }
+            Some(HookTarget::App(scene)) => act_on_app(scene, verb, argument),
             Some(HookTarget::Reference(text_view)) => {
                 if let Some(text_view) = text_view.load() {
                     act_on_reference(&text_view, verb, argument);
@@ -137,14 +128,15 @@ fn act(verb: &str, argument: &str) {
     });
 }
 
-fn act_on_app(scroll_view: &HostScrollView, verb: &str, argument: &str) {
+fn act_on_app(scene: &AppScene, verb: &str, argument: &str) {
     let units = argument.parse::<usize>().unwrap_or(0);
-    let Some(view) = scroll_view.text_input_view() else {
+    let Some(scroll_view) = scene.scroll_view() else {
         return;
     };
+    let caret = |units| scene.caret_rect_on_screen(units).unwrap_or_default();
     match verb {
         "dump" => {
-            let state = view.with_document(|document| InputState {
+            let state = scene.with_document(|document| InputState {
                 text: document.text(Utf16Range {
                     start: 0,
                     end: document.len(),
@@ -156,41 +148,46 @@ fn act_on_app(scroll_view: &HostScrollView, verb: &str, argument: &str) {
                 write_state(&state);
             }
         }
-        "focus" => {
-            view.becomeFirstResponder();
-        }
+        "focus" => scene.focus(),
         "select" => {
-            scroll_view.show_start();
-            view.select_and_tell(Utf16Range {
+            show_start(&scroll_view);
+            scene.select(Utf16Range {
                 start: units,
                 end: units,
             });
-            let caret = view.caret_rect_on_screen(units);
-            scroll_view.show_content_at(caret.origin.y - CARET_TOP_AFTER_SELECT);
+            show_content_at(&scroll_view, caret(units).origin.y - CARET_TOP_AFTER_SELECT);
         }
         "locate" => {
-            scroll_view.show_start();
-            write_point(view.caret_rect_on_screen(units));
+            show_start(&scroll_view);
+            write_point(caret(units));
         }
-        "place" => write_point(view.caret_rect_on_screen(units)),
+        "place" => write_point(caret(units)),
         "showat" => {
             let (units, y) = units_and_height_on_screen(argument);
-            scroll_view.show_start();
-            let caret = view.caret_rect_on_screen(units);
-            scroll_view.show_content_at(caret.origin.y - y);
+            show_start(&scroll_view);
+            show_content_at(&scroll_view, caret(units).origin.y - y);
         }
-        "undo" => view.undo_or_redo(true),
-        "redo" => view.undo_or_redo(false),
-        _ => act_on_app_scrolling(scroll_view, view, verb, argument),
+        "undo" => scene.undo_or_redo(true),
+        "redo" => scene.undo_or_redo(false),
+        _ => act_on_app_scrolling(scene, &scroll_view, verb, argument),
     }
 }
 
-fn act_on_app_scrolling(
-    scroll_view: &HostScrollView,
-    view: &TextInputView,
-    verb: &str,
-    argument: &str,
-) {
+fn show_start(scroll_view: &UIScrollView) {
+    show_content_at(scroll_view, -scroll_view.contentOffset().y);
+}
+
+fn show_content_at(scroll_view: &UIScrollView, distance: f64) {
+    let furthest = (scroll_view.contentSize().height - scroll_view.bounds().size.height).max(0.0);
+    let offset = scroll_view.contentOffset().y + distance;
+    scroll_view.setContentOffset_animated(CGPoint::new(0.0, offset.clamp(0.0, furthest)), false);
+    if let Some(root) = scroll_view.superview() {
+        root.setNeedsLayout();
+        root.layoutIfNeeded();
+    }
+}
+
+fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str, argument: &str) {
     match verb {
         "show" => {
             let furthest = scroll_view.contentSize().height - scroll_view.bounds().size.height;
@@ -199,15 +196,12 @@ fn act_on_app_scrolling(
                 "end" => furthest,
                 _ => 0.0,
             };
-            scroll_view.show_content_at(wanted - scroll_view.contentOffset().y);
-            let middle = view
-                .window()
-                .map_or_else(CGRect::default, |window| window.bounds());
-            write_point(middle);
+            show_content_at(scroll_view, wanted - scroll_view.contentOffset().y);
+            write_point(scene.window_bounds().unwrap_or_default());
         }
         "kinds" => {
             let mut kinds = String::new();
-            let (middle, runs) = view.hit_kinds_down_the_middle();
+            let (middle, runs) = scene.hit_kinds_down_the_middle().unwrap_or_default();
             for (kind, top, bottom) in runs {
                 let _ = writeln!(kinds, "{kind:?},{middle:.1},{top:.1},{bottom:.1}");
             }
@@ -215,12 +209,12 @@ fn act_on_app_scrolling(
         }
         "scrolled" => {
             let mut children = String::new();
-            for (name, offset) in scroll_view.child_offsets() {
+            for (name, offset) in scene.child_offsets() {
                 let _ = write!(children, ",{}={offset:.1}", name.0);
             }
             write_scrolled(scroll_view, argument, &children);
         }
-        "record" => record_app(scroll_view, view, argument),
+        "record" => record_app(scene, scroll_view, argument),
         _ => {}
     }
 }
@@ -277,23 +271,16 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str, children: &str) {
     let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
 }
 
-fn record_app(scroll_view: &HostScrollView, view: &TextInputView, argument: &str) {
-    let text_input_view = Weak::from(view);
+fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
+    let scene = scene.clone();
     let reading = move || {
-        text_input_view
-            .load()
-            .map(|view| {
-                let selection = view.with_document(|document| document.selected_range());
-                let width = view
-                    .window()
-                    .map_or(0.0, |window| window.bounds().size.width);
-                let shown = view.units_at_screen_point(CGPoint::new(
-                    width / 2.0,
-                    TEXT_READING_Y_BELOW_STATUS_BAR,
-                ));
-                text_reading(selection, shown)
-            })
-            .unwrap_or_default()
+        let selection = scene.with_document(|document| document.selected_range());
+        let width = scene
+            .window_bounds()
+            .map_or(0.0, |bounds| bounds.size.width);
+        let shown =
+            scene.units_at_screen_point(CGPoint::new(width / 2.0, TEXT_READING_Y_BELOW_STATUS_BAR));
+        text_reading(selection, shown)
     };
     record(scroll_view, argument, Box::new(reading));
 }

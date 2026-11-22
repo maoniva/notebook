@@ -93,8 +93,9 @@ and ⇧⌘Z, and UIKit's double tap, tap, triple tap and long press, then typing
 1. On Linux: `cargo run -p notebook-test-support --bin generate-library -- --text tools/ios-scenarios/note.txt
    --path <library>`, and copy the library to the Mac.
 2. On the Mac: `IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- cargo build --locked --release -p
-   notebook-ios --target aarch64-apple-ios-sim -j 2`, then `tools/bundle-ios.sh --identifier
-   com.avinoam.notebook-rust.scenarios target/aarch64-apple-ios-sim/release/notebook-ios <bundle.app>`.
+   notebook-ios-scenarios --target aarch64-apple-ios-sim -j 2`, then `tools/bundle-ios.sh --identifier
+   com.avinoam.notebook-rust.scenarios target/aarch64-apple-ios-sim/release/notebook-ios-scenarios <bundle.app>`.
+   The scenarios need `notebook-ios-scenarios`, which holds the hooks they drive; `notebook-ios` holds none.
 3. `livetree simulator run --wait -- bash tools/ios-scenarios/run-all.sh <bundle.app> <library>`. Each scenario's
    dumps, screenshots and `compare.txt` go to `/var/tmp/notebook-rust/ios-scenarios/<scenario>/`, and a line each to
    `summary.txt` there.

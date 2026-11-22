@@ -6,7 +6,8 @@
 # CFBundleVersion, is 0 unless --build-number gives another whole number; iOS takes a bundle with a higher one as an
 # update of an installed one. With --identifier the bundle takes another identifier, such as
 # com.avinoam.notebook-rust.scenarios for the text input scenarios, so that it is installed beside the app and never
-# over it. With --starter-library, the bundle carries that library file as starter-library.sqlite, which the app
+# over it; that bundle is made from a notebook-ios-scenarios binary, which holds the hooks the scenarios drive, and
+# the binary goes into the bundle under the name notebook-ios either way. With --starter-library, the bundle carries that library file as starter-library.sqlite, which the app
 # copies into its data folder when it starts with no library there.
 #
 # Usage: tools/bundle-ios.sh [--device] [--build-number <n>] [--identifier <identifier>]

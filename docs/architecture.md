@@ -59,12 +59,13 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the rules for an app in a scroll view the host owns; the UTF-16 document; the key rule; child scroll views; drawing onto a Metal layer; the main thread's wake and the wake timer | Notebook types |
-| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics | Notebook types |
+| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, and the scene watcher a scenario tool is told of the scene by | Notebook types |
 | `host-linux` | The host for Linux, on winit: its window, drawn on the graphics card through Vulkan, the window's input and input methods, and the X11 clipboard | Notebook types |
 | `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard | Notebook types |
 | `host-shared` | What every host shares: the frame log, the data folder rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
 | `host-test` | The test host | A window |
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
+| `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
@@ -81,7 +82,8 @@ the `notebook-` prefix. Crates without it are kit crates.
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
 
-Code that only a test or a test tool runs, such as a driven window or a trace of scrolling, lives in a test-only
+Code that only a test or a test tool runs, such as a driven window, a trace of scrolling or the iPhone's scenario
+hooks, lives in a test-only
 crate, which the programs that ship cannot depend on (ADR 0016, `docs/design/host-crates.md`).
 
 ### Layers
@@ -89,7 +91,7 @@ crate, which the programs that ship cannot depend on (ADR 0016, `docs/design/hos
 A crate depends only on crates in a lower layer.
 
 ```
-6  notebook-desktop    notebook-ios         notebook-script-driver    xtask
+6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-script-driver    xtask
 5  notebook-app
 4  notebook-toolbar
 3  notebook-editor     notebook-drawing     interface-kit
@@ -101,13 +103,14 @@ adapters, used only by layer 6 and by tests:
    host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite
 
 used only by tests and tools:
-   notebook-test-support    host-driving    host-test-apps
+   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
-and `notebook-ios` are the programs in `apps/`, `notebook-script-driver` is the developer program that runs a script
-against the real program (`docs/design/driving-a-host.md`), and `xtask` holds the checks. The
-script driver and `xtask` are tools, the only programs that may use the test-only crate. The file also lists the
+and `notebook-ios` are the programs in `apps/` that ship, `notebook-script-driver` is the developer program that runs
+a script against the real program (`docs/design/driving-a-host.md`), `notebook-ios-scenarios` is the iPhone program
+the text input scenarios install (`tools/ios-scenarios/`), and `xtask` holds the checks. Those three are tools, the
+only programs that may use the test-only crates. The file also lists the
 kit crates and which crates may see each heavy library, and the folders where `unsafe` may appear.
 
 ### Rules a check enforces
@@ -116,7 +119,7 @@ kit crates and which crates may see each heavy library, and the folders where `u
 2. A kit crate never depends on a `notebook-` crate.
 3. Heavy libraries appear only in the crates that wrap them: windowing libraries in `host-linux` and
    `host-driving`, graphics libraries in `drawing-vello`, and the renderer in `drawing-vello` alone; Apple bindings
-   in `host-apple`, `host-macos`, `host-ios` and `host-driving`, and in `drawing-vello` and `host-linux` only as
+   in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
    the graphics card and windowing libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
    libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
@@ -266,7 +269,7 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Renderer in tests | vello_cpu, on the processor, from the same drawing calls (ADR 0010) | `drawing-vello` |
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
-| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving` |
+| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 
 The clipboard is clipboard-rs rather than the survey's arboard because arboard writes only text, HTML and images

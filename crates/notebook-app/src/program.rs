@@ -9,24 +9,13 @@ use notebook_model::Time;
 use notebook_store::Storage;
 
 use crate::{
-    APP_IDENTIFIER, DriftLog, LibraryFileRefused, NotebookApp, named_library_file,
-    place_starter_library, prepare_library_file,
+    DriftLog, LibraryFileRefused, NotebookApp, named_library_file, place_starter_library,
+    prepare_library_file,
 };
 
 /// The environment variable that asks a program for its frame log: a line on standard error for each step of opening
 /// and for each frame presented, with the times, for measuring.
 pub const FRAME_LOG_VARIABLE: &str = "NOTEBOOK_FRAME_LOG";
-
-/// The environment variable that has the iOS program driven by a text input scenario (`tools/ios-scenarios/`).
-pub const SCENARIO_VARIABLE: &str = "NOTEBOOK_SCENARIO";
-
-/// The environment variable that names a text file the iOS program shows in the platform's own text view in place of
-/// the notebook, for a scenario to compare with.
-pub const TEXT_VIEW_REFERENCE_VARIABLE: &str = "NOTEBOOK_TEXT_VIEW_REFERENCE";
-
-/// The environment variable that has that text view end at the top of the keyboard rather than fill the scene.
-pub const TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD_VARIABLE: &str =
-    "NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD";
 
 /// The app a program hands its host, opened from the program's arguments and environment.
 #[derive(Debug)]
@@ -84,42 +73,6 @@ impl ProgramApp {
             Box::new(self.app)
         }
     }
-}
-
-/// A text input scenario the iOS program's environment asks for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TextInputScenario {
-    /// What the name of each Darwin notification that drives the scenario starts with, before its verb: the app's
-    /// identifier and `.scenario.`.
-    pub notification_prefix: String,
-    /// The text to show in the platform's own text view in place of the notebook, when one is named.
-    pub text_view_reference: Option<String>,
-    /// Whether that text view ends at the top of the keyboard, as [`TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD_VARIABLE`]
-    /// asks.
-    pub text_view_reference_above_keyboard: bool,
-}
-
-/// The text input scenario the environment asks for: none unless [`SCENARIO_VARIABLE`] is set, with the text of the
-/// file [`TEXT_VIEW_REFERENCE_VARIABLE`] names.
-///
-/// # Errors
-///
-/// Fails when the file named cannot be read.
-pub fn text_input_scenario() -> std::io::Result<Option<TextInputScenario>> {
-    if std::env::var_os(SCENARIO_VARIABLE).is_none() {
-        return Ok(None);
-    }
-    let text_view_reference = std::env::var_os(TEXT_VIEW_REFERENCE_VARIABLE)
-        .map(std::fs::read_to_string)
-        .transpose()?;
-    Ok(Some(TextInputScenario {
-        notification_prefix: format!("{APP_IDENTIFIER}.scenario."),
-        text_view_reference,
-        text_view_reference_above_keyboard: std::env::var_os(
-            TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD_VARIABLE,
-        )
-        .is_some(),
-    }))
 }
 
 /// The wall clock's time now, as a program passes it to the app at launch.

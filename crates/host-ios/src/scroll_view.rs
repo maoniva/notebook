@@ -309,22 +309,6 @@ impl HostScrollView {
         unsafe { (self.ivars().moving_refreshes).start(target, sel!(keepMovingRefreshRate:)) };
     }
 
-    /// Shows the start of the scroll view's content, at once, and lays it out.
-    pub fn show_start(&self) {
-        self.show_content_at(-self.contentOffset().y);
-    }
-
-    /// Moves the scroll view down by `distance` points, or as far as it goes, at once, and lays it out.
-    pub fn show_content_at(&self, distance: f64) {
-        let furthest = (self.contentSize().height - self.bounds().size.height).max(0.0);
-        let offset = self.contentOffset().y + distance;
-        self.setContentOffset_animated(CGPoint::new(0.0, offset.clamp(0.0, furthest)), false);
-        self.need_layout();
-        if let Some(root) = self.root() {
-            root.layoutIfNeeded();
-        }
-    }
-
     /// The text input view, in the scroll view's content.
     pub fn text_input_view(&self) -> Option<&TextInputView> {
         self.ivars().text_input_view.get().map(|view| &**view)

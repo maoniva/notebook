@@ -378,8 +378,8 @@ before it is called done.
 Steps 1 to 8 and 10 are on the branch `phase-1-fixes-host-crate-split`, each checked on Linux as the order of the
 moves says: `livetree task verify`, the tasks that run the real Linux program, and the Apple programs cross-built.
 Step 9, the iPhone's scenarios, is on `phase-1-fixes-host-ios-scenarios` on top of it, kept until the scenarios
-pass in the simulator, so this section and the rest of the repository describe the tree without it. Where the code
-made the move depart from the note:
+pass in the simulator; on that branch the documents describe the tree with it. Where the code made the move depart
+from the note:
 
 - **`release_arc` and `retain_arc` stay in `host-apple`**, public: `MainThreadWake` uses them as well as the iOS
   host's commit ends, so they have two users and not one.
@@ -413,6 +413,18 @@ made the move depart from the note:
   `tools/build-apple-linux.sh macos notebook-script-driver`, in place of new platform names.
 - **The two small copies stay.** Presenting a frame on Linux and the Mac's `unmark` are still written twice; merging
   them is a change of the driven windows' code, which the move did not need.
+- **The scene watcher has two calls, not one.** The `UITextView` reference takes the scene's place before the app's
+  views are made, so the host asks `root_in_place_of_app` first and tells `app_shown` only when it shows the app.
+  The trait's calls are built for iOS alone, so on every other platform it is empty and `IosOptions` still names
+  it; `IosOptions` is no longer `Clone` or `PartialEq`.
+- **`AppScene` has ten calls**: the scroll view, the text input document, focus, select, the caret's rectangle, the
+  text offset at a point, undo or redo, the hit kinds down the middle, the child scroll views' offsets and the
+  window's bounds. `show_start` and `show_content_at` moved into `host-ios-scenarios`, acting on the
+  `UIScrollView` and the scene's root, and left `host-ios`.
+- **`IOS_BODY_TEXT_SIZE` is public on every platform**, for the `UITextView` reference.
+- **`notebook-ios-scenarios` reads the scenario's three variables itself**; `notebook-app` lost
+  `TextInputScenario`, `text_input_scenario` and the variables' names. `tools/bundle-ios.sh` is unchanged but for
+  its comment: it puts whichever binary it is given into the bundle as `notebook-ios`.
 
 The shipped programs were checked on Linux after step 8: `notebook-desktop` cross-built for macOS holds neither
 `HostTraceRefreshTarget` nor `HostNativeReferenceDelegate`, which the script driver cross-built for macOS holds, and
