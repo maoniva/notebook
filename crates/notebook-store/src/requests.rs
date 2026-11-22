@@ -228,13 +228,14 @@ pub struct SavedSidebar {
     pub width: u32,
 }
 
-/// The sidebars as the device last had them, beside the notebook view on the desktop.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The sidebars as the device last had them, beside the notebook view on the desktop: each `None` until the person
+/// first opens, closes or resizes it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SavedSidebars {
     /// The notes sidebar.
-    pub notes: SavedSidebar,
+    pub notes: Option<SavedSidebar>,
     /// The info sidebar.
-    pub info: SavedSidebar,
+    pub info: Option<SavedSidebar>,
 }
 
 /// The text layout environment a save's heights were measured in, and when the save was made.
@@ -310,8 +311,8 @@ pub enum StorageAnswer {
     WindowPlace(Option<SavedWindowPlace>),
     /// The text size the person chose on this device, in whole pixels. `None` when they never changed it.
     TextSize(Option<u32>),
-    /// The sidebars as this device last had them, or `None` when none are saved.
-    Sidebars(Option<SavedSidebars>),
+    /// The sidebars as this device last had them.
+    Sidebars(SavedSidebars),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read.

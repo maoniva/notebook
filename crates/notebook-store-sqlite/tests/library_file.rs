@@ -83,7 +83,7 @@ const SCHEMA_HASHES: [(i64, &str); 6] = [
     (3, "e6f3fd0ad3d61921"),
     (4, "a6ebf59966f082e4"),
     (5, "47455a28176a84bc"),
-    (6, "4a04b5b7fa158242"),
+    (6, "e3815d79804e3960"),
 ];
 
 fn fnv1a_64(text: &str) -> u64 {

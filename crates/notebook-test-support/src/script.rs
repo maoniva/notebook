@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 mod block_lines;
 mod clipboard_steps;
+mod described_steps;
 mod drawn_frames;
 mod expectations;
 mod haptic_steps;

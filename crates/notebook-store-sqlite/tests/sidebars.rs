@@ -2,7 +2,7 @@ use notebook_store::{Save, SavedSidebar, SavedSidebars, StorageAnswer, StorageRe
 
 use crate::support::{Asker, new_library};
 
-fn read_sidebars(asker: &mut Asker) -> Option<SavedSidebars> {
+fn read_sidebars(asker: &mut Asker) -> SavedSidebars {
     match asker.ask(StorageRequest::ReadSidebars) {
         Ok(StorageAnswer::Sidebars(sidebars)) => sidebars,
         other => panic!("storage answers with the sidebars, not {other:?}"),
@@ -21,37 +21,40 @@ fn save_sidebars(asker: &mut Asker, sidebars: SavedSidebars) {
 }
 
 const NOTES_OPEN_AT_300: SavedSidebars = SavedSidebars {
-    notes: SavedSidebar {
+    notes: Some(SavedSidebar {
         open: true,
         width: 300,
-    },
-    info: SavedSidebar {
-        open: false,
-        width: 230,
-    },
+    }),
+    info: None,
 };
 
 #[test]
 fn a_new_library_file_holds_no_sidebars() {
     let mut asker = Asker::open_new();
-    assert_eq!(read_sidebars(&mut asker), None);
+    assert_eq!(read_sidebars(&mut asker), SavedSidebars::default());
 }
 
 #[test]
-fn saved_sidebars_are_read_back_after_reopening_and_a_later_save_replaces_them() {
+fn saved_sidebars_are_read_back_after_reopening_and_a_later_save_replaces_the_ones_it_carries() {
     let path = new_library();
     let mut asker = Asker::open(&path);
     save_sidebars(&mut asker, NOTES_OPEN_AT_300);
     asker.close();
     let mut asker = Asker::open(&path);
-    assert_eq!(read_sidebars(&mut asker), Some(NOTES_OPEN_AT_300));
-    let both_open = SavedSidebars {
-        info: SavedSidebar {
+    assert_eq!(read_sidebars(&mut asker), NOTES_OPEN_AT_300);
+    let info_alone = SavedSidebars {
+        notes: None,
+        info: Some(SavedSidebar {
             open: true,
             width: 480,
-        },
-        ..NOTES_OPEN_AT_300
+        }),
     };
-    save_sidebars(&mut asker, both_open);
-    assert_eq!(read_sidebars(&mut asker), Some(both_open));
+    save_sidebars(&mut asker, info_alone);
+    assert_eq!(
+        read_sidebars(&mut asker),
+        SavedSidebars {
+            notes: NOTES_OPEN_AT_300.notes,
+            ..info_alone
+        }
+    );
 }

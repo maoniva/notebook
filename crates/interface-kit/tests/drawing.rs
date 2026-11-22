@@ -231,7 +231,10 @@ const DOTS_AND_A_LINE: Picture = Picture {
 
 #[test]
 fn a_picture_is_scaled_from_its_grid_into_the_middle_of_its_control_and_drawn_in_the_ink() {
-    let mut row = Row::new(vec![Button::pictured(DOTS_AND_A_LINE)], Theme::LIGHT);
+    let mut row = Row::new(
+        vec![Button::pictured("Dots", DOTS_AND_A_LINE)],
+        Theme::LIGHT,
+    );
     row.place_at(Point::new(100.0, 50.0));
     assert_eq!(
         inside_the_bar(&row),
@@ -259,8 +262,8 @@ fn segments_share_a_track_and_the_one_on_is_raised() {
     let theme = Theme::LIGHT;
     let mut row = Row::of_items(
         vec![
-            RowItem::Control(Button::segment(&mut fonts, "T1", &theme)),
-            RowItem::Control(Button::segment(&mut fonts, "T2", &theme)),
+            RowItem::Control(Button::segment(&mut fonts, "Large Heading", "T1", &theme)),
+            RowItem::Control(Button::segment(&mut fonts, "Small Heading", "T2", &theme)),
             RowItem::Divider,
         ],
         theme,
@@ -300,7 +303,7 @@ fn the_raised_fill_slides_to_a_newly_chosen_segment_easing_out_from_where_it_is_
     let mut row = Row::new(
         ["T1", "T2", "Aa"]
             .iter()
-            .map(|text| Button::segment(&mut fonts, text, &theme))
+            .map(|text| Button::segment(&mut fonts, text, text, &theme))
             .collect(),
         theme,
     );

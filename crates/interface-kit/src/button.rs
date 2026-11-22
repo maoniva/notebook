@@ -2,23 +2,35 @@ use std::ops::Range;
 
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextStyle};
 
-use crate::{Picture, Theme};
+use crate::{Picture, Role, Theme};
 
-/// A control that does one thing when pressed, which can be shown on and can be disabled.
+/// A control that does one thing when pressed, which can be shown on and can be disabled, and which a person calls
+/// by its label.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Button {
     pub(crate) face: Face,
     pub(crate) shape: ButtonShape,
     pub(crate) on: bool,
     pub(crate) enabled: bool,
+    pub(crate) label: String,
+    pub(crate) role: Role,
+}
+
+/// Letters in a style, which a lettered button shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Letters<'a> {
+    /// The letters.
+    pub text: &'a str,
+    /// Their style.
+    pub style: TextStyle,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Face {
-    Text(ParagraphLayout),
+    Text(Box<ParagraphLayout>),
     Picture(Picture),
     Plus,
-    Room(ParagraphLayout),
+    Room(Box<ParagraphLayout>),
 }
 
 /// How wide a button is, and how it is drawn among its neighbours.
@@ -33,69 +45,95 @@ pub enum ButtonShape {
 }
 
 impl Button {
-    /// An enabled square button, not on, whose label is `text` in `style`, laid out in the theme's type for letters.
-    pub fn labelled(fonts: &mut Fonts, text: &str, style: TextStyle, theme: &Theme) -> Self {
-        Self::of_label(
-            lay_out_label(fonts, text, style, theme.sizes.label),
+    /// An enabled square button labelled `label`, not on, that shows `letters`, laid out in the theme's type for
+    /// letters.
+    pub fn lettered(fonts: &mut Fonts, label: &str, letters: Letters<'_>, theme: &Theme) -> Self {
+        Self::of(
+            label,
+            Face::Text(Box::new(lay_out_label(
+                fonts,
+                letters.text,
+                letters.style,
+                theme.sizes.label,
+            ))),
             ButtonShape::Square,
         )
     }
 
-    /// An enabled button, not on, as wide as `word` in the theme's type for words and the room on each side.
+    /// An enabled button labelled `word`, not on, as wide as `word` in the theme's type for words and the room on
+    /// each side.
     pub fn worded(fonts: &mut Fonts, word: &str, theme: &Theme) -> Self {
-        Self::of_label(
-            lay_out_label(fonts, word, TextStyle::PLAIN, theme.sizes.words),
-            ButtonShape::Worded,
-        )
-    }
-
-    /// An enabled button, not on, as wide as [`Self::worded`] makes it for `word`, which draws its fill but no word:
-    /// room for a control the platform draws over it.
-    pub fn worded_room(fonts: &mut Fonts, word: &str, theme: &Theme) -> Self {
-        Self {
-            face: Face::Room(lay_out_label(
+        Self::of(
+            word,
+            Face::Text(Box::new(lay_out_label(
                 fonts,
                 word,
                 TextStyle::PLAIN,
                 theme.sizes.words,
-            )),
-            shape: ButtonShape::Worded,
-            on: false,
-            enabled: true,
-        }
-    }
-
-    /// An enabled segment of a segmented control, not on, whose label is `text` in the theme's type for segments.
-    pub fn segment(fonts: &mut Fonts, text: &str, theme: &Theme) -> Self {
-        Self::of_label(
-            lay_out_label(fonts, text, TextStyle::PLAIN, theme.sizes.segment_label),
-            ButtonShape::Segment,
+            ))),
+            ButtonShape::Worded,
         )
     }
 
-    /// An enabled square button, not on, that shows `picture`.
-    #[must_use]
-    pub const fn pictured(picture: Picture) -> Self {
-        Self {
-            face: Face::Picture(picture),
-            shape: ButtonShape::Square,
-            on: false,
-            enabled: true,
-        }
+    /// An enabled button labelled `word`, not on, as wide as [`Self::worded`] makes it for `word`, which draws its
+    /// fill but no word: room for a control the platform draws over it.
+    pub fn worded_room(fonts: &mut Fonts, word: &str, theme: &Theme) -> Self {
+        Self::of(
+            word,
+            Face::Room(Box::new(lay_out_label(
+                fonts,
+                word,
+                TextStyle::PLAIN,
+                theme.sizes.words,
+            ))),
+            ButtonShape::Worded,
+        )
     }
 
-    /// An enabled square button, not on, that shows a plus: two bars [`ControlSizes::plus_length`] long crossing at
-    /// the button's middle, each with its edges on the device pixels.
+    /// An enabled segment of a segmented control labelled `label`, not on, that shows `text` in the theme's type for
+    /// segments.
+    pub fn segment(fonts: &mut Fonts, label: &str, text: &str, theme: &Theme) -> Self {
+        let mut segment = Self::of(
+            label,
+            Face::Text(Box::new(lay_out_label(
+                fonts,
+                text,
+                TextStyle::PLAIN,
+                theme.sizes.segment_label,
+            ))),
+            ButtonShape::Segment,
+        );
+        segment.role = Role::Segment;
+        segment
+    }
+
+    /// An enabled square button labelled `label`, not on, that shows `picture`.
+    #[must_use]
+    pub fn pictured(label: &str, picture: Picture) -> Self {
+        Self::of(label, Face::Picture(picture), ButtonShape::Square)
+    }
+
+    /// An enabled square button labelled `label`, not on, that shows a plus: two bars
+    /// [`ControlSizes::plus_length`] long crossing at the button's middle, each with its edges on the device pixels.
     ///
     /// [`ControlSizes::plus_length`]: crate::ControlSizes::plus_length
     #[must_use]
-    pub const fn plus() -> Self {
-        Self {
-            face: Face::Plus,
-            shape: ButtonShape::Square,
-            on: false,
-            enabled: true,
-        }
+    pub fn plus(label: &str) -> Self {
+        Self::of(label, Face::Plus, ButtonShape::Square)
+    }
+
+    /// The same button, as one that opens a menu: a [`Role::MenuButton`].
+    #[must_use]
+    pub const fn opening_menu(mut self) -> Self {
+        self.role = Role::MenuButton;
+        self
+    }
+
+    /// The same button, as an item of a menu: a [`Role::MenuItem`].
+    #[must_use]
+    pub const fn as_menu_item(mut self) -> Self {
+        self.role = Role::MenuItem;
+        self
     }
 
     /// How wide the button is and how it is drawn among its neighbours.
@@ -104,12 +142,20 @@ impl Button {
         self.shape
     }
 
-    const fn of_label(label: ParagraphLayout, shape: ButtonShape) -> Self {
+    /// What a person calls it.
+    #[must_use]
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    fn of(label: &str, face: Face, shape: ButtonShape) -> Self {
         Self {
-            face: Face::Text(label),
+            face,
             shape,
             on: false,
             enabled: true,
+            label: label.to_owned(),
+            role: Role::Button,
         }
     }
 

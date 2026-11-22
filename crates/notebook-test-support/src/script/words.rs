@@ -131,6 +131,10 @@ impl<'w> Values<'w> {
         self.one_of(&format!("\"{word}\""), &[(word, ())])
     }
 
+    pub const fn peek(&self) -> Option<&'w Word> {
+        self.words.first()
+    }
+
     pub fn next_is(&self, word: &str) -> bool {
         self.words
             .first()

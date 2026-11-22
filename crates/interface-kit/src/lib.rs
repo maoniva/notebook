@@ -8,10 +8,12 @@
 //! scroller where the host has scrollers and with momentum of its own where it has none. [`Sidebars`] divides the
 //! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
 //! narrower by their inner edges, and ask the host for a wider window when there is no room. Every size, colour and timing comes from its [`Theme`], whose
-//! [`ControlSizes`] depend on the pointer.
+//! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
+//! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
 mod bar_motion;
 mod button;
+mod describing;
 mod easing;
 mod fade;
 mod picture;
@@ -23,7 +25,11 @@ mod spring_value;
 mod theme;
 
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
-pub use button::{Button, ButtonShape};
+pub use button::{Button, ButtonShape, Letters};
+pub use describing::{
+    CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
+    ControlStates, DescribesControls, PlaceInSet, Role,
+};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};

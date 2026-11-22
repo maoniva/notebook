@@ -10,6 +10,9 @@ use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{quoted, read_expect_note};
 use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
+use crate::script::described_steps::{
+    DESCRIBED_STEPS, DescribedStep, read_move_pointer_to_control,
+};
 use crate::script::drawn_frames::DRAWN_STEPS;
 use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
@@ -46,6 +49,8 @@ pub enum Step {
     Scroller(ScrollerStep),
     /// A step about the sidebars and the window's room for them: input or an expectation.
     Sidebar(SidebarStep),
+    /// A step that names a control by its role and label: input or an expectation.
+    Described(DescribedStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
 }
@@ -139,6 +144,12 @@ const STEPS: &[(&str, ReadStep)] = &[
     ("wait", read_wait),
     ("repeat until no frame", read_repeat),
     ("move pointer to", |values| {
+        if values
+            .peek()
+            .is_some_and(|word| word.text.parse::<f32>().is_err())
+        {
+            return read_move_pointer_to_control(values);
+        }
         Ok(Step::Input(InputStep::Pointer(
             PointerStep::Move,
             PointerPlace::At(point(values)?),
@@ -317,6 +328,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         TOUCH_STEPS,
         SCROLLER_STEPS,
         SIDEBAR_STEPS,
+        DESCRIBED_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);

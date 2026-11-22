@@ -1,6 +1,7 @@
 //! Tests of `interface-kit` through its public interface.
 
 mod bar_motion;
+mod describing;
 mod drawing;
 mod fading;
 mod pressing;

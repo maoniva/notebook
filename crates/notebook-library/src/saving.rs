@@ -162,12 +162,12 @@ impl Saving {
         self.window_place = Some(place);
     }
 
-    pub const fn take_in_sidebars(&mut self, sidebars: Option<SavedSidebars>) {
-        self.saved_sidebars = sidebars;
+    pub const fn take_in_sidebars(&mut self, sidebars: SavedSidebars) {
+        self.saved_sidebars = Some(sidebars);
     }
 
-    pub const fn saved_sidebars(&self) -> Option<SavedSidebars> {
-        self.saved_sidebars
+    pub fn saved_sidebars(&self) -> SavedSidebars {
+        self.saved_sidebars.unwrap_or_default()
     }
 
     pub const fn keep_sidebars(&mut self, sidebars: SavedSidebars) {

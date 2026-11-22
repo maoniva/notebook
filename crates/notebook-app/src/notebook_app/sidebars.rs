@@ -109,10 +109,11 @@ impl NotebookApp {
             return;
         }
         let saved = self.library.sidebars_at_open();
-        let open = saved.map_or(self.sidebars_at_first_launch, |saved| OpenSidebars {
-            notes: saved.notes.open,
-            info: saved.info.open,
-        });
+        let first = self.sidebars_at_first_launch;
+        let open = OpenSidebars {
+            notes: saved.notes.map_or(first.notes, |notes| notes.open),
+            info: saved.info.map_or(first.info, |info| info.open),
+        };
         self.model = self.model.clone().with_open_sidebars(open);
         let width = |saved: Option<SavedSidebar>, first: u16| {
             saved.map_or_else(
@@ -121,8 +122,8 @@ impl NotebookApp {
             )
         };
         let widths = SidebarWidths {
-            left: width(saved.map(|saved| saved.notes), NOTES_SIDEBAR_WIDTHS.first),
-            right: width(saved.map(|saved| saved.info), INFO_SIDEBAR_WIDTHS.first),
+            left: width(saved.notes, NOTES_SIDEBAR_WIDTHS.first),
+            right: width(saved.info, INFO_SIDEBAR_WIDTHS.first),
         };
         let sidebars = Sidebars::new(sizes(), widths, theme_for(state))
             .with_buttons(true, false)
@@ -236,14 +237,14 @@ impl NotebookApp {
                 .max(1)
         };
         self.library.keep_sidebars(SavedSidebars {
-            notes: SavedSidebar {
+            notes: Some(SavedSidebar {
                 open: open.notes,
                 width: whole(widths.left),
-            },
-            info: SavedSidebar {
+            }),
+            info: Some(SavedSidebar {
                 open: open.info,
                 width: whole(widths.right),
-            },
+            }),
         });
     }
 }
