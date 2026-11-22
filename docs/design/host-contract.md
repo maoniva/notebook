@@ -589,7 +589,8 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   composing text stays, even on a platform whose way of letting go throws the text away.
 - `Start` while text input is already started changes the content type.
 - **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a
-  note just made, or the first note an empty library gets. It comes only while text input is started. A host whose
+  note just made, the first note an empty library gets, or the start or end of a note the person tapped the paper
+  above or below. It comes only while text input is started. A host whose
   platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host
   already takes the keys once text input is started, and does nothing.
 - **`Start` names the scroller the input text scrolls with**, or none for a field of the kit that does not scroll. A
@@ -859,7 +860,9 @@ code units with the platforms' way of placing inserted and marked text, and the 
   from the view arrives as `touchesCancelled:` and reaches the app as `Cancel`. A touch that starts where `hit_kind`
   answers `Background` goes on to UIKit and also reaches the app, as its `Down` and then its `Up`, or its `Cancel` when
   the scroll view's pan takes it: the app takes the tap as a click in a note view's margin, which puts the caret at
-  the note's start or end and so removes the selection (`tap-beside-notes-removes-the-selection`). A lifted list
+  the note's start or end and so removes the selection (`tap-beside-notes-removes-the-selection`), and sends
+  `RaiseKeyboard`, since UIKit's text gestures, which would raise the keyboard, do not begin there
+  (`tap-beside-a-note-raises-the-keyboard-on-ios`). A lifted list
   item holds the scroll view still with nothing more from the host: the touch the app took never begins the scroll
   view's pan (under "Settled by the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
