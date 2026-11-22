@@ -21,6 +21,8 @@ platform asks for edit menu
 expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 9
 expect text input requests none
 refresh
+wait 266 ms
+refresh
 expect no caret drawn
 expect frame like platform-sets-selection
 

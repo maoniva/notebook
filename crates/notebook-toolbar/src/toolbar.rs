@@ -1,5 +1,5 @@
 use drawing::Colour;
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     ClippedPlace, EditMenu, HostAbilities, HostTime, PasteControl, PlatformPasteControl,
     PointerEvent, PointerKind, ScrollAxis, ScrollBar,
@@ -98,7 +98,7 @@ impl Toolbar {
     pub fn new(fonts: &mut Fonts, theme: Theme, abilities: HostAbilities) -> Self {
         let pointer = abilities.primary_pointer;
         let edit_menu = abilities.edit_menu;
-        let theme = theme.sized_for(pointer);
+        let theme = theme.for_pointer(pointer);
         let all = match pointer {
             PointerKind::Finger => FINGER_CONTROLS,
             PointerKind::Mouse | PointerKind::Pen => MOUSE_CONTROLS,
@@ -175,9 +175,9 @@ impl Toolbar {
         self.stop_scrolling();
     }
 
-    /// Gives the toolbar another theme, such as on a change of appearance, sized for its pointer.
+    /// Gives the toolbar another theme, such as on a change of appearance, for its pointer.
     pub fn set_theme(&mut self, theme: Theme) {
-        let theme = theme.sized_for(self.pointer);
+        let theme = theme.for_pointer(self.pointer);
         if theme == self.theme {
             return;
         }
@@ -246,8 +246,8 @@ impl Toolbar {
     /// Where and how the platform's paste control goes over the Paste control, when the platform draws it, with the
     /// toolbar over `paper`: the control's whole place, clipped to the bar as the toolbar's own controls are, in the
     /// toolbar's ink on the bar's fill as it shows over the paper, which the bar's shadow leaves clear, opaque, since
-    /// the platform draws a see-through fill as black; `None` when none of it lies inside the bar. It is drawn whole
-    /// and takes presses, as the toolbar does while it is shown.
+    /// the platform draws a see-through fill as black; `None` when none of it lies inside the bar. It is drawn whole,
+    /// unscaled, and takes presses, as the toolbar does once it has come wholly.
     #[must_use]
     pub fn platform_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
         let index = self
@@ -266,6 +266,7 @@ impl Toolbar {
             ink: self.theme.ink,
             fill: self.theme.row_fill.over(paper),
             opacity: u8::MAX,
+            scaling: Scaling::new(rect.origin, 1.0),
             takes_presses: true,
         })
     }

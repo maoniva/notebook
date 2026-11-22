@@ -5,13 +5,13 @@ use host_contract::{
     PLAIN_TEXT_FORMAT, PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest,
     ServiceResult,
 };
-use interface_kit::{Fade, Theme};
+use interface_kit::{BarAppearance, BarLook, BarMotion, Theme};
 use notebook_editing::FRAGMENT_FORMAT;
 use notebook_editor::{Action, NamedAction, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
-    placement_input, toolbar_reach_below_caret, width_for_toolbar,
+    placement_input, toolbar_grows_from, toolbar_reach_below_caret, width_for_toolbar,
 };
 
 use super::NotebookApp;
@@ -26,11 +26,20 @@ pub struct ShownToolbar {
     pub(super) toolbar: Option<Toolbar>,
     placement: ToolbarPlacement,
     pub(super) placed: bool,
-    fade: Fade,
-    pub(super) opacity: u8,
+    pub(super) coming_and_going: ComingAndGoing,
     clipboard_check: Option<RequestId>,
     clipboard_holds_paste: bool,
     hidden_over: Option<Selection>,
+}
+
+/// How the toolbar comes and goes, as the last frame drew it.
+#[derive(Debug, Default)]
+pub struct ComingAndGoing {
+    appearance: BarAppearance,
+    pub(super) look: BarLook,
+    pub(super) come_wholly: bool,
+    pub(super) grows_from: Point,
+    hidden_since_last_frame: bool,
 }
 
 /// A toolbar control as the last frame drew it: the name of its action and the state it showed.
@@ -115,7 +124,8 @@ impl NotebookApp {
     pub(super) fn follow_toolbar_hidden(&mut self, by_cancel: bool) {
         self.toolbar.hidden_over = self.model.selection().filter(|_| by_cancel);
         self.toolbar.placement.forget();
-        if self.toolbar.opacity > 0 {
+        self.toolbar.coming_and_going.hidden_since_last_frame = true;
+        if self.toolbar.coming_and_going.look.opacity > 0 {
             self.requests.push(HostRequest::Frame);
         }
     }
@@ -183,7 +193,8 @@ impl NotebookApp {
         let mut shown = std::mem::take(&mut self.toolbar);
         let wanted = self.model.toolbar() == ToolbarShowing::Shown;
         if let Some(toolbar) = shown.toolbar.as_mut() {
-            if wanted && shown.opacity == 0 {
+            let coming = &shown.coming_and_going;
+            if wanted && !coming.appearance.is_shown() && coming.look.opacity == 0 {
                 toolbar.hide();
             }
             toolbar.advance(time);
@@ -192,14 +203,20 @@ impl NotebookApp {
         if let Some(toolbar) = shown.toolbar.as_mut().filter(|_| !shown.placed) {
             toolbar.stop_scrolling();
         }
-        let fade_times = theme_for(state).bar_fade;
-        shown.fade.show(shown.placed, time, fade_times);
-        shown.opacity = shown.fade.opacity(time, fade_times);
+        let motion = bar_motion_for(state);
+        let coming = &mut shown.coming_and_going;
+        let hidden_between_frames = std::mem::take(&mut coming.hidden_since_last_frame);
+        if shown.placed && hidden_between_frames {
+            coming.appearance = BarAppearance::default();
+        }
+        coming.appearance.show(shown.placed, time, motion);
+        coming.look = coming.appearance.look(time, motion);
+        coming.come_wholly = coming.appearance.is_whole(time, motion);
         let sliding = shown
             .toolbar
             .as_ref()
-            .is_some_and(|toolbar| shown.opacity > 0 && !toolbar.is_still());
-        if sliding || !shown.fade.is_still(time, fade_times) {
+            .is_some_and(|toolbar| coming.look.opacity > 0 && !toolbar.is_still());
+        if sliding || !coming.appearance.is_still(time, motion) {
             self.requests.push(HostRequest::Frame);
         }
         self.toolbar = shown;
@@ -207,7 +224,8 @@ impl NotebookApp {
 
     pub(super) fn draw_toolbar(&self, display_list: &mut DisplayList) {
         if let Some(toolbar) = self.toolbar.toolbar.as_ref() {
-            toolbar.draw(self.toolbar.opacity, display_list);
+            let coming = &self.toolbar.coming_and_going;
+            toolbar.draw(coming.look, coming.grows_from, display_list);
         }
     }
 
@@ -311,6 +329,7 @@ impl NotebookApp {
         let top_left = placement.place(&input)?;
         let room = input_room(state).uncovered();
         toolbar.place_at(top_left, room);
+        shown.coming_and_going.grows_from = toolbar_grows_from(toolbar.rect(), rect);
         Some(())
     }
 
@@ -422,6 +441,12 @@ impl NotebookApp {
             Size::new(f32::from(picture.text_width), bottom - start.origin.y),
         ))
     }
+}
+
+const fn bar_motion_for(state: HostState) -> BarMotion {
+    theme_for(state)
+        .for_pointer(state.abilities.primary_pointer)
+        .bar_motion
 }
 
 pub(super) const fn theme_for(state: HostState) -> Theme {

@@ -251,7 +251,7 @@ App::draw_frame(&mut self, request: FrameRequest) -> Frame
 
 FrameRequest { time: HostTime }
 Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<PlatformPasteControl> }
-PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour, opacity: u8, takes_presses: bool }
+PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour, opacity: u8, scaling: Scaling, takes_presses: bool }
 ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 ```
 
@@ -262,8 +262,12 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   the toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the
   platform's control follows the app's appearance rather than resolving the platform's colours itself. `opacity`,
   from 0 to 255, is how much of the toolbar under it shows as it fades, and the host shows that much of the
-  platform's control, so that it fades with the bar. `takes_presses` is `false` while the toolbar fades out, which
-  takes no press: the host's control then takes no touch, which goes where it would without the control.
+  platform's control, so that it fades with the bar. `scaling` is how the toolbar is scaled about a point of the app
+  area as it grows in or shrinks away, with a finger (`docs/design/toolbar.md`); the place and the clip are at the
+  toolbar's whole size, and the host scales the platform's control, clip and all, about that point, so that it stays
+  on the bar. `takes_presses` is `false` until the toolbar has come wholly and while it goes, when it takes no press
+  on its own control: the host's control then takes no touch, which goes where it would without the control. A press
+  on the control comes back as `HostEventKind::PlatformPasteControlPressed`.
   `ClippedPlace` says nothing about paste, so that another view of the platform's laid over the app's drawing could
   take one; there is no general ability for such views while this is the only one.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
@@ -773,7 +777,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
-| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `TextCommand::Paste` (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
+| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `PlatformPasteControlPressed`, which the app takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
@@ -1107,6 +1111,7 @@ pub enum HostEventKind {
     ScrollerMoved { scroller: ScrollerName, scroller_offset: f64, motion: ScrollerMotion },
     TextCommand(TextCommand),
     EditMenuWanted { after_tap_in_place: bool },
+    PlatformPasteControlPressed,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
 }

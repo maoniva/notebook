@@ -1,4 +1,4 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Scaling};
 
 use crate::{Colour, FontData};
 
@@ -82,6 +82,14 @@ pub enum DisplayItem {
     Faded {
         /// How much of the picture shows: from 0 for none of it to 255 for all of it.
         opacity: u8,
+        /// What is drawn, from back to front.
+        items: DisplayList,
+    },
+    /// Items drawn smaller or larger about a point, as a bar of controls growing in or shrinking away is: every
+    /// shape, glyph, clip and shadow among them, its blur included, is drawn as it would be at the scaled size.
+    Scaled {
+        /// The point the items are scaled about, and by how much.
+        scaling: Scaling,
         /// What is drawn, from back to front.
         items: DisplayList,
     },

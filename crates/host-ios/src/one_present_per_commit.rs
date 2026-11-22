@@ -48,6 +48,14 @@ impl OnePresentPerCommit {
         }
     }
 
+    /// Whether a frame drawn in this commit is held for the next refresh, where a layout pass presents it once the
+    /// commit ends: another layout pass in this commit would only hold the next frame too, and keep the commit from
+    /// ending.
+    #[must_use]
+    pub const fn holds_frame_for_next_refresh(&self) -> bool {
+        self.frame_held
+    }
+
     /// Notes that a frame reached the layer in this commit.
     pub const fn note_presented(&mut self) {
         self.presented_in_commit = true;

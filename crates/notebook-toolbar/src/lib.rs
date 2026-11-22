@@ -21,7 +21,8 @@ pub use controls::{
 };
 pub use placement::{
     PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
-    selection_keeps_toolbar_place, toolbar_reach_below_caret, width_for_toolbar,
+    selection_keeps_toolbar_place, toolbar_grows_from, toolbar_reach_below_caret,
+    width_for_toolbar,
 };
 pub use row_scrolling::TOOLBAR_ROW_SCROLLER;
 pub use toolbar::{SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};

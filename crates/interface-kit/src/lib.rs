@@ -8,6 +8,7 @@
 //! scroller where the host has scrollers and with momentum of its own where it has none. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer.
 
+mod bar_motion;
 mod button;
 mod easing;
 mod fade;
@@ -16,6 +17,7 @@ mod row;
 mod scroll_view;
 mod theme;
 
+pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use button::{Button, ButtonShape};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};

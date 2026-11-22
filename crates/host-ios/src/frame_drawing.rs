@@ -74,6 +74,11 @@ impl FrameDrawing {
         !self.visible || self.layer_drawing.is_none()
     }
 
+    /// Whether a frame drawn in this commit waits for the next refresh to be presented.
+    pub const fn holds_frame_for_next_refresh(&self) -> bool {
+        self.presents.holds_frame_for_next_refresh()
+    }
+
     /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.
     pub const fn frame_owed(&self) -> bool {
         self.frame_owed

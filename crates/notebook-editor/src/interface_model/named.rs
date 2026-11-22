@@ -73,6 +73,20 @@ impl InterfaceModel {
         }
     }
 
+    pub(super) fn apply_named_by_control(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        if matches!(
+            action,
+            NamedAction::Cut | NamedAction::Copy | NamedAction::Paste
+        ) {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
+        self.apply_named(action, applying)
+    }
+
     pub(super) fn apply_named_by_key(
         &mut self,
         action: NamedAction,
