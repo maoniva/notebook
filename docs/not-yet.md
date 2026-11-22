@@ -237,5 +237,6 @@ Left out of the sync phase, when its scope was agreed and in `docs/design/sync.m
 | Showing the person what a plain field lost when both devices changed it. The server's value wins silently | `notebook-sync`, `notebook-app` |
 | Telling the server's limits and failures apart. Over the quota, over a daily limit of the free plan and the server down all show "Sync unavailable" and retry with the backoff | the Worker, `notebook-sync` |
 | Syncing a library larger than a day's rows written on Cloudflare's free plan, about 33,000 records (`docs/research/cloudflare-free-plan.md`). Such a library is not supported | `notebook-sync`, or a paid plan |
+| A build reading `config/sync-server`. `tools/deploy-sync-worker.sh` writes the deployed address there, and nothing on `phase-3-sync` reads it yet, nor `NOTEBOOK_SYNC_SERVER` | `notebook-sync-net` or the app's build, with the bundle scripts' option to build with the address |
 | Choosing the sync server from inside the app. Its address is built into the program | the settings sheet |
 | Sync on the Mac until it is signed with a profile: the host's key store is unavailable, and the app shows no sync status | `tools/bundle-mac-linux.sh`, with the owner's profile |

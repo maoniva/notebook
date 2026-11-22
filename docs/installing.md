@@ -203,3 +203,48 @@ the next, and telling the person why a library was refused, are not built (`docs
   for development.
 - A development profile lasts a year. When Xcode's team profile has expired, opening any iOS project in Xcode with
   the team signed in makes a new one.
+
+## Deploying the sync Worker
+
+The sync Worker in `services/sync` runs on the owner's Cloudflare account, on the free plan
+(`docs/research/cloudflare-free-plan.md`). On Linux, from the checkout that builds the apps:
+
+```sh
+tools/deploy-sync-worker.sh
+```
+
+It is a wizard of seven stages, and the first three are the owner's alone, since they need the owner's email and
+browser. The account, the subdomain and the token were made on 22 November 2026, so a run now skips them.
+
+1. **Owner: a Cloudflare account**, with its email confirmed. Workers Free is the default; choose nothing paid.
+2. **Owner: the `workers.dev` subdomain**, in Workers & Pages, "Your subdomain". The Worker's address is
+   `notebook-sync.<subdomain>.workers.dev`, from `name` in `services/sync/wrangler.toml`.
+3. **Owner: an API token**: Account API tokens, Create Token, the "Edit Cloudflare Workers" policy, scoped to the one
+   account; and the account id. The wizard keeps both in `~/.config/notebook-rust-cloudflare/.env`, at mode 0600 in a
+   folder at mode 0700, as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, the names wrangler reads. When that
+   file is there it asks for nothing, and when it lacks either line it stops and leaves the file alone. The token is
+   never in the repository, a commit or a log, and the wizard never prints it.
+4. `wrangler whoami`, after installing the Worker's locked packages. A refused token stops the wizard.
+5. `wrangler deploy` from `services/sync`, after a yes. The first deploy applies migration `v1`; a later one
+   replaces the code and keeps every library. The address is the one the deploy names.
+6. `GET <address>/health`, sent as `NotebookRust/setup (sync)` because `workers.dev` refuses some default agents
+   with error 1010, until it answers `{"ok":true}` (up to a minute).
+7. The address is written to `config/sync-server` in this checkout. Git ignores it.
+
+The Worker has no secrets, so nothing is put with `wrangler secret put`. Running the wizard again deploys again.
+
+### How a build gets the address
+
+Each program is built with no server address and syncs nothing, so the shipped program has none until the owner
+runs the wizard and asks for a build with it (`docs/design/sync.md`, the protocol):
+
+- A build asked for the address builds in the one in `config/sync-server`. The bundle and install scripts build with
+  no address unless they are asked for one, so the owner's real library on the Mac is first synced only when the
+  owner says so.
+- A developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the Worker that
+  `livetree task sync-worker-dev` starts.
+- Reading either is not built yet (`docs/not-yet.md`); the wizard writes the file now so that the build which reads
+  it finds it.
+
+`livetree task deploy-sync-worker-test` runs the wizard end to end with no account, against a stand-in wrangler that
+starts the real Worker locally, and checks every step but the three that are the owner's.
