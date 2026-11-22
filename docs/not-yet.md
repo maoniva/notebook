@@ -218,6 +218,15 @@ Left out of the sidebars phase when its scope was agreed, before any of it was b
 | Exporting a note as Markdown to the system's Trash before it is deleted permanently, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"). A note deleted permanently from Recently Deleted is gone. | `notebook-library`, and a host ability for the system's Trash |
 | Moving a deleted notebook and its notes to the system's Trash, as the Swift app did. Delete Notebook asks first, naming the notebook and how many notes it holds, and then removes them for good. | `notebook-library`, with the export above |
 
+Left out by the sidebars' design (`docs/design/sidebars.md`), before any of it was built:
+
+| Missing | Where it plugs in |
+|---|---|
+| Growing the window on its other side when a screen's edge stops the side asked for. A sidebar that opens against the screen's edge gets what room there is on its own side, and the text column narrows for the rest, where the Swift app grew the window the other way and moved the text. | the hosts' `GrowWindow`, with a way for the app to say a growth may go either way |
+| Growing the window on Linux along the sidebar's spring. The Linux host makes every growth at once, so the window jumps wide and the sidebar then slides in. | `host-linux`, stepping `request_inner_size` on frames |
+| Learning at once that the platform ignored a growth. A window a tiling window manager holds, or one against the screen's edge, widens by less than asked or not at all; the app finds out when the sidebar's spring settles, about 0.4 s later, and only then narrows the text column, so the sidebar covers the column's edge until then. | `host-linux`, reporting `window_growth` as `Never` for a window it can tell is held; the app, where it cannot |
+| A sideways swipe that follows the fingers on X11. winit reports a trackpad's scrolling there as a wheel with no gesture, so a swipe opens or closes a sidebar in one step once it has travelled 70. | `host-linux`, with the row on a trackpad's momentum on X11 |
+
 Left out of the sync phase, when its scope was agreed and in `docs/design/sync.md`, before any of it was built:
 
 | Missing | Where it plugs in |
