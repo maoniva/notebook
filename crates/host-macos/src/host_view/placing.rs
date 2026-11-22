@@ -3,7 +3,7 @@ use objc2::{DefinedClass, MainThreadOnly};
 use objc2_app_kit::NSScreen;
 
 use super::HostContentView;
-use crate::macos::window_placing::{AppKitWindowFrame, window_place};
+use crate::window_placing::{AppKitWindowFrame, window_place};
 
 impl HostContentView {
     /// Tells the app where the window is now, if that changed since it was last told.

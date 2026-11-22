@@ -24,6 +24,7 @@ drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-apple = { path = "../host-apple" }
+host-macos = { path = "../host-macos" }
 host-shared = { path = "../host-shared" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -71,47 +72,6 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "CAMetalLayer",
     "CATransaction",
     "objc2-core-foundation",
-] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2-core-graphics = { version = "=0.3.2", default-features = false, features = [
-    "std",
-    "CGEvent",
-    "CGEventTypes",
-] }
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
-    "std",
-    "objc2-core-foundation",
-    "objc2-quartz-core",
-    "NSAccessibility",
-    "NSAppearance",
-    "NSApplication",
-    "NSAttributedString",
-    "NSClipView",
-    "NSControl",
-    "NSCursor",
-    "NSEvent",
-    "NSFont",
-    "NSGraphics",
-    "NSGraphicsContext",
-    "NSMenu",
-    "NSMenuItem",
-    "NSPasteboard",
-    "NSResponder",
-    "NSRunningApplication",
-    "NSScrollView",
-    "NSScreen",
-    "NSScroller",
-    "NSText",
-    "NSTextContainer",
-    "NSTextInputClient",
-    "NSTextInputContext",
-    "NSTextView",
-    "NSTrackingArea",
-    "NSView",
-    "NSWindow",
-    "NSWorkspace",
-    "objc2-core-graphics",
 ] }
 
 [target.'cfg(target_os = "ios")'.dependencies]

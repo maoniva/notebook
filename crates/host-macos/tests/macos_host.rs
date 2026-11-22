@@ -1,15 +1,15 @@
 use std::time::Duration;
 
 use geometry::{Insets, Scale, Size};
-use host::macos::{
-    AppKitWindowFrame, MACOS_ABILITIES, ScreenRegion, ScrollEventPhase, ScrollerMotionTracker,
-    covered_by_title_bar, frame_top_left, window_place,
-};
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
     AppArea, Appearance, Haptics, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
     KeyConventions, Lifecycle, PointerKind, Preferences, ScreenPosition, ScrollerMotion, Scrolling,
     WindowPlace,
+};
+use host_macos::{
+    AppKitWindowFrame, MACOS_ABILITIES, ScreenRegion, ScrollEventPhase, ScrollerMotionTracker,
+    covered_by_title_bar, frame_top_left, window_place,
 };
 
 use host_test_apps::RecordingApp;

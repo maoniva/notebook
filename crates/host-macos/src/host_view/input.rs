@@ -8,9 +8,9 @@ use objc2_app_kit::NSEvent;
 use objc2_foundation::{NSArray, NSAttributedString, NSPoint, NSRange, NSRect};
 
 use super::HostContentView;
-use crate::macos::host_input::{self, KeyRoute, Typing};
-use crate::macos::key_presses::{PlatformKey, modifiers_of_flags};
-use crate::macos::text_input_client::{
+use crate::host_input::{self, KeyRoute, Typing};
+use crate::key_presses::{PlatformKey, modifiers_of_flags};
+use crate::text_input_client::{
     app_point_from_screen, app_point_from_window, attributed_text, clauses_of, first_rect,
     ns_range, screen_rect, text_of, utf16_range,
 };

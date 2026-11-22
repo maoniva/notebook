@@ -1,3 +1,11 @@
+//! The host for macOS, written in Rust on `AppKit`.
+//!
+//! [`run`] opens one window with no title bar and runs an app in it, in an `NSScrollView` that the host owns and
+//! whose place it reports to the app through a `host_apple::ScrollerHost`. What the host can say about `AppKit`
+//! without `AppKit`, such as how the scroll view is moving ([`ScrollerMotionTracker`]) and what the title bar
+//! covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms [`run`] returns
+//! [`RunError::NotMacos`] at once, and [`data_folder`] gives `None`.
+
 #[cfg(target_os = "macos")]
 mod application;
 #[cfg(target_os = "macos")]

@@ -1,6 +1,6 @@
-use host::PlatformClipboard;
-use host::macos::Pasteboard;
 use host_contract::{ClipboardContent, ClipboardRepresentation};
+use host_macos::Pasteboard;
+use host_shared::PlatformClipboard;
 
 const CHECK_PASTEBOARD: &str = "com.avinoam.notebook-rust.host-tests";
 

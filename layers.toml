@@ -16,12 +16,12 @@ unsafe-folders = [
     "crates/drawing-vello/src/graphics_card/driver",
     "crates/drawing-vello/src/graphics_card/platform_surface",
     "crates/host-apple/src",
+    "crates/host-macos/src",
     "crates/host/src/ios",
-    "crates/host/src/macos",
 ]
 
-platform-crates = ["host", "host-apple", "host-linux"]
-adapters = ["host", "host-apple", "host-linux", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
+platform-crates = ["host", "host-apple", "host-linux", "host-macos"]
+adapters = ["host", "host-apple", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
 test-only = ["notebook-test-support", "host-test-apps"]
 tools = ["notebook-script-driver", "xtask"]
 kit = [
@@ -33,6 +33,7 @@ kit = [
     "host",
     "host-apple",
     "host-linux",
+    "host-macos",
     "host-shared",
     "host-test",
     "host-test-apps",
@@ -68,7 +69,7 @@ kind = "Apple binding"
 libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
 # drawing-vello reaches them only through wgpu's Metal backend, and calls none itself. host-linux reaches them only
 # through winit's and clipboard-rs's code for Apple targets, which it never builds.
-crates = ["host", "host-apple", "host-linux", "drawing-vello"]
+crates = ["host", "host-apple", "host-linux", "host-macos", "drawing-vello"]
 
 [[heavy]]
 kind = "SQLite"

@@ -7,9 +7,9 @@ use host_contract::{
 };
 
 use super::{DrivenWindow, DrivenWindowError, failure};
-use crate::macos::host_input::{self, KeyRoute, Typing};
-use crate::macos::key_presses::{PlatformKey, key_code_of, modifier_flags};
-use crate::macos::text_commands::standard_selector;
+use crate::host_input::{self, KeyRoute, Typing};
+use crate::key_presses::{PlatformKey, key_code_of, modifier_flags};
+use crate::text_commands::standard_selector;
 use host_apple::{MarkedText, Utf16Clause, Utf16Document, Utf16Range};
 use host_shared::InputMethodEvent;
 

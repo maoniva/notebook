@@ -1,7 +1,7 @@
-use host::macos::{KeyTaker, PlatformKey, key_event, standard_selector, text_command_for_selector};
 use host_contract::{
     Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, TextCommand, TextDirection, TextUnit,
 };
+use host_macos::{KeyTaker, PlatformKey, key_event, standard_selector, text_command_for_selector};
 
 const SHIFT: usize = 1 << 17;
 const OPTION: usize = 1 << 19;

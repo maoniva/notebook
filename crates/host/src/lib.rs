@@ -16,19 +16,13 @@
 /// its cost is two stand-ins on other platforms: [`ios::run`] returns [`ios::NotIos`] at once, and
 /// [`ios::data_folder`] gives `None`.
 pub mod ios;
-/// The host for macOS, written in Rust on `AppKit`.
-///
-/// [`macos::run`] opens one window with no title bar and runs an app in it, in an `NSScrollView` that the host owns
-/// and whose place it reports to the app through an [`host_apple::ScrollerHost`]. What the host can say about `AppKit`
-/// without `AppKit`, such as how the scroll view is moving ([`macos::ScrollerMotionTracker`]) and what the title
-/// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
-/// [`macos::run`] returns [`macos::RunError::NotMacos`] at once, and [`macos::data_folder`] gives `None`.
-pub mod macos;
+/// The host for macOS, `host-macos`.
+pub use host_macos as macos;
 
 pub use host_shared::{PlatformClipboard, PlatformHaptics};
 /// The driven window of the desktop program's host on its platform, for running a script against the real program.
 ///
-/// It is `host_linux::DrivenWindow` on Linux and [`macos::DrivenWindow`] on macOS, with the same calls, beside the
+/// It is `host_linux::DrivenWindow` on Linux and `host_macos::DrivenWindow` on macOS, with the same calls, beside the
 /// host abilities that host reports (`docs/design/driving-a-host.md`).
 ///
 /// A call that the platform's host cannot take, such as a key on macOS or a move of a scroller on Linux, which owns
