@@ -13,7 +13,7 @@ name="s18-space-bar-drag"
 out="$SCENARIO_RESULTS/$name"
 bash "$here/run-scenario.sh" "$name" \
   select:0 sleep:1 shot:before dump:before "bgshot:3,$out/moving.png" \
-  record:6 "spacedrag:1.0,2,0.6,120,0,120,40" sleep:1 shot:after dump:after \
+  record:9 "spacedrag:1.0,2,0.6,120,0,120,40" sleep:1 shot:after dump:after \
   >/dev/null || true
 python3 -I - "$out" <<'PY'
 import os, sys
