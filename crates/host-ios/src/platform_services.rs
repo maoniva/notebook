@@ -4,7 +4,10 @@ use host_contract::{
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_foundation::{NSArray, NSData, NSDictionary, NSString};
-use objc2_ui_kit::{UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIView};
+use objc2_ui_kit::{
+    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UISelectionFeedbackGenerator,
+    UIView,
+};
 
 use host_apple::pasteboard_type;
 use host_shared::FrameLog;
@@ -98,11 +101,13 @@ impl GeneralPasteboard {
     }
 }
 
-/// UIKit's impact feedback as the host's haptics: `Armed` as a medium impact and `Disarmed` as a light one, as the
-/// host contract's table of haptics says.
+/// UIKit's feedback generators as the host's haptics, as the host contract's table of haptics says: `Armed` as a
+/// medium impact, `Disarmed` and `Lifted` as a light one, and `PlaceChanged` as selection feedback, which `Lifted`
+/// and each `PlaceChanged` prepare so the next one is not late.
 pub struct ImpactHaptics {
-    armed: Retained<UIImpactFeedbackGenerator>,
-    disarmed: Retained<UIImpactFeedbackGenerator>,
+    medium_impact: Retained<UIImpactFeedbackGenerator>,
+    light_impact: Retained<UIImpactFeedbackGenerator>,
+    selection: Retained<UISelectionFeedbackGenerator>,
     frame_log: Option<FrameLog>,
 }
 
@@ -113,8 +118,9 @@ impl ImpactHaptics {
         let generator =
             |style| UIImpactFeedbackGenerator::feedbackGeneratorWithStyle_forView(style, view);
         Self {
-            armed: generator(UIImpactFeedbackStyle::Medium),
-            disarmed: generator(UIImpactFeedbackStyle::Light),
+            medium_impact: generator(UIImpactFeedbackStyle::Medium),
+            light_impact: generator(UIImpactFeedbackStyle::Light),
+            selection: UISelectionFeedbackGenerator::feedbackGeneratorForView(view),
             frame_log,
         }
     }
@@ -132,8 +138,16 @@ impl PlatformHaptics for ImpactHaptics {
             frame_log.happening("haptic played", &format!("haptic={haptic:?}"));
         }
         match haptic {
-            Haptic::Armed => self.armed.impactOccurred(),
-            Haptic::Disarmed => self.disarmed.impactOccurred(),
+            Haptic::Armed => self.medium_impact.impactOccurred(),
+            Haptic::Disarmed => self.light_impact.impactOccurred(),
+            Haptic::Lifted => {
+                self.light_impact.impactOccurred();
+                self.selection.prepare();
+            }
+            Haptic::PlaceChanged => {
+                self.selection.selectionChanged();
+                self.selection.prepare();
+            }
         }
     }
 }

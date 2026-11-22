@@ -552,6 +552,16 @@ moves it into `SelectFromPlatform`.
   cancelled, and on release `ToggleCheckedAt` for a checkbox list item's marker or `DropListItem`; a click on
   another list item's marker is `ListDragRelease::ClickedMarker`, which the app turns into a press there. When a
   lifted drag stops because its blocks are no longer laid out, the app sends `PutBackListItem`.
+- **The list drag's haptics** are the shell's, as the new note pull's are, since they are host requests and change
+  nothing in the model. As an item lifts, the shell asks the host for `Haptic::Lifted`, and each time the place the
+  lifted item would land at changes, its gap among the other blocks of its list or its indent, it asks for one
+  `Haptic::PlaceChanged`. `ListDragging` counts those changes wherever the place is worked out again, under a move of
+  the pointer and under the frame that scrolls the viewport near its edge, and the shell takes the count after each.
+  A change of both gap and indent in one step, or a jump of several gaps in one move, is one tap, since taps closer
+  together than a frame cannot be told apart. A move that keeps the place, a drop, and putting the item back ask for
+  none. Lifting taps because iOS lifts a long-pressed row or icon with a tap, which Apple does not document and the
+  owner can reverse by dropping the request; dropping does not, as no system list taps when a row lands. Only a host
+  whose `haptics` is `Played` gets any of them.
 - **`Press`** has a `button` and no `pointer`, which no rule reads; `by` went too, in the review of spec #87, for the same reason. The shell follows a shown toolbar after a
   secondary press and after `ReleasePress` as after `ShowToolbar`, which `Action::shows_toolbar` says, and a cancelled press gives no action.
 - **`DragSelection` asks nothing.** A drag tells text input of the change and asks for a frame from the shell, and

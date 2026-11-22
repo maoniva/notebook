@@ -1,15 +1,17 @@
 # Roadmap
 
-Phases 0 and 1 are planned and approved. Work pauses after Phase 1 for the owner to decide what comes next.
-Everything after that is a list of intentions, not a plan. `docs/architecture.md` holds the crates and rules this
-refers to.
+Phases 0 and 1 are built. Phase 2 is the current work, and its spec is issue #121. Phase 3 has its decisions
+recorded and a ticket in Phase 2, #146, to write its spec. Everything after that is a list of intentions, not a plan.
+`docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
 |---|---|---|
 | 0. Foundations | The workspace, its checks, the host contract, and a tiny app that goes through every layer and has been measured | Linux |
 | 1. The editor | A notebook you can read, write in and format, on Linux, macOS and the iOS simulator | Linux, then the Mac when it is free |
+| 2. The sidebars | The notes sidebar with the notebook switcher, search and the note list, and the info sidebar, as the Swift app had them | Linux, then the Mac and the iPhone |
+| 3. Sync | The same library on every device, encrypted on the device | Linux against a local server, then the owner's devices |
 
-## Scope of both phases
+## Scope of Phases 0 and 1
 
 - **Architecture comes first.** The layers, the host contract and the one way to change content cannot be repaired
   cheaply later. A ticket that cannot meet one of them stops and asks.
@@ -74,15 +76,40 @@ The old TypeScript editor's tests, about 230 of them, are ported by hand whereve
 **Done when:** every slice's scripts and the speed budgets pass on Linux. The macOS and iOS simulator checks in
 slice 11 run when the Mac is free; any that have not run are listed as outstanding. Then work pauses.
 
-## After Phase 1
+## Phase 2: the sidebars
 
-Not planned and not approved. In rough order of interest:
+Goal: everything the Swift app did around the editor on the Mac and the iPhone, without transcription and without
+settings. Linux shares the Mac's layout.
 
-- The library around the editor: a list of notes, several notebooks, search and settings.
-- Sync between devices. It may use a real Convex deployment on the free tier.
+- Both sidebars, opening, closing and resizing, with the Mac window growing to fit them and the iPhone's strip of
+  three.
+- The note list, with note previews and dates, the note order, deleting and Recently Deleted, and moving, copying
+  and duplicating notes.
+- The notebook switcher: changing, making, renaming and deleting notebooks.
+- Search within the current notebook.
+- The info sidebar: each note's dates, and a written day set by hand.
+- New controls in the interface kit: a list, a menu, a text field, a dialog and a calendar, each with keyboard
+  behaviour and a role and a label.
+- A library file that upgrades in place.
+- Research for Phase 3, and Phase 3's spec.
+
+## Phase 3: sync
+
+Decided so far (ADR 0017, ADR 0018): everything is encrypted on the device and there are no accounts; the server is
+the Solid rewrite's Cloudflare Worker, kept in TypeScript; the client is new Rust on a thread of its own; a device
+syncs while the app is open; and a minimal settings sheet holds sync's controls. The spec is written by a ticket
+of Phase 2.
+
+## After Phase 3
+
+Not planned and not approved:
+
+- Settings beyond sync, and appearance.
 - Turning photographs into notes, as the Swift app does.
+- Screen reader support. Phase 2 gives every control a role and a label; publishing them to the platform is its
+  own phase.
 - More platforms: Android, the web and Windows.
-- Taking over the name "Notebook" and importing the owner's real notes from the Swift app.
+- Taking over the name "Notebook".
 
 `docs/research/old-app-library.md` and `docs/research/old-app-sync-transcription.md` describe how the old apps did
-the first three.
+the library, sync and transcription.

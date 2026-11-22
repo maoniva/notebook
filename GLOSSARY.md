@@ -92,12 +92,23 @@ A note whose blocks hold nothing but whitespace.
 _Avoid_: Empty note
 
 **Created**:
-When a person began a note. Notes appear in a notebook in the order they were created.
+When a person began a note.
 _Avoid_: Started
 
 **Modified**:
-When a person last changed a note.
-_Avoid_: Edited, updated
+When a person last changed a note. On screen it reads "Edited".
+_Avoid_: Updated; edited, except as the word shown on screen
+
+**Written**:
+The day a person says a note was written, which can be long before it was created. A note has one only when a
+person sets it.
+_Avoid_: Written date for anything worked out from the note's text
+
+**Note order**:
+The order of a notebook's notes, earliest first, by written, created or modified as the person chooses. The
+notebook view and the note list always show the same note order. A note with no written day is placed by the day
+it was created.
+_Avoid_: Sort, sort field, sorting
 
 ### Editing
 
@@ -257,3 +268,32 @@ The control at the end of a notebook view that makes a new note. Under a mouse i
 bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook
 height.
 _Avoid_: Plus button, add button
+
+### Beside the notebook view
+
+**Sidebar**:
+A panel beside the notebook view that a person opens and closes. There are two, the notes sidebar and the info
+sidebar.
+_Avoid_: Pane, drawer, panel
+
+**Notes sidebar**:
+The sidebar on the left, holding the notebook switcher, search and the note list.
+_Avoid_: Left sidebar, note list pane
+
+**Info sidebar**:
+The sidebar on the right, showing the dates of each note beside it.
+_Avoid_: Right sidebar, info pane, inspector
+
+**Note list**:
+The list of the current notebook's notes in the notes sidebar, one row for each note.
+_Avoid_: Notes list, table of contents
+
+**Notebook switcher**:
+The control in the notes sidebar that shows the current notebook and changes it. It also makes, renames and deletes
+notebooks.
+_Avoid_: Notebook picker, notebook menu
+
+**Note preview**:
+The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note
+has no title, so nothing but its own text is shown.
+_Avoid_: Title, note title, first line

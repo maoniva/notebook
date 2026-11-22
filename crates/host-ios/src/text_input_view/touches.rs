@@ -12,6 +12,7 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
+use crate::caret_tap::CaretPlace;
 use crate::key_presses::key_event;
 use host_apple::KeyTaker;
 
@@ -313,4 +314,28 @@ fn where_gesture_started(recognizer: &UIGestureRecognizer, view: &UIView) -> CGP
 
 fn touch_id(touch: &UITouch) -> usize {
     std::ptr::from_ref(touch).addr()
+}
+
+impl TextInputView {
+    /// Where the caret stands on the screen, for a finger at `finger_in_window` that may tap it: `None` unless the
+    /// finger is on the text and the selection is a caret.
+    pub fn caret_for_tap_at(&self, finger_in_window: CGPoint) -> Option<CaretPlace> {
+        let in_view = self.convertPoint_fromView(finger_in_window, None);
+        let kind = self
+            .app_point_of(in_view)
+            .and_then(|point| self.hit_kind_at(point));
+        if kind != Some(HitKind::Text) {
+            return None;
+        }
+        let selected = self.with_document(|document| document.selected_range())?;
+        if selected.start != selected.end {
+            return None;
+        }
+        let caret = self.caret_rect_on_screen(selected.start);
+        Some(CaretPlace {
+            x: caret.origin.x + caret.size.width / 2.0,
+            top: caret.origin.y,
+            bottom: caret.origin.y + caret.size.height,
+        })
+    }
 }

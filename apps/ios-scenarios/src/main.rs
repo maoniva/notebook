@@ -12,9 +12,9 @@ use std::error::Error;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use host_ios::{IosOptions, NotIos, bundle_folder, data_folder, run};
+use host_ios::{IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run};
 use host_ios_scenarios::{Scenario, scene_watcher};
-use notebook_app::{APP_IDENTIFIER, LibraryPlaces, ProgramApp, STARTER_LIBRARY_FILE_NAME};
+use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME};
 use notebook_store_sqlite::start_storage_thread;
 
 const SCENARIO_VARIABLE: &str = "NOTEBOOK_SCENARIO";
@@ -33,13 +33,15 @@ fn main() -> ExitCode {
 fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let program_started = Instant::now();
     let data_folder = data_folder(APP_IDENTIFIER);
+    let emoji_font = emoji_font();
     let starter_library = bundle_folder().map(|bundle| bundle.join(STARTER_LIBRARY_FILE_NAME));
     let opened = ProgramApp::open(
         start_storage_thread()?,
         std::env::args_os(),
-        LibraryPlaces {
+        ProgramPlaces {
             data_folder: data_folder.as_deref(),
             starter_library: starter_library.as_deref(),
+            emoji_font: emoji_font.as_ref(),
         },
         program_started,
     )?;

@@ -170,11 +170,14 @@ impl HostScrollView {
         drawing_view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
         let filling = UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight;
         drawing_view.setAutoresizingMask(filling);
+        let over_selection_view = UIView::initWithFrame(UIView::alloc(mtm), frame);
+        over_selection_view.setUserInteractionEnabled(false);
+        over_selection_view.setAutoresizingMask(filling);
         let running = Running {
             waiting_app: Some(launch.app),
             host: None,
             timing: launch.timing,
-            drawing: FrameDrawing::new(drawing_view.clone()),
+            drawing: FrameDrawing::new(drawing_view.clone(), over_selection_view.clone()),
         };
         let keyboard = KeyboardFollowing::install(&root);
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
@@ -207,6 +210,7 @@ impl HostScrollView {
         scroll_view.addSubview(&text_input_view);
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
+        root.insertSubview_aboveSubview(&over_selection_view, &scroll_view);
         root.lay_out_with(&scroll_view);
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);

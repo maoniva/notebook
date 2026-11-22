@@ -3,6 +3,7 @@
 mod caret;
 mod caret_movement;
 mod drawing;
+mod emoji;
 mod fingerprint;
 mod paragraph;
 mod styles;

@@ -9,6 +9,7 @@
 
 #[cfg(target_os = "ios")]
 mod application;
+mod caret_tap;
 #[cfg(target_os = "ios")]
 mod commit_ends;
 mod floating_caret;
@@ -40,6 +41,10 @@ pub const IOS_BODY_TEXT_SIZE: u16 = 17;
 mod text_positions;
 mod typing_turn;
 
+pub use caret_tap::{
+    CARET_TAP_ABOVE_AND_BELOW, CARET_TAP_MOVEMENT, CARET_TAP_SIDEWAYS, CaretPlace, CaretTap,
+    DOUBLE_TAP_INTERVAL, FingerPoint,
+};
 pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, TextCaretLook, TextShown,
 };
@@ -133,6 +138,19 @@ pub use host_apple::data_folder;
 #[must_use]
 pub const fn data_folder(_identifier: &str) -> Option<PathBuf> {
     None
+}
+
+/// Apple Color Emoji, sized as Core Text sizes it, or `None` when it is not there or on any platform other than iOS.
+///
+/// [`host_shared::emoji_font::ios_emoji_font_file`] finds it from this process's environment.
+#[must_use]
+pub fn emoji_font() -> Option<host_contract::EmojiFont> {
+    let simulator_root = std::env::var_os("SIMULATOR_ROOT").map(PathBuf::from);
+    let file = host_shared::emoji_font::ios_emoji_font_file(simulator_root.as_deref());
+    (cfg!(target_os = "ios") && file.is_file()).then_some(host_contract::EmojiFont {
+        file,
+        sizing: host_contract::EmojiFontSizing::CoreText,
+    })
 }
 
 /// The folder of the app's bundle, which holds the program and the files it was bundled with, or `None` when the

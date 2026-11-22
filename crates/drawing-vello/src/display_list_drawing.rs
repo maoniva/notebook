@@ -1,9 +1,14 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use drawing::{
     Colour, DisplayItem, DisplayList, FontData, GlyphRun, Path, PathStep, RoundedRectShadow,
 };
 use geometry::{Point, Rect, Scale, Scaling};
 use vello_cpu::kurbo::{self, Affine, Shape as _};
 use vello_cpu::peniko::{self, Blob};
+
+use crate::sbix::{self, GlyphPicture, StrikeGlyph};
 
 /// The drawing calls vello's scenes share, on the processor and on the graphics card, which a display list is
 /// turned into.
@@ -37,7 +42,34 @@ pub trait VelloCanvas {
     fn pop_opacity(&mut self);
     /// Fills a run of glyphs of `font`, hinted, and gives how many were left blank because the font could not
     /// draw them.
-    fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize;
+    fn fill_glyphs(&mut self, font: &PreparedFont, glyph_run: &GlyphRun) -> usize;
+    /// Draws `picture`, the picture of one glyph kept under `key` between frames, whose pixels lie from 0 to its
+    /// width and height under `transform`.
+    fn fill_picture(
+        &mut self,
+        key: PictureKey,
+        picture: &Arc<vello_cpu::Pixmap>,
+        transform: Affine,
+    );
+}
+
+/// What tells one decoded glyph picture from another: its font, among the fonts prepared, and its strike and glyph.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PictureKey {
+    font: usize,
+    glyph: StrikeGlyph,
+}
+
+/// A font as vello takes it, and whether its glyphs are pictures rather than outlines.
+#[derive(Clone)]
+pub struct PreparedFont {
+    index: usize,
+    has_sbix: bool,
+    /// The font as vello takes it.
+    pub vello_font: peniko::FontData,
+    /// Its glyphs are pictures in a `CBDT` table, as Noto Color Emoji's are, which glifo draws and the graphics card
+    /// target can draw only from its glyph atlas, and both targets draw from their atlases so as to draw them alike.
+    pub has_picture_glyphs: bool,
 }
 
 /// A rectangle with rounded corners, blurred as vello blurs it. Vello's edge falls off as the error function of the
@@ -55,7 +87,8 @@ pub struct BlurredRoundedRect {
 /// The fonts of the display lists drawn so far, as vello takes them, kept between frames.
 #[derive(Default)]
 pub struct PreparedFonts {
-    fonts: Vec<(FontData, peniko::FontData)>,
+    fonts: Vec<(FontData, PreparedFont)>,
+    pictures: HashMap<PictureKey, Option<GlyphPicture>>,
 }
 
 impl PreparedFonts {
@@ -63,16 +96,28 @@ impl PreparedFonts {
         self.fonts.len()
     }
 
-    fn vello_font(&mut self, font: &FontData) -> peniko::FontData {
-        if let Some((_, vello_font)) = self.fonts.iter().find(|(known, _)| known == font) {
-            return vello_font.clone();
+    fn prepared_font(&mut self, font: &FontData) -> PreparedFont {
+        if let Some((_, prepared)) = self.fonts.iter().find(|(known, _)| known == font) {
+            return prepared.clone();
         }
-        let vello_font = peniko::FontData::new(
-            Blob::new(std::sync::Arc::clone(font.shared_bytes())),
-            font.index(),
-        );
-        self.fonts.push((font.clone(), vello_font.clone()));
-        vello_font
+        let prepared = PreparedFont {
+            index: self.fonts.len(),
+            has_sbix: sbix::has_sbix(font),
+            vello_font: peniko::FontData::new(
+                Blob::new(std::sync::Arc::clone(font.shared_bytes())),
+                font.index(),
+            ),
+            has_picture_glyphs: font.table(*b"CBDT").is_some(),
+        };
+        self.fonts.push((font.clone(), prepared.clone()));
+        prepared
+    }
+
+    fn picture(&mut self, font: &FontData, key: PictureKey) -> Option<GlyphPicture> {
+        self.pictures
+            .entry(key)
+            .or_insert_with(|| sbix::glyph_picture(font, key.glyph))
+            .clone()
     }
 }
 
@@ -157,11 +202,80 @@ fn fill_glyph_run(
     glyph_run: &GlyphRun,
     scaling: Affine,
 ) -> usize {
-    let font = fonts.vello_font(&glyph_run.font);
+    let font = fonts.prepared_font(&glyph_run.font);
+    if font.has_sbix {
+        return fill_glyph_pictures(canvas, fonts, glyph_run, scaling);
+    }
     let origin = (f64::from(glyph_run.origin.x), f64::from(glyph_run.origin.y));
     canvas.set_transform(scaling * Affine::translate(origin));
     canvas.set_paint(paint_of(glyph_run.colour));
     canvas.fill_glyphs(&font, glyph_run)
+}
+
+const PICTURE_BELOW_BASELINE: f64 = 1.0 / 8.0;
+
+fn fill_glyph_pictures(
+    canvas: &mut impl VelloCanvas,
+    fonts: &mut PreparedFonts,
+    glyph_run: &GlyphRun,
+    scaling: Affine,
+) -> usize {
+    let font_index = fonts.prepared_font(&glyph_run.font).index;
+    let font_size = f64::from(glyph_run.font_size);
+    let device_pixels_per_em = font_size * scaling.as_coeffs()[0].abs();
+    let mut skipped_glyph_count = 0;
+    for glyph in &glyph_run.glyphs {
+        let picture = sbix::strike_for(
+            &glyph_run.font,
+            glyph.id,
+            geometry::pixels_from_f64(device_pixels_per_em),
+        )
+        .and_then(|glyph| {
+            let key = PictureKey {
+                font: font_index,
+                glyph,
+            };
+            Some((key, fonts.picture(&glyph_run.font, key)?))
+        });
+        let Some((key, picture)) = picture else {
+            skipped_glyph_count += 1;
+            continue;
+        };
+        let to_em = font_size / f64::from(picture.strike_pixels_per_em);
+        let height = f64::from(picture.pixmap.height());
+        let width = f64::from(picture.pixmap.width());
+        let place = kurbo::Vec2::new(
+            f64::from(glyph_run.origin.x + glyph.place.x),
+            f64::from(glyph_run.origin.y + glyph.place.y),
+        );
+        let mut transform = scaling
+            * Affine::translate(place)
+            * Affine::translate((0.0, font_size * PICTURE_BELOW_BASELINE))
+            * Affine::scale(to_em)
+            * Affine::translate((
+                f64::from(picture.origin_offset_x),
+                -f64::from(picture.origin_offset_y) - height,
+            ));
+        if picture.mirrored {
+            transform =
+                transform * Affine::translate((width, 0.0)) * Affine::scale_non_uniform(-1.0, 1.0);
+        }
+        canvas.fill_picture(key, &picture.pixmap, transform);
+    }
+    skipped_glyph_count
+}
+
+/// The image paint that draws a glyph's picture, sampled as vello samples a bitmap glyph.
+pub const fn picture_paint(image: vello_cpu::ImageSource) -> vello_cpu::Image {
+    vello_cpu::Image {
+        image,
+        sampler: peniko::ImageSampler {
+            x_extend: peniko::Extend::Pad,
+            y_extend: peniko::Extend::Pad,
+            quality: peniko::ImageQuality::Medium,
+            alpha: 1.0,
+        },
+    }
 }
 
 fn affine_of(scaling: Scaling) -> Affine {

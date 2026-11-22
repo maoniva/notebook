@@ -33,3 +33,4 @@ is a record of how something behaved or what was available. It is never a reason
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.
+| `emoji.md` | Issue #87: how emoji looked before, how Core Text sizes Apple Color Emoji beside text (measured at 341 sizes), the rule the app takes from it, and every difference left against `NSTextView` and `UITextView` |

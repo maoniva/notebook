@@ -77,6 +77,22 @@ impl TextInputView {
         }
     }
 
+    pub(super) fn keep_selection_for_caret_tap(&self, refused: Utf16Range) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening(
+                "selection kept for a tap on the caret",
+                &format!("refused start={} end={}", refused.start, refused.end),
+            );
+        }
+        let delegate = self.input_delegate();
+        let me: Option<&ProtocolObject<dyn UITextInput>> = Some(ProtocolObject::from_ref(self));
+        if let Some(delegate) = &delegate {
+            delegate.selectionWillChange(me);
+            delegate.selectionDidChange(me);
+        }
+        self.redraw_selection();
+    }
+
     /// Undoes or redoes the app's latest change, as the app's undo command does.
     pub fn undo_or_redo(&self, undo: bool) {
         self.send_command(if undo {

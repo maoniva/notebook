@@ -11,8 +11,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use geometry::Size;
-use host::window::{WindowOptions, cache_folder, data_folder, run};
-use notebook_app::{APP_IDENTIFIER, LibraryPlaces, ProgramApp};
+use host::window::{WindowOptions, cache_folder, data_folder, emoji_font, run};
+use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread;
 
 const WINDOW_TITLE: &str = "Notebook Rust";
@@ -33,9 +33,10 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
     let opened = ProgramApp::open(
         start_storage_thread()?,
         std::env::args_os(),
-        LibraryPlaces {
+        ProgramPlaces {
             data_folder: data_folder(APP_IDENTIFIER).as_deref(),
             starter_library: None,
+            emoji_font: emoji_font().as_ref(),
         },
         program_started,
     )?;

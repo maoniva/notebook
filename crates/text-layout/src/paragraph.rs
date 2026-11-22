@@ -6,6 +6,7 @@ use geometry::{Point, Rect, Size, pixels_from_whole_u32};
 use parley::PositionedLayoutItem;
 
 use crate::caret::{CaretStop, caret_stops_of_line};
+use crate::emoji_sizing::SizedEmojiFont;
 use crate::style::TextColours;
 use crate::words::word_boundaries_of_line;
 
@@ -64,11 +65,14 @@ pub struct ParagraphLayout {
 
 type FontDataByBlob = HashMap<(u64, u32), FontData>;
 
+pub type EmojiBlob<'a> = Option<(u64, &'a SizedEmojiFont)>;
+
 impl ParagraphLayout {
     pub(crate) fn from_parley(
         layout: &parley::Layout<Highlighted>,
         line_height: u16,
         font_data_by_blob: &FontDataByBlob,
+        emoji: EmojiBlob<'_>,
     ) -> Self {
         let line_height = u32::from(line_height);
         let mut paragraph = Self {
@@ -101,7 +105,7 @@ impl ParagraphLayout {
                 paragraph.add_decorations(&glyph_run, top, line_height);
                 paragraph
                     .glyph_runs
-                    .extend(glyph_run_of(&glyph_run, font_data_by_blob));
+                    .extend(glyph_run_of(&glyph_run, font_data_by_blob, emoji));
             }
         }
         paragraph
@@ -228,13 +232,27 @@ impl ParagraphLayout {
 fn glyph_run_of(
     glyph_run: &parley::GlyphRun<'_, Highlighted>,
     font_data_by_blob: &FontDataByBlob,
+    emoji: EmojiBlob<'_>,
 ) -> Option<GlyphRun> {
     let run = glyph_run.run();
     let font = run.font();
     let font_data = font_data_by_blob.get(&(font.data.id(), font.index))?;
+    let core_text_emoji = emoji
+        .filter(|(blob_id, _)| *blob_id == font.data.id() && font.index == 0)
+        .and_then(|(_, sized)| sized.core_text_emoji(run.font_size(), 0.0));
+    let (font_size, shift_right, shift_down) = core_text_emoji.map_or_else(
+        || (run.font_size(), 0.0, 0.0),
+        |emoji| {
+            (
+                emoji.drawn_size,
+                emoji.glyph_shift_right,
+                emoji.glyph_shift_down,
+            )
+        },
+    );
     Some(GlyphRun {
         font: font_data.clone(),
-        font_size: run.font_size(),
+        font_size,
         normalized_coords: run
             .normalized_coords()
             .iter()
@@ -246,7 +264,7 @@ fn glyph_run_of(
             .positioned_glyphs()
             .map(|glyph| Glyph {
                 id: glyph.id,
-                place: Point::new(glyph.x, glyph.y),
+                place: Point::new(glyph.x + shift_right, glyph.y + shift_down),
             })
             .collect(),
     })

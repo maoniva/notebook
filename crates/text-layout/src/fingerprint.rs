@@ -20,11 +20,25 @@ fn mix_bytes(hash: u64, bytes: &[u8]) -> u64 {
     mix(hash, bytes.len() as u64)
 }
 
-pub fn layout_fingerprint(font_files: &[&[u8]]) -> [u8; 8] {
+const FONT_FILE_HEAD_LENGTH: usize = 4096;
+
+pub fn font_file_identity(font_file: &[u8]) -> Vec<u8> {
+    let head = &font_file[..font_file.len().min(FONT_FILE_HEAD_LENGTH)];
+    let mut identity = (font_file.len() as u64).to_le_bytes().to_vec();
+    identity.extend_from_slice(head);
+    identity
+}
+
+pub fn layout_fingerprint(
+    bundled_font_files: &[&[u8]],
+    emoji_font_identity: Option<&[u8]>,
+) -> [u8; 8] {
     let hash = mix_bytes(FNV_OFFSET_BASIS, LAYOUT_LIBRARY.as_bytes());
     let hash = mix(hash, LAYOUT_RULES_VERSION);
-    font_files
+    let hash = bundled_font_files
         .iter()
-        .fold(hash, |hash, font_file| mix_bytes(hash, font_file))
+        .fold(hash, |hash, font_file| mix_bytes(hash, font_file));
+    emoji_font_identity
+        .map_or(hash, |identity| mix_bytes(hash, identity))
         .to_le_bytes()
 }

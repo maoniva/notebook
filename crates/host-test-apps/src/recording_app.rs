@@ -84,6 +84,7 @@ impl App for RecordingApp {
             scale: area.scale,
             display_list,
             paste_control: None,
+            over_selection: DisplayList::new(),
         }
     }
 

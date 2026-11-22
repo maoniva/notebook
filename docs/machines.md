@@ -161,7 +161,7 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
   (`tools/drive-mac.sh`): one window per script on the leased agent display, which ignores the mouse, never takes
   the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance, so
-  `expect frame like` compares there, allowing 2 in a channel for the graphics card (`docs/design/scripts.md`). A
+  `expect frame like` compares there, allowing 4 in a channel for the graphics card (`docs/design/scripts.md`). A
   script whose app area is taller than the display's 900 points fails there.
 - From a batch started with `nohup`, `livetree task drive` fails before running any script: it refuses to nest the
   display lease `tools/drive-mac.sh` takes inside its own task. Run `tools/drive-mac.sh [script-name ...]` directly

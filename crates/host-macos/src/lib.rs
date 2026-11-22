@@ -26,6 +26,8 @@ mod scroller_motion;
 mod text_commands;
 #[cfg(target_os = "macos")]
 mod text_input_client;
+#[cfg(target_os = "macos")]
+mod trackpad_haptics;
 mod window_placing;
 #[cfg(target_os = "macos")]
 mod window_watcher;
@@ -58,12 +60,14 @@ pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
 pub use text_commands::{standard_selector, text_command_for_selector};
+#[cfg(target_os = "macos")]
+pub use trackpad_haptics::TrackpadHaptics;
 pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
 #[cfg(target_os = "macos")]
 pub use window_watcher::{WindowWatcher, watch_windows};
 
-/// What the macOS host does itself: it owns a scroll view. The app draws the caret and the selection and runs the
-/// selection gestures.
+/// What the macOS host does itself: it owns a scroll view and plays haptics on the trackpad. The app draws the caret
+/// and the selection and runs the selection gestures.
 pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     primary_pointer: PointerKind::Mouse,
     draws_caret: false,
@@ -71,7 +75,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     handles_selection_gestures: false,
     scrolling: Scrolling::HostScroller,
     key_conventions: KeyConventions::CommandKey,
-    haptics: Haptics::NotPlayed,
+    haptics: Haptics::Played,
     edit_menu: EditMenu::None,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
@@ -169,6 +173,17 @@ pub use host_apple::data_folder;
 #[must_use]
 pub const fn data_folder(_identifier: &str) -> Option<PathBuf> {
     None
+}
+
+/// Apple Color Emoji, [`host_shared::emoji_font::MACOS_EMOJI_FONT_FILE`], sized as Core Text sizes it, or `None`
+/// when it is not there or on any platform other than macOS.
+#[must_use]
+pub fn emoji_font() -> Option<host_contract::EmojiFont> {
+    let file = PathBuf::from(host_shared::emoji_font::MACOS_EMOJI_FONT_FILE);
+    (cfg!(target_os = "macos") && file.is_file()).then_some(host_contract::EmojiFont {
+        file,
+        sizing: host_contract::EmojiFontSizing::CoreText,
+    })
 }
 
 /// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds it

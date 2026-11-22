@@ -17,12 +17,15 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Sentences in the text input document. `UnitBoundaries::boundary` takes `TextUnit::Sentence` as a block, since text layout finds no sentence boundaries. | `text-layout`, `notebook-editor` |
 | Right-to-left text: layout, caret movement and hit testing where the direction changes | `text-layout` |
 | Chinese, Japanese, Indic and Thai layout and line breaks, and their fonts | `text-layout` |
-| Font fallback beyond one fallback font per platform | `text-layout` |
+| Font fallback beyond the platform's emoji font. A symbol the emoji font has, written without U+FE0F, such as ❤, ☺ or ☀, is drawn as a colour emoji, where Core Text draws it in the ink from Zapf Dingbats, Helvetica or Hiragino Sans (`docs/research/emoji.md`); a character neither Inter nor the emoji font has is drawn as Inter's glyph 0 | `text-layout`, with a symbol font, or the platform's fallback list named by the host |
+| Inter's optical size. Core Text sets Inter's `opsz` axis to the point size; parley leaves it at its default of 14, so text is a little wider than in `NSTextView` and `UITextView`: an "A" and a space at 17 points are 0.19 points wider, and "A 😀 A" 2 points wider at 26 (`docs/research/emoji.md`) | `text-layout`, as a font variation set from the text size |
+| Linux's emoji font wherever a distribution keeps it. The Linux host opens Noto Color Emoji at the paths Debian, Ubuntu and Arch install it at, and draws boxes for emoji when neither is there; fontconfig's choice is not read, since reading it scans the system's fonts | `host` (desktop), `host-shared` (`emoji_font.rs`) |
+| Apple Color Emoji wherever Apple moves it. The macOS and iOS hosts open it at its known path, under the simulator's root in the simulator, and draw boxes for emoji when it is not there; Core Text's `kCTFontURLAttribute` of the font would name its file wherever it is | `host` (macOS, iOS) |
+| Noto Color Emoji larger than 128 pixels per em on the graphics card. vello_gpu draws a `CBDT` glyph only from its glyph atlas, which takes glyphs up to that size, so `drawing-vello` leaves larger ones blank; the largest the app draws is about 110, a large heading at the 24 px text size on a screen of scale 3. Apple Color Emoji's `sbix` pictures are drawn by `drawing-vello` itself and have no such limit | `drawing-vello`, with vello_gpu's glyph cache settings or bitmap images of its own |
 | Vietnamese letters (U+1EA0 to U+1EF1) and their combining marks, which none of the bundled Inter files covers | `text-layout`, as a fallback font or a further Inter file |
 | Input methods beyond plain composing and committing | `host-contract`, `host` |
 | Spell checking | a host service |
 | A tick drawn in a checked checkbox. None of the bundled Inter files has a check mark, so a checked box is filled and its text drawn in a lighter ink. The display list's stroked paths (`DisplayItem::StrokePath`) could draw one, as the toolbar's checkbox list picture does. | `notebook-drawing` |
-| A fallback font in the layout fingerprint. The fingerprint covers the bundled fonts, the layout library's version and a hand-raised number for the layout rules. | `text-layout`, with the fallback font |
 | Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition. winit's XIM drops them; IBus's D-Bus `InputContext` has them all (`docs/research/linux-text-input.md`). | `host` (desktop), talking to IBus beside winit |
 | Stating the cause of a change on Wayland (`set_text_change_cause`), which text-input-v3 asks for and winit never sends | `host` (desktop), one call on winit's text input object |
 | Dictation placeholders on iOS (`insertTextPlaceholderWithSize:`), which show where dictated text will land | `host-contract`, as a document call; `host` (iOS) |
@@ -88,7 +91,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The platform's edit and context menus beyond iOS's, the macOS menu bar beyond its one item, Quit, and platform undo gestures, which need the app's undo state. On iOS the edit menu shows only from the toolbar's "Open iOS Menu" (`ShowEditMenu`); on macOS there is no "Open macOS Menu", so a mouse's toolbar has no more control. | `host-contract`, `host` |
 | The toolbar's Paste word in the app's font on iOS. The word on the Paste control is UIKit's `UIPasteControl` in the system font, in the toolbar's ink, laid over the toolbar's room for it, since a paste from a control the app draws would make iOS ask the person to allow it; the other words are Inter. | `host` (iOS), with a paste that iOS takes as the person's own from a drawn control |
 | Host services beyond the clipboard and haptics: opening a link, and the primary selection on Linux | `host-contract`, `host` |
-| Haptics on the Mac. The macOS host could play the trackpad's (`NSHapticFeedbackManager`) and plays none; the iOS host plays them since ticket #55. | `host` (macOS) |
+| Haptics on the Mac beyond a list drag's change of place. The macOS host plays `PlaceChanged` on the trackpad (`NSHapticFeedbackManager`'s alignment) since #87, and nothing for `Armed`, `Disarmed` and `Lifted`, for which `AppKit` names no pattern; `generic` could play them. | `host` (macOS) |
 | Pulling past the end to make a note on a host that leaves momentum to the app, such as a touch screen on Linux or Android. The pull is read only from the moves of a scroller the host owns. | `notebook-app`, `notebook-editor` |
 | Drag and drop between the app and other apps | `host-contract`, `host` |
 | A list drag over a list that reaches past the loaded blocks of its note. Such an item is not lifted, and a drag whose blocks stop being laid out while it scrolls stops. The old app's drag grew and trimmed its list as blocks loaded. | `notebook-editing` (`lift_list_item`), `notebook-editor` |
@@ -203,3 +206,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 ## Later phases
 
 Everything under "After Phase 1" in `docs/roadmap.md`.
+
+Left out of the sidebars phase when its scope was agreed, before any of it was built:
+
+| Missing | Where it plugs in |
+|---|---|
+| Exporting a note as Markdown to the system's Trash before it is deleted permanently, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"). A note deleted permanently from Recently Deleted is gone. | `notebook-library`, and a host ability for the system's Trash |
+| Moving a deleted notebook and its notes to the system's Trash, as the Swift app did. Delete Notebook asks first, naming the notebook and how many notes it holds, and then removes them for good. | `notebook-library`, with the export above |

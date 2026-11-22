@@ -44,3 +44,13 @@ fn an_opaque_colour_over_another_is_itself_and_a_clear_one_leaves_what_is_under_
         under
     );
 }
+
+#[test]
+fn a_font_gives_the_bytes_of_a_table_it_has_and_none_for_one_it_lacks() {
+    let inter: &'static [u8] = include_bytes!("../../../assets/fonts/Inter-Latin.ttf");
+    let font = drawing::FontData::new(std::sync::Arc::new(inter), 0);
+    let head = font.table(*b"head").unwrap();
+    assert_eq!(head.len(), 54);
+    assert_eq!(head[18..20], 2048_u16.to_be_bytes());
+    assert_eq!(font.table(*b"sbix"), None);
+}

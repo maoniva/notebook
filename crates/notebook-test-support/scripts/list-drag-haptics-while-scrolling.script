@@ -1,0 +1,67 @@
+# A lifted list item held still near the edge of the viewport changes place as the viewport scrolls under it, and
+# the host plays a haptic for each frame whose scrolling changes it. A move that changes the place by many gaps at
+# once plays one.
+#
+# The notebook view opens scrolled 576 pixels down, so item n's top is at 34n - 36 in the viewport, and its bullet 13
+# below that. 10 pixels from the top is 34 pixels into the band, 680 pixels a second: one item's pitch every 50 ms.
+
+note
+  bullet "Item 1"
+  bullet "Item 2"
+  bullet "Item 3"
+  bullet "Item 4"
+  bullet "Item 5"
+  bullet "Item 6"
+  bullet "Item 7"
+  bullet "Item 8"
+  bullet "Item 9"
+  bullet "Item 10"
+  bullet "Item 11"
+  bullet "Item 12"
+  bullet "Item 13"
+  bullet "Item 14"
+  bullet "Item 15"
+  bullet "Item 16"
+  bullet "Item 17"
+  bullet "Item 18"
+  bullet "Item 19"
+  bullet "Item 20"
+  bullet "Item 21"
+  bullet "Item 22"
+  bullet "Item 23"
+  bullet "Item 24"
+  bullet "Item 25"
+  bullet "Item 26"
+  bullet "Item 27"
+  bullet "Item 28"
+  bullet "Item 29"
+  bullet "Item 30"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 576
+
+finger down at 38 317
+wait 400 ms
+refresh
+expect lifted item drawn at 24 304
+expect haptics lifted at 400 ms
+
+finger moves to 38 10
+refresh
+expect haptics place changed at 400 ms
+wait 50 ms
+refresh
+expect haptics place changed at 450 ms
+wait 50 ms
+refresh
+expect haptics place changed at 500 ms
+wait 50 ms
+refresh
+expect haptics place changed at 550 ms
+
+finger cancelled at 38 10
+repeat until no frame, wait 100 ms, refresh
+expect haptics none

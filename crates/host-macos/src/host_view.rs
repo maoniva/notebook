@@ -18,6 +18,7 @@ use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
 use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
+use super::trackpad_haptics::TrackpadHaptics;
 use host_apple::{MainThreadWake, ScrollerHost, StartingState};
 use host_shared::FrameLog;
 
@@ -384,6 +385,7 @@ impl HostContentView {
     ) -> ScrollerHost<Box<dyn App>> {
         let mut host = ScrollerHost::new(app, starting, now);
         host.use_clipboard(Box::new(Pasteboard::general()));
+        host.use_haptics(Box::new(TrackpadHaptics::of_default_performer()));
         let content_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {

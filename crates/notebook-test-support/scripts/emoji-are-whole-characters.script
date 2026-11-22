@@ -1,0 +1,50 @@
+# Emoji draw in colour from the emoji font, in a heading, in bold, in a list item and in body text, and each is one
+# character: the caret moves over a family, a flag, a keycap and a heart with its variation
+# selector at once, a selection covers each whole, and Backspace deletes a family whole.
+
+note
+  large heading "Trip to 🇧🇷 😀"
+  bullet "Packed 👍🏽 and ready"
+  body "Faces 😀 👍🏽 keycap 1️⃣ heart ❤ ❤️ flag 🇧🇷 family 👨‍👩‍👧‍👦" bold 0 to 10
+host linux desktop
+app area 520 by 220
+launched at 2026-11-22 09:00:00
+
+window gains focus
+refresh
+scroll 140 pixels up
+refresh
+expect caret at note 1 block 3 offset 98
+expect frame like emoji-in-a-note
+
+press keys for move left
+expect caret at note 1 block 3 offset 73
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+expect caret at note 1 block 3 offset 57
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+press keys for move left
+expect caret at note 1 block 3 offset 45
+
+press keys for move to line end
+press keys for extend selection left
+expect selection from note 1 block 3 offset 98 to note 1 block 3 offset 73
+refresh
+expect selection drawn 430.25684 126 21.166992 by 26
+
+press keys for move right
+press keys for delete backward
+expect note 1 blocks large heading "Trip to 🇧🇷 😀", bullet "Packed 👍🏽 and ready", body "Faces 😀 👍🏽 keycap 1️⃣ heart ❤ ❤️ flag 🇧🇷 family " bold 0 to 10
+refresh

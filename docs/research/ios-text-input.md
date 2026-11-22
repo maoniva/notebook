@@ -41,9 +41,10 @@ Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, i
 
 1. **Backspace over a family emoji and over flags (s1: `family`, `flags`, `emoji-tail` and `final`, which follow
    from them).** Backspace after 👨‍👩‍👧‍👦 deletes only 👦, and after a flag one regional indicator, where `UITextView`
-   deletes the whole sequence. The app deletes one caret stop, a cluster of its layout, and with no emoji font
-   (`docs/not-yet.md`, font fallback) the layout makes a cluster of each code point. The emoji are drawn as missing
-   glyphs for the same reason.
+   deletes the whole sequence. It was put down to the missing emoji font, with which the layout made a cluster of each
+   code point; since 22 November 2026 the app draws Apple Color Emoji and its layout keeps each sequence as one
+   character, yet the simulator still shows the same deletion, so the keyboard deletes there by another route than
+   `deleteBackward` (issue #117, `docs/research/emoji.md`).
 2. **Moving down a line and to a line's end (s7: `down`, `line-end`, `shift-down`).** The app moves by its own lines,
    laid out in its own font and width, which break in other places than `UITextView`'s 17 point system font. The
    caret lands 3 or 4 characters from where `UITextView` puts it. The moves themselves agree: the same keys move

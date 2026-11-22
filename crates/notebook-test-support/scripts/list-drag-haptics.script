@@ -1,0 +1,79 @@
+# While a list item is dragged, the host plays a haptic as it lifts and one each time the place it would land at
+# changes: its gap among the other items, or its indent. A move that keeps the place plays none, and so do dropping
+# it and putting it back. A host that plays no haptics gets no request.
+#
+# The note is four bullets of 26 + 8 pixels; a bullet is drawn 13 below its block's top.
+
+note
+  bullet "Apples"
+  bullet "Bread"
+  bullet "Cheese"
+  bullet "Dates"
+host ios, ios without haptics
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 323 357 391 425
+
+# Holding Bread's marker for 400 ms lifts it, with a haptic.
+finger down at 38 370
+wait 400 ms
+refresh
+expect lifted item drawn at 24 357
+expect haptics lifted at 400 ms
+
+# Five pixels down keeps its place, and plays nothing.
+finger moves to 38 375
+refresh
+expect haptics none
+
+# Down past Cheese is one place further, with one haptic, and further down within that place is none.
+wait 100 ms
+finger moves to 38 404
+refresh
+expect haptics place changed at 500 ms
+finger moves to 38 408
+refresh
+expect haptics none
+
+# One indent step right indents it, and back outdents it, each with a haptic.
+wait 100 ms
+finger moves to 66 408
+refresh
+expect lifted item drawn at 52 395
+expect haptics place changed at 600 ms
+wait 100 ms
+finger moves to 38 408
+refresh
+expect lifted item drawn at 24 395
+expect haptics place changed at 700 ms
+
+# Back up to where it started is a change of place too.
+wait 100 ms
+finger moves to 38 370
+refresh
+expect haptics place changed at 800 ms
+
+# Dropping it plays nothing.
+wait 100 ms
+finger moves to 38 404
+refresh
+expect haptics place changed at 900 ms
+finger up at 38 404
+expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet "Dates"
+repeat until no frame, wait 100 ms, refresh
+expect haptics none
+
+# Putting an item back, as the platform taking the finger away does, plays nothing.
+finger down at 38 336
+wait 400 ms
+refresh
+expect haptics lifted at 1600 ms
+finger moves to 38 370
+refresh
+expect haptics place changed at 1600 ms
+finger cancelled at 38 370
+repeat until no frame, wait 100 ms, refresh
+expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet "Dates"
+expect haptics none

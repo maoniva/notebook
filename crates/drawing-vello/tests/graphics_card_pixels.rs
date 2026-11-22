@@ -12,7 +12,7 @@ const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a p
                       from top to bottom without opening anything.";
 const SIZE: FrameSize = FrameSize {
     width: 800,
-    height: 256,
+    height: 296,
 };
 const NOTICEABLE_DIFFERENCE: u8 = 32;
 
@@ -65,6 +65,13 @@ fn page_with_a_paragraph() -> DisplayList {
         },
         &mut display_list,
     );
+    for item in crate::emoji::emoji_lines(192.0, Colour::opaque(30, 30, 40), Colour::WHITE).items()
+    {
+        display_list.push(item.clone());
+    }
+    for item in crate::emoji::sbix_line(256.0).items() {
+        display_list.push(item.clone());
+    }
     display_list.push(toolbar_picture_in_a_clip());
     display_list.push(growing_bar());
     display_list
@@ -194,7 +201,6 @@ fn check_within_the_recorded_difference(settings: &PreparationSettings) {
         let graphics_card_image = surface.read_last_frame().unwrap();
 
         let difference = difference(&processor_image, &graphics_card_image);
-
         assert!(
             difference.largest <= GRAPHICS_CARD_CHANNEL_DIFFERENCE,
             "at scale {}, a channel differs by {}",
