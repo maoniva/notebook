@@ -46,6 +46,7 @@ drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-test = { path = "../host-test" }
+host-test-apps = { path = "../host-test-apps" }
 interface-kit = { path = "../interface-kit" }
 notebook-app = { path = "../notebook-app" }
 notebook-editing = { path = "../notebook-editing" }

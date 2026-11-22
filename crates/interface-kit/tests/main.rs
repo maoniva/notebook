@@ -3,6 +3,7 @@
 mod bar_motion;
 mod describing;
 mod drawing;
+mod easing_numbers;
 mod fading;
 mod pressing;
 mod row_layout;

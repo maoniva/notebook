@@ -957,6 +957,8 @@ dependencies = [
  "drawing",
  "geometry",
  "host-contract",
+ "interface-kit",
+ "text-layout",
 ]
 
 [[package]]
@@ -1706,6 +1708,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-test",
+ "host-test-apps",
  "interface-kit",
  "notebook-app",
  "notebook-editing",

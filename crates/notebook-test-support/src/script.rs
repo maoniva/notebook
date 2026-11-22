@@ -4,11 +4,13 @@ use std::path::{Path, PathBuf};
 
 mod block_lines;
 mod clipboard_steps;
+mod controls_run;
 mod described_steps;
 mod drawn_frames;
 mod expectations;
 mod haptic_steps;
 mod input_method_steps;
+mod key_steps;
 mod launch_time;
 mod library_names;
 mod list_drag_steps;
@@ -39,8 +41,10 @@ use notebook_store::{Save, ViewportAnchorToSave};
 use crate::generated_library::write_library_file;
 use crate::recipe::Recipe;
 use crate::script::library_names::LibraryNames;
+use crate::script::controls_run::ControlsRun;
 use crate::script::run::ScriptRun;
-use crate::script::scene::{SceneLines, is_scene_line};
+use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
+use host_test_apps::ControlsPage;
 use crate::script::steps::{BlockName, Step, read_step};
 use crate::script::words::split_into_words;
 
@@ -106,7 +110,8 @@ struct Failure {
 ///
 /// Returns the failure of the first line that is not met, or of the file if it cannot be read.
 pub fn run_script_file(path: &Path) -> Result<(), ScriptFailure> {
-    run_script_file_on(path, &mut |app, state, _| Ok(Some(test_host(app, state))))
+    let text = read_script(path)?;
+    run_script(path, &text)
 }
 
 /// Runs the script in the file at `path` on the host `open_host` opens.
@@ -118,13 +123,17 @@ pub fn run_script_file_on(
     path: &Path,
     open_host: &mut OpenScriptHost<'_>,
 ) -> Result<(), ScriptFailure> {
-    let text = std::fs::read_to_string(path).map_err(|error| ScriptFailure {
+    let text = read_script(path)?;
+    run_script_on(path, &text, open_host)
+}
+
+fn read_script(path: &Path) -> Result<String, ScriptFailure> {
+    std::fs::read_to_string(path).map_err(|error| ScriptFailure {
         file: path.to_path_buf(),
         line: 0,
         message: format!("the script cannot be read: {error}"),
         kept_library: None,
-    })?;
-    run_script_on(path, &text, open_host)
+    })
 }
 
 /// Runs the script `text` on the test host, as if it were the file at `path`.
@@ -136,13 +145,19 @@ pub fn run_script_file_on(
 ///
 /// Returns the failure of the first line that is not met.
 pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
-    run_script_on(path, text, &mut |app, state, _| {
-        Ok(Some(test_host(app, state)))
-    })
+    run_on(
+        path,
+        text,
+        &mut |app, state, _| Ok(Some(test_host(app, state))),
+        PagesOfControls::OnTheTestHost,
+    )
 }
 
 /// Runs the script `text` on the host `open_host` opens, as if it were the file at `path`, as [`run_script`] does
 /// on the test host.
+///
+/// A script whose scene names a page of controls runs only on the test host, against the kit's test app, and is
+/// passed over here.
 ///
 /// # Errors
 ///
@@ -152,11 +167,27 @@ pub fn run_script_on(
     text: &str,
     open_host: &mut OpenScriptHost<'_>,
 ) -> Result<(), ScriptFailure> {
+    run_on(path, text, open_host, PagesOfControls::PassedOver)
+}
+
+/// Where a script whose scene names a page of controls runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PagesOfControls {
+    OnTheTestHost,
+    PassedOver,
+}
+
+fn run_on(
+    path: &Path,
+    text: &str,
+    open_host: &mut OpenScriptHost<'_>,
+    pages: PagesOfControls,
+) -> Result<(), ScriptFailure> {
     let stored_images = path
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join("stored-images");
-    run_lines(text, &stored_images, open_host).map_err(|failed| ScriptFailure {
+    run_lines(text, &stored_images, open_host, pages).map_err(|failed| ScriptFailure {
         file: path.to_path_buf(),
         line: failed.failure.line,
         message: failed.failure.message,
@@ -229,6 +260,7 @@ fn run_lines(
     text: &str,
     stored_images: &Path,
     open_host: &mut OpenScriptHost<'_>,
+    pages: PagesOfControls,
 ) -> Result<(), FailedRun> {
     let mut scene = Some(SceneLines::default());
     let mut steps = Vec::new();
@@ -268,7 +300,7 @@ fn run_lines(
         }
         .into());
     }
-    take_steps(steps, stored_images, open_host)
+    take_steps(steps, stored_images, open_host, pages)
 }
 
 #[derive(Debug)]
@@ -281,11 +313,18 @@ fn take_steps(
     mut steps: Vec<(usize, StepOrStart)>,
     stored_images: &Path,
     open_host: &mut OpenScriptHost<'_>,
+    pages: PagesOfControls,
 ) -> Result<(), FailedRun> {
     let (line, StepOrStart::Start(scene_lines)) = steps.remove(0) else {
         unreachable!("the scene comes before the first step");
     };
     let scene = scene_lines.complete(line)?;
+    if let SceneLibrary::Controls(page) = scene.library {
+        if pages == PagesOfControls::PassedOver {
+            return Ok(());
+        }
+        return take_steps_on_a_page(&scene, page, line, &steps).map_err(FailedRun::from);
+    }
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
         let Some(mut run) = ScriptRun::start(&scene, *host, stored_images, open_host)? else {
@@ -304,6 +343,41 @@ fn take_steps(
                 kept_library: Some(run.keep_library()),
             });
         }
+    }
+    Ok(())
+}
+
+fn take_steps_on_a_page(
+    scene: &Scene,
+    page: ControlsPage,
+    first_line: usize,
+    steps: &[(usize, StepOrStart)],
+) -> Result<(), Failure> {
+    let several_hosts = scene.hosts.len() > 1;
+    for host in &scene.hosts {
+        let mut run = ControlsRun::start(scene, page, *host);
+        let mut last_line = first_line;
+        let on_host = |message: String| {
+            if several_hosts {
+                format!("on {}: {message}", host.words())
+            } else {
+                message
+            }
+        };
+        for (line, step) in steps {
+            let StepOrStart::Step(step, _) = step else {
+                unreachable!("only the first entry starts the run");
+            };
+            last_line = *line;
+            caught(|| run.take(step)).map_err(|message| Failure {
+                line: *line,
+                message: on_host(message),
+            })?;
+        }
+        caught(|| run.finish()).map_err(|message| Failure {
+            line: last_line,
+            message: on_host(format!("after the last step, {message}")),
+        })?;
     }
     Ok(())
 }

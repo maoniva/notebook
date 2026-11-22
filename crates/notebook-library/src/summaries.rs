@@ -58,24 +58,28 @@ pub fn follow_previews(
         let Some(summary) = notes.iter_mut().find(|summary| summary.id == note) else {
             continue;
         };
-        if let Some(preview) = loaded_preview(run, note) {
+        if let LoadedPreview::Known(preview) = loaded_preview(run, note) {
             summary.preview = preview;
         }
     }
 }
 
-fn loaded_preview(run: LoadedRun<'_>, note: NoteId) -> Option<Option<String>> {
-    let first = run
-        .blocks
-        .iter()
-        .position(|note_block| note_block.note == note)?;
+enum LoadedPreview {
+    Known(Option<String>),
+    Unknown,
+}
+
+fn loaded_preview(run: LoadedRun<'_>, note: NoteId) -> LoadedPreview {
+    let of_note = |note_block: &NoteBlock| note_block.note == note;
+    let (Some(first), Some(last)) = (
+        run.blocks.iter().position(of_note),
+        run.blocks.iter().rposition(of_note),
+    ) else {
+        return LoadedPreview::Unknown;
+    };
     if first == 0 && !run.reaches_start {
-        return None;
+        return LoadedPreview::Unknown;
     }
-    let last = run
-        .blocks
-        .iter()
-        .rposition(|note_block| note_block.note == note)?;
     let preview = note_preview(
         run.blocks[first..=last]
             .iter()
@@ -83,9 +87,9 @@ fn loaded_preview(run: LoadedRun<'_>, note: NoteId) -> Option<Option<String>> {
     );
     let more_unloaded = last + 1 == run.blocks.len() && !run.reaches_end;
     if preview.is_none() && more_unloaded {
-        return None;
+        return LoadedPreview::Unknown;
     }
-    Some(preview)
+    LoadedPreview::Known(preview)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
