@@ -65,6 +65,9 @@ pub enum TextInputRequest {
     Changed(InputChanges),
     /// The app needs the composition to end, keeping its text.
     EndComposing,
+    /// The person is to type now, as in a note just made: a host whose platform raises an on-screen keyboard only
+    /// when the person taps the text raises it, as that tap would. Sent only while text input is started.
+    RaiseKeyboard,
 }
 
 /// The kind of text being typed, which the platform's input system adapts to.

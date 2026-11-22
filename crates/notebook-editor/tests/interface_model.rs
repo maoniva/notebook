@@ -594,7 +594,9 @@ fn new_note_adds_a_note_after_ending_the_undo_step_and_goes_to_it() {
         applied.asks,
         [
             Ask::JumpToNoteView(note_id(51)),
-            Ask::TellTextInput(TextInputChange::TextAndSelection)
+            Ask::Reveal(at(52, "", 0)),
+            Ask::TellTextInput(TextInputChange::TextAndSelection),
+            Ask::RaiseKeyboard
         ]
     );
     assert_eq!(model.selection(), Some(caret(52, "", 0)));

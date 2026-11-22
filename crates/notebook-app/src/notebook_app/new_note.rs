@@ -30,6 +30,7 @@ impl NotebookApp {
             .is_some_and(|notebook| notebook.notes.is_empty());
         if holds_no_note && self.add_note().is_some() {
             self.start_text_input();
+            self.raise_keyboard();
         }
     }
 

@@ -164,6 +164,8 @@ pub enum Ask {
     EndPlatformComposing,
     /// Tell the platform's text input that the selection changed, or the text and the selection.
     TellTextInput(TextInputChange),
+    /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
+    RaiseKeyboard,
 }
 
 pub enum ReadFirst {
@@ -276,7 +278,7 @@ the toolbar's own Select All keeps it shown.
 | `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput(TextAndSelection)`. The toolbar stays. |
 | `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Taken even when it makes no edit. |
-| `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `EndUndoStep` and an `EditWithoutUndo` of `AddNote`; a caret in its first block; asks `JumpToNoteView`, `TellTextInput`. From a key, hides the toolbar. |
+| `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `EndUndoStep` and an `EditWithoutUndo` of `AddNote`; a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. |
 | `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Steps the text size, and makes the selection's caret goal none; asks `TellTextInput`. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today it is the toolbar's `edit_menu_asked`. |

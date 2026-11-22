@@ -3,7 +3,9 @@ use notebook_model::{NoteId, Selection, TextOffset, TextPosition};
 
 use super::TextInputChange;
 use super::applying::Applying;
-use super::{Ask, ContentChange, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst};
+use super::{
+    Ask, ContentChange, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst, ToolbarShowing,
+};
 
 impl InterfaceModel {
     pub(super) fn new_note(
@@ -32,12 +34,15 @@ impl InterfaceModel {
             return Ok(false);
         };
         self.set_selection(Selection::caret(caret));
+        self.toolbar = ToolbarShowing::Hidden;
         applying.ask(Ask::JumpToNoteView(note));
+        applying.ask(Ask::Reveal(caret));
         applying.ask(Ask::TellTextInput(if blank.is_none() {
             TextInputChange::TextAndSelection
         } else {
             TextInputChange::Selection
         }));
+        applying.ask(Ask::RaiseKeyboard);
         Ok(true)
     }
 

@@ -573,6 +573,7 @@ TextInputRequest::Start { content_type: InputContentType, scroller: Option<Scrol
 TextInputRequest::Stop                      // nothing takes text any more
 TextInputRequest::Changed(InputChanges)     // the app changed the text, the selection or where they sit on screen
 TextInputRequest::EndComposing              // the app needs the composition to end, keeping its text
+TextInputRequest::RaiseKeyboard             // the person is to type now: raise an on-screen keyboard
 
 InputContentType { multiline: bool, autocorrect: bool, spellcheck: bool, capitalize: Capitalize, return_key: ReturnKey }
     Capitalize: None, Words, Sentences
@@ -587,6 +588,10 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   elsewhere. The host tells its platform to let go of the composition, then calls `end_composing` itself, so the
   composing text stays, even on a platform whose way of letting go throws the text away.
 - `Start` while text input is already started changes the content type.
+- **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a
+  note just made, or the first note an empty library gets. It comes only while text input is started. A host whose
+  platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host
+  already takes the keys once text input is started, and does nothing.
 - **`Start` names the scroller the input text scrolls with**, or none for a field of the kit that does not scroll. A
   host whose platform draws the caret keeps its text input view inside that scroller, so the caret and the selection
   move with the text in the platform's own commit (under "Settled by the iOS text input"). Until ticket #103 lands,
@@ -637,6 +642,7 @@ missing. The last column is the gap, and how it is resolved.
 | `set_selection` | `setSelectedTextRange:` | Not asked | `setSelection` | Not asked: text-input-v3 cannot move the selection | after `textupdate`, as above | None |
 | `Start` | Lets the view become first responder, which it does when the person taps the text (under "Settled by the iOS text input"), with `UITextInputTraits`: `keyboardType`, `autocorrectionType`, `spellCheckingType`, `autocapitalizationType`, `returnKeyType` | `makeFirstResponder:`; no content type | `showSoftInput`, `onCreateInputConnection` with `EditorInfo.inputType` and `imeOptions` | `ImeRequest::Enable` with `ImeHint` and `ImePurpose`; X11 drops the content type | attach the `EditContext` and focus, with `inputmode` and `enterkeyhint` | X11 drops the content type: the IBus row |
 | `Stop` | `resignFirstResponder` | The host stops passing keys to the input context, and `discardMarkedText` | `hideSoftInputFromWindow` | `ImeRequest::Disable` | detach the `EditContext` | None |
+| `RaiseKeyboard` | `becomeFirstResponder` unless the view is first responder already | Nothing: `Start` made the view first responder | `showSoftInput` | Nothing: the window takes the keys once input is enabled | Nothing: `Start` focused the `EditContext` | None |
 | `Changed { text, selection }` | `inputDelegate` `textWillChange:` and `textDidChange:`, `selectionWillChange:` and `selectionDidChange:`, each pair sent together after the change | `NSTextInputContext.invalidateCharacterCoordinates` | `InputMethodManager.updateSelection`; `restartInput` when the text changed | `ImeRequest::Update` with surrounding text and caret rectangle. winit cannot state the cause, which text-input-v3 asks for (`set_text_change_cause`). | `updateText`, `updateSelection` | Wayland's missing cause: a row. iOS's pairs: under "Settled by the iOS text input". |
 | `Changed { geometry }` | Not asked: UIKit asks for rectangles when it needs them; the host has `UITextSelectionDisplayInteraction` draw the caret and selection again | `invalidateCharacterCoordinates` | `updateCursorAnchorInfo`, when the input method asked with `requestCursorUpdates` | `ImeRequest::Update` with the caret rectangle | `updateControlBounds`, `updateSelectionBounds` | None |
 | `EndComposing` | `unmarkText` on the document, then `textDidChange:` | `NSTextInputContext.discardMarkedText`, then the host calls `end_composing` itself | `InputMethodManager.restartInput` | `ImeRequest::Disable` then `Enable`, which throws winit's composition away, so the host calls `end_composing` itself | detach and attach the `EditContext` | X11 through IBus would send `Reset`: the IBus row |
@@ -858,8 +864,9 @@ code units with the platforms' way of placing inserted and marked text, and the 
   view's pan (under "Settled by the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
   type, but does not make it first responder: the keyboard rises when the person taps the text and
-  `UITextInteraction` makes the view first responder, as the old app did. The app may start text input at launch
-  without the keyboard covering the notebook. `Stop` resigns first responder, which lowers the keyboard.
+  `UITextInteraction` makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`,
+  which makes it first responder unless it is already. The app may start text input at launch without the keyboard
+  covering the notebook. `Stop` resigns first responder, which lowers the keyboard.
 - **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or
   deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods
   see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every

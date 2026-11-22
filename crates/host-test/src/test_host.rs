@@ -348,6 +348,10 @@ impl<A: App> TestHost<A> {
                 self.text_input_content_type = Some(*content_type);
             }
             HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_content_type = None,
+            HostRequest::TextInput(TextInputRequest::RaiseKeyboard) => assert!(
+                self.text_input_content_type.is_some(),
+                "the app asked to raise the keyboard while no text input was started"
+            ),
             HostRequest::TextInput(TextInputRequest::EndComposing) => {
                 self.end_composing_wanted = true;
             }
