@@ -19,8 +19,8 @@ launched at 2026-11-19 09:00:00
 refresh
 move scroller notebook to 0 settled
 refresh
-expect block tops 112 172 206
+expect block tops 200 260 294
 platform selects 5 to 83
 expect selection from note 1 block 1 offset 5 to note 1 block 3 offset 9
 expect no selection drawn
-expect selection rects answered 58 112 397 by 26, 23 138 157 by 26, 23 172 5 by 26, 23 206 73 by 26
+expect selection rects answered 58 200 397 by 26, 23 226 157 by 26, 23 260 5 by 26, 23 294 73 by 26

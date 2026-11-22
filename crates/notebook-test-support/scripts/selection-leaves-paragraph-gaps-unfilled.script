@@ -6,7 +6,7 @@
 # (host-selection-rects-across-paragraphs).
 #
 # The app area is 480 wide, so the text starts 24 from the left and is 432 wide. Each body line is 26 tall, with 8
-# below each block: the first block's two lines are at 112 and 138, the empty block at 172, the third at 206.
+# below each block: the first block's two lines are at 200 and 226, the empty block at 260, the third at 294.
 
 note
   body "First paragraph, which runs long enough to wrap onto a second line here."
@@ -19,15 +19,15 @@ app area 480 by 360
 launched at 2026-11-19 09:00:00
 
 refresh
-scroll 40 lines up
+scroll 80 lines up
 refresh
 expect viewport offset 0
-expect block tops 112 172 206
+expect block tops 200 260 294
 
 # From the space after "First" to the end of "Third".
-press at 60 120
-move pointer to 100 215
-release at 100 215
+press at 60 208
+move pointer to 100 303
+release at 100 303
 refresh
 expect selection from note 1 block 1 offset 5 to note 1 block 3 offset 9
-expect selection drawn 59.087402 112 396.9126 by 26, 24 138 157.21143 by 26, 24 172 5 by 26, 24 206 72.97217 by 26
+expect selection drawn 59.087402 200 396.9126 by 26, 24 226 157.21143 by 26, 24 260 5 by 26, 24 294 72.97217 by 26

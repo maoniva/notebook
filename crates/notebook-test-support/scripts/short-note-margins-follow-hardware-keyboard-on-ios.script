@@ -1,8 +1,8 @@
 # On the iPhone with a hardware keyboard no on-screen keyboard is up, so a short note's margins follow its size at
 # once, as on the Mac: each line of 34 added moves the text up by 40 parts in 100 of it.
 #
-# The viewport is 844 tall and the least margins 100 each, so the note's one line leaves 610 of room over them, 244
-# of which go above it. With two lines 576 are left and 230 go above, and with three 542 and 216.
+# The viewport is 844 tall and the least margins 200 each, so the note's one line leaves 410 of room over them, 164
+# of which go above it. With two lines 376 are left and 150 go above, and with three 342 and 136.
 
 note
   body "Milk"
@@ -12,17 +12,17 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect frame
-expect block tops 344
+expect block tops 364
 expect caret at note 1 block 1 offset 4
 
 press keys for split block
 type "Eggs"
 refresh
 expect frame
-expect block tops 330 364
+expect block tops 350 384
 press keys for split block
 type "Bread"
 refresh
 expect frame
-expect block tops 316 350 384
+expect block tops 336 370 404
 expect viewport offset 0

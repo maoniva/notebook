@@ -17,7 +17,7 @@ launched at 2026-11-19 09:00:00
 launch again with the viewport anchor saved at note 1 block 1, 200 pixels below the viewport top
 window gains focus
 refresh
-expect viewport offset 23
+expect viewport offset 43
 expect caret at note 1 block 1 offset 0
 
 press keys for move down
@@ -26,13 +26,13 @@ expect caret at note 1 block 2 offset 13
 press keys for move right
 expect handled
 expect caret at note 2 block 1 offset 0
-expect viewport offset 259
+expect viewport offset 279
 refresh
 expect caret drawn at 79 574
 
 press keys for move left
 expect caret at note 1 block 2 offset 13
-expect viewport offset 249
+expect viewport offset 269
 refresh
 expect caret drawn at 191 32
 
@@ -43,6 +43,6 @@ expect caret at note 2 block 2 offset 13
 press keys for move up
 press keys for move up
 expect caret at note 1 block 2 offset 13
-expect viewport offset 249
+expect viewport offset 269
 refresh
 expect frame

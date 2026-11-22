@@ -9,17 +9,17 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect scroller moves notebook 5049 of 5409 for jump
+expect scroller moves notebook 5849 of 6209 for jump
 
 move scroller notebook by -2000 dragging
 app area 400 by 360
 refresh
 expect frame
-expect scroller moves notebook 3543 of 6395 for keep motion
-expect viewport offset 3543
+expect scroller moves notebook 4343 of 7195 for keep motion
+expect viewport offset 4343
 
 move scroller notebook to 6035 decelerating
 refresh
 expect scroller moves notebook none
 expect viewport offset 6035
-expect block tops 5923
+expect block tops 5965 6261 6295

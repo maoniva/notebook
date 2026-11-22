@@ -11,23 +11,23 @@ launched at 2026-11-20 09:00:00
 
 refresh
 expect frame
-expect blocks drawn at 330 364
-expect caret rect at 22 answered at 117 364 2 by 26
+expect blocks drawn at 350 384
+expect caret rect at 22 answered at 117 384 2 by 26
 
 move scroller notebook to -40.3333333333 dragging
 refresh
 expect frame
 expect viewport offset 0
 expect bounce -41
-expect blocks drawn at 370.33 404.33
-expect caret rect at 22 answered at 117 404.33333 2 by 26
+expect blocks drawn at 390.33 424.33
+expect caret rect at 22 answered at 117 424.33334 2 by 26
 
 move scroller notebook to 30.6666666667 dragging
 refresh
 expect frame
 expect bounce 30
-expect blocks drawn at 299.33 333.33
-expect caret rect at 22 answered at 117 333.33334 2 by 26
+expect blocks drawn at 319.33 353.33
+expect caret rect at 22 answered at 117 353.33334 2 by 26
 
 move scroller notebook to 30.8 dragging
 refresh

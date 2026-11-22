@@ -22,7 +22,7 @@ expect note 2 blocks body "Milk", body "Bread and butter"
 expect note 2 modified at 2026-11-19 09:00:01.500
 refresh
 expect frame
-expect viewport anchor at note 2 block 1, 232 pixels below the viewport top
+expect viewport anchor at note 2 block 1, 252 pixels below the viewport top
 
 close window
 expect saves saved
@@ -35,6 +35,6 @@ expect note 2 blocks body "Milk", body "Bread and butter"
 expect note 2 modified at 2026-11-19 09:00:01.500
 expect note 1 blocks body "The oldest note."
 expect note 1 modified at 2026-01-01 00:00:00.000
-expect viewport anchor at note 2 block 1, 232 pixels below the viewport top
+expect viewport anchor at note 2 block 1, 252 pixels below the viewport top
 expect caret at note 2 block 1 offset 0
 expect window stays open

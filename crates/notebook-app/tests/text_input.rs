@@ -6,7 +6,7 @@ use geometry::Size;
 
 use crate::support::{WINDOW, open_small_library, wheel};
 
-const WINDOW_SHOWING_THE_LAST_TWO_BLOCKS: Size = Size::new(480.0, 396.0);
+const WINDOW_SHOWING_THE_LAST_TWO_BLOCKS: Size = Size::new(480.0, 496.0);
 
 #[test]
 fn the_document_covers_the_blocks_on_screen_with_the_caret_at_the_end_of_the_newest_note() {
@@ -83,8 +83,8 @@ fn a_scroll_that_keeps_the_same_blocks_on_screen_reports_that_the_text_moved_on_
     assert_eq!(
         changes,
         [InputChanges {
-            text: true,
-            selection: true,
+            text: false,
+            selection: false,
             geometry: true,
         }]
     );

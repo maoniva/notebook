@@ -7,40 +7,40 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 5049
+expect viewport offset 5849
 
 scroll 2 lines up
 expect handled
 refresh
 expect frame
-expect viewport offset 4893
-expect block tops 4765 4955 5015
+expect viewport offset 5693
+expect block tops 5655 5715
 
 scroll 2 lines down
 refresh
-expect viewport offset 5049
-expect block tops 5015
+expect viewport offset 5849
+expect block tops 5715
 
 # Scrolling up draws the blocks above.
 scroll 6 lines up
 refresh
-expect viewport offset 4581
-expect block tops 4503 4731 4765
+expect viewport offset 5381
+expect block tops 5203 5431 5465 5655 5715
 expect frame like small-library-six-clicks-up
 
 scroll 6 lines down
 refresh
-expect viewport offset 5049
+expect viewport offset 5849
 
 # Half a click lands on a whole pixel.
 scroll 1.5 lines up
 refresh
-expect viewport offset 4932
-expect block tops 4765 4955 5015
+expect viewport offset 5732
+expect block tops 5715
 
 scroll 1.5 lines down
 refresh
-expect viewport offset 5049
+expect viewport offset 5849
 
 # Scrolling past the end leaves the viewport at the end, and asks for no frame.
 scroll 5 lines down
@@ -48,5 +48,5 @@ expect handled
 refresh
 expect no frame
 force frame
-expect viewport offset 5049
-expect block tops 5015
+expect viewport offset 5849
+expect block tops 5715

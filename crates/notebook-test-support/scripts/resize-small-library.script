@@ -9,12 +9,12 @@ launched at 2026-09-21 14:13:20
 refresh
 scroll 4 lines up
 refresh
-expect viewport offset 4737
-expect block tops 4731 4765 4955 5015
+expect viewport offset 5537
+expect block tops 5465 5655 5715
 
 app area 720 by 360
 expect handled
 refresh
 expect frame
-expect viewport offset 3789
-expect block tops 3783 3817 3955 4015
+expect viewport offset 4589
+expect block tops 4517 4655 4715

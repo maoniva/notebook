@@ -12,13 +12,13 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect text size 17
-expect block tops 209 267 301
+expect block tops 229 287 321
 
 press keys for larger text size
 press keys for larger text size
 expect text size 20
 refresh
-expect block tops 200 268 308
+expect block tops 220 288 328
 wait 799 ms
 expect saves none
 wait 1 ms
@@ -36,7 +36,7 @@ launch again
 refresh
 expect frame
 expect text size 20
-expect block tops 200 268 308
+expect block tops 220 288 328
 
 press keys for default text size
 expect text size 17
@@ -46,4 +46,4 @@ expect saves saved
 launch again
 refresh
 expect text size 17
-expect block tops 209 267 301
+expect block tops 229 287 321

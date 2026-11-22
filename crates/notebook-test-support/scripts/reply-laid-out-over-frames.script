@@ -14,7 +14,7 @@ expect block reads at launch
 storage holds replies back
 scroll 40 lines up
 refresh
-expect paper in place of blocks 366 pixels
+expect paper in place of blocks 266 pixels
 expect block reads backward of 29 blocks
 
 # The reply wakes the app. Its first frame lays out the 8 blocks nearest the viewport, which are those the paper
@@ -24,7 +24,7 @@ refresh
 expect frame
 expect no drift
 expect paper in place of blocks 0 pixels
-expect block tops 2719457 2720245 2720331 2720443 2720503 2720563
+expect block tops 2766185 2766271 2766383 2766443 2766503
 
 # The next 16 blocks of the reply, further up, are laid out 8 at a time in the two frames after, each asked for by
 # the one before. That reaches more than three screens above the viewport, so the 5 blocks still not laid out are

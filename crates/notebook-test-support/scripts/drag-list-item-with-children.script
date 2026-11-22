@@ -1,8 +1,9 @@
 # A list item lifts with its child blocks, whatever their kind, and they move together as one: the other items of the
 # list slide by the height of all of them. The drop is saved, and is there after launching again.
 #
-# The note is six blocks of 26 + 8 pixels, so 40 in 100 of the 196 pixels of room over the two least margins go above
-# it: its first block's top is 100 + 78.
+# The note is six blocks of 26 + 8 pixels, 204 in all, which leave no room over the two least margins of 200 in a
+# viewport of 600: its first block's top is 200, and the notebook opens at its end, 4 further down, so each block is
+# drawn 4 above its block top.
 
 note
   bullet "Apples"
@@ -16,28 +17,28 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-expect block tops 178 212 246 280 314 348
+expect block tops 200 234 268 302 336 370
 expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a804-76d2-9e32-45407746f20c", "019b76da-a805-70e9-a9b2-86d9d4c6833a"
-press at 96 225
+press at 96 243
 
-# Bread, Rye and the body block lift together, 34 pixels down: their bottom, at 348, is past the middle of Cheese, at
-# 331, and not of Dates, at 365. Cheese slides up by the 102 pixels from Bread's top to its own.
-move pointer to 96 259
+# Bread, Rye and the body block lift together, 34 pixels down: their bottom, at 370, is past the middle of Cheese, at
+# 353, and not of Dates, at 387. Cheese slides up by the 102 pixels from Bread's top to its own.
+move pointer to 96 277
 refresh
-expect lifted item drawn at 80 246
-expect blocks drawn at 178 246 280 314 314 348
+expect lifted item drawn at 80 264
+expect blocks drawn at 196 264 298 332 332 366
 wait 100 ms
 refresh
-expect blocks drawn at 178 246 280 314 263 348
+expect blocks drawn at 196 264 298 332 281 366
 wait 100 ms
 refresh
-expect blocks drawn at 178 246 280 314 212 348
+expect blocks drawn at 196 264 298 332 230 366
 
-release at 96 259
+release at 96 277
 expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet indent 1 "Rye", body indent 1 "From the baker", bullet "Dates"
 expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a804-76d2-9e32-45407746f20c", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002", "019b76da-a805-70e9-a9b2-86d9d4c6833a"
 refresh
-expect blocks drawn at 178 212 246 280 314 348
+expect blocks drawn at 196 230 264 298 332 366
 refresh
 expect no frame
 

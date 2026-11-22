@@ -12,15 +12,15 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 95 273
-click at 95 273
+click at 95 293
+click at 95 293
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
 refresh
 expect toolbar controls list next bullet, outdent, indent, bold on, italic, underline, strikethrough, highlight, large heading, small heading, body on
 
 wait 1000 ms
-click at 165 273
-click at 165 273
+click at 165 293
+click at 165 293
 expect selection from note 1 block 2 offset 9 to note 1 block 2 offset 14
 refresh
 expect toolbar controls list next bullet, outdent, indent, bold on, italic, underline, strikethrough, highlight on, large heading, small heading, body on
@@ -29,21 +29,21 @@ refresh
 expect toolbar controls list next bullet, outdent, indent, bold on, italic on, underline, strikethrough, highlight on, large heading, small heading, body on
 
 # Grown into the heading, the selection holds a character without bold and blocks of two kinds.
-shift click at 600 237
+shift click at 600 257
 expect selection from note 1 block 2 offset 9 to note 1 block 1 offset 9
 refresh
 expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body
 
 wait 1000 ms
-click at 120 237
-click at 120 237
+click at 120 257
+click at 120 257
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 9
 refresh
 expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading on, small heading, body
 
 wait 1000 ms
-click at 120 307
-click at 120 307
+click at 120 327
+click at 120 327
 expect selection from note 1 block 3 offset 0 to note 1 block 3 offset 4
 refresh
 expect toolbar controls list next none, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body

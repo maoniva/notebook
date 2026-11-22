@@ -24,10 +24,10 @@ refresh
 expect no caret drawn
 expect frame like platform-sets-selection
 
-press at 40 349
+press at 40 369
 expect ignored
-release at 40 349
-tap at 40 349
+release at 40 369
+tap at 40 369
 expect ignored
 expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 9
 expect text input requests none

@@ -42,7 +42,7 @@ expect toolbar controls paste, bold, italic, underline, strikethrough, highlight
 
 # On iOS the Paste control is the platform's own, so that iOS does not ask the person to allow the paste: the
 # toolbar keeps its place, after Cut, 46 wide, and Copy, 58, each with a divider of 7 and gaps of 2. Each frame
-# names that place with the bar, 16 286 358 by 50, as the capsule that clips it, as it clips the toolbar's own
+# names that place with the bar, 16 306 358 by 50, as the capsule that clips it, as it clips the toolbar's own
 # controls, and the word's colours: the toolbar's ink, on the colour the bar shows over its shadow and the paper,
 # opaque, since UIKit draws a see-through fill behind the word as black. A press on the
 # platform's control is the platform's paste, which reads the clipboard and puts what it holds in place of the
@@ -52,7 +52,7 @@ platform asks for edit menu
 refresh
 clipboard answers
 refresh
-expect paste control at 148 292 60 by 38 clipped to 16 286 358 by 50 rounded 25
+expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
 expect paste control ink 55 52 44 255 on 253 252 250 255
 platform paste control pressed
 expect handled
@@ -68,7 +68,7 @@ refresh
 clipboard answers
 move scroller "toolbar row" to 150 settled
 refresh
-expect paste control at -2 292 60 by 38 clipped to 16 286 358 by 50 rounded 25
+expect paste control at -2 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
 move scroller "toolbar row" to 200 settled
 refresh
 expect no paste control
@@ -80,7 +80,7 @@ refresh
 clipboard answers
 move scroller "toolbar row" to 150 settled
 refresh
-expect paste control at -2 292 60 by 38 clipped to 16 286 358 by 50 rounded 25
+expect paste control at -2 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
 platform paste control pressed
 expect handled
 clipboard answers
@@ -94,10 +94,10 @@ refresh
 clipboard answers
 move scroller "toolbar row" to 150 settled
 refresh
-tap at 61 311
+tap at 61 331
 expect note 1 blocks body "Lunch Lunch Lunch on March 14 at noon."
 refresh
-expect paste control at 148 292 60 by 38 clipped to 16 286 358 by 50 rounded 25
+expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
 expect scroller "toolbar row" at 0 of 928
 
 # In the dark appearance the word takes the dark toolbar's ink and fill, from the next frame.
@@ -125,7 +125,7 @@ refresh
 clipboard answers
 move scroller "toolbar row" to 400 settled
 refresh
-expect control for select all at 312 292, 88 by 38
+expect control for select all at 312 312, 88 by 38
 click control for select all
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
 refresh

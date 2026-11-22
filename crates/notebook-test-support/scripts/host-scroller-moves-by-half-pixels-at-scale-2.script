@@ -10,14 +10,14 @@ launched at 2026-09-21 14:13:20
 refresh
 move scroller notebook by -156 dragging
 refresh
-expect viewport offset 4893
-expect blocks drawn at -128 62 122
+expect viewport offset 5693
+expect blocks drawn at -38 22
 
 move scroller notebook by -0.5 decelerating
 refresh
 expect frame
-expect viewport offset 4892
-expect blocks drawn at -127.5 62.5 122.5
+expect viewport offset 5692
+expect blocks drawn at -37.5 22.5
 
 move scroller notebook by 0.25 decelerating
 refresh
@@ -26,5 +26,5 @@ expect no frame
 move scroller notebook to 4893 decelerating
 refresh
 expect frame
-expect viewport offset 4893
-expect blocks drawn at -128 62 122
+expect viewport offset 4833
+expect blocks drawn at -266 2 62 96 156 216 250 310

@@ -2,7 +2,7 @@
 # only Escape keeps it hidden over its selection (toolbar-hides-on-escape). Keys that extend the selection and bring
 # it back to where it was hide the toolbar, and the next move of the mouse shows it again too.
 #
-# A double click selects "noon", and the toolbar floats 8 above it, centred on it, at 179, 202, as in `toolbar-bold`.
+# A double click selects "noon", and the toolbar floats 8 above it, centred on it, at 179, 222, as in `toolbar-bold`.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -11,18 +11,18 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 350 259
-click at 350 259
+click at 350 279
+click at 350 279
 refresh
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
-expect toolbar at 179 202 354 by 36
+expect toolbar at 179 222 354 by 36
 
 scroll 1 lines down
 refresh
 expect no toolbar
 move pointer to 400 307
 refresh
-expect toolbar at 179 202 354 by 36
+expect toolbar at 179 222 354 by 36
 
 press keys for extend selection right
 press keys for extend selection left
@@ -31,4 +31,4 @@ expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 expect no toolbar
 move pointer to 410 307
 refresh
-expect toolbar at 179 202 354 by 36
+expect toolbar at 179 222 354 by 36

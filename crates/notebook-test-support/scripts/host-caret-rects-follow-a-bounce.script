@@ -13,27 +13,27 @@ launched at 2026-11-20 09:00:00
 refresh
 expect frame
 expect caret at note 1 block 2 offset 11
-expect blocks drawn at 330 364
-expect caret rect at 22 answered at 117 364 2 by 26
-expect selection rects answered 117 364 2 by 26
+expect blocks drawn at 350 384
+expect caret rect at 22 answered at 117 384 2 by 26
+expect selection rects answered 117 384 2 by 26
 
 move scroller notebook to -40 dragging
 refresh
 expect frame
 expect viewport offset 0
 expect bounce -40
-expect blocks drawn at 370 404
-expect caret rect at 22 answered at 117 404 2 by 26
+expect blocks drawn at 390 424
+expect caret rect at 22 answered at 117 424 2 by 26
 
 platform selects 0 to 16
 refresh
-expect selection rects answered 23 370 73 by 26, 23 404 51 by 26
+expect selection rects answered 23 390 73 by 26, 23 424 51 by 26
 
 move scroller notebook to 30 dragging
 refresh
 expect bounce 30
-expect blocks drawn at 300 334
-expect selection rects answered 23 300 73 by 26, 23 334 51 by 26
+expect blocks drawn at 320 354
+expect selection rects answered 23 320 73 by 26, 23 354 51 by 26
 expect text input requests start, changed text and selection and geometry, changed geometry, changed geometry
 
 move scroller notebook to 30.5 dragging
