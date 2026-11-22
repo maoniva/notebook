@@ -4,8 +4,7 @@ use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 use super::{SidebarSide, Sidebars};
 use crate::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Picture,
-    PictureStep, Role,
+    ControlDescription, ControlId, ControlState, ControlStates, Picture, PictureStep, Role,
 };
 
 const LEFT_SIDEBAR: Picture = Picture {
@@ -76,13 +75,14 @@ impl Sidebars {
 
     /// Describes the sidebar of `side` while any of it shows, as a group, and its button while it is shown, as a
     /// button shown on while the sidebar is open, each with the id and the label its user names.
+    #[must_use]
     pub fn describe_side(
         &self,
         side: SidebarSide,
         sidebar: (ControlId, &str),
         button: (ControlId, &str),
-        descriptions: &mut ControlDescriptions,
-    ) {
+    ) -> Vec<ControlDescription> {
+        let mut descriptions = Vec::new();
         let place = self.place_of(side);
         if place.shown.size.width > 0.0 {
             descriptions.push(described(
@@ -100,6 +100,7 @@ impl Sidebars {
             let states = ControlStates::NONE.with_if(ControlState::On, open);
             descriptions.push(described(button, Role::Button, rect, states));
         }
+        descriptions
     }
 
     pub(super) fn press_button(&mut self, pointer: &PointerEvent) -> Option<ButtonPress> {

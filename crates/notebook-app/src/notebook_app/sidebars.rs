@@ -215,7 +215,7 @@ impl NotebookApp {
 
     pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {
         if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
-            sidebars.describe_side(
+            let described = sidebars.describe_side(
                 SidebarSide::Left,
                 (
                     interface_kit::ControlId::new("notes sidebar", 0),
@@ -225,8 +225,10 @@ impl NotebookApp {
                     interface_kit::ControlId::new("notes sidebar button", 0),
                     "Show notes sidebar",
                 ),
-                descriptions,
             );
+            for description in described {
+                descriptions.push(description);
+            }
         }
     }
 
