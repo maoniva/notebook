@@ -233,9 +233,8 @@ plaintext.
   {deviceID, nonce, signature}`, which answers a token good for 7 days.
 - **The token is kept in the library file** with its expiry (`sync_library`), and used until a day before it expires
   or until a request is refused `unauthorized`, when the device signs in again once. Keeping it, rather than signing
-  in at every launch as Solid did, means a launch costs no rows written on the server, so a day that has used up the
-  free plan's rows written can still pull (see "The server"). The token gives no more than the device key, which the
-  same device holds.
+  in at every launch as Solid did, means a launch costs no rows written on the server. The token gives no more than
+  the device key, which the same device holds.
 
 ### Admission
 
@@ -347,8 +346,7 @@ CREATE TABLE sync_library (
     session_token TEXT,
     session_expires INTEGER,
     next_outbox_seq INTEGER NOT NULL DEFAULT 1,
-    left_library_id BLOB CHECK (left_library_id IS NULL OR length(left_library_id) = 16),
-    pushes_paused_until INTEGER
+    left_library_id BLOB CHECK (left_library_id IS NULL OR length(left_library_id) = 16)
 ) STRICT;
 INSERT INTO sync_library (only_row) VALUES (1);
 
@@ -387,7 +385,6 @@ CREATE TABLE sync_held (
 | `session_token`, `session_expires` | The session ("Signing in"). |
 | `next_outbox_seq` | The counter the outbox rule needs. |
 | `left_library_id` | A younger library this device left while joining the oldest, until the server has deleted it and its key is gone from the key store. |
-| `pushes_paused_until` | When a push refused by the day's write limit may be tried again. |
 | `sync_records` | One row for each record the server and this device have agreed on. |
 | `version` | The server's version of that agreement. Null after joining another library: the bytes still say what was last agreed, but the version belongs to the library left. |
 | `base` | The payload last agreed, as bytes: the base of every three-way merge. |
@@ -543,10 +540,10 @@ next round.
 version and gets `conflict` with the record it already wrote; the merge finds local and remote equal and adopts the
 server's version. The Worker carries no request ids, and needs none.
 
-**Quota and the day's limit.** A push refused `quotaExceeded` keeps everything queued; pulls go on. A push that fails
-with `internal` after a pull of the same round succeeded is taken as the free plan's rows written running out for the
-day: `pushes_paused_until` is set to the next 00:00 UTC, and pushes resume then. The Worker does not yet tell this
-refusal apart ("Questions that stay open").
+**Limits and failures.** A push refused `quotaExceeded`, a request refused by any of the free plan's daily limits,
+and any failure of the server keep everything queued. The device retries with its backoff and shows "Sync
+unavailable" until a request succeeds. Phase 3 does not tell these apart, and does not sync a library larger than a
+day's rows written, about 33,000 records (`docs/not-yet.md`).
 
 ### Crash and relaunch
 
@@ -735,8 +732,7 @@ contact with a library and when it moves from a younger library into the oldest.
 4. **Drop an untouched starter notebook**, when the library pulled holds a notebook: the only notebook of this
    device's library, named `Notebook`, every note in it blank. It holds nothing the person wrote. One the person
    renamed or wrote in stays, and is numbered if its name is taken.
-5. **Push everything queued.** A first upload larger than a day's rows written, above about 33,000 records, stops at
-   the limit and goes on after 00:00 UTC ("Pushing").
+5. **Push everything queued.**
 6. **Leave the younger library**, when there was one: once its outbox is empty, `DELETE /lib/<younger>` with a
    session there, then delete its key from the key store, which removes it from every device. `left_library_id`
    holds it until both are done, so a crash finishes the job at the next launch.
@@ -787,8 +783,7 @@ A copy then merges into the library like any device's notes, instead of replayin
 Two threads of their own, and no async runtime (ADR 0008):
 
 - **The sync thread** runs the rounds: HTTP requests, which block it, sealing and opening, merging, and the messages
-  below. It waits on its channel with a timeout set to its next deadline (a backoff, the next key store read, a push
-  that waits until 00:00 UTC).
+  below. It waits on its channel with a timeout set to its next deadline (a backoff or the next key store read).
 - **The socket thread** owns the WebSocket. It blocks reading with a 30 s timeout, sends the ping when the timeout
   passes, and passes every frame to the sync thread's channel. The sync thread stops it by shutting the connection
   down from its side. One thread cannot wait on both a socket and a channel without polling, and polling would keep an
@@ -924,8 +919,7 @@ table is shown:
 | State | Shown when | Words |
 |---|---|---|
 | Offline | The last request could not reach the server: no connection, the name not found, TLS failed, or a timeout. Until a request succeeds | Offline – changes will sync when you’re connected |
-| Server full | A push was refused `quotaExceeded`. Until a push succeeds | The sync server is full |
-| Continues tomorrow | Pushes are paused for the day's write limit (`pushes_paused_until` is in the future) | Uploading – will continue tomorrow |
+| Unavailable | The server answered but refused or failed: down, over the quota, over a daily limit of the free plan, or any failure the app cannot act on. Until a request succeeds | Sync unavailable |
 | Syncing | A round has had records to send or receive for a second or more, and until it ends; and all through joining | Syncing… |
 | Not read | `sync_held` holds a record that cannot be read or that waits | Some changes couldn’t be read |
 | Not read, newer | `sync_held` holds a record in a newer format | Some changes couldn’t be read. Update the app to see them. |
@@ -1060,7 +1054,7 @@ from a seeded source.
   its ids; a note moved to another notebook while edited elsewhere; a split on one device and a join on another; a
   written day set and cleared; a rename on both devices; two notebooks of one name; an untouched starter notebook
   dropped at joining; a library joining the oldest and deleting itself; a device finding its library gone; the same
-  order key on two devices; an undo cut by a remote change; a full server; an expired cursor; a crash between push and
+  order key on two devices; an undo cut by a remote change; an unavailable server; an expired cursor; a crash between push and
   bases; a newer-format record held and never overwritten.
 - **Generated multi-device runs**: a seeded schedule of edits on each device (typing, deleting, Return, Backspace,
   moving a block, a new note, Recently Deleted, restoring, deleting for good, renaming and making notebooks) mixed with
@@ -1079,6 +1073,5 @@ What this note leaves out is in `docs/not-yet.md`, under "Left out of the sync p
 
 ## Questions that stay open
 
-Each is a file in `docs/open-questions/`: 0004, the day's write limit; 0005, a refusal the app cannot act on; 0006,
-how long a quiet socket stays open. 0001, a parent pointer on each list item, was weighed again for sync: blocks
-keep their indent (ADR 0002), and a merge does not repair the list item rule.
+None of its own. 0001, a parent pointer on each list item, was weighed again for sync: blocks keep their indent (ADR
+0002), and a merge does not repair the list item rule.

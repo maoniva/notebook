@@ -235,7 +235,7 @@ Left out of the sync phase, when its scope was agreed and in `docs/design/sync.m
 | Repairing the list item rule after a merge of indents from two devices | `notebook-merge` or `notebook-editing` |
 | Keeping undo steps a change from another device touched, by rebasing them. The history is cut there | `notebook-editing`, `notebook-library` |
 | Showing the person what a plain field lost when both devices changed it. The server's value wins silently | `notebook-sync`, `notebook-app` |
-| The Worker telling the day's write limit apart from its other failures. The client takes a push that fails with `internal` after a pull of the same round succeeded as that limit | the Worker, `notebook-sync` |
-| Spreading a first upload larger than a day's rows written over several days. It stops at the limit and continues after 00:00 UTC | `notebook-sync` |
+| Telling the server's limits and failures apart. Over the quota, over a daily limit of the free plan and the server down all show "Sync unavailable" and retry with the backoff | the Worker, `notebook-sync` |
+| Syncing a library larger than a day's rows written on Cloudflare's free plan, about 33,000 records (`docs/research/cloudflare-free-plan.md`). Such a library is not supported | `notebook-sync`, or a paid plan |
 | Choosing the sync server from inside the app. Its address is built into the program | the settings sheet |
 | Sync on the Mac until it is signed with a profile: the host's key store is unavailable, and the app shows no sync status | `tools/bundle-mac-linux.sh`, with the owner's profile |
