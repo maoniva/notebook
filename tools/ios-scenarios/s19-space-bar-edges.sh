@@ -1,0 +1,40 @@
+#!/bin/bash
+# The keyboard's space bar held and dragged so that the floating caret passes the bottom of the text shown, and then
+# the top, and held there for S19_HOLD seconds, in UITextView and in the app, with the caret at the start of line 41
+# of long-note.txt (docs/research/ios-space-bar-caret.md, "At the edges"). Run it on a library made by
+# `generate-library --text long-note.txt`, with SCENARIO_NOTE set to long-note.txt and
+# SCENARIO_REFERENCE_ABOVE_KEYBOARD=1. Every refresh is recorded into <mode>-scrolled-recording.txt in each edge's
+# folder. The last line gives, for each edge and mode, how far the text scrolled, and how far from the top of the
+# screen the caret was left at the last refresh, after the finger lifted: on screen, between the status bar and the
+# keyboard, when the selection stayed where the scroll left it.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+source "$here/env.sh"
+hold="${S19_HOLD:-3}"
+for edge in bottom top; do
+  if [ "$edge" = bottom ]; then at=480; path="0,90"; else at=150; path="0,-250"; fi
+  bash "$here/run-scenario.sh" "s19-space-bar-edges-$edge" \
+    select:3240 sleep:0.5 "showat:3240,$at" sleep:1 shot:before \
+    "bgshot:$(python3 -I -c "print(2.6 + $hold / 2)"),$SCENARIO_RESULTS/s19-space-bar-edges-$edge/held.png" \
+    "record:$((${hold%.*} + 5))" "spacedrag:1.0,0.6,$hold,$path" sleep:1.5 shot:after dump:after \
+    >/dev/null || true
+done
+python3 -I - "$SCENARIO_RESULTS" <<'PY'
+import os, sys
+results = sys.argv[1]
+for edge in ("bottom", "top"):
+    out = os.path.join(results, f"s19-space-bar-edges-{edge}")
+    for mode in ("ref", "app"):
+        path = os.path.join(out, f"{mode}-scrolled-recording.txt")
+        if not os.path.exists(path):
+            print(f"{edge} {mode}: no recording", end="; ")
+            continue
+        frames = [line.split() for line in open(path).read().splitlines() if line]
+        offsets = [float(fields[1]) for fields in frames]
+        last = frames[-1][5] if len(frames[-1]) > 5 else "-"
+        shown = [tuple(map(float, caret.split(","))) for caret in last.split(";")] if last != "-" else []
+        shown = [caret for caret in shown if caret[3] > 0.5]
+        place = f"{shown[0][1]:.0f}" if shown else "nowhere"
+        print(f"{edge} {mode}: scrolled {max(offsets) - min(offsets):.0f}, caret left at y {place}", end="; ")
+print()
+PY
