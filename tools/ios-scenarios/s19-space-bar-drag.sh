@@ -50,7 +50,7 @@ for mode in ("ref", "app"):
         elif faded_before and lower > 0.99 and fade_took is None:
             fade_took = at_s - faded_at
         if lower > 0.99:
-            ghost_fills.update(view[5] for view in views if view[5] != usual_fill)
+            ghost_fills.update(view[5] for view in views if view[5] not in (usual_fill, "none"))
     steps = [abs(b - a) for a, b in zip(shown_x, shown_x[1:]) if b != a]
     largest = max(steps, default=0.0)
     fade = f"{fade_took:.2f} s" if fade_took is not None else "none"

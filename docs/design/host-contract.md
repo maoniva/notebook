@@ -949,7 +949,9 @@ code units with the platforms' way of placing inserted and marked text, and the 
   it draws the platform's caret through `UITextInteraction` and the app knows nothing of it: a
   `UIStandardTextCursorView`, the platform's own caret view, in the text input view, centred on each point and as
   tall as the caret in the text, while the caret in the text is faded within 15 points of it and grey further away,
-  as in `UITextView` (`host_ios::FloatingCaret`). When the finger lifts, the floating caret settles onto the caret in
+  as in `UITextView` on the caret's line (`host_ios::FloatingCaret`); `UITextView` keeps it faded with the floating
+  caret on another line, and keeps the floating caret from going below the text's last line, where the host goes by
+  distance alone and where the keyboard's point is, as the owner judged right on the phone. When the finger lifts, the floating caret settles onto the caret in
   the text over 0.06 s and goes. While it floats, the platform's own caret is hidden by switching its
   `UITextSelectionDisplayInteraction` off, and the host draws the caret in the text too, as a plain view in
   `UITextView`'s grey, the label colour at 30% opacity: UIKit puts back the look of its own cursor view whenever it
@@ -1011,7 +1013,7 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   draws each frame at the display's own rate on an iPhone with a display of 120 hertz.
 - **Edge scrolling under the status bar and over the keyboard.** While a finger drags a selection handle, the host
   scrolls where `UITextView` would: from the status bar's bottom down, and from 23 points past the top of the home
-  indicator or of the keyboard, whichever is higher (`HandleEdgeScrolling`, `docs/research/edge-scrolling.md`).
+  indicator or of the keyboard, whichever is higher (`EdgeScrolling`, `docs/research/edge-scrolling.md`).
 - **Wakes.** `ScrollerHost::wake_at` is followed with an `NSTimer` on the main run loop in its common modes
   (`apple::WakeTimer`, shared with the macOS host), set after every call into the host and every layout pass.
 

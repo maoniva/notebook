@@ -31,13 +31,13 @@ pub const HANDLE_EDGE_RULES: EdgeScrollRules = EdgeScrollRules {
 
 /// How far below the top of what the scroll view shows the middle of the floating caret scrolls it up, in points.
 ///
-/// `UITextView` scrolled up with the floating caret's middle 15 points below the status bar
+/// `UITextView` scrolled up with the floating caret's middle 15.3 points below the status bar, and not at 17.7
 /// (`docs/research/ios-space-bar-caret.md`).
 pub const FLOATING_CARET_TOP_BAND: f64 = 16.0;
 
 /// How far above the bottom of what the scroll view shows the middle of the floating caret scrolls it down, in points.
 ///
-/// `UITextView` scrolled down with the floating caret's middle 13 points above the keyboard
+/// `UITextView` scrolled down with the floating caret's middle 12.6 points above the keyboard, and not at 14.8
 /// (`docs/research/ios-space-bar-caret.md`).
 pub const FLOATING_CARET_BOTTOM_BAND: f64 = 14.0;
 
