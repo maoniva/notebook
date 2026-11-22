@@ -46,6 +46,7 @@ fn asking(
             view: WINDOW,
             abilities: MACOS_ABILITIES,
             preferences: PREFERENCES,
+            window_focused: false,
         },
         AT_START,
     )
@@ -145,6 +146,25 @@ fn the_window_gaining_and_losing_the_keyboard_s_focus_is_sent() {
             HostEventKind::WindowFocus(true),
             HostEventKind::WindowFocus(false)
         ]
+    );
+}
+
+#[test]
+fn a_window_that_has_the_keyboard_s_focus_before_the_app_starts_tells_the_app_as_it_starts() {
+    let host = ScrollerHost::new(
+        RecordingApp::responding(|_| Vec::new()),
+        StartingState {
+            view: WINDOW,
+            abilities: MACOS_ABILITIES,
+            preferences: PREFERENCES,
+            window_focused: true,
+        },
+        AT_START,
+    );
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::WindowFocus(true)]
     );
 }
 
