@@ -51,7 +51,7 @@ Read from the source on 21 November 2026 (head `9b75b13`):
 
 | Crate | Purpose | Source lines | Depends on | In `layers.toml` |
 |---|---|---|---|---|
-| `host-shared` | What every host shares: the frame log, the data folder rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and the wakes from another thread | about 420 | `host-contract` | adapter, kit |
+| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and the wakes from another thread | about 420 | `host-contract` | adapter, kit |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the UTF-16 document, the key rule, child scroll views, drawing onto a Metal layer, the main thread's wake, the wake timer and the pasteboard's types | about 1,660 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello` (`metal`), objc2 | adapter, kit |
 | `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 1,750 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello` (`vulkan`), winit, clipboard-rs | adapter, kit |
 | `host-macos` | The host for macOS, on AppKit, without driving or tracing | about 3,050 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello`, objc2 with AppKit | adapter, kit |
