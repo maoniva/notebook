@@ -432,22 +432,55 @@ The shipped programs were checked on Linux after step 8: `notebook-desktop` cros
 
 ## Checks that need the Mac
 
-Run together once the owner says the Mac is back. On `phase-1-fixes-host-crate-split`:
+Run on 21 November 2026 on the owner's M1 Mac, on the display marked for agents (the built-in display, 60 Hz, a
+scale of 2), and in the simulator `livetree` leases. Each check of the split ran on `phase-1-fixes` at `b5359b8`, the
+merged split. Where a result needed one to judge it, the same check ran on `d9787d8`, `phase-1-fixes` just before the
+split, at the same sitting.
 
-- `cargo nextest run -p host-shared -p host-apple -p host-macos -p host-ios -p host-driving` on the Mac, which also
-  runs `macos_pasteboard.rs` and every test built for macOS alone.
-- `tools/drive-mac.sh`: every script through the Mac's driven window, now built in `host-driving` from
-  `host_macos::parts`.
-- `tools/compare-scrolling-mac.sh`: the scroll traces of the app and of `NSTextView`, through the window watcher,
-  against the budget of "Scrolling on the Mac" in `docs/architecture.md`.
-- `tools/speed-mac.sh`: typing and saving through the driven window, against the Mac's budgets.
-- `tools/first-frame-mac.sh`: the Mac app opens and presents its first frame, placed by `HOST_WINDOW_REGION`.
-- The shipped apps installed and opened: the Mac app (`tools/mac-app-linux.sh install`) and an iPhone build
-  (`tools/share-iphone.sh`), for the owner to try by hand.
+- **The tests on the Mac:** `cargo nextest run -p host-shared -p host-apple -p host-macos -p host-ios -p
+  host-driving` ran 114 tests, every one passed, `macos_pasteboard.rs` among them.
+- **`tools/drive-mac.sh`:** 115 scripts passed, 2 failed and 109 were not run, being for another host. The two
+  that failed, `host-scroller-bounce` (line 15, the last input ignored) and `storage-reply-wakes-the-app` (line 20,
+  the viewport offset 5339 where 5505 is expected), failed before the split too.
+- **`tools/compare-scrolling-mac.sh`:** every scroll as before the split. No frame drew no blocks, the notes were
+  drawn within 0.5 points of the bounce, and the frames late after input, the app's against `NSTextView`'s, were:
 
-On `phase-1-fixes-host-ios-scenarios`, before it is merged:
+  | Scroll | After the split | Before the split |
+  |---|---|---|
+  | A trackpad drag | 17, 16 against 1 to 2 | 14 against 1 |
+  | A wheel | 1 against 1 | 1 against 1 (an earlier run) |
+  | Past the start | 11 against 12 | 12 against 11 (an earlier run) |
+  | Past the end | 13, 13, 14 against 11 | 13, 12, 13 against 11 |
+  | A drag of the scroll bar | 30 against 25 | 35 against 24 (an earlier run) |
 
-- `tools/ios-scenarios/run-all.sh` in the simulator, with the bundle made from `notebook-ios-scenarios`.
+  The trackpad drag's 14 to 17 late frames are over the budget on both sides of the split, where
+  `docs/architecture.md` recorded 1 on 19 November: something between those dates made it so, not the split.
+- **`tools/speed-mac.sh`:** within every budget, and the same as before the split. The work for one keystroke 95
+  in 100 within 1.49 ms (1.48 before), a key press to its frame 99 in 100 within 18.48 ms (18.85), every key in one
+  frame, saving 95 in 100 within 0.97 ms (1.40), and a later launch's cold open a median of 176.4 ms (171.4). The
+  keystroke and key-to-frame numbers are higher than `docs/architecture.md`'s of 19 November (0.45 and 5.99 ms) on
+  both sides of the split.
+- **`tools/first-frame-mac.sh`:** not run. It refuses while a `notebook-desktop` runs, so that it never stops one
+  of the owner's, and the owner's `Notebook Rust.app` was open throughout.
+- **The shipped apps installed and opened** are for the owner to try by hand.
+
+The text input scenarios ran on `phase-1-fixes-host-ios-scenarios`, with a bundle made from `notebook-ios-scenarios`,
+each on the library it names, and on a bundle made from `notebook-ios` at `d9787d8`, where the hooks were still in
+the app. Every result was the same on both but s17's, which the scenario's own fix changed:
+
+- s2 to s6, s8, s9 (whose shots are looked at), s12 and s16 as expected or the same as `UITextView`.
+- s1 and s7 differ from `UITextView`, the same on both: deleting by a character inside an emoji family deletes half of
+  it (s1), and the hardware keyboard's moves differ (s7).
+- s10 fails two checks, the same on both: a pan below the last note does not scroll, and the pull there makes no new
+  note. s11 fails two, the same on both: a tap on the paper takes the selection away. Both follow from the tap on
+  the top of the screen that each launch makes, which since #87 is a tap beside a note.
+- s13 to s15 the same on both: s13's handle never moved the scroll view, s14's edge scrolling went 9.6 lines a
+  second against `UITextView`'s 116.2, and s15's momentum moved 1,099.7 points against 1,106.3.
+- s17 failed on both as written, and passes once the scenario is fixed: the failure was the scenario's. The launch's
+  tap had raised the keyboard before its own tap, so a tap below the last note showed the toolbar, as a tap beside a
+  note does while editing, and left the caret; and after a full stop with no space the keyboard typed "eggs" where
+  the check asked for "Eggs". Its launches now leave the keyboard down (`SCENARIO_KEYBOARD_DOWN` in `drive.sh`) and
+  its check takes the letters in either case.
 
 ## Open questions
 
