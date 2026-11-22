@@ -1,7 +1,25 @@
 use notebook_model::{Affinity, BlockId, Selection, TextOffset, TextPosition};
 use text_layout::{CaretOffset, LineAffinity, ParagraphLayout};
-
-use crate::actions::CaretMovement;
+/// Where a move of the caret or of the selection head goes, in left to right text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CaretMovement {
+    /// One character towards the start.
+    Left,
+    /// One character towards the end.
+    Right,
+    /// To the start of the word before.
+    WordLeft,
+    /// To the end of the word after.
+    WordRight,
+    /// One line up, keeping the caret goal.
+    Up,
+    /// One line down, keeping the caret goal.
+    Down,
+    /// To the start of the line as laid out.
+    LineStart,
+    /// To the end of the line as laid out.
+    LineEnd,
+}
 
 /// A loaded block as moving the caret sees it: its text, its text as laid out, and where the laid out text sits.
 #[derive(Clone, Copy, Debug)]
@@ -207,7 +225,8 @@ fn position_across(caret_block: CaretBlock<'_>, line: usize, goal: f32) -> Optio
     position_at(caret_block, caret_block.layout.text_offset_on_line(line, x))
 }
 
-const fn caret_offset_of(position: TextPosition) -> CaretOffset {
+/// The caret offset of `position`, with its affinity as the laid out text says it.
+pub const fn caret_offset_of(position: TextPosition) -> CaretOffset {
     CaretOffset {
         text_offset: position.text_offset.get(),
         affinity: match position.affinity {

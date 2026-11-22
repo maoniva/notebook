@@ -204,10 +204,14 @@ impl InterfaceModel {
                     )
                 });
             let Some(edit) = edit else {
-                return Ok(false);
+                return Ok(movement == CaretMovement::LineStart);
             };
-            let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Typing)?
-            else {
+            let joining = if movement == CaretMovement::LineStart {
+                StepJoining::Alone
+            } else {
+                StepJoining::Typing
+            };
+            let Some(after) = applying.edit_reading_notes(&edit, selection, joining)? else {
                 return Ok(false);
             };
             self.set_selection(after);

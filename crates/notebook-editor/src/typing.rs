@@ -2,7 +2,7 @@ use notebook_editing::Edit;
 use notebook_model::{Block, Formats, Kind, Selection, Span, TextOffset};
 
 use crate::actions::CaretMovement;
-use crate::caret_movement::CaretBlock;
+use crate::caret_movement::{CaretBlock, caret_offset_of};
 
 /// One piece of text typed or replaced through the text input document: text for one block, or a line break between
 /// two.
@@ -59,9 +59,11 @@ pub fn typing_formats(block: &Block, offset: TextOffset) -> Formats {
 /// `head_kind` is the kind of the selection head's block.
 ///
 /// A selection inside one block is deleted. At a caret, the text from it to where `movement` would take it within
-/// the block is deleted. At a block's start, deleting backwards makes a list item a body block and joins any other
-/// block to the one before; at a block's end, deleting forwards joins the next block to it. Gives `None` for a
-/// movement other than by a character or a word, for a selection across blocks, and at the ends of the blocks.
+/// the block is deleted: by a character, by a word, or back to the start of the line as laid out that the caret is
+/// drawn on. At a block's start, deleting backwards by a character or a word makes a list item a body block and joins
+/// any other block to the one before; at a block's end, deleting forwards joins the next block to it. Gives `None`
+/// for a movement up, down or to the line end, for a selection across blocks, at the ends of the blocks, and for
+/// deleting to the line start at a line's start.
 #[must_use]
 pub fn deletion(
     blocks: &[CaretBlock<'_>],
@@ -84,15 +86,16 @@ pub fn deletion(
     let end = here.text.len();
     let paragraph = here.layout;
     let towards_start = match movement {
+        CaretMovement::LineStart => {
+            let start = paragraph.line_start(caret_offset_of(selection.head));
+            return (start < offset).then(|| deleted_text(here, start, offset));
+        }
         CaretMovement::Left => paragraph.character_before(offset),
         CaretMovement::WordLeft => {
             (offset > 0).then(|| paragraph.word_start_before(offset).unwrap_or(0))
         }
         CaretMovement::Right | CaretMovement::WordRight => None,
-        CaretMovement::Up
-        | CaretMovement::Down
-        | CaretMovement::LineStart
-        | CaretMovement::LineEnd => {
+        CaretMovement::Up | CaretMovement::Down | CaretMovement::LineEnd => {
             return None;
         }
     };

@@ -15,7 +15,7 @@ const fn deleting(direction: TextDirection, unit: TextUnit) -> TextCommand {
     TextCommand::Delete { direction, unit }
 }
 
-const COMMANDS: [(&str, TextCommand); 40] = [
+const COMMANDS: [(&str, TextCommand); 41] = [
     ("insertNewline:", TextCommand::InsertLineBreak),
     ("insertLineBreak:", TextCommand::InsertLineBreak),
     ("insertParagraphSeparator:", TextCommand::InsertLineBreak),
@@ -31,6 +31,7 @@ const COMMANDS: [(&str, TextCommand); 40] = [
     ("deleteForward:", deleting(Forward, Character)),
     ("deleteWordBackward:", deleting(Backward, Word)),
     ("deleteWordForward:", deleting(Forward, Word)),
+    ("deleteToBeginningOfLine:", deleting(Backward, Line)),
     ("moveLeft:", moving(Backward, Character, false)),
     ("moveBackward:", moving(Backward, Character, false)),
     ("moveRight:", moving(Forward, Character, false)),
@@ -120,6 +121,10 @@ pub fn text_command_for_selector(selector: &str) -> Option<TextCommand> {
 pub const fn standard_selector(named: NamedKey, modifiers: Modifiers) -> Option<&'static str> {
     let option = modifiers.contains(ModifierKey::Alt);
     let shift = modifiers.contains(ModifierKey::Shift);
+    let command = modifiers.contains(ModifierKey::Command);
+    if command && !option && matches!(named, NamedKey::Backspace) {
+        return Some("deleteToBeginningOfLine:");
+    }
     let selector = match (named, option, shift) {
         (NamedKey::Enter, _, _) => "insertNewline:",
         (NamedKey::Tab, _, false) => "insertTab:",
