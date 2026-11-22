@@ -82,10 +82,34 @@ line height fixed, as the app fixes it, the line keeps its height and its baseli
   Core Text's, and the glyph run is drawn at the drawn size, moved right and down as above. Lines keep their height.
 - The layout fingerprint takes in the emoji font's length, its first 4,096 bytes (the table directory, with each
   table's checksum) and its sizing, so saved note heights are laid out again when the platform's font changes.
-- The graphics card target draws bitmap glyphs only from vello_gpu's glyph atlas, which needs its
-  `full_image_support` feature and caches glyphs up to 128 pixels per em; a run of a bitmap font is drawn through the
-  atlas, and one larger than that is left blank rather than stop the program.
+- `drawing-vello` draws Apple Color Emoji's pictures itself, on both targets: it reads the font's `sbix` table,
+  takes the smallest picture size at least as large as the glyph is drawn on the screen, or the next one that has the
+  glyph, and draws it as an image, kept between frames (a texture on the graphics card). It reads the three kinds of
+  record the Apple fonts use: `png ` (all the Mac's), `emjc` (all the iPhone's, decoded below), and `dupe` and `flip`,
+  which name another glyph's picture, the second mirrored (108 in each font, which vello's own glyph code leaves
+  blank). The picture's bottom sits an eighth of an em below the baseline, as Core Text puts it.
+- Noto Color Emoji's `CBDT` pictures are drawn by vello's glyph code, which on the graphics card draws them only from
+  its glyph atlas: vello_gpu's `full_image_support` feature, and atlas caching for such fonts on both targets.
 
-## What is left, measured
+### The `emjc` format
 
-<!-- filled in below from the measurements after the change -->
+The iOS Apple Color Emoji keeps every picture in `emjc`, Apple's own format, which nothing in vello reads; drawn
+through vello's glyph code the iPhone showed no emoji at all, though the layout found them. `drawing-vello` decodes it
+(`emjc.rs`) after the decoder of `PoomSmart/EmojiFonts` (MIT), itself after `cc4966/emjc-decoder`:
+
+- A 16-byte header: `emj1`, a version, an unknown word, then the width, the height and an appendix length, each a
+  little-endian `u16`.
+- The rest is LZFSE (decompressed with `lzfse_rust`) of: the alpha of each pixel; one predictor for each row; three
+  components of each pixel, each a zigzag-coded difference; and the appendix, which sets starting offsets of 0, 128,
+  256 or 384 for some components.
+- Each row's predictor adds nothing, the left pixel, the pixel above, their mean, or whichever of left and above is
+  nearer the corner by the first component.
+- The components are a reversible transform of red, green and blue in the manner of YCoCg-R, inverted with floor
+  halving.
+
+Decoded, the iPhone's pictures are byte for byte the Mac font's PNG pictures of the same glyphs, with the colours not
+multiplied by alpha: checked on 😀 and ❤️ at 160 pixels per em with Apple's reference `lzfse` tool and the Python
+decoder, and for all 3,446 glyphs that are `emjc` in the iOS font and PNG in the Mac's at 40 pixels per em with
+`drawing-vello`'s decoder. The tests draw a picture encoded with that project's encoder from a Noto picture, so no Apple data is in
+the repository.
+
