@@ -53,6 +53,7 @@ struct Running {
 pub struct ContentViewIvars {
     running: RefCell<Running>,
     ended: Cell<bool>,
+    window_focused: Cell<bool>,
     lay_out_again: Cell<Option<MainThreadWake>>,
     following: RefCell<Following>,
 }
@@ -258,6 +259,7 @@ impl HostContentView {
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
             running: RefCell::new(running),
             ended: Cell::new(false),
+            window_focused: Cell::new(false),
             lay_out_again: Cell::new(None),
             following: RefCell::new(Following::default()),
         });
@@ -292,8 +294,9 @@ impl HostContentView {
         self.with_host(ScrollerHost::request_close);
     }
 
-    /// Tells the app the window gained or lost the keyboard's focus.
+    /// Tells the app the window gained or lost the keyboard's focus, or tells it when it starts if it has not yet.
     pub fn set_focus(&self, focused: bool) {
+        self.ivars().window_focused.set(focused);
         self.with_host(|host, now| {
             host.set_focus(focused, now);
         });
@@ -412,6 +415,7 @@ impl HostContentView {
                         view,
                         abilities: MACOS_ABILITIES,
                         preferences,
+                        window_focused: self.ivars().window_focused.get(),
                     },
                     now,
                 );

@@ -50,6 +50,7 @@ fn asking(
             view: WINDOW,
             abilities: MACOS_ABILITIES,
             preferences: FALLBACK_PREFERENCES,
+            window_focused: false,
         },
         AT_START,
     )

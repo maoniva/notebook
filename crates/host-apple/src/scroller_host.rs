@@ -72,6 +72,8 @@ pub struct StartingState {
     pub abilities: HostAbilities,
     /// The preferences the platform is set to.
     pub preferences: Preferences,
+    /// Whether the window already has the keyboard's focus, which a platform can report before the app starts.
+    pub window_focused: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -128,6 +130,7 @@ impl<A: App> ScrollerHost<A> {
             view,
             abilities,
             preferences,
+            window_focused,
         } = starting;
         let state = HostState {
             area: app_area(view),
@@ -150,6 +153,9 @@ impl<A: App> ScrollerHost<A> {
         };
         host.app.wake_from_threads_with(host.thread_wakes.waker());
         host.deliver(now, HostEventKind::Started(state));
+        if window_focused {
+            host.deliver(now, HostEventKind::WindowFocus(true));
+        }
         host
     }
 

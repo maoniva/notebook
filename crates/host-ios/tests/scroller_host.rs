@@ -45,6 +45,7 @@ fn asking(
             view: PHONE,
             abilities: IOS_ABILITIES,
             preferences: FALLBACK_PREFERENCES,
+            window_focused: false,
         },
         AT_START,
     )
@@ -147,6 +148,7 @@ fn a_frame_is_drawn_into_the_view_s_device_pixels() {
             },
             abilities: IOS_ABILITIES,
             preferences: FALLBACK_PREFERENCES,
+            window_focused: false,
         },
         AT_START,
     );
@@ -465,6 +467,7 @@ fn driven_asking(
             view: PHONE,
             abilities: IOS_ABILITIES,
             preferences: FALLBACK_PREFERENCES,
+            window_focused: false,
         },
         AT_START,
     )
