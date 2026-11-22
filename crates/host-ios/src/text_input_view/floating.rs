@@ -42,12 +42,17 @@ impl TextInputView {
             .caret
             .borrow_mut()
             .begin(point.x, point.y);
-        let mut view = self.ivars().floating.view.borrow_mut();
-        let view = view.get_or_insert_with(|| {
-            let view = platform_caret_view_or_plain(self);
-            self.addSubview(&view);
-            view
-        });
+        let view = self
+            .ivars()
+            .floating
+            .view
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                let view = platform_caret_view_or_plain(self);
+                self.addSubview(&view);
+                view
+            })
+            .clone();
         view.layer().removeAllAnimations();
         view.layer().setOpacity(1.0);
         self.show_floating_caret();
