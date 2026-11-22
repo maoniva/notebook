@@ -473,7 +473,9 @@ the app. Every result was the same on both but s17's, which the scenario's own f
   it (s1), and the hardware keyboard's moves differ (s7).
 - s10 fails two checks, the same on both: a pan below the last note does not scroll, and the pull there makes no new
   note. s11 fails two, the same on both: a tap on the paper takes the selection away. Both follow from the tap on
-  the top of the screen that each launch makes, which since #87 is a tap beside a note.
+  the top of the screen that each launch makes, which since #87 is a tap beside a note. Run again after, only s10 followed from that
+  tap; s11 checked what a tap beside a note no longer does. Both scenarios were fixed, and every scenario's result
+  is in `docs/research/ios-text-input.md`, "Every scenario, 21 November 2026".
 - s13 to s15 the same on both: s13's handle never moved the scroll view, s14's edge scrolling went 9.6 lines a
   second against `UITextView`'s 116.2, and s15's momentum moved 1,099.7 points against 1,106.3.
 - s17 failed on both as written, and passes once the scenario is fixed: the failure was the scenario's. The launch's
