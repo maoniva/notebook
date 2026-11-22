@@ -7,5 +7,6 @@ mod graphics_card_pixels;
 mod image_from_pixels;
 mod paragraph;
 mod rounded_rect;
+mod rounded_rect_shadow;
 mod stored_image;
 mod stroke_and_clip;

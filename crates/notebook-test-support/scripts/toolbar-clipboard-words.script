@@ -43,8 +43,8 @@ expect toolbar controls paste, bold, italic, underline, strikethrough, highlight
 # On iOS the Paste control is the platform's own, so that iOS does not ask the person to allow the paste: the
 # toolbar keeps its place, after Cut, 46 wide, and Copy, 58, each with a divider of 7 and gaps of 2. Each frame
 # names that place with the bar, 16 306 358 by 50, as the capsule that clips it, as it clips the toolbar's own
-# controls, and the word's colours: the toolbar's ink, on the colour the bar shows over its shadow and the paper,
-# opaque, since UIKit draws a see-through fill behind the word as black. A press on the
+# controls, and the word's colours: the toolbar's ink, on the colour the bar shows over the paper, which the bar's
+# shadow leaves clear, opaque, since UIKit draws a see-through fill behind the word as black. A press on the
 # platform's control is the platform's paste, which reads the clipboard and puts what it holds in place of the
 # selection.
 platform selects 11 to 14
@@ -53,7 +53,7 @@ refresh
 clipboard answers
 refresh
 expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
-expect paste control ink 55 52 44 255 on 253 252 250 255
+expect paste control ink 55 52 44 255 on 255 254 252 255
 platform paste control pressed
 expect handled
 clipboard answers
@@ -103,7 +103,7 @@ expect scroller "toolbar row" at 0 of 928
 # In the dark appearance the word takes the dark toolbar's ink and fill, from the next frame.
 appearance changes to dark
 refresh
-expect paste control ink 237 233 223 255 on 27 26 23 255
+expect paste control ink 237 233 223 255 on 27 26 24 255
 appearance changes to light
 refresh
 
