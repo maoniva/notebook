@@ -29,6 +29,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `key-to-glass.md` | Issue #87: where the time goes from a key to the refresh its frame reaches the glass on, on the Mac, in the iOS simulator and on Linux, and what was tried to bring it to the very next refresh |
 | `ios-edit-menu-animation.md` | How iOS's edit menu grows in and shrinks away (springs from and to a scale of 0.2 about the edge facing the selection, 380 and 450 ms), measured for the toolbar's motion with a finger |
 | `ios-edit-menu-placement.md` | How far iOS's edit menu floats from the selection (15 points, above or below, over a word, several lines or a caret) and which side it takes, measured for the toolbar's place with a finger |
+| `ios-space-bar-caret.md` | Issue #87: what the keyboard calls while the space bar is held and dragged, the floating caret `UITextView` draws in reply, and why the app's caret jumps |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.
