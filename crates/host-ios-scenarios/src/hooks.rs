@@ -236,6 +236,12 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
         "scrolled" => write_scrolled(text_view, argument, ""),
         "record" => record_reference(text_view, argument),
         "showat" => show_reference_at(text_view, argument),
+        "show" if argument == "middle" => {
+            let view: &UIView = text_view.as_ref();
+            view.layoutIfNeeded();
+            let furthest = text_view.contentSize().height - view.bounds().size.height;
+            text_view.setContentOffset_animated(CGPoint::new(0.0, furthest / 2.0), false);
+        }
         "dump" => write_state(&reference_state(text_view)),
         "focus" => {
             text_view.becomeFirstResponder();

@@ -9,7 +9,7 @@ use objc2_ui_kit::UIScrollView;
 
 use super::TextInputView;
 use super::tap_watch::FingerPlaces;
-use crate::handle_edge_scrolling::HandleEdgeScrolling;
+use crate::edge_scrolling::{EdgeScrolling, FLOATING_CARET_EDGE_RULES, HANDLE_EDGE_RULES};
 use crate::refresh_rate::moving_display_link;
 use crate::text_positions::TextPosition;
 use host_apple::Utf16Range;
@@ -21,13 +21,26 @@ struct SelectionDragTakenOver {
     from_finger_to_dragged_end: CGPoint,
 }
 
-/// What the text input view keeps to scroll while a selection handle is held at an edge of the scroll view.
-#[derive(Default)]
+/// What the text input view keeps to scroll while a selection handle, or the floating caret, is held at an edge of the
+/// scroll view.
 pub struct HandleDrag {
-    scrolling: RefCell<HandleEdgeScrolling>,
+    scrolling: RefCell<EdgeScrolling>,
+    floating_caret_scrolling: RefCell<EdgeScrolling>,
     display_link: RefCell<Option<Retained<CADisplayLink>>>,
     taken_over: Cell<Option<SelectionDragTakenOver>>,
     app_told_of_drag: Cell<bool>,
+}
+
+impl Default for HandleDrag {
+    fn default() -> Self {
+        Self {
+            scrolling: RefCell::new(EdgeScrolling::new(HANDLE_EDGE_RULES)),
+            floating_caret_scrolling: RefCell::new(EdgeScrolling::new(FLOATING_CARET_EDGE_RULES)),
+            display_link: RefCell::default(),
+            taken_over: Cell::default(),
+            app_told_of_drag: Cell::default(),
+        }
+    }
 }
 
 impl TextInputView {
@@ -43,26 +56,43 @@ impl TextInputView {
         let scroll_view = self.ivars().scroll_view.load();
         let floating_caret = self.floating_caret_middle_in_window();
         self.tell_app_of_selection_drag(finger.is_some());
-        let at_edge = finger.map(|finger| finger.now).or(floating_caret);
-        match (at_edge, scroll_view) {
-            (Some(at_edge), Some(scroll_view)) if !scroll_view.isDragging() => {
-                let in_content = scroll_view.convertPoint_fromView(at_edge, None);
-                let finger_y = in_content.y - scroll_view.contentOffset().y;
-                drag.scrolling.borrow_mut().finger_at(
-                    finger_y,
-                    scroll_view.seen_span(),
-                    CACurrentMediaTime(),
-                );
-                if let Some(finger) = finger {
-                    self.move_taken_over_selection(finger.now);
-                }
+        let seen = scroll_view
+            .as_ref()
+            .filter(|scroll_view| !scroll_view.isDragging())
+            .map(|scroll_view| {
+                let from_top = |in_window: CGPoint| {
+                    scroll_view.convertPoint_fromView(in_window, None).y
+                        - scroll_view.contentOffset().y
+                };
+                (scroll_view.seen_span(), from_top)
+            });
+        let now = CACurrentMediaTime();
+        match (finger, floating_caret, seen) {
+            (Some(finger), _, Some((seen, from_top))) => {
+                drag.scrolling
+                    .borrow_mut()
+                    .finger_at(from_top(finger.now), seen, now);
+                drag.floating_caret_scrolling.borrow_mut().finger_lifted();
+                self.move_taken_over_selection(finger.now);
             }
-            _ => {
+            (None, Some(floating_caret), Some((seen, from_top))) => {
+                drag.floating_caret_scrolling.borrow_mut().finger_at(
+                    from_top(floating_caret),
+                    seen,
+                    now,
+                );
                 drag.scrolling.borrow_mut().finger_lifted();
                 drag.taken_over.set(None);
             }
+            _ => {
+                drag.scrolling.borrow_mut().finger_lifted();
+                drag.floating_caret_scrolling.borrow_mut().finger_lifted();
+                drag.taken_over.set(None);
+            }
         }
-        if drag.scrolling.borrow().is_scrolling() {
+        if drag.scrolling.borrow().is_scrolling()
+            || drag.floating_caret_scrolling.borrow().is_scrolling()
+        {
             self.start_edge_refreshes();
         } else {
             self.stop_edge_refreshes();
@@ -94,7 +124,7 @@ impl TextInputView {
             return;
         };
         if finger.is_none() && self.ivars().floating.is_floating() {
-            let distance = drag.scrolling.borrow_mut().advance(at_s);
+            let distance = drag.floating_caret_scrolling.borrow_mut().advance(at_s);
             let scrolled = scroll_by(&scroll_view, distance);
             self.follow_scroll_with_floating_caret(scrolled);
             return;

@@ -12,10 +12,10 @@ mod application;
 mod caret_tap;
 #[cfg(target_os = "ios")]
 mod commit_ends;
+mod edge_scrolling;
 mod floating_caret;
 #[cfg(target_os = "ios")]
 mod frame_drawing;
-mod handle_edge_scrolling;
 #[cfg(target_os = "ios")]
 mod key_presses;
 #[cfg(target_os = "ios")]
@@ -45,11 +45,14 @@ pub use caret_tap::{
     CARET_TAP_ABOVE_AND_BELOW, CARET_TAP_MOVEMENT, CARET_TAP_SIDEWAYS, CaretPlace, CaretTap,
     DOUBLE_TAP_INTERVAL, FingerPoint,
 };
-pub use floating_caret::{
-    CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, TextCaretLook, TextShown,
+pub use edge_scrolling::{
+    EdgeScrollRules, EdgeScrolling, FLOATING_CARET_BOTTOM_BAND, FLOATING_CARET_BOTTOM_SPEEDS,
+    FLOATING_CARET_EDGE_RULES, FLOATING_CARET_TOP_BAND, FLOATING_CARET_TOP_SPEEDS,
+    HANDLE_BOTTOM_REACH, HANDLE_EDGE_RULES, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, SeenSpan,
 };
-pub use handle_edge_scrolling::{
-    HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HandleEdgeScrolling, SeenSpan,
+pub use floating_caret::{
+    CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
+    TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
