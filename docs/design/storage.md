@@ -11,7 +11,7 @@ things; where this note agrees with it, the reason given here is the reason.
 
 Phase 2, the sidebars (spec #121), adds the following, designed here before any of it is built (ticket #124). Each
 ticket that builds a part raises the library file version, adds its upgrade step and a saved file of the version
-before it ("Upgrading a library file"). Until a part is built, `schema.sql` in `notebook-store` says what a file
+before it ("Upgrading a file"). Until a part is built, `schema.sql` in `notebook-store` says what a file
 holds; this note says what it will hold when the phase lands.
 
 | Added | Where in this note |
@@ -22,7 +22,7 @@ holds; this note says what it will hold when the phase lands.
 | The search index over blocks | `block_search`, "Searching" |
 | The choices and sidebars a device keeps | `saved_choices`, `saved_sidebars` |
 | Moving, copying and duplicating a note, and deleting a notebook | "Moving, copying and duplicating a note", "Writing" |
-| Upgrading a file from one version to the next | "Upgrading a library file" |
+| The upgrade steps for all of the above | "Phase 2's upgrade steps" |
 | What Phase 3's sync will need of these tables | "What sync will need" |
 
 `docs/research/old-app-library.md` describes how the Swift app did the same things. Where this note differs from
@@ -109,8 +109,8 @@ with no sort ("Reading the notebooks").
   the dialog that refuses a name before a save is sent, and for sync's merge. The index is the backstop: a save that
   would break it fails whole, like any refused save.
 - **What else a name may be** (not empty, not only whitespace) is `notebook-model`'s rule, as for a block's text.
-- **The index is separate from the column** because an upgrade step can add an index and cannot add a constraint
-  to a column that exists.
+- **The index is separate from the column** so that the upgrade step that brings it is one `CREATE INDEX` and
+  makes no table again.
 
 A library with no notebook is given one by `notebook-library` with an ordinary save (see `docs/not-yet.md`). Which
 notebook opens is in `saved_choices`.
@@ -141,8 +141,7 @@ CREATE INDEX notes_in_modified_order ON notes (notebook_row, modified, id) WHERE
 CREATE INDEX deleted_notes ON notes (notebook_row, deleted, id) WHERE deleted IS NOT NULL;
 ```
 
-The four columns after `small_heading_count` are Phase 2's. They come last because an upgrade step adds a column
-at the end of a table, and a new file and an upgraded one must hold their columns in the same order.
+The four columns after `small_heading_count` are Phase 2's.
 
 | Column | Why |
 |---|---|
@@ -583,7 +582,8 @@ END;
 ```
 
 Phase 2 adds six more, three for the note preview and three for the search index. They are triggers of their
-own, beside the three above, so that the upgrade step that brings each is a `CREATE TRIGGER` and rewrites nothing:
+own, beside the three above, so that the upgrade step that brings each is a `CREATE TRIGGER` and the three above
+keep their text:
 
 ```sql
 CREATE TRIGGER note_preview_after_block_added AFTER INSERT ON blocks BEGIN
@@ -1349,116 +1349,81 @@ a file that may not be ours:
 |---|---|---|---|
 | 0 | 0 | none | A new library: in one transaction, run the SQL text and set both numbers. Then set the pragmas. |
 | `0x4E625273` | `LIBRARY_FILE_VERSION` | any | Set the pragmas and open it. |
-| `0x4E625273` | another number | any | Refuse: the file is a library of another version, and the error names both numbers. |
+| `0x4E625273` | an older number | any | Keep a copy, upgrade it in place (below), then set the pragmas and open it. |
+| `0x4E625273` | a newer number | any | Refuse: the file is a library of a newer version, and the error names both numbers. |
 | anything else | anything | any | Refuse: the file is not a Notebook Rust library. |
 
-A file that SQLite cannot read as a database is refused with SQLite's own message. A file of an older version is
-upgraded before it is opened, as "Upgrading a library file" says, once ticket #125 builds it; the table above is
-the code as it stands.
+A file that SQLite cannot read as a database is refused with SQLite's own message.
 
-**The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
-new library and reads back what SQLite holds:
+### Upgrading a file
 
-```sql
-SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name;
-```
+The owner's library holds real notes, so a change to the tables upgrades a file instead of refusing it.
 
-It joins the rows into one text and takes its 64-bit FNV-1a hash, written in hexadecimal. The test holds a literal
-list of every version with its hash, such as `[(1, "…")]`, and fails unless the last entry is
-`LIBRARY_FILE_VERSION` with today's hash. A change to any table, index or trigger changes the hash, and the failure
-prints the new text and hash and says to raise the version and add a line. The list only grows, so a hash changed
-under an old version shows in review as an edited line. Reading `sqlite_schema` instead of hashing the SQL text in
-the source means the test sees what SQLite really built, and a change to whitespace or comments in the source does
-not count as a change to the tables.
+- **One step per version.** `notebook-store` holds a list of upgrade steps, each the version it upgrades from and one
+  SQL text, in `src/upgrades/from_version_<n>.sql`, that turns a file of that version into one of the next. Raising
+  `LIBRARY_FILE_VERSION` adds a step; no step is ever edited. A file runs every step from its own version on.
+- **A copy first.** Before the first step, the file is copied beside itself, named with the version it had:
+  `library.sqlite` of version 4 is kept as `library-version-4.sqlite`. The log is moved into the file first
+  (`PRAGMA wal_checkpoint(TRUNCATE)`), so the copy holds every save and is the file byte for byte. A copy left by an
+  earlier try is written over, since a failed try leaves the file as it was.
+- **One transaction.** Every step, and setting `user_version` after each, runs in one immediate transaction. A step
+  that fails rolls all of them back, so the file stays a file of its old version, the library is refused with
+  SQLite's message, and the next launch tries again.
+- **Too old.** The first step upgrades from version 4. A file of an older version is refused, and the error names its
+  version and 4: no real notes were ever kept in one (`docs/not-yet.md`).
+- **A step must build what a new file has.** A test opens a saved file of every version from 4 on, kept in
+  `notebook-store-sqlite/tests/library-files/version-<n>.sqlite`, reads its notes back, and checks that its
+  `sqlite_schema` is the same text as a new file's. So a step writes each `CREATE` exactly as `schema.sql` does,
+  since SQLite keeps the text it was given; a column added with `ALTER TABLE` gives another text than a table made
+  with it, and such a change makes the new table and copies the rows into it instead.
+- **Saving the file of the version before.** A change that raises the version saves a file of the version it starts
+  from: a library made by the current code, with two notes of three blocks written through a save as
+  `notebook_save(2, 3)` writes them, closed so its log is empty, then `VACUUM`ed. The version 4 file was made that
+  way from a file of version 5 with `saved_window_places` dropped, and its tables hash to version 4's line in the
+  test that guards the number.
 
-## Upgrading a library file
+### Phase 2's upgrade steps
 
-The owner's notes are in a library file on the Mac, so a build that changes a table must open the file the build
-before it wrote. This section is the design; ticket #125 builds the mechanism, and each later ticket that changes
-a table adds its step.
+Each ticket of Phase 2 that changes a table adds its step by the rules above. What this note's changes ask of a
+step:
 
-**The rule.** A file of an older version is upgraded in place when it is opened, one version at a time, before
-anything else reads it. A file of a newer version than the build knows is refused, with the error that names both
-numbers, as now: a build cannot know what a later one added.
+- **`notes` is made again**, since its new columns would otherwise be added with `ALTER TABLE`, which leaves
+  another text in `sqlite_schema` than `schema.sql` gives a new file:
 
-**A step** takes a file from one version to the next. It is one SQL text in `notebook-store`, one for each
-version a file can be upgraded from, run as one batch through the same interface as the tables' own SQL text
-("Talking to the database"). A step is SQL and nothing else, so that it runs the same in every program that opens
-a library, and no Rust reads rows of an old shape.
+  ```sql
+  CREATE TABLE notes_before AS SELECT * FROM notes;
+  DROP TABLE notes;
+  CREATE TABLE notes ( ... ) STRICT;  -- the text of schema.sql
+  INSERT INTO notes (note_row, id, notebook_row, created, modified, block_count, text_bytes,
+          large_heading_count, small_heading_count)
+      SELECT note_row, id, notebook_row, created, modified, block_count, text_bytes,
+          large_heading_count, small_heading_count FROM notes_before;
+  DROP TABLE notes_before;
+  ```
 
-- **A step fills what it adds.** A new rebuildable column is filled by the step with the statement "Rebuilding"
-  gives for it, and a new index or search index is built by it, so a file is whole when its step ends.
-- **A new column goes at the end of its table**, with `ALTER TABLE ... ADD COLUMN`, and the tables' SQL text
-  lists it at the end too. A change `ALTER TABLE` cannot make, such as a `CHECK` on a column that exists, makes
-  the table again under another name, copies the rows and renames it, in the same step.
-- **A step leaves the file as a new file of its version would be**: the same tables with the same columns in the
-  same order, each with the same type, default and constraints, and the same indexes and triggers. The text SQLite
-  keeps for a table that `ALTER TABLE` changed differs from the text of a new file's, so the test below compares
-  what the tables are (`pragma_table_xinfo`, and the stored text of indexes and triggers), not `sqlite_schema`
-  whole.
+  then the indexes, the statement that fills `preview`, and the preview's triggers. Tried on the large generated
+  library: the 240 notes and 20,152 blocks were all there after it, `PRAGMA foreign_key_check` found nothing, the
+  stored text of `notes` equalled the text given, and the block triggers, which name `notes`, still ran.
+- **Foreign keys are off while steps run**, as they are on every new connection until the pragmas are set, and
+  the steps rely on it: with them on, `DROP TABLE notes` would remove every block, by `ON DELETE CASCADE`. The
+  rows keep their `note_row`, so the blocks, saved heights and anchors that refer to a note still do. The test of a
+  saved file's upgrade runs `PRAGMA foreign_key_check` on the result.
+- **A ticket that adds one of the four columns of `notes` adds the table as this note has it,** all four, so that
+  `notes` is made again once and the columns' order does not depend on which ticket lands first. The indexes,
+  triggers and reads of a column come with the ticket that uses it.
+- **A step fills what it adds**: `preview` by the statement "Rebuilding" gives, and the search index by FTS5's
+  `'rebuild'`, so a file is whole when its step ends.
+- **Everything else is a `CREATE`** written as `schema.sql` writes it: the indexes, the triggers, `block_search`,
+  `saved_choices` and `saved_sidebars`. `notes_in_order` is dropped, since `notes_in_created_order` holds the same
+  columns and leaves deleted notes out.
+- **The copy kept before an upgrade stays** after the upgrade succeeds. It is the only way back if a step that
+  succeeded turns out to have been wrong, which only the person reading their notes can find out. Nothing removes
+  the copies yet (`docs/not-yet.md`).
 
-**Opening a file of an older version**, after the two numbers are read and before the pragmas are set:
-
-1. **Refuse a version too old to upgrade.** The oldest version with a step is 5, the version of the first build
-   that held real notes. Versions 1 to 4 were only ever made by tests and are refused as now.
-2. **Move the write-ahead log into the file** (`PRAGMA wal_checkpoint(TRUNCATE)`), so that the file alone holds
-   every note. A library file is in WAL mode, and a program that was killed leaves its last saves in the log
-   beside the file; a copy of the file without them would miss those saves.
-3. **Keep a copy** of the file beside it, named after the version it has, `library.version-5.sqlite` for
-   `library.sqlite`, byte for byte. If a copy of that name is there already, an earlier upgrade from that version
-   was started: the copy there is kept and no new one is made, since it is the older. If the copy cannot be
-   written, such as on a full disk, the file is refused and nothing is changed.
-4. **Run each step in a transaction of its own**: `BEGIN IMMEDIATE`, the step's batch, `PRAGMA
-   foreign_key_check`, which must find nothing, `PRAGMA user_version` set to the step's new version, `COMMIT`.
-   Foreign keys are off while steps run, as they are on every new connection until the pragmas are set, so that
-   making a table again does not cascade into the tables that refer to it; the check before the commit is what
-   they would have enforced.
-5. **Set the pragmas and open it**, as a file of the current version.
-
-**When a step fails**, its transaction rolls back, so the file is as it was before that step: at the version the
-step started from, with every earlier step's work kept. The library is refused with an error naming the version
-the step started from and SQLite's message, and the next launch tries from there. The copy from before the first
-step stays where it is. A crash part way through a step leaves the same, by SQLite's own recovery.
-
-- **Each step its own transaction, not all in one,** so that a file many versions old is not held in one long
-  write, and a failure names one step.
-- **The copy is kept, not deleted when the upgrade succeeds.** It is the only way back if a step that succeeded
-  turns out to have been wrong, which only the person reading their notes can find out. Nothing removes the
-  copies yet (`docs/not-yet.md`); a library is upgraded from each version once.
-- **The copy is made by the program, with the file's bytes,** and not by SQLite's `VACUUM INTO`, which writes a
-  file with the same rows and other bytes: a copy that is the file itself can be put back by renaming it.
-
-**Tests**, in `notebook-store-sqlite`, against real files:
-
-- a saved library file of each version from 5 on, small and made by that version's build, is kept beside the
-  tests; each is opened, and its notes, blocks and device state are read back as literal values;
-- each upgraded file is what a new file is, compared as above;
-- the copy beside an upgraded file is byte for byte the saved file;
-- a step made to fail leaves the file's bytes unchanged and the library refused; and
-- a file of a version one above the current is refused with both numbers.
-
-The version guard ("The test that guards the number") keeps its job: a change to the tables without a new version
-fails it, and the change that raises the version adds the step and the saved file of the version before.
-
-**What Phase 2's steps cost.** Every change in this note, run as one batch on the large generated library, took
-138 ms, 79 ms of it building the search index. The copy doubles the library's size on disk once, 6.4 MB here.
-
-**The steps of Phase 2** are the statements of this note, in whichever tickets build them. For `notes`:
-
-```sql
-ALTER TABLE notes ADD COLUMN written INTEGER CHECK (written BETWEEN -2147483648 AND 2147483647);
-ALTER TABLE notes ADD COLUMN deleted INTEGER;
-ALTER TABLE notes ADD COLUMN preview TEXT;
-ALTER TABLE notes ADD COLUMN written_or_created_day INTEGER
-    GENERATED ALWAYS AS (coalesce(written, created / 86400000)) VIRTUAL;
-DROP INDEX notes_in_order;
-```
-
-then the four indexes, the statement that fills `preview`, and the preview's triggers. The four columns are in
-this order in the tables' SQL text whichever ticket adds which, so a ticket that needs `deleted` before another
-has added `written` adds both. SQLite adds a generated column to a table that exists only as `VIRTUAL`, which is
-why it is not `STORED`; the index holds its values either way. `notes_in_order` goes because
-`notes_in_created_order` holds the same columns and leaves deleted notes out.
+**What the steps cost.** Every change of this note run as one batch on the large generated library took 138 ms
+with the columns added by `ALTER TABLE`, 79 ms of it building the search index; making `notes` again in their
+place took 30 ms (that one measured from Python, on SQLite 3.46.1). The copy doubles the library's size on disk,
+6.4 MB here.
 
 For notebook names, the step makes the names unique before it makes the index, by sync's rule
 (`docs/design/sync.md`, "Notebook names"): of two notebooks with one name, the one created later, or with the
@@ -1478,6 +1443,21 @@ name become that name, the name with 2 and the name with 3. A library with `Jour
 would still fail at the index, and be refused with its file unchanged. No build has let a person make a second
 notebook, and the Swift app's names, which the import brought, were already unique by this comparison, so no file
 is known to hold two notebooks of one name.
+
+**The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
+new library and reads back what SQLite holds:
+
+```sql
+SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name;
+```
+
+It joins the rows into one text and takes its 64-bit FNV-1a hash, written in hexadecimal. The test holds a literal
+list of every version with its hash, such as `[(1, "…")]`, and fails unless the last entry is
+`LIBRARY_FILE_VERSION` with today's hash. A change to any table, index or trigger changes the hash, and the failure
+prints the new text and hash and says to raise the version and add a line. The list only grows, so a hash changed
+under an old version shows in review as an edited line. Reading `sqlite_schema` instead of hashing the SQL text in
+the source means the test sees what SQLite really built, and a change to whitespace or comments in the source does
+not count as a change to the tables.
 
 ## Rebuilding
 
@@ -1512,7 +1492,7 @@ whether adding it later would mean making these tables again.
 | Point of section 11 | After Phase 2 | If not carried, why it can wait |
 |---|---|---|
 | 1. Ids made on the device, stable, never a row number | Carried: every notebook, note and block has a 16-byte id of version 7, and row numbers never leave `notebook-store`. A copy of a note has new ids; a moved, deleted or restored note keeps its own | |
-| 2. The block is the unit, with its whole content and its times | Carried, but for the times: one row a block, written whole. A block has no created or modified | `docs/design/sync.md` sends none ("A block carries no times"): a note's `modified` says when it changed. Were they wanted, each is a column added at the end of `blocks` |
+| 2. The block is the unit, with its whole content and its times | Carried, but for the times: one row a block, written whole. A block has no created or modified | `docs/design/sync.md` sends none ("A block carries no times"): a note's `modified` says when it changed. Were they wanted, each is a column, added by a step that makes `blocks` again |
 | 3. Order is a key per block, unique in its note, with a repair for duplicates | Carried: `order_key` and `blocks_in_order`. A block that moves changes `note_row` or `order_key` | The repair is sync's merge ("Order keys"), an ordinary patch; no table changes |
 | 4. Notes and notebooks hold fields that merge; title, dates found in text, blank and search are worked out | Carried: `notes.created`, `modified`, `written`, `deleted`, `notebook_row`; `notebooks.name`, `created`. The preview, blankness (`preview IS NULL`) and `block_search` are rebuildable | `hidden`, for the notes of a capture's other versions, is transcription's: a column added with it |
 | 5. Marks on text are runs at offsets inside the block's content | Carried for the five formats: `spans`, at UTF-8 byte offsets (ADR 0004), in the block's row | Uncertain words, a capture's source and dates are transcription's; they need a wider `spans` record or a second column, which a step can add, since a block is read and written whole |
@@ -1568,13 +1548,14 @@ by point:
   sent; "Rebuilding" makes them.
 - **The orders agree across devices**: each ends in the id, and the written order's day is counted in UTC, so two
   devices holding the same notes show them in the same order under the same choice.
-- **Sync's step comes after Phase 2's**, as one more version by the rules of "Upgrading a library file".
+- **Sync's step comes after Phase 2's**, as one more version by the rules of "Upgrading a file". A step that
+  adds a column to `notebooks`, `notes` or `blocks` makes the table again, as "Phase 2's upgrade steps" does for
+  `notes`; sync's four tables and its triggers are plain `CREATE`s.
 
 ## What Phase 2 builds from this
 
 | Ticket's subject | What it takes from this note |
 |---|---|
-| Upgrading a file (#125) | "Upgrading a library file" |
 | The note list, deleting and Recently Deleted | `notes.deleted` and `preview` with their indexes and triggers, "Deleted notes", "The note preview" |
 | The note order | "The note order", "The note order in every read", `saved_choices.note_order` |
 | The written day | `notes.written`, the save's note values |
@@ -1594,12 +1575,11 @@ notebook only; and two notebooks named `Journal` and `journal` are refused.
 
 | Row | Removed by |
 |---|---|
-| Storage: "Upgrading a library file from one version to the next" | #125 |
 | Storage: "Choosing which notebook opens at launch when a library holds several" | the notebooks ticket, with `current_notebook_row` |
 | Content: "A title or a preview for a note" | the note list ticket, with `notes.preview`; a note still has no title |
 
-`docs/architecture.md`, "Storage", says that there are no upgrades and that only Phase 1's tables are created; the
-tickets that end each change those two points.
+`docs/architecture.md`, "Storage", says that only the tables Phase 1 uses are created; the first ticket that adds
+one of Phase 2's changes that point.
 
 **Rows this note adds**, for what its design leaves out, under "Storage": comparing notebook names beyond the
 letters A to Z; the written order's day in the person's own time zone; a preview cut inside a letter of several

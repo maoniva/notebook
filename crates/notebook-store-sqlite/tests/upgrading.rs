@@ -1,0 +1,138 @@
+use std::path::Path;
+
+use notebook_store::{NotePart, NoteRequest, StorageAnswer, StorageRequest, StoreError};
+use rusqlite::Connection;
+
+use crate::library_file::{
+    NOTEBOOK_RUST_APPLICATION_ID, header_numbers, open, schema_text, sqlite_file,
+};
+use crate::support::{Asker, ScratchLibrary, new_library, note_id};
+
+const VERSION_4: &[u8] = include_bytes!("library-files/version-4.sqlite");
+const VERSION_5: &[u8] = include_bytes!("library-files/version-5.sqlite");
+
+fn library_from(saved: &[u8]) -> ScratchLibrary {
+    let path = new_library();
+    std::fs::write(&path, saved).expect("the saved file is copied");
+    path
+}
+
+fn note_texts(asker: &mut Asker, note: u32) -> Vec<String> {
+    let request = NoteRequest {
+        note: note_id(note),
+        part: NotePart::Whole,
+    };
+    match asker.ask(StorageRequest::ReadNote(request)) {
+        Ok(StorageAnswer::Blocks(read)) => read
+            .blocks
+            .iter()
+            .map(|note_block| note_block.block.text().to_owned())
+            .collect(),
+        other => panic!("the note's blocks are read, not {other:?}"),
+    }
+}
+
+fn new_library_schema() -> String {
+    let path = new_library();
+    Asker::open(&path).close();
+    schema_text(&path)
+}
+
+fn copy_beside(path: &Path, version: i64) -> std::path::PathBuf {
+    path.with_file_name(format!("library-version-{version}.sqlite"))
+}
+
+#[test]
+fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_file() {
+    for saved in [VERSION_4, VERSION_5] {
+        let path = library_from(saved);
+        let mut asker = Asker::open(&path);
+        assert_eq!(
+            note_texts(&mut asker, 0),
+            ["note 0 block 0", "note 0 block 1", "note 0 block 2"]
+        );
+        assert_eq!(
+            note_texts(&mut asker, 1),
+            ["note 1 block 0", "note 1 block 1", "note 1 block 2"]
+        );
+        asker.close();
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 5));
+        assert_eq!(schema_text(&path), new_library_schema());
+    }
+}
+
+#[test]
+fn a_copy_of_the_file_before_its_upgrade_is_kept_beside_it() {
+    let path = library_from(VERSION_4);
+    Asker::open(&path).close();
+    let copy = std::fs::read(copy_beside(&path, 4)).expect("the copy is beside the file");
+    assert!(copy == VERSION_4, "the copy is the file before the upgrade");
+    assert_eq!(header_numbers(&copy_beside(&path, 4)).1, 4);
+}
+
+#[test]
+fn a_file_of_the_current_version_is_not_copied() {
+    let path = library_from(VERSION_5);
+    Asker::open(&path).close();
+    let folder: Vec<_> = std::fs::read_dir(path.parent().expect("a folder"))
+        .expect("the folder is read")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(folder, ["library.sqlite"]);
+}
+
+#[test]
+fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
+    let path = library_from(VERSION_4);
+    Connection::open(&path)
+        .expect("the file opens")
+        .execute_batch("CREATE TABLE saved_window_places (in_the_way INTEGER) STRICT;")
+        .expect("a table is put in the way of the upgrade");
+    let before = std::fs::read(&path).expect("the file is read");
+    let mut asker = Asker::start();
+    let Err(StoreError::Database(error)) = asker.ask(StorageRequest::Open(path.to_path_buf()))
+    else {
+        panic!("the upgrade fails");
+    };
+    assert!(
+        error
+            .to_string()
+            .starts_with("table saved_window_places already exists"),
+        "the upgrade fails on the table in its way, not with {error}"
+    );
+    assert_eq!(
+        asker.ask(StorageRequest::ReadTextSize),
+        Err(StoreError::NotOpen)
+    );
+    asker.close();
+    let after = std::fs::read(&path).expect("the file is read");
+    assert!(after == before, "the file is as it was");
+    assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 4));
+}
+
+#[test]
+fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
+    let path = new_library();
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 6);
+    let refusal = open(&path);
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 6 }));
+    assert_eq!(
+        refusal.unwrap_err().to_string(),
+        "the library file is version 6, newer than version 5, the newest this app reads"
+    );
+}
+
+#[test]
+fn a_library_file_older_than_every_upgrade_is_refused_naming_both_versions() {
+    let path = new_library();
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 3);
+    let refusal = open(&path);
+    assert_eq!(
+        refusal,
+        Err(StoreError::TooOldToUpgrade { file_version: 3 })
+    );
+    assert_eq!(
+        refusal.unwrap_err().to_string(),
+        "the library file is version 3, and this app upgrades only from version 4"
+    );
+}

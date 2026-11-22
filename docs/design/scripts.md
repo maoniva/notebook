@@ -204,6 +204,54 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
 
+### A control by its role and label
+
+Every control carries a role and a label (`docs/design/controls.md`, "Roles and labels"), and a script names a
+control by them. The steps below come with the tickets that build the controls (#127, #129, #142); until a control
+is described, a step that names it fails as for any control that is not there.
+
+A control is written `<role> "<label>"`:
+
+- The role is one of `button`, `menu button`, `segment`, `group`, `list`, `list row`, `menu`, `menu item`,
+  `text field`, `dialog`, `calendar`, `day`, `text` and `text area`. The label is the control's whole label, in
+  quotes, compared exactly.
+- A number after the role, as in `list row 3 "Groceries"`, names the third control of that role and label, in the
+  order the app describes them. A list row's number is its place in its list, from 1, so a row keeps its number
+  whichever rows are built, and `list row 3` with no label names the third row whatever it says.
+- `in <role> "<label>"` after it, as in `button "Delete Note" in list row "Groceries"`, names the one inside that
+  control, at any depth.
+- A step fails when no control matches, saying which controls of that role the app describes, and when more than
+  one matches, saying where each is. While a dialog shows, only the dialog's own controls match.
+
+The runner finds the control in what the app describes after the step before
+(`interface_kit::DescribesControls`), and sends the app input at the middle of the control's rectangle, through the
+host, as `click at` does. On the script driver it gives the real program the same input.
+
+| Step | Meaning |
+|---|---|
+| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app showing that page of controls, such as `controls list` or `controls menu`. The steps and expectations about notes fail there. |
+| `click <control>`, `press <control>`, `release on <control>`, `right click <control>`, `move pointer to <control>` | As `click at`, `press at`, `release at`, `right click at` and `move pointer to`, at the middle of the control |
+| `tap <control>`, `finger down on <control>` | As `tap at` and `finger down at`, at the middle of the control |
+| `finger moves <n> pixels up` or `down`, `left` or `right` | The finger that is down moves that far from where it is |
+| `finger up` | The finger lifts where it is |
+| `press key <key>`, `press key <modifiers> <key>` | A key is pressed and released, with exactly those modifier keys held: `tab`, `return`, `space`, `escape`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `page up`, `page down`, or one character in quotes, after any of `shift`, `control`, `alt` and `command`. `expect handled` and `expect ignored` look at the press. It is for the keys of the keyboard's focus and of a control; a key that names an action is pressed with `press keys for`. |
+| `type "<text>"` | As before: the text goes through the text input document, which is the focused text field's while one has the focus |
+
+| Expectation | What it checks |
+|---|---|
+| `expect <control> at <x> <y>, <w> by <h>` | The app describes the control with its top left corner at that point of the app area and that size |
+| `expect no <control>` | The app describes no such control |
+| `expect <control> is <state>, <state>, ...` | The control's states are exactly these, in this order when it has them: `disabled`, `on`, `marked`, `focused`, `expanded`, `destructive`, `modal`; `expect <control> is plain` when it has none |
+| `expect <control> reads "<text>"` | The control's value: a text field's text, a list row's or a menu item's second line; `expect <control> reads nothing` when it has none |
+| `expect <control> has problem "<text>"`, `expect <control> has no problem` | What a text field says is wrong with what is typed |
+| `expect <control> holds <control> <state> ..., <control>, ...` | The controls directly inside the control, in order, each with its states after it; `holds nothing` when it has none. For a list these are the rows that are built. |
+| `expect list "<label>" counts <n> rows` | How many rows the list has, built or not |
+| `expect focus on <control>`, `expect focus on <control> drawn` | Which control has the keyboard's focus, and with `drawn`, that the last frame drew the focus on it |
+| `expect field selection <anchor> to <head>` | The selection of the focused text field, in UTF-8 bytes of its text |
+
+`press control for <action>`, `click control for <action>` and `expect control for <action>` stay: they name a
+toolbar control by what it does, and a control named either way is the same control.
+
 ### A script's window starts without focus
 
 A script's window has no keyboard focus until a `window gains focus` step, and the app draws the caret only in a
