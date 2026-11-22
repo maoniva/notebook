@@ -30,7 +30,9 @@ impl InterfaceModel {
         }
         if !matches!(
             action,
-            NamedAction::ToggleFormat(_) | NamedAction::ShowEditMenu
+            NamedAction::ToggleFormat(_)
+                | NamedAction::ShowEditMenu
+                | NamedAction::ToggleSidebar(_)
         ) {
             self.typing_format = None;
         }
@@ -68,6 +70,10 @@ impl InterfaceModel {
             NamedAction::ShowEditMenu => {
                 self.toolbar = ToolbarShowing::Hidden;
                 applying.ask(Ask::ShowEditMenu);
+                Ok(true)
+            }
+            NamedAction::ToggleSidebar(sidebar) => {
+                self.open_sidebars = self.open_sidebars.toggled(sidebar);
                 Ok(true)
             }
         }

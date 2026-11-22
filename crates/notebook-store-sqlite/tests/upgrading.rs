@@ -56,7 +56,7 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
             ["note 1 block 0", "note 1 block 1", "note 1 block 2"]
         );
         asker.close();
-        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 5));
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 6));
         assert_eq!(schema_text(&path), new_library_schema());
     }
 }
@@ -72,7 +72,8 @@ fn a_copy_of_the_file_before_its_upgrade_is_kept_beside_it() {
 
 #[test]
 fn a_file_of_the_current_version_is_not_copied() {
-    let path = library_from(VERSION_5);
+    let path = new_library();
+    Asker::open(&path).close();
     Asker::open(&path).close();
     let folder: Vec<_> = std::fs::read_dir(path.parent().expect("a folder"))
         .expect("the folder is read")
@@ -113,12 +114,12 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
 #[test]
 fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
     let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 6);
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 7);
     let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 6 }));
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 7 }));
     assert_eq!(
         refusal.unwrap_err().to_string(),
-        "the library file is version 6, newer than version 5, the newest this app reads"
+        "the library file is version 7, newer than version 6, the newest this app reads"
     );
 }
 

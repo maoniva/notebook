@@ -28,7 +28,8 @@ pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
-/// toolbar shows, the list item a list drag lifted, the text size and whether the window has the keyboard's focus.
+/// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus and
+/// which sidebars are open.
 /// It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
@@ -42,6 +43,39 @@ pub struct InterfaceModel {
     text_size: u16,
     text_size_steps: TextSizeSteps,
     window_focused: bool,
+    open_sidebars: OpenSidebars,
+}
+
+/// Which sidebars are open: where each is going, not how far it has come.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct OpenSidebars {
+    /// Whether the notes sidebar is open.
+    pub notes: bool,
+    /// Whether the info sidebar is open.
+    pub info: bool,
+}
+
+impl OpenSidebars {
+    /// The sidebars open at a first launch: the notes sidebar alone.
+    pub const AT_FIRST_LAUNCH: Self = Self {
+        notes: true,
+        info: false,
+    };
+
+    /// These with `sidebar` opened when it is closed and closed when it is open.
+    #[must_use]
+    pub const fn toggled(self, sidebar: crate::actions::Sidebar) -> Self {
+        match sidebar {
+            crate::actions::Sidebar::Notes => Self {
+                notes: !self.notes,
+                ..self
+            },
+            crate::actions::Sidebar::Info => Self {
+                info: !self.info,
+                ..self
+            },
+        }
+    }
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -296,8 +330,8 @@ enum HeadMove {
 }
 
 impl InterfaceModel {
-    /// A model at `text_size`, with no selection, no typing format, no composition, the toolbar hidden and the window without the
-    /// keyboard's focus.
+    /// A model at `text_size`, with no selection, no typing format, no composition, the toolbar hidden, the window without the
+    /// keyboard's focus and the sidebars open at a first launch.
     #[must_use]
     pub const fn new(text_size: u16, text_size_steps: TextSizeSteps) -> Self {
         Self {
@@ -311,7 +345,22 @@ impl InterfaceModel {
             text_size,
             text_size_steps,
             window_focused: false,
+            open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
         }
+    }
+
+    /// The same model with `open` open, as the device last had them, in place of the sidebars open at a first
+    /// launch.
+    #[must_use]
+    pub fn with_open_sidebars(mut self, open: OpenSidebars) -> Self {
+        self.open_sidebars = open;
+        self
+    }
+
+    /// Which sidebars are open.
+    #[must_use]
+    pub const fn open_sidebars(&self) -> OpenSidebars {
+        self.open_sidebars
     }
 
     /// The selection, or `None` until the caret is placed at launch.

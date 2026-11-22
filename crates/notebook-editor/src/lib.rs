@@ -51,8 +51,8 @@ mod typing;
 mod unit_boundaries;
 
 pub use actions::{
-    ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, TextSizeChange,
-    action_for_key, action_named,
+    ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, Sidebar,
+    TextSizeChange, action_for_key, action_named,
 };
 pub use caret_blink::CaretBlink;
 pub use caret_movement::{CaretBlock, SelectionWithCaretGoal};
@@ -64,8 +64,8 @@ pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
     Action, Applied, Ask, Composition, ContentChange, InterfaceModel, LoadedNotebook,
-    NamedActionReads, NoteBlockCount, ReadFirst, StepPatch, TextInputChange, TextRange,
-    ToolbarShowing, TypingFormat, WindowFocus,
+    NamedActionReads, NoteBlockCount, OpenSidebars, ReadFirst, StepPatch, TextInputChange,
+    TextRange, ToolbarShowing, TypingFormat, WindowFocus,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};

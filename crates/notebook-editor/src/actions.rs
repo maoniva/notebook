@@ -69,6 +69,17 @@ pub enum NamedAction {
     ChangeTextSize(TextSizeChange),
     /// Hides the toolbar and shows the platform's edit menu, as the toolbar's more control does.
     ShowEditMenu,
+    /// Opens the sidebar, or closes it when it is open.
+    ToggleSidebar(Sidebar),
+}
+
+/// One of the two sidebars beside the notebook view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Sidebar {
+    /// The notes sidebar, on the left.
+    Notes,
+    /// The info sidebar, on the right.
+    Info,
 }
 
 impl NamedAction {
@@ -98,6 +109,7 @@ impl NamedAction {
         !matches!(
             self,
             Self::ShowEditMenu
+                | Self::ToggleSidebar(_)
                 | Self::MoveToNotebookEnd(_)
                 | Self::NewNote
                 | Self::Undo
@@ -463,6 +475,12 @@ pub const ACTIONS: &[ActionRow] = &[
         &[command(ZERO)],
     ),
     row(NamedAction::ShowEditMenu, "show edit menu", &[], &[]),
+    row(
+        NamedAction::ToggleSidebar(Sidebar::Notes),
+        "show or hide notes sidebar",
+        &[control(ONE)],
+        &[command(ONE)],
+    ),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.
