@@ -48,8 +48,8 @@ impl Sidebars {
                 self.start_drag(pointer.position)
             }
             (PointerPhase::Move | PointerPhase::Enter, None) => SidebarsResponse {
-                taken: false,
                 over_edge: self.edge_under(pointer.position).is_some(),
+                ..SidebarsResponse::default()
             },
             _ => SidebarsResponse::default(),
         }
@@ -177,5 +177,7 @@ const fn taken() -> SidebarsResponse {
     SidebarsResponse {
         taken: true,
         over_edge: true,
+        toggled: None,
+        redraw: true,
     }
 }

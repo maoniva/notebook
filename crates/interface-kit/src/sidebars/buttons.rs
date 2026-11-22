@@ -1,0 +1,154 @@
+use drawing::{DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
+use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
+
+use super::{SidebarSide, Sidebars};
+use crate::{Picture, PictureStep};
+
+const LEFT_SIDEBAR: Picture = Picture {
+    steps: &[
+        PictureStep::MoveTo(3.0, 5.0),
+        PictureStep::LineTo(21.0, 5.0),
+        PictureStep::LineTo(21.0, 19.0),
+        PictureStep::LineTo(3.0, 19.0),
+        PictureStep::LineTo(3.0, 5.0),
+        PictureStep::MoveTo(9.0, 5.0),
+        PictureStep::LineTo(9.0, 19.0),
+    ],
+};
+
+const RIGHT_SIDEBAR: Picture = Picture {
+    steps: &[
+        PictureStep::MoveTo(3.0, 5.0),
+        PictureStep::LineTo(21.0, 5.0),
+        PictureStep::LineTo(21.0, 19.0),
+        PictureStep::LineTo(3.0, 19.0),
+        PictureStep::LineTo(3.0, 5.0),
+        PictureStep::MoveTo(15.0, 5.0),
+        PictureStep::LineTo(15.0, 19.0),
+    ],
+};
+
+/// The buttons that open and close each sidebar: which are shown, and which the pointer is over or holds down.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct SidebarButtons {
+    pub(super) left: bool,
+    pub(super) right: bool,
+    hovered: Option<SidebarSide>,
+    held: Option<SidebarSide>,
+}
+
+impl Sidebars {
+    /// Where the button of `side` lies, if it is shown: at the top of the area, inset from its edge, and on the left
+    /// beside the window's own buttons where the platform draws them over the area. It does not move with the
+    /// sidebar.
+    #[must_use]
+    pub fn button_place(&self, side: SidebarSide) -> Option<Rect> {
+        let shown = match side {
+            SidebarSide::Left => self.buttons.left,
+            SidebarSide::Right => self.buttons.right,
+        };
+        if !shown {
+            return None;
+        }
+        let sizes = self.theme.sizes;
+        let size = Size::new(
+            f32::from(sizes.sidebar_button_width),
+            f32::from(sizes.sidebar_button_height),
+        );
+        let inset = f32::from(sizes.sidebar_button_inset);
+        let origin = match (side, self.window_buttons) {
+            (SidebarSide::Left, Some(window_buttons)) => Point::new(
+                window_buttons.origin.x
+                    + window_buttons.size.width
+                    + f32::from(sizes.sidebar_button_gap),
+                window_buttons.origin.y + (window_buttons.size.height - size.height) / 2.0,
+            ),
+            (SidebarSide::Left, None) => Point::new(inset, inset),
+            (SidebarSide::Right, _) => {
+                Point::new(self.area().width - inset - size.width, inset)
+            }
+        };
+        Some(Rect::new(origin, size))
+    }
+
+    pub(super) fn press_button(&mut self, pointer: &PointerEvent) -> Option<ButtonPress> {
+        let under = [SidebarSide::Left, SidebarSide::Right]
+            .into_iter()
+            .find(|side| {
+                self.button_place(*side)
+                    .is_some_and(|place| place.contains(pointer.position))
+            });
+        let primary = pointer.button == Some(PointerButton::Primary);
+        match pointer.phase {
+            PointerPhase::Enter | PointerPhase::Move if pointer.kind != PointerKind::Finger => {
+                let changed = self.buttons.hovered != under;
+                self.buttons.hovered = under;
+                changed.then_some(ButtonPress::LooksDifferent)
+            }
+            PointerPhase::Leave => {
+                let changed = self.buttons.hovered.is_some();
+                self.buttons.hovered = None;
+                changed.then_some(ButtonPress::LooksDifferent)
+            }
+            PointerPhase::Down if primary && under.is_some() => {
+                self.buttons.held = under;
+                Some(ButtonPress::Held)
+            }
+            PointerPhase::Up | PointerPhase::Cancel if self.buttons.held.is_some() => {
+                let held = self.buttons.held.take();
+                let activated = (pointer.phase == PointerPhase::Up && held == under)
+                    .then_some(held)
+                    .flatten();
+                Some(activated.map_or(ButtonPress::Held, ButtonPress::Pressed))
+            }
+            _ => None,
+        }
+    }
+
+    pub(super) fn draw_buttons(&self, display_list: &mut DisplayList) {
+        let corner_radius = f32::from(self.theme.sizes.sidebar_button_corner_radius);
+        for (side, picture) in [
+            (SidebarSide::Left, LEFT_SIDEBAR),
+            (SidebarSide::Right, RIGHT_SIDEBAR),
+        ] {
+            let Some(place) = self.button_place(side) else {
+                continue;
+            };
+            let fill = if self.buttons.held == Some(side) {
+                Some(self.theme.held_fill)
+            } else if self.buttons.hovered == Some(side) {
+                Some(self.theme.hovered_fill)
+            } else {
+                None
+            };
+            if let Some(colour) = fill {
+                display_list.push(DisplayItem::FillRoundedRect {
+                    rect: place,
+                    corner_radius,
+                    colour,
+                });
+            }
+            let picture_size = f32::from(self.theme.sizes.sidebar_button_picture_size);
+            let picture_place = Rect::new(
+                Point::new(
+                    place.origin.x + (place.size.width - picture_size) / 2.0,
+                    place.origin.y + (place.size.height - picture_size) / 2.0,
+                ),
+                Size::new(picture_size, picture_size),
+            );
+            picture.draw(picture_place, self.theme.ink, display_list);
+        }
+    }
+}
+
+/// What a pointer event did to a sidebar's button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ButtonPress {
+    /// The pointer moved onto or off a button.
+    LooksDifferent,
+    /// A press went down on a button, or was released off it.
+    Held,
+    /// A press went down and was released on the button of this side.
+    Pressed(SidebarSide),
+}

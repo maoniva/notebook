@@ -4,9 +4,11 @@ use host_contract::{HostRequest, HostTime, PointerEvent, WindowGrowth};
 
 use crate::{SpringValue, Theme};
 
+mod buttons;
 mod column;
 mod edge_drag;
 
+use buttons::{ButtonPress, SidebarButtons};
 use edge_drag::EdgeDrag;
 
 /// One of the two sidebars beside the middle part.
@@ -69,6 +71,8 @@ pub struct SidebarsRoom {
     pub window_growth: WindowGrowth,
     /// Whether the person asked for less motion, so that a sidebar opens and closes at once.
     pub reduce_motion: bool,
+    /// Where the platform draws the window's own buttons over the area, which the left sidebar's button sits beside.
+    pub window_buttons: Option<Rect>,
 }
 
 /// Where one sidebar lies at a moment.
@@ -96,10 +100,14 @@ pub struct SidebarPlaces {
 /// What the division did with a pointer event.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SidebarsResponse {
-    /// The event was the division's own: a press, a move or a release of a drag of an edge.
+    /// The event was the division's own: a press, a move or a release of a drag of an edge or on a button.
     pub taken: bool,
     /// The pointer is over an edge that drags, or drags one, so that it takes the shape for resizing sideways.
     pub over_edge: bool,
+    /// A press was released on the button of this side, which asks to open the sidebar or close it.
+    pub toggled: Option<SidebarSide>,
+    /// It looks different, so that a frame is wanted.
+    pub redraw: bool,
 }
 
 /// The middle part between a left and a right sidebar, laid out side by side: where each lies, how wide, how far
@@ -134,6 +142,8 @@ pub struct Sidebars {
     middle_width: f32,
     awaited_room: Option<AwaitedRoom>,
     drag: Option<EdgeDrag>,
+    buttons: SidebarButtons,
+    window_buttons: Option<Rect>,
     least_size_sent: Option<Size>,
     requests: Vec<HostRequest>,
 }
@@ -169,6 +179,8 @@ impl Sidebars {
             middle_width: 0.0,
             awaited_room: None,
             drag: None,
+            buttons: SidebarButtons::default(),
+            window_buttons: None,
             least_size_sent: None,
             requests: Vec::new(),
         }
@@ -184,10 +196,20 @@ impl Sidebars {
         self
     }
 
+    /// The same division showing a button at the top of the area for each side asked for, which opens and closes
+    /// that side's sidebar.
+    #[must_use]
+    pub const fn with_buttons(mut self, left: bool, right: bool) -> Self {
+        self.buttons.left = left;
+        self.buttons.right = right;
+        self
+    }
+
     /// The room, sent again whenever any of it changes. A widening that follows a request for room is taken as
     /// that room; any other change of width places the middle part afresh.
     pub fn lay_out(&mut self, room: SidebarsRoom, time: HostTime) {
         self.now = self.now.max(time);
+        self.window_buttons = room.window_buttons;
         let before = self.room.replace(room);
         let widened_by = before.map_or(0.0, |before| room.area.width - before.area.width);
         match before {
@@ -243,10 +265,27 @@ impl Sidebars {
         self.springs_still() && self.awaited_room.is_none()
     }
 
-    /// Takes a press, a move and a release of the pointer on an open sidebar's inner edge, which drag its width.
+    /// Takes a press and its release on a button, and a press, a move and a release of the pointer on an open
+    /// sidebar's inner edge, which drag its width.
     pub fn handle_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> SidebarsResponse {
         self.advance(time);
-        self.drag_edge(pointer)
+        match self.press_button(pointer) {
+            Some(ButtonPress::Pressed(side)) => SidebarsResponse {
+                taken: true,
+                toggled: Some(side),
+                redraw: true,
+                ..SidebarsResponse::default()
+            },
+            Some(ButtonPress::Held) => SidebarsResponse {
+                taken: true,
+                redraw: true,
+                ..SidebarsResponse::default()
+            },
+            looks => SidebarsResponse {
+                redraw: looks == Some(ButtonPress::LooksDifferent),
+                ..self.drag_edge(pointer)
+            },
+        }
     }
 
     /// Where each part lies now.
@@ -269,8 +308,14 @@ impl Sidebars {
         self.widths
     }
 
-    /// Draws each sidebar that shows as a panel of `fill`, with a hairline along its inner edge.
+    /// Draws each sidebar that shows as a panel of `fill`, with a hairline along its inner edge, and over them the
+    /// buttons.
     pub fn draw(&self, fill: Colour, display_list: &mut DisplayList) {
+        self.draw_panels(fill, display_list);
+        self.draw_buttons(display_list);
+    }
+
+    fn draw_panels(&self, fill: Colour, display_list: &mut DisplayList) {
         let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
         for side in [SidebarSide::Left, SidebarSide::Right] {
             if self.progress_of(side) <= SHOWN_PROGRESS {

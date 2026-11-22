@@ -3,7 +3,8 @@ use std::time::Duration;
 use geometry::{Point, Rect, Size};
 use host_contract::{HostRequest, HostTime, PointerPhase, WindowGrowth, WindowGrowthMotion};
 use interface_kit::{
-    OpenSidebars, SidebarWidthRange, SidebarWidths, Sidebars, SidebarsRoom, SidebarsSizes, Theme,
+    OpenSidebars, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars, SidebarsRoom,
+    SidebarsSizes, Theme,
 };
 
 use crate::support::mouse;
@@ -41,6 +42,7 @@ const fn room(width: f32, window_growth: WindowGrowth) -> SidebarsRoom {
         area: Size::new(width, 800.0),
         window_growth,
         reduce_motion: false,
+        window_buttons: None,
     }
 }
 
@@ -270,4 +272,39 @@ fn the_edge_takes_no_press_while_the_sidebar_is_closed() {
     let mut sidebars = closed_in(1200.0, WindowGrowth::EitherSide);
     let response = sidebars.handle_pointer(&mouse(PointerPhase::Down, 250.0, 300.0), at(10));
     assert!(!response.taken);
+}
+
+#[test]
+fn a_press_released_on_a_shown_button_toggles_its_side_and_the_button_stays_put() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT)
+        .with_buttons(true, false)
+        .opened(LEFT_OPEN, room(1200.0, WindowGrowth::EitherSide), at(0));
+    assert_eq!(
+        sidebars.button_place(SidebarSide::Left),
+        Some(Rect::new(Point::new(12.0, 12.0), Size::new(28.0, 26.0)))
+    );
+    assert_eq!(sidebars.button_place(SidebarSide::Right), None);
+    sidebars.handle_pointer(&mouse(PointerPhase::Down, 20.0, 20.0), at(10));
+    let released = sidebars.handle_pointer(&mouse(PointerPhase::Up, 20.0, 20.0), at(20));
+    assert_eq!(released.toggled, Some(SidebarSide::Left));
+}
+
+#[test]
+fn the_left_button_sits_beside_the_window_buttons_where_the_platform_draws_them() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).with_buttons(true, true);
+    sidebars.lay_out(
+        SidebarsRoom {
+            window_buttons: Some(Rect::new(Point::new(7.0, 6.0), Size::new(54.0, 16.0))),
+            ..room(1200.0, WindowGrowth::EitherSide)
+        },
+        at(0),
+    );
+    assert_eq!(
+        sidebars.button_place(SidebarSide::Left),
+        Some(Rect::new(Point::new(69.0, 1.0), Size::new(28.0, 26.0)))
+    );
+    assert_eq!(
+        sidebars.button_place(SidebarSide::Right),
+        Some(Rect::new(Point::new(1160.0, 12.0), Size::new(28.0, 26.0)))
+    );
 }

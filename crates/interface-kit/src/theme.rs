@@ -104,6 +104,19 @@ pub struct ControlSizes {
     pub sidebar_edge_handle_width: u16,
     /// How thick the hairline along a sidebar's inner edge is.
     pub sidebar_hairline_width: u16,
+    /// How wide the button that opens a sidebar is.
+    pub sidebar_button_width: u16,
+    /// How tall the button that opens a sidebar is.
+    pub sidebar_button_height: u16,
+    /// How far in from the top of the area and from its side the button that opens a sidebar sits.
+    pub sidebar_button_inset: u16,
+    /// The room between the window's own buttons and the button that opens the left sidebar, where the platform
+    /// draws its buttons over the area.
+    pub sidebar_button_gap: u16,
+    /// The width and height of the picture on the button that opens a sidebar.
+    pub sidebar_button_picture_size: u16,
+    /// The radius of the corners of the fill of the button that opens a sidebar, under the pointer.
+    pub sidebar_button_corner_radius: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.
@@ -138,6 +151,12 @@ impl ControlSizes {
         bar_edge_room: 12,
         sidebar_edge_handle_width: 16,
         sidebar_hairline_width: 1,
+        sidebar_button_width: 28,
+        sidebar_button_height: 26,
+        sidebar_button_inset: 12,
+        sidebar_button_gap: 8,
+        sidebar_button_picture_size: 18,
+        sidebar_button_corner_radius: 6,
         label: ParagraphStyle {
             font_size: 14,
             line_height: 18,
@@ -183,6 +202,12 @@ impl ControlSizes {
         bar_edge_room: 16,
         sidebar_edge_handle_width: 16,
         sidebar_hairline_width: 1,
+        sidebar_button_width: 28,
+        sidebar_button_height: 26,
+        sidebar_button_inset: 12,
+        sidebar_button_gap: 8,
+        sidebar_button_picture_size: 18,
+        sidebar_button_corner_radius: 6,
         label: ParagraphStyle {
             font_size: 17,
             line_height: 22,
