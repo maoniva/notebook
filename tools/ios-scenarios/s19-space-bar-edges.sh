@@ -14,7 +14,7 @@ hold="${S19_HOLD:-3}"
 for edge in bottom top; do
   if [ "$edge" = bottom ]; then at=480; path="0,90"; else at=150; path="0,-250"; fi
   bash "$here/run-scenario.sh" "s19-space-bar-edges-$edge" \
-    select:3240 sleep:0.5 "showat:3240,$at" sleep:1 shot:before \
+    select:3240 sleep:0.5 "caretat:$at" sleep:1 shot:before \
     "bgshot:$(python3 -I -c "print(2.6 + $hold / 2)"),$SCENARIO_RESULTS/s19-space-bar-edges-$edge/held.png" \
     "record:$((${hold%.*} + 5))" "spacedrag:1.0,0.6,$hold,$path" sleep:1.5 shot:after dump:after \
     >/dev/null || true

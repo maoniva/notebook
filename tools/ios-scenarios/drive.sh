@@ -89,6 +89,7 @@ for step in "$@"; do
       IFS=: read -r offset gesture <<<"$argument"
       pending+=("$gesture:$(placed "$offset")") ;;
     showat) flush; bash "$scenario" notify showat "$argument"; sleep 0.6 ;;
+    caretat) flush; bash "$scenario" notify caretat "$argument"; sleep 0.6 ;;
     pan)
       flush
       IFS=: read -r from dy timing <<<"$argument"
