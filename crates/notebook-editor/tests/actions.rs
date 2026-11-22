@@ -89,6 +89,8 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("default text size", &["Control+0"]),
     ("show edit menu", &[]),
     ("show or hide notes sidebar", &["Control+1"]),
+    ("show or hide info sidebar", &["Control+2"]),
+    ("relative or full dates", &[]),
 ];
 
 #[test]
@@ -166,6 +168,8 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("default text size", &["Command+0"]),
     ("show edit menu", &[]),
     ("show or hide notes sidebar", &["Command+1"]),
+    ("show or hide info sidebar", &["Command+2"]),
+    ("relative or full dates", &[]),
 ];
 
 #[test]

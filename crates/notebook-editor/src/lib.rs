@@ -64,7 +64,7 @@ pub use drag_scrolling::{
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
-    Action, Applied, Ask, Composition, ContentChange, InterfaceModel, LoadedNotebook,
+    Action, Applied, Ask, Composition, ContentChange, DatesRead, InterfaceModel, LoadedNotebook,
     NamedActionReads, NoteBlockCount, OpenSidebars, ReadFirst, StepPatch, TextInputChange,
     TextRange, ToolbarShowing, TypingFormat, WindowFocus,
 };

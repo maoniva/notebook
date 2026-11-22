@@ -72,6 +72,8 @@ pub enum NamedAction {
     ShowEditMenu,
     /// Opens the sidebar, or closes it when it is open.
     ToggleSidebar(Sidebar),
+    /// Switches the info sidebar's dates between relative, as "3 days ago", and full.
+    ToggleRelativeDates,
 }
 
 impl NamedAction {
@@ -102,6 +104,7 @@ impl NamedAction {
             self,
             Self::ShowEditMenu
                 | Self::ToggleSidebar(_)
+                | Self::ToggleRelativeDates
                 | Self::MoveToNotebookEnd(_)
                 | Self::NewNote
                 | Self::Undo
@@ -472,6 +475,18 @@ pub const ACTIONS: &[ActionRow] = &[
         "show or hide notes sidebar",
         &[control(ONE)],
         &[command(ONE)],
+    ),
+    row(
+        NamedAction::ToggleSidebar(Sidebar::Info),
+        "show or hide info sidebar",
+        &[control(TWO)],
+        &[command(TWO)],
+    ),
+    row(
+        NamedAction::ToggleRelativeDates,
+        "relative or full dates",
+        &[],
+        &[],
     ),
 ];
 

@@ -33,6 +33,7 @@ impl InterfaceModel {
             NamedAction::ToggleFormat(_)
                 | NamedAction::ShowEditMenu
                 | NamedAction::ToggleSidebar(_)
+                | NamedAction::ToggleRelativeDates
         ) {
             self.typing_format = None;
         }
@@ -74,6 +75,10 @@ impl InterfaceModel {
             }
             NamedAction::ToggleSidebar(sidebar) => {
                 self.open_sidebars = self.open_sidebars.toggled(sidebar);
+                Ok(true)
+            }
+            NamedAction::ToggleRelativeDates => {
+                self.dates_read = self.dates_read.toggled();
                 Ok(true)
             }
         }
