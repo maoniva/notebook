@@ -293,24 +293,6 @@ impl Saving {
             return None;
         }
         let save = Save {
-            notebooks: changes.notebooks.clone(),
-            notes: changes
-                .notes
-                .iter()
-                .filter_map(|note| note_to_put(notebook, *note))
-                .collect(),
-            blocks: changes
-                .blocks
-                .iter()
-                .filter_map(|(_, put)| put.clone())
-                .collect(),
-            blocks_to_remove: changes
-                .blocks
-                .iter()
-                .filter(|(_, put)| put.is_none())
-                .map(|(block, _)| *block)
-                .collect(),
-            notes_to_remove: changes.notes_to_remove.clone(),
             environment: environment.map(|environment| MeasuredEnvironment {
                 environment,
                 used_at: now,
@@ -321,6 +303,7 @@ impl Saving {
             text_size,
             sidebars,
             choices,
+            ..content_to_put(&changes, notebook)
         };
         self.sent = Some(SentSave {
             changes,
@@ -400,6 +383,30 @@ impl Saving {
         if sent.choices.is_some() {
             self.saved_choices = sent.choices;
         }
+    }
+}
+
+fn content_to_put(changes: &Changes, notebook: &OpenNotebook) -> Save {
+    Save {
+        notebooks: changes.notebooks.clone(),
+        notes: changes
+            .notes
+            .iter()
+            .filter_map(|note| note_to_put(notebook, *note))
+            .collect(),
+        blocks: changes
+            .blocks
+            .iter()
+            .filter_map(|(_, put)| put.clone())
+            .collect(),
+        blocks_to_remove: changes
+            .blocks
+            .iter()
+            .filter(|(_, put)| put.is_none())
+            .map(|(block, _)| *block)
+            .collect(),
+        notes_to_remove: changes.notes_to_remove.clone(),
+        ..Save::default()
     }
 }
 

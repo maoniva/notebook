@@ -25,6 +25,7 @@
 //! [`NewNotePull`] follows a finger's pull of the notebook view past its end, from the moves of the
 //! scroller a host owns, which arms the new note action and runs it when the finger lets go.
 
+mod action_table;
 mod actions;
 mod caret_blink;
 mod caret_movement;

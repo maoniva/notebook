@@ -16,8 +16,6 @@ use super::toolbar::theme_for;
 const RELATIVE_DATES_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 impl NotebookApp {
-    /// Builds the info sidebar's headers for the frame at `time`, while any of the sidebar shows, and lets go of
-    /// them while it is closed.
     pub(super) fn place_info_sidebar_for_frame(&mut self, state: HostState, time: HostTime) {
         let place = self
             .sidebars
@@ -78,7 +76,6 @@ impl NotebookApp {
         });
     }
 
-    /// Takes a press and its release on a date of the info sidebar, which switches how every date reads.
     pub(super) fn info_sidebar_takes_pointer(
         &mut self,
         pointer: &PointerEvent,

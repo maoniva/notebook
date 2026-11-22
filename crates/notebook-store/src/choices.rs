@@ -19,10 +19,7 @@ pub fn read_choices(database: &mut impl Database) -> Result<Option<SavedChoices>
 }
 
 /// Saves `choices` in place of those saved before, keeping the columns of the row that `choices` does not carry.
-pub fn save_choices(
-    database: &mut impl Database,
-    choices: &SavedChoices,
-) -> Result<(), StoreError> {
+pub fn save_choices(database: &mut impl Database, choices: SavedChoices) -> Result<(), StoreError> {
     database.run(
         "INSERT INTO saved_choices (only_row, note_order, current_notebook_row, dates_read_as_relative) \
          VALUES (1, 0, NULL, :dates_read_as_relative) \

@@ -66,20 +66,7 @@ fn check_described(
         }
         DescribedExpectation::None(name) => check_none(described, name),
         DescribedExpectation::Reads(name, expected) => {
-            let value = &one_control(described, name)?.value;
-            if value == expected {
-                return Ok(());
-            }
-            let words = |value: &Option<String>| {
-                value
-                    .as_ref()
-                    .map_or_else(|| "nothing".to_owned(), |text| format!("\"{text}\""))
-            };
-            Err(format!(
-                "expected {name} reads {}, but it reads {}",
-                words(expected),
-                words(value)
-            ))
+            check_reads(described, name, expected.as_deref())
         }
         DescribedExpectation::States(name, expected) => {
             let states = states_of(one_control(described, name)?);
@@ -113,6 +100,25 @@ fn check_described(
             ))
         }
     }
+}
+
+fn check_reads(
+    described: &[ControlDescription],
+    name: &ControlName,
+    expected: Option<&str>,
+) -> Result<(), String> {
+    let value = one_control(described, name)?.value.as_deref();
+    if value == expected {
+        return Ok(());
+    }
+    let words = |value: Option<&str>| {
+        value.map_or_else(|| "nothing".to_owned(), |text| format!("\"{text}\""))
+    };
+    Err(format!(
+        "expected {name} reads {}, but it reads {}",
+        words(expected),
+        words(value)
+    ))
 }
 
 fn matching<'d>(

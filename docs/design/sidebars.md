@@ -477,6 +477,15 @@ top never binds: a pinned header goes up with its note's last line, and the next
 first. The bound is in the rule so that it holds if the margins ever change. A note whose first or last block is
 not laid out is far outside the viewport on that side, where the estimated place is enough for the rule.
 
+**A header's lines**, as ticket #128 built them. Two lines of 16, 2 apart, centred in the header's 44, 16 in from
+the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 in 100, each followed 6 beyond a
+48-wide label by its date at 11 in the ink at 50 in 100. A date reads in full, as "Nov 22, 9:00 AM" with the year
+when it is not this year's, or as how long ago in its largest whole unit, as "Just now", "5m ago", "3h ago" or
+"2 weeks ago", the Swift app's words. A press on either line switches every date, and while dates read as how long
+ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it shows and
+below the pin top, so a header leaving with its note's last line slides under the header band. WRITTEN, the header's
+menu and its calendar come with the written day (#132).
+
 **Which scroll view owns what** (ADR 0015):
 
 | Scroll view | Name | Region | Its bar |

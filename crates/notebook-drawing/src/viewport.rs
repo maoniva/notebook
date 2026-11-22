@@ -284,9 +284,10 @@ fn screen_y(view: &NotebookView, picture: ViewportPicture, notebook_y: u64) -> O
     (y < pixels_from_whole(i32::try_from(view.viewport_height()).ok()?)).then_some(y)
 }
 
-/// How far below the top of the area of `picture` the notebook y `notebook_y` of `view` is drawn, above the top or
-/// below the bottom as it may be, as the blocks are drawn: with the bounce and the scroller's fraction of a pixel.
-/// `None` when it is too far away to say.
+/// How far below the top of the area of `picture` the notebook y `notebook_y` of `view` is drawn, as the blocks are.
+///
+/// It may be above the top or below the bottom, and counts the bounce and the scroller's fraction of a pixel. `None`
+/// when it is too far away to say.
 #[must_use]
 pub fn screen_y_anywhere(
     view: &NotebookView,

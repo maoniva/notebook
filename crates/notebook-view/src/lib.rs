@@ -6,12 +6,13 @@
 //! anchor, so a height that changes above the viewport moves the viewport offset and never what is on screen.
 
 mod far_places;
+mod note_texts;
 mod notebook_view;
 mod placing;
 mod view_places;
 
 pub use far_places::EstimatedPlace;
+pub use note_texts::NoteText;
 pub use notebook_view::{
-    LaidOutBlock, LaidOutRun, NoteEntry, NoteText, NoteViewMargins, NotebookView, PlacedBlock,
-    ViewportAnchor,
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock, ViewportAnchor,
 };

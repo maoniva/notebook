@@ -216,12 +216,18 @@ A step the app panics on is reported the same way, with the panic's message.
 | Expectation | What it checks |
 |---|---|
 | `expect notes sidebar shown <x> <y> <w> by <h> progress <p>` | The part of the app area the notes sidebar covers now, and how far open it is from 0 to 1, each to a hundredth; a closed sidebar is `0 0 0 by <h> progress 0`. It fails on a host whose pointer is a finger, which has no sidebars yet. |
+| `expect info sidebar shown <x> <y> <w> by <h> progress <p>` | The same for the info sidebar, which a closed one gives as `<area width> 0 0 by <h> progress 0` |
 | `expect text column <x> <y> <w> by <h>` | Where the text column lies now: the part of the app area the notebook view lays its text in, with the side margin on each side, to a hundredth of a pixel |
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
-`button "Show Notes Sidebar"`, shown `on` while the sidebar is open.
+`button "Show Notes Sidebar"`, shown `on` while the sidebar is open; the info sidebar likewise as
+`group "Info Sidebar"` and `button "Show Info Sidebar"`. Inside the info sidebar, each header that shows is
+`group <n> "Note Dates"`, numbered by its note's place in the notebook from 1, at the part of it below the pin top,
+and holds `button "Created"` and `button "Edited"`, each reading its date in words, as in
+`expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
+long ago and in full.
 
 ### A control by its role and label
 
@@ -229,10 +235,10 @@ Every control carries a role and a label (`docs/design/controls.md`, "Roles and 
 control by them. The steps below come with the tickets that build the controls (#127, #129, #142); until a control
 is described, a step that names it fails as for any control that is not there. Built so far (#142): the control
 names, with a number and `in`; `click`, `press`, `release on`, `right click`, `move pointer to`, `tap` and `finger
-down on` a control; and the expectations `at`, `no`, `is` and `holds`. A control described with no width or no height,
+down on` a control; and the expectations `at`, `no`, `is` and `holds`, and `reads` (#128). A control described with no width or no height,
 such as a toolbar control scrolled wholly out of the bar, cannot be pressed: the step fails, saying so. After every
 step the runner reads the descriptions, and a control described with an empty label fails the step. The scene line
-`controls <page>`, the keys, `finger moves`, `finger up`, `reads`, `has problem`, `counts`, `expect focus on`,
+`controls <page>`, the keys, `finger moves`, `finger up`, `has problem`, `counts`, `expect focus on`,
 `expect field selection` and the rule for a dialog come with the tickets that need them.
 
 A control is written `<role> "<label>"`:
