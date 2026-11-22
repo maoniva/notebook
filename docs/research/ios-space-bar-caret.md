@@ -121,6 +121,21 @@ that shows took while the finger moved and its largest step between two refreshe
 `tools/ios-scenarios/s19-space-bar-edges.sh` holds the floating caret past each edge of `long-note.txt` and prints how
 far the text scrolled and where the caret was left after the lift.
 
+With the host's floating caret built, on 22 November 2026 on `phase-1-fixes` merged in:
+
+| Run | `UITextView` | The app |
+|---|---|---|
+| s18: places the caret that shows took while the finger moved, and its largest step | 65, 2.3 points | 62, 4.6 points |
+| s18: the caret in the text near the floating caret | opacity 0.01, and opaque past 15 points | the same |
+| s18: the lift | the floating caret moves towards the caret over 0.06 s and goes | the same, over 0.06 s |
+| s18: the text after the drag | "Rust Proto 2" | "Rust Proto 2" (before: "Rust Protocol 2") |
+| s18: the edit menu or the toolbar shown before the drag | stays shown, in its place, through the drag and after | the same |
+| s19 bottom: scrolled; the caret after the lift | 6,468 points; 5,892 points above the screen | 1,258 points; 529 points from the top, above the keyboard |
+| s19 top: scrolled; the caret after the lift | did not scroll in this run (it did in the first, above) | 1,517 points; 58 points from the top, below the status bar |
+
+The app's largest step is the steps of the keyboard's own points, which it sends at about 30 a second here against
+`UITextView`'s 60; both move by fractions of a point between them.
+
 ## What follows for a design
 
 Matching `UITextView` needs the host to draw the floating caret itself, since UIKit offers custom text inputs no
