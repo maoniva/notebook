@@ -391,7 +391,7 @@ each into a `TextCommand` event:
 | `TextCommand` | Examples |
 |---|---|
 | `InsertLineBreak` | macOS `insertNewline:`, Android `KEYCODE_ENTER` and `performEditorAction`, web `insertParagraph` |
-| `Delete { direction, unit }` | macOS `deleteBackward:`, `deleteWordBackward:`; iOS `deleteBackward`; Android `KEYCODE_DEL`; web `deleteContentBackward`, `deleteWordForward` |
+| `Delete { direction, unit }` | macOS `deleteBackward:`, `deleteWordBackward:`, `deleteToBeginningOfLine:` (a line backward, to the line's start); iOS `deleteBackward`; Android `KEYCODE_DEL`; web `deleteContentBackward`, `deleteWordForward` |
 | `Move { direction, unit, extend }` | macOS `moveLeft:`, `moveWordRightAndModifySelection:`, `moveToEndOfParagraph:` |
 | `SelectAll`, `Cut`, `Copy`, `Paste`, `Undo`, `Redo` | iOS and Android menus, macOS selectors, web `historyUndo` and clipboard events |
 | `ToggleBold`, `ToggleItalic`, `ToggleUnderline` | iOS `toggleBoldface:`, macOS font panel, web `formatBold` |
