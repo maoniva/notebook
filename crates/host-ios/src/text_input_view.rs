@@ -2,6 +2,7 @@ mod answers;
 mod calls;
 mod edge_scrolling;
 mod edit_menu;
+mod floating;
 mod following;
 mod tap_watch;
 mod touches;
@@ -11,7 +12,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use host_contract::{InputContentType, TextCommand, TextDirection, TextUnit};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{
     NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSItemProvider,
@@ -19,20 +20,20 @@ use objc2_foundation::{
 };
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    NSWritingDirection, UIColor, UIEditMenuConfiguration, UIEditMenuInteraction,
+    NSWritingDirection, UIEditMenuConfiguration, UIEditMenuInteraction,
     UIEditMenuInteractionDelegate, UIEvent, UIGestureRecognizer, UIKeyInput, UIMenu, UIMenuElement,
     UIPasteConfigurationSupporting, UIPress, UIPressesEvent, UIResponder, UIReturnKeyType,
     UITextAutocapitalizationType, UITextAutocorrectionType, UITextInput, UITextInputDelegate,
-    UITextInputTokenizer, UITextInputTraits, UITextInteraction, UITextInteractionMode,
-    UITextLayoutDirection, UITextPosition, UITextRange, UITextSelectionRect,
-    UITextSpellCheckingType, UITextStorageDirection, UITouch, UIView,
+    UITextInputTokenizer, UITextInputTraits, UITextLayoutDirection, UITextPosition, UITextRange,
+    UITextSelectionRect, UITextSpellCheckingType, UITextStorageDirection, UITouch, UIView,
 };
 
 use super::line_tokenizer::LineTokenizer;
 use super::scroll_view::HostScrollView;
 use super::text_positions::{TextPosition, TextRange};
 use edge_scrolling::HandleDrag;
-use host_apple::{Utf16Document, Utf16Range};
+use floating::FloatingCaretState;
+use host_apple::Utf16Range;
 use tap_watch::TapWatch;
 
 /// What the text input view keeps between UIKit's calls.
@@ -48,6 +49,7 @@ pub struct TextInputIvars {
     edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
     tap_watch: OnceCell<Retained<TapWatch>>,
     handle_drag: HandleDrag,
+    floating: FloatingCaretState,
 }
 
 define_class!(
@@ -146,6 +148,18 @@ define_class!(
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             self.touches_up(touches, event, true);
+        }
+
+        #[unsafe(method(showPlatformCaret:))]
+        fn show_platform_caret_later(&self, _ignored: Option<&AnyObject>) {
+            self.show_platform_caret();
+        }
+
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: UIView's `layoutSubviews` takes no arguments and returns nothing.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            self.keep_floating_caret_look();
         }
 
         #[unsafe(method(scrollAtHandleEdge:))]
@@ -408,7 +422,7 @@ define_class!(
 
         #[unsafe(method_id(closestPositionToPoint:))]
         fn closest_position_to_point(&self, point: CGPoint) -> Option<Retained<UITextPosition>> {
-            self.closest(point, None)
+            self.closest(self.keyboard_point_in_text(point), None)
         }
 
         #[unsafe(method_id(closestPositionToPoint:withinRange:))]
@@ -418,6 +432,21 @@ define_class!(
             range: &UITextRange,
         ) -> Option<Retained<UITextPosition>> {
             self.closest(point, TextRange::units_of(range))
+        }
+
+        #[unsafe(method(beginFloatingCursorAtPoint:))]
+        fn begin_floating_cursor(&self, point: CGPoint) {
+            self.begin_floating_caret(point);
+        }
+
+        #[unsafe(method(updateFloatingCursorAtPoint:))]
+        fn update_floating_cursor(&self, point: CGPoint) {
+            self.move_floating_caret(point);
+        }
+
+        #[unsafe(method(endFloatingCursor))]
+        fn end_floating_cursor(&self) {
+            self.end_floating_caret();
         }
 
         #[unsafe(method_id(characterRangeAtPoint:))]
@@ -443,55 +472,3 @@ define_class!(
         fn set_selection_affinity(&self, _affinity: UITextStorageDirection) {}
     }
 );
-
-impl TextInputView {
-    /// A view for the text in `scroll_view`'s content, with `UITextInteraction` on it.
-    pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(TextInputIvars {
-            scroll_view: Weak::from(scroll_view),
-            input_delegate: RefCell::new(None),
-            tokenizer: OnceCell::new(),
-            content_type: Cell::new(None),
-            app_touches: RefCell::new(Vec::new()),
-            toolbar_touches: RefCell::new(Vec::new()),
-            paper_touches: RefCell::new(Vec::new()),
-            app_keys: RefCell::new(Vec::new()),
-            edit_menu: OnceCell::new(),
-            tap_watch: OnceCell::new(),
-            handle_drag: HandleDrag::default(),
-        });
-        // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
-        let view: Retained<Self> = unsafe { msg_send![super(this), init] };
-        view.setBackgroundColor(Some(&UIColor::clearColor()));
-        let interaction =
-            UITextInteraction::textInteractionForMode(UITextInteractionMode::Editable, mtm);
-        let responder: &UIResponder = view.as_ref();
-        // SAFETY: the interaction holds its text input weakly; the view holds the interaction, so it lives as long.
-        unsafe { interaction.setTextInput(Some(responder)) };
-        view.addInteraction(ProtocolObject::from_ref(&*interaction));
-        view.take_edit_menu_and_paste();
-        let tap_watch = TapWatch::new(mtm);
-        view.addGestureRecognizer(&tap_watch);
-        let _ = view.ivars().tap_watch.set(tap_watch);
-        view
-    }
-
-    /// Lets the app's text input document answer, counted in UTF-16 code units, unless the host is busy or nothing
-    /// takes text.
-    pub fn with_document<R>(&self, call: impl FnOnce(&mut Utf16Document<'_>) -> R) -> Option<R> {
-        self.with_document_at(|document, _| call(document))
-    }
-
-    fn with_document_at<R>(
-        &self,
-        call: impl FnOnce(&mut Utf16Document<'_>, f64) -> R,
-    ) -> Option<R> {
-        let scroll_view = self.ivars().scroll_view.load()?;
-        scroll_view
-            .with_host(|host, now| {
-                let offset = host.text_input_scroller_offset();
-                host.with_text_input_at(now, |document| call(document, offset))
-            })
-            .flatten()
-    }
-}

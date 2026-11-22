@@ -65,6 +65,14 @@ pub enum HostEventKind {
     PlatformSelectionDragStarted,
     /// The finger that dragged the selection lifted, or the platform took it away.
     PlatformSelectionDragEnded,
+    /// The keyboard began floating the caret, as the person holds its space bar and drags, on a host whose
+    /// [`HostAbilities::handles_selection_gestures`](crate::HostAbilities) is set. The platform moves the selection a
+    /// character at a time through the text input document while it lasts, until
+    /// [`HostEventKind::KeyboardCaretFloatEnded`]; it is not a drag of the selection, and the platform's edit menu
+    /// stays as it was.
+    KeyboardCaretFloatStarted,
+    /// The finger on the keyboard lifted, and the caret no longer floats.
+    KeyboardCaretFloatEnded,
     /// The person pressed the platform's own paste control, laid where the last frame's
     /// [`Frame::paste_control`](crate::Frame) named it, on a host whose
     /// [`HostAbilities::paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl). The

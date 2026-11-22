@@ -38,6 +38,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| The ghost caret's fade. Once the floating caret is more than 15 points from the caret in the text, `UITextView` fades that caret in over about 0.13 s; the iOS host shows it at once (`docs/research/ios-space-bar-caret.md`). | `host-ios` (`text_input_view/floating.rs`), with an animation of the cursor view's opacity that the display interaction's layout does not undo |
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | The iOS host's layout pass before Core Animation's commit for input other than typing. A turn in which the person typed lays out before its commit, so a key's frame does not wait a refresh for UIKit's next update (`host_ios::TypingTurn`, `docs/research/key-to-glass.md`); a tap that places the caret, a storage reply and a scroll still wait for it. A scroll is drawn at UIKit's update on purpose, with the scroll view's move; the others were left as they were to keep the change to the measured case. | `host-ios` (`HostScrollView::note_typing`) |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
@@ -212,3 +213,29 @@ Left out of the sidebars phase when its scope was agreed, before any of it was b
 |---|---|
 | Exporting a note as Markdown to the system's Trash before it is deleted permanently, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"). A note deleted permanently from Recently Deleted is gone. | `notebook-library`, and a host ability for the system's Trash |
 | Moving a deleted notebook and its notes to the system's Trash, as the Swift app did. Delete Notebook asks first, naming the notebook and how many notes it holds, and then removes them for good. | `notebook-library`, with the export above |
+
+Left out of the sync phase, when its scope was agreed and in `docs/design/sync.md`, before any of it was built:
+
+| Missing | Where it plugs in |
+|---|---|
+| Turning sync off, pausing it and Stop Syncing. Sync is always on. | the sync thread, with the settings sheet |
+| A link code shown on one device and typed on another, for a device without iCloud Keychain: the Mac until it is signed with a profile, Linux, and an Apple device with iCloud Keychain off | the sync thread, the Worker's link offers, the settings sheet |
+| The recovery key. Until it is built, a library whose key is lost from iCloud Keychain and from every device is lost. | the sync thread, the Worker's recovery route, the settings sheet |
+| Joining a library from the app on Linux. Linux gets the library key only from a test or a developer tool, as a file only the user can read in the app's data folder. | a host ability, with the link code |
+| The list of a library's devices, and removing one | the sync thread, the Worker's device routes, the settings sheet |
+| Giving a library a new library key, so that a removed device cannot read what is written after | the sync thread, the Worker |
+| The settings sheet, Cmd+, and the Settings button in the notes sidebar's header. The sync status is a line at the foot of the notes sidebar. | `notebook-app`, the interface kit |
+| Syncing while the app is closed, which on the iPhone needs Apple's push service | a host ability, the Worker |
+| Scanning a QR code to join | a host ability for the camera, with the link code |
+| A record larger than 1 MiB once sealed, such as a block of about a million bytes of text, is not pushed; it stays queued and the sync status says nothing of it | `notebook-sync`, with the Worker's blobs or a block split by sync |
+| Telling the person which records could not be read, or retrying one on request. The sync status says only that some could not | `notebook-app`, `notebook-sync` |
+| Reconnecting the moment the network returns. Retries back off to at most 60 s while the app is in front | a host ability for reachability, `notebook-sync` |
+| Device names. A device's label on the server is the empty name, sealed | a host service for the device's name, with the device list |
+| Merging text by grapheme cluster. The text merge works in characters, so two edits can meet inside a cluster, such as an accent added beside a letter changed | `notebook-merge` |
+| Repairing the list item rule after a merge of indents from two devices | `notebook-merge` or `notebook-editing` |
+| Keeping undo steps a change from another device touched, by rebasing them. The history is cut there | `notebook-editing`, `notebook-library` |
+| Showing the person what a plain field lost when both devices changed it. The server's value wins silently | `notebook-sync`, `notebook-app` |
+| The Worker telling the day's write limit apart from its other failures. The client takes a push that fails with `internal` after a pull of the same round succeeded as that limit | the Worker, `notebook-sync` |
+| Spreading a first upload larger than a day's rows written over several days. It stops at the limit and continues after 00:00 UTC | `notebook-sync` |
+| Choosing the sync server from inside the app. Its address is built into the program | the settings sheet |
+| Sync on the Mac until it is signed with a profile: the host's key store is unavailable, and the app shows no sync status | `tools/bundle-mac-linux.sh`, with the owner's profile |

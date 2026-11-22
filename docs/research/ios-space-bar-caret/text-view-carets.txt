@@ -1,0 +1,389 @@
+# media time, the point UIKit passed (text view coordinates), each UIStandardTextCursorView's x,y,w,h,alpha in the window
+1014726.4646 ref setSelectedTextRange selected 58+0 caret 327.7,89.3 offset -62.0
+1014730.0967 ref setSelectedTextRange selected 0+0 caret 4.0,69.0 offset -62.0
+1014735.9447 ref after begin selected 0+0 caret 4.0,69.0 offset -62.0
+1014735.9451 begin 5.0,18.0 4.0/69.0/2.0/22.0/0.01 4.0/69.0/2.0/22.0/1.00
+1014736.6142 ref after update selected 0+0 caret 4.0,69.0 offset -62.0
+1014736.6148 update 6.4,18.0 4.0/69.0/2.0/22.0/0.01 5.4/69.0/2.0/22.0/1.00
+1014736.6305 ref after update selected 0+0 caret 4.0,69.0 offset -62.0
+1014736.6308 update 7.9,18.0 4.0/69.0/2.0/22.0/0.01 6.9/69.0/2.0/22.0/1.00
+1014736.6518 ref after update selected 0+0 caret 4.0,69.0 offset -62.0
+1014736.6520 update 9.3,18.0 4.0/69.0/2.0/22.0/0.01 8.3/69.0/2.0/22.0/1.00
+1014736.6682 ref after update selected 0+0 caret 4.0,69.0 offset -62.0
+1014736.6684 update 10.7,18.0 4.0/69.0/2.0/22.0/0.01 9.7/69.0/2.0/22.0/1.00
+1014736.6692 ref setSelectedTextRange selected 1+0 caret 14.7,69.0 offset -62.0
+1014736.7013 ref after update selected 1+0 caret 14.7,69.0 offset -62.0
+1014736.7015 update 12.1,18.0 14.0/69.0/3.0/22.0/0.01 11.1/69.0/2.0/22.0/1.00
+1014736.7180 ref after update selected 1+0 caret 14.7,69.0 offset -62.0
+1014736.7181 update 13.6,18.0 14.0/69.0/3.0/22.0/0.01 12.6/69.0/2.0/22.0/1.00
+1014736.7346 ref after update selected 1+0 caret 14.7,69.0 offset -62.0
+1014736.7347 update 15.0,18.0 14.0/69.0/3.0/22.0/0.01 14.0/69.0/2.0/22.0/1.00
+1014736.7513 ref after update selected 1+0 caret 14.7,69.0 offset -62.0
+1014736.7514 update 16.4,18.0 14.0/69.0/3.0/22.0/0.01 15.4/69.0/2.0/22.0/1.00
+1014736.7678 ref after update selected 1+0 caret 14.7,69.0 offset -62.0
+1014736.7679 update 17.9,18.0 14.0/69.0/3.0/22.0/0.01 16.9/69.0/2.0/22.0/1.00
+1014736.7844 ref after update selected 1+0 caret 14.7,69.0 offset -62.0
+1014736.7845 update 19.3,18.0 14.0/69.0/3.0/22.0/0.01 18.3/69.0/2.0/22.0/1.00
+1014736.8011 ref after update selected 1+0 caret 14.7,69.0 offset -62.0
+1014736.8012 update 20.7,18.0 14.0/69.0/3.0/22.0/0.01 19.7/69.0/2.0/22.0/1.00
+1014736.8017 ref setSelectedTextRange selected 2+0 caret 24.0,69.0 offset -62.0
+1014736.8345 ref after update selected 2+0 caret 24.0,69.0 offset -62.0
+1014736.8346 update 22.1,18.0 24.0/69.0/2.0/22.0/0.01 21.1/69.0/2.0/22.0/1.00
+1014736.8510 ref after update selected 2+0 caret 24.0,69.0 offset -62.0
+1014736.8511 update 23.6,18.0 24.0/69.0/2.0/22.0/0.01 22.6/69.0/2.0/22.0/1.00
+1014736.8678 ref after update selected 2+0 caret 24.0,69.0 offset -62.0
+1014736.8680 update 25.0,18.0 24.0/69.0/2.0/22.0/0.01 24.0/69.0/2.0/22.0/1.00
+1014736.8847 ref after update selected 2+0 caret 24.0,69.0 offset -62.0
+1014736.8848 update 26.4,18.0 24.0/69.0/2.0/22.0/0.01 25.4/69.0/2.0/22.0/1.00
+1014736.9012 ref after update selected 2+0 caret 24.0,69.0 offset -62.0
+1014736.9013 update 27.9,18.0 24.0/69.0/2.0/22.0/0.01 26.9/69.0/2.0/22.0/1.00
+1014736.9177 ref after update selected 2+0 caret 24.0,69.0 offset -62.0
+1014736.9178 update 29.3,18.0 24.0/69.0/2.0/22.0/0.01 28.3/69.0/2.0/22.0/1.00
+1014736.9344 ref after update selected 2+0 caret 24.0,69.0 offset -62.0
+1014736.9346 update 30.7,18.0 24.0/69.0/2.0/22.0/0.01 29.7/69.0/2.0/22.0/1.00
+1014736.9351 ref setSelectedTextRange selected 3+0 caret 32.7,69.0 offset -62.0
+1014736.9513 ref after update selected 3+0 caret 32.7,69.0 offset -62.0
+1014736.9514 update 32.1,18.0 32.0/69.0/3.0/22.0/0.01 31.1/69.0/2.0/22.0/1.00
+1014736.9680 ref after update selected 3+0 caret 32.7,69.0 offset -62.0
+1014736.9682 update 33.6,18.0 32.0/69.0/3.0/22.0/0.01 32.6/69.0/2.0/22.0/1.00
+1014736.9869 ref after update selected 3+0 caret 32.7,69.0 offset -62.0
+1014736.9871 update 35.0,18.0 32.0/69.0/3.0/22.0/0.01 34.0/69.0/2.0/22.0/1.00
+1014737.0061 ref after update selected 3+0 caret 32.7,69.0 offset -62.0
+1014737.0063 update 36.4,18.0 32.0/69.0/3.0/22.0/0.01 35.4/69.0/2.0/22.0/1.00
+1014737.0068 ref setSelectedTextRange selected 4+0 caret 38.3,69.0 offset -62.0
+1014737.0345 ref after update selected 4+0 caret 38.3,69.0 offset -62.0
+1014737.0347 update 37.8,18.0 38.0/69.0/3.0/22.0/0.01 36.8/69.0/2.0/22.0/1.00
+1014737.0513 ref after update selected 4+0 caret 38.3,69.0 offset -62.0
+1014737.0514 update 39.3,18.0 38.0/69.0/3.0/22.0/0.01 38.3/69.0/2.0/22.0/1.00
+1014737.0679 ref after update selected 4+0 caret 38.3,69.0 offset -62.0
+1014737.0680 update 40.7,18.0 38.0/69.0/3.0/22.0/0.01 39.7/69.0/2.0/22.0/1.00
+1014737.0845 ref after update selected 4+0 caret 38.3,69.0 offset -62.0
+1014737.0846 update 42.1,18.0 38.0/69.0/3.0/22.0/0.01 41.1/69.0/2.0/22.0/1.00
+1014737.0851 ref setSelectedTextRange selected 5+0 caret 42.7,69.0 offset -62.0
+1014737.1012 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014737.1013 update 43.6,18.0 42.0/69.0/3.0/22.0/0.01 42.6/69.0/2.0/22.0/1.00
+1014737.1186 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014737.1189 update 45.0,18.0 42.0/69.0/3.0/22.0/0.01 44.0/69.0/2.0/22.0/1.00
+1014737.1389 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014737.1393 update 46.4,18.0 42.0/69.0/3.0/22.0/0.01 45.4/69.0/2.0/22.0/1.00
+1014737.1597 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014737.1600 update 47.8,18.0 42.0/69.0/3.0/22.0/0.01 46.8/69.0/2.0/22.0/1.00
+1014737.1806 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014737.1810 update 49.3,18.0 42.0/69.0/3.0/22.0/0.01 48.3/69.0/2.0/22.0/1.00
+1014737.1820 ref setSelectedTextRange selected 6+0 caret 53.0,69.0 offset -62.0
+1014737.2018 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014737.2020 update 50.7,18.0 53.0/69.0/2.0/22.0/0.01 49.7/69.0/2.0/22.0/1.00
+1014737.2229 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014737.2233 update 52.1,18.0 53.0/69.0/2.0/22.0/0.01 51.1/69.0/2.0/22.0/1.00
+1014737.2438 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014737.2442 update 53.6,18.0 53.0/69.0/2.0/22.0/0.01 52.6/69.0/2.0/22.0/1.00
+1014737.2650 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014737.2655 update 55.0,18.0 53.0/69.0/2.0/22.0/0.01 54.0/69.0/2.0/22.0/1.00
+1014737.2856 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014737.2861 update 56.4,18.0 53.0/69.0/2.0/22.0/0.01 55.4/69.0/2.0/22.0/1.00
+1014737.3056 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014737.3061 update 57.8,18.0 53.0/69.0/2.0/22.0/0.01 56.8/69.0/2.0/22.0/1.00
+1014737.3076 ref setSelectedTextRange selected 7+0 caret 58.7,69.0 offset -62.0
+1014737.3357 ref after update selected 7+0 caret 58.7,69.0 offset -62.0
+1014737.3364 update 59.3,18.0 58.0/69.0/3.0/22.0/0.01 58.3/69.0/2.0/22.0/1.00
+1014737.3522 ref after update selected 7+0 caret 58.7,69.0 offset -62.0
+1014737.3526 update 60.7,18.0 58.0/69.0/3.0/22.0/0.01 59.7/69.0/2.0/22.0/1.00
+1014737.3686 ref after update selected 7+0 caret 58.7,69.0 offset -62.0
+1014737.3690 update 62.1,18.0 58.0/69.0/3.0/22.0/0.01 61.1/69.0/2.0/22.0/1.00
+1014737.3852 ref after update selected 7+0 caret 58.7,69.0 offset -62.0
+1014737.3856 update 63.6,18.0 58.0/69.0/3.0/22.0/0.01 62.6/69.0/2.0/22.0/1.00
+1014737.4021 ref after update selected 7+0 caret 58.7,69.0 offset -62.0
+1014737.4025 update 65.0,18.0 58.0/69.0/3.0/22.0/0.01 64.0/69.0/2.0/22.0/1.00
+1014737.4038 ref setSelectedTextRange selected 8+0 caret 68.3,69.0 offset -62.0
+1014737.4185 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014737.4188 update 66.4,18.0 68.0/69.0/3.0/22.0/0.01 65.4/69.0/2.0/22.0/1.00
+1014737.4355 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014737.4360 update 67.8,18.0 68.0/69.0/3.0/22.0/0.01 66.8/69.0/2.0/22.0/1.00
+1014737.4517 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014737.4520 update 69.3,18.0 68.0/69.0/3.0/22.0/0.01 68.3/69.0/2.0/22.0/1.00
+1014737.4697 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014737.4700 update 70.7,18.0 68.0/69.0/3.0/22.0/0.01 69.7/69.0/2.0/22.0/1.00
+1014737.4908 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014737.4913 update 72.1,18.0 68.0/69.0/3.0/22.0/0.01 71.1/69.0/2.0/22.0/1.00
+1014737.5099 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014737.5104 update 73.6,18.0 68.0/69.0/3.0/22.0/0.01 72.6/69.0/2.0/22.0/1.00
+1014737.5120 ref setSelectedTextRange selected 9+0 caret 74.0,69.0 offset -62.0
+1014737.5355 ref after update selected 9+0 caret 74.0,69.0 offset -62.0
+1014737.5359 update 75.0,18.0 74.0/69.0/2.0/22.0/0.01 74.0/69.0/2.0/22.0/1.00
+1014737.5520 ref after update selected 9+0 caret 74.0,69.0 offset -62.0
+1014737.5524 update 76.4,18.0 74.0/69.0/2.0/22.0/0.01 75.4/69.0/2.0/22.0/1.00
+1014737.5696 ref after update selected 9+0 caret 74.0,69.0 offset -62.0
+1014737.5698 update 77.8,18.0 74.0/69.0/2.0/22.0/0.01 76.8/69.0/2.0/22.0/1.00
+1014737.5894 ref after update selected 9+0 caret 74.0,69.0 offset -62.0
+1014737.5900 update 79.3,18.0 74.0/69.0/2.0/22.0/0.01 78.3/69.0/2.0/22.0/1.00
+1014737.6086 ref after update selected 9+0 caret 74.0,69.0 offset -62.0
+1014737.6088 update 80.7,18.0 74.0/69.0/2.0/22.0/0.01 79.7/69.0/2.0/22.0/1.00
+1014737.6093 ref setSelectedTextRange selected 10+0 caret 83.7,69.0 offset -62.0
+1014737.6352 ref after update selected 10+0 caret 83.7,69.0 offset -62.0
+1014737.6355 update 82.1,18.0 83.0/69.0/3.0/22.0/0.01 81.1/69.0/2.0/22.0/1.00
+1014737.6521 ref after update selected 10+0 caret 83.7,69.0 offset -62.0
+1014737.6525 update 83.5,18.0 83.0/69.0/3.0/22.0/0.01 82.5/69.0/2.0/22.0/1.00
+1014737.6691 ref after update selected 10+0 caret 83.7,69.0 offset -62.0
+1014737.6695 update 85.0,18.0 83.0/69.0/3.0/22.0/0.01 84.0/69.0/2.0/22.0/1.00
+1014737.6854 ref after update selected 10+0 caret 83.7,69.0 offset -62.0
+1014737.6858 update 86.4,18.0 83.0/69.0/3.0/22.0/0.01 85.4/69.0/2.0/22.0/1.00
+1014737.7036 ref after update selected 10+0 caret 83.7,69.0 offset -62.0
+1014737.7039 update 87.8,18.0 83.0/69.0/3.0/22.0/0.01 86.8/69.0/2.0/22.0/1.00
+1014737.7052 ref setSelectedTextRange selected 11+0 caret 88.0,69.0 offset -62.0
+1014737.7358 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014737.7361 update 89.3,18.0 88.0/69.0/2.0/22.0/0.01 88.3/69.0/2.0/22.0/1.00
+1014737.7522 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014737.7525 update 90.7,18.0 88.0/69.0/2.0/22.0/0.01 89.7/69.0/2.0/22.0/1.00
+1014737.7688 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014737.7692 update 92.1,18.0 88.0/69.0/2.0/22.0/0.01 91.1/69.0/2.0/22.0/1.00
+1014737.7854 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014737.7858 update 93.5,18.0 88.0/69.0/2.0/22.0/0.01 92.5/69.0/2.0/22.0/1.00
+1014737.8021 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014737.8025 update 95.0,18.0 88.0/69.0/2.0/22.0/0.01 94.0/69.0/2.0/22.0/1.00
+1014737.8038 ref setSelectedTextRange selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.8184 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.8187 update 96.4,18.0 97.0/69.0/3.0/22.0/0.01 95.4/69.0/2.0/22.0/1.00
+1014737.8358 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.8363 update 97.8,18.0 97.0/69.0/3.0/22.0/0.01 96.8/69.0/2.0/22.0/1.00
+1014737.8569 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.8574 update 99.3,18.0 97.0/69.0/3.0/22.0/0.01 98.3/69.0/2.0/22.0/1.00
+1014737.8773 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.8776 update 100.7,18.0 97.0/69.0/3.0/22.0/0.01 99.7/69.0/2.0/22.0/1.00
+1014737.8977 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.8983 update 102.1,18.0 97.0/69.0/3.0/22.0/0.01 101.1/69.0/2.0/22.0/1.00
+1014737.9190 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.9194 update 103.5,18.0 97.0/69.0/3.0/22.0/0.01 102.5/69.0/2.0/22.0/1.00
+1014737.9371 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.9373 update 105.0,18.0 97.0/69.0/3.0/22.0/0.01 104.0/69.0/2.0/22.0/1.00
+1014737.9584 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.9587 update 106.4,18.0 97.0/69.0/3.0/22.0/0.01 105.4/69.0/2.0/22.0/1.00
+1014737.9762 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.9766 update 107.8,18.0 97.0/69.0/3.0/22.0/0.01 106.8/69.0/2.0/22.0/1.00
+1014737.9940 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014737.9943 update 109.3,18.0 97.0/69.0/3.0/22.0/0.01 108.3/69.0/2.0/22.0/1.00
+1014738.0134 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.0137 update 110.7,18.0 97.0/69.0/3.0/22.0/0.01 109.7/69.0/2.0/22.0/1.00
+1014738.0351 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.0354 update 112.1,18.0 97.0/69.0/3.0/22.0/0.01 111.1/69.0/2.0/22.0/1.00
+1014738.0550 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.0555 update 113.5,18.0 97.0/69.0/3.0/22.0/1.00 112.5/69.0/2.0/22.0/1.00
+1014738.0730 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.0735 update 115.0,18.0 97.0/69.0/3.0/22.0/1.00 114.0/69.0/2.0/22.0/1.00
+1014738.0914 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.0920 update 116.4,18.0 97.0/69.0/3.0/22.0/1.00 115.4/69.0/2.0/22.0/1.00
+1014738.1092 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.1096 update 117.8,18.0 97.0/69.0/3.0/22.0/1.00 116.8/69.0/2.0/22.0/1.00
+1014738.1275 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.1279 update 119.3,18.0 97.0/69.0/3.0/22.0/1.00 118.3/69.0/2.0/22.0/1.00
+1014738.1475 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.1478 update 120.7,18.0 97.0/69.0/3.0/22.0/1.00 119.7/69.0/2.0/22.0/1.00
+1014738.1653 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.1656 update 122.1,18.0 97.0/69.0/3.0/22.0/1.00 121.1/69.0/2.0/22.0/1.00
+1014738.1862 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.1867 update 123.5,18.0 97.0/69.0/3.0/22.0/1.00 122.5/69.0/2.0/22.0/1.00
+1014738.2057 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.2061 update 125.0,18.0 97.0/69.0/3.0/22.0/1.00 124.0/69.0/2.0/22.0/1.00
+1014738.2355 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.2359 update 126.4,18.0 97.0/69.0/3.0/22.0/1.00 125.4/69.0/2.0/22.0/1.00
+1014738.2519 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.2522 update 127.8,18.0 97.0/69.0/3.0/22.0/1.00 126.8/69.0/2.0/22.0/1.00
+1014738.2687 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.2691 update 129.2,18.0 97.0/69.0/3.0/22.0/1.00 128.2/69.0/2.0/22.0/1.00
+1014738.2859 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.2861 update 130.7,18.0 97.0/69.0/3.0/22.0/1.00 129.7/69.0/2.0/22.0/1.00
+1014738.3029 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.3032 update 132.1,18.0 97.0/69.0/3.0/22.0/1.00 131.1/69.0/2.0/22.0/1.00
+1014738.3214 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.3218 update 133.5,18.0 97.0/69.0/3.0/22.0/1.00 132.5/69.0/2.0/22.0/1.00
+1014738.3426 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.3431 update 133.5,16.6 97.0/69.0/3.0/22.0/1.00 132.5/68.6/2.0/22.0/1.00
+1014738.3633 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.3637 update 133.5,15.1 97.0/69.0/3.0/22.0/1.00 132.5/68.1/2.0/22.0/1.00
+1014738.3816 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.3818 update 133.5,13.7 97.0/69.0/3.0/22.0/1.00 132.5/67.7/2.0/22.0/1.00
+1014738.4027 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.4030 update 133.5,12.3 97.0/69.0/3.0/22.0/1.00 132.5/67.3/2.0/22.0/1.00
+1014738.4226 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.4230 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.4421 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.4425 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.4610 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.4613 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.4786 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.4789 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.5018 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.5022 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.5185 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.5188 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.5371 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.5374 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.5575 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.5579 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.5770 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.5774 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.5978 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.5982 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.6149 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.6152 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.6323 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.6327 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.6535 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.6539 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.6743 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.6748 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.6920 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.6924 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.7124 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.7128 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.7296 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.7299 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.7520 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.7524 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.7716 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.7720 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.7903 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.7907 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.8075 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.8079 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.8255 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.8258 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.8427 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.8430 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.8614 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.8618 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.8784 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.8787 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.8976 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.8979 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.9179 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.9181 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.9361 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.9363 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.9541 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.9543 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.9711 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.9712 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014738.9909 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014738.9910 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.0118 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.0119 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.0316 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.0317 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.0484 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.0485 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.0682 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.0683 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.0880 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.0881 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.1056 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.1057 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.1231 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.1232 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.1441 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.1443 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.1651 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.1652 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.1854 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.1855 update 133.5,11.0 97.0/69.0/3.0/22.0/1.00 132.5/66.9/2.0/22.0/1.00
+1014739.2028 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.2030 update 131.6,11.0 97.0/69.0/3.0/22.0/1.00 130.6/66.9/2.0/22.0/1.00
+1014739.2227 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.2229 update 129.1,11.0 97.0/69.0/3.0/22.0/1.00 128.1/66.9/2.0/22.0/1.00
+1014739.2419 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.2421 update 127.1,11.0 97.0/69.0/3.0/22.0/1.00 126.1/66.9/2.0/22.0/1.00
+1014739.2599 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.2601 update 125.2,11.0 97.0/69.0/3.0/22.0/1.00 124.2/66.9/2.0/22.0/1.00
+1014739.2769 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.2770 update 122.7,11.0 97.0/69.0/3.0/22.0/1.00 121.7/66.9/2.0/22.0/1.00
+1014739.2955 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.2956 update 120.8,11.0 97.0/69.0/3.0/22.0/1.00 119.8/66.9/2.0/22.0/1.00
+1014739.3150 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.3151 update 118.8,11.0 97.0/69.0/3.0/22.0/1.00 117.8/66.9/2.0/22.0/1.00
+1014739.3354 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.3358 update 116.3,11.0 97.0/69.0/3.0/22.0/1.00 115.3/66.9/2.0/22.0/1.00
+1014739.3520 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.3524 update 114.4,11.0 97.0/69.0/3.0/22.0/1.00 113.4/66.9/2.0/22.0/1.00
+1014739.3720 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.3726 update 112.4,11.0 97.0/69.0/3.0/22.0/0.01 111.4/66.9/2.0/22.0/1.00
+1014739.3925 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.3930 update 110.0,11.0 97.0/69.0/3.0/22.0/0.01 109.0/66.9/2.0/22.0/1.00
+1014739.4100 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.4103 update 108.0,11.0 97.0/69.0/3.0/22.0/0.01 107.0/66.9/2.0/22.0/1.00
+1014739.4282 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.4286 update 106.0,11.0 97.0/69.0/3.0/22.0/0.01 105.0/66.9/2.0/22.0/1.00
+1014739.4468 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.4471 update 103.6,11.0 97.0/69.0/3.0/22.0/0.01 102.6/66.9/2.0/22.0/1.00
+1014739.4691 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.4696 update 101.6,11.0 97.0/69.0/3.0/22.0/0.01 100.6/66.9/2.0/22.0/1.00
+1014739.4863 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.4867 update 99.6,11.0 97.0/69.0/3.0/22.0/0.01 98.6/66.9/2.0/22.0/1.00
+1014739.5036 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.5039 update 97.2,11.0 97.0/69.0/3.0/22.0/0.01 96.2/66.9/2.0/22.0/1.00
+1014739.5223 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.5225 update 95.2,11.0 97.0/69.0/3.0/22.0/0.01 94.2/66.9/2.0/22.0/1.00
+1014739.5525 ref after update selected 12+0 caret 97.7,69.0 offset -62.0
+1014739.5529 update 93.2,11.0 97.0/69.0/3.0/22.0/0.01 92.2/66.9/2.0/22.0/1.00
+1014739.5540 ref setSelectedTextRange selected 11+0 caret 88.0,69.0 offset -62.0
+1014739.5687 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014739.5690 update 90.8,11.0 88.0/69.0/2.0/22.0/0.01 89.8/66.9/2.0/22.0/1.00
+1014739.5853 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014739.5856 update 88.8,11.0 88.0/69.0/2.0/22.0/0.01 87.8/66.9/2.0/22.0/1.00
+1014739.6019 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014739.6023 update 86.9,11.0 88.0/69.0/2.0/22.0/0.01 85.9/66.9/2.0/22.0/1.00
+1014739.6185 ref after update selected 11+0 caret 88.0,69.0 offset -62.0
+1014739.6188 update 84.4,11.0 88.0/69.0/2.0/22.0/0.01 83.4/66.9/2.0/22.0/1.00
+1014739.6198 ref setSelectedTextRange selected 10+0 caret 83.7,69.0 offset -62.0
+1014739.6519 ref after update selected 10+0 caret 83.7,69.0 offset -62.0
+1014739.6523 update 82.4,11.0 83.0/69.0/3.0/22.0/0.01 81.4/66.9/2.0/22.0/1.00
+1014739.6687 ref after update selected 10+0 caret 83.7,69.0 offset -62.0
+1014739.6691 update 80.5,11.0 83.0/69.0/3.0/22.0/0.01 79.5/66.9/2.0/22.0/1.00
+1014739.6855 ref after update selected 10+0 caret 83.7,69.0 offset -62.0
+1014739.6858 update 78.0,11.0 83.0/69.0/3.0/22.0/0.01 77.0/66.9/2.0/22.0/1.00
+1014739.6868 ref setSelectedTextRange selected 9+0 caret 74.0,69.0 offset -62.0
+1014739.7020 ref after update selected 9+0 caret 74.0,69.0 offset -62.0
+1014739.7023 update 76.0,11.0 74.0/69.0/2.0/22.0/0.01 75.0/66.9/2.0/22.0/1.00
+1014739.7186 ref after update selected 9+0 caret 74.0,69.0 offset -62.0
+1014739.7190 update 74.1,11.0 74.0/69.0/2.0/22.0/0.01 73.1/66.9/2.0/22.0/1.00
+1014739.7362 ref after update selected 9+0 caret 74.0,69.0 offset -62.0
+1014739.7367 update 71.6,11.0 74.0/69.0/2.0/22.0/0.01 70.6/66.9/2.0/22.0/1.00
+1014739.7381 ref setSelectedTextRange selected 8+0 caret 68.3,69.0 offset -62.0
+1014739.7689 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014739.7693 update 69.7,11.0 68.0/69.0/3.0/22.0/0.01 68.7/66.9/2.0/22.0/1.00
+1014739.7855 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014739.7859 update 67.7,11.0 68.0/69.0/3.0/22.0/0.01 66.7/66.9/2.0/22.0/1.00
+1014739.8022 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014739.8026 update 65.2,11.0 68.0/69.0/3.0/22.0/0.01 64.2/66.9/2.0/22.0/1.00
+1014739.8192 ref after update selected 8+0 caret 68.3,69.0 offset -62.0
+1014739.8197 update 63.3,11.0 68.0/69.0/3.0/22.0/0.01 62.3/66.9/2.0/22.0/1.00
+1014739.8211 ref setSelectedTextRange selected 7+0 caret 58.7,69.0 offset -62.0
+1014739.8352 ref after update selected 7+0 caret 58.7,69.0 offset -62.0
+1014739.8356 update 61.3,11.0 58.0/69.0/3.0/22.0/0.01 60.3/66.9/2.0/22.0/1.00
+1014739.8537 ref after update selected 7+0 caret 58.7,69.0 offset -62.0
+1014739.8542 update 58.9,11.0 58.0/69.0/3.0/22.0/0.01 57.9/66.9/2.0/22.0/1.00
+1014739.8705 ref after update selected 7+0 caret 58.7,69.0 offset -62.0
+1014739.8708 update 56.9,11.0 58.0/69.0/3.0/22.0/0.01 55.9/66.9/2.0/22.0/1.00
+1014739.8718 ref setSelectedTextRange selected 6+0 caret 53.0,69.0 offset -62.0
+1014739.9025 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014739.9031 update 54.9,11.0 53.0/69.0/2.0/22.0/0.01 53.9/66.9/2.0/22.0/1.00
+1014739.9191 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014739.9196 update 52.5,11.0 53.0/69.0/2.0/22.0/0.01 51.5/66.9/2.0/22.0/1.00
+1014739.9353 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014739.9357 update 50.5,11.0 53.0/69.0/2.0/22.0/0.01 49.5/66.9/2.0/22.0/1.00
+1014739.9528 ref after update selected 6+0 caret 53.0,69.0 offset -62.0
+1014739.9533 update 48.5,11.0 53.0/69.0/2.0/22.0/0.01 47.5/66.9/2.0/22.0/1.00
+1014739.9550 ref setSelectedTextRange selected 5+0 caret 42.7,69.0 offset -62.0
+1014739.9686 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014739.9689 update 46.1,11.0 42.0/69.0/3.0/22.0/0.01 45.1/66.9/2.0/22.0/1.00
+1014739.9853 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014739.9857 update 44.1,11.0 42.0/69.0/3.0/22.0/0.01 43.1/66.9/2.0/22.0/1.00
+1014740.0044 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014740.0048 update 42.1,11.0 42.0/69.0/3.0/22.0/0.01 41.1/66.9/2.0/22.0/1.00
+1014740.0232 ref after update selected 5+0 caret 42.7,69.0 offset -62.0
+1014740.0234 update 39.7,11.0 42.0/69.0/3.0/22.0/0.01 38.7/66.9/2.0/22.0/1.00
+1014740.0240 ref setSelectedTextRange selected 4+0 caret 38.3,69.0 offset -62.0
+1014740.0518 ref after update selected 4+0 caret 38.3,69.0 offset -62.0
+1014740.0521 update 37.7,11.0 38.0/69.0/3.0/22.0/0.01 36.7/66.9/2.0/22.0/1.00
+1014740.6813 ref after update selected 4+0 caret 38.3,69.0 offset -62.0
+1014740.6817 update 37.7,11.0 38.0/69.0/3.0/22.0/0.01 36.7/66.9/2.0/22.0/1.00
+1014740.6835 ref after end selected 4+0 caret 38.3,69.0 offset -62.0
+1014740.6839 end 38.0/69.0/3.0/22.0/0.01 38.0/69.0/3.0/22.0/1.00

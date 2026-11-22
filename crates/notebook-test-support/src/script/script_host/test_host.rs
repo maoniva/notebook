@@ -207,6 +207,10 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.send_platform_selection_drag(started))
     }
 
+    fn float_caret_by_keyboard(&mut self, started: bool) -> Result<EventOutcome, String> {
+        Ok(self.send_keyboard_caret_float(started))
+    }
+
     fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
         Ok(self.last_frame().and_then(|frame| frame.paste_control))
     }

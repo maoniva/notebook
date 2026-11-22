@@ -144,6 +144,11 @@ The horizontal place that moving the caret up or down tries to keep, set by the 
 click.
 _Avoid_: Goal column, sticky x
 
+**Floating caret**:
+The caret that follows the finger while the person holds the on-screen keyboard's space bar and drags, drawn where
+the finger has taken it, between characters, while the caret itself moves from character to character beneath it.
+_Avoid_: Floating cursor, trackpad cursor
+
 **Edit**:
 One change to a notebook's content, stated as data. The same edit on the same blocks always gives the same result.
 _Avoid_: Command, operation, mutation
@@ -292,3 +297,29 @@ _Avoid_: Notebook picker, notebook menu
 The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note
 has no title, so nothing but its own text is shown.
 _Avoid_: Title, note title, first line
+
+### Sync
+
+**Library key**:
+The secret that encrypts a library. The device that starts the library makes it, and iCloud Keychain carries it to
+the person's other devices. The server never sees it.
+_Avoid_: Password, seed, master key
+
+**Record**:
+The encrypted copy of one notebook, note or block that the server stores. The server can read a record's name,
+kind, size, when it changed and which device wrote it, and nothing else.
+_Avoid_: Document, row, object
+
+**Device**:
+One install of the app that syncs a library, known to the server by an id the device makes itself.
+_Avoid_: Client, member, peer
+
+**Sync status**:
+What the line at the foot of the notes sidebar says about sync: up to date, syncing, offline, some changes not
+read, the server full, or an upload that continues tomorrow.
+_Avoid_: Sync state, connection
+
+**Joining**:
+A device bringing the notes it holds into a library: the first time it syncs, and when it moves from a younger
+library into the oldest one its keychain holds. Both sets of notes are kept.
+_Avoid_: Linking, merging libraries, restoring

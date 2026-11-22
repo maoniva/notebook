@@ -66,6 +66,18 @@ platform runs the selection gestures sends `HostEventKind::PlatformSelectionDrag
 - With a mouse nothing changes: the app runs the selection gestures there and the host sends neither event, which
   the app ignores on such a host.
 
+**While the keyboard floats the caret**, as the person holds its space bar and drags, the toolbar stays as it was:
+shown where it was, or hidden. iOS leaves its edit menu so, shown at the place it had, through the drag and after the
+finger lifts (`docs/research/ios-space-bar-caret.md`). It is not a drag of the selection by the rules above, though
+a finger moves the selection, since iOS does not hide its menu for it. The host sends
+`HostEventKind::KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, which the app applies as
+`Action::StartKeyboardCaretFloat` and `EndKeyboardCaretFloat`.
+
+- Until the float ends, the platform moving the selection does not hide the toolbar, and the toolbar keeps the place
+  it had (`ToolbarPlacement::carry_to`).
+- After it, the toolbar keeps that place over the caret the float left, until the selection moves again, which hides
+  it as any move by the platform does.
+
 On iOS, UIKit asks for the edit menu through `editMenuForTextRange:suggestedActions:`, and the host answers an empty
 menu, so UIKit shows nothing and asks again at the next tap on the caret. It tells a tap in place as the Swift app
 did: a gesture recognizer that recognizes nothing watches every touch on the text input view, and a tap is in place

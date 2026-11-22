@@ -7,6 +7,8 @@
 //! platform the watcher does nothing.
 
 #[cfg(target_os = "ios")]
+mod caret_views;
+#[cfg(target_os = "ios")]
 mod hooks;
 #[cfg(target_os = "ios")]
 mod recording;

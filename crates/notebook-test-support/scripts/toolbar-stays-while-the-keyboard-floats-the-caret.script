@@ -1,0 +1,52 @@
+# With a finger, a toolbar shown at the caret stays shown, and where it is, while the keyboard floats the caret, as
+# iOS's edit menu does (`docs/research/ios-space-bar-caret.md`). The person holds the keyboard's space bar and drags,
+# and the keyboard moves the selection a character at a time while it floats the caret; the iOS host says when the
+# float begins and ends (`keyboard starts floating the caret`, `keyboard stops floating the caret`). After the float
+# the toolbar keeps its place until the selection moves again, which hides it as any move by the platform does.
+#
+# The caret is after "Lunch", and the toolbar floats above it at 16 299 358 by 50.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 5 to 5
+platform asks for edit menu
+refresh
+wait 300 ms
+refresh
+expect toolbar at 16 299 358 by 50
+expect toolbar opacity 255
+
+# The float begins, and the keyboard moves the caret after "with" and then after "Sam": the toolbar stays where it was.
+keyboard starts floating the caret
+expect handled
+platform selects 10 to 10
+refresh
+expect toolbar at 16 299 358 by 50
+expect toolbar opacity 255
+platform selects 14 to 14
+refresh
+wait 300 ms
+refresh
+expect toolbar at 16 299 358 by 50
+expect toolbar opacity 255
+
+# The finger lifts, and the toolbar stays where it was over the caret the float left.
+keyboard stops floating the caret
+expect handled
+refresh
+wait 300 ms
+refresh
+expect toolbar at 16 299 358 by 50
+expect toolbar opacity 255
+
+# The platform moving the caret again hides it.
+platform selects 20 to 20
+refresh
+wait 300 ms
+refresh
+expect no toolbar
