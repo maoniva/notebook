@@ -349,7 +349,7 @@ impl VelloCanvas for GraphicsCardCanvas<'_> {
         }
         self.scene
             .glyph_run(self.resources, &font.vello_font)
-            .atlas_cache(font.has_picture_glyphs)
+            .atlas_cache(true)
             .font_size(glyph_run.font_size)
             .normalized_coords(&glyph_run.normalized_coords)
             .hint(true)
