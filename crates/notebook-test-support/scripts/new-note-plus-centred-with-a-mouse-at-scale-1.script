@@ -1,0 +1,28 @@
+# The plus on the new note control is centred in it to within half a device pixel, its bars on whole device pixels, at
+# a scale of 1. The finger scripts hold it in dark too, since a driven window keeps the appearance it opened with. The
+# control is 26 by 26 at 387 555, as in `new-note-control-fades-in-under-the-pointer`, which is 387 555 to 413 581 in
+# device pixels. The plus is 8 pixels long and 1.4 thick, each rounded to whole device pixels and the length made odd
+# or even as the thickness is. Its bars are 1 device pixel thick and 9 long, both odd, so they cross at the middle of
+# a device pixel half a device pixel right of and below the control's middle: 9 device pixels of paper to the left and
+# above the ink, 8 to the right and below.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 800 by 600 at scale 1
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+move pointer to 600 577
+refresh
+expect frame
+wait 150 ms
+refresh
+expect frame
+expect control for new note at 387 555, 26 by 26
+expect control for new note ink at 396 564, 9 by 9 device pixels
+

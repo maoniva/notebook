@@ -8,7 +8,7 @@ use host_contract::{
     ThreadWaker, WindowPlace,
 };
 use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
-use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting, TextSizeSteps};
+use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting, TextSizeSteps};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
@@ -355,6 +355,15 @@ impl NotebookApp {
             }
             HostEventKind::EditMenuWanted { after_tap_in_place } => {
                 return self.take_edit_menu_wanted(after_tap_in_place, event.time);
+            }
+            HostEventKind::PlatformSelectionDragStarted => {
+                return self.take_platform_selection_drag(true, event.time);
+            }
+            HostEventKind::PlatformSelectionDragEnded => {
+                return self.take_platform_selection_drag(false, event.time);
+            }
+            HostEventKind::PlatformPasteControlPressed => {
+                return self.run_action(NamedAction::Paste, event.time);
             }
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);

@@ -1,7 +1,7 @@
 use drawing::{
     Colour, DisplayItem, DisplayList, FontData, GlyphRun, Path, PathStep, RoundedRectShadow,
 };
-use geometry::{Point, Rect, Scale};
+use geometry::{Point, Rect, Scale, Scaling};
 use vello_cpu::kurbo::{self, Affine, Shape as _};
 use vello_cpu::peniko::{self, Blob};
 
@@ -117,16 +117,7 @@ fn draw_items(
             }
             DisplayItem::RoundedRectShadow(shadow) => fill_shadow(canvas, shadow, scaling),
             DisplayItem::GlyphRun(glyph_run) => {
-                let font = fonts.vello_font(&glyph_run.font);
-                canvas.set_transform(
-                    scaling
-                        * Affine::translate((
-                            f64::from(glyph_run.origin.x),
-                            f64::from(glyph_run.origin.y),
-                        )),
-                );
-                canvas.set_paint(paint_of(glyph_run.colour));
-                skipped_glyph_count += canvas.fill_glyphs(&font, glyph_run);
+                skipped_glyph_count += fill_glyph_run(canvas, fonts, glyph_run, scaling);
             }
             DisplayItem::StrokePath {
                 path,
@@ -152,9 +143,30 @@ fn draw_items(
                 skipped_glyph_count += draw_items(canvas, fonts, items, scaling);
                 canvas.pop_opacity();
             }
+            DisplayItem::Scaled { scaling: by, items } => {
+                skipped_glyph_count += draw_items(canvas, fonts, items, scaling * affine_of(*by));
+            }
         }
     }
     skipped_glyph_count
+}
+
+fn fill_glyph_run(
+    canvas: &mut impl VelloCanvas,
+    fonts: &mut PreparedFonts,
+    glyph_run: &GlyphRun,
+    scaling: Affine,
+) -> usize {
+    let font = fonts.vello_font(&glyph_run.font);
+    let origin = (f64::from(glyph_run.origin.x), f64::from(glyph_run.origin.y));
+    canvas.set_transform(scaling * Affine::translate(origin));
+    canvas.set_paint(paint_of(glyph_run.colour));
+    canvas.fill_glyphs(&font, glyph_run)
+}
+
+fn affine_of(scaling: Scaling) -> Affine {
+    let about = kurbo::Vec2::new(f64::from(scaling.about.x), f64::from(scaling.about.y));
+    Affine::translate(about) * Affine::scale(f64::from(scaling.factor)) * Affine::translate(-about)
 }
 
 fn fill_shadow(canvas: &mut impl VelloCanvas, shadow: &RoundedRectShadow, scaling: Affine) {

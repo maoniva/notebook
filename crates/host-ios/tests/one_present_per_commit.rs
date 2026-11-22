@@ -36,3 +36,15 @@ fn a_frame_that_did_not_reach_the_layer_does_not_hold_the_next_in_its_commit() {
     presents.note_presented();
     assert_eq!(presents.end_commit(), AfterCommit::NothingHeld);
 }
+
+#[test]
+fn a_held_frame_is_known_until_its_commit_ends() {
+    let mut presents = OnePresentPerCommit::default();
+
+    presents.note_presented();
+    assert!(!presents.holds_frame_for_next_refresh());
+    assert_eq!(presents.choose(), PresentChoice::HoldForNextRefresh);
+    assert!(presents.holds_frame_for_next_refresh());
+    assert_eq!(presents.end_commit(), AfterCommit::LayOutAtNextRefresh);
+    assert!(!presents.holds_frame_for_next_refresh());
+}

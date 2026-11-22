@@ -206,10 +206,24 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::TextCommand(command))
     }
 
+    /// Tells the app the person pressed the platform's own paste control.
+    pub fn send_platform_paste_control_press(&mut self) -> EventOutcome {
+        self.deliver(HostEventKind::PlatformPasteControlPressed)
+    }
+
     /// Tells the app the platform would show its own edit menu now, after a short tap that left the selection as it
     /// was when `after_tap_in_place`.
     pub fn send_edit_menu_wanted(&mut self, after_tap_in_place: bool) -> EventOutcome {
         self.deliver(HostEventKind::EditMenuWanted { after_tap_in_place })
+    }
+
+    /// Tells the app a finger began dragging the selection by a gesture of the platform's (`true`), or ended it.
+    pub fn send_platform_selection_drag(&mut self, started: bool) -> EventOutcome {
+        self.deliver(if started {
+            HostEventKind::PlatformSelectionDragStarted
+        } else {
+            HostEventKind::PlatformSelectionDragEnded
+        })
     }
 
     /// The host service requests the app made that have no reply yet, oldest first.

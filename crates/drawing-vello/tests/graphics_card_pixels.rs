@@ -5,7 +5,7 @@ use drawing_vello::{
     GRAPHICS_CARD_CHANNEL_DIFFERENCE, Image, ImageSize, PreparationSettings, ProcessorRenderer,
     RendererPreparation,
 };
-use geometry::{Point, Rect, Scale, Size};
+use geometry::{Point, Rect, Scale, Scaling, Size};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
 const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a person can read a whole notebook \
@@ -66,7 +66,52 @@ fn page_with_a_paragraph() -> DisplayList {
         &mut display_list,
     );
     display_list.push(toolbar_picture_in_a_clip());
+    display_list.push(growing_bar());
     display_list
+}
+
+fn growing_bar() -> DisplayItem {
+    let bar = Rect::new(Point::new(440.0, 150.0), Size::new(300.0, 50.0));
+    let mut items = DisplayList::new();
+    items.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
+        rect: bar,
+        corner_radius: 25.0,
+        drop: 3.0,
+        blur_deviation: 6.0,
+        colour: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 40,
+        },
+    }));
+    items.push(DisplayItem::FillRoundedRect {
+        rect: bar,
+        corner_radius: 25.0,
+        colour: Colour {
+            red: 255,
+            green: 254,
+            blue: 252,
+            alpha: 235,
+        },
+    });
+    items.push(DisplayItem::StrokePath {
+        path: Path::new(vec![
+            PathStep::MoveTo(Point::new(460.0, 175.5)),
+            PathStep::LineTo(Point::new(500.5, 175.5)),
+        ]),
+        width: 1.75,
+        colour: Colour::opaque(55, 52, 44),
+    });
+    let mut scaled = DisplayList::new();
+    scaled.push(DisplayItem::Scaled {
+        scaling: Scaling::new(Point::new(600.0, 200.0), 0.7139),
+        items,
+    });
+    DisplayItem::Faded {
+        opacity: 164,
+        items: scaled,
+    }
 }
 
 fn toolbar_picture_in_a_clip() -> DisplayItem {

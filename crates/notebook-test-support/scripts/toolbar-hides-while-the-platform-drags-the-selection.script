@@ -1,0 +1,123 @@
+# With a finger, a shown toolbar hides while the platform drags the selection, and shows again when the drag ends, at
+# the place for the selection as it now is. The platform drags the selection with a selection handle, with the loupe
+# that a long press on the caret raises, and while it edge scrolls; the iOS host says when such a gesture of the
+# platform's begins, which for a handle is at its first movement, and when its finger lifts or the platform takes it
+# away (`platform starts dragging the selection`, `platform stops dragging the selection`). The toolbar shrinks away
+# and grows in as on any hiding and showing (`toolbar-grows-and-shrinks-with-a-finger`), and while the drag lasts
+# nothing shows it, not even the platform asking for its edit menu, which the drag's end then answers.
+#
+# "Lunch" is selected, and the toolbar floats above it at 16 306 358 by 50, so it grows from its bottom edge, 356,
+# across from the middle of "Lunch", 48.5.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+wait 300 ms
+refresh
+expect toolbar at 16 306 358 by 50
+expect toolbar opacity 255
+expect toolbar scale 1 about 48.5 356
+
+# The handle's first movement starts the drag, and the toolbar shrinks where it was: 30 ms in 200 and 0.8289, 60 ms in
+# 117 and 0.5686, and drawn at no opacity by 200 ms. The platform moving the selection and asking for its edit menu
+# while the finger holds the handle show nothing.
+platform starts dragging the selection
+expect handled
+refresh
+expect no toolbar
+expect toolbar opacity 255
+platform selects 0 to 9
+platform asks for edit menu
+refresh
+wait 30 ms
+refresh
+expect toolbar opacity 200
+expect toolbar scale 0.8289 about 48.5 356
+wait 30 ms
+refresh
+expect toolbar opacity 117
+expect toolbar scale 0.5686 about 48.5 356
+wait 140 ms
+refresh
+expect toolbar opacity 0
+platform selects 0 to 14
+platform asks for edit menu
+refresh
+expect no toolbar
+expect toolbar opacity 0
+wait 300 ms
+refresh
+expect no frame
+
+# The finger lifts over "Lunch with Sam", and the toolbar grows in above it from the middle of the new selection, 88.
+platform stops dragging the selection
+expect handled
+refresh
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 14
+expect toolbar at 16 306 358 by 50
+expect toolbar opacity 0
+expect toolbar scale 0.2 about 88 356
+wait 30 ms
+refresh
+expect toolbar opacity 70
+expect toolbar scale 0.4211 about 88 356
+wait 236 ms
+refresh
+expect toolbar opacity 255
+expect toolbar scale 1 about 88 356
+refresh
+expect no frame
+
+# A drag that ends while the toolbar shrinks: shown again 30 ms in, at 200 and 0.8289, it is placed for the selection
+# as it now is, "Lunch with", whose middle is 68, and grows on from where it was drawn, as a toolbar shown while it
+# shrinks does.
+platform starts dragging the selection
+refresh
+platform selects 0 to 10
+refresh
+wait 30 ms
+refresh
+expect toolbar opacity 200
+expect toolbar scale 0.8289 about 88 356
+platform stops dragging the selection
+refresh
+expect toolbar at 16 306 358 by 50
+expect toolbar opacity 200
+expect toolbar scale 0.8289 about 68 356
+wait 266 ms
+refresh
+expect toolbar opacity 255
+expect toolbar scale 1 about 68 356
+
+# The caret dragged with the loupe hides the toolbar that a tap on the caret in place showed, and its end leaves the
+# toolbar hidden, as a caret shows it only on a tap in place.
+platform selects 6 to 6
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 306 358 by 50
+platform starts dragging the selection
+platform selects 11 to 11
+platform stops dragging the selection
+refresh
+expect caret at note 1 block 1 offset 11
+expect no toolbar
+
+# A handle dragged while no toolbar shows, as after Copy: the drag's end shows nothing by itself, and the toolbar
+# shows when the platform asks for its edit menu after it, as it does after it selects.
+platform selects 0 to 5
+refresh
+platform starts dragging the selection
+platform selects 0 to 9
+platform stops dragging the selection
+refresh
+expect no toolbar
+platform asks for edit menu
+refresh
+expect toolbar at 16 306 358 by 50

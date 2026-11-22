@@ -31,6 +31,32 @@ The platform moving the selection somewhere new hides the toolbar, and a finger 
 toolbar does too; the platform asks for its edit menu after it selects, so selecting a word hides the toolbar and
 shows it again.
 
+**While a finger drags the selection** by a gesture of the platform's, the toolbar hides and shows again when the
+drag ends, as the owner asked on 22 November 2026 ("when the selection is being dragged, can we have the toolbar
+hide, then reappear on drag end"), and as iOS hides its edit menu while a handle or the loupe moves. A host whose
+platform runs the selection gestures sends `HostEventKind::PlatformSelectionDragStarted` and
+`PlatformSelectionDragEnded`, which the app applies as `Action::StartPlatformSelectionDrag` and
+`EndPlatformSelectionDrag`.
+
+- The drags are a selection handle's, the loupe's of a long press on the caret or the text, and any other gesture of
+  UIKit's over the text that moves the selection with the finger, edge scrolling included, since the host's own
+  edge scrolling moves the selection only while such a gesture lasts.
+- The drag starts when UIKit's gesture begins, which for a handle is its first movement: a touch on a handle that
+  does not move hides nothing. How soon iOS's own menu hides was not measured (`docs/not-yet.md`).
+- Starting it hides a shown toolbar, which shrinks away where it was. Until the drag ends nothing shows the toolbar:
+  the platform moving the selection hides it anyway, and the platform wanting its edit menu is noted and not shown.
+- The drag ends when its finger lifts, or when the platform takes the finger away, which ends it the same way. The
+  toolbar then shows, placed afresh for the selection as it now is and growing in, when it showed as the drag started
+  and the selection holds characters, or when the platform wanted its edit menu during the drag. A caret, as after
+  a drag of the loupe, keeps today's rule and shows nothing unless the platform asks after the drag.
+- A drag that starts with no toolbar shown, such as a handle's after Copy, shows nothing at its end by itself; the
+  toolbar shows when the platform asks for its edit menu after the drag, as it does after it selects.
+- A drag that ends while the toolbar still shrinks shows it again from where it was drawn, at the place for the new
+  selection, as a toolbar shown while it shrinks does.
+- The platform's paste control hides and shows with the toolbar, as on any hiding and showing.
+- With a mouse nothing changes: the app runs the selection gestures there and the host sends neither event, which
+  the app ignores on such a host.
+
 On iOS, UIKit asks for the edit menu through `editMenuForTextRange:suggestedActions:`, and the host answers an empty
 menu, so UIKit shows nothing and asks again at the next tap on the caret. It tells a tap in place as the Swift app
 did: a gesture recognizer that recognizes nothing watches every touch on the text input view, and a tap is in place
@@ -53,23 +79,60 @@ The owner's rule (spec #87, ticket #99):
   way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
   item back first, and hides the toolbar only when no list item is lifted.
 
-## How it appears and fades
+## How it comes and goes
 
-As the owner asked on 21 November 2026, the toolbar appears and fades as the context menus of macOS do, on every
-platform (`docs/research/macos-context-menu-fade.md`): it **shows whole at once**, and **fades out over 240 ms,
-easing out as a cubic**, so t ms after it hides it is drawn at (1 - t / 240)³ of its opacity. The times are the
-interface kit's `Theme::bar_fade`, and a fade in of more than no time would fade it in evenly.
+How the toolbar comes and goes depends on the pointer, through the theme the host's pointer picks
+(`Theme::for_pointer`, `Theme::bar_motion`), not on the platform.
 
-- All of it fades as one picture (`DisplayItem::Faded`): its shadow, fill and edge, its controls, its open menu, and
-  on a host whose paste control is the platform's, that control, at the opacity each frame names
-  (`PlatformPasteControl::opacity`).
-- A fade starts with the first frame after the toolbar shows or hides. Shown while it fades out, it goes back from
-  where it was, as does one hidden while it fades in.
-- While it fades out it stays where it was, showing what it showed, and **takes no press**: the pointer and a
-  finger reach what is under it, the platform's paste control takes no touch (`PlatformPasteControl::takes_presses`),
-  and `HitKind::Toolbar` is not answered over it. Its row and menu go back to their start when it is shown again
-  after it has faded out wholly.
-- The app asks for frames only while it fades, and draws nothing more once it is still.
+**With a mouse or a pen**, as the owner asked on 21 November 2026, it appears and fades as the context menus of macOS
+do (`docs/research/macos-context-menu-fade.md`): it **shows whole at once**, and **fades out over 240 ms, easing out
+as a cubic**, so t ms after it hides it is drawn at (1 - t / 240)³ of its opacity.
+
+**With a finger**, as the owner asked on 22 November 2026 ("copy the default menu animation in for the toolbar. It
+grows in, but make ours 30% faster"; "on iphone it also shrinks out"), it grows in and shrinks away as the edit menu
+of iOS does (`docs/research/ios-edit-menu-animation.md`), with every time 0.7 as long:
+
+- It **grows from a fifth of its size** about the point of its edge that faces the selection, the bottom edge of a
+  toolbar above the selection and the top edge of one below it, across from the selection's middle and kept within
+  the toolbar's ends (`toolbar_grows_from`). Its opacity rises with its size: with p the share of the way grown, it
+  is drawn at p of its opacity and at 0.2 + 0.8 × p of its size.
+- p follows a **spring** of mass 1 that starts still: one undamped swing in 192 ms, damped to 85% of what would stop
+  it overshooting, so that it overshoots by half a percent, cut off whole 266 ms after it shows.
+- It **shrinks back into the same point** on a softer spring, one swing in 228 ms, damped the same, and draws
+  nothing about 175 ms after it hides; the spring would be cut off at 315 ms, but once the toolbar draws at no
+  opacity it never shows again, and the app asks for no more frames.
+- **Shown while it shrinks, or hidden while it grows,** it starts the other spring, still, from where it was drawn.
+  Hidden and shown again between two frames, as when the platform moves the selection while it shows, it is placed
+  afresh and grows from nothing, as iOS grows its menu afresh at a new selection.
+- **While it grows it takes presses** where it will be whole, so that a quick tap is not lost. The platform's paste
+  control is the exception: it takes none until the toolbar is whole (`PlatformPasteControl::takes_presses`), and a
+  tap on it before then reaches the drawn Paste control under it. iOS's own menu was not measured taking a tap while
+  it grows.
+
+Either way:
+
+- All of it comes and goes as one picture: its shadow, fill and edge, its controls, its open menu, and on a host whose
+  paste control is the platform's, that control, at the opacity and the scaling each frame names
+  (`PlatformPasteControl::opacity`, `PlatformPasteControl::scaling`). The picture is one `DisplayItem::Faded` around
+  one `DisplayItem::Scaled`, which scales what it holds about a point, shadows and clips included, on the processor
+  and on the graphics card alike: the renderer draws its items with the scaling added to its transform, so no other
+  display item changes. The iOS host gives the platform's paste control the same scaling as its view's transform.
+- A motion starts with the first frame after the toolbar shows or hides.
+- While it goes it stays where it was, showing what it showed, and **takes no press**: the pointer and a finger reach
+  what is under it, the platform's paste control takes no touch, and `HitKind::Toolbar` is not answered over it. Its
+  row and menu go back to their start when it is shown again after it has gone wholly.
+- The app asks for frames only while it comes or goes, and draws nothing more once it is still.
+
+## What a press on Cut, Copy or Paste does to it
+
+A press on the toolbar's Cut, Copy or Paste, the platform's own paste control among them, does its action and then
+hides the toolbar, as the owner asked on 22 November 2026 ("after tapping cut copy or paste the toolbar should
+hide"), and it goes as on any hiding. The selection is what the action leaves: Copy keeps it, Cut leaves a caret
+where the cut text was, and Paste a caret after what it put in. The toolbar comes back as it shows anywhere: at the
+next moment the platform would show its edit menu, such as a tap on the selection or on the caret in place. The keys
+for cut, copy and paste are not presses on the toolbar, and leave a shown toolbar shown. So that the app can tell the
+platform's paste control from the platform's paste command, the host sends a press on the control as
+`HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`.
 
 ## One bar, one row
 
@@ -141,6 +204,7 @@ In pixels, which are points on Apple platforms.
 | Room: the app area less the covered parts and, on each side, | 12 | 16 |
 | Control, square | 26 | 38 |
 | Picture on a control | 12 | 15 |
+| Plus on a control, each bar's length and thickness | 8 and 1.4 | 10 and 1.75 |
 | Room between items | 2 | 2 |
 | Padding inside the bar, at the ends and above and below | 5 | 6 |
 | Divider: a line 1 wide with 3 on each side, this high | 16 | 20 |
@@ -162,6 +226,25 @@ Apple's symbols may not be bundled. The display list draws them with `DisplayIte
 the bar's clip with `DisplayItem::Clip` and its shadow with `DisplayItem::RoundedRectShadow`; both renderer targets draw
 these, and the test in `drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are
 letters drawn in their own formats, and the headings' segments read T1, T2 and Aa.
+
+## The plus
+
+The new note control shows a **plus**, which the interface kit draws as filled bars on whole device pixels
+(`Button::plus`), not as a picture or as the letter +. The letter was centred by its line, and a font puts + on its
+mathematical axis, below the line's middle: it sat a pixel low and up to half a pixel left, and its strokes fell
+between device pixels at scales 1 and 2. A picture is stroked where its grid falls, so it is not on the device pixels
+either.
+
+- Each bar is 8 long and 1.4 thick under a mouse, 10 and 1.75 with a finger, about 15% longer than the letter, which
+  was 7 long and 1.3 thick. A thicker bar would look heavier than its share of the length, so the thickness grows by
+  about half as much as the length.
+- At the screen's scale, which the row is told (`Row::set_device_scale`), the thickness is rounded to whole device
+  pixels, at least one, and the length to whole device pixels, made one longer where needed so that length and
+  thickness are both even or both odd. The bars then share their middle: the control's middle when the thickness is
+  even, and half a device pixel right of and below it when it is odd, the nearest a plus with odd bars can come.
+- The new note control is 26 wide under a mouse and with a finger, so its plus is 9 by 1 device pixels at a scale of
+  1, 17 by 3 at 2, and 24 by 4 at 3, which is exactly in the middle. The scripts `new-note-plus-centred-*` hold its
+  ink to those device pixels.
 
 ## Scrolling sideways
 
@@ -218,8 +301,9 @@ room the app keeps between the caret and the keyboard is the bar's reach below a
   place in `Frame::paste_control`, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
   the colour the bar shows over the paper, which its shadow leaves clear, opaque (`UIPasteControl` draws a see-through
   fill as black), while any of it lies inside the bar (`None` otherwise). The host lays the platform's paste control
-  over it, showing only its part inside the clip, and a press on that control reaches the app as `TextCommand::Paste`,
-  as the edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own paste. A tap on the part that
+  over it, showing only its part inside the clip, and a press on that control reaches the app as
+  `HostEventKind::PlatformPasteControlPressed`, which the app applies as the Paste control's own action, so the app's
+  `ReadClipboard` follows the platform's own paste. A tap on the part that
   shows of a partly clipped control is the platform's paste too, and iOS asks nothing (checked in the simulator, iOS
   26.5, on 21 November 2026). A press on the drawn Paste control, which only a finger's tap beside the platform's
   control takes, scrolls the row back to its leading end, where the platform's control lies wholly in the bar.

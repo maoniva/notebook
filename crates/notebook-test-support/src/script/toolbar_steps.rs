@@ -1,5 +1,5 @@
 use drawing::Colour;
-use geometry::{Insets, Point, Rect, Size};
+use geometry::{Insets, Point, Rect, Scaling, Size};
 use host_contract::{ClippedPlace, InputOffset, InputSelection};
 
 use crate::script::steps::{ReadStep, Step};
@@ -13,14 +13,17 @@ pub enum ToolbarStep {
     Keyboard(Option<f32>),
     PlatformSelects(InputSelection),
     PlatformAsksForEditMenu { after_tap_in_place: bool },
+    PlatformDragsSelection { started: bool },
     ExpectToolbar(Option<Rect>),
     ExpectToolbarOpacity(u8),
+    ExpectToolbarScaling(Scaling),
     ExpectChosenHeading(Option<Rect>),
     ExpectControls(Vec<ExpectedControl>),
     ExpectEditMenusShown(usize),
     ExpectPasteControl(Option<ClippedPlace>),
     ExpectPasteControlColours { ink: Colour, fill: Colour },
     ExpectPasteControlOpacity { opacity: u8, takes_presses: bool },
+    ExpectPasteControlScaling(Scaling),
     PressPlatformPasteControl,
 }
 
@@ -68,6 +71,16 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
             after_tap_in_place,
         }))
     }),
+    ("platform starts dragging the selection", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PlatformDragsSelection {
+            started: true,
+        }))
+    }),
+    ("platform stops dragging the selection", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PlatformDragsSelection {
+            started: false,
+        }))
+    }),
     ("expect toolbar at", |values| {
         let x = values.number("an x in pixels")?;
         let y = values.number("a y in pixels")?;
@@ -83,6 +96,11 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
     ("expect toolbar opacity", |values| {
         let opacity = values.number("an opacity from 0 to 255")?;
         Ok(Step::Toolbar(ToolbarStep::ExpectToolbarOpacity(opacity)))
+    }),
+    ("expect toolbar scale", |values| {
+        Ok(Step::Toolbar(ToolbarStep::ExpectToolbarScaling(
+            read_scaling(values)?,
+        )))
     }),
     ("expect chosen heading at", |values| {
         let x = values.number("an x in pixels")?;
@@ -134,6 +152,11 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
             takes_presses,
         }))
     }),
+    ("expect paste control scale", |values| {
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlScaling(
+            read_scaling(values)?,
+        )))
+    }),
     ("expect no paste control", |_| {
         Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(None)))
     }),
@@ -151,6 +174,14 @@ fn read_rect(values: &mut Values) -> Result<Rect, String> {
     let y = values.number("a y in pixels")?;
     let size: Size = app_area_size(values)?;
     Ok(Rect::new(Point::new(x, y), size))
+}
+
+fn read_scaling(values: &mut Values) -> Result<Scaling, String> {
+    let factor = values.number("a scale, 1 for the whole size")?;
+    values.exactly("about")?;
+    let x = values.number("an x in pixels")?;
+    let y = values.number("a y in pixels")?;
+    Ok(Scaling::new(Point::new(x, y), factor))
 }
 
 fn read_colour(values: &mut Values) -> Result<Colour, String> {

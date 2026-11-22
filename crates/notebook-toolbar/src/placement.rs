@@ -340,3 +340,23 @@ impl Room {
         Spot { top, ..spot }
     }
 }
+
+/// The point a toolbar placed at `toolbar` beside the selection at `selection` grows in from and shrinks back into.
+///
+/// As the edit menu of iOS grows from the point of its edge nearest the selection
+/// (`docs/research/ios-edit-menu-animation.md`), it lies on the edge that faces the selection, the bottom edge of a
+/// toolbar above it and the top edge of one below it, across from the selection's middle, kept within the toolbar's
+/// ends.
+#[must_use]
+pub fn toolbar_grows_from(toolbar: Rect, selection: Rect) -> Point {
+    let toolbar_middle = toolbar.origin.y + toolbar.size.height / 2.0;
+    let selection_middle = selection.origin.y + selection.size.height / 2.0;
+    let y = if toolbar_middle < selection_middle {
+        toolbar.origin.y + toolbar.size.height
+    } else {
+        toolbar.origin.y
+    };
+    let x = (selection.origin.x + selection.size.width / 2.0)
+        .clamp(toolbar.origin.x, toolbar.origin.x + toolbar.size.width);
+    Point::new(x, y)
+}

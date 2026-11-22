@@ -1,0 +1,28 @@
+# The plus on the new note control is centred in it to within half a device pixel, its bars on whole device pixels, at
+# a scale of 3. The Mac is named since its driven window draws at the scale the script names. The finger scripts hold
+# it in dark too, since a driven window keeps the appearance it opened with. The control is 26 by 26 at 387 555, as in
+# `new-note-control-fades-in-under-the-pointer`, which is 1161 1665 to 1239 1743 in device pixels. The plus is 8
+# pixels long and 1.4 thick, each rounded to whole device pixels and the length made odd or even as the thickness is.
+# Its bars are 4 device pixels thick and 24 long, both even, so they cross exactly at the control's middle: 27 device
+# pixels of paper on every side of the ink.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host macos desktop
+app area 800 by 600 at scale 3
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+move pointer to 600 577
+refresh
+expect frame
+wait 150 ms
+refresh
+expect frame
+expect control for new note at 387 555, 26 by 26
+expect control for new note ink at 1188 1692, 24 by 24 device pixels
+

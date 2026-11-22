@@ -73,6 +73,20 @@ impl InterfaceModel {
         }
     }
 
+    pub(super) fn apply_named_by_control(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        if matches!(
+            action,
+            NamedAction::Cut | NamedAction::Copy | NamedAction::Paste
+        ) {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
+        self.apply_named(action, applying)
+    }
+
     pub(super) fn apply_named_by_key(
         &mut self,
         action: NamedAction,
@@ -204,10 +218,14 @@ impl InterfaceModel {
                     )
                 });
             let Some(edit) = edit else {
-                return Ok(false);
+                return Ok(movement == CaretMovement::LineStart);
             };
-            let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Typing)?
-            else {
+            let joining = if movement == CaretMovement::LineStart {
+                StepJoining::Alone
+            } else {
+                StepJoining::Typing
+            };
+            let Some(after) = applying.edit_reading_notes(&edit, selection, joining)? else {
                 return Ok(false);
             };
             self.set_selection(after);

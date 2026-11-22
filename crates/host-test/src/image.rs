@@ -9,10 +9,23 @@ use host_contract::Frame;
 /// as cover the frame's size.
 #[must_use]
 pub fn draw_image(frame: &Frame) -> Image {
+    draw_at(frame, Scale(1.0))
+}
+
+/// Draws a frame into an image as a screen of the frame's scale shows it, at one image pixel per device pixel, on
+/// the calling thread alone.
+///
+/// The image is as many device pixels wide and tall as cover the frame's size at its scale.
+#[must_use]
+pub fn draw_device_image(frame: &Frame) -> Image {
+    draw_at(frame, frame.scale)
+}
+
+fn draw_at(frame: &Frame, scale: Scale) -> Image {
     let mut image = Image::blank(ImageSize {
-        width: whole_pixels_u16(whole_pixels_covering(frame.size.width)),
-        height: whole_pixels_u16(whole_pixels_covering(frame.size.height)),
+        width: whole_pixels_u16(whole_pixels_covering(frame.size.width * scale.0)),
+        height: whole_pixels_u16(whole_pixels_covering(frame.size.height * scale.0)),
     });
-    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, Scale(1.0), &mut image);
+    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, scale, &mut image);
     image
 }

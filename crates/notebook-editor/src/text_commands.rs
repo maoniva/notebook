@@ -3,7 +3,7 @@ use notebook_model::Formats;
 
 use crate::actions::{CaretMovement, NamedAction, NoteEnd};
 
-use CaretMovement::{Down, Left, Right, Up, WordLeft, WordRight};
+use CaretMovement::{Down, Left, LineStart, Right, Up, WordLeft, WordRight};
 use NamedAction::{
     Delete, Extend, ExtendToNoteEnd, Move, MoveToNoteEnd, Redo, SelectAll, SplitBlock,
     ToggleFormat, Undo,
@@ -12,9 +12,10 @@ use NamedAction::{
 /// The action a command from the platform's input system names, or `None` for the commands that name none yet.
 ///
 /// A line break splits the block. A move or a deletion by a character or a word, and a move by a line, name theirs,
-/// where a line backward is up and forward is down. A move to either end of the document, which the platform binds to
-/// the keys for a note's ends, names the move or the extension to that end of the note, selecting all names Select All, cut, copy and paste name theirs, undo and redo name Undo and Redo, and bold, italic and underline
-/// name their format actions.
+/// where a line backward is up and forward is down; a deletion by a line backward deletes to the line start. A move
+/// to either end of the document, which the platform binds to the keys for a note's ends, names the move or the
+/// extension to that end of the note, selecting all names Select All, cut, copy and paste name theirs, undo and redo
+/// name Undo and Redo, and bold, italic and underline name their format actions.
 #[must_use]
 pub const fn action_for_text_command(command: TextCommand) -> Option<NamedAction> {
     match command {
@@ -33,8 +34,10 @@ pub const fn action_for_text_command(command: TextCommand) -> Option<NamedAction
             (TextUnit::Character, TextDirection::Forward) => Some(Delete(Right)),
             (TextUnit::Word, TextDirection::Backward) => Some(Delete(WordLeft)),
             (TextUnit::Word, TextDirection::Forward) => Some(Delete(WordRight)),
-            (
-                TextUnit::Sentence | TextUnit::Line | TextUnit::Paragraph | TextUnit::Document,
+            (TextUnit::Line, TextDirection::Backward) => Some(Delete(LineStart)),
+            (TextUnit::Line, TextDirection::Forward)
+            | (
+                TextUnit::Sentence | TextUnit::Paragraph | TextUnit::Document,
                 TextDirection::Backward | TextDirection::Forward,
             ) => None,
         },

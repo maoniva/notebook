@@ -356,6 +356,7 @@ impl ScriptRun {
             Expectation::SelectionDrawn(expected) => self.check_selection_drawn(expected),
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
+            Expectation::ControlInk(name, ink) => self.check_control_ink(name, *ink),
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::Saving(saving) => self.check_saving(saving),

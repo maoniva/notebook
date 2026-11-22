@@ -1,5 +1,5 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 use crate::{Button, ButtonShape, Theme};
@@ -28,6 +28,7 @@ pub struct Row {
     focused: Option<usize>,
     now: HostTime,
     segment_choices: Vec<SegmentChoice>,
+    device_scale: Scale,
 }
 
 /// One item of a row.
@@ -106,6 +107,7 @@ impl Row {
             focused: None,
             now: HostTime(std::time::Duration::ZERO),
             segment_choices: Vec::new(),
+            device_scale: Scale(1.0),
         }
     }
 
@@ -160,6 +162,12 @@ impl Row {
     /// Gives the row another theme, such as on a change of appearance. The sizes it lays out with change too.
     pub const fn set_theme(&mut self, theme: Theme) {
         self.theme = theme;
+    }
+
+    /// Tells the row how many device pixels make one of its pixels on the screen it is drawn for, so that what it
+    /// draws on the device pixels, such as a plus, lands on them. Until it is told, it draws for a scale of 1.
+    pub const fn set_device_scale(&mut self, scale: Scale) {
+        self.device_scale = scale;
     }
 
     /// Where the row is.

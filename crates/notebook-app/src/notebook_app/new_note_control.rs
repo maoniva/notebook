@@ -7,7 +7,6 @@ use interface_kit::{Button, Fade, Row};
 use notebook_drawing::NEW_NOTE_CONTROL_HEIGHT;
 use notebook_editor::{NamedAction, action_named};
 use notebook_view::NotebookView;
-use text_layout::TextStyle;
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
@@ -45,7 +44,7 @@ impl NotebookApp {
             return;
         }
         self.new_note_control.shown = Some(ShownControl {
-            row: self.new_note_row(state),
+            row: Self::new_note_row(state),
             action: new_note_action(),
             fade: Fade::default(),
             mouse_at: None,
@@ -53,10 +52,10 @@ impl NotebookApp {
         });
     }
 
-    pub(super) fn new_note_row(&mut self, state: HostState) -> Row {
-        let theme = theme_for(state);
-        let button = Button::labelled(&mut self.fonts, "+", TextStyle::default(), &theme);
-        Row::new(vec![button], theme)
+    pub(super) fn new_note_row(state: HostState) -> Row {
+        let mut row = Row::new(vec![Button::plus()], theme_for(state));
+        row.set_device_scale(state.area.scale);
+        row
     }
 
     pub(super) fn new_note_control_takes_pointer(
@@ -104,6 +103,7 @@ impl NotebookApp {
         };
         let theme = theme_for(state);
         control.row.set_theme(theme);
+        control.row.set_device_scale(state.area.scale);
         let opacity = control.fade.opacity(time, theme.control_fade);
         control.drawn = (opacity > 0).then(|| control.row.control_rect(0)).flatten();
         if !control.fade.is_still(time, theme.control_fade) {

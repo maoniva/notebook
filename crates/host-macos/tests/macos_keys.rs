@@ -107,6 +107,7 @@ fn appkit_s_editing_selectors_name_the_contract_s_text_commands() {
         "moveToEndOfDocument:",
         "paste:",
         "italic:",
+        "deleteToBeginningOfLine:",
         "moveToBeginningOfLine:",
         "insertTab:",
     ]
@@ -136,6 +137,10 @@ fn appkit_s_editing_selectors_name_the_contract_s_text_commands() {
             }),
             Some(TextCommand::Paste),
             Some(TextCommand::ToggleItalic),
+            Some(TextCommand::Delete {
+                direction: TextDirection::Backward,
+                unit: TextUnit::Line,
+            }),
             None,
             None,
         ]
@@ -146,17 +151,20 @@ fn appkit_s_editing_selectors_name_the_contract_s_text_commands() {
 fn the_standard_key_bindings_give_the_selectors_a_plain_keyboard_layout_sends() {
     let option = Modifiers::NONE.with(ModifierKey::Alt);
     let shift = Modifiers::NONE.with(ModifierKey::Shift);
+    let command = Modifiers::NONE.with(ModifierKey::Command);
 
     assert_eq!(
         [
             standard_selector(NamedKey::Enter, Modifiers::NONE),
             standard_selector(NamedKey::Backspace, option),
+            standard_selector(NamedKey::Backspace, command),
             standard_selector(NamedKey::ArrowRight, shift),
             standard_selector(NamedKey::Unidentified, Modifiers::NONE),
         ],
         [
             Some("insertNewline:"),
             Some("deleteWordBackward:"),
+            Some("deleteToBeginningOfLine:"),
             Some("moveRightAndModifySelection:"),
             None,
         ]

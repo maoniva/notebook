@@ -397,7 +397,9 @@ impl HostScrollView {
         self.ivars().children.borrow().place(self.contentOffset());
         host.end_layout_pass(now);
         let text_input = host.take_text_input_requests();
-        if host.wants_layout() && !(running.drawing.holds_frames_back() && host.wants_frame()) {
+        let frame_waits =
+            running.drawing.holds_frames_back() || running.drawing.holds_frame_for_next_refresh();
+        if host.wants_layout() && !(frame_waits && host.wants_frame()) {
             self.need_layout();
         }
         self.cover_content_with_text_input_view();

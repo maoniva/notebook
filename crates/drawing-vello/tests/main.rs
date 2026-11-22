@@ -8,5 +8,6 @@ mod image_from_pixels;
 mod paragraph;
 mod rounded_rect;
 mod rounded_rect_shadow;
+mod scaled;
 mod stored_image;
 mod stroke_and_clip;
