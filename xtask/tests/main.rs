@@ -16,4 +16,5 @@ mod platforms;
 mod scroller_requests;
 mod source_size;
 mod speed;
+mod sync_engine;
 mod unsafe_folders;

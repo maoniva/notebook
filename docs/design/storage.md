@@ -1496,8 +1496,8 @@ whether adding it later would mean making these tables again.
 | 3. Order is a key per block, unique in its note, with a repair for duplicates | Carried: `order_key` and `blocks_in_order`. A block that moves changes `note_row` or `order_key` | The repair is sync's merge ("Order keys"), an ordinary patch; no table changes |
 | 4. Notes and notebooks hold fields that merge; title, dates found in text, blank and search are worked out | Carried: `notes.created`, `modified`, `written`, `deleted`, `notebook_row`; `notebooks.name`, `created`. The preview, blankness (`preview IS NULL`) and `block_search` are rebuildable | `hidden`, for the notes of a capture's other versions, is transcription's: a column added with it |
 | 5. Marks on text are runs at offsets inside the block's content | Carried for the five formats: `spans`, at UTF-8 byte offsets (ADR 0004), in the block's row | Uncertain words, a capture's source and dates are transcription's; they need a wider `spans` record or a second column, which a step can add, since a block is read and written whole |
-| 6. One writer, which queues what it changed in the same transaction | The one writer is carried: the storage thread's one connection, every write a transaction. The queue is not | Sync adds `sync_outbox` and its triggers on `notebooks`, `notes` and `blocks` in its own step; triggers see every write whenever they are added. Telling a person's edit from a repair is not in sync's design |
-| 7. Room for the last agreed copy of each record, and a payload rebuilt from rows the same way every time | Not carried | `sync_records` is sync's table, named by id, beside these. A payload is rebuilt from columns that are all here: a note's five fields, a block's row |
+| 6. One writer, which queues what it changed in the same transaction | The one writer is carried: the storage thread's one connection, every write a transaction. The queue is not | Phase 3 adds the change queue, `unsynced_changes`, and its triggers on `notebooks`, `notes` and `blocks`, as storage's own tables in a step of storage's (`docs/design/sync.md`, "The change queue, which is storage's"); triggers see every write whenever they are added. Telling a person's edit from a repair is not in sync's design |
+| 7. Room for the last agreed copy of each record, and a payload rebuilt from rows the same way every time | Not carried | `sync_records` is the sync engine's table, named by id, in the engine's file part beside these (ADR 0019). A payload is rebuilt from columns that are all here: a note's five fields, a block's row |
 | 8. Writes from outside the editor under an open library, with undo that survives them | Not storage's | `docs/design/sync.md`, "Applying a slice" and "Undo". An undo step names blocks by id, and undo is not stored (`docs/not-yet.md`) |
 | 9. Large writes in slices, so typing never waits long | The tables allow it; nothing slices yet | A save holds what it is given, so a long delete or a long copy can be sent as several saves with no change to a table. Measured: 0.1 ms a block written, 0.02 ms a block deleted ("Moving, copying and duplicating a note") |
 | 10. A save that can be sent twice | Carried: puts by id of whole values, removals by id ("Writing") | |
@@ -1509,8 +1509,10 @@ whether adding it later would mean making these tables again.
 | 16. Worked out values can be rebuilt; what syncs can be made again from records | Carried: "Rebuilding" covers every such value, the preview and the search index among them | |
 | 17. The provider's types stay out of the engine | Not storage's | Nothing here names a server; a record's name is made from the id |
 
-So nothing sync needs would mean making Phase 2's tables again. What it adds is four tables beside them and
-triggers on three of them, in a step of its own.
+So nothing sync needs would mean making Phase 2's tables again. What Phase 3 adds to storage is the change queue,
+two tables and triggers on three of these, in a step of its own; a table that keeps the number of each file part;
+and the request that writes a change from another device. The sync engine's three tables are its own, in a file
+part, and no statement of `notebook-store` names them (ADR 0019; `docs/design/sync.md`, "The tables sync adds").
 
 **What `docs/design/sync.md` assumes of these tables** ("What this note assumes of Phase 2's tables") holds, point
 by point:
@@ -1529,18 +1531,19 @@ by point:
 
 **What the team building sync should know beyond that:**
 
-- **The columns are named as sync's trigger names them**: `AFTER UPDATE OF notebook_row, created, modified,
-  written, deleted ON notes` fires for none of `preview`, `block_count`, `text_bytes` and the heading counts,
-  which block triggers write.
+- **The columns are named as the change queue's trigger names them**: `AFTER UPDATE OF notebook_row, created,
+  modified, written, deleted ON notes` fires for none of `preview`, `block_count`, `text_bytes` and the heading
+  counts, which block triggers write.
 - **A save's put names every column** (`ON CONFLICT (id) DO UPDATE SET ...`), so an `AFTER UPDATE OF` trigger
   fires for a note or a block that a save put without changing. The queue then holds a record equal to its base,
   which a push drops ("Pushing", step 2); a `WHEN` that compares `OLD` with `NEW`, as
-  `block_search_after_block_changed` has, would keep it out.
+  `block_search_after_block_changed` has, keeps it out, and the queue's update triggers carry one
+  (`docs/design/sync.md`, "The change queue, which is storage's").
 - **Removing a note or a notebook runs the `DELETE` triggers of the rows it cascades to**, so a trigger on
   `blocks` queues each block of a note deleted for good.
 - **A block written costs more than it did.** With the search and preview triggers a block written by a statement
-  of its own costs about 0.1 ms, so `ApplyRemote` writing a slice of 32 blocks is about 3 ms against the 1 ms
-  budget the sync note sets for it, before sync's own trigger is added. Either the slice is smaller, or its
+  of its own costs about 0.1 ms, so `ApplyRemoteChange` writing a slice of 32 blocks is about 3 ms against the 1 ms
+  budget the sync note sets for it, before the change queue's trigger is added. Either the slice is smaller, or its
   blocks go in one statement, where 8,200 cost about 0.01 ms each ("Triggers").
 - **Remote changes need no care for the preview, the counts or the search index**: they are written through the
   same tables, and the triggers keep all three.
@@ -1548,9 +1551,11 @@ by point:
   sent; "Rebuilding" makes them.
 - **The orders agree across devices**: each ends in the id, and the written order's day is counted in UTC, so two
   devices holding the same notes show them in the same order under the same choice.
-- **Sync's step comes after Phase 2's**, as one more version by the rules of "Upgrading a file". A step that
-  adds a column to `notebooks`, `notes` or `blocks` makes the table again, as "Phase 2's upgrade steps" does for
-  `notes`; sync's four tables and its triggers are plain `CREATE`s.
+- **The change queue's step comes after Phase 2's**, as one more version by the rules of "Upgrading a file". A step
+  that adds a column to `notebooks`, `notes` or `blocks` makes the table again, as "Phase 2's upgrade steps" does
+  for `notes`, and must then make the queue's triggers on it again, which is why they are storage's; the queue's
+  tables and triggers are plain `CREATE`s. The engine's three tables come in the steps of its file part, which
+  storage runs after its own at `Open`.
 
 ## What Phase 2 builds from this
 
