@@ -21,9 +21,9 @@ use host_ios::AppScene;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const TEXT_READING_Y_BELOW_STATUS_BAR: f64 = 120.0;
-const VERBS: [&str; 13] = [
-    "dump", "focus", "select", "locate", "place", "showat", "caretat", "show", "kinds", "scrolled",
-    "record", "undo", "redo",
+const VERBS: [&str; 12] = [
+    "dump", "focus", "select", "locate", "place", "showat", "show", "kinds", "scrolled", "record",
+    "undo", "redo",
 ];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -168,12 +168,6 @@ fn act_on_app(scene: &AppScene, verb: &str, argument: &str) {
             show_start(&scroll_view);
             show_content_at(&scroll_view, caret(units).origin.y - y);
         }
-        "caretat" => {
-            let y = argument.parse().unwrap_or(0.0);
-            if let Some(selection) = scene.with_document(|document| document.selected_range()) {
-                show_content_at(&scroll_view, caret(selection.end).origin.y - y);
-            }
-        }
         "undo" => scene.undo_or_redo(true),
         "redo" => scene.undo_or_redo(false),
         _ => act_on_app_scrolling(scene, &scroll_view, verb, argument),
@@ -232,7 +226,6 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
         "scrolled" => write_scrolled(text_view, argument, ""),
         "record" => record_reference(text_view, argument),
         "showat" => show_reference_at(text_view, argument),
-        "caretat" => show_reference_caret_at(text_view, argument.parse().unwrap_or(0.0)),
         "dump" => write_state(&reference_state(text_view)),
         "focus" => {
             text_view.becomeFirstResponder();
@@ -327,18 +320,6 @@ fn record_reference(text_view: &UITextView, argument: &str) {
             .unwrap_or_default()
     };
     record(text_view, argument, Box::new(reading));
-}
-
-fn show_reference_caret_at(text_view: &UITextView, y: f64) {
-    if let Some(selected) = text_view.selectedTextRange() {
-        let view: &UIView = text_view.as_ref();
-        let caret = view.convertRect_toView(text_view.caretRectForPosition(&selected.end()), None);
-        let offset = text_view.contentOffset();
-        text_view.setContentOffset_animated(
-            CGPoint::new(offset.x, offset.y + caret.origin.y - y),
-            false,
-        );
-    }
 }
 
 fn show_reference_at(text_view: &UITextView, argument: &str) {

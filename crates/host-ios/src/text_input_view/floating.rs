@@ -16,7 +16,7 @@ use super::TextInputView;
 use crate::floating_caret::{CaretBox, FloatingCaret, TextCaretLook};
 use crate::text_positions::TextPosition;
 
-const FLOATING_CARET_SETTLE_SECONDS: f64 = 0.15;
+const FLOATING_CARET_SETTLE_SECONDS: f64 = 0.06;
 
 const FADED_TEXT_CARET_ALPHA: f64 = 0.01;
 
@@ -187,6 +187,7 @@ impl TextInputView {
         for interaction in &self.interactions() {
             let object: &AnyObject = interaction.as_ref();
             if let Some(display) = object.downcast_ref::<UITextSelectionDisplayInteraction>() {
+                display.layoutManagedSubviews();
                 let cursor = display.cursorView();
                 let (alpha, tint, blinking) = match look {
                     TextCaretLook::Usual => (1.0, None, true),

@@ -56,9 +56,12 @@ positions resulting from hit testing." That second sentence is the app today, an
   caret is within about 15 points of it (14.1 points hid it, 15.5 showed it, in both directions), its alpha is 0.01,
   so only the floating caret shows. Further away it shows at alpha 1 in grey, as a ghost of where the text will take
   the caret (the picture).
-- **At the end** the floating caret moves onto the caret in the text, and the caret in the text is the one left. The
-  log reads the model layer, so it shows the floating caret already at the caret's place in the turn of
-  `endFloatingCursor`; how long the move takes on screen was not measured.
+- **The ghost fades in.** Recorded at each refresh from the views' presentation layers (s18 below), the caret in the
+  text went from an opacity of 0.01 to 1 over about 0.13 s once the floating caret passed 15 points from it, rather
+  than at once.
+- **At the end** the floating caret moves towards the caret in the text and goes. Recorded at each refresh, it moved
+  0.4 of the 0.8 points between them, and grew from 22 points tall towards the caret's 23, over three refreshes,
+  about 0.06 s; at the next refresh it was gone and the caret in the text showed at full opacity.
 - The text did not scroll in this run: the caret started at the top line of a text view that showed it whole. The
   edges are the next section.
 
@@ -91,6 +94,14 @@ caret's place in the window and the offset.
 The host leaves the three methods out, so UIKit shows nothing but the selection the keyboard sets: the platform's
 caret, drawn by `UITextInteraction`, jumps from one character to the next, as the owner saw. With the methods
 present and doing nothing, the calls arrive as in `UITextView`, and the caret still jumps.
+
+## Proving it
+
+`tools/ios-scenarios/s18-space-bar-drag.sh` plays the drag of the first run on `note.txt` and records every caret
+view's place and opacity at each refresh, through the scenario hook `record`. It prints how many places the caret
+that shows took while the finger moved and its largest step between two refreshes.
+`tools/ios-scenarios/s19-space-bar-edges.sh` holds the floating caret past each edge of `long-note.txt` and prints how
+far the text scrolled and where the caret was left after the lift.
 
 ## What follows for a design
 

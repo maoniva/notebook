@@ -1,7 +1,8 @@
 #!/bin/bash
 # The keyboard's space bar held and dragged so that the floating caret passes the bottom of the text shown, and then
-# the top, and held there for S19_HOLD seconds, in UITextView and in the app, with the caret at the start of line 41
-# of long-note.txt (docs/research/ios-space-bar-caret.md, "At the edges"). Run it on a library made by
+# the top, and held there for S19_HOLD seconds, in UITextView and in the app, in the middle of long-note.txt with the
+# caret placed by a tap 480 points from the top of the screen, or 150 (docs/research/ios-space-bar-caret.md, "At the
+# edges"). Run it on a library made by
 # `generate-library --text long-note.txt`, with SCENARIO_NOTE set to long-note.txt and
 # SCENARIO_REFERENCE_ABOVE_KEYBOARD=1. Every refresh is recorded into <mode>-scrolled-recording.txt in each edge's
 # folder. The last line gives, for each edge and mode, how far the text scrolled, and how far from the top of the
@@ -14,7 +15,7 @@ hold="${S19_HOLD:-3}"
 for edge in bottom top; do
   if [ "$edge" = bottom ]; then at=480; path="0,90"; else at=150; path="0,-250"; fi
   bash "$here/run-scenario.sh" "s19-space-bar-edges-$edge" \
-    select:3240 sleep:0.5 "caretat:$at" sleep:1 shot:before \
+    show:middle sleep:1 "tap:30,$at" sleep:1 shot:before \
     "bgshot:$(python3 -I -c "print(2.6 + $hold / 2)"),$SCENARIO_RESULTS/s19-space-bar-edges-$edge/held.png" \
     "record:$((${hold%.*} + 5))" "spacedrag:1.0,0.6,$hold,$path" sleep:1.5 shot:after dump:after \
     >/dev/null || true
