@@ -29,7 +29,6 @@ const RIGHT_SIDEBAR: Picture = Picture {
     ],
 };
 
-/// The buttons that open and close each sidebar: which are shown, and which the pointer is over or holds down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct SidebarButtons {
     pub(super) left: bool,
@@ -52,7 +51,7 @@ impl Sidebars {
             return None;
         }
         let sizes = self.theme.sizes;
-        let size = Size::new(
+        let button_size = Size::new(
             f32::from(sizes.sidebar_button_width),
             f32::from(sizes.sidebar_button_height),
         );
@@ -62,14 +61,14 @@ impl Sidebars {
                 window_buttons.origin.x
                     + window_buttons.size.width
                     + f32::from(sizes.sidebar_button_gap),
-                window_buttons.origin.y + (window_buttons.size.height - size.height) / 2.0,
+                window_buttons.origin.y + (window_buttons.size.height - button_size.height) / 2.0,
             ),
             (SidebarSide::Left, None) => Point::new(inset, inset),
             (SidebarSide::Right, _) => {
-                Point::new(self.area().width - inset - size.width, inset)
+                Point::new(self.area().width - inset - button_size.width, inset)
             }
         };
-        Some(Rect::new(origin, size))
+        Some(Rect::new(origin, button_size))
     }
 
     pub(super) fn press_button(&mut self, pointer: &PointerEvent) -> Option<ButtonPress> {
@@ -142,13 +141,9 @@ impl Sidebars {
     }
 }
 
-/// What a pointer event did to a sidebar's button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ButtonPress {
-    /// The pointer moved onto or off a button.
     LooksDifferent,
-    /// A press went down on a button, or was released off it.
     Held,
-    /// A press went down and was released on the button of this side.
     Pressed(SidebarSide),
 }

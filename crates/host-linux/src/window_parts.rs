@@ -72,9 +72,10 @@ pub const fn cursor_icon(shape: PointerShape) -> CursorIcon {
     }
 }
 
-/// Makes `changes` to `window` at once, as one resize: each least size is set, and the window is enlarged to the last
-/// one when it is under it after the growths; each growth widens it, moving it left by as much as it grows on the
-/// left, in the same turn of the event loop.
+/// Makes `changes` to `window` at once, as one resize.
+///
+/// Each least size is set, and the window is enlarged to the last one when it is under it after the growths; each
+/// growth widens it, moving it left by as much as it grows on the left, in the same turn of the event loop.
 pub fn change_window(window: &dyn Window, changes: &[WindowChange]) {
     if changes.is_empty() {
         return;

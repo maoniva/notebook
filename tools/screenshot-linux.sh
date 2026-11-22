@@ -6,7 +6,8 @@
 # the toolbar's bold control, which makes the selection bold (the toolbar shows when the drag's button is released,
 # centred on the selection, above the line the press put the caret on), and the screen after the window is closed and the program opened again on the same library, which shows the typed text where the notebook
 # was left, and then the screens before, during and after a drag of a list item in a new note of three bullets, which
-# moves it to the end of its list. With no window manager
+# moves it to the end of its list. The library holds no sidebars the device kept, so the notes sidebar is open at the
+# left of every screen, as at a first launch, and the text column lies beside it. With no window manager
 # the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
 # also counts the frames presented at launch, while nothing happens, after the wheel, after the click, after the
 # keys, while typing, after the drag, after the click on bold and around the list drag, and fails if the program does not end by itself once asked to close.
@@ -25,7 +26,7 @@ typed_text="Typed here"
 typed_after_return="on a line of its own"
 drag_start="300 250"
 drag_end="900 650"
-bold_control_place="543 219"
+bold_control_place="557 209"
 list_marker_place="292 372"
 list_drag_middle="292 402"
 list_drag_end="292 432"

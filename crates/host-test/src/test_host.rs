@@ -12,8 +12,11 @@ use host_contract::{
 };
 
 mod scrollers;
+mod window_sizing;
 
 pub use scrollers::PLATFORM_WHEEL_LINE;
+pub use window_sizing::WindowGrowthAsked;
+use window_sizing::WindowSizing;
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
 const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
@@ -50,24 +53,6 @@ pub struct TestHost<A: App> {
     woken_by_thread: Arc<AtomicBool>,
     edit_menus_shown: usize,
     window_size: WindowSizing,
-}
-
-/// The window's least size and growth, as the test host plays them.
-#[derive(Clone, Debug, Default, PartialEq)]
-struct WindowSizing {
-    least: Option<Size>,
-    growths: Vec<WindowGrowthAsked>,
-    widest: Option<f32>,
-    area_to_report: Option<Size>,
-}
-
-/// One growth of the window the app asked for, in pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct WindowGrowthAsked {
-    /// How far the app asked the left edge to move out.
-    pub left: f32,
-    /// How far the app asked the right edge to move out.
-    pub right: f32,
 }
 
 impl<A: App> TestHost<A> {
@@ -460,50 +445,5 @@ impl<A: App> TestHost<A> {
                 self.edit_menus_shown += 1;
             }
         }
-    }
-}
-
-impl<A: App> TestHost<A> {
-    fn area_now(&self) -> Size {
-        self.window_size
-            .area_to_report
-            .unwrap_or(self.state.area.size)
-    }
-
-    fn widen_area_to(&mut self, width: f32, height: f32) {
-        let now = self.area_now();
-        let width = self
-            .window_size
-            .widest
-            .map_or(width, |widest| width.min(widest.max(now.width)));
-        if width > now.width || height > now.height {
-            self.window_size.area_to_report =
-                Some(Size::new(width.max(now.width), height.max(now.height)));
-        }
-    }
-
-    fn keep_least_window_size(&mut self, least: Size) {
-        self.window_size.least = Some(least);
-    }
-
-    fn grow_window(&mut self, left: f32, right: f32) {
-        let growth = self.state.abilities.window_growth;
-        assert!(
-            growth != host_contract::WindowGrowth::Never,
-            "the app asked to grow the window of a host that cannot grow it"
-        );
-        assert!(
-            left == 0.0 || growth == host_contract::WindowGrowth::EitherSide,
-            "the app asked to grow the window on its left side of a host that grows it only on the right"
-        );
-        assert!(
-            left >= 0.0 && right >= 0.0,
-            "the app asked to grow the window by {left} on the left and {right} on the right, below 0"
-        );
-        self.window_size
-            .growths
-            .push(WindowGrowthAsked { left, right });
-        let now = self.area_now();
-        self.widen_area_to(now.width + left + right, now.height);
     }
 }

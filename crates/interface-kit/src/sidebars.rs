@@ -110,8 +110,10 @@ pub struct SidebarsResponse {
     pub redraw: bool,
 }
 
-/// The middle part between a left and a right sidebar, laid out side by side: where each lies, how wide, how far
-/// open, the spring each opens and closes on, the drag of an edge, and what it asks of the host's window.
+/// The middle part between a left and a right sidebar, laid out side by side.
+///
+/// It holds where each lies, how wide, how far open, the spring each opens and closes on, the drag of an edge, the
+/// buttons that open them, and what it asks of the host's window.
 ///
 /// Its user tells it the room and which sidebars are open, passes it pointer events and the time, and reads where
 /// each part lies. It keeps the middle part's place as state, because a sidebar moves the middle part only as far as
@@ -148,7 +150,6 @@ pub struct Sidebars {
     requests: Vec<HostRequest>,
 }
 
-/// Room the division asked the host for as a sidebar opened, not yet come.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct AwaitedRoom {
     side: SidebarSide,
@@ -214,7 +215,9 @@ impl Sidebars {
         let widened_by = before.map_or(0.0, |before| room.area.width - before.area.width);
         match before {
             None => self.fit_middle(),
-            Some(_) if widened_by > 0.0 && self.drag.is_some() => self.take_room_for_drag(widened_by),
+            Some(_) if widened_by > 0.0 && self.drag.is_some() => {
+                self.take_room_for_drag(widened_by);
+            }
             Some(_) if widened_by > 0.0 && self.awaited_room.is_some() => {
                 self.take_awaited_room(widened_by);
             }
@@ -376,7 +379,9 @@ impl Sidebars {
         if self.spring_still(spring, self.width_of(side)) {
             return spring.goal();
         }
-        spring.value(self.now, self.theme.panel_spring).clamp(0.0, 1.0)
+        spring
+            .value(self.now, self.theme.panel_spring)
+            .clamp(0.0, 1.0)
     }
 
     fn spring_still(&self, spring: SpringValue, width: f32) -> bool {
@@ -423,7 +428,7 @@ impl Sidebars {
     }
 
     fn area(&self) -> Size {
-        self.room.map_or(Size::default(), |room| room.area)
+        self.room.map_or_else(Size::default, |room| room.area)
     }
 
     fn window_growth(&self) -> WindowGrowth {

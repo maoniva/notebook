@@ -46,7 +46,7 @@ const fn room(width: f32, window_growth: WindowGrowth) -> SidebarsRoom {
     }
 }
 
-fn rect(x: f32, width: f32) -> Rect {
+const fn rect(x: f32, width: f32) -> Rect {
     Rect::new(Point::new(x, 0.0), Size::new(width, 800.0))
 }
 
@@ -63,7 +63,7 @@ fn requests_of(sidebars: &mut Sidebars) -> Vec<HostRequest> {
     requests
 }
 
-fn opening_growth(left: f32, right: f32) -> HostRequest {
+const fn opening_growth(left: f32, right: f32) -> HostRequest {
     HostRequest::GrowWindow {
         left,
         right,
@@ -143,10 +143,7 @@ fn a_host_that_grows_only_on_the_right_is_asked_for_the_room_there() {
     let mut sidebars = closed_in(900.0, WindowGrowth::RightSide);
     requests_of(&mut sidebars);
     sidebars.set_open(LEFT_OPEN, at(0));
-    assert_eq!(
-        requests_of(&mut sidebars)[0],
-        opening_growth(0.0, 38.0)
-    );
+    assert_eq!(requests_of(&mut sidebars)[0], opening_growth(0.0, 38.0));
     sidebars.lay_out(room(938.0, WindowGrowth::RightSide), at(10));
     sidebars.advance(at(600));
     assert_eq!(sidebars.places().middle, rect(250.0, 688.0));
@@ -208,7 +205,11 @@ fn dragging_the_inner_edge_sets_the_width_within_its_range_and_pushes_the_middle
         at(0),
     );
     requests_of(&mut sidebars);
-    assert!(sidebars.handle_pointer(&mouse(PointerPhase::Down, 246.0, 300.0), at(10)).taken);
+    assert!(
+        sidebars
+            .handle_pointer(&mouse(PointerPhase::Down, 246.0, 300.0), at(10))
+            .taken
+    );
     sidebars.handle_pointer(&mouse(PointerPhase::Move, 296.0, 310.0), at(20));
     assert_eq!(sidebars.places().left.shown, rect(0.0, 300.0));
     assert_eq!(sidebars.places().middle, rect(300.0, 688.0));

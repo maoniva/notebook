@@ -15,8 +15,8 @@ use host_shared::ThreadWakes;
 mod platform_requests;
 mod text_input;
 
-pub use platform_requests::WindowChange;
 use platform_requests::PlatformRequests;
+pub use platform_requests::WindowChange;
 use text_input::TextInputFollowing;
 
 /// The size of the view the app draws into, in points, how many device pixels make one point, and how far in from
@@ -396,7 +396,9 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::PointerShape(shape) => self.platform.pointer_shape = Some(shape),
                 HostRequest::ShowEditMenu => self.platform.edit_menu_wanted = true,
                 HostRequest::SetMinimumWindowSize(size) => {
-                    self.platform.window_changes.push(WindowChange::LeastSize(size));
+                    self.platform
+                        .window_changes
+                        .push(WindowChange::LeastSize(size));
                 }
                 HostRequest::GrowWindow { left, right, .. } => {
                     self.platform

@@ -16,8 +16,8 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use host_linux::parts::{
-    WindowDrawing, WindowDrawingPreparation, change_window, cursor_icon, log_frame_sizes, surface_size,
-    tell_input_method, window_attributes,
+    WindowDrawing, WindowDrawingPreparation, change_window, cursor_icon, log_frame_sizes,
+    surface_size, tell_input_method, window_attributes,
 };
 use host_linux::{RunError, SurfaceSize, WheelDelta, WindowChange, WindowHost};
 use host_shared::FrameLog;

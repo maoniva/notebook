@@ -5,6 +5,7 @@ use notebook_model::{Formats, Kind};
 pub use crate::caret_movement::CaretMovement;
 use crate::key_chords::KeyChord;
 pub use crate::notebook_and_note_ends::{NoteEnd, NotebookEnd};
+pub use crate::sidebar::Sidebar;
 pub use crate::text_size::TextSizeChange;
 
 /// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
@@ -71,15 +72,6 @@ pub enum NamedAction {
     ShowEditMenu,
     /// Opens the sidebar, or closes it when it is open.
     ToggleSidebar(Sidebar),
-}
-
-/// One of the two sidebars beside the notebook view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Sidebar {
-    /// The notes sidebar, on the left.
-    Notes,
-    /// The info sidebar, on the right.
-    Info,
 }
 
 impl NamedAction {

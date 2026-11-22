@@ -52,7 +52,8 @@ impl ScriptRun {
             .app()
             .notes_sidebar_place()
             .ok_or("expected the notes sidebar, but the app has none on this host")?;
-        let said = |rect, progress| format!("{} progress {}", rect_words(rect), hundredths(progress));
+        let said =
+            |rect, progress| format!("{} progress {}", rect_words(rect), hundredths(progress));
         if said(place.shown, place.progress) == said(shown, progress) {
             return Ok(());
         }
@@ -64,10 +65,14 @@ impl ScriptRun {
     }
 
     fn check_least_window_size(&self, expected: Size) -> Result<(), String> {
-        let asked = self.requests.iter().rev().find_map(|request| match request {
-            HostRequest::SetMinimumWindowSize(size) => Some(*size),
-            _ => None,
-        });
+        let asked = self
+            .requests
+            .iter()
+            .rev()
+            .find_map(|request| match request {
+                HostRequest::SetMinimumWindowSize(size) => Some(*size),
+                _ => None,
+            });
         if asked == Some(expected) {
             return Ok(());
         }

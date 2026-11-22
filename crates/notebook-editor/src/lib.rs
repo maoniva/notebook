@@ -45,14 +45,15 @@ mod list_marker_reach;
 mod new_note_pull;
 mod notebook_and_note_ends;
 mod pointer_selecting;
+mod sidebar;
 mod text_commands;
 mod text_size;
 mod typing;
 mod unit_boundaries;
 
 pub use actions::{
-    ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, Sidebar,
-    TextSizeChange, action_for_key, action_named,
+    ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, Sidebar, TextSizeChange,
+    action_for_key, action_named,
 };
 pub use caret_blink::CaretBlink;
 pub use caret_movement::{CaretBlock, SelectionWithCaretGoal};

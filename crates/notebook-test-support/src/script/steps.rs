@@ -21,9 +21,9 @@ use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
+use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
-use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 

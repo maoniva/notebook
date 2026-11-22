@@ -8,8 +8,6 @@ use super::{SidebarSide, SidebarWidthRange, Sidebars, SidebarsResponse};
 
 const PIXEL_SLACK: f32 = 0.5;
 
-/// A drag of a sidebar's inner edge under way: which sidebar, how far from the edge the pointer pressed, where it
-/// last was, and how much room beyond the far side was asked for and has not come.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct EdgeDrag {
     side: SidebarSide,
@@ -117,9 +115,6 @@ impl Sidebars {
         }
     }
 
-    /// Sets the dragged sidebar's width from the pointer's place, within its range. Where the middle part has
-    /// nowhere left to go, the room beyond the far side is asked for and the width follows as it comes; where none
-    /// can come, the middle part narrows down to its least width and the sidebar widens no further.
     fn set_dragged_width(&mut self, pointer_x: f32) {
         let Some(drag) = self.drag.as_mut() else {
             return;

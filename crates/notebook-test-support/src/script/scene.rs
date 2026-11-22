@@ -115,10 +115,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         "blocks laid out in a frame",
         SceneWord::BlocksLaidOutInAFrame,
     ),
-    (
-        "sidebars at first launch",
-        SceneWord::SidebarsAtFirstLaunch,
-    ),
+    ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -191,15 +188,11 @@ impl SceneLines {
                 read_app_area(&mut values)?,
                 "an app area",
             )?,
-            SceneWord::LaunchedAt => {
-                let date = values.word("a date as yyyy-mm-dd")?;
-                let time = values.word("a time as hh:mm:ss")?;
-                set_once(
-                    &mut self.launched_at,
-                    utc_time(&date.text, &time.text)?,
-                    "a launch time",
-                )?;
-            }
+            SceneWord::LaunchedAt => set_once(
+                &mut self.launched_at,
+                read_launch_time(&mut values)?,
+                "a launch time",
+            )?,
             SceneWord::DefaultTextSize => set_once(
                 &mut self.default_text_size,
                 read_default_text_size(&mut values)?,
@@ -279,6 +272,12 @@ impl SceneLines {
     }
 }
 
+fn read_launch_time(values: &mut Values<'_>) -> Result<Time, String> {
+    let date = values.word("a date as yyyy-mm-dd")?;
+    let time = values.word("a time as hh:mm:ss")?;
+    utc_time(&date.text, &time.text)
+}
+
 fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
     let size = app_area_size(values)?;
     if !values.next_is("at") {
@@ -319,9 +318,7 @@ fn read_blocks_laid_out_in_a_frame(
     ))
 }
 
-fn read_sidebars_at_first_launch(
-    values: &mut Values<'_>,
-) -> Result<SidebarsAtFirstLaunch, String> {
+fn read_sidebars_at_first_launch(values: &mut Values<'_>) -> Result<SidebarsAtFirstLaunch, String> {
     if values.next_is("closed") {
         values.exactly("closed")?;
         return Ok(SidebarsAtFirstLaunch::Closed);

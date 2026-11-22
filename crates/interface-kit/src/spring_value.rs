@@ -88,9 +88,10 @@ impl SpringValue {
         let fading = (-decay * seconds).exp();
         let (sine, cosine) = (swing * seconds).sin_cos();
         let now_away = fading * away.mul_add(cosine, sine_part * sine);
-        let now_speed = fading
-            * (swing * sine_part).mul_add(cosine, -(swing * away) * sine)
-            - decay * now_away;
+        let now_speed = decay.mul_add(
+            -now_away,
+            fading * (swing * sine_part).mul_add(cosine, -(swing * away) * sine),
+        );
         (now_away, now_speed)
     }
 }

@@ -284,7 +284,7 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 
 | | Linux | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `HostRequest::SetMinimumWindowSize(Size)` | winit's least inner size; a window under it is widened at once, on the right | `contentMinSize`, widened likewise | ignored | kept for a script to read; widens its area at once |
+| `HostRequest::SetMinimumWindowSize(Size)` | winit's least inner size; a window under it is widened at once, on the right | `contentMinSize`, widened likewise | ignored | kept for a script to read, without keeping its area to it |
 | `HostAbilities::window_growth` | `EitherSide` on X11, `RightSide` on Wayland, where a program cannot move its window, and `Never` while maximised or full screen | `EitherSide`, and `Never` in full screen | `Never` | what the test says |
 | `HostRequest::GrowWindow { left, right, motion }` | resizes at once, moving the window left by `left` on X11; `motion` is ignored (`docs/not-yet.md`) | sets the window's frame, on the spring `motion` names (#139), within the screen's visible frame | never sent | widens its area at once, up to a width the test may set |
 | A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum | none: no trackpad | sent on to the app, by the nesting rule it already plays |
@@ -500,7 +500,8 @@ not laid out is far outside the viewport on that side, where the estimated place
 
 ## Scripts
 
-The steps a script needs for the sidebars, which #126 writes into `docs/design/scripts.md` in the form it gives:
+The steps a script needs for the sidebars, which #126 wrote into `docs/design/scripts.md` ("The sidebars") for the
+notes sidebar, the text column, the window's least size and its growths; #128 and #138 add the rest:
 
 - reading a sidebar's shown rectangle and progress, and the text column's rectangle, as literals;
 - reading the window's least size and each growth the app asked for, and setting the widest the test host's area

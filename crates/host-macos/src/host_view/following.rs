@@ -160,13 +160,10 @@ fn cursor_of(shape: PointerShape) -> Retained<NSCursor> {
         PointerShape::Hand => NSCursor::pointingHandCursor(),
         PointerShape::Grab => NSCursor::openHandCursor(),
         PointerShape::Grabbing => NSCursor::closedHandCursor(),
-        PointerShape::ResizeSideways => NSCursor::resizeLeftRightCursor(),
+        PointerShape::ResizeSideways => NSCursor::columnResizeCursor(),
     }
 }
 
-/// Makes `change` to `window` at once: a least size of its content, enlarging a window under it while keeping its
-/// top left corner, or a growth on either side, kept within the screen's visible frame. A growth along the window's
-/// spring waits for ticket #139.
 fn change_window(window: &NSWindow, change: WindowChange) {
     let frame = window.frame();
     let content = window.contentRectForFrameRect(frame);
@@ -180,7 +177,10 @@ fn change_window(window: &NSWindow, change: WindowChange) {
                 return;
             }
             NSRect::new(
-                NSPoint::new(content.origin.x, content.origin.y + content.size.height - height),
+                NSPoint::new(
+                    content.origin.x,
+                    content.origin.y + content.size.height - height,
+                ),
                 NSSize::new(width, height),
             )
         }

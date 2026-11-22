@@ -188,8 +188,6 @@ pub fn view_size_of(view: &NSView) -> Option<ViewSize> {
     })
 }
 
-/// The rectangle that holds the window's close, minimise and zoom buttons, in `view`'s coordinates, or `None` in
-/// full screen, where they are gone.
 fn window_buttons_in(view: &NSView, window: &NSWindow) -> Option<Rect> {
     if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
         return None;

@@ -5,7 +5,7 @@ use super::{AwaitedRoom, SidebarSide, Sidebars};
 const PIXEL_SLACK: f32 = 0.5;
 
 impl Sidebars {
-    pub(super) fn open_width(&self, side: SidebarSide) -> f32 {
+    pub(super) const fn open_width(&self, side: SidebarSide) -> f32 {
         let open = match side {
             SidebarSide::Left => self.open.left,
             SidebarSide::Right => self.open.right,
@@ -13,8 +13,6 @@ impl Sidebars {
         if open { self.width_of(side) } else { 0.0 }
     }
 
-    /// The middle part as wide as the room between the open sidebars allows, up to its widest, centred in the whole
-    /// area and moved as little as it must to lie clear of both.
     pub(super) fn fit_middle(&mut self) {
         let area_width = self.area().width;
         let lowest = self.open_width(SidebarSide::Left);
@@ -24,9 +22,6 @@ impl Sidebars {
         self.middle_left = centred.min(highest - self.middle_width).max(lowest);
     }
 
-    /// As `side` opens: nothing moves when it has room beside the middle part; the middle part slides clear as far as
-    /// the other side allows, frame by frame; and the host is asked for what is still lacking. Where the host cannot
-    /// grow, the middle part takes its width and place at once.
     pub(super) fn make_room_for(&mut self, side: SidebarSide) {
         let growth = self.window_growth();
         if growth == WindowGrowth::Never {
@@ -66,8 +61,6 @@ impl Sidebars {
         self.awaited_room = Some(AwaitedRoom { side, lacking });
     }
 
-    /// The area widened by `widened_by` after a request for room: room for the left sidebar moves the middle part on
-    /// with what it shows, which stays where it is on the screen.
     pub(super) fn take_awaited_room(&mut self, widened_by: f32) {
         let Some(awaited) = self.awaited_room.as_mut() else {
             return;
@@ -82,8 +75,6 @@ impl Sidebars {
         self.push_middle();
     }
 
-    /// Pushes the middle part clear of each sidebar's edge as it shows now. Where the two leave it too little room,
-    /// the sidebar still waiting for room covers the middle part's edge.
     pub(super) fn push_middle(&mut self) {
         let lowest = self.shown_width(SidebarSide::Left);
         let highest = self.area().width - self.shown_width(SidebarSide::Right) - self.middle_width;

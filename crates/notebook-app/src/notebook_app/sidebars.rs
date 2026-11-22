@@ -58,7 +58,7 @@ impl NotebookApp {
     /// Scripts were written before there were sidebars, so this is how they keep the layouts their literals were
     /// worked out at.
     #[must_use]
-    pub fn with_sidebars_at_first_launch(mut self, open: OpenSidebars) -> Self {
+    pub const fn with_sidebars_at_first_launch(mut self, open: OpenSidebars) -> Self {
         self.sidebars_at_first_launch = open;
         self
     }
@@ -115,9 +115,10 @@ impl NotebookApp {
         });
         self.model = self.model.clone().with_open_sidebars(open);
         let width = |saved: Option<SavedSidebar>, first: u16| {
-            saved.map_or(f32::from(first), |saved| {
-                pixels_from_whole(i32::try_from(saved.width).unwrap_or(i32::MAX))
-            })
+            saved.map_or_else(
+                || f32::from(first),
+                |saved| pixels_from_whole(i32::try_from(saved.width).unwrap_or(i32::MAX)),
+            )
         };
         let widths = SidebarWidths {
             left: width(saved.map(|saved| saved.notes), NOTES_SIDEBAR_WIDTHS.first),
@@ -156,8 +157,6 @@ impl NotebookApp {
         }
     }
 
-    /// Lays the notebook out again when the text column's width changed, keeping the viewport anchor's block where
-    /// it is, and redraws when only its place did.
     pub(super) fn follow_text_column(&mut self) {
         let (Some(state), Some(_)) = (self.host_state, self.sidebars.sidebars.as_ref()) else {
             return;
@@ -165,8 +164,10 @@ impl NotebookApp {
         let column = self.text_column(state);
         let before = self.sidebars.laid_out_column.replace(column);
         if before.is_some_and(|before| before.width != column.width) {
-            let kept: Option<ViewportAnchor> =
-                self.view.as_ref().and_then(notebook_view::NotebookView::viewport_anchor);
+            let kept: Option<ViewportAnchor> = self
+                .view
+                .as_ref()
+                .and_then(notebook_view::NotebookView::viewport_anchor);
             self.lay_out_anew(kept);
             self.requests.push(HostRequest::Frame);
             self.report_own_change(false);
@@ -264,8 +265,6 @@ fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {
     }
 }
 
-/// The sides of the division the model's open sidebars are. The info sidebar is not built yet, so it never opens
-/// beside the notebook view.
 const fn sides_of(open: OpenSidebars) -> OpenSides {
     OpenSides {
         left: open.notes,
