@@ -84,6 +84,10 @@ for step in "$@"; do
       IFS=: read -r from y approach hold jitter period <<<"$argument"
       start="$(placed "$from")"
       pending+=("glide:0.3,$approach,$hold,${jitter:-0},${period:-0},$start,${start%%,*},$y") ;;
+    near)
+      flush
+      IFS=: read -r offset dx dy gesture extra <<<"$argument"
+      pending+=("$gesture:$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x + float(sys.argv[2]):.1f},{y + float(sys.argv[3]):.1f}')" "$(point "$offset")" "$dx" "$dy")${extra:+,$extra}") ;;
     placeat)
       flush
       IFS=: read -r offset gesture <<<"$argument"

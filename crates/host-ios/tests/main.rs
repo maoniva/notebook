@@ -1,5 +1,6 @@
 //! Tests of `host-ios` through its public interface, driving small apps.
 
+mod caret_tap;
 mod handle_edge_scrolling;
 mod one_present_per_commit;
 mod refresh_rates;

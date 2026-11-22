@@ -13,15 +13,24 @@ Whether the toolbar shows is a field of the interface model, which only applying
 The owner's rule (spec #87, ticket #98): the toolbar shows at the moments iOS would show its own edit menu.
 
 - It shows when the person selects text, or taps the caret where it already is.
+- A tap counts as on the caret when it lands close to it and the finger barely moves, held for any time: a little
+  more forgiving than iOS's own edit menu, as the owner asked on 22 November 2026 ("A first tap should not show the
+  toolbar unless the tap is close to the caret"; "more-or-less the native behavior, maybe just a slight bit more
+  forgiving"). Such a tap leaves the caret where it was. The numbers are under "A tap on the caret", below.
 - A first tap that only places the caret shows nothing.
 - Tapping the caret in place again while the toolbar shows hides it.
 - A tap anywhere outside the toolbar hides it: on the text, where the platform moves the selection, and on the paper
   or a control, where the touch comes to the app. Starting to type or compose hides it, and so does a scroll by the
   person, as before.
-- A tap on the paper above a note's first block or below its last, which puts the caret at the note's start or end,
-  shows it while the keyboard is up, as the owner asked on 21 November 2026: the note is already being edited, and
-  the paper holds no caret of the platform's to tap in place. With the keyboard down the tap only places the caret
-  and raises the keyboard, as a first tap on the text does.
+- A tap on the paper above a note's first block or below its last puts the caret at the note's start or end, and
+  counts as a tap on the text there, as the owner asked on 22 November 2026 ("tapping above or below should actually
+  just count as a normal tap, so it shows the toolbar only if the caret was already at the beginning or end
+  respectively"). While the keyboard is up, a tap that finds the caret already where it puts it is a tap on the caret
+  in place: it shows the toolbar, or hides it when it showed as the finger touched down. A tap that moves the caret
+  shows nothing, and hides a shown toolbar, as any tap elsewhere does. With the keyboard down the tap only places the
+  caret and raises the keyboard, wherever the caret was, as a first tap on the text does: the note is not being
+  edited, so there is no caret of the person's to tap in place. This replaces the rule of 21 November 2026, under
+  which the tap always showed the toolbar while the keyboard was up.
 
 A host whose `edit_menu` is `OnRequest` never shows the platform's edit menu by itself, and sends
 `HostEventKind::EditMenuWanted` in its place, which the app applies as `Action::EditMenuWanted`. It says whether a
@@ -63,6 +72,42 @@ did: a gesture recognizer that recognizes nothing watches every touch on the tex
 when no touch is down, the last ended less than 0.5 s before the ask, it was held under 0.35 s, and the platform has
 not changed the selection since it began. A touch on the paper, which UIKit's gestures do not take, is passed to the
 app as a finger going down, and on to UIKit as before.
+
+### A tap on the caret
+
+UIKit asks for its edit menu after a tap on the caret only when the finger neither held nor moved. A finger that
+rests on the caret for about a tenth of a second, or moves a point, starts UIKit's drag of the caret
+(`UIVariableDelayLoupeGesture`): the caret follows the finger, which looks like the start of a drag, UIKit puts it
+back when the finger lifts, and asks for nothing, so the toolbar did not show. That was the tap that did nothing,
+measured in the simulator on 22 November 2026 on builds before and after the toolbar hid during a drag. The iOS host
+therefore tells a tap on the caret itself (`host_ios::CaretTap`):
+
+- The finger touches down on the text while the selection is a caret, within the distances below of it, and lifts
+  having moved no further than the movement below from where it touched down. It may be held for any time. A touch
+  that starts less than 0.35 s after the last finger lifted is the second tap of UIKit's double tap, which selects a
+  word, and is no tap on the caret.
+- While it lasts the host refuses the selection UIKit sets, so the caret stays still under the finger, and tells the
+  app of no drag of the selection. Once the finger moves further, the touch is UIKit's drag, which moves the caret
+  and hides the toolbar as before.
+- When it lifts the host asks the app for the toolbar as after a tap in place, which shows it or, when it shows, hides
+  it, and for 0.5 s refuses the selection UIKit sets for the touch and drops UIKit's own ask.
+- A tap further away is UIKit's as before: it moves the caret, or, when UIKit puts the caret where it already is,
+  UIKit asks and the toolbar shows. UIKit remembers where it last put the caret, also when the host refused it, so it
+  can take a tap that moves the caret for a tap on it and ask; the host drops an ask that comes within 0.5 s of a
+  tap held under 0.35 s that moved the selection to a caret, since a tap that only places the caret shows nothing.
+
+| | `UITextView`, measured | The app |
+|---|---|---|
+| Sideways from the caret | wherever UIKit puts the caret where it is: 5 to the right and 6 to the left of a caret at the start of a word, not 6 and 8 | 8 to either side, and further where UIKit puts the caret where it is |
+| Above and below | the caret's line | the caret's line and 2 more |
+| Movement before lifting | 1 shows the menu; 2 or 3 drags the caret and shows none | 4; 5 drags |
+| How long it is held | any: still holds of 0.2, 0.4, 0.7 and 1.2 s showed the menu | any |
+
+The measurements are of `UITextView` in the iOS 26.5 simulator at its 17-point text, with taps of `idb` that touch
+down, move in steps of a sixtieth of a second and lift, in points; the app's text was at 13 points. A real finger
+moves more than a simulated one, which is why the app allows a few points of movement. The owner can ask for more or
+less of any of them: they are `CARET_TAP_SIDEWAYS`, `CARET_TAP_ABOVE_AND_BELOW` and `CARET_TAP_MOVEMENT` in
+`host-ios`.
 
 ## When it shows with a mouse
 
