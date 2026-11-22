@@ -302,7 +302,7 @@ impl TextInputView {
             return;
         };
         let view = text_caret_view.get_or_insert_with(|| {
-            let view = text_caret_view_while_floating(self.mtm());
+            let view = plain_text_caret_view_in_ghost_grey(self.mtm());
             self.addSubview(&view);
             view
         });
@@ -321,10 +321,7 @@ impl TextInputView {
     }
 }
 
-/// The caret in the text while the keyboard floats the caret: a plain view in `UITextView`'s ghost colour, the label
-/// colour at 30%, black in light appearance, which `UIStandardTextCursorView` cannot be given (its tint colour does
-/// not change what it fills itself with).
-fn text_caret_view_while_floating(mtm: MainThreadMarker) -> Retained<UIView> {
+fn plain_text_caret_view_in_ghost_grey(mtm: MainThreadMarker) -> Retained<UIView> {
     let view = UIView::new(mtm);
     view.setBackgroundColor(Some(
         &UIColor::labelColor().colorWithAlphaComponent(GHOST_CARET_OPACITY),

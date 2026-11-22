@@ -53,9 +53,13 @@ positions resulting from hit testing." That second sentence is the app today, an
   minus 1 and its y the point's minus half its height, at every update, fractions included. It is the tint colour,
   opaque, and does not blink.
 - **The caret in the text** stays where the selection is and moves only when the selection does. While the floating
-  caret is within about 15 points of it (14.1 points hid it, 15.5 showed it, in both directions), its alpha is 0.01,
-  so only the floating caret shows. Further away it shows at alpha 1 in grey, as a ghost of where the text will take
-  the caret (the picture).
+  caret is on its line and within about 15 points of it to either side (14.1 points hid it, 15.5 showed it), its
+  alpha is 0.01, so only the floating caret shows. Further to the side, on that line, it shows at alpha 1 in grey, as
+  a ghost of where the text will take the caret (the picture). With the floating caret on another line it stays at
+  0.01 however far away: 36 points away, a line below and past the line's end, in the runs of "Measured again" below.
+- **The ghost is grey by its fill, not its tint.** Read from the views (the recording's colours, "Measured again"
+  below), the caret in the text keeps the tint colour, 0.26/0.42/0.95 here, and fills itself with black at 30%
+  opacity from the moment the float begins; the floating caret fills itself with the tint.
 - **The ghost fades in.** Recorded at each refresh from the views' presentation layers (s19 below), the caret in the
   text went from an opacity of 0.01 to 1 over about 0.13 s once the floating caret passed 15 points from it, rather
   than at once.
