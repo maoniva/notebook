@@ -267,6 +267,7 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Text layout | parley | `text-layout` |
 | Renderer in the apps | vello_gpu on the graphics card, through wgpu: Metal on macOS, presented inside the scroll view's commit; Vulkan on Linux, on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0010, `docs/design/drawing-on-linux.md`) | `drawing-vello` |
 | Renderer in tests | vello_cpu, on the processor, from the same drawing calls (ADR 0010) | `drawing-vello` |
+| Decompressing the pictures of Apple Color Emoji on iOS, which keeps them in Apple's `emjc` format compressed with LZFSE | lzfse_rust | `drawing-vello` |
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |

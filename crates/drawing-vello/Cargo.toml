@@ -26,6 +26,7 @@ vulkan = ["graphics-card", "wgpu/vulkan"]
 [dependencies]
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
+lzfse_rust = "=0.2.1"
 pollster = { version = "=0.4.0", optional = true }
 vello_cpu = "=0.4.0"
 vello_gpu = { version = "=0.4.0", default-features = false, features = ["blurred_rounded_rect", "full_image_support", "std", "text", "wgpu"], optional = true }

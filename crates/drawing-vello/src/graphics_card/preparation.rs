@@ -147,6 +147,7 @@ impl GraphicsCardRenderer {
             resources,
             scene: vello_gpu::Scene::new(FIRST_SIZE.width, FIRST_SIZE.height),
             fonts: PreparedFonts::default(),
+            picture_textures: super::PictureTextures::default(),
             preparation_times: PreparationTimes {
                 device: device_made - started,
                 shaders: shaders_compiled - device_made,

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use drawing::{DisplayList, FrameRenderer, GlyphRun};
 use geometry::Scale;
 use vello_cpu::kurbo::{self, Affine};
@@ -5,7 +7,8 @@ use vello_cpu::peniko;
 use vello_cpu::{RenderContext, Resources};
 
 use crate::display_list_drawing::{
-    BlurredRoundedRect, PreparedFont, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
+    BlurredRoundedRect, PictureKey, PreparedFont, PreparedFonts, VelloCanvas, draw_display_list,
+    picture_paint, vello_glyphs,
 };
 use crate::{Image, ImageSize};
 
@@ -136,6 +139,25 @@ impl VelloCanvas for ProcessorCanvas<'_> {
 
     fn pop_opacity(&mut self) {
         self.context.pop_layer();
+    }
+
+    fn fill_picture(
+        &mut self,
+        _key: PictureKey,
+        picture: &Arc<vello_cpu::Pixmap>,
+        transform: Affine,
+    ) {
+        self.context.set_transform(transform);
+        self.context
+            .set_paint(picture_paint(vello_cpu::ImageSource::Pixmap(Arc::clone(
+                picture,
+            ))));
+        self.context.fill_rect(&kurbo::Rect::new(
+            0.0,
+            0.0,
+            f64::from(picture.width()),
+            f64::from(picture.height()),
+        ));
     }
 
     fn fill_glyphs(&mut self, font: &PreparedFont, glyph_run: &GlyphRun) -> usize {
