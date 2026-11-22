@@ -39,7 +39,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| The ghost caret's fade. Once the floating caret is more than 15 points from the caret in the text, `UITextView` fades that caret in over about 0.13 s; the iOS host shows it at once (`docs/research/ios-space-bar-caret.md`). | `host-ios` (`text_input_view/floating.rs`), with an animation of the cursor view's opacity that the display interaction's layout does not undo |
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | The iOS host's layout pass before Core Animation's commit for input other than typing. A turn in which the person typed lays out before its commit, so a key's frame does not wait a refresh for UIKit's next update (`host_ios::TypingTurn`, `docs/research/key-to-glass.md`); a tap that places the caret, a storage reply and a scroll still wait for it. A scroll is drawn at UIKit's update on purpose, with the scroll view's move; the others were left as they were to keep the change to the measured case. | `host-ios` (`HostScrollView::note_typing`) |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |
