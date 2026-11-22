@@ -202,3 +202,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 ## Later phases
 
 Everything under "After Phase 1" in `docs/roadmap.md`.
+
+Left out of the sidebars phase when its scope was agreed, before any of it was built:
+
+| Missing | Where it plugs in |
+|---|---|
+| Exporting a note as Markdown to the system's Trash before it is deleted permanently, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"). A note deleted permanently from Recently Deleted is gone. | `notebook-library`, and a host ability for the system's Trash |
+| Moving a deleted notebook and its notes to the system's Trash, as the Swift app did. Delete Notebook asks first, naming the notebook and how many notes it holds, and then removes them for good. | `notebook-library`, with the export above |
