@@ -32,7 +32,7 @@ platform-crates = [
     "host-macos",
 ]
 adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
-test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps"]
+test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps", "sync-test-server"]
 tools = ["notebook-script-driver", "notebook-ios-scenarios", "xtask"]
 kit = [
     "geometry",
@@ -52,6 +52,7 @@ kit = [
     "host-test-apps",
     "interface-kit",
     "sync-protocol",
+    "sync-test-server",
 ]
 
 [layers]
@@ -101,11 +102,13 @@ crates = ["notebook-store-sqlite"]
 [[heavy]]
 kind = "cryptography"
 libraries = ["p256", "aes-gcm", "hkdf", "sha2"]
-crates = ["sync-protocol"]
+# sync-test-server reaches them only through sync-protocol.
+crates = ["sync-protocol", "sync-test-server"]
 
 [[heavy]]
 kind = "JSON"
 # Not serde itself, which winit and parley reach already.
 libraries = ["serde_json"]
 # xtask reads `cargo metadata` with it; it is a tool and never ships.
-crates = ["sync-protocol", "xtask"]
+# sync-test-server reaches it only through sync-protocol.
+crates = ["sync-protocol", "sync-test-server", "xtask"]

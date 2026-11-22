@@ -80,6 +80,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
+| `sync-test-server` | The sync server in memory, behind `sync-protocol`'s `SyncServer`: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, with knobs a test turns; and the contract scenarios, which it and the real Worker pass alike (`docs/design/sync.md`, "Testing") | Shipped code |
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
 
@@ -87,8 +88,9 @@ One part is not Rust: the sync server, a Cloudflare Worker in TypeScript in `ser
 repository's second toolchain: Node 24 or later, pnpm at the version its `package.json` names, wrangler, and vitest
 with Miniflare for its tests, all locked in its `pnpm-lock.yaml`. It shares no code with the crates, and the Rust
 client meets it only over HTTP and its socket, so no crate depends on it and no check of `layers.toml` covers it.
-`livetree task sync-worker-test` runs its type checks and tests, outside `cargo xtask check` and `verify`, and
-`livetree task sync-worker-dev` runs it locally (`docs/tasks.md`).
+`livetree task sync-worker-test` runs its type checks and tests, outside `cargo xtask check` and `verify`,
+`livetree task sync-worker-dev` runs it locally, and `livetree task sync-worker` runs the contract scenarios of
+`sync-test-server` against its test build under `wrangler dev` (`docs/tasks.md`).
 
 Code that only a test or a test tool runs, such as a driven window, a trace of scrolling or the iPhone's scenario
 hooks, lives in a test-only
@@ -111,7 +113,7 @@ adapters, used only by layer 6 and by tests:
    host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite
 
 used only by tests and tools:
-   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps
+   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    sync-test-server
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
@@ -130,8 +132,9 @@ kit crates and which crates may see each heavy library, and the folders where `u
    in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
    the graphics card and windowing libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
-   `sync-protocol`. All but `text-layout` and `sync-protocol` are adapters, so those heavy libraries and the
-   Notebook code are two trees that meet only in the programs, which keeps builds fast. `sync-protocol`'s libraries
+   `sync-protocol`, and in the test-only `sync-test-server`, which reaches them only through it. All but
+   `text-layout` and `sync-protocol` are adapters or test-only, so those heavy libraries and the Notebook code are
+   two trees that meet only in the programs and the tests, which keeps builds fast. `sync-protocol`'s libraries
    are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
 4. Database queries appear only in `notebook-store`.
 5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
@@ -305,6 +308,7 @@ The aim is that time on the Mac finds host bugs only. Everything else fails on L
 | Checks for other platforms | The shared code compiles for Apple, Android and the web | Linux |
 | The real Linux app | Input methods, speed budgets, screenshots, and scripts run through the script driver, under a virtual screen | Linux |
 | The sync Worker's tests | The server's routes, records, admission, sockets and limits, under Miniflare with a frozen clock, through `livetree task sync-worker-test` | Linux |
+| The sync contract | The in-memory server and the Worker answer every contract scenario alike: against the in-memory server in `livetree task test`, against the Worker's test build under `wrangler dev` through `livetree task sync-worker` | Linux |
 | The Mac | The macOS app and the iOS simulator | Mac, when it is free |
 
 The first six levels need no screen, no graphics card and no waiting, so they run on every change. The last two
