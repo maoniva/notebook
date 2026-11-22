@@ -84,6 +84,20 @@ else
     install -m 0755 "$rcodesign_download_folder/$archive_folder/rcodesign" "$cargo_bin/rcodesign"
 fi
 
+node_major_wanted=24
+pnpm_version=$(sed -n 's/.*"packageManager": "pnpm@\([0-9.]*\)".*/\1/p' "$repository_root/services/sync/package.json")
+node_major=$(node --version 2>/dev/null | sed -n 's/^v\([0-9]*\)\..*/\1/p' || true)
+if [ -z "$node_major" ] || [ "$node_major" -lt "$node_major_wanted" ]; then
+    echo "Node $node_major_wanted or later is missing, which the sync Worker needs: install it, for example with nvm, and run this script again" >&2
+    exit 1
+fi
+if [ "$(pnpm --version 2>/dev/null || true)" = "$pnpm_version" ]; then
+    echo "pnpm $pnpm_version: present"
+else
+    echo "Installing pnpm $pnpm_version, which runs the sync Worker's tests"
+    npm install --global --silent "pnpm@$pnpm_version"
+fi
+
 primary_checkout=$(dirname "$(git -C "$repository_root" rev-parse --path-format=absolute --git-common-dir)")
 trim_folder=$HOME/.local/share/notebook-rust-builds
 systemd_user_folder=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
