@@ -170,7 +170,6 @@ pub fn run_script_on(
     run_on(path, text, open_host, PagesOfControls::PassedOver)
 }
 
-/// Where a script whose scene names a page of controls runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PagesOfControls {
     OnTheTestHost,

@@ -14,7 +14,6 @@ enum KeyMove {
 }
 
 impl List {
-    /// Takes a key while it has the keyboard's focus, saying whether it was the list's and what it activated.
     pub(super) fn take_key(&mut self, key: &KeyEvent) -> (bool, Option<ListActivation>) {
         let Some(key_move) = key_move(key) else {
             return (false, None);

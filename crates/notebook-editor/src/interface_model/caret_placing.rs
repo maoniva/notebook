@@ -5,8 +5,6 @@ use super::applying::Applying;
 use super::{Ask, InterfaceModel, LoadedNotebook, ReadFirst, TextInputChange, ToolbarShowing};
 
 impl InterfaceModel {
-    /// Goes to `note`, as a press on its note list row does: the caret at the start of its first block, read first
-    /// when the loaded blocks do not hold the note's start, the toolbar hidden, and the viewport at the note's view.
     pub(super) fn go_to_note(
         &mut self,
         note: NoteId,
@@ -27,6 +25,14 @@ impl InterfaceModel {
         applying.ask(Ask::JumpToNoteView(note));
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         Ok(true)
+    }
+
+    pub(super) const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {
+        if self.selection.is_some() {
+            return false;
+        }
+        self.set_selection(Selection::caret(caret));
+        true
     }
 }
 

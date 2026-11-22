@@ -12,17 +12,11 @@ use text_layout::{Fonts, TextColours};
 use crate::count_line::SidebarWords;
 use crate::row_date::row_date;
 
-/// How far below the sidebar's top the note list starts: below the header band, where the button that opens the
-/// sidebar sits.
 const HEADER_BAND: f32 = 42.0;
-/// The band at the sidebar's foot that holds the count line.
 const COUNT_BAND: f32 = 30.0;
-/// The room the list keeps clear above its first row and below its last.
 const ROOM_ABOVE_ROWS: f32 = 4.0;
 const ROOM_BELOW_ROWS: f32 = 8.0;
-/// What a row of a blank note reads, which has no note preview.
 const BLANK_NOTE_ROW: &str = "New Note";
-/// What an empty notebook says in place of rows.
 const NO_NOTES: &str = "No Notes";
 
 /// The scroller the note list scrolls on.
@@ -315,7 +309,6 @@ impl NoteList {
     }
 }
 
-/// The part of a note's row's id: the same for the note wherever its row is, and never 0, which is the list's own.
 fn row_key(note: NoteId) -> u64 {
     let hash = note
         .id()

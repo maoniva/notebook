@@ -10,7 +10,6 @@ use interface_kit::{
 };
 use text_layout::Fonts;
 
-/// The paper the test app draws its controls on.
 const PAPER: Colour = Colour::opaque(255, 254, 252);
 
 /// How many rows the list page's list has.

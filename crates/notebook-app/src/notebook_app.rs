@@ -347,8 +347,10 @@ impl NotebookApp {
 impl NotebookApp {
     fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
-        if matches!(event.kind, HostEventKind::ScrollerMoved { .. })
-            && let Some(outcome) = self.note_list_takes_event(&event)
+        if !matches!(
+            event.kind,
+            HostEventKind::Scroll(_) | HostEventKind::Pointer(_) | HostEventKind::Wake
+        ) && let Some(outcome) = self.note_list_takes_event(&event)
         {
             return outcome;
         }

@@ -416,7 +416,6 @@ impl List {
             .and_then(|place| place.shown.overlap(place.region))
     }
 
-    /// Where row `row` lies in the app area now, scrolled, whether or not it shows.
     fn row_rect(&self, row: usize) -> Option<Rect> {
         let place = self.place?;
         let sizes = self.theme.sizes;

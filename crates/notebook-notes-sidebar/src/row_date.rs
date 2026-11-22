@@ -33,8 +33,6 @@ pub fn row_date(time: Time, now: Time) -> String {
     }
 }
 
-/// The year, month from 1 and day of the month of the day `days` after 1 January 1970, in the proleptic Gregorian
-/// calendar.
 const fn civil_date(days: i64) -> (i64, i64, i64) {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);

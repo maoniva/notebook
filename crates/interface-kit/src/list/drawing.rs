@@ -4,7 +4,6 @@ use text_layout::TextColours;
 
 use super::{BuiltRow, List};
 
-/// How far along a quarter circle's tangents a cubic Bézier curve's controls lie, as a share of its radius.
 const QUARTER_CIRCLE_CONTROL: f32 = 0.552_284_8;
 
 impl List {
@@ -133,7 +132,6 @@ fn inset(rect: Rect, by: f32) -> Rect {
     )
 }
 
-/// A rectangle's outline with rounded corners.
 fn rounded_path(rect: Rect, radius: f32) -> Path {
     let (left, top) = (rect.origin.x, rect.origin.y);
     let (right, bottom) = (left + rect.size.width, top + rect.size.height);
@@ -167,8 +165,6 @@ fn rounded_path(rect: Rect, radius: f32) -> Path {
     ])
 }
 
-/// A tab's border: down the trailing edge to `radius` above the tab, flaring into its top, round its leading
-/// corners, and along its bottom, flaring back into the trailing edge `radius` below it.
 fn tab_path(tab: Rect, radius: f32) -> Path {
     let (left, top) = (tab.origin.x, tab.origin.y);
     let (trailing, bottom) = (left + tab.size.width, top + tab.size.height);

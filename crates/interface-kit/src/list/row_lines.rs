@@ -47,7 +47,6 @@ struct LineType {
     weight: Weight,
 }
 
-/// `text` laid out on one line, or as much of it as fits in `width` with an ellipsis after it.
 fn one_line(fonts: &mut Fonts, text: &str, line_type: LineType, width: u16) -> ParagraphLayout {
     let whole = lay_out(fonts, text, line_type);
     if whole.width() <= f32::from(width) {

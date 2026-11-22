@@ -233,16 +233,23 @@ it moves to a control that takes no text, `Stop`. This removes the row "Moving t
 ```rust
 impl List {
     pub fn new(id: ControlId, label: &str, scroller: ScrollerName, theme: Theme) -> Self;
-    /// Where it lies, how many rows it has, and the room kept clear above its first row and below its last.
+    /// Where it lies at its whole width (`region`), the part that shows (`shown`), how many rows it has, and the
+    /// room kept clear above its first row and below its last.
     pub fn place(&mut self, place: ListPlace);
+    pub fn hide(&mut self);
     /// The rows that show now, which its user must give with `set_rows` before drawing.
     pub fn rows_wanted(&self) -> Range<usize>;
-    pub fn set_rows(&mut self, first: usize, rows: Vec<ListRow>);
-    pub fn mark(&mut self, row: Option<usize>);
+    /// Lays out the lines of each row that is new or changed, cut to their room.
+    pub fn set_rows(&mut self, first: usize, rows: Vec<ListRow>, fonts: &mut Fonts);
+    pub fn mark(&mut self, row: Option<usize>) -> bool;
+    /// Whether it has the keyboard's focus, which its user decides until `KeyboardFocus` is built (#129).
+    pub fn set_focused(&mut self, focused: bool) -> bool;
     /// Scrolls so that the row shows whole, as little as it must, over `Theme::list_reveal_millis`.
     pub fn reveal(&mut self, row: usize, time: HostTime);
+    /// The same at once, as the keys and a first marking do.
+    pub fn reveal_at_once(&mut self, row: usize);
     pub fn handle_event(&mut self, event: &HostEvent) -> ListResponse;
-    // advance, is_still, drain_requests, wake_at, draw, describe
+    // advance, is_still, drain_requests, wake_at, draw(paper, display_list), describe(parent, descriptions)
 }
 
 pub struct ListRow {
@@ -252,6 +259,9 @@ pub struct ListRow {
     pub actions: Vec<RowAction>,  // buttons at its trailing end, each with a picture, a label and when it shows
     pub swipe: Option<Picture>,   // what a finger's swipe to the right uncovers, when the row can be swiped
 }
+// #127 built `key`, `first_line` and `second_line`, and `ListActivation::Row`; the actions, the swipe and the menu
+// come with the tickets that delete a note and open a row's menu (`docs/not-yet.md`). A row's key is never 0, which
+// is the list's own part.
 
 /// What a list's response says the event did, beside whether it was taken and whether the list looks different.
 pub enum ListActivation {
@@ -602,8 +612,8 @@ and shrinks on. It gains:
 - **`Easing::CubicInOut`**: slow, fast, slow, as 4t³ in the first half and 1 − (−2t + 2)³ ⁄ 2 in the second. For a
   change that neither begins nor ends with the person's hand, such as chrome fading.
 - **`Eased`**: a number that goes from where it is to a goal over a time, by an easing: `Eased::start(from, to,
-  time, millis, easing)`, `value(time)`, `is_still(time)`. Started again while it moves, it goes on from where it
-  is. The list's reveal, a hover action's fade and the segment's slide, which has one of its own today, are each
+  time, Ease { millis, easing })`, `head_for(to, time)`, `value(time)`, `is_still(time)`, and `Eased::still(value)`.
+  Sent on to a new goal while it moves, it goes on from where it is (#127 built it). The list's reveal, a hover action's fade and the segment's slide, which has one of its own today, are each
   one.
 - **`SpringValue`**: a number that follows a goal on a spring and keeps its speed when the goal changes.
 

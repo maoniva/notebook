@@ -6,7 +6,6 @@ use notebook_notes_sidebar::{NoteList, NoteListPlace};
 use super::NotebookApp;
 use super::toolbar::theme_for;
 
-/// A sidebar is drawn, and what it holds is built, while it is further open than this.
 const SHOWN_PROGRESS: f32 = 0.001;
 
 impl NotebookApp {
@@ -39,8 +38,6 @@ impl NotebookApp {
         self.keep_note_list_in_place(time);
     }
 
-    /// Places the note list in the notes sidebar as it lies now, gives it the rows that show, and marks the row of
-    /// the note being read; it lets go of everything while the sidebar shows none of it.
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
         let shows = self.notes_sidebar_shows();
         let Some(place) = self
@@ -77,8 +74,6 @@ impl NotebookApp {
         note_list.give_rows(notes, now, &mut self.fonts);
     }
 
-    /// Offers `event` to the note list, which takes scrolling over it, its scroller's moves and presses on its rows,
-    /// and carries out the action a press names.
     pub(super) fn note_list_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let notes = self
             .library
@@ -147,7 +142,6 @@ impl NotebookApp {
             .is_some_and(|place| place.progress > SHOWN_PROGRESS)
     }
 
-    /// Where the note being read is among the notebook's notes: the note of the viewport anchor's block.
     fn note_read(&self) -> Option<usize> {
         let anchor = self.view.as_ref()?.viewport_anchor()?;
         let note = self.library.loaded_note_block(anchor.block)?.note;

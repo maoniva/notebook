@@ -11,10 +11,10 @@ use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
 mod applying;
+mod caret_placing;
 mod composing;
 mod following;
 mod gestures;
-mod going_to_note;
 mod loaded_notebook;
 mod named;
 mod new_note;
@@ -157,8 +157,7 @@ pub enum Action {
     /// The finger that dragged the selection lifted or was taken away. The toolbar shows again when it showed as the
     /// drag started and the selection holds characters, or when the platform wanted its edit menu during the drag.
     EndPlatformSelectionDrag,
-    /// Goes to the note, as a press on its note list row does: puts the caret at the start of its first block, hides
-    /// the toolbar and asks for the viewport at the note's view.
+    /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden.
     GoToNote(NoteId),
     /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
     /// moving the selection leaves the toolbar as it was, as iOS leaves its edit menu.
@@ -488,14 +487,6 @@ impl InterfaceModel {
 
     const fn set_toolbar(&mut self, toolbar: ToolbarShowing) -> bool {
         self.toolbar = toolbar;
-        true
-    }
-
-    const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {
-        if self.selection.is_some() {
-            return false;
-        }
-        self.set_selection(Selection::caret(caret));
         true
     }
 

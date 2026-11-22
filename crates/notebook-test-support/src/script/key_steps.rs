@@ -1,5 +1,6 @@
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
+use host_contract::{EventOutcome, Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
+use crate::script::script_host::ScriptHost;
 use crate::script::words::Values;
 
 const MODIFIER_WORDS: &[(&str, ModifierKey)] = &[
@@ -68,4 +69,13 @@ fn read_key_name(values: &mut Values) -> Result<(Key, Option<String>), String> {
         return Ok((Key::Named(key), None));
     }
     Ok((Key::Named(values.one_of(KEYS, KEY_WORDS)?), None))
+}
+
+pub fn press_key(host: &mut dyn ScriptHost, key: &KeyEvent) -> EventOutcome {
+    let outcome = host.send_key(key.clone());
+    host.send_key(KeyEvent {
+        state: KeyState::Released,
+        ..key.clone()
+    });
+    outcome
 }
