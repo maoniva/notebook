@@ -2,12 +2,11 @@ use std::cell::RefCell;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
-use objc2::{DefinedClass, MainThreadOnly, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNumber, NSString, NSValue};
 use objc2_quartz_core::{
-    CABasicAnimation, CAMediaTiming, CAMediaTimingFunction, CATransaction,
-    kCAMediaTimingFunctionEaseOut,
+    CABasicAnimation, CAMediaTiming, CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut,
 };
 use objc2_ui_kit::{
     NSValueUIGeometryExtensions, UIColor, UITextSelectionDisplayInteraction, UIView,
@@ -209,6 +208,34 @@ impl TextInputView {
         }
     }
 
+    /// Shows the platform's caret again, unless the keyboard floats the caret anew: it comes back unseen as the float
+    /// ends, since UIKit draws it where it was before the float for one refresh, and shows once the floating caret has
+    /// settled onto it.
+    pub fn show_platform_caret(&self) {
+        if self.ivars().floating.is_floating() {
+            return;
+        }
+        for interaction in &self.interactions() {
+            let object: &AnyObject = interaction.as_ref();
+            if let Some(display) = object.downcast_ref::<UITextSelectionDisplayInteraction>() {
+                display.cursorView().setAlpha(1.0);
+            }
+        }
+    }
+
+    fn show_platform_caret_once_settled(&self) {
+        let target: &AnyObject = self.as_ref();
+        // SAFETY: `showPlatformCaret:` is a method of this class that takes one ignored object argument.
+        unsafe {
+            let () = msg_send![
+                target,
+                performSelector: sel!(showPlatformCaret:),
+                withObject: Option::<&AnyObject>::None,
+                afterDelay: FLOATING_CARET_SETTLE_SECONDS
+            ];
+        }
+    }
+
     fn text_caret_box(&self) -> Option<CaretBox> {
         let range = self.with_document(|document| document.selected_range())?;
         let rect = self.caret_rect(&TextPosition::at(self.mtm(), range.end));
@@ -227,13 +254,11 @@ impl TextInputView {
             if let Some(display) = object.downcast_ref::<UITextSelectionDisplayInteraction>()
                 && display.isActivated() == floating
             {
-                CATransaction::begin();
-                CATransaction::setDisableActions(true);
-                display.setNeedsSelectionUpdate();
-                display.layoutManagedSubviews();
+                if !floating {
+                    display.cursorView().setAlpha(0.0);
+                    self.show_platform_caret_once_settled();
+                }
                 display.setActivated(!floating);
-                display.layoutManagedSubviews();
-                CATransaction::commit();
             }
         }
         let mut text_caret_view = self.ivars().floating.text_caret_view.borrow_mut();

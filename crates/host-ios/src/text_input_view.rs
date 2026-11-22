@@ -150,6 +150,11 @@ define_class!(
             self.touches_up(touches, event, true);
         }
 
+        #[unsafe(method(showPlatformCaret:))]
+        fn show_platform_caret_later(&self, _ignored: Option<&AnyObject>) {
+            self.show_platform_caret();
+        }
+
         #[unsafe(method(layoutSubviews))]
         fn layout_subviews(&self) {
             // SAFETY: UIView's `layoutSubviews` takes no arguments and returns nothing.
