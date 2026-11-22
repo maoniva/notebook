@@ -40,7 +40,7 @@ impl TextInputView {
             .get()
             .and_then(|watch| watch.finger_in_text_gesture());
         let scroll_view = self.ivars().scroll_view.load();
-        self.tell_app_of_selection_drag(finger.is_some());
+        self.tell_app_of_selection_drag(finger.is_some() || self.ivars().floating.is_floating());
         match (finger, scroll_view) {
             (Some(finger), Some(scroll_view)) if !scroll_view.isDragging() => {
                 let in_content = scroll_view.convertPoint_fromView(finger.now, None);

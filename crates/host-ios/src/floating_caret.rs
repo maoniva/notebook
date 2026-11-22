@@ -2,7 +2,8 @@
 /// (`docs/research/ios-space-bar-caret.md`).
 pub const FLOATING_CARET_WIDTH: f64 = 2.0;
 
-/// How far the floating caret must be from the caret in the text, in points, for that caret to show as a grey ghost:
+/// How far the floating caret must be from the caret in the text, in points, for that caret to show as a grey ghost.
+///
 /// `UITextView` hid it at 14.1 points and showed it at 15.5 (`docs/research/ios-space-bar-caret.md`).
 pub const GHOST_CARET_DISTANCE: f64 = 15.0;
 
@@ -20,9 +21,13 @@ pub enum TextCaretLook {
 /// A caret's rectangle in the text input view, in points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CaretBox {
+    /// Its left edge.
     pub x: f64,
+    /// Its top edge.
     pub y: f64,
+    /// How wide it is.
     pub width: f64,
+    /// How tall it is.
     pub height: f64,
 }
 
@@ -37,19 +42,19 @@ pub struct FloatingCaret {
 
 impl FloatingCaret {
     /// The keyboard began floating the caret at a point of the text input view.
-    pub fn begin(&mut self, x: f64, y: f64) {
+    pub const fn begin(&mut self, x: f64, y: f64) {
         self.point = Some((x, y));
     }
 
     /// The keyboard moved the floating caret to a point of the text input view.
-    pub fn move_to(&mut self, x: f64, y: f64) {
+    pub const fn move_to(&mut self, x: f64, y: f64) {
         if self.point.is_some() {
             self.point = Some((x, y));
         }
     }
 
     /// The finger lifted, and the caret in the text is the one left.
-    pub fn end(&mut self) {
+    pub const fn end(&mut self) {
         self.point = None;
     }
 

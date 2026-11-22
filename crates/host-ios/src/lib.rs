@@ -11,9 +11,9 @@
 mod application;
 #[cfg(target_os = "ios")]
 mod commit_ends;
+mod floating_caret;
 #[cfg(target_os = "ios")]
 mod frame_drawing;
-mod floating_caret;
 mod handle_edge_scrolling;
 #[cfg(target_os = "ios")]
 mod key_presses;

@@ -2,6 +2,7 @@ mod answers;
 mod calls;
 mod edge_scrolling;
 mod edit_menu;
+mod floating;
 mod following;
 mod tap_watch;
 mod touches;
@@ -32,6 +33,7 @@ use super::line_tokenizer::LineTokenizer;
 use super::scroll_view::HostScrollView;
 use super::text_positions::{TextPosition, TextRange};
 use edge_scrolling::HandleDrag;
+use floating::FloatingCaretState;
 use host_apple::{Utf16Document, Utf16Range};
 use tap_watch::TapWatch;
 
@@ -48,6 +50,7 @@ pub struct TextInputIvars {
     edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
     tap_watch: OnceCell<Retained<TapWatch>>,
     handle_drag: HandleDrag,
+    floating: FloatingCaretState,
 }
 
 define_class!(
@@ -146,6 +149,11 @@ define_class!(
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             self.touches_up(touches, event, true);
+        }
+
+        #[unsafe(method(removeFloatingCaret:))]
+        fn remove_floating_caret_later(&self, _ignored: Option<&AnyObject>) {
+            self.remove_floating_caret();
         }
 
         #[unsafe(method(scrollAtHandleEdge:))]
@@ -265,6 +273,9 @@ define_class!(
                 self.note_selection_set(range);
                 self.note_selection_changed_unless(range);
                 self.select_and_tell(range);
+                if self.ivars().floating.is_floating() {
+                    self.show_floating_caret();
+                }
             }
         }
 
@@ -422,6 +433,21 @@ define_class!(
             self.closest(point, TextRange::units_of(range))
         }
 
+        #[unsafe(method(beginFloatingCursorAtPoint:))]
+        fn begin_floating_cursor(&self, point: CGPoint) {
+            self.begin_floating_caret(point);
+        }
+
+        #[unsafe(method(updateFloatingCursorAtPoint:))]
+        fn update_floating_cursor(&self, point: CGPoint) {
+            self.move_floating_caret(point);
+        }
+
+        #[unsafe(method(endFloatingCursor))]
+        fn end_floating_cursor(&self) {
+            self.end_floating_caret();
+        }
+
         #[unsafe(method_id(characterRangeAtPoint:))]
         fn character_range_at_point(&self, point: CGPoint) -> Option<Retained<UITextRange>> {
             self.character_range(point)
@@ -461,6 +487,7 @@ impl TextInputView {
             edit_menu: OnceCell::new(),
             tap_watch: OnceCell::new(),
             handle_drag: HandleDrag::default(),
+            floating: FloatingCaretState::default(),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };

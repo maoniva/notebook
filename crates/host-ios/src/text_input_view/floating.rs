@@ -5,8 +5,12 @@ use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{DefinedClass, MainThreadOnly, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSString, NSValue};
-use objc2_quartz_core::{CABasicAnimation, CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
-use objc2_ui_kit::{UIColor, UITextSelectionDisplayInteraction, UIView};
+use objc2_quartz_core::{
+    CABasicAnimation, CAMediaTiming, CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut,
+};
+use objc2_ui_kit::{
+    NSValueUIGeometryExtensions, UIColor, UITextSelectionDisplayInteraction, UIView,
+};
 
 use super::TextInputView;
 use crate::floating_caret::{CaretBox, FloatingCaret, TextCaretLook};
@@ -37,7 +41,11 @@ impl FloatingCaretState {
 impl TextInputView {
     /// The keyboard's space bar was held, and the caret floats from `point`.
     pub(super) fn begin_floating_caret(&self, point: CGPoint) {
-        self.ivars().floating.caret.borrow_mut().begin(point.x, point.y);
+        self.ivars()
+            .floating
+            .caret
+            .borrow_mut()
+            .begin(point.x, point.y);
         if self.ivars().floating.view.borrow().is_none() {
             let view = floating_caret_view(self);
             self.addSubview(&view);
@@ -49,7 +57,11 @@ impl TextInputView {
 
     /// The finger on the space bar moved, and the floating caret with it.
     pub(super) fn move_floating_caret(&self, point: CGPoint) {
-        self.ivars().floating.caret.borrow_mut().move_to(point.x, point.y);
+        self.ivars()
+            .floating
+            .caret
+            .borrow_mut()
+            .move_to(point.x, point.y);
         self.show_floating_caret();
     }
 
@@ -69,9 +81,14 @@ impl TextInputView {
         self.follow_handle_drag();
         let target: &AnyObject = self.as_ref();
         // SAFETY: `removeFloatingCaret` is a method of this class that takes one ignored object argument.
-        let () = unsafe {
-            msg_send![target, performSelector: sel!(removeFloatingCaret:), withObject: Option::<&AnyObject>::None, afterDelay: FLOATING_CARET_SETTLE_SECONDS]
-        };
+        unsafe {
+            let () = msg_send![
+                target,
+                performSelector: sel!(removeFloatingCaret:),
+                withObject: Option::<&AnyObject>::None,
+                afterDelay: FLOATING_CARET_SETTLE_SECONDS
+            ];
+        }
     }
 
     /// Removes the floating caret once it has settled, unless the keyboard floats it again.
@@ -93,7 +110,10 @@ impl TextInputView {
         };
         let (floating_box, look) = {
             let caret = self.ivars().floating.caret.borrow();
-            (caret.floating_box(text_caret), caret.text_caret_look(text_caret))
+            (
+                caret.floating_box(text_caret),
+                caret.text_caret_look(text_caret),
+            )
         };
         if let (Some(floating_box), Some(view)) =
             (floating_box, self.ivars().floating.view.borrow().as_ref())
@@ -126,7 +146,8 @@ impl TextInputView {
                     TextCaretLook::Ghost => (1.0, Some(UIColor::systemGrayColor()), false),
                 };
                 cursor.setAlpha(alpha);
-                cursor.setTintColor(tint.as_deref());
+                // SAFETY: a view takes any colour or none as its tint colour.
+                unsafe { cursor.setTintColor(tint.as_deref()) };
                 // SAFETY: the cursor view conforms to `UITextCursorView`, whose `blinking` property takes a BOOL.
                 let () = unsafe { msg_send![&*cursor, setBlinking: blinking] };
             }
@@ -138,21 +159,18 @@ impl TextInputView {
 /// in the tint colour before that.
 fn floating_caret_view(text_input_view: &TextInputView) -> Retained<UIView> {
     let mtm = text_input_view.mtm();
-    match AnyClass::get(c"UIStandardTextCursorView") {
-        Some(class) => {
-            // SAFETY: `UIStandardTextCursorView` is a UIView subclass whose `new` gives a view, and it conforms to
-            // `UITextCursorView`, whose `blinking` property takes a BOOL.
-            let view: Retained<UIView> = unsafe { msg_send![class, new] };
-            let () = unsafe { msg_send![&*view, setBlinking: false] };
-            view
-        }
-        None => {
-            let view = UIView::new(mtm);
-            view.setBackgroundColor(Some(&text_input_view.tintColor()));
-            view.layer().setCornerRadius(1.0);
-            view
-        }
-    }
+    let Some(class) = AnyClass::get(c"UIStandardTextCursorView") else {
+        let view = UIView::new(mtm);
+        view.setBackgroundColor(text_input_view.tintColor().as_deref());
+        view.layer().setCornerRadius(1.0);
+        return view;
+    };
+    // SAFETY: `UIStandardTextCursorView` is a UIView subclass whose `new` gives a view, and it conforms to
+    // `UITextCursorView`, whose `blinking` property takes a BOOL.
+    let view: Retained<UIView> = unsafe { msg_send![class, new] };
+    // SAFETY: as above.
+    let () = unsafe { msg_send![&*view, setBlinking: false] };
+    view
 }
 
 /// Moves `view` onto `text_caret`, easing out over the settling time.
@@ -166,7 +184,8 @@ fn settle(view: &UIView, text_caret: CaretBox) {
         height: text_caret.height,
     }));
     let animation = CABasicAnimation::animationWithKeyPath(Some(&NSString::from_str("position")));
-    let from = NSValue::valueWithCGPoint(from);
+    // SAFETY: `valueWithCGPoint:` takes any point.
+    let from = unsafe { NSValue::valueWithCGPoint(from) };
     // SAFETY: the animation's `fromValue` takes any object, here an NSValue holding a CGPoint, as `position` needs.
     unsafe { animation.setFromValue(Some(&from)) };
     animation.setDuration(FLOATING_CARET_SETTLE_SECONDS);
@@ -176,7 +195,7 @@ fn settle(view: &UIView, text_caret: CaretBox) {
     layer.addAnimation_forKey(&animation, Some(&NSString::from_str("settle")));
 }
 
-fn cg_rect(caret_box: CaretBox) -> CGRect {
+const fn cg_rect(caret_box: CaretBox) -> CGRect {
     CGRect::new(
         CGPoint::new(caret_box.x, caret_box.y),
         CGSize::new(caret_box.width, caret_box.height),
