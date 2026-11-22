@@ -11,7 +11,7 @@ refresh
 expect scroller moves notebook 2769357 of 2770077 for jump
 expect block reads at launch
 
-repeat until no frame, move scroller notebook by -136165 dragging, refresh, expect blocks drawn
+repeat until no frame, move scroller notebook by -138460 dragging, refresh, expect blocks drawn
 expect viewport offset 0
-expect block reads 21 around a place
-expect scroller moves notebook 2633192 of 2769921 for keep motion, 1952367 of 2769788 for keep motion, 1816202 of 2770027 for keep motion, 726882 of 2770797 for keep motion, 590717 of 2770595 for keep motion, 454552 of 2772045 for keep motion, 46057 of 2772985 for keep motion, -90108 of 2772753 for keep motion
+expect block reads 20 around a place
+expect scroller moves notebook 2630897 of 2769895 for keep motion, 2077057 of 2771195 for keep motion, 1938597 of 2771921 for keep motion, 692457 of 2771811 for keep motion, 553997 of 2771577 for keep motion, 415537 of 2771053 for keep motion, 138617 of 2771005 for keep motion, 157 of 2770773 for keep motion
