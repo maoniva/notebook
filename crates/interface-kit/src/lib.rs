@@ -9,6 +9,7 @@
 //! [`ControlSizes`] depend on the pointer.
 
 mod button;
+mod easing;
 mod fade;
 mod picture;
 mod row;
@@ -16,7 +17,8 @@ mod scroll_view;
 mod theme;
 
 pub use button::{Button, ButtonShape};
-pub use fade::Fade;
+pub use easing::Easing;
+pub use fade::{Fade, FadeTimes};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};

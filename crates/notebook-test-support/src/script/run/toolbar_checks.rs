@@ -26,11 +26,23 @@ impl ScriptRun {
                 self.host.ask_for_edit_menu(after_tap_in_place)?
             }
             ToolbarStep::ExpectToolbar(expected) => return self.check_toolbar(expected),
+            ToolbarStep::ExpectToolbarOpacity(expected) => {
+                let drawn = self.host.app().drawn_toolbar_opacity();
+                return if drawn == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the toolbar drawn at an opacity of {expected}, but the last frame drew it at {drawn}"
+                    ))
+                };
+            }
             ToolbarStep::ExpectControls(ref expected) => {
                 return self.check_toolbar_controls(expected);
             }
             ToolbarStep::PressPlatformPasteControl => self.host.press_platform_paste_control()?,
-            ToolbarStep::ExpectPasteControl(_) | ToolbarStep::ExpectPasteControlColours { .. } => {
+            ToolbarStep::ExpectPasteControl(_)
+            | ToolbarStep::ExpectPasteControlColours { .. }
+            | ToolbarStep::ExpectPasteControlOpacity { .. } => {
                 return self.check_paste_control(step);
             }
             ToolbarStep::ExpectEditMenusShown(expected) => {
@@ -70,6 +82,19 @@ impl ScriptRun {
                 } else {
                     Err(format!(
                         "expected the paste control's word in {ink:?} on {fill:?}, but the last frame named {colours:?}"
+                    ))
+                }
+            }
+            ToolbarStep::ExpectPasteControlOpacity {
+                opacity,
+                takes_presses,
+            } => {
+                let named = named.map(|control| (control.opacity, control.takes_presses));
+                if named == Some((opacity, takes_presses)) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the paste control at an opacity of {opacity}, taking presses {takes_presses}, but the last frame named {named:?}"
                     ))
                 }
             }

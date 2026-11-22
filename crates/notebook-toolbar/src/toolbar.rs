@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     ClippedPlace, EditMenu, HostAbilities, HostTime, PasteControl, PlatformPasteControl,
@@ -244,7 +244,8 @@ impl Toolbar {
     /// Where and how the platform's paste control goes over the Paste control, when the platform draws it, with the
     /// toolbar over `paper`: the control's whole place, clipped to the bar as the toolbar's own controls are, in the
     /// toolbar's ink on the bar's fill as it shows over its shadow and the paper, opaque, since the platform draws a
-    /// see-through fill as black; `None` when none of it lies inside the bar.
+    /// see-through fill as black; `None` when none of it lies inside the bar. It is drawn whole and takes presses, as
+    /// the toolbar does while it is shown.
     #[must_use]
     pub fn platform_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
         let index = self
@@ -262,6 +263,8 @@ impl Toolbar {
             },
             ink: self.theme.ink,
             fill: self.theme.row_fill.over(self.theme.row_shadow.over(paper)),
+            opacity: u8::MAX,
+            takes_presses: true,
         })
     }
 
@@ -328,8 +331,21 @@ impl Toolbar {
         response
     }
 
-    /// Adds the toolbar to a display list, and its menu over it when it is open.
-    pub fn draw(&self, display_list: &mut DisplayList) {
+    /// Adds the toolbar to a display list, and its menu over it when it is open, all of it as one picture laid over
+    /// what is behind it at `opacity` 255ths, as part way through a fade: from 0 for not drawn to 255 for drawn whole.
+    pub fn draw(&self, opacity: u8, display_list: &mut DisplayList) {
+        match opacity {
+            0 => {}
+            u8::MAX => self.draw_whole(display_list),
+            _ => {
+                let mut items = DisplayList::new();
+                self.draw_whole(&mut items);
+                display_list.push(DisplayItem::Faded { opacity, items });
+            }
+        }
+    }
+
+    fn draw_whole(&self, display_list: &mut DisplayList) {
         self.row.draw(display_list);
         if let Some(menu) = self.open_menu() {
             menu.draw(display_list);

@@ -53,6 +53,24 @@ The owner's rule (spec #87, ticket #99):
   way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
   item back first, and hides the toolbar only when no list item is lifted.
 
+## How it appears and fades
+
+As the owner asked on 21 November 2026, the toolbar appears and fades as the context menus of macOS do, on every
+platform (`docs/research/macos-context-menu-fade.md`): it **shows whole at once**, and **fades out over 240 ms,
+easing out as a cubic**, so t ms after it hides it is drawn at (1 - t / 240)³ of its opacity. The times are the
+interface kit's `Theme::bar_fade`, and a fade in of more than no time would fade it in evenly.
+
+- All of it fades as one picture (`DisplayItem::Faded`): its shadow, fill and edge, its controls, its open menu, and
+  on a host whose paste control is the platform's, that control, at the opacity each frame names
+  (`PlatformPasteControl::opacity`).
+- A fade starts with the first frame after the toolbar shows or hides. Shown while it fades out, it goes back from
+  where it was, as does one hidden while it fades in.
+- While it fades out it stays where it was, showing what it showed, and **takes no press**: the pointer and a
+  finger reach what is under it, the platform's paste control takes no touch (`PlatformPasteControl::takes_presses`),
+  and `HitKind::Toolbar` is not answered over it. Its row and menu go back to their start when it is shown again
+  after it has faded out wholly.
+- The app asks for frames only while it fades, and draws nothing more once it is still.
+
 ## One bar, one row
 
 The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.

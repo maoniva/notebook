@@ -44,6 +44,8 @@ press keys for undo
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 press keys for move right
 refresh
+wait 240 ms
+refresh
 expect frame like toolbar-hidden-at-a-caret
 
 # Once the toolbar hides, the mouse moved over the end of the last note view's bottom margin fades the new note

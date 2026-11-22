@@ -131,3 +131,21 @@ expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
 refresh
 expect toolbar controls cut, copy, paste, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, undo, redo disabled, more
 refresh
+
+# While the toolbar fades out (`toolbar-fades`), the platform's paste control fades with it, at the opacity each frame
+# names, and takes no press, as the toolbar takes none.
+move scroller "toolbar row" to 0 settled
+refresh
+expect paste control opacity 255 taking presses
+platform selects 3 to 3
+refresh
+expect paste control opacity 255 taking no presses
+wait 60 ms
+refresh
+expect paste control opacity 108 taking no presses
+expect paste control at 148 312 60 by 38 clipped to 16 306 358 by 50 rounded 25
+wait 180 ms
+refresh
+expect no paste control
+refresh
+expect no frame

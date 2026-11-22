@@ -14,10 +14,12 @@ pub enum ToolbarStep {
     PlatformSelects(InputSelection),
     PlatformAsksForEditMenu { after_tap_in_place: bool },
     ExpectToolbar(Option<Rect>),
+    ExpectToolbarOpacity(u8),
     ExpectControls(Vec<ExpectedControl>),
     ExpectEditMenusShown(usize),
     ExpectPasteControl(Option<ClippedPlace>),
     ExpectPasteControlColours { ink: Colour, fill: Colour },
+    ExpectPasteControlOpacity { opacity: u8, takes_presses: bool },
     PressPlatformPasteControl,
 }
 
@@ -77,6 +79,10 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
     ("expect no toolbar", |_| {
         Ok(Step::Toolbar(ToolbarStep::ExpectToolbar(None)))
     }),
+    ("expect toolbar opacity", |values| {
+        let opacity = values.number("an opacity from 0 to 255")?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectToolbarOpacity(opacity)))
+    }),
     ("expect toolbar controls", read_expect_controls),
     ("expect paste control at", |values| {
         let rect = read_rect(values)?;
@@ -101,6 +107,19 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlColours {
             ink,
             fill,
+        }))
+    }),
+    ("expect paste control opacity", |values| {
+        let opacity = values.number("an opacity from 0 to 255")?;
+        values.exactly("taking")?;
+        let takes_presses = !values.next_is("no");
+        if !takes_presses {
+            values.exactly("no")?;
+        }
+        values.exactly("presses")?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlOpacity {
+            opacity,
+            takes_presses,
         }))
     }),
     ("expect no paste control", |_| {

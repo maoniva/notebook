@@ -14,15 +14,20 @@ pub fn press_platform_paste_control(
     if host.state().abilities.paste_control != PasteControl::Platform {
         return Err("this host lays no paste control of the platform's".to_owned());
     }
-    if host
-        .last_frame()
-        .and_then(|frame| frame.paste_control)
-        .is_none()
-    {
-        return Err(
-            "expected the last frame to name the platform's paste control, but it names none"
-                .to_owned(),
-        );
+    match host.last_frame().and_then(|frame| frame.paste_control) {
+        None => {
+            return Err(
+                "expected the last frame to name the platform's paste control, but it names none"
+                    .to_owned(),
+            );
+        }
+        Some(control) if !control.takes_presses => {
+            return Err(
+                "the last frame names the platform's paste control taking no presses, as while the toolbar fades out"
+                    .to_owned(),
+            );
+        }
+        Some(_) => {}
     }
     Ok(host.send_text_command(TextCommand::Paste))
 }

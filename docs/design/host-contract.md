@@ -251,7 +251,7 @@ App::draw_frame(&mut self, request: FrameRequest) -> Frame
 
 FrameRequest { time: HostTime }
 Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<PlatformPasteControl> }
-PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour }
+PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour, opacity: u8, takes_presses: bool }
 ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 ```
 
@@ -260,7 +260,10 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   hosts ignore it. Its `ClippedPlace` is the control's whole rectangle in the app area and the rounded rectangle
   that clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as
   the toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the
-  platform's control follows the app's appearance rather than resolving the platform's colours itself.
+  platform's control follows the app's appearance rather than resolving the platform's colours itself. `opacity`,
+  from 0 to 255, is how much of the toolbar under it shows as it fades, and the host shows that much of the
+  platform's control, so that it fades with the bar. `takes_presses` is `false` while the toolbar fades out, which
+  takes no press: the host's control then takes no touch, which goes where it would without the control.
   `ClippedPlace` says nothing about paste, so that another view of the platform's laid over the app's drawing could
   take one; there is no general ability for such views while this is the only one.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
