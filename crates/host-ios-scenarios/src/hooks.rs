@@ -21,9 +21,9 @@ use host_ios::AppScene;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const TEXT_READING_Y_BELOW_STATUS_BAR: f64 = 120.0;
-const VERBS: [&str; 12] = [
-    "dump", "focus", "select", "locate", "place", "showat", "show", "kinds", "scrolled", "record",
-    "undo", "redo",
+const VERBS: [&str; 14] = [
+    "dump", "focus", "select", "locate", "place", "caret", "nearest", "showat", "show", "kinds",
+    "scrolled", "record", "undo", "redo",
 ];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -163,6 +163,16 @@ fn act_on_app(scene: &AppScene, verb: &str, argument: &str) {
             write_point(caret(units));
         }
         "place" => write_point(caret(units)),
+        "caret" => {
+            if let Some(selected) = scene.with_document(|document| document.selected_range()) {
+                write_point(caret(selected.start));
+            }
+        }
+        "nearest" => {
+            if let Some(units) = scene.units_at_screen_point(window_point(argument)) {
+                write_point(caret(units));
+            }
+        }
         "showat" => {
             let (units, y) = units_and_height_on_screen(argument);
             show_start(&scroll_view);
@@ -255,6 +265,7 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
                 );
             }
         }
+        "caret" | "nearest" => write_reference_place(text_view, verb, argument),
         "undo" | "redo" => {
             if let Some(history) = text_view.undoManager() {
                 if verb == "undo" {
@@ -402,6 +413,28 @@ fn reference_state(text_view: &UITextView) -> InputState {
         selection,
         marked,
     }
+}
+
+fn write_reference_place(text_view: &UITextView, verb: &str, argument: &str) {
+    let view: &UIView = text_view.as_ref();
+    let position = if verb == "caret" {
+        text_view
+            .selectedTextRange()
+            .map(|selected| selected.start())
+    } else {
+        text_view.closestPositionToPoint(view.convertPoint_fromView(window_point(argument), None))
+    };
+    if let Some(position) = position {
+        write_point(view.convertRect_toView(text_view.caretRectForPosition(&position), None));
+    }
+}
+
+fn window_point(argument: &str) -> CGPoint {
+    let mut numbers = argument
+        .split(',')
+        .map(|number| number.trim().parse::<f64>().unwrap_or(0.0));
+    let x = numbers.next().unwrap_or(0.0);
+    CGPoint::new(x, numbers.next().unwrap_or(0.0))
 }
 
 fn write_point(rect: CGRect) {

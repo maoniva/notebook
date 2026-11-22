@@ -74,6 +74,25 @@ for step in "$@"; do
       flush
       IFS=: read -r from to timing dy <<<"$argument"
       pending+=("drag:$timing,$(shifted "$(point "$from")" "${dy:-0}"),$(shifted "$(point "$to")" "${dy:-0}")") ;;
+    tapbeside)
+      flush
+      bash "$scenario" notify caret; sleep 0.4
+      bash "$here/hid.sh" "tap:$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')[:2]); print(f'{x + float(sys.argv[2]):.1f},{y:.1f}')" "$(cat "$data/Documents/point.txt")" "$argument")" ;;
+    caretdrag)
+      flush
+      IFS=: read -r name timing moves <<<"$argument"
+      bash "$scenario" notify caret; sleep 0.4; start="$(cut -d, -f1,2 "$data/Documents/point.txt")"
+      path="$(python3 -I -c "
+import sys
+x, y = map(float, sys.argv[1].split(','))
+moves = [float(value) for value in sys.argv[2].split(',')]
+print(','.join(f'{x + dx:.1f},{y + dy:.1f}' for dx, dy in zip(moves[::2], moves[1::2])))" "$start" "$moves")"
+      bash "$here/hid.sh" "drag:$timing,$start,$path"
+      sleep 1.5
+      lift="$(echo "$path" | awk -F, '{print $(NF-1)","$NF}')"
+      bash "$scenario" notify caret; sleep 0.4; ended="$(cut -d, -f1,2 "$data/Documents/point.txt")"
+      bash "$scenario" notify nearest "$lift"; sleep 0.4; nearest="$(cut -d, -f1,2 "$data/Documents/point.txt")"
+      echo "$name start=$start lift=$lift caret=$ended nearest=$nearest" >> "$out/$mode-drags.txt" ;;
     dragtoy)
       flush
       IFS=: read -r from y timing <<<"$argument"
@@ -92,6 +111,7 @@ for step in "$@"; do
       flush
       IFS=: read -r offset gesture <<<"$argument"
       pending+=("$gesture:$(placed "$offset")") ;;
+    refshowat) flush; [ "$mode" = ref ] && { bash "$scenario" notify showat "$argument"; sleep 0.6; } ;;
     showat) flush; bash "$scenario" notify showat "$argument"; sleep 0.6 ;;
     pan)
       flush
