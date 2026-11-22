@@ -1,0 +1,39 @@
+use super::{InterfaceModel, ToolbarShowing};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlatformSelectionDrag {
+    toolbar_shown_at_start: bool,
+    edit_menu_wanted: bool,
+}
+
+impl InterfaceModel {
+    pub(super) const fn start_platform_selection_drag(&mut self) -> bool {
+        self.platform_selection_drag = Some(PlatformSelectionDrag {
+            toolbar_shown_at_start: matches!(self.toolbar, ToolbarShowing::Shown),
+            edit_menu_wanted: false,
+        });
+        self.toolbar = ToolbarShowing::Hidden;
+        true
+    }
+
+    pub(super) fn end_platform_selection_drag(&mut self) -> bool {
+        let Some(drag) = self.platform_selection_drag.take() else {
+            return false;
+        };
+        let holds_characters = self
+            .selection()
+            .is_some_and(|selection| !selection.is_caret());
+        if (drag.toolbar_shown_at_start && holds_characters) || drag.edit_menu_wanted {
+            self.toolbar = ToolbarShowing::Shown;
+        }
+        true
+    }
+
+    pub(super) const fn note_edit_menu_wanted_during_drag(&mut self) -> bool {
+        let Some(drag) = self.platform_selection_drag.as_mut() else {
+            return false;
+        };
+        drag.edit_menu_wanted = true;
+        true
+    }
+}

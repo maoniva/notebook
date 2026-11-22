@@ -18,6 +18,7 @@ mod loaded_notebook;
 mod named;
 mod new_note;
 mod note_ends;
+mod platform_selection_drag;
 mod typing;
 
 use applying::Applying;
@@ -36,7 +37,7 @@ pub struct InterfaceModel {
     composition: Option<Composition>,
     toolbar: ToolbarShowing,
     dragged_list_item: Option<BlockId>,
-    platform_selection_drag: Option<PlatformSelectionDrag>,
+    platform_selection_drag: Option<platform_selection_drag::PlatformSelectionDrag>,
     text_size: u16,
     text_size_steps: TextSizeSteps,
     window_focused: bool,
@@ -49,13 +50,6 @@ pub struct TypingFormat {
     pub caret: Selection,
     /// The formats.
     pub formats: Formats,
-}
-
-/// A drag of the selection by a gesture of the platform's, from its start until its finger lifts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct PlatformSelectionDrag {
-    toolbar_shown_at_start: bool,
-    edit_menu_wanted: bool,
 }
 
 /// Whether the toolbar shows.
@@ -152,8 +146,7 @@ pub enum Action {
         /// It follows a short tap that left the selection as it was.
         after_tap_in_place: bool,
     },
-    /// A finger begins dragging the selection by a gesture of the platform's, such as a selection handle. It hides
-    /// the toolbar, and until the drag ends the platform wanting its edit menu shows nothing.
+    /// A finger begins dragging the selection by a gesture of the platform's, which hides the toolbar until it ends.
     StartPlatformSelectionDrag,
     /// The finger that dragged the selection lifted or was taken away. The toolbar shows again when it showed as the
     /// drag started and the selection holds characters, or when the platform wanted its edit menu during the drag.
@@ -468,8 +461,7 @@ impl InterfaceModel {
     }
 
     fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
-        if let Some(drag) = self.platform_selection_drag.as_mut() {
-            drag.edit_menu_wanted = true;
+        if self.note_edit_menu_wanted_during_drag() {
             return true;
         }
         let caret_tapped_in_place = after_tap_in_place
@@ -481,28 +473,6 @@ impl InterfaceModel {
         } else {
             ToolbarShowing::Shown
         };
-        true
-    }
-
-    const fn start_platform_selection_drag(&mut self) -> bool {
-        self.platform_selection_drag = Some(PlatformSelectionDrag {
-            toolbar_shown_at_start: matches!(self.toolbar, ToolbarShowing::Shown),
-            edit_menu_wanted: false,
-        });
-        self.toolbar = ToolbarShowing::Hidden;
-        true
-    }
-
-    fn end_platform_selection_drag(&mut self) -> bool {
-        let Some(drag) = self.platform_selection_drag.take() else {
-            return false;
-        };
-        let holds_characters = self
-            .selection()
-            .is_some_and(|selection| !selection.is_caret());
-        if (drag.toolbar_shown_at_start && holds_characters) || drag.edit_menu_wanted {
-            self.toolbar = ToolbarShowing::Shown;
-        }
         true
     }
 
