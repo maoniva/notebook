@@ -181,6 +181,14 @@ pub trait ScriptHost {
     /// Returns why the host has no such image, such as frames presented at another scale.
     fn last_frame_image(&self) -> Result<Option<Image>, String>;
 
+    /// An image of the last frame as a screen of the frame's scale shows it, at one image pixel per device pixel,
+    /// to measure what it drew.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host has no such image.
+    fn last_frame_device_image(&self) -> Result<Option<Image>, String>;
+
     /// How far each channel of each pixel of the host's frames may differ from the processor renderer the stored
     /// images were drawn with: none for a host that draws on the processor, and 2 for one that draws on the graphics
     /// card (`docs/design/scripts.md`).

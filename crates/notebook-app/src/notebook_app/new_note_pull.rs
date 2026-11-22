@@ -23,7 +23,7 @@ pub struct PulledNewNoteControl {
 impl NotebookApp {
     pub(super) fn open_new_note_pull(&mut self, state: HostState) {
         if state.abilities.primary_pointer == PointerKind::Finger {
-            self.new_note_pull.row = Some(self.new_note_row(state));
+            self.new_note_pull.row = Some(Self::new_note_row(state));
         }
     }
 
@@ -64,6 +64,7 @@ impl NotebookApp {
         let distance = control.pull.distance();
         let room_height = pixels_from_whole(i32::try_from(distance).unwrap_or(i32::MAX));
         row.set_theme(theme_for(state));
+        row.set_device_scale(state.area.scale);
         let row_size = row.size();
         if toolbar_shown || room_height < row_size.height {
             return;

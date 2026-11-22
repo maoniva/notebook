@@ -13,6 +13,7 @@ mod button;
 mod easing;
 mod fade;
 mod picture;
+mod plus;
 mod row;
 mod scroll_view;
 mod theme;

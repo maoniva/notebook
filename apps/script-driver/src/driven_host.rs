@@ -408,6 +408,10 @@ impl ScriptHost for DrivenHost {
         Ok(self.window.last_image().cloned())
     }
 
+    fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
+        Ok(self.window.last_image().cloned())
+    }
+
     fn frame_channel_tolerance(&self) -> u8 {
         FRAME_CHANNEL_TOLERANCE
     }

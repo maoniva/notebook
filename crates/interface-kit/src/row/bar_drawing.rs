@@ -3,6 +3,7 @@ use geometry::{Point, Rect, Size};
 
 use super::{PointerLook, Row, RowItem};
 use crate::button::Face;
+use crate::plus::{ControlPlace, draw_plus};
 use crate::{Button, ButtonShape, Theme};
 
 impl Row {
@@ -141,11 +142,16 @@ impl Row {
                 colour: theme.focus_ring,
             });
         }
-        draw_face(theme, button, rect, display_list);
+        let place = ControlPlace {
+            rect,
+            device_scale: self.device_scale,
+        };
+        draw_face(theme, button, place, display_list);
     }
 }
 
-fn draw_face(theme: &Theme, button: &Button, rect: Rect, display_list: &mut DisplayList) {
+fn draw_face(theme: &Theme, button: &Button, place: ControlPlace, display_list: &mut DisplayList) {
+    let rect = place.rect;
     match &button.face {
         Face::Text(label) => {
             let left = ((rect.size.width - label.width()) / 2.0).round();
@@ -158,6 +164,12 @@ fn draw_face(theme: &Theme, button: &Button, rect: Rect, display_list: &mut Disp
             );
         }
         Face::Room(_) => {}
+        Face::Plus => draw_plus(
+            place,
+            theme.sizes.plus_length,
+            theme.ink_for(button.enabled),
+            display_list,
+        ),
         Face::Picture(picture) => {
             let size = f32::from(theme.sizes.picture_size);
             let picture_rect = Rect::new(

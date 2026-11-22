@@ -7,7 +7,7 @@ use host_contract::{
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
     ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
-use host_test::{TestHost, draw_image};
+use host_test::{TestHost, draw_device_image, draw_image};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
@@ -239,5 +239,9 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
         Ok(self.last_frame().map(draw_image))
+    }
+
+    fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
+        Ok(self.last_frame().map(draw_device_image))
     }
 }

@@ -156,6 +156,10 @@ impl ScriptHost for WatchedHost {
             .map(|frame| nudged(&draw_image(frame), drawn.nudge)))
     }
 
+    fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
+        Err("this host keeps no images at its scale".to_owned())
+    }
+
     fn frame_channel_tolerance(&self) -> u8 {
         self.drawn_image.map_or(0, |drawn| drawn.channel_tolerance)
     }
