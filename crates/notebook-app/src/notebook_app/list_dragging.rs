@@ -96,9 +96,14 @@ impl NotebookApp {
             return false;
         };
         self.apply_action(lifted, time);
-        self.play_haptic(Haptic::Lifted);
+        self.play_lift_haptic();
         self.requests.push(HostRequest::Frame);
         true
+    }
+
+    fn play_lift_haptic(&mut self) {
+        self.list_drag.dragging.take_place_changes();
+        self.play_haptic(Haptic::Lifted);
     }
 
     fn play_list_drag_place_changes(&mut self) {
@@ -211,7 +216,7 @@ impl NotebookApp {
         let taken = moved != ListDragMove::NotTaken;
         if let ListDragMove::Lifted(lifted) = moved {
             self.apply_action(lifted, time);
-            self.play_haptic(Haptic::Lifted);
+            self.play_lift_haptic();
         }
         self.play_list_drag_place_changes();
         self.put_back_list_item_the_drag_let_go_of(time);

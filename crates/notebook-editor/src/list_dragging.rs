@@ -152,13 +152,10 @@ impl ListDragging {
         self.state = lifted(item, (at.x, notebook_y), scene, self.slide_time())
             .map_or(State::Idle, |lifted| State::Lifted(Box::new(lifted)));
         self.follow(at, scene.view, time);
-        self.place_changes = 0;
         self.lifted_item().map(Action::LiftListItem)
     }
 
-    /// How many times the place the lifted item would land at, its gap or its indent, has changed since this was last
-    /// asked, or since the item lifted, and starts the count again. A step that changes both, or several gaps at once,
-    /// is one change.
+    /// How often the lifted item's landing gap or indent has changed since this was last asked, once for each step.
     pub const fn take_place_changes(&mut self) -> u32 {
         std::mem::replace(&mut self.place_changes, 0)
     }
@@ -219,7 +216,6 @@ impl ListDragging {
                     self.state = lifted(item, (press_x, press_y), scene, self.slide_time())
                         .map_or(State::Idle, |lifted| State::Lifted(Box::new(lifted)));
                     self.follow(point, scene.view, time);
-                    self.place_changes = 0;
                     if let Some(item) = self.lifted_item() {
                         return ListDragMove::Lifted(Action::LiftListItem(item));
                     }
@@ -378,9 +374,7 @@ impl ListDragging {
             indent_step: lifted.indent_step,
         };
         let place = list_drag_place(&lifted.item, &lifted_extents, &other_extents, pointer);
-        if (place.gap, place.indent) != (lifted.place.gap, lifted.place.indent) {
-            self.place_changes += 1;
-        }
+        self.place_changes += u32::from(!place.lands_as(&lifted.place));
         lifted.place = place;
         for (slide, shift) in lifted.slides.iter_mut().zip(&lifted.place.shifts) {
             if slide.to != *shift {

@@ -38,6 +38,14 @@ pub struct ListDragPlace {
     pub shifts: Vec<i64>,
 }
 
+impl ListDragPlace {
+    /// Whether the item would land in the same gap and at the same indent as at `other`.
+    #[must_use]
+    pub fn lands_as(&self, other: &Self) -> bool {
+        (self.gap, self.indent) == (other.gap, other.indent)
+    }
+}
+
 /// Where `item` would land with the pointer at `pointer`, with its blocks and the other blocks of its list where
 /// layout places them, `lifted` and `others`, in order.
 ///
