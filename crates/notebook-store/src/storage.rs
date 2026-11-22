@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::choices::read_choices;
 use crate::database::{Database, DatabaseError};
 use crate::error::StoreError;
 use crate::library_file::open_library_file;
@@ -258,6 +259,7 @@ fn answer<D: Database>(
             Ok(StorageAnswer::TextSize(read_text_size(open(library)?)?))
         }
         StorageRequest::ReadSidebars => Ok(StorageAnswer::Sidebars(read_sidebars(open(library)?)?)),
+        StorageRequest::ReadChoices => Ok(StorageAnswer::Choices(read_choices(open(library)?)?)),
         StorageRequest::ReadAtLaunch(launch) => {
             let notebook = read_at_launch(open(library)?, &launch)?;
             Ok(StorageAnswer::ReadAtLaunch(notebook.map(Box::new)))

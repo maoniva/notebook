@@ -823,8 +823,9 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    Backward is the same with `<`, `>` turned round and `DESC`. Each statement is one seek in an index and then
    reads only the rows it returns, so the cost depends on the size of a screen, not of the notebook.
 
-The answer holds the notebooks, the note order and whether dates read as relative, the notebook's id and name, the
-notes in order, the anchor, and the blocks read, each tagged with its note's id, in notebook order. Scrolling asks
+The answer holds the notebooks, the notebook's id and name, the notes in order, the anchor, and the blocks read,
+each tagged with its note's id, in notebook order. The choices are read before it ("Reading the choices"), since
+the read at launch takes the note order and the current notebook as values. Scrolling asks
 for more blocks with the same step 5 from another block.
 
 ## The note order in every read
@@ -905,6 +906,19 @@ SELECT sidebar, width, open FROM saved_sidebars;
 The answer is at most two rows. It is a request of its own, before the read at launch, because an open sidebar
 takes its width from the app area, and the width left for text is part of the text layout environment the read at
 launch names. The app waits for it where it waits for the text size.
+
+## Reading the choices
+
+One request with no arguments, sent with the read of the sidebars, and waited for where it is:
+
+```sql
+SELECT dates_read_as_relative FROM saved_choices WHERE only_row = 1;
+```
+
+No row answers that the person never changed a choice. A save of the choices inserts the row with the other
+columns at their defaults, the note order Written and no current notebook, and otherwise updates only the columns
+it carries, so the ticket that builds one choice never writes over another (ticket #128 built how dates read; the
+note order and the current notebook join the request and the save with the tickets that build them).
 
 ## Searching
 
@@ -1338,7 +1352,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` added `saved_choices`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 

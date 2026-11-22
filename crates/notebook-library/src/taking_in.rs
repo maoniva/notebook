@@ -36,6 +36,9 @@ impl OpenLibrary {
             (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
                 self.saving.take_in_sidebars(sidebars);
             }
+            (AwaitedAnswer::Choices, StorageAnswer::Choices(choices)) => {
+                self.saving.take_in_choices(choices);
+            }
             (
                 AwaitedAnswer::Launch {
                     blocks_before,
