@@ -1,0 +1,44 @@
+# On the iPhone, while the keyboard is up, a tap on the paper above a note's first block or below its last puts the
+# caret at the note's start or end and shows the toolbar, as the owner asked on 21 November 2026: the note is
+# already being edited, and the paper has no caret of the platform's to tap in place. With the keyboard down the
+# same tap only places the caret and raises the keyboard, as a first tap on the text does
+# (tap-beside-a-note-raises-the-keyboard-on-ios). Typing hides the toolbar as before.
+#
+# The note is shorter than the viewport, so its note view is as tall as the viewport, 844 pixels.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect text input requests start, changed geometry
+
+tap at 195 800
+refresh
+expect caret at note 1 block 1 offset 35
+expect text input requests changed selection, raise keyboard
+expect no toolbar
+
+keyboard shows 300 pixels tall
+refresh
+platform selects 6 to 6
+refresh
+expect no toolbar
+
+tap at 195 20
+refresh
+expect caret at note 1 block 1 offset 0
+expect text input requests changed selection, raise keyboard
+expect toolbar at 16 306 358 by 50
+
+tap at 195 520
+refresh
+expect caret at note 1 block 1 offset 35
+expect toolbar at 16 306 358 by 50
+
+type "!"
+refresh
+expect no toolbar
+expect note 1 blocks body "Lunch with Sam on March 14 at noon.!"
