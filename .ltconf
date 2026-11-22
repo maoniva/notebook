@@ -28,6 +28,7 @@ tasks:
   clipboard: tools/clipboard-linux.sh
   end-to-end: tools/end-to-end-linux.sh
   sync-worker-test: tools/sync-worker.sh test
+  deploy-sync-worker-test: tools/deploy-sync-worker-test.sh
   sync-worker-dev:
     cmd: tools/sync-worker.sh dev
     class: light
