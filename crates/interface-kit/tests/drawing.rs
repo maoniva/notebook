@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList, PathStep};
+use drawing::{Colour, DisplayItem, DisplayList, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 use host_contract::PointerPhase;
 use interface_kit::{Button, Picture, PictureStep, Row, RowItem, Theme};
@@ -9,13 +9,7 @@ use crate::support::{mouse, row_of};
 #[derive(Debug, PartialEq)]
 enum Drawn {
     Rounded(Rect, f32, Colour),
-    Shadow {
-        rect: Rect,
-        corner_radius: f32,
-        drop: f32,
-        blur_deviation: f32,
-        colour: Colour,
-    },
+    Shadow(RoundedRectShadow),
     Line(Rect, Colour),
     Stroke(Vec<PathStep>, f32, Colour),
     Glyphs {
@@ -69,19 +63,7 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
                 colour,
             } => Drawn::Rounded(*rect, *corner_radius, *colour),
             DisplayItem::FillRect { rect, colour } => Drawn::Line(*rect, *colour),
-            DisplayItem::RoundedRectShadow {
-                rect,
-                corner_radius,
-                drop,
-                blur_deviation,
-                colour,
-            } => Drawn::Shadow {
-                rect: *rect,
-                corner_radius: *corner_radius,
-                drop: *drop,
-                blur_deviation: *blur_deviation,
-                colour: *colour,
-            },
+            DisplayItem::RoundedRectShadow(shadow) => Drawn::Shadow(*shadow),
             DisplayItem::StrokePath {
                 path,
                 width,
@@ -139,13 +121,13 @@ fn a_row_draws_its_soft_shadow_glass_and_edge_then_its_controls_clipped_to_the_b
     assert_eq!(
         drawn(&row)[..2],
         [
-            Drawn::Shadow {
+            Drawn::Shadow(RoundedRectShadow {
                 rect: Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
                 corner_radius: 18.0,
                 drop: 3.0,
                 blur_deviation: 6.0,
                 colour: SHADOW,
-            },
+            }),
             Drawn::Rounded(
                 Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
                 18.0,

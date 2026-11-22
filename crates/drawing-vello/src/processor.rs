@@ -4,7 +4,9 @@ use vello_cpu::kurbo::{self, Affine};
 use vello_cpu::peniko;
 use vello_cpu::{RenderContext, Resources};
 
-use crate::display_list_drawing::{PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs};
+use crate::display_list_drawing::{
+    BlurredRoundedRect, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
+};
 use crate::{Image, ImageSize};
 
 /// Draws display lists into images on the processor, on the calling thread, keeping what it prepared for each font
@@ -98,16 +100,14 @@ impl VelloCanvas for ProcessorCanvas<'_> {
     fn fill_path_with_blurred_rounded_rect(
         &mut self,
         path: &kurbo::BezPath,
-        rect: &kurbo::Rect,
-        corner_radius: f32,
-        vello_blur_deviation: f32,
+        blurred: &BlurredRoundedRect,
     ) {
         self.context.set_fill_rule(peniko::Fill::EvenOdd);
         self.context.fill_blurred_rounded_rect_in(
             path,
-            rect,
-            corner_radius,
-            vello_blur_deviation,
+            &blurred.rect,
+            blurred.corner_radius,
+            blurred.vello_blur_deviation,
             false,
         );
         self.context.set_fill_rule(peniko::Fill::NonZero);

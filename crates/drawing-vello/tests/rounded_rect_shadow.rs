@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, RoundedRectShadow};
 use drawing_vello::ProcessorRenderer;
 use geometry::{Point, Rect, Size};
 
@@ -15,13 +15,13 @@ fn shadow_alpha(image: &drawing_vello::Image, x: usize, y: usize) -> u8 {
 
 fn shadow_of_a_bar() -> drawing_vello::Image {
     let mut display_list = DisplayList::new();
-    display_list.push(DisplayItem::RoundedRectShadow {
+    display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
         rect: Rect::new(Point::new(40.0, 40.0), Size::new(120.0, 36.0)),
         corner_radius: 18.0,
         drop: 4.0,
         blur_deviation: 6.0,
         colour: SHADOW,
-    });
+    }));
     ProcessorRenderer::new().draw(&display_list, 200, 120)
 }
 

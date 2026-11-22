@@ -109,7 +109,7 @@ fn drawn_block_with(
                 count: glyph_run.glyphs.len(),
             },
             DisplayItem::FillRoundedRect { .. }
-            | DisplayItem::RoundedRectShadow { .. }
+            | DisplayItem::RoundedRectShadow(_)
             | DisplayItem::StrokePath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }

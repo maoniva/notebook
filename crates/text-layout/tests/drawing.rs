@@ -24,7 +24,7 @@ fn glyph_runs_of(text: &str, origin: Point) -> Vec<drawing::GlyphRun> {
             DisplayItem::GlyphRun(glyph_run) => glyph_run.clone(),
             DisplayItem::FillRect { .. }
             | DisplayItem::FillRoundedRect { .. }
-            | DisplayItem::RoundedRectShadow { .. }
+            | DisplayItem::RoundedRectShadow(_)
             | DisplayItem::StrokePath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }

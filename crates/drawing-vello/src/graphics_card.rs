@@ -13,7 +13,9 @@ pub use preparation::{
 };
 pub use surface::GraphicsCardSurface;
 
-use crate::display_list_drawing::{PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs};
+use crate::display_list_drawing::{
+    BlurredRoundedRect, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
+};
 
 const SURFACE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
 const FIRST_SIZE: FrameSize = FrameSize {
@@ -193,16 +195,14 @@ impl VelloCanvas for GraphicsCardCanvas<'_> {
     fn fill_path_with_blurred_rounded_rect(
         &mut self,
         path: &kurbo::BezPath,
-        rect: &kurbo::Rect,
-        corner_radius: f32,
-        vello_blur_deviation: f32,
+        blurred: &BlurredRoundedRect,
     ) {
         self.scene.set_fill_rule(peniko::Fill::EvenOdd);
         self.scene.fill_blurred_rounded_rect_in(
             path,
-            rect,
-            corner_radius,
-            vello_blur_deviation,
+            &blurred.rect,
+            blurred.corner_radius,
+            blurred.vello_blur_deviation,
             false,
         );
         self.scene.set_fill_rule(peniko::Fill::NonZero);

@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep};
+use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 
 use super::{PointerLook, Row, RowItem};
@@ -9,13 +9,13 @@ impl Row {
     pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
         let rect = self.rect();
         let radius = rect.size.height / 2.0;
-        display_list.push(DisplayItem::RoundedRectShadow {
+        display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
             rect,
             corner_radius: radius,
             drop: f32::from(theme.sizes.row_shadow_drop),
             blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
             colour: theme.row_shadow,
-        });
+        }));
         rounded(display_list, rect, radius, theme.row_fill);
         let edge_width = f32::from(theme.sizes.row_edge_width);
         display_list.push(DisplayItem::StrokePath {

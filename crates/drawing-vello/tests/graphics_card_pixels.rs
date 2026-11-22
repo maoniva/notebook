@@ -1,4 +1,6 @@
-use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep};
+use drawing::{
+    Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep, RoundedRectShadow,
+};
 use drawing_vello::{
     GRAPHICS_CARD_CHANNEL_DIFFERENCE, Image, ImageSize, PreparationSettings, ProcessorRenderer,
     RendererPreparation,
@@ -43,7 +45,7 @@ fn page_with_a_paragraph() -> DisplayList {
         corner_radius: 8.0,
         colour: Colour::opaque(200, 40, 40),
     });
-    display_list.push(DisplayItem::RoundedRectShadow {
+    display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
         rect: Rect::new(Point::new(160.0, 150.0), Size::new(180.0, 36.0)),
         corner_radius: 18.0,
         drop: 3.0,
@@ -54,7 +56,7 @@ fn page_with_a_paragraph() -> DisplayList {
             blue: 0,
             alpha: 40,
         },
-    });
+    }));
     paragraph.draw(
         Point::new(20.0, 12.0),
         TextColours {
