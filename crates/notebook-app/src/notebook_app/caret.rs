@@ -86,7 +86,8 @@ impl NotebookApp {
         let lifted = self.wakes.list_drag_hold_is_due(time) && self.lift_held_list_item(time);
         let blink = self.wakes.caret_blink_is_due(time);
         let scrolled = self.wake_scroll_views(time);
-        if lifted || blink || scrolled {
+        let dates = self.relative_dates_are_due(time);
+        if lifted || blink || scrolled || dates {
             self.requests.push(HostRequest::Frame);
             EventOutcome::Handled
         } else {

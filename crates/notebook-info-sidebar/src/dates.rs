@@ -14,9 +14,10 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// `date` in words at `now`: as how long ago, in its largest whole unit, such as "5m ago" or "3 days ago", or in
-/// full, such as "Nov 22, 9:00 AM", with the year when it is not the year of `now`. A full date is in UTC
-/// (`docs/not-yet.md`).
+/// `date` in words at `now`, as how long ago or in full.
+///
+/// How long ago is in its largest whole unit, such as "5m ago" or "3 days ago". In full, it is such as
+/// "Nov 22, 9:00 AM", with the year when it is not the year of `now`, in UTC (`docs/not-yet.md`).
 #[must_use]
 pub fn date_words(date: Time, now: Time, read: DatesRead) -> String {
     match read {

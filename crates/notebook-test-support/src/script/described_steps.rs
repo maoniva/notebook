@@ -58,6 +58,7 @@ pub enum DescribedExpectation {
     None(ControlName),
     States(ControlName, Vec<ControlState>),
     Holds(ControlName, Vec<HeldControl>),
+    Reads(ControlName, Option<String>),
 }
 
 /// The word for each role in a script.
@@ -130,11 +131,15 @@ fn mouse(values: &mut Values, step: PointerStep) -> Result<Step, String> {
 
 fn read_expect(values: &mut Values) -> Result<Step, String> {
     let name = control_name(values)?;
-    let what = values.one_of("at, is or holds", &[("at", 0), ("is", 1), ("holds", 2)])?;
+    let what = values.one_of(
+        "at, is, holds or reads",
+        &[("at", 0), ("is", 1), ("holds", 2), ("reads", 3)],
+    )?;
     let expectation = match what {
         0 => DescribedExpectation::At(name, rect(values)?),
         1 => DescribedExpectation::States(name, states(values)?),
-        _ => DescribedExpectation::Holds(name, held_controls(values)?),
+        2 => DescribedExpectation::Holds(name, held_controls(values)?),
+        _ => DescribedExpectation::Reads(name, read_value(values)?),
     };
     Ok(Step::Described(DescribedStep::Expect(expectation)))
 }
@@ -182,6 +187,17 @@ fn rect(values: &mut Values) -> Result<Rect, String> {
     values.exactly("by")?;
     let height = values.number("a height in pixels")?;
     Ok(Rect::new(Point::new(x, y), Size::new(width, height)))
+}
+
+fn read_value(values: &mut Values) -> Result<Option<String>, String> {
+    if values.next_is("nothing") {
+        values.exactly("nothing")?;
+        return Ok(None);
+    }
+    match values.peek() {
+        Some(word) if word.quoted => Ok(Some(values.word("a value")?.text.clone())),
+        _ => Err(missing("a value in quotes, or nothing", values)),
+    }
 }
 
 fn states(values: &mut Values) -> Result<Vec<ControlState>, String> {

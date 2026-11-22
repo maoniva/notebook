@@ -1572,6 +1572,7 @@ dependencies = [
  "notebook-drawing",
  "notebook-editing",
  "notebook-editor",
+ "notebook-info-sidebar",
  "notebook-library",
  "notebook-model",
  "notebook-store",

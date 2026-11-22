@@ -4,7 +4,7 @@ use notebook_model::Time;
 
 const NOW: Time = Time::from_unix_millis(1_795_338_000_000);
 
-fn before_now(seconds: i64) -> Time {
+const fn before_now(seconds: i64) -> Time {
     Time::from_unix_millis(NOW.unix_millis() - seconds * 1000)
 }
 

@@ -22,6 +22,7 @@ impl NotebookApp {
         self.advance_new_note_control(state, time, shift);
         self.place_new_note_pull(state);
         self.place_toolbar_for_frame(state, time, shift);
+        self.place_info_sidebar_for_frame(state, time);
         self.wakes.caret_blink = self
             .caret_to_draw()
             .and_then(|_| self.caret_blink.next_change(time));

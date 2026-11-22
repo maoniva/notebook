@@ -65,6 +65,22 @@ fn check_described(
             ))
         }
         DescribedExpectation::None(name) => check_none(described, name),
+        DescribedExpectation::Reads(name, expected) => {
+            let value = &one_control(described, name)?.value;
+            if value == expected {
+                return Ok(());
+            }
+            let words = |value: &Option<String>| {
+                value
+                    .as_ref()
+                    .map_or_else(|| "nothing".to_owned(), |text| format!("\"{text}\""))
+            };
+            Err(format!(
+                "expected {name} reads {}, but it reads {}",
+                words(expected),
+                words(value)
+            ))
+        }
         DescribedExpectation::States(name, expected) => {
             let states = states_of(one_control(described, name)?);
             if states == *expected {

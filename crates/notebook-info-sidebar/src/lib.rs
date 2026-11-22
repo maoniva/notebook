@@ -5,6 +5,10 @@
 
 mod dates;
 mod header_places;
+mod info_sidebar;
 
 pub use dates::date_words;
-pub use header_places::{HEADER_HEIGHT, HeaderPlace, HeaderRoom, NoteTextOnScreen, place_headers};
+pub use header_places::{
+    HEADER_HEIGHT, HeaderPlace, HeaderRoom, NoteTextOnScreen, PIN_TOP_WITH_A_MOUSE, place_headers,
+};
+pub use info_sidebar::{HeaderNote, InfoSidebar, InfoSidebarScene};
