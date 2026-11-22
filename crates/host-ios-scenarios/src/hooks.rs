@@ -265,26 +265,7 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
                 );
             }
         }
-        "caret" => {
-            if let Some(selected) = text_view.selectedTextRange() {
-                let view: &UIView = text_view.as_ref();
-                write_point(
-                    view.convertRect_toView(
-                        text_view.caretRectForPosition(&selected.start()),
-                        None,
-                    ),
-                );
-            }
-        }
-        "nearest" => {
-            let view: &UIView = text_view.as_ref();
-            let in_view = view.convertPoint_fromView(window_point(argument), None);
-            if let Some(position) = text_view.closestPositionToPoint(in_view) {
-                write_point(
-                    view.convertRect_toView(text_view.caretRectForPosition(&position), None),
-                );
-            }
-        }
+        "caret" | "nearest" => write_reference_place(text_view, verb, argument),
         "undo" | "redo" => {
             if let Some(history) = text_view.undoManager() {
                 if verb == "undo" {
@@ -431,6 +412,20 @@ fn reference_state(text_view: &UITextView) -> InputState {
         text: text_view.text().to_string(),
         selection,
         marked,
+    }
+}
+
+fn write_reference_place(text_view: &UITextView, verb: &str, argument: &str) {
+    let view: &UIView = text_view.as_ref();
+    let position = if verb == "caret" {
+        text_view
+            .selectedTextRange()
+            .map(|selected| selected.start())
+    } else {
+        text_view.closestPositionToPoint(view.convertPoint_fromView(window_point(argument), None))
+    };
+    if let Some(position) = position {
+        write_point(view.convertRect_toView(text_view.caretRectForPosition(&position), None));
     }
 }
 
