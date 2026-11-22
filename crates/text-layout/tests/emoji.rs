@@ -98,7 +98,7 @@ fn an_emoji_keeps_the_line_height_and_baseline_of_text_without_one() {
 fn an_emoji_font_changes_the_layout_fingerprint() {
     assert_eq!(
         with_emoji_font().layout_fingerprint(),
-        [189, 94, 62, 93, 19, 118, 98, 206]
+        [82, 55, 225, 188, 178, 49, 255, 110]
     );
 }
 
@@ -189,4 +189,31 @@ fn how_the_emoji_font_is_sized_changes_the_layout_fingerprint() {
         core_text.layout_fingerprint(),
         with_emoji_font().layout_fingerprint()
     );
+}
+
+fn draws_from_the_emoji_font(text: &str) -> Vec<bool> {
+    let paragraph = with_emoji_font().lay_out_paragraph(Paragraph::plain(text, BODY), WIDE);
+    let mut display_list = DisplayList::new();
+    paragraph.draw(
+        Point::default(),
+        TextColours {
+            ink: Colour::BLACK,
+            highlight: Colour::WHITE,
+        },
+        &mut display_list,
+    );
+    display_list
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::GlyphRun(glyph_run) => Some(glyph_run.font.table(*b"CBDT").is_some()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_character_the_bundled_fonts_cover_is_an_emoji_when_the_emoji_variation_selector_follows_it() {
+    assert_eq!(draws_from_the_emoji_font("a©\u{fe0f}b"), [false, true, false]);
+    assert_eq!(draws_from_the_emoji_font("a©b"), [false]);
 }

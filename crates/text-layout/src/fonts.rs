@@ -27,6 +27,13 @@ const FONT_STACK: [FontFamilyName<'static>; 2] = [
     FontFamilyName::Generic(GenericFamily::Emoji),
 ];
 
+const EMOJI_FIRST_FONT_STACK: [FontFamilyName<'static>; 2] = [
+    FontFamilyName::Generic(GenericFamily::Emoji),
+    FontFamilyName::named(BUNDLED_FAMILY),
+];
+
+const EMOJI_VARIATION_SELECTOR: char = '\u{fe0f}';
+
 const BUNDLED_FONT_FILES: [&[u8]; 4] = [
     include_bytes!("../../../assets/fonts/Inter-Latin.ttf"),
     include_bytes!("../../../assets/fonts/Inter-Latin-Italic.ttf"),
@@ -245,6 +252,12 @@ impl Fonts {
                 builder.push(StyleProperty::Brush(Highlighted(true)), range);
             }
         }
+        for emoji_presentation in emoji_presentation_ranges(paragraph.text) {
+            builder.push(
+                StyleProperty::FontFamily(FontFamily::List(EMOJI_FIRST_FONT_STACK[..].into())),
+                emoji_presentation,
+            );
+        }
         for emoji in emoji_spacings {
             builder.push(
                 StyleProperty::LetterSpacing(emoji.spacing),
@@ -256,4 +269,17 @@ impl Fonts {
         layout.break_all_lines(Some(f32::from(text_width)));
         layout
     }
+}
+
+/// Each character with the emoji variation selector after it, with the selector: such a character is drawn from the
+/// emoji font when the font has it, as Core Text draws ©️ and ™️, though a bundled font has a glyph for it.
+fn emoji_presentation_ranges(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    let mut before = None;
+    text.char_indices().filter_map(move |(offset, character)| {
+        let base = before.replace(offset);
+        (character == EMOJI_VARIATION_SELECTOR)
+            .then_some(base)
+            .flatten()
+            .map(|start| start..offset + EMOJI_VARIATION_SELECTOR.len_utf8())
+    })
 }
