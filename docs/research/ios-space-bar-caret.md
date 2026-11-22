@@ -133,8 +133,9 @@ With the host's floating caret built, on 22 November 2026 on `phase-1-fixes` mer
 | s19 bottom: scrolled; the caret after the lift | 6,468 points; 5,892 points above the screen | 1,258 points; 529 points from the top, above the keyboard |
 | s19 top: scrolled; the caret after the lift | did not scroll in this run (it did in the first, above) | 1,517 points; 58 points from the top, below the status bar |
 
-The app's largest step is the steps of the keyboard's own points, which it sends at about 30 a second here against
-`UITextView`'s 60; both move by fractions of a point between them.
+Both floating carets moved 2.3 points a refresh while the finger moved, 60 times in `UITextView` and 58 in the
+app; the app's one step of 4.6 is a refresh that passed without a move. Why that refresh was missed was not looked
+into.
 
 ## What follows for a design
 
