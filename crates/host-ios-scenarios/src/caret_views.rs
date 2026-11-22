@@ -9,7 +9,8 @@ const CARET_VIEW_CLASS: &str = "UIStandardTextCursorView";
 const DEEPEST_VIEW: usize = 16;
 const DEEPEST_CARET_LAYER: usize = 4;
 
-/// Every caret view of the platform's under `root`, as they show on screen now, mid-animation included: for each, its
+/// Every caret view of the platform's under `root`, and the host's own caret in the text while the keyboard floats the
+/// caret, as they show on screen now, mid-animation included: for each, its
 /// left edge, top edge and height in the window, its opacity, its tint colour and the colour it fills itself with, as
 /// `x,y,height,opacity,tint,fill`, joined by `;`, or `-` when there is none. A colour is `red/green/blue/alpha`, each
 /// from 0 to 1, or `none`.
@@ -27,9 +28,12 @@ fn gather(view: &UIView, found: &mut Vec<String>, depth: usize) {
     if depth > DEEPEST_VIEW || view.isHidden() {
         return;
     }
-    if view.class().name().to_str() == Ok(CARET_VIEW_CLASS)
-        && let Some(superview) = view.superview()
-    {
+    let is_caret = view.class().name().to_str() == Ok(CARET_VIEW_CLASS)
+        || view
+            .layer()
+            .name()
+            .is_some_and(|name| name.to_string() == host_ios::TEXT_CARET_LAYER_NAME);
+    if is_caret && let Some(superview) = view.superview() {
         let layer = view.layer();
         // SAFETY: a layer's presentation layer is a copy of it that Core Animation keeps for the screen, or none.
         let shown = unsafe { layer.presentationLayer() }.unwrap_or(layer);

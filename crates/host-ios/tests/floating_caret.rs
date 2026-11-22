@@ -117,7 +117,7 @@ fn the_caret_in_the_text_shows_as_a_ghost_when_the_floating_caret_is_a_line_abov
 }
 
 #[test]
-fn the_floating_caret_stays_on_screen_while_the_text_scrolls_under_it() {
+fn the_floating_caret_scrolls_with_the_text_as_in_uitextview() {
     let mut caret = FloatingCaret::default();
     caret.begin(5.0, 1641.0);
     caret.text_scrolled(240.0);
@@ -126,7 +126,7 @@ fn the_floating_caret_stays_on_screen_while_the_text_scrolls_under_it() {
         caret.floating_box(TEXT_CARET_AT_THE_START),
         Some(CaretBox {
             x: 4.0,
-            y: 1870.0,
+            y: 1630.0,
             width: 2.0,
             height: 22.0
         })
@@ -134,85 +134,96 @@ fn the_floating_caret_stays_on_screen_while_the_text_scrolls_under_it() {
 }
 
 #[test]
-fn the_keyboards_later_points_land_where_the_text_has_scrolled_to() {
+fn the_caret_in_the_text_follows_the_text_scrolling_down_on_the_last_line_shown() {
     let mut caret = FloatingCaret::default();
-    caret.begin(5.0, 1641.0);
-    caret.text_scrolled(240.0);
-    caret.move_to(5.0, 1652.8);
+    caret.begin(49.3, 1720.0);
 
-    assert_eq!(caret.in_text(5.0, 1652.8), (5.0, 1892.8));
     assert_eq!(
-        caret.floating_box(TEXT_CARET_AT_THE_START),
-        Some(CaretBox {
-            x: 4.0,
-            y: 1881.8,
-            width: 2.0,
-            height: 22.0
-        })
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN, 12.5),
+        Some((49.3, 1717.0))
     );
 }
 
 #[test]
-fn a_new_float_starts_from_the_keyboards_own_point() {
+fn the_caret_in_the_text_follows_the_text_scrolling_up_on_the_first_line_shown() {
     let mut caret = FloatingCaret::default();
-    caret.begin(5.0, 1641.0);
-    caret.text_scrolled(240.0);
-    caret.end();
-    caret.begin(5.0, 18.0);
+    caret.begin(49.3, 1260.0);
 
-    assert_eq!(caret.in_text(5.0, 18.0), (5.0, 18.0));
+    assert_eq!(
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN, -12.5),
+        Some((49.3, 1261.0))
+    );
 }
 
 #[test]
-fn the_caret_in_the_text_follows_a_floating_caret_held_above_the_text_shown_from_inside_it() {
+fn nothing_is_aimed_at_while_nothing_floats() {
+    let caret = FloatingCaret::default();
+
+    assert_eq!(
+        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN, 12.5),
+        None
+    );
+}
+
+#[test]
+fn the_keyboards_hit_test_inside_the_text_shown_lands_on_its_point() {
     let mut caret = FloatingCaret::default();
     caret.begin(5.0, 1500.0);
-    caret.text_scrolled(-300.0);
 
     assert_eq!(
-        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN),
-        Some((5.0, 1261.0))
+        caret.in_text_shown((5.0, 1700.0), 20.0, SHOWN),
+        Some((5.0, 1700.0))
     );
 }
 
 #[test]
-fn the_caret_in_the_text_follows_a_floating_caret_held_below_the_text_shown_from_inside_it() {
-    let mut caret = FloatingCaret::default();
-    caret.begin(5.0, 1752.8);
-
-    assert_eq!(
-        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN),
-        Some((5.0, 1717.0))
-    );
-}
-
-#[test]
-fn the_caret_in_the_text_follows_a_floating_caret_within_the_text_shown_to_its_middle() {
-    let mut caret = FloatingCaret::default();
-    caret.begin(49.3, 1500.0);
-
-    assert_eq!(
-        caret.text_caret_aim(TEXT_CARET_AT_THE_START, SHOWN),
-        Some((49.3, 1500.0))
-    );
-}
-
-#[test]
-fn the_keyboards_hit_test_past_the_text_shown_lands_inside_it() {
+fn the_keyboards_hit_test_past_the_text_shown_lands_inside_it_before_any_scroll() {
     let mut caret = FloatingCaret::default();
     caret.begin(5.0, 1500.0);
-    caret.text_scrolled(-300.0);
 
     assert_eq!(
-        caret.in_text_shown((5.0, 1500.0), 20.0, SHOWN),
-        (5.0, 1260.0)
+        caret.in_text_shown((5.0, 1200.0), 20.0, SHOWN),
+        Some((5.0, 1260.0))
     );
     assert_eq!(
         caret.in_text_shown((5.0, 2100.0), 20.0, SHOWN),
-        (5.0, 1718.0)
+        Some((5.0, 1718.0))
     );
+}
+
+#[test]
+fn after_the_text_scrolled_a_hit_test_past_the_text_shown_leaves_the_caret_where_the_scroll_put_it()
+{
+    let mut caret = FloatingCaret::default();
+    caret.begin(5.0, 1720.0);
+    caret.text_scrolled(3000.0);
+
+    assert_eq!(caret.in_text_shown((5.0, 1720.0), 20.0, SHOWN), None);
+}
+
+#[test]
+fn a_new_float_clamps_its_hit_tests_again() {
+    let mut caret = FloatingCaret::default();
+    caret.begin(5.0, 1720.0);
+    caret.text_scrolled(3000.0);
+    caret.end();
+    caret.begin(5.0, 1500.0);
+
     assert_eq!(
-        caret.in_text_shown((5.0, 1700.0), 20.0, SHOWN),
-        (5.0, 1400.0)
+        caret.in_text_shown((5.0, 1200.0), 20.0, SHOWN),
+        Some((5.0, 1260.0))
     );
+}
+
+#[test]
+fn the_ghost_fades_in_as_the_floating_caret_leaves_the_caret_in_the_text() {
+    assert!(TextCaretLook::Ghost.fades_in_after(TextCaretLook::Faded));
+    assert!(TextCaretLook::Ghost.fades_in_after(TextCaretLook::Usual));
+}
+
+#[test]
+fn the_ghost_does_not_fade_in_again_while_it_shows_nor_the_faded_caret_ever() {
+    assert!(!TextCaretLook::Ghost.fades_in_after(TextCaretLook::Ghost));
+    assert!(!TextCaretLook::Faded.fades_in_after(TextCaretLook::Ghost));
+    assert!(!TextCaretLook::Usual.fades_in_after(TextCaretLook::Ghost));
 }
