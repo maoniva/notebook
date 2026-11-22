@@ -115,8 +115,8 @@ as the Mac.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
-  the notes sidebar's button sits 8 to the right of it, centred on its height. Their labels are "Show notes
-  sidebar" and "Show info sidebar", and the sidebars' own are "Notes sidebar" and "Info sidebar"; the roles are
+  the notes sidebar's button sits 8 to the right of it, centred on its height. Their labels are "Show Notes
+  Sidebar" and "Show Info Sidebar", and the sidebars' own are "Notes Sidebar" and "Info Sidebar"; the roles are
   `docs/design/controls.md`'s.
 - **The window never shrinks by itself.** Closing a sidebar lowers the least width and leaves the window as it is
   (`docs/open-questions/0006-window-width-after-a-sidebar-closes.md`).

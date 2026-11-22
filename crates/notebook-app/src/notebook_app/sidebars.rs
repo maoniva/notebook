@@ -219,11 +219,11 @@ impl NotebookApp {
                 SidebarSide::Left,
                 (
                     interface_kit::ControlId::new("notes sidebar", 0),
-                    "Notes sidebar",
+                    "Notes Sidebar",
                 ),
                 (
                     interface_kit::ControlId::new("notes sidebar button", 0),
-                    "Show notes sidebar",
+                    "Show Notes Sidebar",
                 ),
             );
             for description in described {
