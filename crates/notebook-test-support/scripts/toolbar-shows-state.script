@@ -16,39 +16,39 @@ click at 95 293
 click at 95 293
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
 refresh
-expect toolbar controls list next bullet, outdent, indent, bold on, italic, underline, strikethrough, highlight, large heading, small heading, body on
+expect toolbar controls list next bullet, outdent, indent, bold on, italic, underline, strikethrough, large heading, small heading, body on
 
 wait 1000 ms
 click at 165 293
 click at 165 293
 expect selection from note 1 block 2 offset 9 to note 1 block 2 offset 14
 refresh
-expect toolbar controls list next bullet, outdent, indent, bold on, italic, underline, strikethrough, highlight on, large heading, small heading, body on
+expect toolbar controls list next bullet, outdent, indent, bold on, italic, underline, strikethrough, large heading, small heading, body on
 click control for italic
 refresh
-expect toolbar controls list next bullet, outdent, indent, bold on, italic on, underline, strikethrough, highlight on, large heading, small heading, body on
+expect toolbar controls list next bullet, outdent, indent, bold on, italic on, underline, strikethrough, large heading, small heading, body on
 
 # Grown into the heading, the selection holds a character without bold and blocks of two kinds.
 shift click at 600 257
 expect selection from note 1 block 2 offset 9 to note 1 block 1 offset 9
 refresh
-expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, large heading, small heading, body
 
 wait 1000 ms
 click at 120 257
 click at 120 257
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 9
 refresh
-expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading on, small heading, body
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, large heading on, small heading, body
 
 wait 1000 ms
 click at 120 327
 click at 120 327
 expect selection from note 1 block 3 offset 0 to note 1 block 3 offset 4
 refresh
-expect toolbar controls list next none, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body
+expect toolbar controls list next none, outdent, indent, bold, italic, underline, strikethrough, large heading, small heading, body
 click control for list
 refresh
 expect note 1 blocks large heading "Groceries", body "Milk and bread" bold 0 to 4 bold italic highlight 9 to 14, body "Eggs"
-expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, highlight, large heading, small heading, body on
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, large heading, small heading, body on
 refresh

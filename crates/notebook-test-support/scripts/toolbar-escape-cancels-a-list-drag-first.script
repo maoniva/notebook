@@ -18,7 +18,7 @@ click at 140 319
 click at 140 319
 refresh
 expect selection from note 1 block 3 offset 0 to note 1 block 3 offset 6
-expect toolbar at 12 263 354 by 36
+expect toolbar at 12 263 326 by 36
 
 press at 92 251
 move pointer to 92 299
@@ -34,7 +34,7 @@ expect no lifted item
 expect blocks drawn at 239 273 307
 release at 92 299
 refresh
-expect toolbar at 12 263 354 by 36
+expect toolbar at 12 263 326 by 36
 
 press keys for cancel
 expect handled

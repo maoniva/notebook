@@ -6,7 +6,7 @@
 # steps through AppKit's.
 #
 # The notebook opens at its end, 880 of 1480, where a double click selects "Line" of block 23 and the bar of a mouse,
-# 296 wide at 320, floats at 12 50. Its row of 354 scrolls inside it by at most 58. Bold starts 107 along the row,
+# 296 wide at 320, floats at 12 50. Its row of 326 scrolls inside it by at most 30. Bold starts 107 along the row,
 # at 119, and moves left by as far as the row is scrolled. Scrolling the row leaves the toolbar shown; the person
 # dragging the notebook hides it, and with it the row's scroller.
 
@@ -54,13 +54,13 @@ refresh
 expect selection from note 1 block 23 offset 0 to note 1 block 23 offset 4
 expect toolbar at 12 50 296 by 36
 expect scroller region "toolbar row" 12 50 296 36
-expect scroller "toolbar row" at 0 of 354
-expect scroller moves "toolbar row" 0 of 354 for jump
+expect scroller "toolbar row" at 0 of 326
+expect scroller moves "toolbar row" 0 of 326 for jump
 
 # A wheel over the bar that turns sideways is the row's: the platform's scroller moves 30.
 scroll 30 pixels right at 150 66
 refresh
-expect scroller "toolbar row" at 30 of 354
+expect scroller "toolbar row" at 30 of 326
 expect control for bold at 89 55, 26 by 26
 
 # A wheel over the bar that turns up and down is the notebook's, which the row's scroller lies inside: 3 lines of 10.
@@ -68,25 +68,25 @@ expect control for bold at 89 55, 26 by 26
 scroll 3 lines up at 150 66
 refresh
 expect scroller notebook at 850 of 1480
-expect scroller "toolbar row" at 30 of 354
+expect scroller "toolbar row" at 30 of 326
 expect toolbar at 12 80 296 by 36
 expect control for bold at 89 85, 26 by 26
 expect scroller region "toolbar row" 12 80 296 36
 scroll 3 lines down at 150 96
 refresh
 expect scroller notebook at 880 of 1480
-expect scroller moves "toolbar row" 30 of 354 for keep motion, 30 of 354 for keep motion
+expect scroller moves "toolbar row" 30 of 326 for keep motion, 30 of 326 for keep motion
 
-move scroller "toolbar row" to 30 dragging
+move scroller "toolbar row" to 20 dragging
 expect handled
 refresh
 expect toolbar at 12 50 296 by 36
-expect control for bold at 89 55, 26 by 26
+expect control for bold at 99 55, 26 by 26
 
-move scroller "toolbar row" to 58 decelerating
-move scroller "toolbar row" to 58 settled
+move scroller "toolbar row" to 30 decelerating
+move scroller "toolbar row" to 30 settled
 refresh
-expect control for bold at 61 55, 26 by 26
+expect control for bold at 89 55, 26 by 26
 expect scroller moves "toolbar row" none
 
 # A move of the notebook's scroller by the person hides the toolbar and removes the row's scroller.

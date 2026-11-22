@@ -30,7 +30,7 @@ expect handled
 refresh
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
 expect toolbar at 16 306 358 by 50
-expect toolbar controls cut, copy, bold, italic, underline, strikethrough, highlight, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+expect toolbar controls cut, copy, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
 
 # The keyboard going down and coming back leaves the toolbar where it is, since its place still fits.
 keyboard hides

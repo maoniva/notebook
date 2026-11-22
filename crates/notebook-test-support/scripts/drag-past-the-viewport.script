@@ -68,4 +68,4 @@ expect blocks loaded from note 1 block 1 to note 4 block 12
 
 # The release shows the toolbar over the selection.
 refresh
-expect toolbar at 63 168 354 by 36
+expect toolbar at 77 168 326 by 36

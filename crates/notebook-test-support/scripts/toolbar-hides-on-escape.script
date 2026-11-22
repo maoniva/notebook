@@ -13,7 +13,7 @@ refresh
 click at 350 279
 click at 350 279
 refresh
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36
 
 press keys for cancel
 expect handled
@@ -32,4 +32,4 @@ wait 1000 ms
 click at 350 279
 click at 350 279
 refresh
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36

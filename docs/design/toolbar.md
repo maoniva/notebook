@@ -71,16 +71,16 @@ From the leading end, with dividers (`|`) between groups:
 
 | Pointer | Controls |
 |---|---|
-| Finger | Cut \| Copy \| Paste \| bold, italic, underline, strikethrough, highlight \| list \| outdent, indent \| headings \| Select All \| undo, redo \| more |
-| Mouse or pen | list \| outdent, indent \| bold, italic, underline, strikethrough, highlight \| headings \| more |
+| Finger | Cut \| Copy \| Paste \| bold, italic, underline, strikethrough \| list \| outdent, indent \| headings \| Select All \| undo, redo \| more |
+| Mouse or pen | list \| outdent, indent \| bold, italic, underline, strikethrough \| headings \| more |
 
 - **Cut, Copy, Paste and Select All** are words, and each is in the row only while it applies, as the Swift app's
   were: Cut and Copy while the selection holds characters, Paste while the clipboard holds something the app can
   paste (a host says so through the service `CheckClipboard`, below), and Select All while the selection holds
   characters and is not the whole note. Each runs the action of the same name, as its keys do. A word's divider comes
   and goes with it. A mouse's toolbar has none of them: the keys and the platform's menus do that work there.
-- **Highlight** sits with the formats, though the Swift toolbar had none: Phase 1 has no other way to highlight with a
-  finger.
+- **Highlight** has no control, as on the Swift toolbar: the owner took it off on 21 November 2026, for now
+  (`docs/not-yet.md`). Its keys still highlight.
 - **The list control** is one control that shows the list kind a press gives next, in the order bullet, numbered,
   checkbox, none: bullet when the blocks the selection touches are not all one list kind, numbered when they are all
   bullets, checkbox when they are all numbered, and none when they are all checkboxes. A press runs `bullet`,
@@ -112,7 +112,7 @@ In pixels, which are points on Apple platforms.
 | Room between items | 2 | 2 |
 | Padding inside the bar, at the ends and above and below | 5 | 6 |
 | Divider: a line 1 wide with 3 on each side, this high | 16 | 20 |
-| Letters (B, I, U, S, the highlighted A), size and line | 14 / 18 | 17 / 22 |
+| Letters (B, I, U, S), size and line | 14 / 18 | 17 / 22 |
 | Words (Cut, the menu's items), size and line, with 10 on each side | 13 / 18 | 15 / 20 |
 | Segment of the headings, wide; the track's height | 30; 24 | 44; 32 |
 | Room before the headings' track | 3 | 3 |
@@ -129,7 +129,7 @@ on a grid of 24 units scaled to the picture's size, stroked with round ends at 1
 since Apple's symbols may not be bundled. The display list draws them with `DisplayItem::StrokePath` and
 `FillRoundedRect`, and the bar's clip with `DisplayItem::Clip`; both renderer targets draw these, and the test in
 `drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are letters drawn in their
-own formats, the highlighted A in highlight, and the headings' segments read T1, T2 and Aa.
+own formats, and the headings' segments read T1, T2 and Aa.
 
 ## Scrolling sideways
 

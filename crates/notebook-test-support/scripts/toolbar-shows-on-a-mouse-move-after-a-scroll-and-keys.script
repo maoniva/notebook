@@ -15,14 +15,14 @@ click at 350 279
 click at 350 279
 refresh
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36
 
 scroll 1 lines down
 refresh
 expect no toolbar
 move pointer to 400 307
 refresh
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36
 
 press keys for extend selection right
 press keys for extend selection left
@@ -31,4 +31,4 @@ expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 expect no toolbar
 move pointer to 410 307
 refresh
-expect toolbar at 179 222 354 by 36
+expect toolbar at 193 222 326 by 36
