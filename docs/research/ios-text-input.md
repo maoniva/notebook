@@ -79,6 +79,50 @@ and ⇧⌘Z, and UIKit's double tap, tap, triple tap and long press, then typing
   no scenario drives a handle drag that scrolls the stretch, so that case is unshown.
 - The keyboard rises on the tap that the scenarios start with, not at launch.
 
+## Every scenario, 21 November 2026
+
+Every scenario in `tools/ios-scenarios/` was run once at `76f7489` on `phase-1-fixes`, with a bundle made from
+`notebook-ios-scenarios`, each on the library its header names: `note.txt` for s1 to s8 and s12, `short-note.txt` for
+s9 and s11, the two short notes for s10, s16 and s17, and `long-note.txt` for s13 to s15. "Same" counts the steps
+whose dump is the same as `UITextView`'s; a check scenario's line is its own last line.
+
+| Scenario | Result |
+|---|---|
+| s1 typing, Return, joins, emoji and flag deletion | 5 of 9 the same; difference 1 below, issue #117 |
+| s2 autocorrect, double space, capitals, smart quotes | 6 of 6 |
+| s3 suggestion bar and the revert offer | 5 of 5 |
+| s4 undo and redo | 10 of 10 |
+| s5 Japanese Romaji and Kana | 6 of 6 and 3 of 3 |
+| s6 Chinese Pinyin | 7 of 7 |
+| s7 hardware keys | 14 of 16 the same; `down` and `shift-down` differ, difference 2 below |
+| s8 UIKit's own selection gestures | 6 of 6 |
+| s9 scrolling with a caret and a selection | all the same (the shots are for looking at) |
+| s10 pans that start on blank paper | as expected |
+| s11 the toolbar with a finger | as expected |
+| s12 a pan on the toolbar's row | as expected |
+| s13 a handle held at the edge | neither `UITextView` nor the app moved |
+| s14 edge scrolling | 9.6 lines a second against `UITextView`'s 120.6 (`docs/research/edge-scrolling.md`) |
+| s15 momentum's tail | moved 1,078.0 points against `UITextView`'s 1,106.0 |
+| s16 a new note raises the keyboard | as expected |
+| s17 a tap beside a note raises the keyboard | as expected |
+
+What the run before it found, and what changed:
+
+- **s10 and s11 failed, from the scenarios.** s10's pan on the paper below the last note found that paper down the
+  middle of the screen, where the keyboard lay over it: the launch's tap on the top of the screen and the scenario's
+  double tap on the margin are taps beside a note, which raise the keyboard since #87. The pan fell on the keyboard,
+  so the notebook did not scroll and the pull made no note. s10 now runs as two launches with the keyboard down
+  (`SCENARIO_KEYBOARD_DOWN`): the hold and the double tap, then the pans. s11 checked that a tap on the paper above
+  the note keeps the selection and hides the toolbar; since #87 that tap puts the caret at the note's start and,
+  with the keyboard up, shows the toolbar (`docs/design/toolbar.md`), and s11 now checks that. The launch's tap
+  stays for every other scenario: it focuses the text, of `UITextView` as of the app, and raises the keyboard.
+- **s1's differences are difference 1**, the same four steps, now issue #117.
+- **s7's one new difference was the driver's.** In the run before, every step after `typed` differed, as the app
+  typed "Hello" and `UITextView` "hello"; in this run both typed "hello", and on 20 November both typed "Hello". The
+  Shift of the first capital `hid.sh` sends after `select` is sometimes lost, on either side, so a `typed` that
+  differs only in that letter's case says nothing of the app. `line-end` was the same in this run; `down` and
+  `shift-down` still differ as difference 2 says.
+
 ## Versions
 
 | Part | Version |
