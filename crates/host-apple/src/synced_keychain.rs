@@ -91,7 +91,6 @@ impl PlatformKeyStore for SyncedKeychain {
     }
 }
 
-/// The Security framework's names for the keys and values of a keychain query.
 struct SecurityNames {
     class: &'static CFString,
     generic_password: &'static CFString,
