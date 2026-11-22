@@ -296,21 +296,18 @@ bar and pressable.
 - Where the app draws the selection, with a mouse on the Mac and on Linux, the frame draws it before the toolbar,
   so it is beneath it already (`selection-beneath-the-toolbar-with-a-mouse`).
 - Where the host draws it (`HostAbilities::draws_selection`), it draws it in views of its own laid over the frame,
-  so each frame names what of the toolbar lies over it, `Frame::selection_cover`: the glass of the bar and of its
-  open menu, their shadow, fill and edge without their controls, drawn whole, with the rectangle the shadow reaches,
-  at the toolbar's opacity and scale (`selection-beneath-the-toolbar-with-a-finger`). The controls are left out,
-  since the glass under them already hides 92% of the selection and their ink is thin, and so that scrolling the
-  row changes nothing the host must draw again.
+  so the frame gives what goes over the selection apart, `Frame::over_selection`: the toolbar, and the paper's fade
+  under the covered top, which is drawn after it. The rest of the frame, in its display list, lies beneath the
+  host's selection views, and `over_selection` over them (`selection-beneath-the-toolbar-with-a-finger`). The fade
+  goes over the selection too, so the highlight fades out under the status bar as the notes do.
 - On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text
-  input view, which lies over the app's drawing layer; the platform's paste control lies over both. The host masks
-  the text input view's layer by what the cover leaves clear (`SelectionCoverLayers`): an image of it drawn once for
-  each cover, on the processor with the renderer the tests draw with (`host_apple::SelectionCoverMask`), with
-  white bands around it out to far beyond the view, all scaled together about the point the toolbar grows from, and
-  a white layer over the image at the opacity the toolbar lacks as it fades. So the selection shows 8% under the
-  bar's 92% fill, as beneath a drawn fill, and as much as the shadow leaves of the paper beside it. Masking takes no
-  touch from UIKit's gestures.
-- The mask is exact under the bar. Beside it, the selection is a few percent lighter than beneath a shadow drawn
-  over it (`docs/not-yet.md`, "The selection beneath the toolbar's shadow on iOS").
+  input view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws
+  `over_selection` onto a second Metal layer, see-through, in a view laid over the scroll view and under the
+  platform's paste control, which takes no touch (`LayerDrawing::add_layer_over_selection`). Both layers are drawn by
+  the one renderer and presented with the same commit, so the toolbar and the notes under it never show from
+  different frames. While a frame gives nothing to go over the selection, as while the person types or scrolls, the
+  second layer is hidden and nothing is drawn onto it, so a frame then costs what it did; while the toolbar shows, a
+  frame is two renders, the second of the toolbar alone.
 
 ## What a host does about the platform's edit menu
 
