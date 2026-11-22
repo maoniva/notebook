@@ -949,17 +949,26 @@ code units with the platforms' way of placing inserted and marked text, and the 
   it draws the platform's caret through `UITextInteraction` and the app knows nothing of it: a
   `UIStandardTextCursorView`, the platform's own caret view, in the text input view, centred on each point and as
   tall as the caret in the text, while the caret in the text is faded within 15 points of it and grey further away,
-  as in `UITextView` (`host_ios::FloatingCaret`). When the finger lifts, the floating caret settles onto the caret in
+  as in `UITextView` on the caret's line (`host_ios::FloatingCaret`); `UITextView` keeps it faded with the floating
+  caret on another line, and keeps the floating caret from going below the text's last line, where the host goes by
+  distance alone and where the keyboard's point is, as the owner judged right on the phone. When the finger lifts, the floating caret settles onto the caret in
   the text over 0.06 s and goes. While it floats, the platform's own caret is hidden by switching its
-  `UITextSelectionDisplayInteraction` off, and the host draws the caret in the text too, as a second
-  `UIStandardTextCursorView`: UIKit puts back the look of its own cursor view whenever it lays it out. The host tells
+  `UITextSelectionDisplayInteraction` off, and the host draws the caret in the text too, as a plain view in
+  `UITextView`'s grey, the label colour at 30% opacity: UIKit puts back the look of its own cursor view whenever it
+  lays it out, and a `UIStandardTextCursorView` keeps its own blue whatever tint it is given. The ghost fades in over
+  0.13 s. The host tells
   the app with `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, not as a drag of the selection, since iOS
   leaves its edit menu as it was (`docs/design/toolbar.md`), and does not tell the keyboard's input delegate of the
-  selection moves the float makes. Held past the top or the bottom of the text shown, the floating caret scrolls the scroll view as a
-  selection handle held there does, at the same speeds, and keeps its place on screen while the text moves under
-  it; the host puts the caret in the text nearest it, kept within the text shown. The keyboard does not see that
-  scroll: its later points, and its hit tests through `closestPositionToPoint:`, are moved by as much as the text
-  scrolled, so that lifting the finger leaves the selection where the scroll took it. Across notes nothing changes:
+  selection moves the float makes. The keyboard's points are in the text input view, which scrolls with the text, so
+  the floating caret scrolls with the text, as in `UITextView`. Brought near the top or the bottom of the text shown,
+  it scrolls the scroll view as `UITextView` does, from where and at the speeds it does
+  (`host_ios::FLOATING_CARET_EDGE_RULES`), which differ from a selection handle's; whether it is held there is
+  decided at each point the keyboard sends, so a finger that is never still stops the scroll once the text has
+  carried the floating caret back inside. Meanwhile the host puts the caret in the text on the line at that edge,
+  inside the text shown. It departs from `UITextView` in one way: after the text scrolled, a hit test the keyboard asks
+  for outside the text shown leaves the caret in the text where it is, so that lifting the finger leaves the caret on
+  screen where the person took it, where `UITextView` puts it back near where the hold began. Across notes nothing
+  changes:
   the input text holds every block on screen, so the keyboard's hit tests reach the notes around the selection.
 
 ### Settled by the iOS editor
@@ -1004,7 +1013,7 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   draws each frame at the display's own rate on an iPhone with a display of 120 hertz.
 - **Edge scrolling under the status bar and over the keyboard.** While a finger drags a selection handle, the host
   scrolls where `UITextView` would: from the status bar's bottom down, and from 23 points past the top of the home
-  indicator or of the keyboard, whichever is higher (`HandleEdgeScrolling`, `docs/research/edge-scrolling.md`).
+  indicator or of the keyboard, whichever is higher (`EdgeScrolling`, `docs/research/edge-scrolling.md`).
 - **Wakes.** `ScrollerHost::wake_at` is followed with an `NSTimer` on the main run loop in its common modes
   (`apple::WakeTimer`, shared with the macOS host), set after every call into the host and every layout pass.
 

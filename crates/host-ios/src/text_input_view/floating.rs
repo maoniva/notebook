@@ -1,8 +1,8 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
-use objc2::{DefinedClass, MainThreadOnly, msg_send, sel};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNumber, NSString, NSValue};
 use objc2_quartz_core::{
@@ -13,12 +13,17 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
-use crate::floating_caret::{CaretBox, FloatingCaret, TextCaretLook, TextShown};
+use crate::floating_caret::{
+    CaretBox, FloatingCaret, GHOST_CARET_FADE_SECONDS, TEXT_CARET_LAYER_NAME, TextCaretLook,
+    TextShown,
+};
 use crate::text_positions::TextPosition;
 
 const FLOATING_CARET_SETTLE_SECONDS: f64 = 0.06;
 
 const FADED_TEXT_CARET_ALPHA: f64 = 0.01;
+
+const GHOST_CARET_OPACITY: f64 = 0.3;
 
 /// What the text input view keeps while the keyboard's space bar floats the caret.
 #[derive(Default)]
@@ -26,6 +31,7 @@ pub struct FloatingCaretState {
     caret: RefCell<FloatingCaret>,
     view: RefCell<Option<Retained<UIView>>>,
     text_caret_view: RefCell<Option<Retained<UIView>>>,
+    text_caret_look: Cell<Option<TextCaretLook>>,
 }
 
 impl FloatingCaretState {
@@ -130,33 +136,35 @@ impl TextInputView {
         Some(self.convertPoint_toView(middle, None))
     }
 
-    /// Where a point the keyboard gives lies in the text, after the text scrolled under the floating caret, kept within
-    /// the text shown while the caret floats.
+    /// Where a hit test the keyboard asks for at `point` lands while the caret floats: inside the text shown, or on
+    /// the caret in the text, left where an edge scroll put it.
     pub fn keyboard_point_in_text(&self, point: CGPoint) -> CGPoint {
         let floating = &self.ivars().floating;
-        let (Some(text_caret), Some(scroll_view), true) = (
+        let (Some(text_caret), Some(shown), true) = (
             self.text_caret_box(),
-            self.ivars().scroll_view.load(),
+            self.text_shown(),
             floating.is_floating(),
         ) else {
             return point;
         };
-        let seen = scroll_view.seen_span();
-        let offset = scroll_view.contentOffset().y;
-        let shown = TextShown {
-            top: offset + seen.top,
-            bottom: offset + seen.bottom,
-        };
-        let (x, y) =
-            floating
-                .caret
-                .borrow()
-                .in_text_shown((point.x, point.y), text_caret.height, shown);
-        CGPoint::new(x, y)
+        floating
+            .caret
+            .borrow()
+            .in_text_shown((point.x, point.y), text_caret.height, shown)
+            .map_or_else(
+                || {
+                    CGPoint::new(
+                        text_caret.x + text_caret.width / 2.0,
+                        text_caret.y + text_caret.height / 2.0,
+                    )
+                },
+                |(x, y)| CGPoint::new(x, y),
+            )
     }
 
-    /// The text scrolled by `scrolled` points under the floating caret, held at an edge: the floating caret keeps its
-    /// place on screen, and the caret in the text follows it, as the keyboard sends no point while the finger rests.
+    /// The text scrolled by `scrolled` points with the floating caret held at an edge: the floating caret scrolls with
+    /// it, and the caret in the text follows on the line at that edge, as the keyboard sends no point while the
+    /// finger rests.
     pub fn follow_scroll_with_floating_caret(&self, scrolled: f64) {
         if scrolled.abs() < f64::EPSILON {
             return;
@@ -166,24 +174,15 @@ impl TextInputView {
             .caret
             .borrow_mut()
             .text_scrolled(scrolled);
-        let Some(text_caret) = self.text_caret_box() else {
+        let (Some(text_caret), Some(shown)) = (self.text_caret_box(), self.text_shown()) else {
             return;
-        };
-        let Some(scroll_view) = self.ivars().scroll_view.load() else {
-            return;
-        };
-        let seen = scroll_view.seen_span();
-        let offset = scroll_view.contentOffset().y;
-        let shown = TextShown {
-            top: offset + seen.top,
-            bottom: offset + seen.bottom,
         };
         let aim = self
             .ivars()
             .floating
             .caret
             .borrow()
-            .text_caret_aim(text_caret, shown);
+            .text_caret_aim(text_caret, shown, scrolled);
         let units = aim.and_then(|(x, y)| {
             self.closest(CGPoint::new(x, y), None)
                 .and_then(|position| TextPosition::units_of(&position))
@@ -198,6 +197,16 @@ impl TextInputView {
             }
         }
         self.show_floating_caret();
+    }
+
+    fn text_shown(&self) -> Option<TextShown> {
+        let scroll_view = self.ivars().scroll_view.load()?;
+        let seen = scroll_view.seen_span();
+        let offset = scroll_view.contentOffset().y;
+        Some(TextShown {
+            top: offset + seen.top,
+            bottom: offset + seen.bottom,
+        })
     }
 
     /// Shows the caret in the text faded or as a ghost again after UIKit laid out its selection views, which puts the
@@ -261,6 +270,12 @@ impl TextInputView {
                 display.setActivated(!floating);
             }
         }
+        let earlier_look = self
+            .ivars()
+            .floating
+            .text_caret_look
+            .replace(Some(look))
+            .unwrap_or(TextCaretLook::Usual);
         let mut text_caret_view = self.ivars().floating.text_caret_view.borrow_mut();
         let (Some(text_caret), true) = (text_caret, floating) else {
             if let Some(view) = text_caret_view.as_ref() {
@@ -269,22 +284,34 @@ impl TextInputView {
             return;
         };
         let view = text_caret_view.get_or_insert_with(|| {
-            let view = platform_caret_view_or_plain(self);
+            let view = plain_text_caret_view_in_ghost_grey(self.mtm());
             self.addSubview(&view);
             view
         });
         view.setHidden(false);
         view.setFrame(cg_rect(text_caret));
-        if look == TextCaretLook::Ghost {
-            view.setAlpha(1.0);
-            // SAFETY: a view takes any colour or none as its tint colour.
-            unsafe { view.setTintColor(Some(&UIColor::systemGrayColor())) };
-        } else {
-            view.setAlpha(FADED_TEXT_CARET_ALPHA);
-            // SAFETY: as above.
-            unsafe { view.setTintColor(None) };
+        if look.fades_in_after(earlier_look) {
+            fade_in(view);
+        } else if look != TextCaretLook::Ghost {
+            view.layer().removeAllAnimations();
         }
+        view.setAlpha(if look == TextCaretLook::Ghost {
+            1.0
+        } else {
+            FADED_TEXT_CARET_ALPHA
+        });
     }
+}
+
+fn plain_text_caret_view_in_ghost_grey(mtm: MainThreadMarker) -> Retained<UIView> {
+    let view = UIView::new(mtm);
+    view.setBackgroundColor(Some(
+        &UIColor::labelColor().colorWithAlphaComponent(GHOST_CARET_OPACITY),
+    ));
+    let layer = view.layer();
+    layer.setCornerRadius(1.0);
+    layer.setName(Some(&NSString::from_str(TEXT_CARET_LAYER_NAME)));
+    view
 }
 
 fn platform_caret_view_or_plain(text_input_view: &TextInputView) -> Retained<UIView> {
@@ -339,6 +366,16 @@ fn settle_onto_text_caret(view: &UIView, text_caret: Option<CaretBox>) {
         &shown_until_settled,
         Some(&NSString::from_str("shown until settled")),
     );
+}
+
+fn fade_in(view: &UIView) {
+    let fade = CABasicAnimation::animationWithKeyPath(Some(&NSString::from_str("opacity")));
+    let faded = NSNumber::new_f64(FADED_TEXT_CARET_ALPHA);
+    // SAFETY: an animation of `opacity` takes an NSNumber as its `fromValue`.
+    unsafe { fade.setFromValue(Some(&faded)) };
+    fade.setDuration(GHOST_CARET_FADE_SECONDS);
+    view.layer()
+        .addAnimation_forKey(&fade, Some(&NSString::from_str("ghost fade")));
 }
 
 const fn cg_rect(caret_box: CaretBox) -> CGRect {

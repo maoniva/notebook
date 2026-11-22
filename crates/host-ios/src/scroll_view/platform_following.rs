@@ -9,7 +9,7 @@ use objc2_ui_kit::{
 };
 
 use super::HostScrollView;
-use crate::handle_edge_scrolling::SeenSpan;
+use crate::edge_scrolling::SeenSpan;
 use crate::keyboard_following::KeyboardMove;
 use crate::text_input_view::TextInputView;
 use host_apple::{ScrollerHost, ViewSize};

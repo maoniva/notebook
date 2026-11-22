@@ -195,6 +195,14 @@ async def main(udid, steps):
                 offsets = [(0.0, 0.0)] + list(zip(values[3::2], values[4::2]))
                 points = [f"{space[0] + dx:.1f},{space[1] + dy:.1f}" for dx, dy in offsets]
                 await client.send_events(drag(",".join([str(value) for value in values[:3]] + points)))
+            elif verb == "spaceglide":
+                keys = await stable_keymap(client)
+                space = keys.get(" ")
+                if space is None:
+                    raise SystemExit(f"no space key; keys: {sorted(keys)}")
+                before, approach, hold, jitter, period, dx, dy = (float(value) for value in argument.split(","))
+                await client.send_events(glide(",".join(str(value) for value in (
+                    before, approach, hold, jitter, period, space[0], space[1], space[0] + dx, space[1] + dy))))
             elif verb == "glide":
                 await client.send_events(glide(argument))
             elif verb == "bgshot":
