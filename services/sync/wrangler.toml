@@ -1,0 +1,33 @@
+name = "notebook-sync"
+main = "src/index.ts"
+compatibility_date = "2026-10-19"
+workers_dev = false
+send_metrics = false
+
+[vars]
+TOMBSTONE_RETENTION_MS = "7776000000"
+BLOB_GRACE_MS = "86400000"
+QUOTA_BYTES = "5368709120"
+RATE_LIMIT_REQUESTS = "1200"
+RATE_LIMIT_WINDOW_MS = "60000"
+HELLO_TIMEOUT_MS = "10000"
+
+[[durable_objects.bindings]]
+name = "LIBRARIES"
+class_name = "Library"
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "Directory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Library", "Directory"]
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "notebook-sync-blobs"
+
+[dev]
+ip = "127.0.0.1"
+port = 8787
