@@ -103,6 +103,7 @@ impl ScriptRun {
             app,
             host.state_at(scene.app_area, scene.scale),
             host.words(),
+            scene.test_host_step.as_deref(),
         )
         .map_err(failure)?
         else {

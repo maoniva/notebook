@@ -65,6 +65,8 @@ pub struct Scene {
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
     pub first_step_line: usize,
+    /// The script's first step that only the test host can take, in the script's words.
+    pub test_host_step: Option<String>,
 }
 
 /// Which sidebars open at a first launch, when the library file holds none the device kept.
@@ -268,6 +270,7 @@ impl SceneLines {
                 .sidebars_at_first_launch
                 .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
+            test_host_step: None,
         })
     }
 }

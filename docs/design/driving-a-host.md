@@ -94,7 +94,9 @@ windowing libraries and `notebook-desktop` never reaches the runner.
 - **The scene's host must be this host.** A script names the host abilities it runs under. The driver refuses a
   script whose abilities and preferences differ from what the real host reports, since a driven window cannot
   pretend to be another platform. A script that names several hosts runs under the one this host is, and a script
-  that names none of them is reported as not run on this host, not as failed.
+  that names none of them is reported as not run on this host, not as failed. So is a script with a step that only
+  the test host can take, one telling the app what a real platform decides itself, such as its appearance or how
+  far its window can grow.
 - **Images.** The driver saves the images the host presents, as `frame-<n>.png`, numbered in the order presented:
   the first 100 as they come, and of a script that presents more, such as a scroll across the large library, only
   the last 10 besides, kept in memory and saved when the script ends, passed or failed. The report names every frame
