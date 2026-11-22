@@ -154,7 +154,7 @@ impl<A: App> DrivenWindow<A> {
                 TextInputRequest::EndComposing => {
                     let _ = self.host.with_text_input_at(self.time, unmark);
                 }
-                TextInputRequest::Changed(_) => {}
+                TextInputRequest::Changed(_) | TextInputRequest::RaiseKeyboard => {}
             }
         }
         if let Some(shape) = self.host.take_pointer_shape() {

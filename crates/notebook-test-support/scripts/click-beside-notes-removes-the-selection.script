@@ -25,17 +25,27 @@ expect notebook height 1121
 click at 100 283
 click at 100 283
 expect selection from note 1 block 2 offset 4 to note 1 block 2 offset 10
+refresh
+expect frame
 wait 1000 ms
 click at 240 40
 expect handled
 expect caret at note 1 block 1 offset 0
+refresh
+expect frame
+expect no selection drawn
 
 # Selected again, then a click in the margin below the last block.
 wait 1000 ms
 click at 100 283
 click at 100 283
 expect selection from note 1 block 2 offset 4 to note 1 block 2 offset 10
+refresh
+expect frame
 wait 1000 ms
 click at 240 500
 expect handled
 expect caret at note 1 block 2 offset 21
+refresh
+expect frame
+expect no selection drawn

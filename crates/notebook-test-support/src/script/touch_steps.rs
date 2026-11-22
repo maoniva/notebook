@@ -115,7 +115,7 @@ fn read_expect_text_input_requests(values: &mut Values) -> Result<Step, String> 
 
 fn written_text_input_request(words: &[&str]) -> Result<String, String> {
     match words {
-        ["start" | "stop"] | ["end", "composing"] => Ok(words.join(" ")),
+        ["start" | "stop"] | ["end", "composing"] | ["raise", "keyboard"] => Ok(words.join(" ")),
         ["changed", parts @ ..] if !parts.is_empty() => {
             let mut changes = InputChanges::default();
             for (index, part) in parts.iter().enumerate() {
@@ -136,7 +136,7 @@ fn written_text_input_request(words: &[&str]) -> Result<String, String> {
             Ok(WrittenTextInputRequest(&TextInputRequest::Changed(changes)).to_string())
         }
         _ => Err(format!(
-            "expected a text input request: start, stop, end composing or changed, but found \"{}\"",
+            "expected a text input request: start, stop, end composing, raise keyboard or changed, but found \"{}\"",
             words.join(" ")
         )),
     }
@@ -151,6 +151,7 @@ impl fmt::Display for WrittenTextInputRequest<'_> {
             TextInputRequest::Start { .. } => write!(f, "start"),
             TextInputRequest::Stop => write!(f, "stop"),
             TextInputRequest::EndComposing => write!(f, "end composing"),
+            TextInputRequest::RaiseKeyboard => write!(f, "raise keyboard"),
             TextInputRequest::Changed(changes) => {
                 let parts: Vec<&str> = [
                     (changes.text, "text"),

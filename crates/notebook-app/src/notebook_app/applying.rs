@@ -354,6 +354,7 @@ impl NotebookApp {
             Ask::ReadClipboard => self.read_clipboard(),
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
+            Ask::RaiseKeyboard => self.raise_keyboard(),
             Ask::TellTextInput(change) => {
                 self.caret_blink.restart(time);
                 self.requests.push(HostRequest::Frame);

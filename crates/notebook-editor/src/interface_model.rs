@@ -250,6 +250,8 @@ pub enum Ask {
     EndPlatformComposing,
     /// Tell the platform's text input that the selection changed, or the text and the selection.
     TellTextInput(TextInputChange),
+    /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
+    RaiseKeyboard,
 }
 
 /// Blocks an action needs that are not loaded, which the app reads before applying it again.

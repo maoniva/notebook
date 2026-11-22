@@ -114,6 +114,7 @@ impl HostContentView {
                     context.invalidateCharacterCoordinates();
                 }
             }
+            TextInputRequest::RaiseKeyboard => {}
             TextInputRequest::EndComposing => {
                 if let Some(context) = self.inputContext() {
                     context.discardMarkedText();

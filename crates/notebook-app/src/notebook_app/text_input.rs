@@ -42,6 +42,13 @@ impl NotebookApp {
         }
     }
 
+    pub(super) fn raise_keyboard(&mut self) {
+        if self.text_input_started {
+            self.requests
+                .push(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
+        }
+    }
+
     pub(super) fn follow_shown_blocks_with_input_text(&mut self, shift: NotesShift) {
         let viewport_place = self
             .view

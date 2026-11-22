@@ -1,0 +1,27 @@
+# A new note is revealed the way a caret move reveals it: after the jump that puts the new note's view at the top of
+# the viewport, the caret is moved clear of the keyboard and of the toolbar's reach below the caret, when the
+# keyboard is up already. On an iPhone held sideways the keyboard leaves 190 pixels of the 390, and the new note's
+# margin alone would put the caret behind the toolbar's reach. Revealed, the caret's bottom is at the top of that
+# reach, 58 pixels above the keyboard, so its top is at 190 - 58 - 26 = 106, whatever the note's margins are.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios
+app area 844 by 390
+launched at 2026-11-19 09:00:00
+
+refresh
+covered insets 0 47 21 47
+refresh
+platform selects 0 to 0
+keyboard shows 200 pixels tall
+refresh
+press keys for new note
+expect caret at note 3 block 1 offset 0
+refresh
+expect caret rect at 0 answered at 101 106 2 by 26
+input method commits "Eggs"
+expect note 3 blocks body "Eggs"
+refresh
