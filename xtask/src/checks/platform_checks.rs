@@ -7,13 +7,13 @@ use crate::workspace::Workspace;
 pub const CHECK: Check = Check {
     name: "platform-checks",
     rule: 5,
-    summary: "a check for the platform appears only in host",
+    summary: "a check for the platform appears only in the crates layers.toml lists under platform-crates",
     limits: Some("platform checks made at run time other than std::env::consts (docs/not-yet.md)"),
     run,
 };
 
-const HOST_CRATE: &str = "host";
-const PROBLEM: &str = "checks the platform; outside host, code asks about a host ability";
+const PROBLEM: &str =
+    "checks the platform; outside the platform crates, code asks about a host ability";
 const PLATFORM_PREDICATES: &[&str] = &[
     "target_os",
     "target_family",
@@ -31,20 +31,22 @@ const MANIFEST_NAME: &str = "Cargo.toml";
 const MANIFEST_TARGET_TABLES: &[&str] = &["[target.", "[[target.", "target."];
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
+    let layers = workspace.layers()?;
     let files = workspace.source_files()?;
+    let in_platform_crate = |file: &SourceFile| {
+        file.crate_name
+            .as_deref()
+            .is_some_and(|name| layers.is_platform_crate(name))
+    };
     let mut violations = Vec::new();
-    for file in files
-        .rust
-        .iter()
-        .filter(|file| !file.is_in_crate(HOST_CRATE))
-    {
+    for file in files.rust.iter().filter(|file| !in_platform_crate(file)) {
         for line in platform_check_lines(file) {
             violations.push(line_violation(5, &file.path, line, PROBLEM));
         }
     }
     let manifests = files.other.iter().filter(|file| {
         (file.path == MANIFEST_NAME || file.path.ends_with(&format!("/{MANIFEST_NAME}")))
-            && !file.is_in_crate(HOST_CRATE)
+            && !in_platform_crate(file)
     });
     for manifest in manifests {
         for (index, line) in manifest.text.lines().enumerate() {

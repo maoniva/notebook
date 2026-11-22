@@ -257,7 +257,7 @@ Every step means what it means on the test host, with these differences:
   and, under Xvfb on Linux, on the software driver; the driven window reads each frame back after presenting it. The
   stored images and the test host are drawn by the processor target (vello_cpu). **The rule for stored images:** a
   frame drawn on the graphics card may differ from the stored image by at most 2 in any channel of any pixel, and one
-  drawn on the processor not at all; the driver takes the number from the host (`host::driven::FRAME_CHANNEL_TOLERANCE`,
+  drawn on the processor not at all; the driver takes the number from the host (`host_driving::driven::FRAME_CHANNEL_TOLERANCE`,
   which is `drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`). On 19 November 2026 every stored image a script
   compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded rectangle in
   `toolbar-shown-over-a-selection`, 8 pixels at 2. On Linux the same day, every script passed on the software driver

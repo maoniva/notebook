@@ -54,11 +54,18 @@ the `notebook-` prefix. Crates without it are kit crates.
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another. A host draws every frame through it and names its renderer in one place. | A renderer |
-| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for tests, and a surface of the graphics card (vello_gpu through wgpu), for the apps, on a graphics card or on the software driver (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal` or `vulkan`, which the host turns on for Apple targets and for Linux. | Anything else |
+| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for tests, and a surface of the graphics card (vello_gpu through wgpu), for the apps, on a graphics card or on the software driver (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal` or `vulkan`, which the hosts turn on for Apple targets and for Linux. | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
-| `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
+| `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
+| `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the rules for an app in a scroll view the host owns; the UTF-16 document; the key rule; child scroll views; drawing onto a Metal layer; the main thread's wake and the wake timer | Notebook types |
+| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics | Notebook types |
+| `host-linux` | The host for Linux, on winit: its window, drawn on the graphics card through Vulkan, the window's input and input methods, and the X11 clipboard | Notebook types |
+| `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard | Notebook types |
+| `host-shared` | What every host shares: the frame log, the data folder rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
 | `host-test` | The test host | A window |
+| `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
+| `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
@@ -74,6 +81,9 @@ the `notebook-` prefix. Crates without it are kit crates.
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
 
+Code that only a test or a test tool runs, such as a driven window or a trace of scrolling, lives in a test-only
+crate, which the programs that ship cannot depend on (ADR 0016, `docs/design/host-crates.md`).
+
 ### Layers
 
 A crate depends only on crates in a lower layer.
@@ -88,15 +98,15 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry
 
 adapters, used only by layer 6 and by tests:
-   host    host-test    drawing-vello    notebook-store-sqlite
+   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite
 
 used only by tests and tools:
-   notebook-test-support
+   notebook-test-support    host-driving    host-test-apps
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
 and `notebook-ios` are the programs in `apps/`, `notebook-script-driver` is the developer program that runs a script
-against the real program, on Linux so far (`docs/design/driving-a-host.md`), and `xtask` holds the checks. The
+against the real program (`docs/design/driving-a-host.md`), and `xtask` holds the checks. The
 script driver and `xtask` are tools, the only programs that may use the test-only crate. The file also lists the
 kit crates and which crates may see each heavy library, and the folders where `unsafe` may appear.
 
@@ -104,19 +114,21 @@ kit crates and which crates may see each heavy library, and the folders where `u
 
 1. A crate depends only on crates in a lower layer.
 2. A kit crate never depends on a `notebook-` crate.
-3. Heavy libraries appear only in the crates that wrap them: graphics and windowing libraries in `host`,
-   `drawing-vello`, and the renderer in `drawing-vello` alone; Apple bindings in `host`, and in `drawing-vello`
-   only as the graphics card library reaches them; the SQLite driver in
+3. Heavy libraries appear only in the crates that wrap them: windowing libraries in `host-linux` and
+   `host-driving`, graphics libraries in `drawing-vello`, and the renderer in `drawing-vello` alone; Apple bindings
+   in `host-apple`, `host-macos`, `host-ios` and `host-driving`, and in `drawing-vello` and `host-linux` only as
+   the graphics card and windowing libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
    libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
 4. Database queries appear only in `notebook-store`.
-5. A check for the platform (`cfg(target_os)` and the like) appears only in `host`. Everything else asks about a
-   host ability (ADR 0006).
+5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
+   `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
 6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.
 7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
    The check runs the linter for `wasm32-unknown-unknown` and `aarch64-linux-android`, and for
-   `aarch64-apple-darwin` and `aarch64-apple-ios` with the adapters added, so the host's Apple code is checked from
-   Linux. It leaves out the programs, the tools and the test-only crate, which never ship there, and what
+   `aarch64-apple-darwin` and `aarch64-apple-ios` with the adapters and the test-only platform crates added, so the
+   hosts' Apple code is checked from Linux. It leaves out the programs, the tools and the other test-only crates,
+   which never ship there, and what
    `docs/research/apple-check-from-linux.md` says cannot be checked without a Mac.
 8. A source file stays under about 500 lines and a test file under about 800. A crate stays under about 20,000
    lines; one that passes that is split along a concept.
@@ -252,9 +264,9 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Text layout | parley | `text-layout` |
 | Renderer in the apps | vello_gpu on the graphics card, through wgpu: Metal on macOS, presented inside the scroll view's commit; Vulkan on Linux, on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0010, `docs/design/drawing-on-linux.md`) | `drawing-vello` |
 | Renderer in tests | vello_cpu, on the processor, from the same drawing calls (ADR 0010) | `drawing-vello` |
-| Windows on Linux | winit | `host` |
-| The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host` |
-| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host` |
+| Windows on Linux | winit | `host-linux` |
+| The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
+| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 
 The clipboard is clipboard-rs rather than the survey's arboard because arboard writes only text, HTML and images
@@ -438,7 +450,7 @@ app is within it. It is not part of `livetree task speed`, which runs on Linux.
 - **Wide, not deep.** Crates that sit beside each other build in parallel.
 - **The daily loop needs no graphics card.** Tests of shared code run on the test host and `drawing-vello`'s
   processor target, and no test makes a device; the one check that does is its own task, `graphics-card-pixels`.
-  The graphics card target is built with the feature `vulkan` on Linux, which `host` turns on, so a build of the
+  The graphics card target is built with the feature `vulkan` on Linux, which `host-linux` turns on, so a build of the
   workspace on Linux compiles wgpu, naga and vello_gpu once, in an adapter below every Notebook crate (rule 3), and
   links them into every test program that uses `drawing-vello`, without calling them.
 - **One test program per crate,** because each test file is otherwise a separate link.

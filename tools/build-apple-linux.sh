@@ -6,16 +6,23 @@
 # with clang, and records the SDK's version in the binary with -platform_version, as Apple's linker does on the Mac:
 # iOS and AppKit decide from that version which of their older behaviours the app gets. The lowest system version is
 # the one a build on the Mac records: 17.0 for iOS, which tools/bundle-ios.sh builds with, and Rust's own default for
-# macOS, since the Mac's build sets none. Run it through livetree, as `livetree task --heavy -- <this> <platform>`.
+# macOS, since the Mac's build sets none. A second argument names another program of the workspace to build for the
+# platform in place of the app, such as notebook-script-driver for macOS, at the same place under its own name. Run
+# it through livetree, as `livetree task --heavy -- <this> <platform> [program]`.
 #
-# Usage: tools/build-apple-linux.sh ios|macos
+# Usage: tools/build-apple-linux.sh ios|macos [program]
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 
-[ $# -eq 1 ] || { echo "usage: $0 ios|macos" >&2; exit 2; }
-choose_apple_platform "$1" "usage: $0 ios|macos"
+[ $# -eq 1 ] || [ $# -eq 2 ] || { echo "usage: $0 ios|macos [program]" >&2; exit 2; }
+choose_apple_platform "$1" "usage: $0 ios|macos [program]"
+if [ "$apple_platform" = ios ]; then
+    program=${2:-notebook-ios}
+else
+    program=${2:-notebook-desktop}
+fi
 [ -d "$sdk_link" ] || { echo "No $sdk_prefix SDK at $sdk_link: run tools/setup-apple-linux.sh $1" >&2; exit 1; }
 for command in clang llvm-ar; do
     command -v "$command" >/dev/null || { echo "$command is missing: run tools/setup-linux.sh" >&2; exit 1; }
@@ -34,7 +41,7 @@ if [ "$apple_platform" = ios ]; then
         CARGO_TARGET_AARCH64_APPLE_IOS_LINKER=$linker \
         CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS="-C linker-flavor=ld64.lld -C link-arg=-platform_version \
 -C link-arg=ios -C link-arg=$minimum_ios -C link-arg=$sdk_version" \
-        cargo build --locked --release -p notebook-ios --bin notebook-ios --target aarch64-apple-ios
+        cargo build --locked --release -p "$program" --bin "$program" --target aarch64-apple-ios
 else
     minimum_macos=$(env -u MACOSX_DEPLOYMENT_TARGET rustc --print deployment-target --target aarch64-apple-darwin \
         | sed -n 's/^MACOSX_DEPLOYMENT_TARGET=//p')
@@ -44,5 +51,5 @@ else
         CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$linker" \
         CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C linker-flavor=ld64.lld -C link-arg=-platform_version \
 -C link-arg=macos -C link-arg=$minimum_macos -C link-arg=$sdk_version" \
-        cargo build --locked --release -p notebook-desktop --bin notebook-desktop --target aarch64-apple-darwin
+        cargo build --locked --release -p "$program" --bin "$program" --target aarch64-apple-darwin
 fi

@@ -818,19 +818,24 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 name = "host"
 version = "0.0.0"
 dependencies = [
- "clipboard-rs",
+ "host-linux",
+ "host-macos",
+]
+
+[[package]]
+name = "host-apple"
+version = "0.0.0"
+dependencies = [
  "drawing",
  "drawing-vello",
  "geometry",
  "host-contract",
+ "host-shared",
+ "host-test-apps",
  "objc2",
- "objc2-app-kit",
  "objc2-core-foundation",
- "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
- "objc2-ui-kit",
- "winit",
 ]
 
 [[package]]
@@ -842,11 +847,99 @@ dependencies = [
 ]
 
 [[package]]
+name = "host-driving"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-linux",
+ "host-macos",
+ "host-shared",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "winit",
+]
+
+[[package]]
+name = "host-ios"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
+]
+
+[[package]]
+name = "host-linux"
+version = "0.0.0"
+dependencies = [
+ "clipboard-rs",
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "winit",
+]
+
+[[package]]
+name = "host-macos"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+]
+
+[[package]]
+name = "host-shared"
+version = "0.0.0"
+dependencies = [
+ "host-contract",
+]
+
+[[package]]
 name = "host-test"
 version = "0.0.0"
 dependencies = [
  "drawing",
  "drawing-vello",
+ "geometry",
+ "host-contract",
+]
+
+[[package]]
+name = "host-test-apps"
+version = "0.0.0"
+dependencies = [
+ "drawing",
  "geometry",
  "host-contract",
 ]
@@ -1513,7 +1606,7 @@ dependencies = [
 name = "notebook-ios"
 version = "0.0.0"
 dependencies = [
- "host",
+ "host-ios",
  "notebook-app",
  "notebook-store-sqlite",
 ]
@@ -1540,8 +1633,8 @@ version = "0.0.0"
 dependencies = [
  "drawing-vello",
  "geometry",
- "host",
  "host-contract",
+ "host-driving",
  "notebook-app",
  "notebook-model",
  "notebook-store-sqlite",

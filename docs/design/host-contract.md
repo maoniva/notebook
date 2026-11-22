@@ -813,7 +813,7 @@ contract (`docs/research/apple-skeleton.md` has the run):
 
 Ticket #54 built the iOS host's text input to this contract: a view that answers `UITextInput` from the app's
 `TextInputDocument`, with `UITextInteraction` on it. It settled these points, with no change to the contract's
-types. What the iOS and macOS hosts share of it is in `host::apple`: `Utf16Document`, the document counted in UTF-16
+types. What the iOS and macOS hosts share of it is in `host-apple`: `Utf16Document`, the document counted in UTF-16
 code units with the platforms' way of placing inserted and marked text, and the text input part of `ScrollerHost`.
 
 - **Where the text input view lies.** The view is a subview of the scroll view, from the top of its content, as
@@ -1029,7 +1029,7 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   as `HOST_WINDOW_REGION` counts. `maximised` is `AppKit`'s zoomed. `WindowPlaced` is sent after `Started`,
   whenever the window moves, resizes or zooms, and before `Background` and `CloseRequested`.
 
-What the two Apple hosts share lives in `crates/host/src/apple/`. It is built on every platform, so its logic is
+What the two Apple hosts share lives in `crates/host-apple`. It is built on every platform, so its logic is
 tested on Linux:
 
 - `ScrollerHost`, the contract's rules for an app in a host that owns its scroller, without the scroller. Each host

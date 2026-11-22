@@ -1,4 +1,4 @@
-use crate::fixture::{ALLOW_HINT, small_workspace};
+use crate::fixture::{ALLOW_HINT, SMALL_LAYERS, small_workspace};
 
 const NOT_CHECKED: &str = "  not checked: platform checks made at run time other than std::env::consts (docs/not-yet.md)\n";
 
@@ -14,8 +14,8 @@ fn a_platform_check_outside_host_fails_naming_the_file_and_line() {
     assert_eq!(
         outcome.output,
         "platform-checks | crates/notebook-view/src/lib.rs | rule 5: \
-         crates/notebook-view/src/lib.rs:4 checks the platform; outside host, code asks about a host \
-         ability\n\
+         crates/notebook-view/src/lib.rs:4 checks the platform; outside the platform crates, code asks \
+         about a host ability\n\
          platform-checks: 1 failure\n"
             .to_owned()
             + NOT_CHECKED
@@ -41,14 +41,14 @@ fn cfg_macros_attributes_and_the_platform_constants_each_fail() {
         lines,
         [
             "platform-checks | crates/notebook-app/src/lib.rs | rule 5: \
-             crates/notebook-app/src/lib.rs:1 checks the platform; outside host, code asks about a \
-             host ability",
+             crates/notebook-app/src/lib.rs:1 checks the platform; outside the platform crates, code asks \
+             about a host ability",
             "platform-checks | crates/notebook-app/src/lib.rs | rule 5: \
-             crates/notebook-app/src/lib.rs:3 checks the platform; outside host, code asks about a \
-             host ability",
+             crates/notebook-app/src/lib.rs:3 checks the platform; outside the platform crates, code asks \
+             about a host ability",
             "platform-checks | crates/notebook-app/src/lib.rs | rule 5: \
-             crates/notebook-app/src/lib.rs:3 checks the platform; outside host, code asks about a \
-             host ability",
+             crates/notebook-app/src/lib.rs:3 checks the platform; outside the platform crates, code asks \
+             about a host ability",
             "platform-checks: 3 failures",
         ]
     );
@@ -67,7 +67,7 @@ fn a_dependency_for_one_platform_outside_host_fails() {
     assert_eq!(
         outcome.output,
         "platform-checks | crates/drawing-vello/Cargo.toml | rule 5: crates/drawing-vello/Cargo.toml:6 \
-         checks the platform; outside host, code asks about a host ability\n\
+         checks the platform; outside the platform crates, code asks about a host ability\n\
          platform-checks: 1 failure\n"
             .to_owned()
             + NOT_CHECKED + ALLOW_HINT
@@ -75,8 +75,9 @@ fn a_dependency_for_one_platform_outside_host_fails() {
 }
 
 #[test]
-fn platform_checks_in_host_pass() {
+fn platform_checks_in_a_platform_crate_pass() {
     let outcome = small_workspace("platform_check_in_host")
+        .layers(&format!("platform-crates = [\"host\"]\n{SMALL_LAYERS}"))
         .member("host", &[])
         .file(
             "crates/host/src/lib.rs",

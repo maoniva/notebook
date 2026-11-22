@@ -22,7 +22,7 @@ workspace = true
 [dependencies]
 drawing-vello = { path = "../../crates/drawing-vello" }
 geometry = { path = "../../crates/geometry" }
-host = { path = "../../crates/host" }
+host-driving = { path = "../../crates/host-driving" }
 host-contract = { path = "../../crates/host-contract" }
 notebook-app = { path = "../../crates/notebook-app" }
 notebook-model = { path = "../../crates/notebook-model" }

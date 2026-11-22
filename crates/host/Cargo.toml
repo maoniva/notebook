@@ -1,178 +1,20 @@
 [package]
 name = "host"
-description = "Runs any app that implements the host contract, with one folder per platform."
+description = "The one window of a desktop program, on its platform's own host: host-linux on Linux and host-macos on macOS."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-autotests = false
 
 [lib]
 test = false
 doctest = false
 
-[[test]]
-name = "host"
-path = "tests/main.rs"
-
 [lints]
 workspace = true
 
-[dependencies]
-drawing = { path = "../drawing" }
-drawing-vello = { path = "../drawing-vello" }
-geometry = { path = "../geometry" }
-host-contract = { path = "../host-contract" }
-
 [target.'cfg(target_os = "linux")'.dependencies]
-clipboard-rs = { version = "=0.3.5", default-features = false }
-drawing-vello = { path = "../drawing-vello", features = ["vulkan"] }
-winit = { version = "=0.31.0-beta.4", default-features = false, features = [
-    "x11",
-    "wayland",
-    "wayland-dlopen",
-    "wayland-csd-adwaita-notitle",
-] }
-
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-drawing-vello = { path = "../drawing-vello", features = ["metal"] }
-objc2 = "=0.6.5"
-objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
-    "std",
-    "objc2",
-    "CFCGTypes",
-    "CFDate",
-    "CFDictionary",
-    "CFNotificationCenter",
-    "CFString",
-    "CFRunLoop",
-] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = [
-    "std",
-    "NSData",
-    "NSTimer",
-    "NSValue",
-    "NSArray",
-    "NSDate",
-    "NSDictionary",
-    "NSEnumerator",
-    "NSGeometry",
-    "NSNotification",
-    "NSObject",
-    "NSObjCRuntime",
-    "NSRange",
-    "NSRunLoop",
-    "NSSet",
-    "NSString",
-    "NSAttributedString",
-    "NSItemProvider",
-] }
-objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
-    "std",
-    "CABase",
-    "CADisplayLink",
-    "CAFrameRateRange",
-    "CALayer",
-    "CAMetalLayer",
-    "CATransaction",
-    "objc2-core-foundation",
-] }
+host-linux = { path = "../host-linux" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-core-graphics = { version = "=0.3.2", default-features = false, features = [
-    "std",
-    "CGEvent",
-    "CGEventTypes",
-] }
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
-    "std",
-    "objc2-core-foundation",
-    "objc2-quartz-core",
-    "NSAccessibility",
-    "NSAppearance",
-    "NSApplication",
-    "NSAttributedString",
-    "NSClipView",
-    "NSControl",
-    "NSCursor",
-    "NSEvent",
-    "NSFont",
-    "NSGraphics",
-    "NSGraphicsContext",
-    "NSMenu",
-    "NSMenuItem",
-    "NSPasteboard",
-    "NSResponder",
-    "NSRunningApplication",
-    "NSScrollView",
-    "NSScreen",
-    "NSScroller",
-    "NSText",
-    "NSTextContainer",
-    "NSTextInputClient",
-    "NSTextInputContext",
-    "NSTextView",
-    "NSTrackingArea",
-    "NSView",
-    "NSWindow",
-    "NSWorkspace",
-    "objc2-core-graphics",
-] }
-
-[target.'cfg(target_os = "ios")'.dependencies]
-objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
-    "std",
-    "objc2-core-foundation",
-    "objc2-quartz-core",
-    "UIApplication",
-    "UIColor",
-    "UICommand",
-    "UIEvent",
-    "UIGestureRecognizer",
-    "UIGestureRecognizerSubclass",
-    "UIPanGestureRecognizer",
-    "UIInteraction",
-    "UIKey",
-    "UIKeyConstants",
-    "UIKeyboardLayoutGuide",
-    "UIFeedbackGenerator",
-    "UIImpactFeedbackGenerator",
-    "UIPasteboard",
-    "UIPasteConfiguration",
-    "UIPasteConfigurationSupporting",
-    "UIPasteControl",
-    "UIControl",
-    "UIButtonConfiguration",
-    "UIEditMenuInteraction",
-    "UIMenu",
-    "UIMenuElement",
-    "UILayoutGuide",
-    "NSLayoutAnchor",
-    "NSLayoutConstraint",
-    "UITrackingLayoutGuide",
-    "UIPress",
-    "UIPressesEvent",
-    "UITextInput",
-    "UITextInputTraits",
-    "UITextInteraction",
-    "UITextSelectionDisplayInteraction",
-    "UITextView",
-    "UIFont",
-    "UITouch",
-    "NSText",
-    "UIGeometry",
-    "UIInterface",
-    "UIResponder",
-    "UIScene",
-    "UISceneDefinitions",
-    "UISceneOptions",
-    "UISceneSession",
-    "UIScrollView",
-    "UITraitCollection",
-    "UIView",
-    "UIViewController",
-    "UIWindow",
-    "UIWindowScene",
-] }
-
-[dev-dependencies]
+host-macos = { path = "../host-macos" }

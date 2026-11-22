@@ -13,8 +13,8 @@ fn check_with_no_names_runs_every_check_in_order() {
          (docs/not-yet.md)\nplatform-checks: ok\n  not checked: platform checks made at run time other than \
          std::env::consts (docs/not-yet.md)\nunsafe: ok\nplatforms: ok\n  \
          not checked: linking a program, the targets x86_64-apple-darwin and aarch64-apple-ios-sim, the \
-         programs, the tools and the test-only crates, Objective-C method names in defined classes, which \
-         system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
+         programs, the tools and the test-only crates but the platform crates, Objective-C method names in \
+         defined classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
          source-size: ok\nlint-markers: ok\n  not checked: the lints tables of each Cargo.toml \
          (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\n"
     );

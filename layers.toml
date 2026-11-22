@@ -9,17 +9,21 @@
 #   A name ending in `*` stands for every package that starts with the rest.
 # - `unsafe` appears only in the folders under `unsafe-folders`, which talk to code outside Rust (rule 6). Each is a
 #   path from the root and must exist.
+# - A check for the platform (`cfg(target_os)` and the like) appears only in the crates under `platform-crates`, the
+#   hosts' own crates (rule 5).
 
 unsafe-folders = [
     "crates/drawing-vello/src/graphics_card/driver",
     "crates/drawing-vello/src/graphics_card/platform_surface",
-    "crates/host/src/apple",
-    "crates/host/src/ios",
-    "crates/host/src/macos",
+    "crates/host-apple/src",
+    "crates/host-driving/src/macos",
+    "crates/host-ios/src",
+    "crates/host-macos/src",
 ]
 
-adapters = ["host", "host-test", "drawing-vello", "notebook-store-sqlite"]
-test-only = ["notebook-test-support"]
+platform-crates = ["host", "host-apple", "host-driving", "host-ios", "host-linux", "host-macos"]
+adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
+test-only = ["notebook-test-support", "host-driving", "host-test-apps"]
 tools = ["notebook-script-driver", "xtask"]
 kit = [
     "geometry",
@@ -28,7 +32,14 @@ kit = [
     "text-layout",
     "host-contract",
     "host",
+    "host-apple",
+    "host-driving",
+    "host-ios",
+    "host-linux",
+    "host-macos",
+    "host-shared",
     "host-test",
+    "host-test-apps",
     "interface-kit",
 ]
 
@@ -44,7 +55,7 @@ kit = [
 [[heavy]]
 kind = "graphics and windowing"
 libraries = ["wgpu", "wgpu-*", "naga", "winit", "tiny-skia", "ash", "metal"]
-crates = ["host", "drawing-vello"]
+crates = ["host-driving", "host-linux", "drawing-vello"]
 
 [[heavy]]
 kind = "renderer"
@@ -59,8 +70,9 @@ crates = ["text-layout"]
 [[heavy]]
 kind = "Apple binding"
 libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
-# drawing-vello reaches them only through wgpu's Metal backend, and calls none itself.
-crates = ["host", "drawing-vello"]
+# drawing-vello reaches them only through wgpu's Metal backend, and calls none itself. host-linux reaches them only
+# through winit's and clipboard-rs's code for Apple targets, which it never builds.
+crates = ["host-apple", "host-driving", "host-ios", "host-linux", "host-macos", "drawing-vello"]
 
 [[heavy]]
 kind = "SQLite"

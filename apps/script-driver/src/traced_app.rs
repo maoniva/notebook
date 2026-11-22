@@ -1,9 +1,9 @@
 use geometry::Point;
-use host::macos::{FrameContents, note_frame_contents};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, TextInputDocument,
     ThreadWaker, WindowPlace,
 };
+use host_driving::scroll_trace::{FrameContents, note_frame_contents};
 use notebook_app::{DriftLog, NotebookApp};
 
 /// The app a scroll trace runs, with or without the drift log beside the frame log.

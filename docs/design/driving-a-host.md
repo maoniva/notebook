@@ -47,11 +47,13 @@ replaces, and shares everything else with it.
 
 ## Where each host provides it
 
-- **The Linux host (`host::desktop`).** winit can turn its event loop from outside (`pump_app_events`). The driven window opens the window from inside one turn, asks for
+- **The Linux host (`host-linux`).** winit can turn its event loop from outside (`pump_app_events`). The driven window opens the window from inside one turn, asks for
   a redraw with `request_redraw` and turns the loop until `RedrawRequested` arrives. Its input goes to
-  `WindowHost`, which the event loop also feeds. It draws on the graphics card, or on the software driver under
+  `WindowHost`, which the event loop also feeds. It lives in `host-driving`, built from `host_linux::parts`, the
+  pieces the real window is made of, so the program that ships holds none of it. It draws on the graphics card, or on the software driver under
   Xvfb, keeps each frame readable, and hands the driver the frame presented, read back.
-- **The native macOS host (ADR 0011).** `host::macos::DrivenWindow` makes the host's own views, the drawing layer
+- **The native macOS host (ADR 0011).** The macOS host's driven window, in `host-driving` and built from
+  `host_macos::parts`, makes the host's own views, the drawing layer
   under a transparent `NSScrollView`, in a window that ignores the mouse and is shown without becoming the key
   window, so none of the person's input reaches it. It opens on the display leased for agents, in the region
   `HOST_WINDOW_REGION` names, and joins the active Space there, as a scroll trace's window does: a window that
@@ -71,7 +73,7 @@ replaces, and shares everything else with it.
   mode and its frames compare with the stored images drawn at a scale of 1. It asks the app where to open before it
   makes the window, and reports a `window placed` step's place to the app, keeping the window in its region. It
   waits for the window server to show the window before drawing, since a window not yet shown gets no drawable.
-- **Both desktop hosts offer the same calls**, through `host::driven`, so the driver never asks which platform it
+- **Both desktop hosts offer the same calls**, through `host_driving::driven`, so the driver never asks which platform it
   runs on: a call one host cannot take, such as a move of a scroller on Linux, which owns none, is answered as that
   host would answer it.
 - **iOS.** `UIApplicationMain` never returns, so the driver cannot turn its loop from outside: the driver would run
@@ -138,4 +140,4 @@ A comparison counts a frame as late when it reached the screen at a later refres
 earliest input it showed, and it compares where the scroll view was after each input, how far it went past each end,
 how often the length that scrolls changed, how far the knob was from the pointer while it was dragged, and how far
 the scroll view moved while a selection drag was held past an end. The parts that need no AppKit, the trace's text,
-the scrolls and the comparison, are in `host::macos` on every platform and tested on Linux.
+the scrolls and the comparison, are in `host_driving::scroll_trace` on every platform and tested on Linux.

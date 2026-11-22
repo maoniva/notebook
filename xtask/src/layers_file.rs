@@ -51,6 +51,8 @@ struct LayersFileText {
     heavy: Vec<HeavyLibraries>,
     #[serde(default)]
     unsafe_folders: Vec<String>,
+    #[serde(default)]
+    platform_crates: Vec<String>,
 }
 
 /// The contents of `layers.toml`: each crate's layer, the kit crates, and who may see which heavy libraries.
@@ -68,6 +70,8 @@ pub struct Layers {
     pub heavy: Vec<HeavyLibraries>,
     /// The folders whose code talks to code outside Rust, the only places `unsafe` appears, relative to the root.
     pub unsafe_folders: Vec<String>,
+    /// The crates where a check for the platform may appear: the hosts' own crates.
+    pub platform_crates: Vec<String>,
     numbered: Vec<(u32, Vec<String>)>,
 }
 
@@ -98,6 +102,7 @@ impl Layers {
             kit: file.kit,
             heavy: file.heavy,
             unsafe_folders: file.unsafe_folders,
+            platform_crates: file.platform_crates,
             numbered,
         })
     }
@@ -129,6 +134,13 @@ impl Layers {
     /// Whether the crate is a kit crate.
     pub fn is_kit(&self, crate_name: &str) -> bool {
         self.kit.iter().any(|kit| kit == crate_name)
+    }
+
+    /// Whether a check for the platform may appear in the crate.
+    pub fn is_platform_crate(&self, crate_name: &str) -> bool {
+        self.platform_crates
+            .iter()
+            .any(|listed| listed == crate_name)
     }
 
     /// Whether the crate is a tool.
