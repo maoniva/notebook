@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use geometry::{Point, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, PointerId, PointerShape, ScrollerMove, TextInputDocument,
-    ThreadWaker, WindowPlace,
+    HostState, HostTime, Lifecycle, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker,
+    WindowPlace,
 };
 use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
 use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting, TextSizeSteps};
@@ -21,6 +21,7 @@ use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
+use pointer::FingerInMargin;
 
 mod advancing;
 mod applying;
@@ -161,7 +162,7 @@ pub struct NotebookApp {
     last_frame: LastFrame,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
-    finger_in_margin: Option<PointerId>,
+    finger_in_margin: Option<FingerInMargin>,
     scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
     pointer_shape: Option<PointerShape>,

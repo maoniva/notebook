@@ -2,8 +2,8 @@
 # The toolbar shows and hides with UIKit's own gestures as it does with a finger in the scripts: a first tap that places
 # the caret shows nothing, a tap on the caret in place shows the toolbar and another hides it, a double tap on a word
 # shows it, a tap elsewhere on the text hides it, and so does typing. A tap on the paper above the note, while the
-# keyboard is up, puts the caret at the note's start and shows the toolbar, as a tap beside a note does while editing
-# (`docs/design/toolbar.md`). Whether the toolbar is drawn is read from what lies down the middle of the screen, where a
+# keyboard is up, puts the caret at the note's start and counts as a tap on the text there: it hides the toolbar
+# shown over a word, and a second such tap, with the caret already at the start, shows it (`docs/design/toolbar.md`). Whether the toolbar is drawn is read from what lies down the middle of the screen, where a
 # shown toolbar is a run of its own. Only the app runs it, on a library made by `generate-library --text
 # short-note.txt`, whose first line is "The first line of a short note." and whose second starts "A second line" at 32.
 # The taps are a second apart, so that none is taken as a double tap. The last line says whether every check is as
@@ -21,6 +21,7 @@ SCENARIO_MODES=app bash "$here/run-scenario.sh" s11-toolbar-with-a-finger \
   "at:20:tap" sleep:1.5 kinds:tap-elsewhere dump:tap-elsewhere \
   "at:36:dtap" sleep:1.5 kinds:word-again \
   "on:Background:0:tap" sleep:1.5 kinds:tap-on-paper dump:tap-on-paper \
+  "on:Background:0:tap" sleep:1.5 kinds:tap-on-paper-again dump:tap-on-paper-again \
   "at:36:dtap" sleep:1.5 kinds:word-before-typing \
   "soft:x" sleep:1.5 kinds:typed dump:typed \
   >/dev/null
@@ -45,7 +46,8 @@ checks = [
     ("a tap elsewhere hides it", not toolbar_shown("tap-elsewhere"), selection("tap-elsewhere")),
     ("the word shows the toolbar again", toolbar_shown("word-again"), None),
     ("a tap on the paper above the note puts the caret at its start", selection("tap-on-paper") == [0, 0], selection("tap-on-paper")),
-    ("a tap on the paper above the note shows the toolbar", toolbar_shown("tap-on-paper"), selection("tap-on-paper")),
+    ("a tap on the paper above the note that moves the caret hides the toolbar", not toolbar_shown("tap-on-paper"), selection("tap-on-paper")),
+    ("another, with the caret at the start, shows it", toolbar_shown("tap-on-paper-again"), selection("tap-on-paper-again")),
     ("the word shows it before typing", toolbar_shown("word-before-typing"), None),
     ("typing hides it", not toolbar_shown("typed"), selection("typed")),
     ("typing replaced the word", "A x line" in text("typed"), text("typed")[:80]),
