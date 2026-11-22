@@ -181,6 +181,16 @@ pub trait ScriptHost {
     /// Returns why the host has no such image, such as frames presented at another scale.
     fn last_frame_image(&self) -> Result<Option<Image>, String>;
 
+    /// An image of what the last frame gave to go over the selection, clear everywhere else, at one image pixel per
+    /// pixel, to compare with a stored image.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host has no such image, such as a host that draws its frames on one layer.
+    fn last_over_selection_image(&self) -> Result<Option<Image>, String> {
+        Err("this host draws its frames on one layer".to_owned())
+    }
+
     /// An image of the last frame as a screen of the frame's scale shows it, at one image pixel per device pixel,
     /// to measure what it drew.
     ///

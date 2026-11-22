@@ -123,6 +123,11 @@ pub struct Frame {
     /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, or `None`
     /// when there is none to lay or none of it would show. Other hosts ignore it.
     pub paste_control: Option<PlatformPasteControl>,
+    /// What to draw over the selection, for a host whose [`HostAbilities::draws_selection`](crate::HostAbilities)
+    /// draws the selection in views of its own laid over the frame: the toolbar and what is drawn after it, which the
+    /// host draws over those views, clear everywhere else, and under the platform's paste control. Empty on any
+    /// other host, whose selection the app draws in the display list.
+    pub over_selection: DisplayList,
 }
 
 /// The platform's own paste control as a frame lays it: where, and in the colours the app draws its own words with.

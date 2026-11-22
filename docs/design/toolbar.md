@@ -284,6 +284,31 @@ less than its height, or when the selection is off screen. While the selection i
 its distance from its block's top as before (ticket #44), and a format that reflows the block leaves it still. The
 room the app keeps between the caret and the keyboard is the bar's reach below a caret: the gap and the bar, 65.
 
+## What a host does about the platform's selection
+
+The toolbar floats over the note, and with a finger it can lie over selected text, as over a selection taller than
+the room, which pushes it between the covered parts. Wherever it lies, the selection shows **beneath** it, as the
+owner asked on 22 November 2026 ("the selection highlight paints above the toolbar ... it should really paint
+beneath the toolbar"): its highlight, its handles and the caret are covered by the bar's glass and dimmed by its
+shadow as the paper is, while it grows, shrinks and scrolls its row, and the platform's paste control stays over the
+bar and pressable.
+
+- Where the app draws the selection, with a mouse on the Mac and on Linux, the frame draws it before the toolbar,
+  so it is beneath it already (`selection-beneath-the-toolbar-with-a-mouse`).
+- Where the host draws it (`HostAbilities::draws_selection`), it draws it in views of its own laid over the frame,
+  so the frame gives what goes over the selection apart, `Frame::over_selection`: the toolbar, and the paper's fade
+  under the covered top, which is drawn after it. The rest of the frame, in its display list, lies beneath the
+  host's selection views, and `over_selection` over them (`selection-beneath-the-toolbar-with-a-finger`). The fade
+  goes over the selection too, so the highlight fades out under the status bar as the notes do.
+- On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text
+  input view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws
+  `over_selection` onto a second Metal layer, see-through, in a view laid over the scroll view and under the
+  platform's paste control, which takes no touch (`LayerDrawing::add_layer_over_selection`). Both layers are drawn by
+  the one renderer and presented with the same commit, so the toolbar and the notes under it never show from
+  different frames. While a frame gives nothing to go over the selection, as while the person types or scrolls, the
+  second layer is hidden and nothing is drawn onto it, so a frame then costs what it did; while the toolbar shows, a
+  frame is two renders, the second of the toolbar alone.
+
 ## What a host does about the platform's edit menu
 
 - `HostAbilities::edit_menu` is `EditMenu::None` on a host with no edit menu of the platform's to show, and

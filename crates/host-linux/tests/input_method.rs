@@ -92,6 +92,7 @@ impl App for ComposingApp {
             scale: geometry::Scale(1.0),
             display_list: DisplayList::default(),
             paste_control: None,
+            over_selection: DisplayList::new(),
         }
     }
 

@@ -250,7 +250,8 @@ and scale it was drawn for:
 App::draw_frame(&mut self, request: FrameRequest) -> Frame
 
 FrameRequest { time: HostTime }
-Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<PlatformPasteControl> }
+Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<PlatformPasteControl>,
+               over_selection: DisplayList }
 PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour, opacity: u8, scaling: Scaling, takes_presses: bool }
 ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 ```
@@ -270,6 +271,12 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   on the control comes back as `HostEventKind::PlatformPasteControlPressed`.
   `ClippedPlace` says nothing about paste, so that another view of the platform's laid over the app's drawing could
   take one; there is no general ability for such views while this is the only one.
+- `Frame::over_selection` is what to draw over the selection, for a host whose `draws_selection` is `true` and which
+  draws the selection in views of its own laid over the frame: the toolbar and what is drawn after it. The host draws
+  the display list beneath its selection views and `over_selection` over them, clear everywhere else, and under the
+  platform's paste control, so the selection shows beneath the toolbar as it would beneath the app's drawing
+  (`docs/design/toolbar.md`). It is empty on any other host, whose selection the app draws in the display list, and a
+  host with no views of its own draws it straight over the display list.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -790,7 +797,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 |---|---|---|---|---|---|
 | `primary_pointer: PointerKind` | `Mouse`, `Finger`, `Pen` | `Mouse` | `Mouse` | `Finger` | Sizes controls to be hit, chooses touch behaviour such as handles over a selection, and whether a hover shows anything |
 | `draws_caret: bool` | | `false` | `false` | `true`, through `UITextInteraction` | When `true`, the display list leaves out the caret and the app runs no blink |
-| `draws_selection: bool` | | `false` | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles |
+| `draws_selection: bool` | | `false` | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles, which the host draws over the frame, and the frame gives what goes over them apart in `Frame::over_selection` |
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
