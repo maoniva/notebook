@@ -289,6 +289,7 @@ define_class!(
                 end: selected.location.saturating_add(selected.length),
             };
             self.with_document(|document| document.set_marked_text(&text, selected, None));
+            self.note_composing();
         }
 
         #[unsafe(method(unmarkText))]
