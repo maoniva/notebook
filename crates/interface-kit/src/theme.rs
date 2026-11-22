@@ -57,6 +57,8 @@ pub struct ControlSizes {
     pub control_size: u16,
     /// The width and height of a picture on a control.
     pub picture_size: u16,
+    /// How long each bar of a plus on a control is, end to end.
+    pub plus_length: u16,
     /// The room between two items of a row side by side.
     pub control_gap: u16,
     /// The room between a row's ends and its items.
@@ -107,6 +109,7 @@ impl ControlSizes {
     pub const MOUSE: Self = Self {
         control_size: 26,
         picture_size: 12,
+        plus_length: 8,
         control_gap: 2,
         row_side_padding: 5,
         row_end_padding: 5,
@@ -149,6 +152,7 @@ impl ControlSizes {
     pub const FINGER: Self = Self {
         control_size: 38,
         picture_size: 15,
+        plus_length: 10,
         control_gap: 2,
         row_side_padding: 6,
         row_end_padding: 6,

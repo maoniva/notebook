@@ -217,6 +217,15 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::EditMenuWanted { after_tap_in_place })
     }
 
+    /// Tells the app a finger began dragging the selection by a gesture of the platform's (`true`), or ended it.
+    pub fn send_platform_selection_drag(&mut self, started: bool) -> EventOutcome {
+        self.deliver(if started {
+            HostEventKind::PlatformSelectionDragStarted
+        } else {
+            HostEventKind::PlatformSelectionDragEnded
+        })
+    }
+
     /// The host service requests the app made that have no reply yet, oldest first.
     pub fn unanswered_services(&self) -> &[RequestId] {
         &self.unanswered_request_ids

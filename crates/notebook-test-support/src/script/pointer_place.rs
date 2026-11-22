@@ -2,6 +2,7 @@ use geometry::{Point, Rect, Size};
 use notebook_editor::action_named;
 use notebook_toolbar::OWN_CONTROL_NAMES;
 
+use crate::script::expectations::DevicePixelRect;
 use crate::script::steps::{Expectation, InputStep, ReadStep, Step};
 use crate::script::words::Values;
 
@@ -54,10 +55,13 @@ pub const CONTROL_STEPS: &[(&str, ReadStep)] = &[
 
 fn read_expect_control(values: &mut Values) -> Result<Step, String> {
     let mut name = Vec::new();
-    while !values.rest_is_empty() && !values.next_is("at") {
+    while !values.rest_is_empty() && !values.next_is("at") && !values.next_is("ink") {
         name.push(values.word("the name of an action")?.text.as_str());
     }
     let row = named_control(&name.join(" "))?;
+    if values.next_is("ink") {
+        return read_expect_control_ink(row, values);
+    }
     values.exactly("at")?;
     let x = values.number("an x in pixels")?;
     let y = values.number("a y in pixels")?;
@@ -68,6 +72,28 @@ fn read_expect_control(values: &mut Values) -> Result<Step, String> {
     Ok(Step::Expect(Expectation::Control(
         row,
         Some(Rect::new(Point::new(x, y), Size::new(width, height))),
+    )))
+}
+
+fn read_expect_control_ink(row: &'static str, values: &mut Values) -> Result<Step, String> {
+    values.exactly("ink")?;
+    values.exactly("at")?;
+    let x = values.number("an x in device pixels")?;
+    let y = values.number("a y in device pixels")?;
+    values.exactly(",")?;
+    let width = values.number("a width in device pixels")?;
+    values.exactly("by")?;
+    let height = values.number("a height in device pixels")?;
+    values.exactly("device")?;
+    values.exactly("pixels")?;
+    Ok(Step::Expect(Expectation::ControlInk(
+        row,
+        DevicePixelRect {
+            x,
+            y,
+            width,
+            height,
+        },
     )))
 }
 

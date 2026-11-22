@@ -1,4 +1,7 @@
-use geometry::Rect;
+use drawing_vello::Image;
+use geometry::{Rect, whole_pixels_at_most};
+
+use crate::script::expectations::DevicePixelRect;
 
 use super::ScriptRun;
 
@@ -51,4 +54,119 @@ fn rect_words(rect: Rect) -> String {
         "{} {}, {} by {}",
         rect.origin.x, rect.origin.y, rect.size.width, rect.size.height
     )
+}
+
+impl ScriptRun {
+    pub(super) fn check_control_ink(
+        &self,
+        name: &str,
+        expected: DevicePixelRect,
+    ) -> Result<(), String> {
+        let expected_text = format!(
+            "the ink of the control for \"{name}\" at {} device pixels",
+            device_rect_words(expected)
+        );
+        let control = self
+            .host
+            .app()
+            .drawn_controls()
+            .into_iter()
+            .find(|(action_name, _)| *action_name == name)
+            .map(|(_, rect)| rect)
+            .ok_or_else(|| {
+                format!("expected {expected_text}, but the last frame drew no such control")
+            })?;
+        let image = self
+            .host
+            .last_frame_device_image()?
+            .ok_or_else(|| format!("expected {expected_text}, but no frame has been drawn"))?;
+        let scale = self.host.state().area.scale.0;
+        let drawn = ink_inside(&image, device_rect_of(control, scale));
+        match drawn {
+            Some(drawn) if drawn == expected => Ok(()),
+            Some(drawn) => Err(format!(
+                "expected {expected_text}, but its ink is at {} device pixels",
+                device_rect_words(drawn)
+            )),
+            None => Err(format!(
+                "expected {expected_text}, but the control has no ink"
+            )),
+        }
+    }
+}
+
+const INK_CHANNEL_DIFFERENCE: u8 = 16;
+
+fn device_rect_of(rect: Rect, scale: f32) -> DevicePixelRect {
+    let whole = |length: f32| u32::try_from(whole_pixels_at_most(length * scale)).unwrap_or(0);
+    let x = whole(rect.origin.x);
+    let y = whole(rect.origin.y);
+    DevicePixelRect {
+        x,
+        y,
+        width: whole(rect.origin.x + rect.size.width) - x,
+        height: whole(rect.origin.y + rect.size.height) - y,
+    }
+}
+
+fn ink_inside(image: &Image, rect: DevicePixelRect) -> Option<DevicePixelRect> {
+    let pixels = image.premultiplied_rgba();
+    let row_length = usize::from(image.width());
+    let pixel_at = |x: u32, y: u32| -> Option<[u8; 4]> {
+        let start = (usize::try_from(y).ok()? * row_length + usize::try_from(x).ok()?) * 4;
+        pixels.get(start..start + 4)?.try_into().ok()
+    };
+    let inside = inside_round_control(rect);
+    let control_pixels: Vec<(u32, u32, [u8; 4])> = inside
+        .filter_map(|(x, y)| pixel_at(x, y).map(|pixel| (x, y, pixel)))
+        .collect();
+    let behind = most_common(control_pixels.iter().map(|(_, _, pixel)| *pixel))?;
+    let is_ink = |pixel: &[u8; 4]| {
+        pixel
+            .iter()
+            .zip(behind)
+            .any(|(channel, behind)| channel.abs_diff(behind) > INK_CHANNEL_DIFFERENCE)
+    };
+    let (left, top, right, bottom) = control_pixels
+        .iter()
+        .filter(|(_, _, pixel)| is_ink(pixel))
+        .fold(None, |ink: Option<(u32, u32, u32, u32)>, &(x, y, _)| {
+            Some(ink.map_or((x, y, x, y), |(left, top, right, bottom)| {
+                (left.min(x), top.min(y), right.max(x), bottom.max(y))
+            }))
+        })?;
+    Some(DevicePixelRect {
+        x: left,
+        y: top,
+        width: right + 1 - left,
+        height: bottom + 1 - top,
+    })
+}
+
+fn inside_round_control(rect: DevicePixelRect) -> impl Iterator<Item = (u32, u32)> {
+    let radius = f64::from(rect.width.min(rect.height)) / 2.0 - 1.0;
+    let middle_x = f64::from(rect.x) + f64::from(rect.width) / 2.0;
+    let middle_y = f64::from(rect.y) + f64::from(rect.height) / 2.0;
+    (rect.y..rect.y + rect.height)
+        .flat_map(move |y| (rect.x..rect.x + rect.width).map(move |x| (x, y)))
+        .filter(move |&(x, y)| {
+            let across = f64::from(x) + 0.5 - middle_x;
+            let down = f64::from(y) + 0.5 - middle_y;
+            across.hypot(down) <= radius
+        })
+}
+
+fn most_common(pixels: impl Iterator<Item = [u8; 4]>) -> Option<[u8; 4]> {
+    let mut counts = std::collections::HashMap::new();
+    for pixel in pixels {
+        *counts.entry(pixel).or_insert(0_u32) += 1;
+    }
+    counts
+        .into_iter()
+        .max_by_key(|&(pixel, count)| (count, pixel))
+        .map(|(pixel, _)| pixel)
+}
+
+fn device_rect_words(rect: DevicePixelRect) -> String {
+    format!("{} {}, {} by {}", rect.x, rect.y, rect.width, rect.height)
 }

@@ -31,6 +31,32 @@ The platform moving the selection somewhere new hides the toolbar, and a finger 
 toolbar does too; the platform asks for its edit menu after it selects, so selecting a word hides the toolbar and
 shows it again.
 
+**While a finger drags the selection** by a gesture of the platform's, the toolbar hides and shows again when the
+drag ends, as the owner asked on 22 November 2026 ("when the selection is being dragged, can we have the toolbar
+hide, then reappear on drag end"), and as iOS hides its edit menu while a handle or the loupe moves. A host whose
+platform runs the selection gestures sends `HostEventKind::PlatformSelectionDragStarted` and
+`PlatformSelectionDragEnded`, which the app applies as `Action::StartPlatformSelectionDrag` and
+`EndPlatformSelectionDrag`.
+
+- The drags are a selection handle's, the loupe's of a long press on the caret or the text, and any other gesture of
+  UIKit's over the text that moves the selection with the finger, edge scrolling included, since the host's own
+  edge scrolling moves the selection only while such a gesture lasts.
+- The drag starts when UIKit's gesture begins, which for a handle is its first movement: a touch on a handle that
+  does not move hides nothing. How soon iOS's own menu hides was not measured (`docs/not-yet.md`).
+- Starting it hides a shown toolbar, which shrinks away where it was. Until the drag ends nothing shows the toolbar:
+  the platform moving the selection hides it anyway, and the platform wanting its edit menu is noted and not shown.
+- The drag ends when its finger lifts, or when the platform takes the finger away, which ends it the same way. The
+  toolbar then shows, placed afresh for the selection as it now is and growing in, when it showed as the drag started
+  and the selection holds characters, or when the platform wanted its edit menu during the drag. A caret, as after
+  a drag of the loupe, keeps today's rule and shows nothing unless the platform asks after the drag.
+- A drag that starts with no toolbar shown, such as a handle's after Copy, shows nothing at its end by itself; the
+  toolbar shows when the platform asks for its edit menu after the drag, as it does after it selects.
+- A drag that ends while the toolbar still shrinks shows it again from where it was drawn, at the place for the new
+  selection, as a toolbar shown while it shrinks does.
+- The platform's paste control hides and shows with the toolbar, as on any hiding and showing.
+- With a mouse nothing changes: the app runs the selection gestures there and the host sends neither event, which
+  the app ignores on such a host.
+
 On iOS, UIKit asks for the edit menu through `editMenuForTextRange:suggestedActions:`, and the host answers an empty
 menu, so UIKit shows nothing and asks again at the next tap on the caret. It tells a tap in place as the Swift app
 did: a gesture recognizer that recognizes nothing watches every touch on the text input view, and a tap is in place
@@ -178,6 +204,7 @@ In pixels, which are points on Apple platforms.
 | Room: the app area less the covered parts and, on each side, | 12 | 16 |
 | Control, square | 26 | 38 |
 | Picture on a control | 12 | 15 |
+| Plus on a control, each bar's length and thickness | 8 and 1.4 | 10 and 1.75 |
 | Room between items | 2 | 2 |
 | Padding inside the bar, at the ends and above and below | 5 | 6 |
 | Divider: a line 1 wide with 3 on each side, this high | 16 | 20 |
@@ -199,6 +226,25 @@ Apple's symbols may not be bundled. The display list draws them with `DisplayIte
 the bar's clip with `DisplayItem::Clip` and its shadow with `DisplayItem::RoundedRectShadow`; both renderer targets draw
 these, and the test in `drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are
 letters drawn in their own formats, and the headings' segments read T1, T2 and Aa.
+
+## The plus
+
+The new note control shows a **plus**, which the interface kit draws as filled bars on whole device pixels
+(`Button::plus`), not as a picture or as the letter +. The letter was centred by its line, and a font puts + on its
+mathematical axis, below the line's middle: it sat a pixel low and up to half a pixel left, and its strokes fell
+between device pixels at scales 1 and 2. A picture is stroked where its grid falls, so it is not on the device pixels
+either.
+
+- Each bar is 8 long and 1.4 thick under a mouse, 10 and 1.75 with a finger, about 15% longer than the letter, which
+  was 7 long and 1.3 thick. A thicker bar would look heavier than its share of the length, so the thickness grows by
+  about half as much as the length.
+- At the screen's scale, which the row is told (`Row::set_device_scale`), the thickness is rounded to whole device
+  pixels, at least one, and the length to whole device pixels, made one longer where needed so that length and
+  thickness are both even or both odd. The bars then share their middle: the control's middle when the thickness is
+  even, and half a device pixel right of and below it when it is odd, the nearest a plus with odd bars can come.
+- The new note control is 26 wide under a mouse and with a finger, so its plus is 9 by 1 device pixels at a scale of
+  1, 17 by 3 at 2, and 24 by 4 at 3, which is exactly in the middle. The scripts `new-note-plus-centred-*` hold its
+  ink to those device pixels.
 
 ## Scrolling sideways
 

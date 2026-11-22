@@ -18,6 +18,7 @@ mod loaded_notebook;
 mod named;
 mod new_note;
 mod note_ends;
+mod platform_selection_drag;
 mod typing;
 
 use applying::Applying;
@@ -36,6 +37,7 @@ pub struct InterfaceModel {
     composition: Option<Composition>,
     toolbar: ToolbarShowing,
     dragged_list_item: Option<BlockId>,
+    platform_selection_drag: Option<platform_selection_drag::PlatformSelectionDrag>,
     text_size: u16,
     text_size_steps: TextSizeSteps,
     window_focused: bool,
@@ -144,6 +146,11 @@ pub enum Action {
         /// It follows a short tap that left the selection as it was.
         after_tap_in_place: bool,
     },
+    /// A finger begins dragging the selection by a gesture of the platform's, which hides the toolbar until it ends.
+    StartPlatformSelectionDrag,
+    /// The finger that dragged the selection lifted or was taken away. The toolbar shows again when it showed as the
+    /// drag started and the selection holds characters, or when the platform wanted its edit menu during the drag.
+    EndPlatformSelectionDrag,
 }
 
 impl Action {
@@ -293,6 +300,7 @@ impl InterfaceModel {
             composition: None,
             toolbar: ToolbarShowing::Hidden,
             dragged_list_item: None,
+            platform_selection_drag: None,
             text_size,
             text_size_steps,
             window_focused: false,
@@ -444,6 +452,8 @@ impl InterfaceModel {
             Action::EditMenuWanted { after_tap_in_place } => {
                 changed.edit_menu_wanted(after_tap_in_place)
             }
+            Action::StartPlatformSelectionDrag => changed.start_platform_selection_drag(),
+            Action::EndPlatformSelectionDrag => changed.end_platform_selection_drag(),
         };
         let applied = applying.finish(taken);
         *self = changed;
@@ -451,6 +461,9 @@ impl InterfaceModel {
     }
 
     fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
+        if self.note_edit_menu_wanted_during_drag() {
+            return true;
+        }
         let caret_tapped_in_place = after_tap_in_place
             && self
                 .selection
