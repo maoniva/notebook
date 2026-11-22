@@ -87,7 +87,7 @@ impl PasteControlView {
             .setCornerRadius(CGFloat::from(clip_corner_radius));
         set_frame(&self.control.borrow(), moved_into(rect, clip));
         self.shown_part
-            .setTransform(scaled_about(laid.scaling, shown));
+            .setTransform(view_transform_scaling_about(laid.scaling, shown));
         self.shown_part
             .setAlpha(CGFloat::from(laid.opacity) / CGFloat::from(u8::MAX));
         self.shown_part
@@ -160,9 +160,7 @@ const IDENTITY: CGAffineTransform = CGAffineTransform {
     ty: 0.0,
 };
 
-/// The transform of a view framed at `frame` that scales it by `scaling` about its point: UIKit applies a view's
-/// transform about the middle of its frame, so the move makes up the difference.
-fn scaled_about(scaling: Scaling, frame: Rect) -> CGAffineTransform {
+fn view_transform_scaling_about(scaling: Scaling, frame: Rect) -> CGAffineTransform {
     let factor = CGFloat::from(scaling.factor);
     let middle_x = CGFloat::from(frame.origin.x + frame.size.width / 2.0);
     let middle_y = CGFloat::from(frame.origin.y + frame.size.height / 2.0);

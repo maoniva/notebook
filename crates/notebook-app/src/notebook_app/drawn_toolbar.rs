@@ -83,7 +83,7 @@ impl NotebookApp {
         (self.toolbar.coming_and_going.look.opacity > 0).then_some(PlatformPasteControl {
             opacity: self.toolbar.coming_and_going.look.opacity,
             scaling: self.drawn_toolbar_scaling(),
-            takes_presses: self.toolbar.placed && self.toolbar.coming_and_going.whole,
+            takes_presses: self.toolbar.placed && self.toolbar.coming_and_going.come_wholly,
             ..control
         })
     }

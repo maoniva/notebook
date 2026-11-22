@@ -36,9 +36,7 @@ pub struct Spring {
 }
 
 impl Spring {
-    /// How far it has gone from its start towards its goal `elapsed_millis` after it starts: from 0, past 1 as it
-    /// overshoots, and 1 once it settles.
-    fn moved(self, elapsed_millis: f64) -> f64 {
+    fn share_of_the_way_after(self, elapsed_millis: f64) -> f64 {
         if elapsed_millis >= f64::from(self.settle_millis) {
             return 1.0;
         }
@@ -169,7 +167,7 @@ impl BarAppearance {
         } else {
             (0.0, times.shrink)
         };
-        let moved = spring.moved(elapsed_millis(self.changed_at, time));
+        let moved = spring.share_of_the_way_after(elapsed_millis(self.changed_at, time));
         (self.grown_at_change - goal).mul_add(1.0 - moved, goal)
     }
 }

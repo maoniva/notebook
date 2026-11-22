@@ -78,7 +78,10 @@ impl InterfaceModel {
         action: NamedAction,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        if action.uses_clipboard() {
+        if matches!(
+            action,
+            NamedAction::Cut | NamedAction::Copy | NamedAction::Paste
+        ) {
             self.toolbar = ToolbarShowing::Hidden;
         }
         self.apply_named(action, applying)

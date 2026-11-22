@@ -36,14 +36,10 @@ pub struct ShownToolbar {
 #[derive(Debug, Default)]
 pub struct ComingAndGoing {
     appearance: BarAppearance,
-    /// How it was drawn.
     pub(super) look: BarLook,
-    /// It was shown and had come wholly.
-    pub(super) whole: bool,
-    /// The point it grows in from and shrinks back into.
+    pub(super) come_wholly: bool,
     pub(super) grows_from: Point,
-    /// It was hidden since that frame, perhaps to be shown again before the next.
-    hidden_since_frame: bool,
+    hidden_since_last_frame: bool,
 }
 
 /// A toolbar control as the last frame drew it: the name of its action and the state it showed.
@@ -128,7 +124,7 @@ impl NotebookApp {
     pub(super) fn follow_toolbar_hidden(&mut self, by_cancel: bool) {
         self.toolbar.hidden_over = self.model.selection().filter(|_| by_cancel);
         self.toolbar.placement.forget();
-        self.toolbar.coming_and_going.hidden_since_frame = true;
+        self.toolbar.coming_and_going.hidden_since_last_frame = true;
         if self.toolbar.coming_and_going.look.opacity > 0 {
             self.requests.push(HostRequest::Frame);
         }
@@ -209,13 +205,13 @@ impl NotebookApp {
         }
         let motion = bar_motion_for(state);
         let coming = &mut shown.coming_and_going;
-        let hidden_between_frames = std::mem::take(&mut coming.hidden_since_frame);
+        let hidden_between_frames = std::mem::take(&mut coming.hidden_since_last_frame);
         if shown.placed && hidden_between_frames {
             coming.appearance = BarAppearance::default();
         }
         coming.appearance.show(shown.placed, time, motion);
         coming.look = coming.appearance.look(time, motion);
-        coming.whole = coming.appearance.is_whole(time, motion);
+        coming.come_wholly = coming.appearance.is_whole(time, motion);
         let sliding = shown
             .toolbar
             .as_ref()

@@ -221,7 +221,8 @@ impl ScriptRun {
 }
 
 fn scalings_match(drawn: Scaling, expected: Scaling) -> bool {
-    (drawn.factor - expected.factor).abs() <= SCALE_ROUNDING && drawn.about == expected.about
+    (drawn.factor - expected.factor).abs() <= SCALE_WRITTEN_TO_FOUR_PLACES
+        && drawn.about == expected.about
 }
 
 fn said_scaling(scaling: Scaling) -> String {
@@ -231,5 +232,4 @@ fn said_scaling(scaling: Scaling) -> String {
     )
 }
 
-/// How far a scale may lie from the one a script writes, which it writes to four decimal places.
-const SCALE_ROUNDING: f32 = 0.000_05;
+const SCALE_WRITTEN_TO_FOUR_PLACES: f32 = 0.000_05;

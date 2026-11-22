@@ -86,12 +86,6 @@ impl NamedAction {
         )
     }
 
-    /// Whether the action is one of the clipboard's: cut, copy or paste.
-    #[must_use]
-    pub const fn uses_clipboard(self) -> bool {
-        matches!(self, Self::Cut | Self::Copy | Self::Paste)
-    }
-
     /// Whether the action acts on the selection, so that the blocks the selection is in are read back first when they
     /// were let go of. Moving to the notebook's ends, new note, undo, redo, the text size, cancel and showing the edit
     /// menu do not.
