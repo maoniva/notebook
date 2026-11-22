@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList, PathStep};
+use drawing::{Colour, DisplayItem, DisplayList, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 use host_contract::PointerPhase;
 use interface_kit::{Button, Picture, PictureStep, Row, RowItem, Theme};
@@ -9,6 +9,7 @@ use crate::support::{mouse, row_of};
 #[derive(Debug, PartialEq)]
 enum Drawn {
     Rounded(Rect, f32, Colour),
+    Shadow(RoundedRectShadow),
     Line(Rect, Colour),
     Stroke(Vec<PathStep>, f32, Colour),
     Glyphs {
@@ -32,7 +33,7 @@ const SHADOW: Colour = Colour {
     red: 0,
     green: 0,
     blue: 0,
-    alpha: 20,
+    alpha: 40,
 };
 const ROW_FILL: Colour = Colour {
     red: 255,
@@ -62,6 +63,7 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
                 colour,
             } => Drawn::Rounded(*rect, *corner_radius, *colour),
             DisplayItem::FillRect { rect, colour } => Drawn::Line(*rect, *colour),
+            DisplayItem::RoundedRectShadow(shadow) => Drawn::Shadow(*shadow),
             DisplayItem::StrokePath {
                 path,
                 width,
@@ -112,18 +114,20 @@ fn placed_row() -> Row {
 }
 
 #[test]
-fn a_row_draws_its_shadow_glass_and_edge_then_its_controls_clipped_to_the_bar() {
+fn a_row_draws_its_soft_shadow_glass_and_edge_then_its_controls_clipped_to_the_bar() {
     let mut row = placed_row();
     row.set_on(0, true);
     row.handle_pointer(&mouse(PointerPhase::Move, 140.0, 60.0));
     assert_eq!(
         drawn(&row)[..2],
         [
-            Drawn::Rounded(
-                Rect::new(Point::new(99.0, 51.0), Size::new(94.0, 38.0)),
-                19.0,
-                SHADOW
-            ),
+            Drawn::Shadow(RoundedRectShadow {
+                rect: Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
+                corner_radius: 18.0,
+                drop: 3.0,
+                blur_deviation: 6.0,
+                colour: SHADOW,
+            }),
             Drawn::Rounded(
                 Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
                 18.0,

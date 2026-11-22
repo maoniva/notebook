@@ -1,4 +1,6 @@
-use drawing::{Colour, DisplayItem, DisplayList, FontData, GlyphRun, Path, PathStep};
+use drawing::{
+    Colour, DisplayItem, DisplayList, FontData, GlyphRun, Path, PathStep, RoundedRectShadow,
+};
 use geometry::{Point, Rect, Scale};
 use vello_cpu::kurbo::{self, Affine, Shape as _};
 use vello_cpu::peniko::{self, Blob};
@@ -16,6 +18,12 @@ pub trait VelloCanvas {
     fn fill_rect(&mut self, rect: &kurbo::Rect);
     /// Fills a closed path.
     fn fill_path(&mut self, path: &kurbo::BezPath);
+    /// Fills the parts of `path` covered by its even-odd rule with `blurred`, in the colour of [`Self::set_paint`].
+    fn fill_path_with_blurred_rounded_rect(
+        &mut self,
+        path: &kurbo::BezPath,
+        blurred: &BlurredRoundedRect,
+    );
     /// Strokes a path with a pen of `width`, with round ends and corners.
     fn stroke_path(&mut self, path: &kurbo::BezPath, width: f64);
     /// Draws what follows only inside a closed path, until [`Self::pop_clip`].
@@ -30,6 +38,18 @@ pub trait VelloCanvas {
     /// Fills a run of glyphs of `font`, hinted, and gives how many were left blank because the font could not
     /// draw them.
     fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize;
+}
+
+/// A rectangle with rounded corners, blurred as vello blurs it. Vello's edge falls off as the error function of the
+/// distance over `vello_blur_deviation`: the edge of a Gaussian whose standard deviation is `vello_blur_deviation`
+/// over the square root of two.
+pub struct BlurredRoundedRect {
+    /// Where the rectangle is, before it is blurred.
+    pub rect: kurbo::Rect,
+    /// The radius of each corner.
+    pub corner_radius: f32,
+    /// How far the blur spreads, as vello takes it.
+    pub vello_blur_deviation: f32,
 }
 
 /// The fonts of the display lists drawn so far, as vello takes them, kept between frames.
@@ -95,6 +115,7 @@ fn draw_items(
                 canvas.set_paint(paint_of(*colour));
                 canvas.fill_path(&rounded_path(*rect, *corner_radius));
             }
+            DisplayItem::RoundedRectShadow(shadow) => fill_shadow(canvas, shadow, scaling),
             DisplayItem::GlyphRun(glyph_run) => {
                 let font = fonts.vello_font(&glyph_run.font);
                 canvas.set_transform(
@@ -134,6 +155,23 @@ fn draw_items(
         }
     }
     skipped_glyph_count
+}
+
+fn fill_shadow(canvas: &mut impl VelloCanvas, shadow: &RoundedRectShadow, scaling: Affine) {
+    let dropped = kurbo_rect(shadow.rect) + kurbo::Vec2::new(0.0, f64::from(shadow.drop));
+    let reach = f64::from(shadow.blur_deviation) * SHADOW_REACH_IN_DEVIATIONS;
+    let mut outside_the_rect = dropped.inflate(reach, reach).to_path(0.0);
+    outside_the_rect.extend(&rounded_path(shadow.rect, shadow.corner_radius));
+    canvas.set_transform(scaling);
+    canvas.set_paint(paint_of(shadow.colour));
+    canvas.fill_path_with_blurred_rounded_rect(
+        &outside_the_rect,
+        &BlurredRoundedRect {
+            rect: dropped,
+            corner_radius: shadow.corner_radius,
+            vello_blur_deviation: shadow.blur_deviation * std::f32::consts::SQRT_2,
+        },
+    );
 }
 
 fn rounded_path(rect: Rect, corner_radius: f32) -> kurbo::BezPath {
@@ -193,6 +231,7 @@ fn fill_rect_fading_down(
 }
 
 const ROUNDED_CORNER_TOLERANCE: f64 = 0.01;
+const SHADOW_REACH_IN_DEVIATIONS: f64 = 3.0;
 
 const fn paint_of(colour: Colour) -> peniko::Color {
     peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)

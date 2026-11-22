@@ -6,6 +6,8 @@ mod font_data;
 mod frame_renderer;
 
 pub use colour::Colour;
-pub use display_list::{DisplayItem, DisplayList, Glyph, GlyphRun, Path, PathStep};
+pub use display_list::{
+    DisplayItem, DisplayList, Glyph, GlyphRun, Path, PathStep, RoundedRectShadow,
+};
 pub use font_data::FontData;
 pub use frame_renderer::{FrameRenderer, FrameSize};
