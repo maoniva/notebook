@@ -454,12 +454,14 @@ split, at the same sitting.
   | A drag of the scroll bar | 30 against 25 | 35 against 24 (an earlier run) |
 
   The trackpad drag's 14 to 17 late frames are over the budget on both sides of the split, where
-  `docs/architecture.md` recorded 1 on 19 November: something between those dates made it so, not the split.
+  `docs/architecture.md` recorded 1 on 19 November. The commit of 19 November measured as badly at a later sitting
+  (15 to 20 against 2), so the Mac changed, not the code (`docs/architecture.md`, "Scrolling on the Mac").
 - **`tools/speed-mac.sh`:** within every budget, and the same as before the split. The work for one keystroke 95
   in 100 within 1.49 ms (1.48 before), a key press to its frame 99 in 100 within 18.48 ms (18.85), every key in one
   frame, saving 95 in 100 within 0.97 ms (1.40), and a later launch's cold open a median of 176.4 ms (171.4). The
   keystroke and key-to-frame numbers are higher than `docs/architecture.md`'s of 19 November (0.45 and 5.99 ms) on
-  both sides of the split.
+  both sides of the split, because the driven window's read-back of each frame became fast enough for the Mac to
+  idle between keys (`docs/architecture.md`, "On the Mac").
 - **`tools/first-frame-mac.sh`:** not run. It refuses while a `notebook-desktop` runs, so that it never stops one
   of the owner's, and the owner's `Notebook Rust.app` was open throughout.
 - **The shipped apps installed and opened** are for the owner to try by hand.
