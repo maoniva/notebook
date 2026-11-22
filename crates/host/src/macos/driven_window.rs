@@ -21,9 +21,9 @@ use super::MACOS_ABILITIES;
 use super::application::{keep_in_sight, make_window};
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
-use crate::apple::{ScrollerHost, StartingState, ViewSize};
-use host_shared::fallback_preferences;
+use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_shared::FrameLog;
+use host_shared::fallback_preferences;
 
 mod input;
 mod placing;

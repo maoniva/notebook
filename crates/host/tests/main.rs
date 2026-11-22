@@ -1,7 +1,5 @@
 //! Tests of `host` through its public interface, driving small apps.
 
-mod apple_child_scroll_views;
-mod apple_key_rule;
 #[cfg(target_os = "linux")]
 mod clipboard;
 mod handle_edge_scrolling;
@@ -20,7 +18,6 @@ mod scroller_host_requests;
 mod scroller_host_text_input;
 #[cfg(target_os = "linux")]
 mod typing;
-mod utf16_document;
 #[cfg(target_os = "linux")]
 mod window_host;
 #[cfg(target_os = "linux")]

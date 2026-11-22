@@ -6,7 +6,7 @@ use host_contract::{
 
 use super::key_presses::{KeyTaker, PlatformKey, key_event};
 use super::text_commands::text_command_for_selector;
-use crate::apple::ScrollerHost;
+use host_apple::ScrollerHost;
 
 /// Where a key press goes after the host has given it to whoever takes it first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

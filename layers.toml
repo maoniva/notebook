@@ -9,16 +9,19 @@
 #   A name ending in `*` stands for every package that starts with the rest.
 # - `unsafe` appears only in the folders under `unsafe-folders`, which talk to code outside Rust (rule 6). Each is a
 #   path from the root and must exist.
+# - A check for the platform (`cfg(target_os)` and the like) appears only in the crates under `platform-crates`, the
+#   hosts' own crates (rule 5).
 
 unsafe-folders = [
     "crates/drawing-vello/src/graphics_card/driver",
     "crates/drawing-vello/src/graphics_card/platform_surface",
-    "crates/host/src/apple",
+    "crates/host-apple/src",
     "crates/host/src/ios",
     "crates/host/src/macos",
 ]
 
-adapters = ["host", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
+platform-crates = ["host", "host-apple"]
+adapters = ["host", "host-apple", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
 test-only = ["notebook-test-support", "host-test-apps"]
 tools = ["notebook-script-driver", "xtask"]
 kit = [
@@ -28,6 +31,7 @@ kit = [
     "text-layout",
     "host-contract",
     "host",
+    "host-apple",
     "host-shared",
     "host-test",
     "host-test-apps",
@@ -62,7 +66,7 @@ crates = ["text-layout"]
 kind = "Apple binding"
 libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
 # drawing-vello reaches them only through wgpu's Metal backend, and calls none itself.
-crates = ["host", "drawing-vello"]
+crates = ["host", "host-apple", "drawing-vello"]
 
 [[heavy]]
 kind = "SQLite"

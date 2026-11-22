@@ -8,7 +8,7 @@ use objc2_quartz_core::CATransaction;
 use objc2_ui_kit::UIView;
 
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
-use crate::apple::{LayerDrawing, ScrollerHost};
+use host_apple::{LayerDrawing, ScrollerHost};
 use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with

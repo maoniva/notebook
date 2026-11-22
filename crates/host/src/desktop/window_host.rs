@@ -19,10 +19,10 @@ mod input_method;
 mod services;
 
 use super::window_placing::WindowPlacing;
-use host_shared::fallback_preferences;
 use host_shared::PlatformClipboard;
-pub use host_shared::WheelDelta;
 use host_shared::ThreadWakes;
+pub use host_shared::WheelDelta;
+use host_shared::fallback_preferences;
 use input_method::InputMethodPushes;
 pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,

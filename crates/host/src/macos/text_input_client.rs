@@ -10,7 +10,7 @@ use objc2_foundation::{
     NSRect, NSSize, NSString,
 };
 
-use crate::apple::{Utf16Clause, Utf16Document, Utf16Range};
+use host_apple::{Utf16Clause, Utf16Document, Utf16Range};
 
 /// `range` as `AppKit` counts it, or `{NSNotFound, 0}` for none.
 pub fn ns_range(range: Option<Utf16Range>) -> NSRange {

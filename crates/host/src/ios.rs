@@ -116,7 +116,7 @@ pub fn run<A: App + 'static>(app: A, options: IosOptions) -> NotIos {
 }
 
 #[cfg(target_os = "ios")]
-pub use crate::apple::data_folder;
+pub use host_apple::data_folder;
 
 /// The data folder of an app on iOS, which is `None` on every other platform.
 #[cfg(not(target_os = "ios"))]

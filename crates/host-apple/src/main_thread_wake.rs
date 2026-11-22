@@ -6,8 +6,10 @@ use objc2_core_foundation::{
     CFIndex, CFRetained, CFRunLoop, CFRunLoopSource, CFRunLoopSourceContext, kCFRunLoopCommonModes,
 };
 
-/// A way to have a function run on the main thread from any thread: a run loop source added to the main run loop,
-/// which a wake signals and the main run loop then performs, once for any number of signals before it gets to it.
+/// A way to have a function run on the main thread from any thread.
+///
+/// It is a run loop source added to the main run loop, which a wake signals and the main run loop then performs, once
+/// for any number of signals before it gets to it.
 ///
 /// The source and the main run loop are kept for the life of the process, as the host's window is, and a wake holds
 /// only their addresses, so it can be sent to any thread.
@@ -19,6 +21,10 @@ pub struct MainThreadWake {
 
 impl MainThreadWake {
     /// Adds a source to the main run loop that calls `perform` on the main thread after each wake.
+    ///
+    /// # Panics
+    ///
+    /// When Core Foundation makes no run loop source, or the process has no main run loop.
     pub fn new<F: Fn() + 'static>(mtm: MainThreadMarker, perform: F) -> Self {
         let perform = Arc::new(perform);
         let mut context = CFRunLoopSourceContext {
@@ -70,6 +76,7 @@ impl MainThreadWake {
 /// # Safety
 ///
 /// `info` must be a pointer taken from `Arc::as_ptr` of an `Arc<F>` that is still counted.
+#[must_use]
 pub unsafe extern "C-unwind" fn retain_arc<F>(info: *const c_void) -> *const c_void {
     // SAFETY: the caller promises `info` came from `Arc::as_ptr` of an `Arc<F>` that is still counted.
     unsafe { Arc::increment_strong_count(info.cast::<F>()) };

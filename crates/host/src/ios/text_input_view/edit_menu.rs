@@ -10,7 +10,7 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
-use crate::apple::pasteboard_type;
+use host_apple::pasteboard_type;
 
 impl TextInputView {
     pub(super) fn take_edit_menu_and_paste(&self) {

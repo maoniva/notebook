@@ -17,7 +17,7 @@ use super::Scenario;
 use super::scenario_recording::record_scrolling;
 use super::scroll_view::HostScrollView;
 use super::text_input_view::TextInputView;
-use crate::apple::Utf16Range;
+use host_apple::Utf16Range;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const TEXT_READING_Y_BELOW_STATUS_BAR: f64 = 120.0;

@@ -1,4 +1,4 @@
-use host::apple::{KeyFacts, KeyTaker};
+use host_apple::{KeyFacts, KeyTaker};
 use host_contract::{ModifierKey, Modifiers, NamedKey};
 
 const fn facts(named: Option<NamedKey>, modifiers: Modifiers, composing: bool) -> KeyFacts {

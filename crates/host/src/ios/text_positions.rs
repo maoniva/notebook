@@ -5,7 +5,7 @@ use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSObject, NSString};
 use objc2_ui_kit::{NSWritingDirection, UITextPosition, UITextRange, UITextSelectionRect};
 
-use crate::apple::Utf16Range;
+use host_apple::Utf16Range;
 
 /// A place in the input text that UIKit holds, in UTF-16 code units from its start.
 pub struct PositionIvars {

@@ -4,9 +4,9 @@ use geometry::{Insets, Size};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use host::apple::{ScrollerHost, StartingState, ViewSize};
 use host::macos::MACOS_ABILITIES;
 use host::{PlatformClipboard, PlatformHaptics};
+use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
     Appearance, ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, HostTime,
     PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,

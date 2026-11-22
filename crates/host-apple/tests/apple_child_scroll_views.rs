@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use geometry::{Point, Rect, Size};
-use host::apple::{ChildScrollView, ChildScrollViews};
+use host_apple::{ChildScrollView, ChildScrollViews};
 use host_contract::{ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove, ScrollerName};
 
 #[derive(Debug, Default)]

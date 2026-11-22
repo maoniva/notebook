@@ -822,6 +822,7 @@ dependencies = [
  "drawing",
  "drawing-vello",
  "geometry",
+ "host-apple",
  "host-contract",
  "host-shared",
  "host-test-apps",
@@ -833,6 +834,22 @@ dependencies = [
  "objc2-quartz-core",
  "objc2-ui-kit",
  "winit",
+]
+
+[[package]]
+name = "host-apple"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-quartz-core",
 ]
 
 [[package]]

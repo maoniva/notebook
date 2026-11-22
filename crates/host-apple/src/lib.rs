@@ -1,3 +1,10 @@
+//! What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
+//!
+//! Drawing is on the graphics card onto a Metal layer ([`LayerDrawing`]). The data folder is here too.
+//!
+//! [`ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that talk to
+//! Apple's libraries are built for macOS and iOS alone.
+
 mod child_scroll_views;
 mod key_rule;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -19,16 +26,14 @@ pub use key_rule::{KeyFacts, KeyTaker};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use layer_drawing::LayerDrawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub(crate) use main_thread_wake::MainThreadWake;
-#[cfg(target_os = "ios")]
-pub(crate) use main_thread_wake::{release_arc, retain_arc};
+pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub(crate) use pasteboard_types::pasteboard_type;
+pub use pasteboard_types::pasteboard_type;
 pub use scroller_host::{ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize};
 pub use utf16_document::{MarkedText, ParagraphLines, Utf16Clause};
 pub use utf16_document::{Utf16Document, Utf16Range, Utf16Rect};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub(crate) use wake_timer::WakeTimer;
+pub use wake_timer::WakeTimer;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use host_shared::data_folder::{DataFolderEnvironment, apple_data_folder};

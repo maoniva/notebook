@@ -12,8 +12,8 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
-use crate::apple::KeyTaker;
 use crate::ios::key_presses::key_event;
+use host_apple::KeyTaker;
 
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {

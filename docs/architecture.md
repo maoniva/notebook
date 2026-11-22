@@ -58,6 +58,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | One folder per platform: `desktop/` for Linux; `macos/` on AppKit (ADR 0011); `ios/` on UIKit; `apple/` for what the two Apple hosts share. Runs any app that implements the contract. | Notebook types |
+| `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the rules for an app in a scroll view the host owns; the UTF-16 document; the key rule; child scroll views; drawing onto a Metal layer; the main thread's wake and the wake timer | Notebook types |
 | `host-shared` | What every host shares: the frame log, the data folder rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
 | `host-test` | The test host | A window |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
@@ -90,7 +91,7 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry
 
 adapters, used only by layer 6 and by tests:
-   host    host-shared    host-test    drawing-vello    notebook-store-sqlite
+   host    host-apple    host-shared    host-test    drawing-vello    notebook-store-sqlite
 
 used only by tests and tools:
    notebook-test-support    host-test-apps
@@ -112,8 +113,8 @@ kit crates and which crates may see each heavy library, and the folders where `u
    `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
    libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
 4. Database queries appear only in `notebook-store`.
-5. A check for the platform (`cfg(target_os)` and the like) appears only in `host`. Everything else asks about a
-   host ability (ADR 0006).
+5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
+   `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
 6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.
 7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
    The check runs the linter for `wasm32-unknown-unknown` and `aarch64-linux-android`, and for

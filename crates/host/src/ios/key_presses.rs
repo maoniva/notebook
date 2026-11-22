@@ -1,6 +1,6 @@
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
-use crate::apple::{KeyFacts, KeyTaker};
+use host_apple::{KeyFacts, KeyTaker};
 use objc2_ui_kit::{UIKey, UIKeyModifierFlags, UIKeyboardHIDUsage};
 
 /// The key event a hardware key press makes, and who takes it first.

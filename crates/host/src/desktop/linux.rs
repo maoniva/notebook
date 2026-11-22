@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use host_shared::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
 use host_contract::{EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling};
+use host_shared::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
 
 pub const ABILITIES: HostAbilities = HostAbilities {
     primary_pointer: PointerKind::Mouse,

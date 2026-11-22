@@ -5,9 +5,9 @@ use objc2::runtime::ProtocolObject;
 use objc2_ui_kit::{UITextInputDelegate, UITextInputTokenizer};
 
 use super::TextInputView;
-use crate::apple::Utf16Range;
 use crate::ios::line_tokenizer::LineTokenizer;
 use crate::ios::text_positions::TextRange;
+use host_apple::Utf16Range;
 
 impl TextInputView {
     pub(super) fn input_delegate(

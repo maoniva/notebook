@@ -18,7 +18,7 @@ use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
 use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
-use crate::apple::{MainThreadWake, ScrollerHost, StartingState};
+use host_apple::{MainThreadWake, ScrollerHost, StartingState};
 use host_shared::FrameLog;
 
 mod following;

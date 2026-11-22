@@ -10,7 +10,7 @@ use host_shared::WheelDelta;
 
 const SCROLL_SETTLING_TURN: Duration = Duration::from_millis(20);
 const SCROLL_SETTLING_TURNS: usize = 50;
-use crate::apple::ScrollViewPlace;
+use host_apple::ScrollViewPlace;
 
 impl<A: App> DrivenWindow<A> {
     /// Puts the scroll view `scroller_offset` points from its start, moving as `motion` says, as the platform's scrolling

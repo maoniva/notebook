@@ -14,9 +14,9 @@ use super::child_scroll_views::{ChildScrollViews, set_child};
 use super::covered_by_title_bar;
 use super::scroll_tracing;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
-use crate::apple::{LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize};
-use host_shared::fallback_preferences;
+use host_apple::{LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize};
 use host_shared::FrameLog;
+use host_shared::fallback_preferences;
 
 /// The views of the host's window: the layer the app's frames are drawn onto on the graphics card, and over it a
 /// transparent scroll view, whose document view is as long as the app says.

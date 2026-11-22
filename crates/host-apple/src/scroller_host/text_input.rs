@@ -12,7 +12,7 @@ pub(super) struct TextInputFollowing {
     from_platform: bool,
     scroller: Option<ScrollerName>,
 }
-use crate::apple::Utf16Document;
+use crate::Utf16Document;
 
 impl<A: App> ScrollerHost<A> {
     /// Whether the app asked something of text input that the platform has not yet been told.

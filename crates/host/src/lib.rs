@@ -6,13 +6,6 @@
 //! scrolling, and draws its frames on the graphics card, onto a Metal layer that presents with the scroll view's
 //! commit. Every host draws through the seam `drawing::FrameRenderer`. [`apple`] holds what the two Apple hosts share.
 
-/// What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
-///
-/// Drawing is on the graphics card onto a Metal layer ([`apple::LayerDrawing`]). The data folder is here too.
-///
-/// [`apple::ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that
-/// talk to Apple's libraries are built for macOS and iOS alone.
-pub mod apple;
 /// The host for Linux.
 ///
 /// [`desktop::run`] opens one window and runs an app in it until the app closes it. [`desktop::DrivenWindow`] opens
@@ -24,7 +17,7 @@ pub mod desktop;
 /// The host for iOS, written in Rust on `UIKit`.
 ///
 /// [`ios::run`] runs an app in the app's one scene, in a `UIScrollView` that the host owns and whose place it
-/// reports to the app through an [`apple::ScrollerHost`].
+/// reports to the app through an [`host_apple::ScrollerHost`].
 ///
 /// The module is built on every platform, not only on iOS, so that its logic is compiled and tested on Linux with
 /// the rest of the workspace; only the parts that talk to `UIKit` are built for iOS alone. That is a decision, and
@@ -34,7 +27,7 @@ pub mod ios;
 /// The host for macOS, written in Rust on `AppKit`.
 ///
 /// [`macos::run`] opens one window with no title bar and runs an app in it, in an `NSScrollView` that the host owns
-/// and whose place it reports to the app through an [`apple::ScrollerHost`]. What the host can say about `AppKit`
+/// and whose place it reports to the app through an [`host_apple::ScrollerHost`]. What the host can say about `AppKit`
 /// without `AppKit`, such as how the scroll view is moving ([`macos::ScrollerMotionTracker`]) and what the title
 /// bar covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms
 /// [`macos::run`] returns [`macos::RunError::NotMacos`] at once, and [`macos::data_folder`] gives `None`.

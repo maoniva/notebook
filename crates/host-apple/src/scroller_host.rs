@@ -68,7 +68,7 @@ pub struct ScrollViewPlace {
 pub struct StartingState {
     /// The view the app draws into.
     pub view: ViewSize,
-    /// What the host does itself, such as [`crate::ios::IOS_ABILITIES`].
+    /// What the host does itself.
     pub abilities: HostAbilities,
     /// The preferences the platform is set to.
     pub preferences: Preferences,

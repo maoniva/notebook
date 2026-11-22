@@ -265,7 +265,7 @@ pub fn covered_by_title_bar(content_height: f64, content_layout_height: f64) -> 
 }
 
 #[cfg(target_os = "macos")]
-pub use crate::apple::data_folder;
+pub use host_apple::data_folder;
 
 /// The data folder of an app on macOS, which is `None` on every other platform.
 #[cfg(not(target_os = "macos"))]

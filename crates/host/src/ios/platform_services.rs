@@ -6,13 +6,13 @@ use objc2::runtime::AnyObject;
 use objc2_foundation::{NSArray, NSData, NSDictionary, NSString};
 use objc2_ui_kit::{UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIView};
 
-use crate::apple::pasteboard_type;
+use host_apple::pasteboard_type;
 use host_shared::FrameLog;
 use host_shared::{PlatformClipboard, PlatformHaptics};
 
 /// UIKit's general pasteboard as the host's clipboard, which copy and paste in every app use.
 ///
-/// A write puts every representation into one pasteboard item, under the types `apple::pasteboard_type` names. A
+/// A write puts every representation into one pasteboard item, under the types `host_apple::pasteboard_type` names. A
 /// read of plain text takes the item's UTF-8 plain text, or else the plain text UIKit gives as a string, since an
 /// app may write plain text under another of its types. Whether it holds a format is answered from the pasteboard's
 /// types and `hasStrings`, which iOS answers without reading the contents, so a check neither asks the person to

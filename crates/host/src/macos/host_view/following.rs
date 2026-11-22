@@ -9,7 +9,7 @@ use objc2_foundation::NSRect;
 
 use super::HostContentView;
 use super::input::unmark;
-use crate::apple::{ScrollerHost, WakeTimer};
+use host_apple::{ScrollerHost, WakeTimer};
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed.

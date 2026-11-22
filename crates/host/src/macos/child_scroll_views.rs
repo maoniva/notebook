@@ -5,12 +5,12 @@ use objc2_app_kit::{NSView, NSWindowOrderingMode};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::scroll_view::{HostDocumentView, HostScrollView, apply};
-use crate::apple::{self, ChildScrollView};
+use host_apple::ChildScrollView;
 use host_shared::FrameLog;
 
 /// The scroll views of the scrollers laid over the window's scroll view, one for each child scroller the app sets,
 /// each over its region, handing the gestures across its axis to the window's scroll view.
-pub type ChildScrollViews = apple::ChildScrollViews<AppKitChild>;
+pub type ChildScrollViews = host_apple::ChildScrollViews<AppKitChild>;
 
 /// The `NSScrollView` of one child scroller, with its document view.
 pub struct AppKitChild {

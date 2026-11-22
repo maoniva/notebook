@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use geometry::{Insets, Point};
-use host::apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host::ios::IOS_ABILITIES;
+use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host_contract::{
     Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
     InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey, Preferences,

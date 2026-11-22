@@ -30,11 +30,11 @@ use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
-use crate::apple::{
+use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
+use host_apple::{
     MainThreadWake, ScrollViewPlace, ScrollerHost, StartingState, ViewSize, WakeTimer,
 };
 use host_shared::FrameLog;
-use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
 use moving_refreshes::MovingRefreshes;
 use platform_following::ios_preferences;
 use root_view::HostRootView;

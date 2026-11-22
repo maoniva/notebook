@@ -4,7 +4,7 @@ use objc2_core_foundation::{CGPoint, CGSize};
 
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
-use crate::apple::ScrollerChange;
+use host_apple::ScrollerChange;
 use host_shared::FrameLog;
 
 impl HostScrollView {

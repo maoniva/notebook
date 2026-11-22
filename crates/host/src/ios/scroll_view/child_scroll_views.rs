@@ -6,8 +6,8 @@ use objc2_foundation::{NSObject, NSSet};
 use objc2_ui_kit::{UIColor, UIEvent, UIResponder, UIScrollView, UITouch, UIView};
 
 use super::HostScrollView;
-use crate::apple::{self, ChildScrollView};
 use crate::ios::text_input_view::TextInputView;
+use host_apple::ChildScrollView;
 
 pub struct ChildScrollViewIvars {
     text_input_view: Weak<TextInputView>,
@@ -55,7 +55,7 @@ define_class!(
 /// subview of the parent, put at its region plus the parent's offset in each layout pass, so that UIKit gives the
 /// parent a pan across the child's axis. A touch on one reaches the app as a touch on the text input view does, and
 /// its pan, once it begins, cancels it.
-pub type ChildScrollViews = apple::ChildScrollViews<UiKitChild>;
+pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
 
 /// The `UIScrollView` of one child scroller, with the axis it scrolls along.
 pub struct UiKitChild {

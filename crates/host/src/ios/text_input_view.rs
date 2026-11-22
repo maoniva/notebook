@@ -31,8 +31,8 @@ use objc2_ui_kit::{
 use super::line_tokenizer::LineTokenizer;
 use super::scroll_view::HostScrollView;
 use super::text_positions::{TextPosition, TextRange};
-use crate::apple::{Utf16Document, Utf16Range};
 use edge_scrolling::HandleDrag;
+use host_apple::{Utf16Document, Utf16Range};
 use tap_watch::TapWatch;
 
 /// What the text input view keeps between UIKit's calls.

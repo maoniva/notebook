@@ -9,7 +9,7 @@ use objc2_ui_kit::{
 
 use super::text_input_view::TextInputView;
 use super::text_positions::{TextPosition, TextRange};
-use crate::apple::ParagraphLines;
+use host_apple::ParagraphLines;
 use host_contract::TextUnit;
 
 /// The view whose text the tokenizer walks.

@@ -7,7 +7,7 @@ use objc2_core_foundation::{
     kCFRunLoopCommonModes,
 };
 
-use crate::apple::{release_arc, retain_arc};
+use host_apple::{release_arc, retain_arc};
 
 /// A call at the end of each turn of the main run loop, after Core Animation has committed that turn's
 /// transaction, which it does in an observer of the same moment with an earlier order.

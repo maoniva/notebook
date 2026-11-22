@@ -1,7 +1,7 @@
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
-use crate::apple::KeyFacts;
-pub use crate::apple::KeyTaker;
+use host_apple::KeyFacts;
+pub use host_apple::KeyTaker;
 
 /// A key going down or up as `NSEvent` reports it, in its own units: the virtual key code, the characters it
 /// types, those it would type with no modifier key but Shift held, and the modifier flags.
