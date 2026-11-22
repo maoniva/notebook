@@ -11,7 +11,7 @@ use host_contract::{
     ServiceFailure, ServiceRequest, ServiceResult,
 };
 
-use crate::recording_app::RecordingApp;
+use host_test_apps::RecordingApp;
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));

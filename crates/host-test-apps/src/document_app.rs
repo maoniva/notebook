@@ -6,25 +6,42 @@ use host_contract::{
     TextInputDocument, TextUnit, WritingDirection,
 };
 
-pub const CHARACTER_WIDTH: f32 = 10.0;
-pub const LINE_HEIGHT: f32 = 20.0;
+const CHARACTER_WIDTH: f32 = 10.0;
+const LINE_HEIGHT: f32 = 20.0;
 
 type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
 
 /// An app whose text input document is one line of text, each character 10 points wide, which records the events
 /// it is sent and answers each with the requests its response gives.
 pub struct DocumentApp {
+    /// The one line of text.
     pub text: String,
+    /// The selection in the text.
     pub selection: InputSelection,
+    /// The range being composed, if there is one.
     pub composing: Option<InputRange>,
+    /// Every event the host sent, in order.
     pub events: Vec<HostEventKind>,
+    /// What every point of the app area is.
     pub hit_kind: HitKind,
     response: Response,
     queued: Vec<HostRequest>,
+    /// The clauses of the composing text the host last set.
     pub clauses: Vec<ComposingClause>,
 }
 
+impl std::fmt::Debug for DocumentApp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DocumentApp")
+            .field("text", &self.text)
+            .field("selection", &self.selection)
+            .finish_non_exhaustive()
+    }
+}
+
 impl DocumentApp {
+    /// An app holding `text` with the selection between the byte offsets `selection`, answering no event.
+    #[must_use]
     pub fn holding(text: &str, selection: (usize, usize)) -> Self {
         Self {
             text: text.to_owned(),
@@ -41,6 +58,8 @@ impl DocumentApp {
         }
     }
 
+    /// The same app, answering each event with the requests `response` gives.
+    #[must_use]
     pub fn responding(
         mut self,
         response: impl FnMut(&HostEventKind) -> Vec<HostRequest> + 'static,
@@ -49,6 +68,8 @@ impl DocumentApp {
         self
     }
 
+    /// The same app, composing the text between the byte offsets `range`.
+    #[must_use]
     pub const fn composing(mut self, range: (usize, usize)) -> Self {
         self.composing = Some(InputRange {
             start: InputOffset(range.0),
@@ -57,10 +78,14 @@ impl DocumentApp {
         self
     }
 
+    /// The selection's anchor and head, as byte offsets.
+    #[must_use]
     pub const fn selection_bytes(&self) -> (usize, usize) {
         (self.selection.anchor.0, self.selection.head.0)
     }
 
+    /// The start and end of the composing range, as byte offsets.
+    #[must_use]
     pub fn composing_bytes(&self) -> Option<(usize, usize)> {
         self.composing.map(|range| (range.start.0, range.end.0))
     }

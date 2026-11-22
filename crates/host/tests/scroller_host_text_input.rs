@@ -10,7 +10,7 @@ use host_contract::{
     TextCommand, TextDirection, TextInputRequest, TextUnit,
 };
 
-use crate::document_app::DocumentApp;
+use host_test_apps::DocumentApp;
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));

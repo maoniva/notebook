@@ -6,4 +6,3 @@ platforms | notebook-store-sqlite for aarch64-apple-darwin | rusqlite's bundled 
 platforms | notebook-store-sqlite for aarch64-apple-ios | rusqlite's bundled SQLite compiles C, and cc-rs cannot compile for Apple on Linux (docs/research/apple-check-from-linux.md)
 database-queries | crates/notebook-store-sqlite/tests/library_file.rs | the tests read the library file with SQL to see what the storage thread wrote; the crate's own code has no query
 database-queries | crates/notebook-store-sqlite/tests/rebuilding.rs | the tests read the library file with SQL to see what the storage thread wrote; the crate's own code has no query
-source-size | crates/host | the iOS host's rule of one present per commit (#116) took the crate past 20,000 lines, and splitting `host` along a concept is a change of the architecture of its own (docs/not-yet.md, "Building")

@@ -13,7 +13,7 @@ use host_contract::{
     ServiceResult, WindowPlace,
 };
 
-use crate::recording_app::RecordingApp;
+use host_test_apps::RecordingApp;
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const AT_100: HostTime = HostTime(Duration::from_millis(100));

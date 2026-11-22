@@ -1,0 +1,20 @@
+[package]
+name = "host-test-apps"
+description = "Small apps that the hosts' tests run: one that records what its host sends it, and one with a text document."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drawing = { path = "../drawing" }
+geometry = { path = "../geometry" }
+host-contract = { path = "../host-contract" }

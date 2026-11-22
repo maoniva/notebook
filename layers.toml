@@ -19,7 +19,7 @@ unsafe-folders = [
 ]
 
 adapters = ["host", "host-test", "drawing-vello", "notebook-store-sqlite"]
-test-only = ["notebook-test-support"]
+test-only = ["notebook-test-support", "host-test-apps"]
 tools = ["notebook-script-driver", "xtask"]
 kit = [
     "geometry",
@@ -29,6 +29,7 @@ kit = [
     "host-contract",
     "host",
     "host-test",
+    "host-test-apps",
     "interface-kit",
 ]
 

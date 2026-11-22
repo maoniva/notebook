@@ -7,18 +7,33 @@ use host_contract::{
 
 type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
 
-pub const SQUARE_COLOUR: Colour = Colour::opaque(200, 40, 40);
+const SQUARE_COLOUR: Colour = Colour::opaque(200, 40, 40);
 
+/// An app that records every event its host sends it and the time of every frame it draws.
+///
+/// It answers each event with the requests its response gives, and draws a white app area with a small square at its top left.
 pub struct RecordingApp {
+    /// Every event the host sent, in order.
     pub events: Vec<HostEvent>,
+    /// The host time of every frame drawn, in order.
     pub frame_times: Vec<std::time::Duration>,
+    /// The waker the host handed the app, once it has.
     pub thread_waker: Option<ThreadWaker>,
     area: Option<AppArea>,
     response: Response,
     queued: Vec<HostRequest>,
 }
 
+impl std::fmt::Debug for RecordingApp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RecordingApp")
+            .field("events", &self.events)
+            .finish_non_exhaustive()
+    }
+}
+
 impl RecordingApp {
+    /// An app answering each event with the requests `response` gives.
     pub fn responding(response: impl FnMut(&HostEventKind) -> Vec<HostRequest> + 'static) -> Self {
         Self {
             events: Vec::new(),
@@ -30,6 +45,8 @@ impl RecordingApp {
         }
     }
 
+    /// The kind of every event the host sent, in order.
+    #[must_use]
     pub fn event_kinds(&self) -> Vec<HostEventKind> {
         self.events.iter().map(|event| event.kind.clone()).collect()
     }

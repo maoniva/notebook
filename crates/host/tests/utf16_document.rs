@@ -2,7 +2,7 @@ use geometry::{Point, Rect, Size};
 use host::apple::{MarkedText, ParagraphLines, Utf16Clause, Utf16Document, Utf16Range, Utf16Rect};
 use host_contract::{ComposingClause, InputOffset, InputRange, TextDirection, TextUnit};
 
-use crate::document_app::DocumentApp;
+use host_test_apps::DocumentApp;
 
 const FACE_AND_ACCENT: &str = "a😀é b";
 

@@ -5,7 +5,7 @@ use host::apple::{ScrollerHost, StartingState, ViewSize};
 use host::ios::IOS_ABILITIES;
 use host_contract::{Appearance, HostEventKind, HostTime, Preferences};
 
-use crate::recording_app::RecordingApp;
+use host_test_apps::RecordingApp;
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));

@@ -4,7 +4,7 @@ use geometry::Size;
 use host::desktop::{SurfaceSize, WindowHost, WindowReport};
 use host_contract::{HostEventKind, HostTime, ScreenPosition, WindowPlace};
 
-use crate::recording_app::RecordingApp;
+use host_test_apps::RecordingApp;
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));
