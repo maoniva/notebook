@@ -59,10 +59,34 @@ positions resulting from hit testing." That second sentence is the app today, an
 - **At the end** the floating caret moves onto the caret in the text, and the caret in the text is the one left. The
   log reads the model layer, so it shows the floating caret already at the caret's place in the turn of
   `endFloatingCursor`; how long the move takes on screen was not measured.
-- The text did not scroll in this run: the caret started at the top line of a text view that showed it whole. Edge
-  scrolling while the floating caret is held against an edge, and a drag across notes, were not measured.
+- The text did not scroll in this run: the caret started at the top line of a text view that showed it whole. The
+  edges are the next section.
 
-## What the app does today
+## At the edges
+
+A second run used `tools/ios-scenarios/long-note.txt`, a `UITextView` that ends at the keyboard's top
+(`SCENARIO_REFERENCE_ABOVE_KEYBOARD`), and the caret at offset 3240, the start of line 41: shown 480 points from the
+top of the screen and dragged 90 points down, and shown 150 points from the top and dragged 250 points up, each
+over 0.6 s and then held still for 4 s. The keyboard's top was about 540 points from the top of the screen.
+`ios-space-bar-caret/text-view-bottom-edge.txt` and `text-view-top-edge.txt` hold the calls, the selection, the
+caret's place in the window and the offset.
+
+- **The keyboard lets the point go past the text shown.** Its y carried the caret 60 points below the keyboard's top,
+  and 300 points above the top of the screen, over the status bar.
+- **`UITextView` scrolls while the caret is held past an edge, and the selection follows.** At the bottom, the
+  selection reached the line under the keyboard's top and the view began to move about 0.7 s later: 22 points in the
+  first 0.7 s, 74 by 1.3 s, then 6,000 points a second by 1.9 s and 13,000 by 3.3 s, when the run ended 14,800
+  points on. At the top it moved at 300 to 450 points a second for the first 1.5 s and then faster, until it reached
+  the text's start. Meanwhile the selection was set about every 0.15 s to the line at the edge, keeping the caret in
+  the text there, faded.
+- **The keyboard sends no point while the finger rests**, and its point is in the text input view's coordinates as
+  they were before the scroll. The floating caret, a subview of the scrolled content, scrolled away with the text:
+  nothing that showed stayed under the finger. When the finger lifted, the keyboard sent its last point once more,
+  and the selection went back to the line that point now lay on, near where the hold began (3483 after the bottom
+  edge, 2319 after the top), off screen. A real finger is never quite still and keeps the keyboard sending points;
+  whether those take the scroll into account was not measured on a phone.
+
+## What the app did
 
 The host leaves the three methods out, so UIKit shows nothing but the selection the keyboard sets: the platform's
 caret, drawn by `UITextInteraction`, jumps from one character to the next, as the owner saw. With the methods
@@ -74,3 +98,11 @@ Matching `UITextView` needs the host to draw the floating caret itself, since UI
 part that does it: a `UIStandardTextCursorView` of its own moved to each point, the
 `UITextSelectionDisplayInteraction`'s `cursorView` made nearly transparent near it and grey further away, and the
 floating caret brought onto the caret in the text at the end. The keyboard keeps moving the selection as it does now.
+
+At the edges, the app takes from `UITextView` that holding the floating caret past the top or the bottom of the text
+shown scrolls, and that the caret in the text follows. It departs from it in three ways. The speed is the host's
+for a selection handle held at an edge (`host_ios::HANDLE_EDGE_SCROLL_SPEEDS`), which the owner chose over
+`UITextView`'s race for handles (`docs/research/edge-scrolling.md`). The floating caret keeps its place on screen
+while the text scrolls under it, rather than scrolling away. And the keyboard's points after the scroll are moved
+by as much as the text scrolled, so that the selection stays where the scroll left it when the finger lifts.
+

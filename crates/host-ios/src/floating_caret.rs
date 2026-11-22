@@ -38,12 +38,14 @@ pub struct CaretBox {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FloatingCaret {
     point: Option<(f64, f64)>,
+    scrolled_y: f64,
 }
 
 impl FloatingCaret {
     /// The keyboard began floating the caret at a point of the text input view.
     pub const fn begin(&mut self, x: f64, y: f64) {
         self.point = Some((x, y));
+        self.scrolled_y = 0.0;
     }
 
     /// The keyboard moved the floating caret to a point of the text input view.
@@ -53,9 +55,26 @@ impl FloatingCaret {
         }
     }
 
+    /// The text scrolled by `y` points under the floating caret, down the text when positive, as when the caret is
+    /// held at an edge. The floating caret keeps its place on screen, so it moves through the text by as much.
+    pub fn text_scrolled(&mut self, y: f64) {
+        if self.point.is_some() {
+            self.scrolled_y += y;
+        }
+    }
+
+    /// Where a point the keyboard gives during this float lies in the text: the keyboard counts from where the text
+    /// lay when the float began and does not see it scroll, as `UITextView`'s selection jumping back after an edge
+    /// scroll shows (`docs/research/ios-space-bar-caret.md`).
+    #[must_use]
+    pub fn in_text(&self, x: f64, y: f64) -> (f64, f64) {
+        (x, y + self.scrolled_y)
+    }
+
     /// The finger lifted, and the caret in the text is the one left.
     pub const fn end(&mut self) {
         self.point = None;
+        self.scrolled_y = 0.0;
     }
 
     /// Whether the keyboard floats the caret now.
@@ -68,6 +87,7 @@ impl FloatingCaret {
     #[must_use]
     pub fn floating_box(&self, text_caret: CaretBox) -> Option<CaretBox> {
         let (x, y) = self.point?;
+        let (x, y) = self.in_text(x, y);
         Some(CaretBox {
             x: x - FLOATING_CARET_WIDTH / 2.0,
             y: y - text_caret.height / 2.0,

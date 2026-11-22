@@ -124,6 +124,74 @@ impl TextInputView {
         self.look_text_caret(look);
     }
 
+    /// The middle of the floating caret in the window, while the keyboard floats it.
+    pub(super) fn floating_caret_middle_in_window(&self) -> Option<CGPoint> {
+        let text_caret = self.text_caret_box()?;
+        let floating = self
+            .ivars()
+            .floating
+            .caret
+            .borrow()
+            .floating_box(text_caret)?;
+        let middle = CGPoint::new(
+            floating.x + floating.width / 2.0,
+            floating.y + floating.height / 2.0,
+        );
+        Some(self.convertPoint_toView(middle, None))
+    }
+
+    /// Where a point the keyboard gives lies in the text, after the text scrolled under the floating caret.
+    pub(super) fn keyboard_point_in_text(&self, point: CGPoint) -> CGPoint {
+        let (x, y) = self
+            .ivars()
+            .floating
+            .caret
+            .borrow()
+            .in_text(point.x, point.y);
+        CGPoint::new(x, y)
+    }
+
+    /// The text scrolled by `scrolled` points under the floating caret, held at an edge: the floating caret keeps its
+    /// place on screen, and the caret in the text follows it, as the keyboard sends no point while the finger rests.
+    pub(super) fn follow_scroll_with_floating_caret(&self, scrolled: f64) {
+        if scrolled.abs() < f64::EPSILON {
+            return;
+        }
+        self.ivars()
+            .floating
+            .caret
+            .borrow_mut()
+            .text_scrolled(scrolled);
+        let Some(text_caret) = self.text_caret_box() else {
+            return;
+        };
+        let floating = self
+            .ivars()
+            .floating
+            .caret
+            .borrow()
+            .floating_box(text_caret);
+        if let Some(floating) = floating {
+            let middle = CGPoint::new(
+                floating.x + floating.width / 2.0,
+                floating.y + floating.height / 2.0,
+            );
+            if let Some(units) = self
+                .closest(middle, None)
+                .and_then(|position| TextPosition::units_of(&position))
+            {
+                let caret = host_apple::Utf16Range {
+                    start: units,
+                    end: units,
+                };
+                if self.with_document(|document| document.selected_range()) != Some(caret) {
+                    self.select_and_tell(caret);
+                }
+            }
+        }
+        self.show_floating_caret();
+    }
+
     fn text_caret_box(&self) -> Option<CaretBox> {
         let range = self.with_document(|document| document.selected_range())?;
         let rect = self.caret_rect(&TextPosition::at(self.mtm(), range.end));

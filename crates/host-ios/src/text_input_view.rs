@@ -421,7 +421,7 @@ define_class!(
 
         #[unsafe(method_id(closestPositionToPoint:))]
         fn closest_position_to_point(&self, point: CGPoint) -> Option<Retained<UITextPosition>> {
-            self.closest(point, None)
+            self.closest(self.keyboard_point_in_text(point), None)
         }
 
         #[unsafe(method_id(closestPositionToPoint:withinRange:))]
