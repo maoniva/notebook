@@ -30,7 +30,7 @@ for mode in ("ref", "app"):
         fields = line.split()
         if len(fields) < 6 or fields[5] == "-":
             continue
-        carets = [tuple(map(float, caret.split(","))) for caret in fields[5].split(";")]
+        carets = [tuple(map(float, caret.split(",")[:4])) for caret in fields[5].split(";")]
         shown = [caret for caret in carets if caret[3] > 0.5]
         most_at_once = max(most_at_once, len(carets))
         if shown:

@@ -33,7 +33,7 @@ for edge in ("bottom", "top"):
         frames = [line.split() for line in open(path).read().splitlines() if line]
         offsets = [float(fields[1]) for fields in frames]
         last = frames[-1][5] if len(frames[-1]) > 5 else "-"
-        shown = [tuple(map(float, caret.split(","))) for caret in last.split(";")] if last != "-" else []
+        shown = [tuple(map(float, caret.split(",")[:4])) for caret in last.split(";")] if last != "-" else []
         shown = [caret for caret in shown if caret[3] > 0.5]
         place = f"{shown[0][1]:.0f}" if shown else "nowhere"
         print(f"{edge} {mode}: scrolled {max(offsets) - min(offsets):.0f}, caret left at y {place}", end="; ")
