@@ -5,7 +5,8 @@
 //!
 //! The crate is built on every platform, not only on iOS, so that its logic is compiled and tested on Linux with the
 //! rest of the workspace; only the parts that talk to `UIKit` are built for iOS alone. That is a decision, and its
-//! cost is two stand-ins on other platforms: [`run`] returns [`NotIos`] at once, and [`data_folder`] gives `None`.
+//! cost is stand-ins on other platforms: [`run`] and [`check_key_store`] return [`NotIos`] at once, and [`data_folder`]
+//! gives `None`.
 
 #[cfg(target_os = "ios")]
 mod application;
@@ -18,6 +19,7 @@ mod floating_caret;
 mod frame_drawing;
 #[cfg(target_os = "ios")]
 mod key_presses;
+mod key_store_check;
 #[cfg(target_os = "ios")]
 mod keyboard_following;
 #[cfg(target_os = "ios")]
@@ -54,6 +56,7 @@ pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
+pub use key_store_check::{KEY_STORE_CHECK_SERVICE, check_key_store};
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
@@ -80,6 +83,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     edit_menu: EditMenu::OnRequest("Open iOS Menu"),
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
+    secrets: host_contract::Secrets::Shared,
 };
 
 /// How [`run`] starts the app.

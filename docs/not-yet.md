@@ -239,3 +239,5 @@ Left out of the sync phase, when its scope was agreed and in `docs/design/sync.m
 | Syncing a library larger than a day's rows written on Cloudflare's free plan, about 33,000 records (`docs/research/cloudflare-free-plan.md`). Such a library is not supported | `notebook-sync`, or a paid plan |
 | Choosing the sync server from inside the app. Its address is built into the program | the settings sheet |
 | Sync on the Mac until it is signed with a profile: the host's key store is unavailable, and the app shows no sync status | `tools/bundle-mac-linux.sh`, with the owner's profile |
+| The key store answered off the main thread. The iOS host calls `SecItemAdd`, `SecItemCopyMatching` and `SecItemDelete` on the main thread when it ends a turn, and the Linux host reads and writes its files there; each is a few small calls, made at launch, at a return to the front and every 10 minutes, but a slow keychain would hold a frame | `host-apple`, `host-linux` |
+| The key store in a window a script drives (`host-driving`). Its key store requests are answered unavailable, so a script on a real window cannot sync | `host-driving` |

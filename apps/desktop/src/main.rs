@@ -30,11 +30,12 @@ fn main() -> ExitCode {
 
 fn open_notebook() -> Result<(), Box<dyn Error>> {
     let program_started = Instant::now();
+    let data_folder = data_folder(APP_IDENTIFIER);
     let opened = ProgramApp::open(
         start_storage_thread()?,
         std::env::args_os(),
         ProgramPlaces {
-            data_folder: data_folder(APP_IDENTIFIER).as_deref(),
+            data_folder: data_folder.as_deref(),
             starter_library: None,
             emoji_font: emoji_font().as_ref(),
         },
@@ -45,6 +46,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         surface_size: WINDOW_SIZE,
         frame_log: opened.frame_log,
         cache_folder: cache_folder(APP_IDENTIFIER),
+        data_folder,
     };
     Ok(run(opened.logging_drift(), options)?)
 }

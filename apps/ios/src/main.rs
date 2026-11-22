@@ -4,23 +4,52 @@
 //! its container, first copying the starter library from the app's bundle there when the bundle holds one and the
 //! data folder holds no library yet. It shows its notebook in the app's one scene. It never opens a file inside another app's data
 //! folder. With `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of opening and for each
-//! frame it presents, with the times, for measuring. On any platform other than iOS it stops at once with an error.
+//! frame it presents, with the times, for measuring. With `NOTEBOOK_KEY_STORE_CHECK` set, it opens no library: it
+//! writes a throwaway key through the key store, reads it back and deletes it, writes each call and its answer to
+//! standard error without the key's bytes, and exits with success when every answer was right. On any platform other
+//! than iOS it stops at once with an error.
 //! The text input scenarios run `notebook-ios-scenarios` instead, which this program does not contain.
 
 use std::error::Error;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use host_ios::{IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run};
+use host_ios::{IosOptions, NotIos, bundle_folder, check_key_store, data_folder, emoji_font, run};
 use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME};
 use notebook_store_sqlite::start_storage_thread;
 
+const KEY_STORE_CHECK_VARIABLE: &str = "NOTEBOOK_KEY_STORE_CHECK";
+
 fn main() -> ExitCode {
+    if std::env::var_os(KEY_STORE_CHECK_VARIABLE).is_some() {
+        return check_the_key_store();
+    }
     match open_notebook() {
         Ok(not_ios) => eprintln!("notebook-ios: {not_ios}"),
         Err(error) => eprintln!("notebook-ios: {error}"),
     }
     ExitCode::FAILURE
+}
+
+fn check_the_key_store() -> ExitCode {
+    match check_key_store() {
+        Ok(check) => {
+            for line in check.lines() {
+                eprintln!("notebook-ios: key store check: {line}");
+            }
+            let verdict = if check.passed { "passed" } else { "failed" };
+            eprintln!("notebook-ios: key store check {verdict}");
+            if check.passed {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(not_ios) => {
+            eprintln!("notebook-ios: {not_ios}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn open_notebook() -> Result<NotIos, Box<dyn Error>> {

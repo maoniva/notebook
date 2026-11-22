@@ -1,5 +1,5 @@
 //! What every host shares: the frame log, the rules for where an app's data folder and the platform's emoji font are, the preferences a host
-//! reports while it reads none from its platform, the traits a host's clipboard and haptics stand behind, the input
+//! reports while it reads none from its platform, the traits a host's clipboard, haptics and key store stand behind, the input
 //! method's events and the wheel's deltas, and the rules for wakes from another thread.
 //!
 //! None of it calls a platform's libraries, so all of it is built and tested on every platform.
@@ -15,12 +15,18 @@ pub mod data_folder;
 pub mod emoji_font;
 mod fallback_preferences;
 mod frame_log;
+mod key_store_check;
 mod platform_clipboard;
 mod platform_input;
+mod platform_key_store;
 mod thread_wakes;
 
 pub use fallback_preferences::fallback_preferences;
 pub use frame_log::FrameLog;
-pub use platform_clipboard::{PlatformClipboard, PlatformHaptics, service_result};
+pub use key_store_check::{KEY_STORE_CHECK_ACCOUNT, KeyStoreCheck, check_key_store};
+pub use platform_clipboard::{
+    PlatformClipboard, PlatformHaptics, PlatformServices, service_result,
+};
 pub use platform_input::{InputMethodEvent, WheelDelta};
+pub use platform_key_store::{PlatformKeyStore, SecretWrite};
 pub use thread_wakes::ThreadWakes;

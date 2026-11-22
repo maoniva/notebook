@@ -1,6 +1,6 @@
 [package]
 name = "host-shared"
-description = "What every host shares: the frame log, the data folder and emoji font rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and wakes from another thread."
+description = "What every host shares: the frame log, the data folder and emoji font rules, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, and wakes from another thread."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
