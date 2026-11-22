@@ -16,7 +16,7 @@ launched at 2026-11-19 09:00:00
 refresh
 expect frame
 expect viewport offset 601
-expect block tops 829 873
+expect block tops 849 893
 expect text input requests start, changed text and selection and geometry
 expect input text "Second\nThe second note starts above and ends here."
 
@@ -40,5 +40,5 @@ finger cancelled at 400 20
 expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 3
 
 # A tap on text is the platform's, which moves the selection itself through the text input document.
-tap at 400 240
+tap at 400 260
 expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 3

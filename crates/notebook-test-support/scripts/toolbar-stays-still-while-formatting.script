@@ -4,7 +4,7 @@
 # toolbar with it, up by 9, and a small heading by 4. It does not move either while the selection only grows or
 # shrinks from the same selection anchor; it moves only as far as it must to clear the text the selection grew over.
 #
-# The second block's top is 266, so above "hard" the toolbar's top is 266 - 8 - 36 = 222.
+# The second block's top is 286, so above "hard" the toolbar's top is 286 - 8 - 36 = 242.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -14,70 +14,70 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 266 279
-click at 266 279
+click at 266 299
+click at 266 299
 expect selection from note 1 block 2 offset 20 to note 1 block 2 offset 24
 refresh
-expect toolbar at 94 222 354 by 36
+expect toolbar at 94 242 354 by 36
 
 click control for bold
 refresh
-expect toolbar at 94 222 354 by 36
+expect toolbar at 94 242 354 by 36
 click control for italic
 refresh
-expect toolbar at 94 222 354 by 36
+expect toolbar at 94 242 354 by 36
 click control for large heading
 refresh
 expect note 1 blocks body "Lunch with Sam on March 14 at noon.", large heading "The handwriting was hard to read." bold italic 20 to 24
-expect block tops 223 257
-expect toolbar at 94 213 354 by 36
+expect block tops 243 277
+expect toolbar at 94 233 354 by 36
 click control for indent
 refresh
-expect toolbar at 94 213 354 by 36
+expect toolbar at 94 233 354 by 36
 click control for small heading
 refresh
-expect toolbar at 94 218 354 by 36
+expect toolbar at 94 238 354 by 36
 click control for body
 refresh
-expect toolbar at 94 222 354 by 36
+expect toolbar at 94 242 354 by 36
 click control for outdent
 refresh
 expect note 1 blocks body "Lunch with Sam on March 14 at noon.", body "The handwriting was hard to read." bold italic 20 to 24
-expect toolbar at 94 222 354 by 36
+expect toolbar at 94 242 354 by 36
 
 # Shift and a press grow the selection from its anchor to the end of the block, then back into the end of the block
 # above, right of the toolbar, which covers the start of its line:
-# the toolbar keeps its left, and lifts only to clear the first block's line, 232 - 36 = 196. Shrunk again from the
+# the toolbar keeps its left, and lifts only to clear the first block's line, 252 - 36 = 216. Shrunk again from the
 # same anchor, it stays where it was lifted to.
 wait 1000 ms
-shift click at 500 279
+shift click at 500 299
 expect selection from note 1 block 2 offset 20 to note 1 block 2 offset 33
 refresh
-expect toolbar at 94 222 354 by 36
-shift click at 600 245
+expect toolbar at 94 242 354 by 36
+shift click at 600 265
 expect selection from note 1 block 2 offset 20 to note 1 block 1 offset 35
 refresh
-expect toolbar at 94 196 354 by 36
-shift click at 300 279
+expect toolbar at 94 216 354 by 36
+shift click at 300 299
 expect selection from note 1 block 2 offset 20 to note 1 block 2 offset 26
 refresh
-expect toolbar at 94 196 354 by 36
+expect toolbar at 94 216 354 by 36
 
 # A press elsewhere places the caret and hides it, a drag from there shows nothing while the button is held, and
-# the release places it afresh over what the drag selected, above the first block's line at 232 - 44 = 188.
+# the release places it afresh over what the drag selected, above the first block's line at 252 - 44 = 208.
 wait 1000 ms
-press at 140 245
+press at 140 265
 refresh
 expect no toolbar
-move pointer to 500 279
+move pointer to 500 299
 refresh
 expect selection from note 1 block 1 offset 6 to note 1 block 2 offset 33
 expect no toolbar
-move pointer to 300 245
+move pointer to 300 265
 refresh
 expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 25
 expect no toolbar
-release at 300 245
+release at 300 265
 refresh
-expect toolbar at 40 188 354 by 36
+expect toolbar at 40 208 354 by 36
 refresh

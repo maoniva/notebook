@@ -3,8 +3,8 @@
 # Return move the caret down; the notebook view keeps room below the last note for it, which goes when the keyboard
 # does. A keyboard that rises while the caret is out of the viewport moves nothing.
 #
-# The note is 24 blocks of 26 + 8 pixels, and the viewport opens at the end, at 172. In the input text, which starts
-# at Line 3, the end of Line 20 is at 129 + 7.
+# The note is 24 blocks of 26 + 8 pixels, and the viewport opens at the end, at 372. In the input text, which starts
+# at Line 7, the end of Line 23 is at 132 + 7.
 
 note
   body "Line 1"
@@ -37,21 +37,21 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect caret at note 1 block 24 offset 7
-expect viewport offset 172
-expect scroller moves notebook 172 of 1016 for jump
+expect viewport offset 372
+expect scroller moves notebook 372 of 1216 for jump
 
-# The caret's line is 746 to 772 in the notebook view, at 574 on screen. A keyboard 336 tall has its top at 508, so
-# the caret's line ends at 508 - 58 = 450 and the viewport goes to 772 - 450. The toolbar floats 8 above Line 19, the
+# The caret's line is 948 to 974 in the notebook view, at 576 on screen. A keyboard 336 tall has its top at 508, so
+# the caret's line ends at 508 - 58 = 450 and the viewport goes to 974 - 450. The toolbar floats 8 above Line 22, the
 # line over the caret's, from 390 to 416 on screen: 390 - 8 - 50 = 332.
-platform selects 136 to 136
+platform selects 139 to 139
 platform asks for edit menu
-expect caret at note 1 block 20 offset 7
+expect caret at note 1 block 23 offset 7
 refresh
 expect scroller moves notebook none
 keyboard shows 336 pixels tall
 refresh
-expect viewport offset 322
-expect scroller moves notebook 322 of 1310 for animate
+expect viewport offset 524
+expect scroller moves notebook 524 of 1410 for animate
 expect toolbar at 16 332 358 by 50
 
 # Typing hides the toolbar, and a Return moves the caret down a block, which the viewport follows by 34.
@@ -59,37 +59,37 @@ type "!"
 press keys for split block
 type "x"
 refresh
-expect caret at note 1 block 21 offset 1
+expect caret at note 1 block 24 offset 1
 expect no toolbar
-expect viewport offset 356
-expect scroller moves notebook 356 of 1344 for animate
+expect viewport offset 558
+expect scroller moves notebook 558 of 1444 for animate
 
 # Composing text that wraps the caret onto a second line reveals it at once, while the text is still composing.
 input method composes " and the ink had faded into the paper over many long years"
 refresh
-expect viewport offset 382
-expect scroller moves notebook 382 of 1370 for animate
+expect viewport offset 584
+expect scroller moves notebook 584 of 1470 for animate
 input method ends composing
 refresh
-expect caret at note 1 block 21 offset 59
-expect viewport offset 382
+expect caret at note 1 block 24 offset 59
+expect viewport offset 584
 expect scroller moves notebook none
 
-# When the keyboard goes, so does its room: the notebook height is 1076, so the viewport stops at 1076 - 844.
+# When the keyboard goes, so does its room: the notebook height is 1276, so the viewport stops at 1276 - 844.
 keyboard hides
 refresh
-expect viewport offset 232
-expect scroller moves notebook 232 of 1076 for keep motion
+expect viewport offset 432
+expect scroller moves notebook 432 of 1276 for keep motion
 
-# The caret at the start of Line 4, at 202, is above the viewport: the keyboard rising and falling keeps the
+# The caret at the start of Line 7, at 404, is above the viewport: the keyboard rising and falling keeps the
 # viewport where the reader scrolled it, and gives the scroller only the room's new extent.
 platform selects 0 to 0
-expect caret at note 1 block 4 offset 0
+expect caret at note 1 block 7 offset 0
 keyboard shows 336 pixels tall
 refresh
-expect viewport offset 232
-expect scroller moves notebook 232 of 1370 for keep motion
+expect viewport offset 432
+expect scroller moves notebook 432 of 1470 for keep motion
 keyboard hides
 refresh
-expect viewport offset 232
-expect scroller moves notebook 232 of 1076 for keep motion
+expect viewport offset 432
+expect scroller moves notebook 432 of 1276 for keep motion

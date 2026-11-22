@@ -4,7 +4,7 @@
 #
 # The app area is 800 pixels wide, so the text starts 80 from the left, and a checkbox at indent 0 is the 15 pixel
 # square from 85 to 100, 5 pixels below its block's top. The note is two items of 26 + 8 pixels, so 40 in 100 of the
-# 332 pixels of room over the two least margins go above it: its first block's top is 100 + 132.
+# 132 pixels of room over the two least margins go above it: its first block's top is 200 + 52.
 
 note
   checkbox unchecked "Eggs"
@@ -14,25 +14,25 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-expect block tops 232 266
+expect block tops 252 286
 expect caret at note 1 block 2 offset 4
 
-move pointer to 92 244
+move pointer to 92 264
 expect pointer shape grab
-move pointer to 120 244
+move pointer to 120 264
 expect pointer shape text
 
-click at 92 244
+click at 92 264
 expect handled
 expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
 expect caret at note 1 block 2 offset 4
-click at 92 278
+click at 92 298
 expect note 1 blocks checkbox checked "Eggs", checkbox unchecked "Milk"
-click at 99 285
+click at 99 305
 expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
 
 # Below the square, the press is on the item's text and places the caret.
-click at 92 259
+click at 92 279
 expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
 expect caret at note 1 block 1 offset 0
 

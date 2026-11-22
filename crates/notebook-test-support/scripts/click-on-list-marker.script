@@ -10,21 +10,21 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-expect block tops 219 253 287
+expect block tops 239 273 307
 expect caret at note 1 block 3 offset 5
-click at 96 266
+click at 96 286
 expect caret at note 1 block 2 offset 0
-click at 92 300
+click at 92 320
 expect caret at note 1 block 3 offset 0
 
 # 3 pixels above Apples, over Shopping, the press takes Apples's bullet.
-move pointer to 96 250
+move pointer to 96 270
 expect pointer shape grab
-press at 96 250
-move pointer to 96 307
+press at 96 270
+move pointer to 96 327
 refresh
-expect lifted item drawn at 80 310
-release at 96 307
+expect lifted item drawn at 80 330
+release at 96 327
 expect note 1 blocks body "Shopping", numbered "Bread", bullet "Apples"
 
 # The blocks slide to their places, and then nothing more is drawn.

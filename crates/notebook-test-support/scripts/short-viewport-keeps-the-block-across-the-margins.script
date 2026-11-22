@@ -1,0 +1,27 @@
+# A viewport shorter than the margins between two notes' blocks still settles. Reading ahead brings in the blocks
+# within a screen or two of the viewport, and letting go of far blocks drops those more than three screens away; a
+# block that letting go would drop and reading ahead would read again is kept.
+#
+# Each note is shorter than the viewport is tall only when its blocks and two margins of 200 fit in 136, so neither
+# is: the oldest note's view is 200 + 34 + 200 = 434 and the other's 200 + 68 + 200 = 468, its blocks at 635 and 669.
+# The app opens at the end, at 903 - 136 = 767, with only the bottom margin in view, and the oldest note's block, at
+# 200 to 234, lies 533 above the viewport, over three screens away, while the next block above is 132 away.
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 800 by 136
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect viewport offset 767
+expect block tops none
+
+scroll 100 pixels up
+refresh
+expect frame
+expect viewport offset 667
+expect block tops 635 669

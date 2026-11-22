@@ -1,5 +1,5 @@
 # With the caret in view, a larger text size keeps the caret's block where it was on screen: its block top stays 28
-# pixels below the viewport top (4765 - 4737 before, 5229 - 5201 after) while every block is laid out again around
+# pixels below the viewport top (5465 - 5437 before, 5929 - 5901 after) while every block is laid out again around
 # it, and typing goes on at the caret (spec question 11).
 
 library small
@@ -8,20 +8,20 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-scroll 4 lines up
+scroll 412 pixels up
 refresh
 click at 100 114
 expect caret at note 4 block 10 offset 155
-expect viewport offset 4737
-expect block tops 4731 4765 4955 5015
+expect viewport offset 5437
+expect block tops 5431 5465 5655 5715
 
 press keys for larger text size
 expect handled
 expect text size 18
-expect viewport offset 5201
+expect viewport offset 5901
 refresh
 expect frame
-expect block tops 5193 5229 5461 5525
+expect block tops 5893 5929 6161 6225
 expect caret at note 4 block 10 offset 155
 
 type "!"

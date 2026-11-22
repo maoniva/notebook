@@ -20,7 +20,7 @@ launched at 2026-11-19 09:00:00
 refresh
 expect viewport offset 601
 expect notebook height 1201
-expect block tops 833 867
+expect block tops 853 887
 expect no control for new note
 
 move pointer to 400 575
@@ -43,5 +43,5 @@ refresh
 expect frame
 expect viewport offset 1202
 expect notebook height 1802
-expect block tops 1448
+expect block tops 1468
 expect control for new note at 387 555, 26 by 26
