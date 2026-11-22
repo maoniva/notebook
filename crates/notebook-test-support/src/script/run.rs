@@ -419,7 +419,9 @@ impl ScriptRun {
             .last_over_selection_image()
             .map_err(|why| format!("expected what goes over the selection like {name}, but {why}"))?
             .ok_or_else(|| {
-                format!("expected what goes over the selection like {name}, but no frame has been drawn")
+                format!(
+                    "expected what goes over the selection like {name}, but no frame has been drawn"
+                )
             })?;
         compare_with_stored_image(
             image,

@@ -32,7 +32,10 @@ pub struct FrameDrawing {
 impl FrameDrawing {
     /// Draws into `drawing_view`, and what goes over the selection into `over_selection_view`, neither of which has a
     /// layer of the graphics card's until [`Self::use_renderer`].
-    pub const fn new(drawing_view: Retained<UIView>, over_selection_view: Retained<UIView>) -> Self {
+    pub const fn new(
+        drawing_view: Retained<UIView>,
+        over_selection_view: Retained<UIView>,
+    ) -> Self {
         Self {
             drawing_view,
             over_selection_view,
@@ -163,7 +166,10 @@ impl FrameDrawing {
 }
 
 fn fit_layer(layer_drawing: &LayerDrawing, bounds: CGRect) {
-    let layers = [Some(layer_drawing.layer()), layer_drawing.layer_over_selection()];
+    let layers = [
+        Some(layer_drawing.layer()),
+        layer_drawing.layer_over_selection(),
+    ];
     if layers.iter().flatten().all(|layer| layer.frame() == bounds) {
         return;
     }
