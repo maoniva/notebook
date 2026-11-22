@@ -121,6 +121,15 @@ moves more than a simulated one, which is why the app allows a few points of mov
 less of any of them: they are `CARET_TAP_SIDEWAYS`, `CARET_TAP_ABOVE_AND_BELOW` and `CARET_TAP_MOVEMENT` in
 `host-ios`.
 
+### A drag of the caret
+
+A touch on the caret that moves further than a tap on the caret may is UIKit's drag of the caret: the caret
+follows the finger and the toolbar hides while it goes, as above. After a slow drag the caret stays where the finger
+left it, as in `UITextView`. After a quick one, of about 5 to 40 points in a tenth of a second, it goes back to where
+the finger touched down: UIKit's tap recognizer of the text takes the lift for a tap and places the caret at the
+touch's start (`docs/research/ios-caret-drag.md`). That is not fixed yet (issue #165), and
+`tools/ios-scenarios/s21-caret-drag.sh` fails until it is.
+
 ## When it shows with a mouse
 
 The owner's rule (spec #87, ticket #99):
