@@ -1,0 +1,184 @@
+use std::cell::RefCell;
+
+use objc2::rc::Retained;
+use objc2::runtime::{AnyClass, AnyObject};
+use objc2::{DefinedClass, MainThreadOnly, msg_send, sel};
+use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_foundation::{NSString, NSValue};
+use objc2_quartz_core::{CABasicAnimation, CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
+use objc2_ui_kit::{UIColor, UITextSelectionDisplayInteraction, UIView};
+
+use super::TextInputView;
+use crate::floating_caret::{CaretBox, FloatingCaret, TextCaretLook};
+use crate::text_positions::TextPosition;
+
+/// How long the floating caret takes to settle onto the caret in the text when the finger lifts. `UITextView`'s was
+/// not measured (`docs/not-yet.md`).
+const FLOATING_CARET_SETTLE_SECONDS: f64 = 0.15;
+
+/// The alpha `UITextView` gives the caret in the text while the floating caret is near it
+/// (`docs/research/ios-space-bar-caret.md`).
+const FADED_TEXT_CARET_ALPHA: f64 = 0.01;
+
+/// What the text input view keeps while the keyboard's space bar floats the caret.
+#[derive(Default)]
+pub struct FloatingCaretState {
+    caret: RefCell<FloatingCaret>,
+    view: RefCell<Option<Retained<UIView>>>,
+}
+
+impl FloatingCaretState {
+    /// Whether the keyboard floats the caret now.
+    pub fn is_floating(&self) -> bool {
+        self.caret.borrow().is_floating()
+    }
+}
+
+impl TextInputView {
+    /// The keyboard's space bar was held, and the caret floats from `point`.
+    pub(super) fn begin_floating_caret(&self, point: CGPoint) {
+        self.ivars().floating.caret.borrow_mut().begin(point.x, point.y);
+        if self.ivars().floating.view.borrow().is_none() {
+            let view = floating_caret_view(self);
+            self.addSubview(&view);
+            self.ivars().floating.view.replace(Some(view));
+        }
+        self.show_floating_caret();
+        self.follow_handle_drag();
+    }
+
+    /// The finger on the space bar moved, and the floating caret with it.
+    pub(super) fn move_floating_caret(&self, point: CGPoint) {
+        self.ivars().floating.caret.borrow_mut().move_to(point.x, point.y);
+        self.show_floating_caret();
+    }
+
+    /// The finger lifted from the space bar: the floating caret settles onto the caret in the text, which shows as
+    /// usual again.
+    pub(super) fn end_floating_caret(&self) {
+        let Some(text_caret) = self.text_caret_box() else {
+            self.ivars().floating.caret.borrow_mut().end();
+            self.remove_floating_caret();
+            self.follow_handle_drag();
+            return;
+        };
+        if let Some(view) = self.ivars().floating.view.borrow().as_ref() {
+            settle(view, text_caret);
+        }
+        self.ivars().floating.caret.borrow_mut().end();
+        self.follow_handle_drag();
+        let target: &AnyObject = self.as_ref();
+        // SAFETY: `removeFloatingCaret` is a method of this class that takes one ignored object argument.
+        let () = unsafe {
+            msg_send![target, performSelector: sel!(removeFloatingCaret:), withObject: Option::<&AnyObject>::None, afterDelay: FLOATING_CARET_SETTLE_SECONDS]
+        };
+    }
+
+    /// Removes the floating caret once it has settled, unless the keyboard floats it again.
+    pub(super) fn remove_floating_caret(&self) {
+        if self.ivars().floating.is_floating() {
+            return;
+        }
+        if let Some(view) = self.ivars().floating.view.take() {
+            view.removeFromSuperview();
+        }
+        self.look_text_caret(TextCaretLook::Usual);
+    }
+
+    /// Puts the floating caret where the keyboard's point is, and shows the caret in the text faded or as a ghost,
+    /// as the selection the keyboard set now places it.
+    pub(super) fn show_floating_caret(&self) {
+        let Some(text_caret) = self.text_caret_box() else {
+            return;
+        };
+        let (floating_box, look) = {
+            let caret = self.ivars().floating.caret.borrow();
+            (caret.floating_box(text_caret), caret.text_caret_look(text_caret))
+        };
+        if let (Some(floating_box), Some(view)) =
+            (floating_box, self.ivars().floating.view.borrow().as_ref())
+        {
+            view.layer().removeAllAnimations();
+            view.setFrame(cg_rect(floating_box));
+        }
+        self.look_text_caret(look);
+    }
+
+    fn text_caret_box(&self) -> Option<CaretBox> {
+        let range = self.with_document(|document| document.selected_range())?;
+        let rect = self.caret_rect(&TextPosition::at(self.mtm(), range.end));
+        Some(CaretBox {
+            x: rect.origin.x,
+            y: rect.origin.y,
+            width: rect.size.width,
+            height: rect.size.height,
+        })
+    }
+
+    fn look_text_caret(&self, look: TextCaretLook) {
+        for interaction in &self.interactions() {
+            let object: &AnyObject = interaction.as_ref();
+            if let Some(display) = object.downcast_ref::<UITextSelectionDisplayInteraction>() {
+                let cursor = display.cursorView();
+                let (alpha, tint, blinking) = match look {
+                    TextCaretLook::Usual => (1.0, None, true),
+                    TextCaretLook::Faded => (FADED_TEXT_CARET_ALPHA, None, false),
+                    TextCaretLook::Ghost => (1.0, Some(UIColor::systemGrayColor()), false),
+                };
+                cursor.setAlpha(alpha);
+                cursor.setTintColor(tint.as_deref());
+                // SAFETY: the cursor view conforms to `UITextCursorView`, whose `blinking` property takes a BOOL.
+                let () = unsafe { msg_send![&*cursor, setBlinking: blinking] };
+            }
+        }
+    }
+}
+
+/// The platform's own caret view, `UIStandardTextCursorView`, where iOS has it (from 17.4), not blinking; a plain view
+/// in the tint colour before that.
+fn floating_caret_view(text_input_view: &TextInputView) -> Retained<UIView> {
+    let mtm = text_input_view.mtm();
+    match AnyClass::get(c"UIStandardTextCursorView") {
+        Some(class) => {
+            // SAFETY: `UIStandardTextCursorView` is a UIView subclass whose `new` gives a view, and it conforms to
+            // `UITextCursorView`, whose `blinking` property takes a BOOL.
+            let view: Retained<UIView> = unsafe { msg_send![class, new] };
+            let () = unsafe { msg_send![&*view, setBlinking: false] };
+            view
+        }
+        None => {
+            let view = UIView::new(mtm);
+            view.setBackgroundColor(Some(&text_input_view.tintColor()));
+            view.layer().setCornerRadius(1.0);
+            view
+        }
+    }
+}
+
+/// Moves `view` onto `text_caret`, easing out over the settling time.
+fn settle(view: &UIView, text_caret: CaretBox) {
+    let layer = view.layer();
+    let from = layer.position();
+    view.setFrame(cg_rect(CaretBox {
+        x: text_caret.x,
+        y: text_caret.y,
+        width: view.frame().size.width,
+        height: text_caret.height,
+    }));
+    let animation = CABasicAnimation::animationWithKeyPath(Some(&NSString::from_str("position")));
+    let from = NSValue::valueWithCGPoint(from);
+    // SAFETY: the animation's `fromValue` takes any object, here an NSValue holding a CGPoint, as `position` needs.
+    unsafe { animation.setFromValue(Some(&from)) };
+    animation.setDuration(FLOATING_CARET_SETTLE_SECONDS);
+    // SAFETY: the name is one of Core Animation's timing function names.
+    let timing = CAMediaTimingFunction::functionWithName(unsafe { kCAMediaTimingFunctionEaseOut });
+    animation.setTimingFunction(Some(&timing));
+    layer.addAnimation_forKey(&animation, Some(&NSString::from_str("settle")));
+}
+
+fn cg_rect(caret_box: CaretBox) -> CGRect {
+    CGRect::new(
+        CGPoint::new(caret_box.x, caret_box.y),
+        CGSize::new(caret_box.width, caret_box.height),
+    )
+}

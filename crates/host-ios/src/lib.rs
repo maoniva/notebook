@@ -13,6 +13,7 @@ mod application;
 mod commit_ends;
 #[cfg(target_os = "ios")]
 mod frame_drawing;
+mod floating_caret;
 mod handle_edge_scrolling;
 #[cfg(target_os = "ios")]
 mod key_presses;
@@ -39,6 +40,9 @@ pub const IOS_BODY_TEXT_SIZE: u16 = 17;
 mod text_positions;
 mod typing_turn;
 
+pub use floating_caret::{
+    CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, TextCaretLook,
+};
 pub use handle_edge_scrolling::{
     HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HandleEdgeScrolling, SeenSpan,
 };
