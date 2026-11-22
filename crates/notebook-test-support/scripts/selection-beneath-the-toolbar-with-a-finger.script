@@ -1,51 +1,46 @@
 # On iOS the platform draws the selection's highlight, its handles and the caret in views of its own, laid over the
-# app's frame, so a toolbar floating over selected text, as it can over a long selection, would be drawn beneath them.
-# So that the selection shows beneath the toolbar instead, each frame names what of the toolbar lies over the
-# selection: the glass of its bar, and of its menu while that is open, with the rectangle its shadow reaches, at the
-# toolbar's opacity and scale as it grows in and shrinks away. The host shows the selection beneath that cover
-# (`docs/design/toolbar.md`, "What a host does about the platform's selection").
+# app's frame, so a toolbar drawn in the frame lies beneath them where it floats over selected text, as it does over a
+# selection too long for it to float above or below. So that the selection shows beneath the toolbar instead, a frame
+# on such a host gives the toolbar, and the paper's fade under the covered top drawn after it, apart from the rest
+# (`Frame::over_selection`), and the host draws them on a layer of their own over its selection
+# (`docs/design/toolbar.md`, "What a host does about the platform's selection"). The frame as a whole looks as before.
 #
-# "Lunch" is selected and the toolbar floats above it at 16 299 358 by 50. Its shadow, 6 below it and blurred by a
-# deviation of 16, reaches 3 deviations, 48, beyond that moved rectangle: from 16 - 48 = -32 to 374 + 48 = 422 across,
-# and from 299 + 6 - 48 = 257 to 349 + 6 + 48 = 403 down, so the cover is -32 257 454 by 146. It grows and shrinks as
-# the toolbar does (toolbar-grows-and-shrinks-with-a-finger).
+# The platform selects the whole note, which runs from above the covered top to below the keyboard's top, so the
+# toolbar can float neither above nor below it, and lies over selected text, kept clear of the keyboard.
 
 note
-  body "Lunch with Sam on March 14 at noon."
+  body "Lunch with Sam on March 14 at noon, then the walk along the river to the old mill, and back by the bridge before the light goes, with a stop for tea at the corner and a look at the boats on the water."
+  body "On the way back, the market by the station for bread, apples and the good cheese, and flowers for the table if the stall is still open after five."
+  body "In the evening, the letters that have waited all week, the plan for the garden, and an early night before the train on Saturday morning."
 host ios
-app area 390 by 844
+app area 390 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-expect no selection cover
-platform selects 0 to 5
+covered insets 47 0 34 0
+keyboard shows 300 pixels tall
+refresh
+platform selects 0 to 474
 platform asks for edit menu
 refresh
-expect toolbar at 16 299 358 by 50
-expect no selection cover
-wait 30 ms
-refresh
-expect selection cover at -32 257 454 by 146 opacity 70 scale 0.4211 about 48.5 349
 wait 300 ms
 refresh
-expect selection cover at -32 257 454 by 146 opacity 255 scale 1 about 48.5 349
+expect frame like selection-beneath-the-toolbar-with-a-finger
+expect over the selection like toolbar-over-the-selection-with-a-finger
 
-# The more menu floats 8 below the bar, at 223 357 145 by 50 once the row is scrolled to its end
-# (toolbar-more-opens-the-edit-menu), and its glass covers the selection too: its shadow reaches down to
-# 407 + 6 + 48 = 461, so the cover grows to -32 257 454 by 204.
-move scroller "toolbar row" to 499 settled
+# While it grows in, what goes over the selection grows with it.
+platform selects 0 to 473
 refresh
-click control for more
-refresh
-expect control for open edit menu at 229 363, 133 by 38
-expect selection cover at -32 257 454 by 204 opacity 255 scale 1 about 48.5 349
-
-# Hidden, the toolbar shrinks away, and the cover with it, until it draws nothing.
-platform selects 6 to 6
-refresh
-wait 30 ms
-refresh
-expect selection cover at -32 257 454 by 204 opacity 200 scale 0.8289 about 48.5 349
 wait 300 ms
 refresh
-expect no selection cover
+platform selects 0 to 474
+platform asks for edit menu
+refresh
+wait 60 ms
+refresh
+expect over the selection like toolbar-growing-over-the-selection-with-a-finger
+
+appearance changes to dark
+wait 300 ms
+refresh
+expect over the selection like toolbar-over-the-selection-with-a-finger-dark

@@ -123,25 +123,11 @@ pub struct Frame {
     /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, or `None`
     /// when there is none to lay or none of it would show. Other hosts ignore it.
     pub paste_control: Option<PlatformPasteControl>,
-    /// What of the frame lies over the selection, for a host whose [`HostAbilities::draws_selection`](crate::HostAbilities)
-    /// draws the selection in views of its own laid over the frame, or `None` when nothing does. The host shows its
-    /// selection beneath it, as it would show beneath the app's drawing. Other hosts ignore it.
-    pub selection_cover: Option<SelectionCover>,
-}
-
-/// What of a frame lies over the selection a host draws over the frame, such as the toolbar's glass: the host lets
-/// as much of its selection show at each point as the cover leaves clear there.
-#[derive(Clone, Debug, PartialEq)]
-pub struct SelectionCover {
-    /// The rectangle of the app area outside which the cover's items draw nothing, its shadows included.
-    pub rect: Rect,
-    /// The cover drawn whole, at its whole size: at each point, its opacity is how much of the selection it hides.
-    pub items: DisplayList,
-    /// How much of the cover is drawn, as the toolbar it belongs to fades: from 0 for none of it to 255 for all of it.
-    pub opacity: u8,
-    /// How the cover is drawn smaller or larger about a point of the app area, as the toolbar it belongs to grows in
-    /// or shrinks away: its rectangle and items are where they are at its whole size, and the scaling moves them.
-    pub scaling: Scaling,
+    /// What to draw over the selection, for a host whose [`HostAbilities::draws_selection`](crate::HostAbilities)
+    /// draws the selection in views of its own laid over the frame: the toolbar and what is drawn after it, which the
+    /// host draws over those views, clear everywhere else, and under the platform's paste control. Empty on any
+    /// other host, whose selection the app draws in the display list.
+    pub over_selection: DisplayList,
 }
 
 /// The platform's own paste control as a frame lays it: where, and in the colours the app draws its own words with.

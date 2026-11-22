@@ -4,7 +4,7 @@ mod preparation;
 mod surface;
 
 use drawing::{DisplayList, FrameRenderer, FrameSize, GlyphRun};
-use geometry::{Point, Scale};
+use geometry::Scale;
 use vello_cpu::kurbo::{self, Affine};
 use vello_cpu::peniko;
 
@@ -14,7 +14,7 @@ pub use preparation::{
 pub use surface::GraphicsCardSurface;
 
 use crate::display_list_drawing::{
-    BlurredRoundedRect, PreparedFonts, VelloCanvas, draw_display_list, placing, vello_glyphs,
+    BlurredRoundedRect, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
 };
 
 const SURFACE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
@@ -145,7 +145,7 @@ impl FrameRenderer for GraphicsCardRenderer {
             resources: &mut self.resources,
         };
         let _skipped_glyph_count =
-            draw_display_list(&mut canvas, &mut self.fonts, display_list, placing(scale, Point::default()));
+            draw_display_list(&mut canvas, &mut self.fonts, display_list, scale);
         self.renderer
             .render(
                 &self.scene,

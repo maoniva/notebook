@@ -1,11 +1,11 @@
 use drawing::{DisplayList, FrameRenderer, GlyphRun};
-use geometry::{Point, Rect, Scale};
+use geometry::Scale;
 use vello_cpu::kurbo::{self, Affine};
 use vello_cpu::peniko;
 use vello_cpu::{RenderContext, Resources};
 
 use crate::display_list_drawing::{
-    BlurredRoundedRect, PreparedFonts, VelloCanvas, draw_display_list, placing, vello_glyphs,
+    BlurredRoundedRect, PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs,
 };
 use crate::{Image, ImageSize};
 
@@ -42,29 +42,13 @@ impl ProcessorRenderer {
         image
     }
 
-    /// Draws the part of a display list inside `part` into a new image, which starts clear, at `scale` image pixels
-    /// per pixel of the display list, as many image pixels wide and tall as the part is at that scale, to the nearest
-    /// whole pixel.
-    pub fn draw_part(&mut self, display_list: &DisplayList, part: Rect, scale: Scale) -> Image {
-        let mut image = Image::blank(ImageSize {
-            width: device_pixels(part.size.width, scale),
-            height: device_pixels(part.size.height, scale),
-        });
-        self.draw_onto_placed(display_list, placing(scale, part.origin), &mut image);
-        image
-    }
-
     fn draw_onto(&mut self, display_list: &DisplayList, scale: Scale, image: &mut Image) {
-        self.draw_onto_placed(display_list, placing(scale, Point::default()), image);
-    }
-
-    fn draw_onto_placed(&mut self, display_list: &DisplayList, placed: Affine, image: &mut Image) {
         let mut canvas = ProcessorCanvas {
             context: RenderContext::new(image.width(), image.height()),
             resources: &mut self.resources,
         };
         let skipped_glyph_count =
-            draw_display_list(&mut canvas, &mut self.fonts, display_list, placed);
+            draw_display_list(&mut canvas, &mut self.fonts, display_list, scale);
         canvas.context.flush();
         canvas.context.render(image.pixmap_mut(), canvas.resources);
         image.set_skipped_glyph_count(skipped_glyph_count);
@@ -163,9 +147,4 @@ impl VelloCanvas for ProcessorCanvas<'_> {
             .fill_glyphs(vello_glyphs(glyph_run))
             .map_or_else(|error| error.skipped_count, |()| 0)
     }
-}
-
-fn device_pixels(length: f32, scale: Scale) -> u16 {
-    let nearest = geometry::whole_pixels_nearest(f64::from(length * scale.0));
-    geometry::whole_pixels_u16(u32::try_from(nearest).unwrap_or(0))
 }

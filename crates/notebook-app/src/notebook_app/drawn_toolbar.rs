@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Rect, Scaling};
-use host_contract::{PlatformPasteControl, SelectionCover};
+use host_contract::PlatformPasteControl;
 
 use super::NotebookApp;
 use super::toolbar::DrawnToolbarControl;
@@ -85,25 +85,6 @@ impl NotebookApp {
             scaling: self.drawn_toolbar_scaling(),
             takes_presses: self.toolbar.placed && self.toolbar.coming_and_going.come_wholly,
             ..control
-        })
-    }
-
-    pub(super) fn drawn_selection_cover(&self) -> Option<SelectionCover> {
-        let host_draws_selection = self.host_state?.abilities.draws_selection;
-        let toolbar = self
-            .toolbar
-            .toolbar
-            .as_ref()
-            .filter(|_| host_draws_selection)?;
-        let opacity = self.toolbar.coming_and_going.look.opacity;
-        (opacity > 0).then(|| {
-            let (rect, items) = toolbar.glass();
-            SelectionCover {
-                rect,
-                items,
-                opacity,
-                scaling: self.drawn_toolbar_scaling(),
-            }
         })
     }
 }

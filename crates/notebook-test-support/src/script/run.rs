@@ -335,6 +335,7 @@ impl ScriptRun {
             Expectation::TextSize(expected) => self.check_text_size(*expected),
             Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
             Expectation::FrameLike(name) => self.check_frame_like(name),
+            Expectation::OverSelectionLike(name) => self.check_over_selection_like(name),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),
             Expectation::Caret(position) => self.check_caret(*position),
@@ -410,6 +411,22 @@ impl ScriptRun {
                 "expected the viewport offset {expected}, but it is {offset}"
             )),
         }
+    }
+
+    fn check_over_selection_like(&self, name: &str) -> Result<(), String> {
+        let image = self
+            .host
+            .last_over_selection_image()
+            .map_err(|why| format!("expected what goes over the selection like {name}, but {why}"))?
+            .ok_or_else(|| {
+                format!("expected what goes over the selection like {name}, but no frame has been drawn")
+            })?;
+        compare_with_stored_image(
+            image,
+            &self.stored_images,
+            name,
+            self.host.frame_channel_tolerance(),
+        )
     }
 
     fn check_frame_like(&self, name: &str) -> Result<(), String> {

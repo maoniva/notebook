@@ -118,7 +118,7 @@ impl App for DocumentApp {
             scale: Scale(3.0),
             display_list: DisplayList::new(),
             paste_control: None,
-            selection_cover: None,
+            over_selection: DisplayList::new(),
         }
     }
 

@@ -76,24 +76,17 @@ impl PreparedFonts {
     }
 }
 
-/// Makes the drawing calls of `display_list` on `canvas`, through `placing`, and gives how many glyphs were left
-/// blank.
+/// Makes the drawing calls of `display_list` on `canvas`, at `scale`, and gives how many glyphs were left blank.
 pub fn draw_display_list(
     canvas: &mut impl VelloCanvas,
     fonts: &mut PreparedFonts,
     display_list: &DisplayList,
-    placing: Affine,
+    scale: Scale,
 ) -> usize {
-    let skipped_glyph_count = draw_items(canvas, fonts, display_list, placing);
+    let scaling = Affine::scale(f64::from(scale.0));
+    let skipped_glyph_count = draw_items(canvas, fonts, display_list, scaling);
     canvas.set_transform(Affine::IDENTITY);
     skipped_glyph_count
-}
-
-/// How a display list is placed on a canvas at `scale` canvas pixels per pixel, with the canvas's top left corner at
-/// `origin` of the display list.
-#[must_use]
-pub fn placing(scale: Scale, origin: Point) -> Affine {
-    Affine::scale(f64::from(scale.0)) * Affine::translate((-f64::from(origin.x), -f64::from(origin.y)))
 }
 
 fn draw_items(
@@ -178,7 +171,8 @@ fn affine_of(scaling: Scaling) -> Affine {
 
 fn fill_shadow(canvas: &mut impl VelloCanvas, shadow: &RoundedRectShadow, scaling: Affine) {
     let dropped = kurbo_rect(shadow.rect) + kurbo::Vec2::new(0.0, f64::from(shadow.drop));
-    let mut outside_the_rect = kurbo_rect(shadow.reach()).to_path(0.0);
+    let reach = f64::from(shadow.blur_deviation) * SHADOW_REACH_IN_DEVIATIONS;
+    let mut outside_the_rect = dropped.inflate(reach, reach).to_path(0.0);
     outside_the_rect.extend(&rounded_path(shadow.rect, shadow.corner_radius));
     canvas.set_transform(scaling);
     canvas.set_paint(paint_of(shadow.colour));
@@ -249,6 +243,7 @@ fn fill_rect_fading_down(
 }
 
 const ROUNDED_CORNER_TOLERANCE: f64 = 0.01;
+const SHADOW_REACH_IN_DEVIATIONS: f64 = 3.0;
 
 const fn paint_of(colour: Colour) -> peniko::Color {
     peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)

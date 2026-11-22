@@ -30,8 +30,6 @@ mod scene_watcher;
 #[cfg(target_os = "ios")]
 mod scroll_view;
 #[cfg(target_os = "ios")]
-mod selection_cover;
-#[cfg(target_os = "ios")]
 mod text_input_view;
 
 /// The size of body text the iOS host reports in its preferences, in points, which the platform's own text views

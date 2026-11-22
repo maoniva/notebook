@@ -21,4 +21,3 @@ move pointer to 430 300
 release at 430 300
 refresh
 expect frame like selection-beneath-the-toolbar-with-a-mouse
-expect no selection cover

@@ -20,7 +20,6 @@ mod held_frames;
 mod moving_refreshes;
 mod notebook_pan;
 mod platform_following;
-mod platform_views;
 mod root_view;
 mod scroller_applying;
 
@@ -29,7 +28,6 @@ use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
-use super::selection_cover::SelectionCoverLayers;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
 use super::typing_turn::TypingTurn;
@@ -65,7 +63,6 @@ pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
     paste_control: OnceCell<PasteControlView>,
-    selection_cover: OnceCell<SelectionCoverLayers>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
@@ -173,18 +170,20 @@ impl HostScrollView {
         drawing_view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
         let filling = UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight;
         drawing_view.setAutoresizingMask(filling);
+        let over_selection_view = UIView::initWithFrame(UIView::alloc(mtm), frame);
+        over_selection_view.setUserInteractionEnabled(false);
+        over_selection_view.setAutoresizingMask(filling);
         let running = Running {
             waiting_app: Some(launch.app),
             host: None,
             timing: launch.timing,
-            drawing: FrameDrawing::new(drawing_view.clone()),
+            drawing: FrameDrawing::new(drawing_view.clone(), over_selection_view.clone()),
         };
         let keyboard = KeyboardFollowing::install(&root);
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
             text_input_view: OnceCell::new(),
             paste_control: OnceCell::new(),
-            selection_cover: OnceCell::new(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
@@ -211,11 +210,10 @@ impl HostScrollView {
         scroll_view.addSubview(&text_input_view);
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
+        root.insertSubview_aboveSubview(&over_selection_view, &scroll_view);
         root.lay_out_with(&scroll_view);
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
-        let selection_cover = SelectionCoverLayers::on(&text_input_view);
-        let _ = scroll_view.ivars().selection_cover.set(selection_cover);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
@@ -409,8 +407,10 @@ impl HostScrollView {
             self.need_layout();
         }
         self.cover_content_with_text_input_view();
-        if !running.drawing.frame_owed() {
-            self.lay_platform_views_over_frame(host);
+        if let Some(paste_control) = self.ivars().paste_control.get()
+            && !running.drawing.frame_owed()
+        {
+            paste_control.place(host.paste_control());
         }
         Some(AfterLayout {
             text_input,

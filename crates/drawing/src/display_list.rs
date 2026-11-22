@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Scaling, Size};
+use geometry::{Point, Rect, Scaling};
 
 use crate::{Colour, FontData};
 
@@ -144,27 +144,6 @@ pub struct RoundedRectShadow {
     pub blur_deviation: f32,
     /// The colour where the shadow is deepest.
     pub colour: Colour,
-}
-
-impl RoundedRectShadow {
-    /// How many standard deviations of its blur the shadow reaches beyond its rectangle moved down: past that it
-    /// is drawn clear.
-    pub const REACH_IN_DEVIATIONS: f32 = 3.0;
-
-    /// The rectangle outside which the shadow is drawn clear, which holds its own rectangle too: the rectangle moved
-    /// down by the drop and spread by [`Self::REACH_IN_DEVIATIONS`] of its blur on every side.
-    #[must_use]
-    pub fn reach(&self) -> Rect {
-        let spread = self.blur_deviation * Self::REACH_IN_DEVIATIONS;
-        let dropped = Rect::new(
-            Point::new(self.rect.origin.x - spread, self.rect.origin.y + self.drop - spread),
-            Size::new(
-                spread.mul_add(2.0, self.rect.size.width),
-                spread.mul_add(2.0, self.rect.size.height),
-            ),
-        );
-        dropped.spanning(self.rect)
-    }
 }
 
 /// Glyphs from one font, at one size, in one colour.

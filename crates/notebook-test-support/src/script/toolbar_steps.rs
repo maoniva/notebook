@@ -25,16 +25,6 @@ pub enum ToolbarStep {
     ExpectPasteControlOpacity { opacity: u8, takes_presses: bool },
     ExpectPasteControlScaling(Scaling),
     PressPlatformPasteControl,
-    ExpectSelectionCover(Option<ExpectedSelectionCover>),
-}
-
-/// What of the toolbar a script expects the last frame to name as lying over the platform's selection: the
-/// rectangle it reaches, its opacity and its scaling.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ExpectedSelectionCover {
-    pub rect: Rect,
-    pub opacity: u8,
-    pub scaling: Scaling,
 }
 
 /// A toolbar control as a script expects it: the name of its action, and whether it is on and enabled.
@@ -172,23 +162,6 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("platform paste control pressed", |_| {
         Ok(Step::Toolbar(ToolbarStep::PressPlatformPasteControl))
-    }),
-    ("expect selection cover at", |values| {
-        let rect = read_rect(values)?;
-        values.exactly("opacity")?;
-        let opacity = values.number("an opacity from 0 to 255")?;
-        values.exactly("scale")?;
-        let scaling = read_scaling(values)?;
-        Ok(Step::Toolbar(ToolbarStep::ExpectSelectionCover(Some(
-            ExpectedSelectionCover {
-                rect,
-                opacity,
-                scaling,
-            },
-        ))))
-    }),
-    ("expect no selection cover", |_| {
-        Ok(Step::Toolbar(ToolbarStep::ExpectSelectionCover(None)))
     }),
     ("expect edit menus shown", |values| {
         let count = values.number("a count")?;

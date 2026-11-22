@@ -99,15 +99,14 @@ impl NotebookApp {
         }
         self.draw_new_note_control(state, time, &mut display_list);
         self.draw_new_note_pull(&mut display_list);
-        self.draw_toolbar(&mut display_list);
-        draw_fade_under_covered_top(state, picture, &mut display_list);
+        let over_selection = self.draw_over_notes(state, picture, &mut display_list);
         Drawing::Drawn {
             frame: Frame {
                 size: state.area.size,
                 scale: state.area.scale,
                 display_list,
                 paste_control: self.drawn_paste_control(picture.theme.paper),
-                selection_cover: self.drawn_selection_cover(),
+                over_selection,
             },
             last_frame: LastFrame {
                 blocks,
@@ -123,6 +122,23 @@ impl NotebookApp {
                 lifted_item,
             },
         }
+    }
+
+    fn draw_over_notes(
+        &self,
+        state: HostState,
+        picture: ViewportPicture,
+        display_list: &mut DisplayList,
+    ) -> DisplayList {
+        let mut over_selection = DisplayList::new();
+        let over_notes = if state.abilities.draws_selection {
+            &mut over_selection
+        } else {
+            display_list
+        };
+        self.draw_toolbar(over_notes);
+        draw_fade_under_covered_top(state, picture, over_notes);
+        over_selection
     }
 
     pub(super) fn caret_to_draw(&self) -> Option<Rect> {

@@ -1,7 +1,7 @@
 use geometry::{Rect, Scaling};
 
 use super::ScriptRun;
-use crate::script::toolbar_steps::{ExpectedControl, ExpectedSelectionCover, ToolbarStep};
+use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 
 impl ScriptRun {
     pub(super) fn take_toolbar_step(&mut self, step: &ToolbarStep) -> Result<(), String> {
@@ -43,9 +43,6 @@ impl ScriptRun {
             | ToolbarStep::ExpectPasteControlOpacity { .. }
             | ToolbarStep::ExpectPasteControlScaling(_) => {
                 return self.check_paste_control(step);
-            }
-            ToolbarStep::ExpectSelectionCover(expected) => {
-                return self.check_selection_cover(expected);
             }
             ToolbarStep::ExpectEditMenusShown(expected) => {
                 return match self.host.edit_menus_shown() {
@@ -152,53 +149,6 @@ impl ScriptRun {
                 }
             }
             _ => Ok(()),
-        }
-    }
-
-    fn check_selection_cover(
-        &self,
-        expected: Option<ExpectedSelectionCover>,
-    ) -> Result<(), String> {
-        let named = self.host.last_selection_cover()?;
-        let said = |cover: Option<ExpectedSelectionCover>| {
-            cover.map_or_else(
-                || "no selection cover".to_owned(),
-                |cover| {
-                    let rect = cover.rect;
-                    format!(
-                        "a selection cover at {} {} {} by {}, at an opacity of {}, at {}",
-                        rect.origin.x,
-                        rect.origin.y,
-                        rect.size.width,
-                        rect.size.height,
-                        cover.opacity,
-                        said_scaling(cover.scaling)
-                    )
-                },
-            )
-        };
-        let named = named.map(|cover| ExpectedSelectionCover {
-            rect: cover.rect,
-            opacity: cover.opacity,
-            scaling: cover.scaling,
-        });
-        let matches = match (named, expected) {
-            (None, None) => true,
-            (Some(named), Some(expected)) => {
-                named.rect == expected.rect
-                    && named.opacity == expected.opacity
-                    && scalings_match(named.scaling, expected.scaling)
-            }
-            _ => false,
-        };
-        if matches {
-            Ok(())
-        } else {
-            Err(format!(
-                "expected {}, but the last frame named {}",
-                said(expected),
-                said(named)
-            ))
         }
     }
 

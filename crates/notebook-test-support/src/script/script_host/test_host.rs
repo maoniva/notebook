@@ -7,7 +7,7 @@ use host_contract::{
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
     ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
-use host_test::{TestHost, draw_device_image, draw_image};
+use host_test::{TestHost, draw_device_image, draw_image, draw_over_selection_image};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
@@ -211,10 +211,6 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.last_frame().and_then(|frame| frame.paste_control))
     }
 
-    fn last_selection_cover(&self) -> Result<Option<host_contract::SelectionCover>, String> {
-        Ok(self.last_frame().and_then(|frame| frame.selection_cover.clone()))
-    }
-
     fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
         press_platform_paste_control(self)
     }
@@ -243,6 +239,10 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
         Ok(self.last_frame().map(draw_image))
+    }
+
+    fn last_over_selection_image(&self) -> Result<Option<Image>, String> {
+        Ok(self.last_frame().map(draw_over_selection_image))
     }
 
     fn last_frame_device_image(&self) -> Result<Option<Image>, String> {

@@ -38,8 +38,8 @@ pub struct HostAbilities {
     /// The host draws the caret, so the display list leaves it out and the app runs no blink.
     pub draws_caret: bool,
     /// The host draws the selection highlight and its handles, and the caret when it draws that, in views of its own
-    /// laid over the frame, so the display list leaves them out and the frame names what of it lies over them
-    /// ([`Frame::selection_cover`](crate::Frame)).
+    /// laid over the frame, so the display list leaves them out and the frame gives what goes over them apart
+    /// ([`Frame::over_selection`](crate::Frame)).
     pub draws_selection: bool,
     /// The platform runs the selection gestures, and moves the selection through the text input document.
     pub handles_selection_gestures: bool,

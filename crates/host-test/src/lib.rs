@@ -14,7 +14,7 @@ mod macos_desktop;
 mod test_host;
 
 pub use checked_document::CheckedDocument;
-pub use image::{draw_device_image, draw_image};
+pub use image::{draw_device_image, draw_image, draw_over_selection_image};
 pub use ios::ios_state;
 pub use linux_desktop::linux_desktop_state;
 pub use macos_desktop::macos_desktop_state;

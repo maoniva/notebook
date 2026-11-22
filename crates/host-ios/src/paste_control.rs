@@ -160,7 +160,7 @@ const IDENTITY: CGAffineTransform = CGAffineTransform {
     ty: 0.0,
 };
 
-pub fn view_transform_scaling_about(scaling: Scaling, frame: Rect) -> CGAffineTransform {
+fn view_transform_scaling_about(scaling: Scaling, frame: Rect) -> CGAffineTransform {
     let factor = CGFloat::from(scaling.factor);
     let middle_x = CGFloat::from(frame.origin.x + frame.size.width / 2.0);
     let middle_y = CGFloat::from(frame.origin.y + frame.size.height / 2.0);
