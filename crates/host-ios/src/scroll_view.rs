@@ -450,6 +450,7 @@ impl HostScrollView {
                         view,
                         abilities: IOS_ABILITIES,
                         preferences: ios_preferences(appearance),
+                        window_focused: false,
                     },
                     now,
                 );

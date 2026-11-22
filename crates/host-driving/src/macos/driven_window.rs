@@ -432,6 +432,7 @@ fn start_host<A: App>(
             view: driven_view_size(content_view, taking)?,
             abilities: MACOS_ABILITIES,
             preferences: fallback_preferences(taking.appearance),
+            window_focused: false,
         },
         time,
     ))
