@@ -6,6 +6,7 @@
 //! tables and the statements.
 
 mod app_data_folder;
+mod choices;
 mod database;
 mod environments;
 mod error;
@@ -29,8 +30,9 @@ pub use library_file::LIBRARY_FILE_VERSION;
 pub use requests::{
     BlocksAround, BlocksRead, BlocksRequest, Direction, FingerprintedTextLayoutEnvironment,
     LaunchAnchor, LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight,
-    NotePart, NoteRequest, NoteSummary, NoteToPut, NotebookToPut, PlaceRequest, Save, SavedSidebar,
-    SavedSidebars, SavedWindowPlace, StorageAnswer, StorageRequest, ViewportAnchorToSave,
+    NotePart, NoteRequest, NoteSummary, NoteToPut, NotebookToPut, PlaceRequest, Save, SavedChoices,
+    SavedSidebar, SavedSidebars, SavedWindowPlace, StorageAnswer, StorageRequest,
+    ViewportAnchorToSave,
 };
 pub use storage::{
     ReplyWake, RequestNumber, Storage, StorageEnded, StorageLink, StorageReply, StorageServer,
