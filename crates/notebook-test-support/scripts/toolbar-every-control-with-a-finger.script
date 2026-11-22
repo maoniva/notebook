@@ -1,5 +1,5 @@
 # With a finger the toolbar is one bar across the app area, 16 in from each side, 390 - 32 = 358 wide and 50 tall,
-# floating 8 above the selection of "Lunch", on a line from 344 to 370: 344 - 8 - 50 = 286. Its one row starts with
+# floating 8 above the selection of "Lunch", on a line from 364 to 390: 364 - 8 - 50 = 306. Its one row starts with
 # Cut and Copy, since the selection holds characters, and Select All, since it is not the whole note; Paste joins
 # them once the clipboard says it holds something to paste. Undo and redo, which a phone has no keys for, are
 # enabled only while there is a step for them, and run Undo or Redo as their keys do.

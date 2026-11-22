@@ -4,7 +4,7 @@
 #
 # Before the clipboard answers, the row is 857 wide, so its scroller scrolls at most 857 - 358 = 499: scrolled there,
 # the more control ends 6 inside the bar's right end, at 368. The menu floats 8 below the bar,
-# 286 + 50 + 8 = 344, its right end at the more control's, and its one item is 133 wide.
+# 306 + 50 + 8 = 364, its right end at the more control's, and its one item is 133 wide.
 
 note
   body "Lunch with Sam on March 14 at noon."

@@ -2,7 +2,7 @@
 # does; inside the selection it keeps the selection.
 #
 # The toolbar floats 8 above the line, centred on the caret or the selection: the block's top is 246, so the 36
-# tall toolbar's top is 246 - 8 - 36 = 202, and it is 354 wide, as `toolbar-every-control` works out.
+# tall toolbar's top is 266 - 8 - 36 = 222, and it is 354 wide, as `toolbar-every-control` works out.
 
 note
   body "Lunch with Sam on March 14 at noon."

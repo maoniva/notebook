@@ -3,7 +3,7 @@
 # end of a block's text and past the bottom of the note. Releasing keeps the selection, and a press without a drag
 # puts a caret.
 #
-# The note is that of click-places-caret: the text starts 80 from the left, and the blocks' tops are 199, 257 and
+# The note is that of click-places-caret: the text starts 80 from the left, and the blocks' tops are 219, 277 and
 # 317 (a large heading, a body block of two lines and a bullet).
 
 note

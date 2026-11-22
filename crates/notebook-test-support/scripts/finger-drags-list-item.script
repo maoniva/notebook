@@ -110,17 +110,17 @@ expect note 1 blocks bullet "Apples", bullet "Cheese", bullet "Bread", bullet in
 keyboard shows 336 pixels tall
 refresh
 expect viewport offset 0
-finger down at 38 479
+finger down at 38 343
 wait 400 ms
 refresh
-finger moves to 38 488
+finger moves to 38 468
 wait 100 ms
 refresh
-expect viewport offset 48
-finger moves to 38 454
+expect viewport offset 0
+finger moves to 38 482
 refresh
 wait 100 ms
 refresh
-expect viewport offset 48
-finger cancelled at 38 484
+expect viewport offset 36
+finger cancelled at 38 482
 repeat until no frame, wait 100 ms, refresh

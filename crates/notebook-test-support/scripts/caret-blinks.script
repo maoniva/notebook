@@ -4,7 +4,7 @@
 # platforms' own text views hide theirs, and the app asks for no frames. Gaining the focus, or a press, shows the caret
 # at once and starts the blink from there.
 #
-# The note's one block sits 100 + 146 pixels down, and its text ends at 150 pixels right of the text's left edge,
+# The note's one block sits 200 + 66 pixels down, and its text ends at 150 pixels right of the text's left edge,
 # which is 80 from the area's left: the caret, 2 pixels wide, is centred on 230.
 
 note

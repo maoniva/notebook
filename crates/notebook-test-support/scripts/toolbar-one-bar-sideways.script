@@ -1,8 +1,8 @@
 # With a mouse the toolbar is one bar of one row, as wide as its controls, 354 as `toolbar-every-control` works out,
 # and never wider than the app area less 12 on each side. At 390 wide it fits: it floats 8 above "Lunch", whose
-# block's top is 246, at 246 - 8 - 36 = 202, kept 12 from the left edge, so its right end is at 366.
+# block's top is 266, at 266 - 8 - 36 = 222, kept 12 from the left edge, so its right end is at 366.
 #
-# At 320 wide the block's top is 236, so the bar floats at 236 - 44 = 192, and it is 320 - 24 = 296 wide: its row of
+# At 320 wide the block's top is 256, so the bar floats at 256 - 44 = 212, and it is 320 - 24 = 296 wide: its row of
 # 354 scrolls inside it, by at most 58. Bold's middle is 107 + 13 from the row's start.
 
 note

@@ -1,5 +1,5 @@
 # Fingers put down on the trackpad stop the momentum where it is, and nothing moves while they rest there. The
-# fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the viewport to 4788.
+# fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the viewport to 5588.
 
 library small
 host linux desktop

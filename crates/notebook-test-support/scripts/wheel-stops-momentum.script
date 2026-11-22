@@ -1,5 +1,5 @@
 # A click of the wheel stops the momentum: the click moves the viewport three text lines, and nothing moves after it.
-# The fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the viewport to 4788.
+# The fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the viewport to 5588.
 
 library small
 host linux desktop

@@ -2,7 +2,7 @@
 # as it was and the release does nothing; a press between controls does nothing either. Neither press moves the
 # selection. The mouse over a control draws it hovered.
 #
-# The toolbar's place is as in `toolbar-bold`: bold's middle is at 299, 213, italic's at 327, 213, and 215, 213 is
+# The toolbar's place is as in `toolbar-bold`: bold's middle is at 299, 233, italic's at 327, 233, and 215, 233 is
 # on the divider between the list control and outdent.
 
 note

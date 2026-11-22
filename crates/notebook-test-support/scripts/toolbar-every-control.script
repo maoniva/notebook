@@ -2,7 +2,7 @@
 # bullet, numbered, checkbox and none in turn. With a mouse the toolbar holds the list control, outdent and indent,
 # the five formats, and the headings as one segmented control, in one row: 8 square controls of 26, 3 dividers of
 # 7, 11 gaps of 2, the 3 before the headings, 3 segments of 30 and 5 at each end make it 354 wide. It floats above the
-# selection: the second block's top is 266, so its top is 266 - 8 - 36 = 222, and centred on "Eggs" it would pass the
+# selection: the second block's top is 286, so its top is 286 - 8 - 36 = 242, and centred on "Eggs" it would pass the
 # left edge, so it keeps 12 from it.
 
 note

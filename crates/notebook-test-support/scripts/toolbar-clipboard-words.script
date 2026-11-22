@@ -42,7 +42,7 @@ expect toolbar controls paste, bold, italic, underline, strikethrough, highlight
 
 # On iOS the Paste control is the platform's own, so that iOS does not ask the person to allow the paste: the
 # toolbar keeps its place, after Cut, 46 wide, and Copy, 58, each with a divider of 7 and gaps of 2. Each frame
-# names that place with the bar, 16 286 358 by 50, as the capsule that clips it, as it clips the toolbar's own
+# names that place with the bar, 16 306 358 by 50, as the capsule that clips it, as it clips the toolbar's own
 # controls, and the word's colours: the toolbar's ink, on the colour the bar shows over its shadow and the paper,
 # opaque, since UIKit draws a see-through fill behind the word as black. A press on the
 # platform's control is the platform's paste, which reads the clipboard and puts what it holds in place of the

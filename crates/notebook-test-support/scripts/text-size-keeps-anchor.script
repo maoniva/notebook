@@ -12,21 +12,21 @@ launched at 2026-09-21 14:13:20
 
 refresh
 expect scroller moves notebook 5849 of 6209 for jump
-move scroller notebook to 4017 settled
+move scroller notebook to 4717 settled
 refresh
 expect no caret drawn
-expect viewport offset 4017
-expect block tops 3882 4072 4132
-expect viewport anchor at note 3 block 6, -135 pixels below the viewport top
-expect scroller moves notebook 4017 of 6149 for keep motion
+expect viewport offset 4657
+expect block tops 4567 4835 4895 4929 4989
+expect viewport anchor at note 4 block 1, -90 pixels below the viewport top
+expect scroller moves notebook 4657 of 6149 for keep motion
 
 press keys for smaller text size
 expect handled
 expect text size 16
-expect viewport anchor at note 3 block 6, -135 pixels below the viewport top
-expect viewport offset 3649
+expect viewport anchor at note 4 block 1, -90 pixels below the viewport top
+expect viewport offset 4317
 refresh
 expect frame
 expect no caret drawn
-expect block tops 3514 3690 3746
-expect scroller moves notebook 3649 of 5611 for keep motion
+expect block tops 4227 4476 4532 4564 4620 4676
+expect scroller moves notebook 4317 of 5667 for keep motion

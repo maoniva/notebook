@@ -1,8 +1,8 @@
 # Escape puts a lifted list item back before it hides the toolbar: while an item is lifted, Escape only puts it back,
 # and the next Escape hides the toolbar and keeps the selection.
 #
-# The list's items are placed as in `drag-cancelled-by-escape`: "Apples" at 219, "Bread" at 253 and "Cheese" at 287.
-# A double click selects "Cheese", and the 36 tall toolbar floats 8 above it, its top at 287 - 8 - 36 = 243, kept 12
+# The list's items are placed as in `drag-cancelled-by-escape`: "Apples" at 239, "Bread" at 273 and "Cheese" at 307.
+# A double click selects "Cheese", and the 36 tall toolbar floats 8 above it, its top at 307 - 8 - 36 = 263, kept 12
 # from the left edge.
 
 note

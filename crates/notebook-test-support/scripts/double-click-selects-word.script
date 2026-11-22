@@ -4,7 +4,7 @@
 # interval, 500 ms on the Linux desktop's fallback, or further apart in space than 4 pixels, are each a single click and put a caret.
 #
 # The note is that of click-places-caret: the body block's first line starts "Eggs, milk and a loaf of bread", 80
-# pixels from the left, with its top at 257.
+# pixels from the left, with its top at 277.
 
 note
   large heading "Groceries"

@@ -2,10 +2,10 @@
 # edit, and pressed again clears it. The selection stays as it was, and the bold control is drawn on while every
 # character of the selection is bold.
 #
-# A double click selects "noon", and the toolbar floats 8 above it, centred on it: the block's top is 246, so the
-# 36 tall toolbar's top is 202, and it is 354 wide, as `toolbar-every-control` works out. Its controls are 26 square
+# A double click selects "noon", and the toolbar floats 8 above it, centred on it: the block's top is 266, so the
+# 36 tall toolbar's top is 222, and it is 354 wide, as `toolbar-every-control` works out. Its controls are 26 square
 # and 2 apart, 5 in from its edge, and bold comes after the list control, outdent and indent and two dividers of 7,
-# so with its left at 179 bold's middle is at 179 + 5 + 3 * 28 + 2 * 9 + 13 = 299, 220 and italic's at 327, 220.
+# so with its left at 179 bold's middle is at 179 + 5 + 3 * 28 + 2 * 9 + 13 = 299, 240 and italic's at 327, 240.
 
 note
   body "Lunch with Sam on March 14 at noon."

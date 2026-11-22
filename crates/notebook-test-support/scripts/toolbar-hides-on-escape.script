@@ -1,7 +1,7 @@
 # Escape hides the toolbar and keeps the selection, and moving the mouse over the same selection does not show it
 # again. A selection made anew shows it again.
 #
-# A double click selects "noon", and the toolbar floats 8 above it, centred on it, at 179, 202, as in `toolbar-bold`.
+# A double click selects "noon", and the toolbar floats 8 above it, centred on it, at 179, 222, as in `toolbar-bold`.
 
 note
   body "Lunch with Sam on March 14 at noon."

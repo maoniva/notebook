@@ -2,7 +2,7 @@
 # the pointer: from the start of its text to its end, across its wrapped lines. Dragging after it selects by whole
 # blocks, up or down. A fourth quick press selects the block again.
 #
-# The first note is that of click-places-caret: the blocks' tops are 199, 257 and 317, and its body block's text is
+# The first note is that of click-places-caret: the blocks' tops are 219, 277 and 337, and its body block's text is
 # 109 bytes long, on two lines.
 
 note

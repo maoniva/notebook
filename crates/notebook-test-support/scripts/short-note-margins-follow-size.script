@@ -3,9 +3,9 @@
 # moves the text up by 40 parts in 100 of the line's height, and a line deleted moves it back down. Only an
 # on-screen keyboard holds them (`short-note-margins-hold-while-keyboard-up`).
 #
-# The first note is longer than the viewport, so its note view ends 100 pixels below its last block, at 880, with
-# the note separator there. The second note's view starts at 881; its blocks are 44 and 34 tall, so 128 of the 322
-# pixels of room over the two least margins go above them: they start at 881 + 100 + 128.
+# The first note is longer than the viewport, so its note view ends 200 pixels below its last block, at 1080, with
+# the note separator there. The second note's view starts at 1081; its blocks are 44 and 34 tall, so 48 of the 122
+# pixels of room over the two least margins go above them: they start at 1081 + 200 + 48.
 
 note
   body "Line 1."
@@ -41,7 +41,7 @@ expect viewport offset 1081
 expect block tops 1329 1373
 expect caret at note 2 block 2 offset 43
 
-# Return makes a block 34 pixels tall, which leaves 288 pixels of room: 115 go above, so the text moves up by 13
+# Return makes a block 34 pixels tall, which leaves 88 pixels of room: 35 go above, so the text moves up by 13
 # and the viewport and the note separator stay.
 press keys for split block
 refresh

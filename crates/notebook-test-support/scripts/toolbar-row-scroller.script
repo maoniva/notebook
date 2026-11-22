@@ -5,7 +5,7 @@
 # included. The test host plays the platform's scrollers, wheels included, and the Mac's driven window runs the same
 # steps through AppKit's.
 #
-# The notebook opens at its end, 680 of 1280, where a double click selects "Line" of block 23 and the bar of a mouse,
+# The notebook opens at its end, 880 of 1480, where a double click selects "Line" of block 23 and the bar of a mouse,
 # 296 wide at 320, floats at 12 50. Its row of 354 scrolls inside it by at most 58. Bold starts 107 along the row,
 # at 119, and moves left by as far as the row is scrolled. Scrolling the row leaves the toolbar shown; the person
 # dragging the notebook hides it, and with it the row's scroller.

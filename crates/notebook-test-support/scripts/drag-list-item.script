@@ -3,8 +3,8 @@
 # that keeps every id and changes only order keys, and it slides from where it was drawn to its place.
 #
 # The app area is 800 pixels wide, so the text starts 80 from the left and an item's text 28 further in, after its
-# bullet, which ends 8 before the text. The note is four items of 26 + 8 pixels, so 40 in 100 of the 264 pixels of
-# room over the two least margins go above it: its first block's top is 100 + 105.
+# bullet, which ends 8 before the text. The note is four items of 26 + 8 pixels, so 40 in 100 of the 64 pixels of
+# room over the two least margins go above it: its first block's top is 200 + 25.
 
 note
   bullet "Apples"
@@ -32,8 +32,8 @@ refresh
 expect no lifted item
 expect blocks drawn at 225 259 293 327
 
-# The lifted item's top is 13 above the pointer, as it was at the press. Its bottom, at 287, is past the middle of
-# Bread, at 256, and not of Cheese, at 290, so it would land after Bread, which slides up by the item's 34 pixels.
+# The lifted item's top is 13 above the pointer, as it was at the press. Its bottom, at 307, is past the middle of
+# Bread, at 276, and not of Cheese, at 310, so it would land after Bread, which slides up by the item's 34 pixels.
 move pointer to 96 286
 expect pointer shape grabbing
 refresh

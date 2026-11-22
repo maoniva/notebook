@@ -1,7 +1,7 @@
 # A key that moves the caret while the app's own momentum runs reveals the caret and the momentum carries on from
 # there, as a platform's scroller carries on through an animated move; a wheel's click still stops it
 # (wheel-stops-momentum). The fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the
-# viewport to 4788, which leaves the caret below the viewport.
+# viewport to 5588, which leaves the caret below the viewport.
 
 library small
 host linux desktop
@@ -33,7 +33,7 @@ expect viewport offset 5641
 wait 100 ms
 refresh
 expect viewport offset 5493
-# The momentum runs out at 4073, and nothing moves after it.
+# The momentum runs out at 4773, and nothing moves after it.
 wait 3000 ms
 refresh
 expect viewport offset 4773

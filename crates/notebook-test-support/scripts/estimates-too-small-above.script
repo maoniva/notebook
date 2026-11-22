@@ -62,14 +62,14 @@ expect no drift
 expect viewport offset 3223
 expect block tops 200 3562
 
-# One scroll of 2,972 pixels would take the viewport above the notebook view, so it stops at its top, with the tall
-# block's top 100 pixels below the top of the viewport. The first block is read, and keeping the tall block where it
+# One scroll of 3,246 pixels would take the viewport above the notebook view, so it stops at its top, with the tall
+# block's top 200 pixels below the top of the viewport. The first block is read, and keeping the tall block where it
 # is on screen moves the viewport offset down by the first block's height.
-scroll 2972 pixels up
+scroll 3246 pixels up
 refresh
 expect no drift
-expect viewport offset 831
-expect block tops 780
+expect viewport offset 580
+expect block tops 200 780
 
 # The start is above, where scrolling up reaches it.
 repeat until no frame, scroll 100 pixels up, refresh, expect no drift

@@ -4,7 +4,7 @@
 #
 # The app area is 800 pixels wide, so the text starts 80 from the left, and a checkbox at indent 0 is the 15 pixel
 # square from 85 to 100, 5 pixels below its block's top. The note is two items of 26 + 8 pixels, so 40 in 100 of the
-# 332 pixels of room over the two least margins go above it: its first block's top is 100 + 132.
+# 132 pixels of room over the two least margins go above it: its first block's top is 200 + 52.
 
 note
   checkbox unchecked "Eggs"

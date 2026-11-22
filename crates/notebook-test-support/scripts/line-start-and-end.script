@@ -3,7 +3,7 @@
 #
 # The app area is 800 pixels wide, so the text is 640 wide. The body block wraps after "corner, and something",
 # whose space at offset 75 is the last character of its first line. The note is 118 pixels tall, so the body
-# block's top is at 270.
+# block's top is at 290.
 
 note
   large heading "Groceries"

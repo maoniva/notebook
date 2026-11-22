@@ -5,8 +5,8 @@
 #
 # The app area is 800 pixels wide, so the text is 640 wide and starts 80 from the left. The note is 152 pixels tall
 # (a large heading of 18 + 34 + 6, a body block of two lines of 26 and 8 below, a bullet of 26 + 8), shorter than
-# the viewport, so 99 of the 248 pixels of room over the two least margins go above it: its first block's top is
-# 100 + 99.
+# the viewport, so 19 of the 48 pixels of room over the two least margins go above it: its first block's top is
+# 200 + 19.
 
 note
   large heading "Groceries"

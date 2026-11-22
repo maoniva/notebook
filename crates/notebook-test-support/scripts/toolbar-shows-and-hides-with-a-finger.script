@@ -8,7 +8,7 @@
 # it shown.
 #
 # The block's top is 344, and it has no line over it. The toolbar floats 8 above the caret's line, or the selection,
-# 50 tall: 344 - 8 - 50 = 286.
+# 50 tall: 364 - 8 - 50 = 306.
 
 note
   body "Lunch with Sam on March 14 at noon."
