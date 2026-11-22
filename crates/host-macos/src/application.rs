@@ -17,9 +17,8 @@ use objc2_foundation::{
 };
 
 use super::host_view::{HostContentView, Starting, Timing};
-use super::scroll_input::ScrollTraceOptions;
-use super::scroll_tracing;
 use super::window_placing::frame_top_left;
+use super::window_watcher::tell_watcher;
 use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
 use host_shared::FrameLog;
 
@@ -28,7 +27,6 @@ struct Launch {
     timing: Timing,
     title: String,
     size: NSSize,
-    trace: Option<ScrollTraceOptions>,
     renderer_preparation: RendererPreparation,
 }
 
@@ -97,14 +95,9 @@ define_class!(
     }
 );
 
-/// Runs `app` in one window until it closes, recording a scroll trace when `trace` asks for one, which
-/// [`scroll_tracing::finish`] then writes. The graphics card is made ready on a thread of its own from the start, while `AppKit`
-/// launches.
-pub fn run(
-    app: Box<dyn App>,
-    options: WindowOptions,
-    trace: Option<ScrollTraceOptions>,
-) -> Result<(), RunError> {
+/// Runs `app` in one window until it closes, telling the window watcher, if there is one, when it opens. The graphics
+/// card is made ready on a thread of its own from the start, while `AppKit` launches.
+pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
     let started = Instant::now();
     let renderer_preparation = RendererPreparation::start();
     let mtm = MainThreadMarker::new().expect("the macOS host is run on the main thread");
@@ -122,7 +115,6 @@ pub fn run(
             f64::from(options.surface_size.width),
             f64::from(options.surface_size.height),
         ),
-        trace,
         renderer_preparation,
     };
     let application = NSApplication::sharedApplication(mtm);
@@ -301,9 +293,7 @@ impl AppDelegate {
         if window.isKeyWindow() {
             content_view.set_focus(true);
         }
-        if let Some(trace) = launch.trace {
-            scroll_tracing::start(&window, &content_view.scroll_view(), trace);
-        }
+        tell_watcher(|watcher| watcher.window_opened(&window, &content_view.scroll_view()));
         let _ = self.ivars().window.set(window);
         let _ = self.ivars().content_view.set(content_view);
     }

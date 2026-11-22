@@ -31,6 +31,8 @@ mod scroll_input;
 mod scroll_playing;
 mod scroll_trace;
 #[cfg(target_os = "macos")]
+mod scroll_tracer;
+#[cfg(target_os = "macos")]
 mod scroll_tracing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
@@ -40,6 +42,8 @@ mod text_commands;
 #[cfg(target_os = "macos")]
 mod text_input_client;
 mod window_placing;
+#[cfg(target_os = "macos")]
+mod window_watcher;
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -66,6 +70,8 @@ pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
 pub use selection_drag_holds::{SAME_SELECTION_DRAG_WITHIN, SelectionDragHold};
 pub use text_commands::{standard_selector, text_command_for_selector};
 pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
+#[cfg(target_os = "macos")]
+pub use window_watcher::{WindowWatcher, watch_windows};
 
 /// What the macOS host does itself: it owns a scroll view. The app draws the caret and the selection and runs the
 /// selection gestures.
@@ -145,7 +151,7 @@ impl std::error::Error for RunError {}
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
     #[cfg(target_os = "macos")]
     {
-        application::run(Box::new(app), options, None)
+        application::run(Box::new(app), options)
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -191,7 +197,8 @@ pub fn trace_scrolling<A: App + 'static>(
 ) -> Result<(), ScrollTraceError> {
     #[cfg(target_os = "macos")]
     {
-        application::run(Box::new(app), options, Some(trace)).map_err(ScrollTraceError::Run)?;
+        window_watcher::watch_windows(scroll_tracer::ScrollTracer::new(trace));
+        application::run(Box::new(app), options).map_err(ScrollTraceError::Run)?;
         scroll_tracing::finish()
             .map(|_| ())
             .map_err(ScrollTraceError::Unwritten)

@@ -12,8 +12,8 @@ use objc2_foundation::{NSArray, NSRect};
 
 use super::child_scroll_views::{ChildScrollViews, set_child};
 use super::covered_by_title_bar;
-use super::scroll_tracing;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
+use super::window_watcher::tell_watcher;
 use host_apple::{LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize};
 use host_shared::FrameLog;
 use host_shared::fallback_preferences;
@@ -200,7 +200,7 @@ pub fn draw_frame<A: App>(
     }
     let frame_drawn = Instant::now();
     let presented = views.drawing.draw(&frame, host.frame_size());
-    scroll_tracing::note_frame_drawn(frame_started.elapsed());
+    tell_watcher(|watcher| watcher.frame_drawn(frame_started.elapsed()));
     if let Some(frame_log) = frame_log {
         match &presented {
             Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),

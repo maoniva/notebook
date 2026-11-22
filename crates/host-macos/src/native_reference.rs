@@ -9,8 +9,10 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSSt
 
 use super::application::{make_window, stop_application};
 use super::scroll_input::ScrollTraceOptions;
+use super::scroll_tracer::ScrollTracer;
 use super::scroll_tracing;
 use super::scroll_view::HostScrollView;
+use super::window_watcher::{WindowWatcher, watch_windows};
 
 const UNBOUNDED: f64 = 1.0e7;
 
@@ -74,7 +76,9 @@ pub fn run(
     content_view.addSubview(&scroll_view);
     window.setContentView(Some(&content_view));
     window.makeKeyAndOrderFront(None);
-    scroll_tracing::start(&window, &scroll_view, trace);
+    let tracer = ScrollTracer::new(trace);
+    watch_windows(std::rc::Rc::<ScrollTracer>::clone(&tracer));
+    tracer.window_opened(&window, &scroll_view);
     application.run();
     scroll_tracing::finish().map(|_| ())
 }

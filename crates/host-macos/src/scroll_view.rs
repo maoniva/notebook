@@ -10,7 +10,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, NSRect, NSSize};
 
-use super::scroll_tracing;
+use super::window_watcher::tell_watcher;
 use super::{ScrollEventPhase, ScrollerMotionTracker};
 use host_shared::FrameLog;
 
@@ -37,7 +37,7 @@ define_class!(
             }
             self.note_scroll_event(event);
             if self.ivars().parent.borrow().is_none() {
-                scroll_tracing::note_scroll_event(event);
+                tell_watcher(|watcher| watcher.scroll_event(event));
             }
             // SAFETY: `scrollWheel:` takes the event and returns nothing, on NSScrollView as here.
             let () = unsafe { msg_send![super(self), scrollWheel: event] };
@@ -50,7 +50,7 @@ define_class!(
 
         #[unsafe(method(clipViewBoundsDidChange:))]
         fn clip_view_bounds_did_change(&self, _notification: &NSNotification) {
-            scroll_tracing::note_scroller_moved();
+            tell_watcher(|watcher| watcher.scroller_moved());
             mark_content_view(self);
         }
     }
