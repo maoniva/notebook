@@ -35,7 +35,7 @@ const SHADOW: Colour = Colour {
     red: 0,
     green: 0,
     blue: 0,
-    alpha: 40,
+    alpha: 33,
 };
 const ROW_FILL: Colour = Colour {
     red: 255,
@@ -127,8 +127,8 @@ fn a_row_draws_its_soft_shadow_glass_and_edge_then_its_controls_clipped_to_the_b
             Drawn::Shadow(RoundedRectShadow {
                 rect: Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
                 corner_radius: 18.0,
-                drop: 3.0,
-                blur_deviation: 6.0,
+                drop: 6.0,
+                blur_deviation: 16.0,
                 colour: SHADOW,
             }),
             Drawn::Rounded(
