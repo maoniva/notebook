@@ -35,6 +35,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| How long the floating caret takes to settle onto the caret in the text when the finger lifts from the space bar, and its curve. The iOS host moves it over 0.15 s, easing out; `UITextView`'s was not measured, as the measurement read where its views were set, not where they showed (`docs/research/ios-space-bar-caret.md`). | `host-ios` (`FLOATING_CARET_SETTLE_SECONDS`), with the settle recorded per refresh by the `record` hook |
 | Native controls on iOS, such as the toolbar. The owner may want to try them later. | a host ability, with the action table handed to the host |
 | The iOS host's layout pass before Core Animation's commit for input other than typing. A turn in which the person typed lays out before its commit, so a key's frame does not wait a refresh for UIKit's next update (`host_ios::TypingTurn`, `docs/research/key-to-glass.md`); a tap that places the caret, a storage reply and a scroll still wait for it. A scroll is drawn at UIKit's update on purpose, with the scroll view's move; the others were left as they were to keep the change to the measured case. | `host-ios` (`HostScrollView::note_typing`) |
 | Screen reader support | `host-contract`, `interface-kit`, `notebook-editor` |

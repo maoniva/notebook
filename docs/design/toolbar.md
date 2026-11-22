@@ -41,6 +41,10 @@ platform runs the selection gestures sends `HostEventKind::PlatformSelectionDrag
 - The drags are a selection handle's, the loupe's of a long press on the caret or the text, and any other gesture of
   UIKit's over the text that moves the selection with the finger, edge scrolling included, since the host's own
   edge scrolling moves the selection only while such a gesture lasts.
+- A drag of the keyboard's space bar counts too, from the moment the keyboard floats the caret until the finger
+  lifts (`docs/research/ios-space-bar-caret.md`): it is a gesture of UIKit's that moves the selection with a finger,
+  though the finger is on the keyboard and not the text. It ends on a caret, so by the rule below nothing shows
+  after it unless the platform asks.
 - The drag starts when UIKit's gesture begins, which for a handle is its first movement: a touch on a handle that
   does not move hides nothing. How soon iOS's own menu hides was not measured (`docs/not-yet.md`).
 - Starting it hides a shown toolbar, which shrinks away where it was. Until the drag ends nothing shows the toolbar:
