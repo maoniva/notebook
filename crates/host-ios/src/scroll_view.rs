@@ -28,6 +28,7 @@ use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
+use super::selection_cover::SelectionCoverLayers;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
 use super::typing_turn::TypingTurn;
@@ -63,6 +64,7 @@ pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
     paste_control: OnceCell<PasteControlView>,
+    selection_cover: OnceCell<SelectionCoverLayers>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
@@ -181,6 +183,7 @@ impl HostScrollView {
             running: RefCell::new(running),
             text_input_view: OnceCell::new(),
             paste_control: OnceCell::new(),
+            selection_cover: OnceCell::new(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
@@ -210,6 +213,8 @@ impl HostScrollView {
         root.lay_out_with(&scroll_view);
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
+        let selection_cover = SelectionCoverLayers::on(&text_input_view);
+        let _ = scroll_view.ivars().selection_cover.set(selection_cover);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
@@ -403,10 +408,8 @@ impl HostScrollView {
             self.need_layout();
         }
         self.cover_content_with_text_input_view();
-        if let Some(paste_control) = self.ivars().paste_control.get()
-            && !running.drawing.frame_owed()
-        {
-            paste_control.place(host.paste_control());
+        if !running.drawing.frame_owed() {
+            self.lay_platform_views_over_frame(host);
         }
         Some(AfterLayout {
             text_input,
@@ -452,6 +455,20 @@ impl HostScrollView {
             (None, None) => return None,
         }
         Some(())
+    }
+
+    /// Lays the platform's views that go with the frame just presented: its paste control over the toolbar's, and
+    /// the mask that shows its selection views beneath what the frame names as lying over them.
+    fn lay_platform_views_over_frame(&self, host: &ScrollerHost<Box<dyn App>>) {
+        if let Some(paste_control) = self.ivars().paste_control.get() {
+            paste_control.place(host.paste_control());
+        }
+        if let (Some(selection_cover), Some(app_area)) =
+            (self.ivars().selection_cover.get(), self.superview())
+        {
+            let scale = geometry::pixels_from_f64(self.contentScaleFactor());
+            selection_cover.place(host.selection_cover(), &app_area, scale);
+        }
     }
 
     fn cover_content_with_text_input_view(&self) {

@@ -335,6 +335,7 @@ impl<A: App> ScrollerHost<A> {
         self.frame_wanted = false;
         let frame = self.app.draw_frame(FrameRequest { time: now });
         self.platform.paste_control = frame.paste_control;
+        self.platform.selection_cover.clone_from(&frame.selection_cover);
         self.take_app_requests();
         self.pass_thread_wakes(now);
         frame

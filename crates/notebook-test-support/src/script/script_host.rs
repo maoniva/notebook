@@ -261,6 +261,15 @@ pub trait ScriptHost {
         Err("this host cannot tell where the app lays the platform's paste control".to_owned())
     }
 
+    /// What the last frame named as lying over the platform's selection, or an error for a host that cannot tell.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot tell.
+    fn last_selection_cover(&self) -> Result<Option<host_contract::SelectionCover>, String> {
+        Err("this host cannot tell what the app names as lying over the selection".to_owned())
+    }
+
     /// Presses the platform's own paste control the last frame named, which comes to the app as the platform's paste
     /// command.
     ///

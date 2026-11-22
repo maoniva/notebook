@@ -10,20 +10,7 @@ impl Row {
     pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
         let rect = self.rect();
         let radius = rect.size.height / 2.0;
-        display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
-            rect,
-            corner_radius: radius,
-            drop: f32::from(theme.sizes.row_shadow_drop),
-            blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
-            colour: theme.row_shadow,
-        }));
-        rounded(display_list, rect, radius, theme.row_fill);
-        let edge_width = f32::from(theme.sizes.row_edge_width);
-        display_list.push(DisplayItem::StrokePath {
-            path: capsule_path(inset(rect, edge_width / 2.0)),
-            width: edge_width,
-            colour: theme.row_edge,
-        });
+        self.draw_glass_in(theme, display_list);
         let mut inside = DisplayList::new();
         self.draw_segment_tracks(theme, &mut inside);
         for rect in self.segment_choice_rects() {
@@ -47,6 +34,30 @@ impl Row {
             corner_radius: radius,
             items: inside,
         });
+    }
+
+    pub(super) fn draw_glass_in(&self, theme: &Theme, display_list: &mut DisplayList) {
+        let rect = self.rect();
+        let radius = rect.size.height / 2.0;
+        display_list.push(DisplayItem::RoundedRectShadow(self.shadow_in(theme)));
+        rounded(display_list, rect, radius, theme.row_fill);
+        let edge_width = f32::from(theme.sizes.row_edge_width);
+        display_list.push(DisplayItem::StrokePath {
+            path: capsule_path(inset(rect, edge_width / 2.0)),
+            width: edge_width,
+            colour: theme.row_edge,
+        });
+    }
+
+    pub(super) fn shadow_in(&self, theme: &Theme) -> RoundedRectShadow {
+        let rect = self.rect();
+        RoundedRectShadow {
+            rect,
+            corner_radius: rect.size.height / 2.0,
+            drop: f32::from(theme.sizes.row_shadow_drop),
+            blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
+            colour: theme.row_shadow,
+        }
     }
 
     fn draw_divider(&self, theme: &Theme, item: usize, display_list: &mut DisplayList) {

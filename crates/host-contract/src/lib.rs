@@ -16,6 +16,7 @@ mod window_place;
 
 pub use app::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, PlatformPasteControl,
+    SelectionCover,
 };
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
 pub use input::{

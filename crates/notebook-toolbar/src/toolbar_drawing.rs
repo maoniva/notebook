@@ -48,6 +48,21 @@ impl Toolbar {
         display_list.push(DisplayItem::Faded { opacity, items });
     }
 
+    /// The glass of the bar and of its open menu drawn whole, at its whole size, without their controls, and the
+    /// rectangle outside which it draws nothing: what of the toolbar lies over what is behind it everywhere it
+    /// reaches, its shadows included.
+    #[must_use]
+    pub fn glass(&self) -> (Rect, DisplayList) {
+        let mut glass = DisplayList::new();
+        self.row.draw_glass(&mut glass);
+        let mut reach = self.row.reach();
+        if let Some(menu) = self.open_menu() {
+            menu.draw_glass(&mut glass);
+            reach = reach.spanning(menu.reach());
+        }
+        (reach, glass)
+    }
+
     fn draw_whole(&self, display_list: &mut DisplayList) {
         self.row.draw(display_list);
         if let Some(menu) = self.open_menu() {

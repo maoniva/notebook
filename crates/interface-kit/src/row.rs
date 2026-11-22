@@ -308,6 +308,18 @@ impl Row {
         self.draw_in(&self.theme, display_list);
     }
 
+    /// Adds the row's glass to a display list: its shadow, its see-through fill and its edge, without its controls,
+    /// which is what of the row lies over what is behind it everywhere it reaches.
+    pub fn draw_glass(&self, display_list: &mut DisplayList) {
+        self.draw_glass_in(&self.theme, display_list);
+    }
+
+    /// The rectangle outside which the row draws nothing, its shadow included.
+    #[must_use]
+    pub fn reach(&self) -> Rect {
+        self.shadow_in(&self.theme).reach()
+    }
+
     /// Adds the row to a display list as [`Self::draw`] does, part way through a fade: the row drawn whole is laid
     /// over what is behind it at `opacity` 255ths, from 0 for not drawn to 255 for drawn whole.
     pub fn draw_faded(&self, opacity: u8, display_list: &mut DisplayList) {

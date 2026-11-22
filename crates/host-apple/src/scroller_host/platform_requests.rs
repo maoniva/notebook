@@ -17,6 +17,7 @@ pub(super) struct PlatformRequests {
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,
     pub(super) paste_control: Option<host_contract::PlatformPasteControl>,
+    pub(super) selection_cover: Option<host_contract::SelectionCover>,
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
 }
@@ -66,6 +67,11 @@ impl<A: App> ScrollerHost<A> {
     /// Where and how the last frame asked for the platform's paste control, or `None`.
     pub const fn paste_control(&self) -> Option<host_contract::PlatformPasteControl> {
         self.platform.paste_control
+    }
+
+    /// What the last frame named as lying over the selection the platform draws over the frame, or `None`.
+    pub const fn selection_cover(&self) -> Option<&host_contract::SelectionCover> {
+        self.platform.selection_cover.as_ref()
     }
 
     /// Tells the app where the window is, unless that is where it was last reported.

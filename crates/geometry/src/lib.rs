@@ -76,6 +76,16 @@ impl Rect {
             && other.origin.y + other.size.height <= self.origin.y + self.size.height
     }
 
+    /// The smallest rectangle that holds both this one and `other`.
+    #[must_use]
+    pub fn spanning(&self, other: Self) -> Self {
+        let left = self.origin.x.min(other.origin.x);
+        let top = self.origin.y.min(other.origin.y);
+        let right = (self.origin.x + self.size.width).max(other.origin.x + other.size.width);
+        let bottom = (self.origin.y + self.size.height).max(other.origin.y + other.size.height);
+        Self::new(Point::new(left, top), Size::new(right - left, bottom - top))
+    }
+
     /// The part of the rectangle that `other` shares, or `None` when they share none or only touch.
     #[must_use]
     pub fn overlap(&self, other: Self) -> Option<Self> {

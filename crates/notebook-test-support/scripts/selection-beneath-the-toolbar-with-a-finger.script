@@ -1,0 +1,51 @@
+# On iOS the platform draws the selection's highlight, its handles and the caret in views of its own, laid over the
+# app's frame, so a toolbar floating over selected text, as it can over a long selection, would be drawn beneath them.
+# So that the selection shows beneath the toolbar instead, each frame names what of the toolbar lies over the
+# selection: the glass of its bar, and of its menu while that is open, with the rectangle its shadow reaches, at the
+# toolbar's opacity and scale as it grows in and shrinks away. The host shows the selection beneath that cover
+# (`docs/design/toolbar.md`, "What a host does about the platform's selection").
+#
+# "Lunch" is selected and the toolbar floats above it at 16 299 358 by 50. Its shadow, 6 below it and blurred by a
+# deviation of 16, reaches 3 deviations, 48, beyond that moved rectangle: from 16 - 48 = -32 to 374 + 48 = 422 across,
+# and from 299 + 6 - 48 = 257 to 349 + 6 + 48 = 403 down, so the cover is -32 257 454 by 146. It grows and shrinks as
+# the toolbar does (toolbar-grows-and-shrinks-with-a-finger).
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect no selection cover
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect toolbar at 16 299 358 by 50
+expect no selection cover
+wait 30 ms
+refresh
+expect selection cover at -32 257 454 by 146 opacity 70 scale 0.4211 about 48.5 349
+wait 300 ms
+refresh
+expect selection cover at -32 257 454 by 146 opacity 255 scale 1 about 48.5 349
+
+# The more menu floats 8 below the bar, at 223 357 145 by 50 once the row is scrolled to its end
+# (toolbar-more-opens-the-edit-menu), and its glass covers the selection too: its shadow reaches down to
+# 407 + 6 + 48 = 461, so the cover grows to -32 257 454 by 204.
+move scroller "toolbar row" to 499 settled
+refresh
+click control for more
+refresh
+expect control for open edit menu at 229 363, 133 by 38
+expect selection cover at -32 257 454 by 204 opacity 255 scale 1 about 48.5 349
+
+# Hidden, the toolbar shrinks away, and the cover with it, until it draws nothing.
+platform selects 6 to 6
+refresh
+wait 30 ms
+refresh
+expect selection cover at -32 257 454 by 204 opacity 200 scale 0.8289 about 48.5 349
+wait 300 ms
+refresh
+expect no selection cover

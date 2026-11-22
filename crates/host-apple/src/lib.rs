@@ -14,6 +14,7 @@ mod main_thread_wake;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod pasteboard_types;
 mod scroller_host;
+mod selection_cover_mask;
 mod utf16_document;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod wake_timer;
@@ -29,6 +30,7 @@ pub use layer_drawing::LayerDrawing;
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use pasteboard_types::pasteboard_type;
+pub use selection_cover_mask::SelectionCoverMask;
 pub use scroller_host::{ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize};
 pub use utf16_document::{MarkedText, ParagraphLines, Utf16Clause};
 pub use utf16_document::{Utf16Document, Utf16Range, Utf16Rect};

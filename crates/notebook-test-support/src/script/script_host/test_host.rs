@@ -211,6 +211,10 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.last_frame().and_then(|frame| frame.paste_control))
     }
 
+    fn last_selection_cover(&self) -> Result<Option<host_contract::SelectionCover>, String> {
+        Ok(self.last_frame().and_then(|frame| frame.selection_cover.clone()))
+    }
+
     fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
         press_platform_paste_control(self)
     }

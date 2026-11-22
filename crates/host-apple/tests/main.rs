@@ -2,4 +2,5 @@
 
 mod apple_child_scroll_views;
 mod apple_key_rule;
+mod selection_cover_mask;
 mod utf16_document;

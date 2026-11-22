@@ -107,6 +107,7 @@ impl NotebookApp {
                 scale: state.area.scale,
                 display_list,
                 paste_control: self.drawn_paste_control(picture.theme.paper),
+                selection_cover: self.drawn_selection_cover(),
             },
             last_frame: LastFrame {
                 blocks,
