@@ -87,16 +87,19 @@ fn a_divider_takes_a_line_and_room_on_each_side_and_segments_sit_side_by_side_af
     let mut fonts = text_layout::Fonts::bundled();
     let theme = Theme::LIGHT;
     let row = row_of_items(vec![
-        RowItem::Control(Button::labelled(
+        RowItem::Control(Button::lettered(
             &mut fonts,
-            "B",
-            text_layout::TextStyle::BOLD,
+            "Bold",
+            interface_kit::Letters {
+                text: "B",
+                style: text_layout::TextStyle::BOLD,
+            },
             &theme,
         )),
         RowItem::Divider,
-        RowItem::Control(Button::segment(&mut fonts, "T1", &theme)),
-        RowItem::Control(Button::segment(&mut fonts, "T2", &theme)),
-        RowItem::Control(Button::segment(&mut fonts, "Aa", &theme)),
+        RowItem::Control(Button::segment(&mut fonts, "Large Heading", "T1", &theme)),
+        RowItem::Control(Button::segment(&mut fonts, "Small Heading", "T2", &theme)),
+        RowItem::Control(Button::segment(&mut fonts, "Body", "Aa", &theme)),
         RowItem::Divider,
     ]);
     assert_eq!(row.content_width(), 149.0);
@@ -131,10 +134,13 @@ fn a_finger_s_row_is_fifty_tall_with_controls_of_thirty_eight() {
     let buttons = ["B", "I"]
         .iter()
         .map(|label| {
-            interface_kit::Button::labelled(
+            interface_kit::Button::lettered(
                 &mut fonts,
                 label,
-                text_layout::TextStyle::PLAIN,
+                interface_kit::Letters {
+                    text: label,
+                    style: text_layout::TextStyle::PLAIN,
+                },
                 &theme,
             )
         })

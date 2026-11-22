@@ -13,6 +13,7 @@ mod pictures;
 mod placement;
 mod row_scrolling;
 mod toolbar;
+mod toolbar_describing;
 mod toolbar_drawing;
 
 pub use controls::{

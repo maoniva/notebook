@@ -28,6 +28,7 @@ mod applying;
 mod around_viewport;
 mod caret;
 mod clipboard;
+mod describing;
 mod drawing;
 mod drawn_toolbar;
 mod editing;

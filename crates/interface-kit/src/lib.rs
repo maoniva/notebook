@@ -6,10 +6,12 @@
 //! scrolls sideways inside the bar when it is narrower than its controls, slides the raised fill of a segmented control
 //! to a newly chosen segment, and draws them into a display list, faded part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
 //! scroller where the host has scrollers and with momentum of its own where it has none. Every size, colour and timing comes from its [`Theme`], whose
-//! [`ControlSizes`] depend on the pointer.
+//! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
+//! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
 mod bar_motion;
 mod button;
+mod describing;
 mod easing;
 mod fade;
 mod picture;
@@ -19,7 +21,11 @@ mod scroll_view;
 mod theme;
 
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
-pub use button::{Button, ButtonShape};
+pub use button::{Button, ButtonShape, Letters};
+pub use describing::{
+    CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
+    ControlStates, DescribesControls, PlaceInSet, Role,
+};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};

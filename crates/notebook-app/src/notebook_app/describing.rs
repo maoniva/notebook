@@ -1,0 +1,39 @@
+use geometry::{Point, Rect};
+use interface_kit::{
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates,
+    DescribesControls, Role,
+};
+
+use super::NotebookApp;
+
+const NOTEBOOK_VIEW_CONTROL: &str = "notebook view";
+
+impl DescribesControls for NotebookApp {
+    fn control_descriptions(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        if let (Some(_), Some(state)) = (&self.view, self.host_state) {
+            descriptions.push(ControlDescription {
+                id: ControlId::new(NOTEBOOK_VIEW_CONTROL, 0),
+                parent: None,
+                role: Role::TextArea,
+                label: "Notebook".to_owned(),
+                value: None,
+                rect: Rect::new(Point::new(0.0, 0.0), state.area.size),
+                states: ControlStates::NONE
+                    .with_if(ControlState::Focused, self.model.window_focused()),
+                place_in_set: None,
+                problem: None,
+            });
+        }
+        self.describe_new_note_control(&mut descriptions);
+        if let Some(toolbar) = self
+            .toolbar
+            .toolbar
+            .as_ref()
+            .filter(|_| self.toolbar.placed)
+        {
+            toolbar.describe(&mut descriptions);
+        }
+        descriptions
+    }
+}

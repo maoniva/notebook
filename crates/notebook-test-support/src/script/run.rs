@@ -27,6 +27,7 @@ use launching::{AppSettings, launched_app};
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
+mod described_checks;
 mod drawn_checks;
 mod input_method_checks;
 mod launching;
@@ -144,13 +145,14 @@ impl ScriptRun {
             }
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
+            Step::Described(described_step) => self.take_described_step(described_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
         };
         self.take_requests();
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
         self.names.follow(&notes, app.loaded_run());
-        taken
+        taken.and_then(|()| self.check_every_control_labelled())
     }
 
     fn repeat_until_no_frame(&mut self, steps: &[Step]) -> Result<(), String> {

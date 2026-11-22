@@ -1,13 +1,19 @@
 use geometry::Point;
 use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
-use interface_kit::{Button, Row, Theme};
+use interface_kit::{Button, Letters, Row, Theme};
 use text_layout::{Fonts, TextStyle};
 
 pub fn buttons_of(labels: &[&str]) -> Vec<Button> {
     let mut fonts = Fonts::bundled();
     labels
         .iter()
-        .map(|label| Button::labelled(&mut fonts, label, TextStyle::PLAIN, &Theme::LIGHT))
+        .map(|label| {
+            let letters = Letters {
+                text: label,
+                style: TextStyle::PLAIN,
+            };
+            Button::lettered(&mut fonts, label, letters, &Theme::LIGHT)
+        })
         .collect()
 }
 
