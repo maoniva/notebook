@@ -1,6 +1,6 @@
 use geometry::{Point, Vector, whole_pixels_at_most, whole_pixels_covering};
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
+    EventOutcome, Haptic, HostRequest, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase, PointerShape, ScrollerMove,
 };
 use notebook_drawing::Typography;
@@ -96,8 +96,20 @@ impl NotebookApp {
             return false;
         };
         self.apply_action(lifted, time);
+        self.play_lift_haptic();
         self.requests.push(HostRequest::Frame);
         true
+    }
+
+    fn play_lift_haptic(&mut self) {
+        self.list_drag.dragging.take_place_changes();
+        self.play_haptic(Haptic::Lifted);
+    }
+
+    fn play_list_drag_place_changes(&mut self) {
+        for _ in 0..self.list_drag.dragging.take_place_changes() {
+            self.play_haptic(Haptic::PlaceChanged);
+        }
     }
 
     pub(super) fn cancel_list_drag(&mut self, time: HostTime) -> EventOutcome {
@@ -133,6 +145,7 @@ impl NotebookApp {
         if view.viewport_offset() != viewport_offset {
             self.scroller_move = Some(ScrollerMove::Animate);
         }
+        self.play_list_drag_place_changes();
         self.put_back_list_item_the_drag_let_go_of(time);
         if frame.goes_on {
             self.requests.push(HostRequest::Frame);
@@ -203,7 +216,9 @@ impl NotebookApp {
         let taken = moved != ListDragMove::NotTaken;
         if let ListDragMove::Lifted(lifted) = moved {
             self.apply_action(lifted, time);
+            self.play_lift_haptic();
         }
+        self.play_list_drag_place_changes();
         self.put_back_list_item_the_drag_let_go_of(time);
         if self.list_drag.dragging.is_lifted() {
             if !was_lifted {

@@ -1,0 +1,34 @@
+# On the Mac, a list item dragged with the pointer asks for the same haptics as with a finger: one as it lifts, which
+# the Mac host plays as nothing, and one each time the place it would land at changes, which it plays on the trackpad.
+#
+# A bullet is drawn 13 below its block's top.
+
+note
+  bullet "Apples"
+  bullet "Bread"
+  bullet "Cheese"
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 239 273 307
+
+press at 96 286
+expect haptics none
+move pointer to 96 290
+refresh
+expect lifted item drawn at 80 277
+expect haptics lifted at 0 ms
+wait 100 ms
+move pointer to 96 320
+refresh
+expect haptics place changed at 100 ms
+wait 100 ms
+move pointer to 124 320
+refresh
+expect haptics place changed at 200 ms
+release at 124 320
+expect note 1 blocks bullet "Apples", bullet "Cheese", bullet indent 1 "Bread"
+repeat until no frame, wait 100 ms, refresh
+expect haptics none

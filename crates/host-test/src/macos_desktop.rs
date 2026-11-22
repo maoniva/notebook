@@ -33,7 +33,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             handles_selection_gestures: false,
             scrolling: Scrolling::HostScroller,
             key_conventions: KeyConventions::CommandKey,
-            haptics: Haptics::NotPlayed,
+            haptics: Haptics::Played,
             edit_menu: EditMenu::None,
             paste_control: host_contract::PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
