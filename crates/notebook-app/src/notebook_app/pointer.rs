@@ -1,19 +1,27 @@
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, HitKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind,
-    PointerPhase, PointerShape,
+    App, EventOutcome, HitKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, PointerShape,
 };
 
-use notebook_editor::Action;
+use notebook_editor::{Action, ToolbarShowing};
 use notebook_model::Selection;
 
 use super::NotebookApp;
+
+/// A finger that touched down on the paper beside a note, and whether the toolbar showed as it did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FingerInMargin {
+    pointer: PointerId,
+    toolbar_shown_at_down: bool,
+}
 
 impl NotebookApp {
     pub(super) fn handle_pointer(&mut self, pointer: PointerEvent, time: HostTime) -> EventOutcome {
         if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
             return outcome;
         }
+        let toolbar_shown_at_down = self.model.toolbar() == ToolbarShowing::Shown;
         if pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down {
             self.hide_toolbar();
         }
@@ -23,7 +31,9 @@ impl NotebookApp {
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
             return outcome;
         }
-        if let Some(outcome) = self.tap_in_margin_takes_pointer(&pointer, time) {
+        if let Some(outcome) =
+            self.tap_in_margin_takes_pointer(&pointer, toolbar_shown_at_down, time)
+        {
             return outcome;
         }
         if pointer.kind != PointerKind::Mouse {
@@ -70,23 +80,35 @@ impl NotebookApp {
     fn tap_in_margin_takes_pointer(
         &mut self,
         pointer: &PointerEvent,
+        toolbar_shown_at_down: bool,
         time: HostTime,
     ) -> Option<EventOutcome> {
         if pointer.kind != PointerKind::Finger || !self.platform_runs_selection_gestures() {
             return None;
         }
+        let finger_in_margin = self
+            .finger_in_margin
+            .filter(|finger| finger.pointer == pointer.pointer);
         match pointer.phase {
             PointerPhase::Down => {
                 self.finger_in_margin = (self.kind_of_hit(pointer.position) == HitKind::Background)
-                    .then_some(pointer.pointer);
+                    .then_some(FingerInMargin {
+                        pointer: pointer.pointer,
+                        toolbar_shown_at_down,
+                    });
                 None
             }
-            PointerPhase::Up if self.finger_in_margin == Some(pointer.pointer) => {
+            PointerPhase::Up => {
+                let finger = finger_in_margin?;
                 self.finger_in_margin = None;
-                self.place_caret_after_tap_in_margin(pointer.position, time);
+                self.place_caret_after_tap_in_margin(
+                    pointer.position,
+                    finger.toolbar_shown_at_down,
+                    time,
+                );
                 Some(EventOutcome::Handled)
             }
-            PointerPhase::Cancel if self.finger_in_margin == Some(pointer.pointer) => {
+            PointerPhase::Cancel if finger_in_margin.is_some() => {
                 self.finger_in_margin = None;
                 Some(EventOutcome::Handled)
             }
@@ -94,7 +116,12 @@ impl NotebookApp {
         }
     }
 
-    fn place_caret_after_tap_in_margin(&mut self, point: Point, time: HostTime) {
+    fn place_caret_after_tap_in_margin(
+        &mut self,
+        point: Point,
+        toolbar_shown_at_down: bool,
+        time: HostTime,
+    ) {
         let near = self
             .placing_caret()
             .and_then(|placing| placing.text_position_at(point));
@@ -102,6 +129,8 @@ impl NotebookApp {
         else {
             return;
         };
+        let caret_tapped_in_place =
+            self.keyboard_is_up() && self.model.selection() == Some(Selection::caret(caret));
         self.end_composition_for_own_change();
         self.apply_action(
             Action::Press {
@@ -113,7 +142,7 @@ impl NotebookApp {
         if near.is_none() {
             return;
         }
-        if self.keyboard_is_up() {
+        if caret_tapped_in_place && !toolbar_shown_at_down {
             self.apply_action(Action::ShowToolbar, time);
         }
         self.raise_keyboard();
