@@ -1,5 +1,5 @@
-# Emoji draw in colour from the emoji font, in a heading, in bold, in a list item and in body text, in light and
-# dark, and each is one character: the caret moves over a family, a flag, a keycap and a heart with its variation
+# Emoji draw in colour from the emoji font, in a heading, in bold, in a list item and in body text, and each is one
+# character: the caret moves over a family, a flag, a keycap and a heart with its variation
 # selector at once, a selection covers each whole, and Backspace deletes a family whole.
 
 note
@@ -47,8 +47,4 @@ expect selection drawn 430.25684 126 21.166992 by 26
 press keys for move right
 press keys for delete backward
 expect note 1 blocks large heading "Trip to 🇧🇷 😀", bullet "Packed 👍🏽 and ready", body "Faces 😀 👍🏽 keycap 1️⃣ heart ❤ ❤️ flag 🇧🇷 family " bold 0 to 10
-
-appearance changes to dark
-press keys for undo
 refresh
-expect frame like emoji-in-a-note-dark

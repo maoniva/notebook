@@ -21,7 +21,9 @@ pub use image::{Image, ImageSize};
 /// any channel of any pixel.
 ///
 /// It holds on the graphics card and on the software driver: the check `graphics-card-pixels` finds at most 1 on its
-/// page, and the real program's frames under `livetree task end-to-end` reach 2 at a few pixels on glyph edges. A
-/// comparison of a frame the apps drew with an image the processor target drew allows this much.
-pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 2;
+/// page, the real program's frames under `livetree task end-to-end` reach 2 at a few pixels on glyph edges, and a
+/// colour emoji's picture, which both targets draw from their glyph atlases, reaches 3 at two pixels of its edge in
+/// the script `emoji-are-whole-characters` on the software driver. A comparison of a frame the apps drew with an
+/// image the processor target drew allows this much.
+pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 3;
 pub use processor::ProcessorRenderer;

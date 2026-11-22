@@ -46,8 +46,7 @@ pub struct PreparedFont {
     /// The font as vello takes it.
     pub vello_font: peniko::FontData,
     /// Its glyphs are pictures, as a colour emoji font's are in its `CBDT` or `sbix` table, which the graphics card
-    /// target can draw only from its glyph atlas.
-    #[cfg(feature = "graphics-card")]
+    /// target can draw only from its glyph atlas, and both targets draw from their atlases so as to draw them alike.
     pub has_picture_glyphs: bool,
 }
 
@@ -83,7 +82,6 @@ impl PreparedFonts {
                 Blob::new(std::sync::Arc::clone(font.shared_bytes())),
                 font.index(),
             ),
-            #[cfg(feature = "graphics-card")]
             has_picture_glyphs: PICTURE_GLYPH_TABLES
                 .iter()
                 .any(|tag| font.table(*tag).is_some()),
@@ -266,5 +264,4 @@ const fn paint_of(colour: Colour) -> peniko::Color {
     peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)
 }
 
-#[cfg(feature = "graphics-card")]
 const PICTURE_GLYPH_TABLES: [[u8; 4]; 2] = [*b"CBDT", *b"sbix"];
