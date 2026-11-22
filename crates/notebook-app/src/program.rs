@@ -4,7 +4,7 @@ use std::hash::BuildHasher;
 use std::path::Path;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use host_contract::App;
+use host_contract::{App, EmojiFont};
 use notebook_model::Time;
 use notebook_store::Storage;
 
@@ -36,7 +36,7 @@ pub struct ProgramPlaces<'a> {
     pub starter_library: Option<&'a Path>,
     /// The platform's colour emoji font, which its host names ([`NotebookApp::with_emoji_font`]), or `None` when
     /// the platform has none.
-    pub emoji_font: Option<&'a Path>,
+    pub emoji_font: Option<&'a EmojiFont>,
 }
 
 impl ProgramApp {

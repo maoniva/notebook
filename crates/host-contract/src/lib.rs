@@ -4,6 +4,7 @@
 //! requests the app queued after every call. `docs/design/host-contract.md` gives the rules both sides keep.
 
 mod app;
+mod emoji_font;
 mod event;
 mod input;
 mod request;
@@ -17,6 +18,7 @@ mod window_place;
 pub use app::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, PlatformPasteControl,
 };
+pub use emoji_font::{EmojiFont, EmojiFontSizing};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
 pub use input::{
     Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,

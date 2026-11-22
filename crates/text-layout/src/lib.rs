@@ -3,6 +3,7 @@
 //! depends on.
 
 mod caret;
+mod emoji_sizing;
 mod fingerprint;
 mod fonts;
 mod moving;
@@ -12,6 +13,7 @@ mod style;
 mod words;
 
 pub use caret::{CaretOffset, CaretPlace, LineAffinity};
+pub use emoji_sizing::EmojiSizing;
 pub use fonts::Fonts;
 pub use paragraph::{LineLayout, ParagraphLayout, TextLayoutEnvironment};
 pub use style::{Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};

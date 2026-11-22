@@ -1,7 +1,11 @@
 use std::path::Path;
 
+use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
 use geometry::{Point, Rect, Size};
-use text_layout::{CaretOffset, Fonts, LineLayout, Paragraph, ParagraphLayout};
+use text_layout::{
+    CaretOffset, EmojiSizing, Fonts, LineLayout, Paragraph, ParagraphLayout, ParagraphStyle,
+    TextColours,
+};
 
 use crate::paragraph::BODY;
 
@@ -16,7 +20,7 @@ const WIDE: u16 = 600;
 
 fn with_emoji_font() -> Fonts {
     let mut fonts = Fonts::bundled();
-    fonts.add_emoji_font(Path::new(TEST_EMOJI_FONT));
+    fonts.add_emoji_font(Path::new(TEST_EMOJI_FONT), EmojiSizing::TextSize);
     fonts
 }
 
@@ -94,16 +98,95 @@ fn an_emoji_keeps_the_line_height_and_baseline_of_text_without_one() {
 fn an_emoji_font_changes_the_layout_fingerprint() {
     assert_eq!(
         with_emoji_font().layout_fingerprint(),
-        [138, 124, 99, 226, 173, 103, 218, 112]
+        [189, 94, 62, 93, 19, 118, 98, 206]
     );
 }
 
 #[test]
 fn an_emoji_font_that_cannot_be_opened_leaves_the_bundled_fonts() {
     let mut fonts = Fonts::bundled();
-    fonts.add_emoji_font(Path::new("/var/tmp/notebook-rust/no-such-font.ttf"));
+    fonts.add_emoji_font(Path::new("/var/tmp/notebook-rust/no-such-font.ttf"), EmojiSizing::TextSize);
     assert_eq!(
         fonts.layout_fingerprint(),
         Fonts::bundled().layout_fingerprint()
+    );
+}
+
+fn sized_as_core_text(text: &str, style: ParagraphStyle) -> ParagraphLayout {
+    let mut fonts = Fonts::bundled();
+    fonts.add_emoji_font(Path::new(TEST_EMOJI_FONT), EmojiSizing::CoreText);
+    fonts.lay_out_paragraph(Paragraph::plain(text, style), WIDE)
+}
+
+fn emoji_glyph_run(paragraph: &ParagraphLayout) -> GlyphRun {
+    let mut display_list = DisplayList::new();
+    paragraph.draw(
+        Point::default(),
+        TextColours {
+            ink: Colour::BLACK,
+            highlight: Colour::WHITE,
+        },
+        &mut display_list,
+    );
+    display_list
+        .items()
+        .iter()
+        .find_map(|item| match item {
+            DisplayItem::GlyphRun(glyph_run) if glyph_run.font.table(*b"CBDT").is_some() => {
+                Some(glyph_run.clone())
+            }
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn core_text_sizing_sets_an_emoji_beside_small_text_larger_and_a_whole_number_of_pixels_wide() {
+    let paragraph = sized_as_core_text("a😀b", BODY);
+    let x_at = |offset| paragraph.caret_place(CaretOffset::after(offset)).x;
+    assert_eq!(x_at(5) - x_at(1), 26.0);
+    let glyph_run = emoji_glyph_run(&paragraph);
+    assert_eq!(glyph_run.font_size, 20.5);
+    assert_eq!(
+        glyph_run.glyphs[0].place,
+        Point::new(x_at(1) + 0.172_168, 19.0 + 1.312_5)
+    );
+}
+
+#[test]
+fn core_text_sizing_sets_an_emoji_beside_large_text_at_the_text_size() {
+    let large = ParagraphStyle {
+        font_size: 26,
+        line_height: 34,
+        ..BODY
+    };
+    let paragraph = sized_as_core_text("a😀b", large);
+    let x_at = |offset| paragraph.caret_place(CaretOffset::after(offset)).x;
+    assert_eq!(x_at(5) - x_at(1), 33.0);
+    let glyph_run = emoji_glyph_run(&paragraph);
+    assert_eq!(glyph_run.font_size, 26.0);
+    assert_eq!(glyph_run.glyphs[0].place.y, 26.0);
+}
+
+#[test]
+fn core_text_sizing_keeps_a_line_with_an_emoji_at_its_height_and_baseline() {
+    assert_eq!(
+        sized_as_core_text(SPREAD, BODY).lines(),
+        [LineLayout {
+            text_range: 0..65,
+            top: 0,
+            height: 26,
+            baseline: 19.0
+        }]
+    );
+}
+
+#[test]
+fn how_the_emoji_font_is_sized_changes_the_layout_fingerprint() {
+    let mut core_text = Fonts::bundled();
+    core_text.add_emoji_font(Path::new(TEST_EMOJI_FONT), EmojiSizing::CoreText);
+    assert_ne!(
+        core_text.layout_fingerprint(),
+        with_emoji_font().layout_fingerprint()
     );
 }

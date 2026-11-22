@@ -47,6 +47,7 @@ pub struct PreparedFont {
     pub vello_font: peniko::FontData,
     /// Its glyphs are pictures, as a colour emoji font's are in its `CBDT` or `sbix` table, which the graphics card
     /// target can draw only from its glyph atlas.
+    #[cfg(feature = "graphics-card")]
     pub has_picture_glyphs: bool,
 }
 
@@ -82,7 +83,10 @@ impl PreparedFonts {
                 Blob::new(std::sync::Arc::clone(font.shared_bytes())),
                 font.index(),
             ),
-            has_picture_glyphs: has_picture_glyph_table(font.bytes(), font.index()),
+            #[cfg(feature = "graphics-card")]
+            has_picture_glyphs: PICTURE_GLYPH_TABLES
+                .iter()
+                .any(|tag| font.table(*tag).is_some()),
         };
         self.fonts.push((font.clone(), prepared.clone()));
         prepared
@@ -262,29 +266,5 @@ const fn paint_of(colour: Colour) -> peniko::Color {
     peniko::Color::from_rgba8(colour.red, colour.green, colour.blue, colour.alpha)
 }
 
-const PICTURE_GLYPH_TABLES: [&[u8; 4]; 2] = [b"CBDT", b"sbix"];
-
-fn has_picture_glyph_table(font_file: &[u8], index: u32) -> bool {
-    let read_u32 = |at: usize| {
-        font_file
-            .get(at..at + 4)
-            .map(|bytes| u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize)
-    };
-    let font_start = if font_file.starts_with(b"ttcf") {
-        read_u32(12 + 4 * index as usize)
-    } else {
-        Some(0)
-    };
-    let Some(font_start) = font_start else {
-        return false;
-    };
-    let table_count = font_file
-        .get(font_start + 4..font_start + 6)
-        .map_or(0, |bytes| usize::from(u16::from_be_bytes([bytes[0], bytes[1]])));
-    (0..table_count).any(|table| {
-        let record = font_start + 12 + 16 * table;
-        font_file
-            .get(record..record + 4)
-            .is_some_and(|tag| PICTURE_GLYPH_TABLES.iter().any(|picture| tag == &picture[..]))
-    })
-}
+#[cfg(feature = "graphics-card")]
+const PICTURE_GLYPH_TABLES: [[u8; 4]; 2] = [*b"CBDT", *b"sbix"];

@@ -1,4 +1,6 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use host_contract::{EmojiFont, EmojiFontSizing};
 
 use notebook_app::NotebookApp;
 use notebook_model::Time;
@@ -36,7 +38,10 @@ pub(super) fn launched_app(
         launched_at,
         RANDOM_SEED,
     )
-    .with_emoji_font(Path::new(TEST_EMOJI_FONT));
+    .with_emoji_font(&EmojiFont {
+        file: PathBuf::from(TEST_EMOJI_FONT),
+        sizing: EmojiFontSizing::TextSize,
+    });
     let app = match settings.default_text_size {
         DefaultTextSize::Pixels(default_text_size) => app.with_default_text_size(default_text_size),
         DefaultTextSize::TheApps => app,

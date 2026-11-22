@@ -7,14 +7,18 @@ use super::{NotebookApp, text_size_steps};
 use crate::environment::picture;
 
 impl NotebookApp {
-    /// The same app, drawing emoji, and text the bundled fonts cannot draw, in the font file at `emoji_font_file`:
-    /// the platform's colour emoji font, which a program finds through its host. The bundled fonts alone draw a box
-    /// for each code point of an emoji.
+    /// The same app, drawing emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
+    /// emoji font, which a program finds through its host, sized as the platform's text system sizes it. The bundled
+    /// fonts alone draw a box for each code point of an emoji.
     ///
     /// The font is part of the layout fingerprint, so the app takes it before the host starts it.
     #[must_use]
-    pub fn with_emoji_font(mut self, emoji_font_file: &std::path::Path) -> Self {
-        self.fonts.add_emoji_font(emoji_font_file);
+    pub fn with_emoji_font(mut self, emoji_font: &host_contract::EmojiFont) -> Self {
+        let sizing = match emoji_font.sizing {
+            host_contract::EmojiFontSizing::TextSize => text_layout::EmojiSizing::TextSize,
+            host_contract::EmojiFontSizing::CoreText => text_layout::EmojiSizing::CoreText,
+        };
+        self.fonts.add_emoji_font(&emoji_font.file, sizing);
         self.layout_fingerprint = self.fonts.layout_fingerprint();
         self
     }

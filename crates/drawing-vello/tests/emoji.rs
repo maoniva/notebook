@@ -3,7 +3,7 @@ use std::path::Path;
 use drawing::{Colour, DisplayItem, DisplayList};
 use drawing_vello::ProcessorRenderer;
 use geometry::{Point, Rect, Size};
-use text_layout::{Fonts, Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};
+use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};
 
 use crate::stored_image::assert_matches_stored_image;
 
@@ -26,7 +26,7 @@ const WIDTH: u16 = 480;
 
 pub fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
     let mut fonts = Fonts::bundled();
-    fonts.add_emoji_font(Path::new(TEST_EMOJI_FONT));
+    fonts.add_emoji_font(Path::new(TEST_EMOJI_FONT), EmojiSizing::TextSize);
     let styled_ranges = [
         StyledRange {
             range: 0..19,

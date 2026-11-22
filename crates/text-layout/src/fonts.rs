@@ -4,14 +4,17 @@ use parley::fontique::{
 };
 use parley::{
     Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontStyle, FontWeight,
-    LayoutContext, LineHeight, OverflowWrap, StyleProperty,
+    LayoutContext, LineHeight, OverflowWrap, PositionedLayoutItem, StyleProperty,
 };
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
 use drawing::FontData;
+
+use crate::emoji_sizing::{EmojiSizing, SizedEmojiFont};
 
 use crate::moving::{lines_broken_inside_a_word, words_of};
 use crate::paragraph::{Highlighted, ParagraphLayout};
@@ -39,7 +42,19 @@ pub struct Fonts {
     font_context: FontContext,
     layout_context: LayoutContext<Highlighted>,
     font_data_by_blob: HashMap<(u64, u32), FontData>,
-    emoji_font_identity: Option<Vec<u8>>,
+    emoji_font: Option<EmojiFont>,
+}
+
+struct EmojiFont {
+    blob_id: u64,
+    sized: SizedEmojiFont,
+    identity: Vec<u8>,
+}
+
+/// An emoji's text and how much wider than its glyph Core Text sets it.
+struct EmojiSpacing {
+    text_range: Range<usize>,
+    spacing: f32,
 }
 
 impl std::fmt::Debug for Fonts {
@@ -78,35 +93,47 @@ impl Fonts {
             font_context,
             layout_context: LayoutContext::new(),
             font_data_by_blob,
-            emoji_font_identity: None,
+            emoji_font: None,
         }
     }
 
-    /// Adds the font file at `font_file` as the emoji font: text the bundled fonts cannot draw, and every emoji, is
-    /// drawn in it. The file is mapped into memory, not read, so a large font such as Apple Color Emoji costs nothing
-    /// until a glyph of it is drawn. The fonts stay as they were when the file cannot be opened.
-    pub fn add_emoji_font(&mut self, font_file: &Path) {
+    /// Adds the first font of the font file at `font_file` as the emoji font, sized as `sizing` says: text the
+    /// bundled fonts cannot draw, and every emoji, is drawn in it. The file is mapped into memory, not read, so a large
+    /// font such as Apple Color Emoji costs nothing until a glyph of it is drawn. The fonts stay as they were when the
+    /// file cannot be opened.
+    pub fn add_emoji_font(&mut self, font_file: &Path, sizing: EmojiSizing) {
         let source = SourceInfo::new(SourceId::new(), SourceKind::Path(Arc::from(font_file)));
         let Some(blob) = self.font_context.source_cache.get(&source) else {
             return;
         };
         let shared_bytes: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(blob.clone());
         let blob_id = blob.id();
-        let mut emoji_families = Vec::new();
+        let mut first_font_family = None;
         for (family, fonts) in self.font_context.collection.register_fonts(blob.clone(), None) {
-            emoji_families.push(family);
             for font in fonts {
                 let index = font.index();
+                if index == 0 {
+                    first_font_family = Some(family);
+                }
                 self.font_data_by_blob.insert(
                     (blob_id, index),
                     FontData::new(Arc::clone(&shared_bytes), index),
                 );
             }
         }
+        let Some(family) = first_font_family else {
+            return;
+        };
         self.font_context
             .collection
-            .set_generic_families(GenericFamily::Emoji, emoji_families.into_iter());
-        self.emoji_font_identity = Some(crate::fingerprint::font_file_identity(blob.data()));
+            .set_generic_families(GenericFamily::Emoji, std::iter::once(family));
+        let mut identity = crate::fingerprint::font_file_identity(blob.data());
+        identity.push(u8::from(sizing == EmojiSizing::CoreText));
+        self.emoji_font = Some(EmojiFont {
+            blob_id,
+            sized: SizedEmojiFont::new(&FontData::new(shared_bytes, 0), sizing),
+            identity,
+        });
     }
 
     /// Eight bytes that change whenever the fonts or the way lines break change, so that a note height saved in
@@ -115,7 +142,7 @@ impl Fonts {
     pub fn layout_fingerprint(&self) -> [u8; 8] {
         crate::fingerprint::layout_fingerprint(
             &BUNDLED_FONT_FILES,
-            self.emoji_font_identity.as_deref(),
+            self.emoji_font.as_ref().map(|emoji| emoji.identity.as_slice()),
         )
     }
 
@@ -125,6 +152,62 @@ impl Fonts {
         paragraph: Paragraph<'_>,
         text_width: u16,
     ) -> ParagraphLayout {
+        let mut layout = self.parley_layout(paragraph, text_width, &[]);
+        let emoji_spacings = self.core_text_emoji_spacings(&layout);
+        if !emoji_spacings.is_empty() {
+            layout = self.parley_layout(paragraph, text_width, &emoji_spacings);
+        }
+        let emoji = self
+            .emoji_font
+            .as_ref()
+            .map(|emoji| (emoji.blob_id, &emoji.sized));
+        let mut laid_out = ParagraphLayout::from_parley(
+            &layout,
+            paragraph.style.line_height,
+            &self.font_data_by_blob,
+            emoji,
+        );
+        laid_out.words = words_of(&layout, paragraph.text);
+        laid_out.broken_inside_a_word =
+            lines_broken_inside_a_word(laid_out.lines(), paragraph.text);
+        laid_out
+    }
+
+    fn core_text_emoji_spacings(&self, layout: &parley::Layout<Highlighted>) -> Vec<EmojiSpacing> {
+        let Some(emoji) = self.emoji_font.as_ref() else {
+            return Vec::new();
+        };
+        let mut spacings = Vec::new();
+        for line in layout.lines() {
+            for item in line.items() {
+                let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
+                    continue;
+                };
+                let run = glyph_run.run();
+                if run.font().data.id() != emoji.blob_id || run.font().index != 0 {
+                    continue;
+                }
+                for cluster in run.clusters() {
+                    let Some(sized) = emoji.sized.core_text_emoji(run.font_size(), cluster.advance())
+                    else {
+                        return Vec::new();
+                    };
+                    spacings.push(EmojiSpacing {
+                        text_range: cluster.text_range(),
+                        spacing: sized.advance - cluster.advance(),
+                    });
+                }
+            }
+        }
+        spacings
+    }
+
+    fn parley_layout(
+        &mut self,
+        paragraph: Paragraph<'_>,
+        text_width: u16,
+        emoji_spacings: &[EmojiSpacing],
+    ) -> parley::Layout<Highlighted> {
         let style = paragraph.style;
         let mut builder =
             self.layout_context
@@ -162,14 +245,15 @@ impl Fonts {
                 builder.push(StyleProperty::Brush(Highlighted(true)), range);
             }
         }
+        for emoji in emoji_spacings {
+            builder.push(
+                StyleProperty::LetterSpacing(emoji.spacing),
+                emoji.text_range.clone(),
+            );
+        }
         let mut layout = builder.build(paragraph.text);
         layout.set_alignment(Alignment::Start, AlignmentOptions::default());
         layout.break_all_lines(Some(f32::from(text_width)));
-        let mut laid_out =
-            ParagraphLayout::from_parley(&layout, style.line_height, &self.font_data_by_blob);
-        laid_out.words = words_of(&layout, paragraph.text);
-        laid_out.broken_inside_a_word =
-            lines_broken_inside_a_word(laid_out.lines(), paragraph.text);
-        laid_out
+        layout
     }
 }
