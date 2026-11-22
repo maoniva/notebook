@@ -2,8 +2,7 @@
 /// (`docs/research/ios-space-bar-caret.md`).
 pub const FLOATING_CARET_WIDTH: f64 = 2.0;
 
-/// How far to the side of the caret in the text the floating caret must be, on its line, in points, for that caret to
-/// show as a grey ghost.
+/// How far the floating caret must be from the caret in the text, in points, for that caret to show as a grey ghost.
 ///
 /// `UITextView` hid it at 14.1 points and showed it at 15.5 (`docs/research/ios-space-bar-caret.md`).
 pub const GHOST_CARET_DISTANCE: f64 = 15.0;
@@ -126,32 +125,18 @@ impl FloatingCaret {
         })
     }
 
-    /// How the caret in the text shows: as a ghost while the floating caret is on its line and further than
-    /// [`GHOST_CARET_DISTANCE`] to its side, and faded otherwise, as in `UITextView`, which kept it faded with the
-    /// floating caret 36 points away on another line.
+    /// How the caret in the text shows: faded while the floating caret is near it, as a ghost while it is further.
     #[must_use]
     pub fn text_caret_look(&self, text_caret: CaretBox) -> TextCaretLook {
         let Some(floating) = self.floating_box(text_caret) else {
             return TextCaretLook::Usual;
         };
-        let floating_middle_y = floating.y + floating.height / 2.0;
-        let on_its_line =
-            (text_caret.y..=text_caret.y + text_caret.height).contains(&floating_middle_y);
-        if on_its_line && (floating.x - text_caret.x).abs() > GHOST_CARET_DISTANCE {
+        let distance = (floating.x - text_caret.x).hypot(floating.y - text_caret.y);
+        if distance > GHOST_CARET_DISTANCE {
             TextCaretLook::Ghost
         } else {
             TextCaretLook::Faded
         }
-    }
-
-    /// A point's `y` the keyboard gives, kept within the text from the top of its first caret to the middle of its
-    /// last: `UITextView` keeps its floating caret so, and the keyboard does not.
-    #[must_use]
-    pub fn kept_within_text(y: f64, first_caret: CaretBox, last_caret: CaretBox) -> f64 {
-        y.clamp(
-            first_caret.y,
-            (last_caret.y + last_caret.height / 2.0).max(first_caret.y),
-        )
     }
 
     /// The point the caret in the text is put nearest while the text scrolls by `scrolled` points with the floating

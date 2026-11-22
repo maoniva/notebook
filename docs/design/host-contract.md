@@ -951,22 +951,15 @@ code units with the platforms' way of placing inserted and marked text, and the 
   tall as the caret in the text, while the caret in the text is faded within 15 points of it and grey further away,
   as in `UITextView` (`host_ios::FloatingCaret`). When the finger lifts, the floating caret settles onto the caret in
   the text over 0.06 s and goes. While it floats, the platform's own caret is hidden by switching its
-  `UITextSelectionDisplayInteraction` off, and the host draws the caret in the text too, as a plain view in
-  `UITextView`'s grey, the label colour at 30% opacity: UIKit puts back the look of its own cursor view whenever it
-  lays it out, and a `UIStandardTextCursorView` keeps its own blue whatever tint it is given. The ghost fades in over
-  0.13 s. The host tells
+  `UITextSelectionDisplayInteraction` off, and the host draws the caret in the text too, as a second
+  `UIStandardTextCursorView`: UIKit puts back the look of its own cursor view whenever it lays it out. The host tells
   the app with `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, not as a drag of the selection, since iOS
   leaves its edit menu as it was (`docs/design/toolbar.md`), and does not tell the keyboard's input delegate of the
-  selection moves the float makes. The keyboard's points are in the text input view, which scrolls with the text, so
-  the floating caret scrolls with the text, as in `UITextView`. Brought near the top or the bottom of the text shown,
-  it scrolls the scroll view as `UITextView` does, from where and at the speeds it does
-  (`host_ios::FLOATING_CARET_EDGE_RULES`), which differ from a selection handle's; whether it is held there is
-  decided at each point the keyboard sends, so a finger that is never still stops the scroll once the text has
-  carried the floating caret back inside. Meanwhile the host puts the caret in the text on the line at that edge,
-  inside the text shown. It departs from `UITextView` in one way: after the text scrolled, a hit test the keyboard asks
-  for outside the text shown leaves the caret in the text where it is, so that lifting the finger leaves the caret on
-  screen where the person took it, where `UITextView` puts it back near where the hold began. Across notes nothing
-  changes:
+  selection moves the float makes. Held past the top or the bottom of the text shown, the floating caret scrolls the scroll view as a
+  selection handle held there does, at the same speeds, and keeps its place on screen while the text moves under
+  it; the host puts the caret in the text nearest it, kept within the text shown. The keyboard does not see that
+  scroll: its later points, and its hit tests through `closestPositionToPoint:`, are moved by as much as the text
+  scrolled, so that lifting the finger leaves the selection where the scroll took it. Across notes nothing changes:
   the input text holds every block on screen, so the keyboard's hit tests reach the notes around the selection.
 
 ### Settled by the iOS editor
