@@ -16,6 +16,7 @@ use objc2_ui_kit::{
 };
 
 mod child_scroll_views;
+mod held_frames;
 mod moving_refreshes;
 mod notebook_pan;
 mod platform_following;
@@ -23,6 +24,7 @@ mod root_view;
 mod scroller_applying;
 
 use super::IOS_ABILITIES;
+use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
@@ -65,6 +67,8 @@ pub struct ScrollViewIvars {
     scroller: Cell<Option<ScrollerName>>,
     children: RefCell<ChildScrollViews>,
     moving_refreshes: MovingRefreshes,
+    held_frame_refresh: MovingRefreshes,
+    commit_ends: OnceCell<CommitEnds>,
 }
 
 struct AfterLayout {
@@ -111,6 +115,12 @@ define_class!(
 
         #[unsafe(method(keepMovingRefreshRate:))]
         fn keep_moving_refresh_rate(&self, _display_link: &CADisplayLink) {}
+
+        #[unsafe(method(presentHeldFrame:))]
+        fn present_held_frame(&self, _display_link: &CADisplayLink) {
+            self.ivars().held_frame_refresh.stop();
+            self.need_layout();
+        }
     }
 
     unsafe impl NSObjectProtocol for HostScrollView {}
@@ -173,6 +183,8 @@ impl HostScrollView {
             scroller: Cell::new(None),
             children: RefCell::new(ChildScrollViews::default()),
             moving_refreshes: MovingRefreshes::default(),
+            held_frame_refresh: MovingRefreshes::default(),
+            commit_ends: OnceCell::new(),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -194,6 +206,7 @@ impl HostScrollView {
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
+        scroll_view.present_frames_held_at_commit_ends(mtm);
         let center = NSNotificationCenter::defaultCenter();
         let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
         // SAFETY: the name is a constant string that UIKit defines and never frees.
@@ -398,7 +411,9 @@ impl HostScrollView {
             self.need_layout();
         }
         self.cover_content_with_text_input_view();
-        if let Some(paste_control) = self.ivars().paste_control.get() {
+        if let Some(paste_control) = self.ivars().paste_control.get()
+            && !running.drawing.frame_owed()
+        {
             paste_control.place(host.paste_control());
         }
         Some(AfterLayout {

@@ -7,6 +7,7 @@ use objc2_core_foundation::CGRect;
 use objc2_quartz_core::CATransaction;
 use objc2_ui_kit::UIView;
 
+use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 use crate::apple::{LayerDrawing, ScrollerHost};
 use crate::frame_log::FrameLog;
 
@@ -14,13 +15,16 @@ use crate::frame_log::FrameLog;
 /// the commit that also moves the scroll view.
 ///
 /// A frame is drawn only while the scene can be seen. One the app asks for while it cannot, or one the graphics card
-/// gives no drawable for, is owed, and drawn at the next layout pass once the scene can be seen again.
+/// gives no drawable for, is owed, and drawn at the next layout pass once the scene can be seen again. At most one
+/// frame is presented in each commit ([`OnePresentPerCommit`]): one drawn after it in the same commit is owed too,
+/// and held for a layout pass at the next refresh.
 pub struct FrameDrawing {
     drawing_view: Retained<UIView>,
     layer_drawing: Option<LayerDrawing>,
     last_presented: Option<Frame>,
     frame_owed: bool,
     visible: bool,
+    presents: OnePresentPerCommit,
 }
 
 impl FrameDrawing {
@@ -32,6 +36,7 @@ impl FrameDrawing {
             last_presented: None,
             frame_owed: true,
             visible: true,
+            presents: OnePresentPerCommit::new(),
         }
     }
 
@@ -66,6 +71,16 @@ impl FrameDrawing {
     /// pass asked for only to draw would draw nothing.
     pub const fn holds_frames_back(&self) -> bool {
         !self.visible || self.layer_drawing.is_none()
+    }
+
+    /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.
+    pub const fn frame_owed(&self) -> bool {
+        self.frame_owed
+    }
+
+    /// Notes that Core Animation committed, and says whether a frame was held for a layout pass at the next refresh.
+    pub const fn end_commit(&mut self) -> AfterCommit {
+        self.presents.end_commit()
     }
 
     /// Draws and presents the app's frame if the app asked for one or one is owed, the scene can be seen and the
@@ -106,6 +121,12 @@ impl FrameDrawing {
             }
             return true;
         }
+        if self.presents.choose() == PresentChoice::HoldForNextRefresh {
+            if let Some(frame_log) = frame_log {
+                frame_log.happening("frame held for the next refresh", "");
+            }
+            return false;
+        }
         let frame_drawn = Instant::now();
         fit_layer(layer_drawing, bounds);
         let presented = layer_drawing.draw(&frame, host.frame_size());
@@ -118,6 +139,9 @@ impl FrameDrawing {
             }
         }
         let was_presented = presented.is_ok();
+        if was_presented {
+            self.presents.note_presented();
+        }
         self.last_presented = was_presented.then_some(frame);
         was_presented
     }

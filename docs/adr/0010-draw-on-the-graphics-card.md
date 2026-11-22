@@ -19,7 +19,9 @@ processor in the apps too (below, under "Considered options").
 - **How a host presents.** The adapter draws onto a surface of the graphics card that the host made from its own
   window or layer, and presents it there. Only where it makes that surface does the adapter hold anything one
   platform's graphics library alone allows: its drawing is the same on Metal and on Vulkan. On Apple platforms the
-  surface is a `CAMetalLayer` with `presentsWithTransaction` set, drawn in the scroll view's layout pass.
+  surface is a `CAMetalLayer` with `presentsWithTransaction` set, drawn in the scroll view's layout pass. A second
+  frame presented within one commit never reaches the screen, which keeps the first, so the iOS host presents at
+  most one frame in each commit and holds a later one for a layout pass at the next refresh (`OnePresentPerCommit`).
 - **Which hosts.** Ticket #78 built the adapter, the seam and the macOS host, and ticket #79 the Linux host, on
   Vulkan, on X11 and Wayland (`docs/design/drawing-on-linux.md`). The iOS host follows in ticket #55; until then it
   draws on the processor through the same seam (`docs/not-yet.md`).

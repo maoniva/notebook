@@ -1,6 +1,8 @@
 #[cfg(target_os = "ios")]
 mod application;
 #[cfg(target_os = "ios")]
+mod commit_ends;
+#[cfg(target_os = "ios")]
 mod frame_drawing;
 mod handle_edge_scrolling;
 #[cfg(target_os = "ios")]
@@ -9,6 +11,7 @@ mod key_presses;
 mod keyboard_following;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
+mod one_present_per_commit;
 #[cfg(target_os = "ios")]
 mod paste_control;
 #[cfg(target_os = "ios")]
@@ -33,6 +36,7 @@ mod text_view_reference;
 pub use handle_edge_scrolling::{
     HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HandleEdgeScrolling, SeenSpan,
 };
+pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 use std::path::PathBuf;
 use std::time::Instant;
