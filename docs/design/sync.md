@@ -1073,5 +1073,5 @@ What this note leaves out is in `docs/not-yet.md`, under "Left out of the sync p
 
 ## Questions that stay open
 
-None of its own. 0001, a parent pointer on each list item, was weighed again for sync: blocks keep their indent (ADR
+None. A parent pointer on each list item was weighed again for sync and set aside: blocks keep their indent (ADR
 0002), and a merge does not repair the list item rule.
