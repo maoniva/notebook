@@ -4,8 +4,8 @@
 # starts on the notebook scrolls it, and the person dragging the notebook hides the toolbar.
 #
 # The notebook opens at its end, 610 of 1454 on an app area 844 tall. Selecting "Line" of block 13 shows the finger's
-# toolbar 8 above it, at 16 32, 358 by 50, and its row of 817 inside it, which scrolls by at most 817 - 358 = 459.
-# Scrolled there, the more control opens its menu 8 below the bar, at 32 + 50 + 8 = 90, its item 6 further in.
+# toolbar 15 above it, at 16 39, 358 by 50, and its row of 817 inside it, which scrolls by at most 817 - 358 = 459.
+# Scrolled there, the more control opens its menu 8 below the bar, at 39 + 50 + 8 = 97, its item 6 further in.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -49,15 +49,15 @@ platform selects 0 to 4
 platform asks for edit menu
 refresh
 expect selection from note 1 block 13 offset 0 to note 1 block 13 offset 4
-expect toolbar at 16 32 358 by 50
-expect scroller region "toolbar row" 16 32 358 50
+expect toolbar at 16 39 358 by 50
+expect scroller region "toolbar row" 16 39 358 50
 expect scroller "toolbar row" at 0 of 817
 
 finger pans 200 pixels down at 200 57
 expect ignored
 refresh
 expect scroller notebook at 610 of 1454
-expect toolbar at 16 32 358 by 50
+expect toolbar at 16 39 358 by 50
 expect scroller "toolbar row" at 0 of 817
 
 finger pans 120 pixels left at 200 57
@@ -65,19 +65,19 @@ expect handled
 refresh
 expect scroller notebook at 610 of 1454
 expect scroller "toolbar row" at 120 of 817
-expect toolbar at 16 32 358 by 50
+expect toolbar at 16 39 358 by 50
 
 move scroller "toolbar row" to 459 settled
 refresh
 click control for more
 refresh
-expect control for open edit menu at 229 96, 133 by 38
+expect control for open edit menu at 229 103, 133 by 38
 expect hit kind at 300 115 toolbar
 finger pans 200 pixels down at 300 115
 expect ignored
 refresh
 expect scroller notebook at 610 of 1454
-expect control for open edit menu at 229 96, 133 by 38
+expect control for open edit menu at 229 103, 133 by 38
 
 finger pans 200 pixels down at 200 400
 expect handled

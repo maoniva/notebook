@@ -5,7 +5,7 @@
 # selection or on the caret in place. The keys for cut, copy and paste are not presses on the toolbar, and leave a
 # shown toolbar shown.
 #
-# The toolbar floats at 16 306 358 by 50 (`toolbar-shows-and-hides-with-a-finger`), and the platform's paste control
+# The toolbar floats at 16 299 358 by 50 (`toolbar-shows-and-hides-with-a-finger`), and the platform's paste control
 # takes presses once the toolbar has grown whole, 266 ms after it shows.
 
 note
@@ -20,7 +20,7 @@ platform asks for edit menu
 refresh
 clipboard answers
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 click control for copy
 expect handled
 clipboard answers
@@ -30,7 +30,7 @@ refresh
 expect no toolbar
 platform asks for edit menu after a tap in place
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
 
 # The platform's paste control puts "Lunch" in place of "with", and leaves the caret after it.
@@ -50,7 +50,7 @@ refresh
 expect no toolbar
 platform asks for edit menu after a tap in place
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 
 # Cut takes "Sam" out and leaves the caret where it was; a tap on the caret in place shows the toolbar again.
 platform selects 12 to 15
@@ -66,16 +66,16 @@ refresh
 expect no toolbar
 platform asks for edit menu after a tap in place
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 
 # Copying by its keys leaves the toolbar shown.
 platform selects 0 to 5
 platform asks for edit menu
 refresh
 clipboard answers
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50
 press keys for copy
 clipboard answers
 expect clipboard plain text "Lunch"
 refresh
-expect toolbar at 16 306 358 by 50
+expect toolbar at 16 299 358 by 50

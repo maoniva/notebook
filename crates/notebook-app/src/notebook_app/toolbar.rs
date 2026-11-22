@@ -310,7 +310,6 @@ impl NotebookApp {
         toolbar.arrange_within(toolbar_width(state));
         let placing = self.placing_caret_shifted(shift)?;
         let rect = self.selection_rect(selection)?;
-        let line_above_top = self.line_above_top(selection, shift);
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before =
             |one: TextPosition, other: TextPosition| placing.comes_before(one, other);
@@ -319,7 +318,6 @@ impl NotebookApp {
             SelectionOnScreen {
                 selection,
                 rect,
-                line_above_top,
                 block_top: &block_top,
                 comes_before: &comes_before,
             },
@@ -379,24 +377,6 @@ impl NotebookApp {
         };
         start == TextPosition::start_of(first.block.id())
             && Some(end) == placing.end_of(last.block.id())
-    }
-
-    fn line_above_top(&self, selection: Selection, shift: NotesShift) -> Option<f32> {
-        let placing = self.placing_caret_shifted(shift)?;
-        let start = if placing.comes_before(selection.head, selection.anchor) {
-            selection.head
-        } else {
-            selection.anchor
-        };
-        let caret = self.caret_rect_on_screen(start)?;
-        let above = placing.text_position_at(Point::new(
-            caret.origin.x,
-            caret.origin.y - caret.size.height / 2.0,
-        ))?;
-        let line = self.caret_rect_on_screen(above)?;
-        let adjacent = line.origin.y < caret.origin.y - 1.0
-            && line.origin.y + line.size.height >= caret.origin.y - caret.size.height;
-        adjacent.then_some(line.origin.y)
     }
 
     fn block_top_on_screen(&self, block: BlockId) -> Option<f32> {

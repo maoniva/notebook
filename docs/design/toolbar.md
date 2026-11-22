@@ -185,7 +185,7 @@ In pixels, which are points on Apple platforms.
 | Words (Cut, the menu's items), size and line, with 10 on each side | 13 / 18 | 15 / 20 |
 | Segment of the headings, wide; the track's height | 30; 24 | 44; 32 |
 | Room before the headings' track | 3 | 3 |
-| Gap between the bar and the selection | 8 | 8 |
+| Gap between the bar and the selection | 8 | 15 |
 
 A control's background is the ink mixed into the paper at 7% under a mouse, 13% while it is on and 16% while it is
 held, in a fully rounded shape, and opaque, so that its picture or letters lie over one fill and the graphics card
@@ -220,18 +220,23 @@ letters drawn in their own formats, and the headings' segments read T1, T2 and A
 With a mouse or a pen, as before: centred on the selection, kept 12 from the room's sides, 8 above the selection when
 that fits and 8 below it otherwise.
 
-With a finger, as the Swift app's did, across the whole room 16 in from its sides:
+With a finger, across the whole room 16 in from its sides, as the Swift app's did, and **15 from the selection**, as
+the owner asked on 22 November 2026 ("I want the distance to match the distance of the built in copy paste
+toolbar"): iOS keeps its edit menu 15 points from the selection's edge, above it or below it, over one line, several
+or a caret (`docs/research/ios-edit-menu-placement.md`).
 
-1. Above the selection, 8 above the line over it when that line is laid out and on screen (so the line over the
-   selection stays readable), or 8 above the selection, when that fits below the covered top.
-2. Otherwise below the selection, 8 below it, when the room below holds the bar, or when the room above is shorter
-   than the bar and its gap.
-3. Otherwise above the selection, 8 above it.
+1. Above the selection, 15 above its top, when that fits below the covered top. Like iOS's menu, it floats over the
+   line above the selection; the Swift app's toolbar, and ours before, kept 8 above that line instead.
+2. Otherwise below the selection, 15 below its bottom.
+
+The theme the pointer picks holds the gap (`ControlSizes::selection_gap`): 15 for a finger and 8 for a mouse or a
+pen. Which side iOS takes was not matched: its menu goes to whichever side of the selection has more room between
+the status bar and the keyboard, where ours goes above whenever it fits.
 
 It never sits under the keyboard or in the covered parts: it is clamped between them, and not shown when they leave
 less than its height, or when the selection is off screen. While the selection is kept, the bar keeps its side and
 its distance from its block's top as before (ticket #44), and a format that reflows the block leaves it still. The
-room the app keeps between the caret and the keyboard is the bar's reach below a caret: the gap and the bar, 58.
+room the app keeps between the caret and the keyboard is the bar's reach below a caret: the gap and the bar, 65.
 
 ## What a host does about the platform's edit menu
 

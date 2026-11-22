@@ -26,21 +26,21 @@ expect hit kind at 55 383 text
 expect hit kind at 26 349 text
 expect hit kind at 36 417 control
 
-# The toolbar floats 8 above "Groceries", 336 - 8 - 50 = 278, one bar across the app area 16 in from each side. All
+# The toolbar floats 15 above "Groceries", 336 - 15 - 50 = 271, one bar across the app area 16 in from each side. All
 # of it is the app's, as the toolbar, over which no scroll gesture of the platform begins, and above it there is
 # only paper. A finger takes the control whose column of the row it
 # touches: after Cut, 46 wide, and Copy, 58, each with a divider of 7 and gaps of 2, bold is 38 wide from 148, and a
-# tap at 160 325, below its 38 pixels from 284 to 322 but inside the bar, makes "Groceries" bold, where a mouse would
+# tap at 160 318, below its 38 pixels from 277 to 315 but inside the bar, makes "Groceries" bold, where a mouse would
 # press the bar's padding and nothing else.
 platform selects 0 to 9
 platform asks for edit menu
 refresh
-expect toolbar at 16 278 358 by 50
-expect control for bold at 148 284, 38 by 38
+expect toolbar at 16 271 358 by 50
+expect control for bold at 148 277, 38 by 38
 expect hit kind at 100 297 toolbar
-expect hit kind at 20 326 toolbar
-expect hit kind at 100 272 background
-tap at 160 325
+expect hit kind at 20 319 toolbar
+expect hit kind at 100 265 background
+tap at 160 318
 expect handled
 expect note 1 blocks body "Groceries for the week" bold 0 to 9, bullet "Bread", checkbox unchecked "Milk"
 
