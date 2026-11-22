@@ -90,7 +90,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The platform's edit and context menus beyond iOS's, the macOS menu bar beyond its one item, Quit, and platform undo gestures, which need the app's undo state. On iOS the edit menu shows only from the toolbar's "Open iOS Menu" (`ShowEditMenu`); on macOS there is no "Open macOS Menu", so a mouse's toolbar has no more control. | `host-contract`, `host` |
 | The toolbar's Paste word in the app's font on iOS. The word on the Paste control is UIKit's `UIPasteControl` in the system font, in the toolbar's ink, laid over the toolbar's room for it, since a paste from a control the app draws would make iOS ask the person to allow it; the other words are Inter. | `host` (iOS), with a paste that iOS takes as the person's own from a drawn control |
 | Host services beyond the clipboard and haptics: opening a link, and the primary selection on Linux | `host-contract`, `host` |
-| Haptics on the Mac. The macOS host could play the trackpad's (`NSHapticFeedbackManager`) and plays none; the iOS host plays them since ticket #55. | `host` (macOS) |
+| Haptics on the Mac beyond a list drag's change of place. The macOS host plays `PlaceChanged` on the trackpad (`NSHapticFeedbackManager`'s alignment) since #87, and nothing for `Armed`, `Disarmed` and `Lifted`, for which `AppKit` names no pattern; `generic` could play them. | `host` (macOS) |
 | Pulling past the end to make a note on a host that leaves momentum to the app, such as a touch screen on Linux or Android. The pull is read only from the moves of a scroller the host owns. | `notebook-app`, `notebook-editor` |
 | Drag and drop between the app and other apps | `host-contract`, `host` |
 | A list drag over a list that reaches past the loaded blocks of its note. Such an item is not lifted, and a drag whose blocks stop being laid out while it scrolls stops. The old app's drag grew and trimmed its list as blocks loaded. | `notebook-editing` (`lift_list_item`), `notebook-editor` |
@@ -205,3 +205,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 ## Later phases
 
 Everything under "After Phase 1" in `docs/roadmap.md`.
+
+Left out of the sidebars phase when its scope was agreed, before any of it was built:
+
+| Missing | Where it plugs in |
+|---|---|
+| Exporting a note as Markdown to the system's Trash before it is deleted permanently, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"). A note deleted permanently from Recently Deleted is gone. | `notebook-library`, and a host ability for the system's Trash |
+| Moving a deleted notebook and its notes to the system's Trash, as the Swift app did. Delete Notebook asks first, naming the notebook and how many notes it holds, and then removes them for good. | `notebook-library`, with the export above |

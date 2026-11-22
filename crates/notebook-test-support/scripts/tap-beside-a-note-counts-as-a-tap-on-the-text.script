@@ -1,0 +1,82 @@
+# On the iPhone, a tap on the paper above a note's first block or below its last puts the caret at the note's start
+# or end, and counts as a tap on the text there, as the owner asked on 22 November 2026 ("tapping above or below
+# should actually just count as a normal tap, so it shows the toolbar only if the caret was already at the beginning
+# or end respectively"). While the keyboard is up, a tap that finds the caret already where it puts it is a tap on
+# the caret in place: it shows the toolbar, or hides it when it shows. A tap that moves the caret shows nothing, and
+# hides a shown toolbar, as any tap elsewhere does. With the keyboard down the tap only places the caret and raises
+# the keyboard, wherever the caret was, as a first tap on the text does
+# (tap-beside-a-note-raises-the-keyboard-on-ios). Typing hides the toolbar as before.
+#
+# The note is shorter than the viewport, so its note view is as tall as the viewport, 844 pixels.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect text input requests start, changed geometry
+
+tap at 195 800
+refresh
+expect caret at note 1 block 1 offset 35
+expect text input requests changed selection, raise keyboard
+expect no toolbar
+
+tap at 195 790
+refresh
+expect caret at note 1 block 1 offset 35
+expect text input requests changed selection, raise keyboard
+expect no toolbar
+
+keyboard shows 300 pixels tall
+refresh
+platform selects 6 to 6
+refresh
+expect no toolbar
+
+tap at 195 20
+refresh
+expect caret at note 1 block 1 offset 0
+expect text input requests changed selection, raise keyboard
+expect no toolbar
+
+tap at 195 30
+refresh
+expect caret at note 1 block 1 offset 0
+expect toolbar at 16 299 358 by 50
+
+tap at 195 30
+refresh
+expect caret at note 1 block 1 offset 0
+expect no toolbar
+
+tap at 195 520
+refresh
+expect caret at note 1 block 1 offset 35
+expect no toolbar
+
+tap at 195 530
+refresh
+expect caret at note 1 block 1 offset 35
+expect toolbar at 16 299 358 by 50
+
+platform selects 6 to 10
+platform asks for edit menu
+refresh
+expect toolbar at 16 299 358 by 50
+tap at 195 520
+refresh
+expect caret at note 1 block 1 offset 35
+expect no toolbar
+
+tap at 195 520
+refresh
+expect caret at note 1 block 1 offset 35
+expect toolbar at 16 299 358 by 50
+
+type "!"
+refresh
+expect no toolbar
+expect note 1 blocks body "Lunch with Sam on March 14 at noon.!"

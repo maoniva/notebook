@@ -22,6 +22,12 @@ pub struct LayerDrawing {
     renderer: GraphicsCardRenderer,
     surface: GraphicsCardSurface,
     layer: Retained<CAMetalLayer>,
+    over_selection: Option<LayerOverSelection>,
+}
+
+struct LayerOverSelection {
+    surface: GraphicsCardSurface,
+    layer: Retained<CAMetalLayer>,
 }
 
 impl std::fmt::Debug for LayerDrawing {
@@ -41,24 +47,37 @@ impl LayerDrawing {
     ///
     /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the layer.
     pub fn new(renderer: GraphicsCardRenderer) -> Result<Self, GraphicsCardUnavailable> {
-        let layer = CAMetalLayer::new();
-        layer.setContentsGravity(
-            // SAFETY: `kCAGravityTopLeft` is a constant string that Core Animation defines and never frees.
-            unsafe { kCAGravityTopLeft },
-        );
+        let layer = presenting_layer();
         layer.setOpaque(true);
-        layer.setPresentsWithTransaction(true);
-        let layer_pointer: NonNull<c_void> = NonNull::from(&*layer).cast();
-        // SAFETY: the pointer is to a CAMetalLayer, which this value keeps alive in its field `layer`, declared
-        // after `surface` and so dropped after it; the surface is used only through this value, which holds a
-        // Core Animation layer and so stays on the main thread.
-        let surface =
-            unsafe { renderer.surface_on_core_animation_layer(layer_pointer, FIRST_SURFACE_SIZE) }?;
+        // SAFETY: the layer is kept alive in the field `layer`, declared after `surface` and so dropped after it; the
+        // surface is used only through this value, which holds a Core Animation layer and so stays on the main thread.
+        let surface = unsafe { surface_on(&renderer, &layer) }?;
         Ok(Self {
             renderer,
             surface,
             layer,
+            over_selection: None,
         })
+    }
+
+    /// Adds a second layer, see-through, onto which each frame's [`Frame::over_selection`] is drawn from now on, for
+    /// a host that lays views of its own over the first layer and the second over them. It shows only while a frame
+    /// gives something to go over the selection, and is presented with the same commit as the first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the layer.
+    pub fn add_layer_over_selection(&mut self) -> Result<&CAMetalLayer, GraphicsCardUnavailable> {
+        let layer = presenting_layer();
+        layer.setOpaque(false);
+        layer.setHidden(true);
+        // SAFETY: the layer is kept alive beside the surface in `LayerOverSelection`, declared after it and so
+        // dropped after it; the surface is used only through this value, on the main thread.
+        let surface = unsafe { surface_on(&self.renderer, &layer) }?.see_through();
+        let added = self
+            .over_selection
+            .insert(LayerOverSelection { surface, layer });
+        Ok(&added.layer)
     }
 
     /// The layer frames are drawn onto, for a view to hold.
@@ -66,11 +85,18 @@ impl LayerDrawing {
         &self.layer
     }
 
-    /// Draws `frame` onto the layer at `size` device pixels, and presents it with the commit that follows.
+    /// The layer what goes over the selection is drawn onto, once [`Self::add_layer_over_selection`] has added it.
+    pub fn layer_over_selection(&self) -> Option<&CAMetalLayer> {
+        self.over_selection.as_ref().map(|over| &*over.layer)
+    }
+
+    /// Draws `frame` onto the layer at `size` device pixels, and what it gives to go over the selection onto the
+    /// second layer when there is one, and presents both with the commit that follows. The second layer is hidden,
+    /// and drawn nothing, while the frame gives nothing to go over the selection.
     ///
     /// # Errors
     ///
-    /// Returns [`NotPresented`] when the frame did not reach the layer, which keeps the last frame.
+    /// Returns [`NotPresented`] when the frame did not reach a layer, which keeps the last frame.
     pub fn draw(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
         self.surface.set_size(size);
         CATransaction::begin();
@@ -78,9 +104,25 @@ impl LayerDrawing {
         self.layer.setContentsScale(f64::from(frame.scale.0));
         let drawn = self
             .renderer
-            .draw_frame(&frame.display_list, frame.scale, &mut self.surface);
+            .draw_frame(&frame.display_list, frame.scale, &mut self.surface)
+            .and_then(|()| self.draw_over_selection(frame, size));
         CATransaction::commit();
         drawn
+    }
+
+    fn draw_over_selection(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
+        let Some(over) = self.over_selection.as_mut() else {
+            return Ok(());
+        };
+        let nothing_over = frame.over_selection.items().is_empty();
+        over.layer.setHidden(nothing_over);
+        if nothing_over {
+            return Ok(());
+        }
+        over.surface.set_size(size);
+        over.layer.setContentsScale(f64::from(frame.scale.0));
+        self.renderer
+            .draw_frame(&frame.over_selection, frame.scale, &mut over.surface)
     }
 
     /// Keeps a copy of each frame presented from now on, for [`Self::last_frame`], as a driven window does.
@@ -92,4 +134,24 @@ impl LayerDrawing {
     pub fn last_frame(&self) -> Option<Image> {
         self.surface.read_last_frame()
     }
+}
+
+fn presenting_layer() -> Retained<CAMetalLayer> {
+    let layer = CAMetalLayer::new();
+    layer.setContentsGravity(
+        // SAFETY: `kCAGravityTopLeft` is a constant string that Core Animation defines and never frees.
+        unsafe { kCAGravityTopLeft },
+    );
+    layer.setPresentsWithTransaction(true);
+    layer
+}
+
+unsafe fn surface_on(
+    renderer: &GraphicsCardRenderer,
+    layer: &CAMetalLayer,
+) -> Result<GraphicsCardSurface, GraphicsCardUnavailable> {
+    let layer_pointer: NonNull<c_void> = NonNull::from(layer).cast();
+    // SAFETY: the pointer is to a CAMetalLayer, which the caller keeps alive as long as the surface, on the main
+    // thread.
+    unsafe { renderer.surface_on_core_animation_layer(layer_pointer, FIRST_SURFACE_SIZE) }
 }

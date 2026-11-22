@@ -61,17 +61,37 @@ impl TextInputView {
     }
 
     pub(super) fn tell_edit_menu_wanted(&self) {
-        let after_tap_in_place = self
-            .ivars()
-            .tap_watch
-            .get()
-            .is_some_and(|watch| watch.after_tap_in_place());
+        let watch = self.ivars().tap_watch.get();
+        let caret = self
+            .with_document(|document| document.selected_range())
+            .is_some_and(|selected| selected.start == selected.end);
+        let dropped = if watch.is_some_and(|watch| watch.after_caret_tap()) {
+            Some("asked already after the caret tap")
+        } else if caret && watch.is_some_and(|watch| watch.after_tap_that_moved_selection()) {
+            Some("a tap that moved the caret shows nothing")
+        } else {
+            None
+        };
+        if let Some(reason) = dropped {
+            if let Some(scroll_view) = self.ivars().scroll_view.load() {
+                scroll_view.note_happening("edit menu wanted", reason);
+            }
+            return;
+        }
+        let after_tap_in_place = watch.is_some_and(|watch| watch.after_tap_in_place());
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.note_happening(
                 "edit menu wanted",
                 &format!("after_tap_in_place={after_tap_in_place}"),
             );
             scroll_view.with_host(|host, now| host.send_edit_menu_wanted(after_tap_in_place, now));
+        }
+    }
+
+    pub(super) fn tell_caret_tapped(&self) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening("edit menu wanted", "after a tap on the caret");
+            scroll_view.with_host(|host, now| host.send_edit_menu_wanted(true, now));
         }
     }
 

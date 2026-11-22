@@ -12,7 +12,8 @@ use host_apple::{LayerDrawing, ScrollerHost};
 use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
-/// the commit that also moves the scroll view.
+/// the commit that also moves the scroll view, and what each frame gives to go over the selection onto a second one in
+/// the view laid over the scroll view, over UIKit's selection views.
 ///
 /// A frame is drawn only while the scene can be seen. One the app asks for while it cannot, or one the graphics card
 /// gives no drawable for, is owed, and drawn at the next layout pass once the scene can be seen again. At most one
@@ -20,6 +21,7 @@ use host_shared::FrameLog;
 /// and held for a layout pass at the next refresh.
 pub struct FrameDrawing {
     drawing_view: Retained<UIView>,
+    over_selection_view: Retained<UIView>,
     layer_drawing: Option<LayerDrawing>,
     last_presented: Option<Frame>,
     frame_owed: bool,
@@ -28,10 +30,15 @@ pub struct FrameDrawing {
 }
 
 impl FrameDrawing {
-    /// Draws into `drawing_view`, which has no layer of the graphics card's until [`Self::use_renderer`].
-    pub const fn new(drawing_view: Retained<UIView>) -> Self {
+    /// Draws into `drawing_view`, and what goes over the selection into `over_selection_view`, neither of which has a
+    /// layer of the graphics card's until [`Self::use_renderer`].
+    pub const fn new(
+        drawing_view: Retained<UIView>,
+        over_selection_view: Retained<UIView>,
+    ) -> Self {
         Self {
             drawing_view,
+            over_selection_view,
             layer_drawing: None,
             last_presented: None,
             frame_owed: true,
@@ -48,7 +55,12 @@ impl FrameDrawing {
             let times = renderer.preparation_times();
             frame_log.graphics_card_ready((times.device, times.shaders), "");
         }
-        match LayerDrawing::new(renderer) {
+        let layer_drawing = LayerDrawing::new(renderer).and_then(|mut layer_drawing| {
+            let over_selection = layer_drawing.add_layer_over_selection()?;
+            self.over_selection_view.layer().addSublayer(over_selection);
+            Ok(layer_drawing)
+        });
+        match layer_drawing {
             Ok(layer_drawing) => {
                 self.drawing_view.layer().addSublayer(layer_drawing.layer());
                 self.layer_drawing = Some(layer_drawing);
@@ -154,13 +166,18 @@ impl FrameDrawing {
 }
 
 fn fit_layer(layer_drawing: &LayerDrawing, bounds: CGRect) {
-    let layer = layer_drawing.layer();
-    if layer.frame() == bounds {
+    let layers = [
+        Some(layer_drawing.layer()),
+        layer_drawing.layer_over_selection(),
+    ];
+    if layers.iter().flatten().all(|layer| layer.frame() == bounds) {
         return;
     }
     CATransaction::begin();
     CATransaction::setDisableActions(true);
-    layer.setFrame(bounds);
+    for layer in layers.into_iter().flatten() {
+        layer.setFrame(bounds);
+    }
     CATransaction::commit();
 }
 

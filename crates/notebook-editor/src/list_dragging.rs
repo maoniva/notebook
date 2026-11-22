@@ -47,6 +47,7 @@ pub struct ListDragging {
     state: State,
     reduces_motion: bool,
     seen_height: Option<u32>,
+    place_changes: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -152,6 +153,11 @@ impl ListDragging {
             .map_or(State::Idle, |lifted| State::Lifted(Box::new(lifted)));
         self.follow(at, scene.view, time);
         self.lifted_item().map(Action::LiftListItem)
+    }
+
+    /// How often the lifted item's landing gap or indent has changed since this was last asked, once for each step.
+    pub const fn take_place_changes(&mut self) -> u32 {
+        std::mem::replace(&mut self.place_changes, 0)
     }
 
     /// The list item lifted, while one is.
@@ -367,7 +373,9 @@ impl ListDragging {
             sideways: point.x - lifted.press_x,
             indent_step: lifted.indent_step,
         };
-        lifted.place = list_drag_place(&lifted.item, &lifted_extents, &other_extents, pointer);
+        let place = list_drag_place(&lifted.item, &lifted_extents, &other_extents, pointer);
+        self.place_changes += u32::from(!place.lands_as(&lifted.place));
+        lifted.place = place;
         for (slide, shift) in lifted.slides.iter_mut().zip(&lifted.place.shifts) {
             if slide.to != *shift {
                 *slide = Slide {

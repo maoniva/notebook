@@ -34,7 +34,22 @@ impl TextInputView {
         }
     }
 
-    pub(super) fn note_selection_set(&self, range: Utf16Range) {
+    pub(super) fn take_platform_selection(&self, range: Utf16Range) {
+        if self
+            .ivars()
+            .tap_watch
+            .get()
+            .is_some_and(|watch| watch.keeps_caret())
+        {
+            self.keep_selection_for_caret_tap(range);
+            return;
+        }
+        self.note_selection_set(range);
+        self.note_selection_changed_unless(range);
+        self.select_and_tell(range);
+    }
+
+    fn note_selection_set(&self, range: Utf16Range) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.note_happening(
                 "selection set by the platform",
@@ -43,7 +58,7 @@ impl TextInputView {
         }
     }
 
-    pub(super) fn note_selection_changed_unless(&self, range: Utf16Range) {
+    fn note_selection_changed_unless(&self, range: Utf16Range) {
         let unchanged = self
             .selected()
             .and_then(|selected| TextRange::units_of(&selected))

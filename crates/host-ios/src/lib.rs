@@ -9,6 +9,7 @@
 
 #[cfg(target_os = "ios")]
 mod application;
+mod caret_tap;
 #[cfg(target_os = "ios")]
 mod commit_ends;
 #[cfg(target_os = "ios")]
@@ -39,6 +40,10 @@ pub const IOS_BODY_TEXT_SIZE: u16 = 17;
 mod text_positions;
 mod typing_turn;
 
+pub use caret_tap::{
+    CARET_TAP_ABOVE_AND_BELOW, CARET_TAP_MOVEMENT, CARET_TAP_SIDEWAYS, CaretPlace, CaretTap,
+    DOUBLE_TAP_INTERVAL, FingerPoint,
+};
 pub use handle_edge_scrolling::{
     HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HandleEdgeScrolling, SeenSpan,
 };

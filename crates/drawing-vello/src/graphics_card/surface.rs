@@ -107,6 +107,15 @@ impl GraphicsCardSurface {
         }
     }
 
+    /// The same surface, presenting its frames over what lies behind its layer: where a frame draws nothing, or draws
+    /// see-through, what is behind shows, as on a layer laid over another's.
+    #[must_use]
+    pub const fn see_through(mut self) -> Self {
+        self.config.alpha_mode = wgpu::CompositeAlphaMode::PostMultiplied;
+        self.needs_configuring = true;
+        self
+    }
+
     /// The size frames are drawn at, in device pixels.
     #[must_use]
     pub fn size(&self) -> FrameSize {

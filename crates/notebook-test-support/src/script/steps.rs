@@ -242,6 +242,11 @@ const STEPS: &[(&str, ReadStep)] = &[
             values.word("the name of a stored image")?.text.clone(),
         )))
     }),
+    ("expect over the selection like", |values| {
+        Ok(Step::Expect(Expectation::OverSelectionLike(
+            values.word("the name of a stored image")?.text.clone(),
+        )))
+    }),
     ("expect bounce", |values| {
         Ok(Step::Expect(Expectation::Bounce(
             values.number("a whole number of pixels")?,
