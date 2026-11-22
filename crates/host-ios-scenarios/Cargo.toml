@@ -1,0 +1,117 @@
+[package]
+name = "host-ios-scenarios"
+description = "The iPhone's text input scenarios: the hooks a scenario script drives the app through, and the platform's own text view to compare with."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+host-apple = { path = "../host-apple" }
+host-ios = { path = "../host-ios" }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "=0.6.5"
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "objc2",
+    "CFCGTypes",
+    "CFDate",
+    "CFDictionary",
+    "CFNotificationCenter",
+    "CFString",
+    "CFRunLoop",
+] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "NSData",
+    "NSTimer",
+    "NSValue",
+    "NSArray",
+    "NSDate",
+    "NSDictionary",
+    "NSEnumerator",
+    "NSGeometry",
+    "NSNotification",
+    "NSObject",
+    "NSObjCRuntime",
+    "NSRange",
+    "NSRunLoop",
+    "NSSet",
+    "NSString",
+    "NSAttributedString",
+    "NSItemProvider",
+] }
+objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "CABase",
+    "CADisplayLink",
+    "CAFrameRateRange",
+    "CALayer",
+    "CAMetalLayer",
+    "CATransaction",
+    "objc2-core-foundation",
+] }
+
+objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "objc2-quartz-core",
+    "UIApplication",
+    "UIColor",
+    "UICommand",
+    "UIEvent",
+    "UIGestureRecognizer",
+    "UIGestureRecognizerSubclass",
+    "UIPanGestureRecognizer",
+    "UIInteraction",
+    "UIKey",
+    "UIKeyConstants",
+    "UIKeyboardLayoutGuide",
+    "UIFeedbackGenerator",
+    "UIImpactFeedbackGenerator",
+    "UIPasteboard",
+    "UIPasteConfiguration",
+    "UIPasteConfigurationSupporting",
+    "UIPasteControl",
+    "UIControl",
+    "UIButtonConfiguration",
+    "UIEditMenuInteraction",
+    "UIMenu",
+    "UIMenuElement",
+    "UILayoutGuide",
+    "NSLayoutAnchor",
+    "NSLayoutConstraint",
+    "UITrackingLayoutGuide",
+    "UIPress",
+    "UIPressesEvent",
+    "UITextInput",
+    "UITextInputTraits",
+    "UITextInteraction",
+    "UITextSelectionDisplayInteraction",
+    "UITextView",
+    "UIFont",
+    "UITouch",
+    "NSText",
+    "UIGeometry",
+    "UIInterface",
+    "UIResponder",
+    "UIScene",
+    "UISceneDefinitions",
+    "UISceneOptions",
+    "UISceneSession",
+    "UIScrollView",
+    "UITraitCollection",
+    "UIView",
+    "UIViewController",
+    "UIWindow",
+    "UIWindowScene",
+] }
+

@@ -26,27 +26,26 @@ mod paste_control;
 #[cfg(target_os = "ios")]
 mod platform_services;
 mod refresh_rate;
-#[cfg(target_os = "ios")]
-mod scenario_hooks;
-#[cfg(target_os = "ios")]
-mod scenario_recording;
+mod scene_watcher;
 #[cfg(target_os = "ios")]
 mod scroll_view;
 #[cfg(target_os = "ios")]
 mod text_input_view;
 
-#[cfg(target_os = "ios")]
-const IOS_BODY_TEXT_SIZE: u16 = 17;
+/// The size of body text the iOS host reports in its preferences, in points, which the platform's own text views
+/// also show at.
+pub const IOS_BODY_TEXT_SIZE: u16 = 17;
 #[cfg(target_os = "ios")]
 mod text_positions;
-#[cfg(target_os = "ios")]
-mod text_view_reference;
 
 pub use handle_edge_scrolling::{
     HANDLE_BOTTOM_REACH, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, HandleEdgeScrolling, SeenSpan,
 };
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
+#[cfg(target_os = "ios")]
+pub use scene_watcher::AppScene;
+pub use scene_watcher::SceneWatcher;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -70,29 +69,25 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
 };
 
 /// How [`run`] starts the app.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Default)]
 pub struct IosOptions {
     /// When given, the moment the program started. A line then goes to standard error for that moment, for the
     /// moment [`run`] is called, when the platform has launched the app and made its view, and for each frame
     /// presented, with the time since the program started, the wall clock and how long each frame took, for
     /// measuring.
     pub frame_log: Option<Instant>,
-    /// When given, the program runs a text input scenario, which drives it through Darwin notifications named the
-    /// scenario's notification prefix and a verb (`tools/ios-scenarios/`).
-    pub scenario: Option<Scenario>,
+    /// When given, what is told of the app's scene when it connects, such as a tool that drives a text input
+    /// scenario. A program that ships gives none.
+    pub scene_watcher: Option<Box<dyn SceneWatcher>>,
 }
 
-/// How the program runs a text input scenario.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Scenario {
-    /// What the name of each of the scenario's Darwin notifications starts with, before its verb.
-    pub notification_prefix: String,
-    /// When given, the program shows this text in the platform's own `UITextView` in place of the app, for the
-    /// scenario to compare the app with.
-    pub text_view_reference: Option<String>,
-    /// Whether that `UITextView` ends at the top of the keyboard, as an app's does that keeps its text clear of it,
-    /// rather than filling the scene.
-    pub text_view_reference_above_keyboard: bool,
+impl std::fmt::Debug for IosOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IosOptions")
+            .field("frame_log", &self.frame_log)
+            .field("scene_watcher", &self.scene_watcher.is_some())
+            .finish()
+    }
 }
 
 /// Why [`run`] returned: the program does not run on iOS.
