@@ -1,7 +1,8 @@
 # The info sidebar is closed at a first launch. Its key and its button open and close it on the spring at the right
 # edge, beside the notes sidebar, moving nothing else while there is room; the window's least width counts both
 # sidebars; and its inner edge drags it wider, pushing the text column against the notes sidebar and then growing the
-# window on the left, the far side from the sidebar, up to 500 wide.
+# window on the left, the far side from the sidebar, up to 500 wide. A growth on the left moves what is on the screen
+# right in the app area, so the pointer is released where the drag left it.
 library small
 host linux desktop
 app area 1200 by 800
@@ -34,7 +35,7 @@ move pointer to 970 400
 expect pointer shape resize sideways
 press at 970 400
 move pointer to 900 400
-release at 900 400
+release at 938 400
 refresh
 expect window growths 38 left 0 right
 expect info sidebar shown 938 0 300 by 800 progress 1
@@ -43,7 +44,7 @@ expect least window size 990 by 360
 move pointer to 938 400
 press at 938 400
 move pointer to 600 400
-release at 600 400
+release at 800 400
 refresh
 expect window growths 200 left 0 right
 expect info sidebar shown 938 0 500 by 800 progress 1

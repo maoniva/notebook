@@ -33,7 +33,7 @@ driver program, which runs one script.
 | Input | Given in the platform's units, to the same entry points the platform's events reach: on the Linux host, the pointer's place in device pixels, a mouse button pressed or released at it, a key pressed or released with the modifier keys held, a wheel turned by lines or by device pixels, and the window gaining or losing the keyboard's focus. The host turns them into host events as it turns the platform's, and shows the pointer shape the app asks for on the window. |
 | Launching again | The host drops the app and starts a new one in the same window, at the clock's time, as a program quit and launched again would. winit allows one event loop in a process, so the window stays. |
 | A new app area | The host asks the platform for a surface of the new size, and tells the app of it as it would the platform's report |
-| Requests | Every request the app made, kept in order for the driver to read, beside the host acting on each as usual |
+| Requests | Every request the app made, kept in order for the driver to read, beside the host acting on each as usual. A growth of the window the app asks for is made on the platform's window and reported to the app as the new size at once, as the platform's report of it would be, since the platform's own report is dropped. |
 | Host services | Left to the driver: the host answers none of the app's service requests itself, and passes on the reply the driver gives, as the platform's service would, so a script decides when and how the clipboard answers |
 | The frame log | The host writes its frame log to a file the driver names, and the driver writes each step it takes into the same file, so the log reads as steps and the frames each one caused |
 

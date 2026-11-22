@@ -358,6 +358,28 @@ impl<A: App> DrivenWindow<A> {
         for request in self.parts.host.take_input_method_requests() {
             tell_input_method(&*self.parts.window, request, Some(&self.parts.frame_log));
         }
+        self.tell_app_of_growths(&growths);
+    }
+
+    fn tell_app_of_growths(&mut self, growths: &[WindowChange]) {
+        let widened_by: f32 = growths
+            .iter()
+            .map(|change| match change {
+                WindowChange::Grow { left, right } => left + right,
+                WindowChange::LeastSize(_) => 0.0,
+            })
+            .sum();
+        if widened_by <= 0.0 {
+            return;
+        }
+        let surface = self.parts.host.surface();
+        let device_scale = pixels_from_f64(surface.scale_factor);
+        let widened = SurfaceSize {
+            width: surface.width + device_pixels_covering(widened_by, device_scale),
+            ..surface
+        };
+        let _ = self.parts.host.resize(widened, self.parts.time);
+        self.end_turn();
     }
 
     fn redraw(&mut self) -> Result<&Image, RunError> {
