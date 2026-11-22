@@ -1,4 +1,4 @@
-use notebook_info_sidebar::{HeaderPlace, HeaderRoom, NoteText, place_headers};
+use notebook_info_sidebar::{HeaderPlace, HeaderRoom, NoteTextOnScreen, place_headers};
 use notebook_model::{Id, NoteId, Time};
 
 fn note(number: u8) -> NoteId {
@@ -13,8 +13,8 @@ const ROOM: HeaderRoom = HeaderRoom {
     bottom: 600.0,
 };
 
-fn text(number: u8, top: f32, bottom: f32) -> NoteText {
-    NoteText {
+fn text(number: u8, top: f32, bottom: f32) -> NoteTextOnScreen {
+    NoteTextOnScreen {
         note: note(number),
         top,
         bottom,

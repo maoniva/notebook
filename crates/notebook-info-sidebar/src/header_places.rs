@@ -6,7 +6,7 @@ pub const HEADER_HEIGHT: f32 = 44.0;
 /// Where a note's text, its blocks without its margins, lies on screen, from the top of its first line to the bottom
 /// of its last.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NoteText {
+pub struct NoteTextOnScreen {
     /// The note.
     pub note: NoteId,
     /// The top of its first line.
@@ -39,7 +39,7 @@ pub struct HeaderPlace {
 /// A header sits just above its note's first line, never rises above the pin top while its note is being read, and
 /// leaves with its note, its bottom never below the note's last line nor the next note's header's top.
 #[must_use]
-pub fn place_headers(notes: &[NoteText], room: HeaderRoom) -> Vec<HeaderPlace> {
+pub fn place_headers(notes: &[NoteTextOnScreen], room: HeaderRoom) -> Vec<HeaderPlace> {
     let mut places = Vec::with_capacity(notes.len());
     let mut next_header_top = f32::INFINITY;
     for text in notes.iter().rev() {

@@ -7,4 +7,4 @@ mod dates;
 mod header_places;
 
 pub use dates::date_words;
-pub use header_places::{HEADER_HEIGHT, HeaderPlace, HeaderRoom, NoteText, place_headers};
+pub use header_places::{HEADER_HEIGHT, HeaderPlace, HeaderRoom, NoteTextOnScreen, place_headers};

@@ -12,5 +12,6 @@ mod view_places;
 
 pub use far_places::EstimatedPlace;
 pub use notebook_view::{
-    LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock, ViewportAnchor,
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteText, NoteViewMargins, NotebookView, PlacedBlock,
+    ViewportAnchor,
 };
