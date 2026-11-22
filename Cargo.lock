@@ -818,10 +818,8 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 name = "host"
 version = "0.0.0"
 dependencies = [
- "drawing-vello",
  "host-linux",
  "host-macos",
- "host-shared",
 ]
 
 [[package]]
@@ -846,6 +844,27 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "geometry",
+]
+
+[[package]]
+name = "host-driving"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-linux",
+ "host-macos",
+ "host-shared",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "winit",
 ]
 
 [[package]]
@@ -1615,8 +1634,8 @@ version = "0.0.0"
 dependencies = [
  "drawing-vello",
  "geometry",
- "host",
  "host-contract",
+ "host-driving",
  "notebook-app",
  "notebook-model",
  "notebook-store-sqlite",

@@ -14,6 +14,9 @@ use super::window_watcher::tell_watcher;
 use super::{ScrollEventPhase, ScrollerMotionTracker};
 use host_shared::FrameLog;
 
+/// What the host's scroll view keeps: how it is moving, its axis, and the scroll view it hands gestures across its
+/// axis to.
+#[derive(Debug)]
 pub struct ScrollViewIvars {
     motion: Cell<ScrollerMotionTracker>,
     axis: ScrollAxis,
@@ -73,6 +76,7 @@ define_class!(
 impl HostScrollView {
     /// A transparent scroll view, `frame` large, that bounces at either end of the vertical axis, with the platform's
     /// scroll bar.
+    #[must_use]
     pub fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
         Self::along(mtm, frame, ScrollAxis::Vertical, ScrollBar::Shown)
     }
@@ -299,6 +303,15 @@ pub fn apply(
     }
 }
 
+/// The host's own scroll view, `frame` large, transparent and bouncing, for a document view other than the
+/// app's, such as the platform's own text view to compare the app with.
+#[must_use]
+pub fn host_scroll_view(mtm: MainThreadMarker, frame: NSRect) -> Retained<NSScrollView> {
+    Retained::into_super(HostScrollView::new(mtm, frame))
+}
+
+/// The phase of a scroll event, as `AppKit` gives it, in the host's own words.
+#[must_use]
 pub fn phase_of(phase: NSEventPhase) -> ScrollEventPhase {
     [
         (NSEventPhase::MayBegin, ScrollEventPhase::MayBegin),

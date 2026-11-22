@@ -17,11 +17,12 @@ use objc2_app_kit::{
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::CATransaction;
 
-use super::MACOS_ABILITIES;
-use super::application::{keep_in_sight, make_window};
-use super::host_input::KeysToApp;
-use super::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
+use super::keep_in_sight;
 use host_apple::{ScrollerHost, StartingState, ViewSize};
+use host_macos::MACOS_ABILITIES;
+use host_macos::parts::{
+    HostViews, KeysToApp, draw_frame, lay_out_pass, make_window, view_size_of,
+};
 use host_shared::FrameLog;
 use host_shared::fallback_preferences;
 

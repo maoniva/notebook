@@ -11,8 +11,6 @@ mod application;
 #[cfg(target_os = "macos")]
 mod child_scroll_views;
 #[cfg(target_os = "macos")]
-mod driven_window;
-#[cfg(target_os = "macos")]
 mod host_input;
 #[cfg(target_os = "macos")]
 mod host_view;
@@ -20,30 +18,29 @@ mod host_view;
 mod host_views;
 mod key_presses;
 #[cfg(target_os = "macos")]
-mod native_reference;
-#[cfg(target_os = "macos")]
 mod pasteboard;
 mod screen_region;
-mod scroll_comparison;
-mod scroll_frame_timing;
-mod scroll_input;
-#[cfg(target_os = "macos")]
-mod scroll_playing;
-mod scroll_trace;
-#[cfg(target_os = "macos")]
-mod scroll_tracer;
-#[cfg(target_os = "macos")]
-mod scroll_tracing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
-mod selection_drag_holds;
 mod text_commands;
 #[cfg(target_os = "macos")]
 mod text_input_client;
 mod window_placing;
 #[cfg(target_os = "macos")]
 mod window_watcher;
+
+/// What the host's window is made of, for a window that a program drives and for the platform's own text view in the
+/// same window and scroll view, both of which `host-driving` builds from these parts.
+#[cfg(target_os = "macos")]
+pub mod parts {
+    pub use crate::application::{make_window, stop_application};
+    pub use crate::host_input::{
+        KeyRoute, KeysToApp, Typing, do_command, mouse_event, press_key, release_key,
+    };
+    pub use crate::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
+    pub use crate::scroll_view::{host_scroll_view, phase_of};
+}
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -53,21 +50,13 @@ use host_contract::{
     App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,
 };
 
-#[cfg(target_os = "macos")]
-pub use driven_window::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
-pub use scroll_comparison::{
-    LATE_FRAMES_BEYOND_THE_NATIVE_VIEW, ScrollComparison, ScrollTraceSummary, compare, summarize,
-};
-pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
-pub use scroll_trace::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
-pub use selection_drag_holds::{SAME_SELECTION_DRAG_WITHIN, SelectionDragHold};
 pub use text_commands::{standard_selector, text_command_for_selector};
 pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
 #[cfg(target_os = "macos")]
@@ -157,113 +146,6 @@ pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunEr
     {
         let _ = (app, options);
         Err(RunError::NotMacos)
-    }
-}
-
-/// Why a scroll trace was not recorded.
-#[derive(Debug)]
-pub enum ScrollTraceError {
-    /// The app did not run, as [`run`] says.
-    Run(RunError),
-    /// The trace's file could not be written.
-    Unwritten(std::io::Error),
-}
-
-impl std::fmt::Display for ScrollTraceError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Run(why) => why.fmt(f),
-            Self::Unwritten(error) => write!(f, "the scroll trace cannot be written: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for ScrollTraceError {}
-
-/// Runs `app` as [`run`] does, and records a scroll trace of its window as `trace` says.
-///
-/// The trace holds the scroll view's moves, each scroll event and drag of the knob, each frame drawn, each commit to
-/// the screen and each refresh of the display, while the scroll `trace` gives is played inside the program. It
-/// returns once the window is closed and the trace is written.
-///
-/// # Errors
-///
-/// Returns [`ScrollTraceError::Run`] when the app did not run, as on every platform but macOS, and
-/// [`ScrollTraceError::Unwritten`] when the trace cannot be written.
-pub fn trace_scrolling<A: App + 'static>(
-    app: A,
-    options: WindowOptions,
-    trace: ScrollTraceOptions,
-) -> Result<(), ScrollTraceError> {
-    #[cfg(target_os = "macos")]
-    {
-        window_watcher::watch_windows(scroll_tracer::ScrollTracer::new(trace));
-        application::run(Box::new(app), options).map_err(ScrollTraceError::Run)?;
-        scroll_tracing::finish()
-            .map(|_| ())
-            .map_err(ScrollTraceError::Unwritten)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (app, options, trace);
-        Err(ScrollTraceError::Run(RunError::NotMacos))
-    }
-}
-
-/// What a frame the app drew showed, which a program that knows its app reports for a scroll trace.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameContents {
-    /// How many items of its content the frame drew in the viewport.
-    pub drawn_items: u32,
-    /// How far past an end of its content the frame drew its content, in points: below the end when positive, above
-    /// the start when negative.
-    pub bounce: i32,
-    /// Whether the frame was the last one drawn, kept while the app reads far content.
-    pub kept: bool,
-}
-
-/// Adds what the frame the app just drew showed to the scroll trace being recorded, if one is.
-///
-/// A program calls it from its app's `draw_frame`, so the entry comes just before the host's own entry for drawing
-/// that frame.
-#[cfg(target_os = "macos")]
-pub fn note_frame_contents(contents: FrameContents) {
-    scroll_tracing::note_frame_contents(contents);
-}
-
-/// Does nothing on every platform but macOS, which alone records scroll traces.
-#[cfg(not(target_os = "macos"))]
-pub const fn note_frame_contents(_contents: FrameContents) {}
-
-/// Shows `text` in the platform's own `NSTextView` at `text_size` points, in the same kind of window and scroll view
-/// as [`run`], and records a scroll trace of it as [`trace_scrolling`] does, to compare with the app's.
-///
-/// # Errors
-///
-/// As [`trace_scrolling`].
-pub fn trace_native_scrolling(
-    text: &str,
-    options: &WindowOptions,
-    text_size: f64,
-    trace: ScrollTraceOptions,
-) -> Result<(), ScrollTraceError> {
-    #[cfg(target_os = "macos")]
-    {
-        let size = objc2_foundation::NSSize::new(
-            f64::from(options.surface_size.width),
-            f64::from(options.surface_size.height),
-        );
-        let window = native_reference::ReferenceWindow {
-            title: &options.title,
-            size,
-            text_size,
-        };
-        native_reference::run(text, &window, trace).map_err(ScrollTraceError::Unwritten)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (text, options, text_size, trace);
-        Err(ScrollTraceError::Run(RunError::NotMacos))
     }
 }
 

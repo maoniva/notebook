@@ -1,4 +1,4 @@
-use host::macos::{
+use host_driving::scroll_trace::{
     ScrollEventPhase, ScrollInputStep, ScrollTrace, ScrollTraceEntry, SelectionDragHold, compare,
     named_scroll, summarize,
 };

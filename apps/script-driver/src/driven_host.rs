@@ -5,13 +5,13 @@ use std::time::{Duration, Instant};
 
 use drawing_vello::Image;
 use geometry::{Point, Scale, Size};
-use host::driven::{
-    DrivenWindow, DrivenWindowOptions, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta,
-};
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
     PointerButton, RequestId, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
     ServiceResult, WindowPlace,
+};
+use host_driving::driven::{
+    DrivenWindow, DrivenWindowOptions, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta,
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost};
@@ -19,7 +19,7 @@ use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost};
 use crate::presented_frames::PresentedFrames;
 
 /// The host abilities of the host this driver drives.
-pub const HOST_ABILITIES: HostAbilities = host::driven::HOST_ABILITIES;
+pub const HOST_ABILITIES: HostAbilities = host_driving::driven::HOST_ABILITIES;
 
 /// Opens the platform's host's driven window for the scene's `state` as a script host, writing its frames, frame log
 /// and report into `output_folder`.

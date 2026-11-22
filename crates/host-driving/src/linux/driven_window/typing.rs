@@ -1,8 +1,8 @@
 use host_contract::{App, EventOutcome, Key};
 
 use super::DrivenWindow;
-use crate::RunError;
-use crate::window_host::{InputMethodEvent, KeyPress, winit_sends};
+use host_linux::parts::winit_sends;
+use host_linux::{InputMethodEvent, KeyPress, RunError};
 
 impl<A: App> DrivenWindow<A> {
     /// Presses `key`, which types `text` if it types, as the platform reports it, and gives what the app answered.

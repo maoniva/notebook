@@ -25,8 +25,10 @@ pub struct KeysToApp {
     pressed: Vec<u16>,
 }
 
-/// Gives the app a key press, or leaves it to the text input system, as [`key_event`] decides. A press the app
-/// ignores goes on to the text input system too, while text input is started, and back to the platform otherwise.
+/// Gives the app a key press, or leaves it to the text input system, as [`key_event`] decides.
+///
+/// A press the app ignores goes on to the text input system too, while text input is started, and back to the
+/// platform otherwise.
 pub fn press_key<A: App>(
     host: &mut ScrollerHost<A>,
     keys: &mut KeysToApp,

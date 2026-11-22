@@ -1,10 +1,10 @@
 use std::fmt;
 
-use super::scroll_frame_timing::{FrameTiming, RefreshGrid, ReportedFrames};
-use super::scroll_trace::{ScrollTrace, ScrollTraceEntry};
+use super::frame_timing::{FrameTiming, RefreshGrid, ReportedFrames};
 use super::selection_drag_holds::{
     SelectionDragHold, differ_in_selection_drags, selection_drag_holds,
 };
+use super::trace_entries::{ScrollTrace, ScrollTraceEntry};
 
 const SAME_OFFSET_WITHIN: f64 = 1.0;
 const A_BOUNCE_AT_LEAST: f64 = 1.0;

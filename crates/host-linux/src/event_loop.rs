@@ -3,15 +3,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use drawing::FrameSize;
-use geometry::{Size, device_pixels_covering};
 use host_contract::{
-    App, Appearance, Frame, HostTime, Key, ModifierKey, Modifiers, NamedKey, PointerButton,
-    PointerShape, ScreenPosition, ScrollPhase, WindowPlace,
+    App, Appearance, HostTime, Key, ModifierKey, Modifiers, NamedKey, PointerButton,
+    ScreenPosition, ScrollPhase,
 };
 use winit::application::ApplicationHandler;
-use winit::cursor::CursorIcon;
-use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{
     ButtonSource, ElementState, MouseButton, MouseScrollDelta, ScrollSource, StartCause,
     TouchPhase, WindowEvent,
@@ -21,7 +17,8 @@ use winit::keyboard::{ModifiersState, NamedKey as WinitNamedKey};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
-use super::window_host::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use super::window_host::{KeyPress, WheelDelta, WindowHost};
+use super::window_parts::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
 use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
@@ -300,24 +297,6 @@ fn pass_window_change<A: App>(
     true
 }
 
-pub fn window_attributes(
-    attributes: WindowAttributes,
-    default_size: Size,
-    place: Option<WindowPlace>,
-) -> WindowAttributes {
-    let size = place.map_or(default_size, |place| place.size);
-    let attributes = attributes
-        .with_surface_size(LogicalSize::new(
-            f64::from(size.width),
-            f64::from(size.height),
-        ))
-        .with_maximized(place.is_some_and(|place| place.maximised));
-    match place.and_then(|place| place.position) {
-        Some(position) => attributes.with_position(PhysicalPosition::new(position.x, position.y)),
-        None => attributes,
-    }
-}
-
 pub fn window_report(window: &dyn Window) -> WindowReport {
     WindowReport {
         position: window.outer_position().ok().map(|position| ScreenPosition {
@@ -325,34 +304,6 @@ pub fn window_report(window: &dyn Window) -> WindowReport {
             y: position.y,
         }),
         maximised: window.is_maximized(),
-    }
-}
-
-pub fn log_frame_sizes(
-    frame_log: &FrameLog,
-    frame: &Frame,
-    presented: FrameSize,
-    window: &dyn Window,
-) {
-    let device_scale = frame.scale.0;
-    let drawn_for = (
-        device_pixels_covering(frame.size.width, device_scale),
-        device_pixels_covering(frame.size.height, device_scale),
-    );
-    let window_size = window.surface_size();
-    frame_log.frame_sizes(
-        drawn_for,
-        (u32::from(presented.width), u32::from(presented.height)),
-        (window_size.width, window_size.height),
-    );
-}
-
-pub fn surface_size(window: &dyn Window) -> SurfaceSize {
-    let size = window.surface_size();
-    SurfaceSize {
-        width: size.width,
-        height: size.height,
-        scale_factor: window.scale_factor(),
     }
 }
 
@@ -465,16 +416,6 @@ const fn pointer_button(button: MouseButton) -> Option<PointerButton> {
         MouseButton::Forward => PointerButton::Forward,
         _ => return None,
     })
-}
-
-pub const fn cursor_icon(shape: PointerShape) -> CursorIcon {
-    match shape {
-        PointerShape::Arrow => CursorIcon::Default,
-        PointerShape::Text => CursorIcon::Text,
-        PointerShape::Hand => CursorIcon::Pointer,
-        PointerShape::Grab => CursorIcon::Grab,
-        PointerShape::Grabbing => CursorIcon::Grabbing,
-    }
 }
 
 const fn wheel_delta(delta: MouseScrollDelta) -> Option<WheelDelta> {

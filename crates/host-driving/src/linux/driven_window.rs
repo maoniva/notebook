@@ -15,11 +15,11 @@ use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
-use super::RunError;
-use super::event_loop::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
-use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
-use super::window_host::{SurfaceSize, WheelDelta, WindowHost};
-use super::winit_input_method::tell_input_method;
+use host_linux::parts::{
+    WindowDrawing, WindowDrawingPreparation, cursor_icon, log_frame_sizes, surface_size,
+    tell_input_method, window_attributes,
+};
+use host_linux::{RunError, SurfaceSize, WheelDelta, WindowHost};
 use host_shared::FrameLog;
 
 mod placing;
@@ -59,7 +59,7 @@ impl std::fmt::Debug for DrivenWindowOptions {
 /// One real window whose event loop, clock and input come from the caller, for running a script against the real
 /// program (`docs/design/driving-a-host.md`).
 ///
-/// The window is opened, drawn to and presented to as [`super::run`] does, and its input goes to the same
+/// The window is opened, drawn to and presented to as `host_linux::run` does, and its input goes to the same
 /// [`WindowHost`] the platform's events reach. The platform's own input, resizes, focus, occlusion, appearance and
 /// redraws are dropped, each with a line in the frame log, so that only the caller changes what the app sees.
 /// Nothing is posted to the system and nothing is read back from the screen: each image is the frame the host

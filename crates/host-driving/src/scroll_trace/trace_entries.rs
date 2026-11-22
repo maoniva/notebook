@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 
-use super::ScrollEventPhase;
+use host_macos::ScrollEventPhase;
 
 /// One thing a scroll trace saw, at a time in milliseconds on the trace's clock, which is the system's clock for
 /// events and refreshes alike.

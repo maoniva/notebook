@@ -21,14 +21,28 @@ use host_shared::fallback_preferences;
 /// The views of the host's window: the layer the app's frames are drawn onto on the graphics card, and over it a
 /// transparent scroll view, whose document view is as long as the app says.
 pub struct HostViews {
+    /// The layer the app's frames are drawn onto.
     pub drawing: LayerDrawing,
     last_presented: Option<Frame>,
     frames_drawn: u64,
     frame_owed: bool,
+    /// The window's scroll view, for the first scroller the app sets.
     pub scroll_view: Retained<HostScrollView>,
+    /// The scroll view's document view, as long as the app says.
     pub document_view: Retained<HostDocumentView>,
+    /// The scroller the window's scroll view is for, once the app sets one.
     pub scroll_view_scroller: Option<ScrollerName>,
+    /// The scroll views of the app's other scrollers, inside the window's.
     pub children: ChildScrollViews,
+}
+
+impl std::fmt::Debug for HostViews {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HostViews")
+            .field("frames_drawn", &self.frames_drawn)
+            .field("scroll_view_scroller", &self.scroll_view_scroller)
+            .finish_non_exhaustive()
+    }
 }
 
 impl HostViews {
@@ -110,9 +124,10 @@ impl HostViews {
     }
 }
 
-/// One layout pass of the host: tells the app where the scroll view is, draws and presents a frame if the app
-/// asked for one or the last one asked for was not presented, hands over the move of the scroll view the app asked
-/// for, and ends the pass. Gives whether a frame was presented.
+/// One layout pass of the host. Gives whether a frame was presented.
+///
+/// It tells the app where the scroll view is, draws and presents a frame if the app asked for one or the last one
+/// asked for was not presented, hands over the move of the scroll view the app asked for, and ends the pass.
 ///
 /// A frame is not presented while the window cannot be seen, as when it is on another Space: the graphics card
 /// gives no drawable then. It is owed, and drawn at the next layout pass, such as the one that follows the window

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::ScrollEventPhase;
+use host_macos::ScrollEventPhase;
 
 /// How a program records a scroll trace: the scroll it plays, if any, and where the trace goes.
 #[derive(Clone, Debug, PartialEq)]

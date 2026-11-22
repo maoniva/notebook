@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use objc2_app_kit::{NSEvent, NSScrollView, NSWindow};
 
-use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracing::{note_frame_drawn, note_scroll_event, note_scroller_moved, start};
-use super::window_watcher::WindowWatcher;
+use crate::scroll_trace::ScrollTraceOptions;
+use host_macos::WindowWatcher;
 
 /// The window watcher that records a scroll trace of the first window that opens, as its options say.
 pub struct ScrollTracer {

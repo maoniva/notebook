@@ -1,4 +1,4 @@
-use super::scroll_trace::ScrollTraceEntry;
+use super::trace_entries::ScrollTraceEntry;
 
 const GAP_IN_REFRESHES: f64 = 1.5;
 

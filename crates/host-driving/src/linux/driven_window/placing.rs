@@ -2,8 +2,7 @@ use host_contract::{App, EventOutcome, WindowPlace};
 use winit::dpi::PhysicalPosition;
 
 use super::DrivenWindow;
-use crate::window_host::WindowHost;
-use crate::window_placing::WindowReport;
+use host_linux::{WindowHost, WindowReport};
 
 impl<A: App> DrivenWindow<A> {
     /// What the app answered when asked where to open the window, when the window opened or at the last

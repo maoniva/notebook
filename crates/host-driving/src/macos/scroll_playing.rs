@@ -9,7 +9,7 @@ use objc2_core_graphics::{CGEvent, CGEventField, CGScrollEventUnit};
 use objc2_foundation::{NSObjectProtocol, NSPoint};
 use objc2_quartz_core::CACurrentMediaTime;
 
-use super::ScrollEventPhase;
+use host_macos::ScrollEventPhase;
 
 pub fn knob_middle(scroller: &NSScroller) -> f64 {
     let proportion = scroller.knobProportion();

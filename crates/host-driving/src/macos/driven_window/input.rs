@@ -7,10 +7,9 @@ use host_contract::{
 };
 
 use super::{DrivenWindow, DrivenWindowError, failure};
-use crate::host_input::{self, KeyRoute, Typing};
-use crate::key_presses::{PlatformKey, key_code_of, modifier_flags};
-use crate::text_commands::standard_selector;
 use host_apple::{MarkedText, Utf16Clause, Utf16Document, Utf16Range};
+use host_macos::parts::{self as host_input, KeyRoute, Typing};
+use host_macos::{PlatformKey, key_code_of, modifier_flags, standard_selector};
 use host_shared::InputMethodEvent;
 
 const UNNAMED_KEY_CODE: u16 = 0xFFFF;

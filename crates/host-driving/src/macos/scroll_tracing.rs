@@ -16,13 +16,15 @@ use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
-use super::application::keep_in_sight;
-use super::scroll_input::{ScrollInputStep, ScrollTraceOptions};
+use super::keep_in_sight;
 use super::scroll_playing::{
     give_pressed_view, jump, knob_middle, mouse_event, post_mouse, selection_drag_point,
     selection_press_point, send_scroll_event, track_point,
 };
-use super::{ScrollEventPhase, ScrollTrace, ScrollTraceEntry};
+use crate::scroll_trace::{FrameContents, ScrollTrace, ScrollTraceEntry};
+use crate::scroll_trace::{ScrollInputStep, ScrollTraceOptions};
+use host_macos::ScrollEventPhase;
+use host_macos::parts::phase_of;
 
 const FIRST: isize = 0;
 const AFTER_THE_COMMIT_OF_CORE_ANIMATION: isize = 2_000_001;
@@ -164,8 +166,8 @@ pub fn note_scroll_event(event: &NSEvent) {
         };
         tracing.trace.entries.push(ScrollTraceEntry::ScrollEvent {
             at_ms,
-            gesture: super::scroll_view::phase_of(event.phase()),
-            momentum: super::scroll_view::phase_of(event.momentumPhase()),
+            gesture: phase_of(event.phase()),
+            momentum: phase_of(event.momentumPhase()),
             delta_y: event.scrollingDeltaY(),
         });
     });
@@ -197,7 +199,7 @@ pub fn note_frame_drawn(took: Duration) {
 }
 
 /// Notes what the frame the app just drew showed, if a trace is being recorded.
-pub fn note_frame_contents(contents: super::FrameContents) {
+pub fn note_frame_contents(contents: FrameContents) {
     with_tracing(|tracing| {
         let at_ms = tracing.ms_now();
         tracing.trace.entries.push(ScrollTraceEntry::FrameContents {

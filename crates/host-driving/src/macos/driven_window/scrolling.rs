@@ -3,9 +3,9 @@ use std::time::Duration;
 use host_contract::{App, EventOutcome, ScrollPhase, Scroller, ScrollerMotion, ScrollerName};
 use objc2_core_graphics::CGScrollEventUnit;
 
-use super::super::ScrollEventPhase;
 use super::super::scroll_playing::send_scroll_event;
 use super::DrivenWindow;
+use host_macos::ScrollEventPhase;
 use host_shared::WheelDelta;
 
 const SCROLL_SETTLING_TURN: Duration = Duration::from_millis(20);

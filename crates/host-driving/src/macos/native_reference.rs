@@ -7,12 +7,11 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 
-use super::application::{make_window, stop_application};
-use super::scroll_input::ScrollTraceOptions;
 use super::scroll_tracer::ScrollTracer;
 use super::scroll_tracing;
-use super::scroll_view::HostScrollView;
-use super::window_watcher::{WindowWatcher, watch_windows};
+use crate::scroll_trace::ScrollTraceOptions;
+use host_macos::parts::{host_scroll_view, make_window, stop_application};
+use host_macos::{WindowWatcher, watch_windows};
 
 const UNBOUNDED: f64 = 1.0e7;
 
@@ -70,7 +69,7 @@ pub fn run(
     let filling =
         NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable;
     let content_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
-    let scroll_view = HostScrollView::new(mtm, bounds);
+    let scroll_view = host_scroll_view(mtm, bounds);
     scroll_view.setAutoresizingMask(filling);
     scroll_view.setDocumentView(Some(&text_view(mtm, text, size.width, text_size)));
     content_view.addSubview(&scroll_view);

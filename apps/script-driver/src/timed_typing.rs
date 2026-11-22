@@ -4,8 +4,8 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use geometry::Size;
-use host::driven::{DrivenWindow, DrivenWindowOptions};
 use host_contract::{Appearance, Key, ModifierKey, Modifiers};
+use host_driving::driven::{DrivenWindow, DrivenWindowOptions};
 use notebook_app::{NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
 

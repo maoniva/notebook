@@ -39,8 +39,16 @@ pub struct WindowDrawingPreparation {
     settings: PreparationSettings,
 }
 
+impl std::fmt::Debug for WindowDrawingPreparation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WindowDrawingPreparation")
+            .finish_non_exhaustive()
+    }
+}
+
 impl WindowDrawingPreparation {
     /// Starts making the graphics card ready, on a thread of its own.
+    #[must_use]
     pub fn start(pipeline_cache_folder: Option<PathBuf>) -> Self {
         let settings = PreparationSettings {
             software_driver: false,

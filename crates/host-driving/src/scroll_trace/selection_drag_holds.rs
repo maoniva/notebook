@@ -1,4 +1,4 @@
-use super::scroll_trace::ScrollTraceEntry;
+use super::trace_entries::ScrollTraceEntry;
 
 const MILLISECONDS_IN_A_SECOND: f64 = 1000.0;
 

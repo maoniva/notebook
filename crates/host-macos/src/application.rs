@@ -9,8 +9,8 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
     NSApplicationTerminateReply, NSBackingStoreType, NSEvent, NSEventModifierFlags, NSEventType,
-    NSMenu, NSMenuItem, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWindowDelegate,
-    NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSMenu, NSMenuItem, NSScreen, NSWindow, NSWindowDelegate, NSWindowOcclusionState,
+    NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
     NSIntersectsRect, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
@@ -130,8 +130,11 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
         .map_or(Ok(()), |why| Err(RunError::GraphicsCardUnavailable(why)))
 }
 
-/// A window with no title bar, whose content reaches its top, `size` points inside, centred on the screen, or at the
-/// top left corner of the region `HOST_WINDOW_REGION` names and fitted into it, when it names one.
+/// A window with no title bar, whose content reaches its top, `size` points inside.
+///
+/// It is centred on the screen, or at the top left corner of the region `HOST_WINDOW_REGION` names and fitted into
+/// it, when it names one.
+#[must_use]
 pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained<NSWindow> {
     let style = NSWindowStyleMask::Titled
         | NSWindowStyleMask::Closable
@@ -196,17 +199,6 @@ fn place_at_saved_position(window: &NSWindow, position: ScreenPosition, mtm: Mai
     if !on_a_screen {
         window.center();
     }
-}
-
-/// Puts `window` in front of its app's windows in whichever Space is active, over an app in full screen too, for a
-/// window that measures or is driven: one that cannot be seen gets no drawable from the graphics card, so it would
-/// draw no frames.
-pub fn keep_in_sight(window: &NSWindow) {
-    window.setCollectionBehavior(
-        NSWindowCollectionBehavior::CanJoinAllSpaces
-            | NSWindowCollectionBehavior::FullScreenAuxiliary,
-    );
-    window.orderFrontRegardless();
 }
 
 /// Asks the application to stop once the event it handles now is done, and wakes its event loop so that it does.

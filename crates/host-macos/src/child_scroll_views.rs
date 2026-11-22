@@ -18,6 +18,12 @@ pub struct AppKitChild {
     document_view: Retained<HostDocumentView>,
 }
 
+impl std::fmt::Debug for AppKitChild {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AppKitChild").finish_non_exhaustive()
+    }
+}
+
 impl AppKitChild {
     /// The scroll view.
     pub fn scroll_view(&self) -> &HostScrollView {

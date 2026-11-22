@@ -1,18 +1,18 @@
 //! The host for Linux: one window through winit, whose frames are drawn on the graphics card with `drawing-vello`,
 //! through Vulkan, onto a surface of the window.
 //!
-//! [`run`] opens one window and runs an app in it until the app closes it. [`DrivenWindow`] opens one whose event
-//! loop, clock and input a program gives instead, to run a script against it. [`WindowHost`] keeps the host
-//! contract's rules for that window without the window itself, so the rules can be tested with no screen.
+//! [`run`] opens one window and runs an app in it until the app closes it. [`WindowHost`] keeps the host contract's
+//! rules for that window without the window itself, so the rules can be tested with no screen. [`parts`] holds what
+//! the window is made of, from which `host-driving` builds a window that a program drives.
 //!
 //! The crate holds nothing on any other platform.
 #![cfg(target_os = "linux")]
 
-mod driven_window;
 mod event_loop;
 mod linux;
 mod window_drawing;
 mod window_host;
+mod window_parts;
 mod window_placing;
 mod winit_input_method;
 mod x11_clipboard;
@@ -23,7 +23,6 @@ use std::time::Instant;
 use geometry::Size;
 use host_contract::HostAbilities;
 
-pub use driven_window::{DrivenWindow, DrivenWindowOptions};
 pub use event_loop::run;
 pub use linux::{cache_folder, data_folder};
 pub use window_host::{
@@ -31,6 +30,15 @@ pub use window_host::{
     SurfaceSize, SurroundingText, WheelDelta, WindowHost, surrounding_text,
 };
 pub use window_placing::WindowReport;
+
+/// What the host's window is made of, for a window that a program drives, which `host-driving` builds from these
+/// parts as [`run`] does.
+pub mod parts {
+    pub use crate::window_drawing::{WindowDrawing, WindowDrawingPreparation};
+    pub use crate::window_host::winit_sends;
+    pub use crate::window_parts::{cursor_icon, log_frame_sizes, surface_size, window_attributes};
+    pub use crate::winit_input_method::tell_input_method;
+}
 
 /// The host abilities the Linux host reports.
 pub const HOST_ABILITIES: HostAbilities = linux::ABILITIES;
@@ -59,7 +67,8 @@ pub struct RunError {
 }
 
 impl RunError {
-    fn from_platform(error: impl std::fmt::Display) -> Self {
+    /// The error for what the window system said went wrong.
+    pub fn from_platform(error: impl std::fmt::Display) -> Self {
         Self {
             message: error.to_string(),
         }
