@@ -36,6 +36,7 @@ mod pointer_steps;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod sidebar_checks;
 mod toolbar_checks;
 mod touch_checks;
 mod window_checks;
@@ -62,6 +63,7 @@ pub struct ScriptRun {
     haptics: ScriptHaptics,
     clipboard: ScriptClipboard,
     text_input_requests: Vec<String>,
+    window_growths: Vec<(f32, f32)>,
     fingers_at: Option<Point>,
 }
 
@@ -92,6 +94,7 @@ impl ScriptRun {
         let app_settings = AppSettings {
             default_text_size: scene.default_text_size,
             blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
+            sidebars_at_first_launch: scene.sidebars_at_first_launch,
         };
         let app =
             launched_app(&path, scene.launched_at, app_settings, &storage).map_err(failure)?;
@@ -121,6 +124,7 @@ impl ScriptRun {
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
             text_input_requests: Vec::new(),
+            window_growths: Vec::new(),
             fingers_at: None,
         };
         run.take_requests();
@@ -144,6 +148,7 @@ impl ScriptRun {
             }
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
+            Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
         };
         self.take_requests();
@@ -183,6 +188,11 @@ impl ScriptRun {
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
         self.note_text_input_requests(&requests);
+        self.window_growths
+            .extend(requests.iter().filter_map(|request| match request {
+                HostRequest::GrowWindow { left, right, .. } => Some((*left, *right)),
+                _ => None,
+            }));
         self.requests.extend(requests);
     }
 

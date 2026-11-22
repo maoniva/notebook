@@ -190,6 +190,20 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(change_appearance(self, appearance))
     }
 
+    fn set_window_growth(
+        &mut self,
+        growth: host_contract::WindowGrowth,
+    ) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self);
+        state.abilities.window_growth = growth;
+        Ok(self.set_state(state))
+    }
+
+    fn set_widest_area(&mut self, widest: f32) -> Result<(), String> {
+        Self::set_widest_area(self, Some(widest));
+        Ok(())
+    }
+
     fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
         self.set_selection(selection);
         Ok(EventOutcome::Handled)

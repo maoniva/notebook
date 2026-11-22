@@ -289,6 +289,25 @@ or a row of its own when it comes.
 | `x`, `y` | Where the top left corner of the window's frame is, in the platform's screen coordinates, which only the host reads. Null together where the platform does not tell a program where its window is, as on Wayland. |
 | `maximised` | `1` when the window was maximised. |
 
+### `saved_sidebars`
+
+```sql
+CREATE TABLE saved_sidebars (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    notes_open INTEGER NOT NULL CHECK (notes_open IN (0, 1)),
+    notes_width INTEGER NOT NULL CHECK (notes_width > 0),
+    info_open INTEGER NOT NULL CHECK (info_open IN (0, 1)),
+    info_width INTEGER NOT NULL CHECK (info_width > 0)
+) STRICT;
+```
+
+Which sidebars were open beside the notebook view on this device and how wide each was dragged
+(`docs/design/sidebars.md`). Like the window's place it is the person's own state on one device, which sync will
+leave alone, so it has a table of its own with at most one row, none until the sidebars first change. It is saved
+with the next save, as the window's place is, and read right after the file opens. The widths are whole pixels,
+rounded to the nearest; which widths are allowed is the app's rule, and a width out of range is brought into it when
+read.
+
 ### Triggers
 
 The rebuildable values are kept by triggers, so that no write path can forget them:
@@ -675,6 +694,7 @@ The steps run in this order, each for its reason:
    It refers to nothing, so its place is free; it goes last with the other state of the person's own.
 8. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
    in the order does not matter.
+9. **Save the sidebars**, with `INSERT OR REPLACE` into row 1 of `saved_sidebars`, likewise.
 
 A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
 blocks unsaved and decides when to try again. The store never retries by itself.
@@ -803,7 +823,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 

@@ -3,7 +3,7 @@
 # with the scroll view. A change of heights during the bounce keeps the scroller as far past the end as it was.
 
 library small
-host ios, macos desktop
+host ios
 app area 480 by 360
 launched at 2026-09-21 14:13:20
 

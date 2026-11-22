@@ -484,7 +484,6 @@ impl<A: App> TestHost<A> {
 
     fn keep_least_window_size(&mut self, least: Size) {
         self.window_size.least = Some(least);
-        self.widen_area_to(least.width, least.height);
     }
 
     fn grow_window(&mut self, left: f32, right: f32) {

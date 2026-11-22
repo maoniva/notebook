@@ -1,0 +1,97 @@
+use geometry::Size;
+use host_contract::HostRequest;
+
+use super::ScriptRun;
+use crate::script::sidebar_steps::{SidebarStep, hundredths, rect_words};
+
+impl ScriptRun {
+    pub(super) fn take_sidebar_step(&mut self, step: &SidebarStep) -> Result<(), String> {
+        match step {
+            SidebarStep::WindowGrowth(growth) => {
+                let outcome = self.host.set_window_growth(*growth)?;
+                self.last_outcome = Some(outcome);
+                Ok(())
+            }
+            SidebarStep::WidestAppArea(widest) => self.host.set_widest_area(*widest),
+            SidebarStep::ExpectNotesSidebar { shown, progress } => {
+                self.check_notes_sidebar(*shown, *progress)
+            }
+            SidebarStep::ExpectTextColumn(expected) => {
+                let column = self
+                    .host
+                    .app()
+                    .text_column_rect()
+                    .ok_or("expected a text column, but the app has not started")?;
+                if rect_words(column) == rect_words(*expected) {
+                    return Ok(());
+                }
+                Err(format!(
+                    "expected the text column at {}, but it lies at {}",
+                    rect_words(*expected),
+                    rect_words(column)
+                ))
+            }
+            SidebarStep::ExpectLeastWindowSize(expected) => self.check_least_window_size(*expected),
+            SidebarStep::ExpectWindowGrowths(expected) => {
+                let asked = std::mem::take(&mut self.window_growths);
+                if growths_words(&asked) == growths_words(expected) {
+                    return Ok(());
+                }
+                Err(format!(
+                    "expected the window growths {}, but the app asked for {}",
+                    growths_words(expected),
+                    growths_words(&asked)
+                ))
+            }
+        }
+    }
+
+    fn check_notes_sidebar(&self, shown: geometry::Rect, progress: f32) -> Result<(), String> {
+        let place = self
+            .host
+            .app()
+            .notes_sidebar_place()
+            .ok_or("expected the notes sidebar, but the app has none on this host")?;
+        let said = |rect, progress| format!("{} progress {}", rect_words(rect), hundredths(progress));
+        if said(place.shown, place.progress) == said(shown, progress) {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the notes sidebar shown at {}, but it is shown at {}",
+            said(shown, progress),
+            said(place.shown, place.progress)
+        ))
+    }
+
+    fn check_least_window_size(&self, expected: Size) -> Result<(), String> {
+        let asked = self.requests.iter().rev().find_map(|request| match request {
+            HostRequest::SetMinimumWindowSize(size) => Some(*size),
+            _ => None,
+        });
+        if asked == Some(expected) {
+            return Ok(());
+        }
+        let said = |size: Option<Size>| {
+            size.map_or_else(
+                || "none".to_owned(),
+                |size| format!("{} by {}", size.width, size.height),
+            )
+        };
+        Err(format!(
+            "expected the least window size {}, but the app last asked for {}",
+            said(Some(expected)),
+            said(asked)
+        ))
+    }
+}
+
+fn growths_words(growths: &[(f32, f32)]) -> String {
+    if growths.is_empty() {
+        return "none".to_owned();
+    }
+    growths
+        .iter()
+        .map(|(left, right)| format!("{} left {} right", hundredths(*left), hundredths(*right)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}

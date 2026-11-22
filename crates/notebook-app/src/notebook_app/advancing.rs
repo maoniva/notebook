@@ -5,6 +5,7 @@ use crate::caret_placing::NotesShift;
 
 impl NotebookApp {
     pub(super) fn advance_to(&mut self, time: HostTime) {
+        self.advance_sidebars(time);
         self.advance_notebook_view_scrolling(time);
         self.scroll_while_selecting(time);
         self.load_around_viewport(time);

@@ -91,6 +91,37 @@ pub const LONGEST_TEXT_WIDTH: u16 = 640;
 /// The least room between the text and each side of the app area, in pixels.
 pub const SIDE_MARGIN: u16 = 24;
 
+/// The widths a sidebar beside the notebook view opens at first and may be dragged between, in pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SidebarWidths {
+    /// The width at a first launch.
+    pub first: u16,
+    /// The least it may be dragged to.
+    pub least: u16,
+    /// The most it may be dragged to.
+    pub most: u16,
+}
+
+/// The widths of the notes sidebar.
+pub const NOTES_SIDEBAR_WIDTHS: SidebarWidths = SidebarWidths {
+    first: 250,
+    least: 230,
+    most: 400,
+};
+
+/// The widths of the info sidebar.
+pub const INFO_SIDEBAR_WIDTHS: SidebarWidths = SidebarWidths {
+    first: 230,
+    least: 230,
+    most: 500,
+};
+
+/// The least width the text column asks the window to keep for it beside the open sidebars, in pixels.
+pub const LEAST_TEXT_COLUMN_WIDTH: u16 = 440;
+
+/// The least height of a desktop window's inside, in pixels.
+pub const LEAST_WINDOW_HEIGHT: u16 = 360;
+
 /// The height of the new note control's place, the end of the last note view's bottom margin, in whole pixels.
 ///
 /// It is no taller than any note view's bottom margin, so the control always fits there and adds nothing to the

@@ -300,7 +300,7 @@ screen: after a growth of `left`, what the app drew at x is on the screen where 
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `SetMinimumWindowSize` | winit's `set_min_inner_size`, and `request_inner_size` when the window is under it | the window's `contentMinSize`, and `setContentSize:` when the window is under it | ignored | kept, for a test to read; an area under it is widened at once and reported |
+| `SetMinimumWindowSize` | winit's `set_min_inner_size`, and `request_inner_size` when the window is under it | the window's `contentMinSize`, and `setContentSize:` when the window is under it | ignored | kept, for a test to read, and not kept to: a script's app area may be smaller, as a phone-sized area is. The script driver's window does the same. |
 | `window_growth` | `EitherSide` on X11; `RightSide` on Wayland, where a program cannot place its window; `Never` while winit says the window is maximised or full screen. A window a tiling window manager holds reports `EitherSide` and ignores the request (`docs/not-yet.md`). | `EitherSide`; `Never` in full screen | `Never` | what the test's `HostState` says |
 | `GrowWindow` | `request_inner_size` with the wider size and, for `left` on X11, `set_outer_position` moved left by as much, in one turn of the event loop. It is made at once whatever `motion` says (`docs/not-yet.md`). | `setFrame:display:` within the screen's `visibleFrame`, stepped on the display's refresh along the spring when `motion` is `Spring` (ticket #139); until #139, at once | never sent | the area is widened at once and reported, up to the widest area the test set, and the request is kept for the test to read; a request it must never get, such as one under `Never`, panics |
 
@@ -1350,8 +1350,8 @@ against the same promises a real host keeps:
   moving the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
 - **The window's place:** the test can send `WindowPlaced` with any place.
 - **The window's least size and growth:** it keeps the last `SetMinimumWindowSize` and every `GrowWindow` for the
-  test to read, and widens its area at once for each, up to the widest area the test set, reporting the new size in
-  a `StateChanged`. A `GrowWindow` its `window_growth` does not allow panics.
+  test to read, and widens its area at once for each growth, up to the widest area the test set, reporting the new
+  size in a `StateChanged`. It does not widen an area under the least size, so a test may use any area. A `GrowWindow` its `window_growth` does not allow panics.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for

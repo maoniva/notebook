@@ -4,7 +4,6 @@ use notebook_editor::InterfaceModel;
 use notebook_view::ViewportAnchor;
 
 use super::{NotebookApp, text_size_steps};
-use crate::environment::picture;
 
 impl NotebookApp {
     /// The same app, drawing emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
@@ -83,7 +82,7 @@ impl NotebookApp {
                 view,
                 &self.layouts,
                 selection.head,
-                picture(self.host_state?),
+                self.picture(self.host_state?),
             )?;
             Some(selection.head.block)
         });

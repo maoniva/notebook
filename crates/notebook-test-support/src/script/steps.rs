@@ -23,6 +23,7 @@ use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
+use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 
@@ -43,6 +44,8 @@ pub enum Step {
     Clipboard(ClipboardStep),
     /// A step about the host's named scrollers: a move or an expectation.
     Scroller(ScrollerStep),
+    /// A step about the sidebars and the window's room for them: input or an expectation.
+    Sidebar(SidebarStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
 }
@@ -268,7 +271,7 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect pointer shape", |values| {
         Ok(Step::Expect(Expectation::PointerShape(values.one_of(
-            "arrow, text, hand, grab or grabbing",
+            "arrow, text, hand, grab, grabbing or resize sideways",
             POINTER_SHAPES,
         )?)))
     }),
@@ -281,6 +284,7 @@ pub const POINTER_SHAPES: &[(&str, PointerShape)] = &[
     ("hand", PointerShape::Hand),
     ("grab", PointerShape::Grab),
     ("grabbing", PointerShape::Grabbing),
+    ("resize sideways", PointerShape::ResizeSideways),
 ];
 
 type ScrollDistance = fn(Vector) -> ScrollDelta;
@@ -312,6 +316,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         HAPTIC_STEPS,
         TOUCH_STEPS,
         SCROLLER_STEPS,
+        SIDEBAR_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);

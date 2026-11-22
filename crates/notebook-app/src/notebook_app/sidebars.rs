@@ -1,0 +1,283 @@
+use drawing::{Colour, DisplayList};
+use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
+use host_contract::{
+    EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
+    PointerShape,
+};
+use interface_kit::{
+    OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
+    SidebarsRoom, SidebarsSizes,
+};
+use notebook_drawing::{
+    INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
+    NOTES_SIDEBAR_WIDTHS, SIDE_MARGIN,
+};
+use notebook_editor::{Action, NamedAction, OpenSidebars, Sidebar};
+use notebook_store::{SavedSidebar, SavedSidebars};
+use notebook_view::ViewportAnchor;
+
+use super::NotebookApp;
+use super::toolbar::theme_for;
+use crate::environment::TextColumn;
+
+/// The sidebars beside the notebook view on a desktop, and the text column they leave it, as last laid out.
+#[derive(Debug, Default)]
+pub struct ShownSidebars {
+    sidebars: Option<Sidebars>,
+    laid_out_column: Option<TextColumn>,
+    over_edge: bool,
+}
+
+impl NotebookApp {
+    /// The notes sidebar as it lies now, or `None` where the host's pointer is a finger, which has no sidebars
+    /// beside the notebook view yet.
+    ///
+    /// A host sees the frames but not where a sidebar lies, so this is how a script sees how far one is open and
+    /// how wide.
+    #[must_use]
+    pub fn notes_sidebar_place(&self) -> Option<interface_kit::SidebarPlace> {
+        Some(self.sidebars.sidebars.as_ref()?.places().left)
+    }
+
+    /// The text column as it lies now: the part of the app area the notebook view lays its text in.
+    ///
+    /// A host sees the glyphs but not the column they are laid out in, so this is how a script sees where the
+    /// sidebars leave it.
+    #[must_use]
+    pub fn text_column_rect(&self) -> Option<Rect> {
+        let state = self.host_state?;
+        let column = self.text_column(state);
+        Some(Rect::new(
+            geometry::Point::new(column.left, 0.0),
+            geometry::Size::new(f32::from(column.width), state.area.size.height),
+        ))
+    }
+
+    /// The same app, with `open` as the sidebars open at a first launch, in place of the notes sidebar alone.
+    ///
+    /// Scripts were written before there were sidebars, so this is how they keep the layouts their literals were
+    /// worked out at.
+    #[must_use]
+    pub fn with_sidebars_at_first_launch(mut self, open: OpenSidebars) -> Self {
+        self.sidebars_at_first_launch = open;
+        self
+    }
+
+    pub(super) fn text_column(&self, state: HostState) -> TextColumn {
+        self.sidebars.sidebars.as_ref().map_or_else(
+            || TextColumn::whole_area(state),
+            |sidebars| {
+                let middle = sidebars.places().middle;
+                TextColumn {
+                    left: middle.origin.x,
+                    width: u16::try_from(whole_pixels_at_most(middle.size.width)).unwrap_or(0),
+                }
+            },
+        )
+    }
+
+    pub(super) fn picture(&self, state: HostState) -> notebook_drawing::ViewportPicture {
+        crate::environment::picture(state, self.text_column(state))
+    }
+
+    pub(super) fn text_layout_environment(
+        &self,
+        state: HostState,
+        text_size: u16,
+    ) -> text_layout::TextLayoutEnvironment {
+        crate::environment::text_layout_environment(self.text_column(state), text_size)
+    }
+
+    pub(super) fn note_text_column_laid_out(&mut self, state: HostState) {
+        self.sidebars.laid_out_column = Some(self.text_column(state));
+    }
+
+    pub(super) fn sidebars_hold(&self, point: geometry::Point) -> bool {
+        self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
+            let places = sidebars.places();
+            places.left.shown.contains(point)
+                || places.right.shown.contains(point)
+                || [SidebarSide::Left, SidebarSide::Right]
+                    .into_iter()
+                    .filter_map(|side| sidebars.button_place(side))
+                    .any(|place| place.contains(point))
+        })
+    }
+
+    pub(super) fn open_sidebars(&mut self, state: HostState, time: HostTime) {
+        if state.abilities.primary_pointer == PointerKind::Finger {
+            return;
+        }
+        let saved = self.library.sidebars_at_open();
+        let open = saved.map_or(self.sidebars_at_first_launch, |saved| OpenSidebars {
+            notes: saved.notes.open,
+            info: saved.info.open,
+        });
+        self.model = self.model.clone().with_open_sidebars(open);
+        let width = |saved: Option<SavedSidebar>, first: u16| {
+            saved.map_or(f32::from(first), |saved| {
+                pixels_from_whole(i32::try_from(saved.width).unwrap_or(i32::MAX))
+            })
+        };
+        let widths = SidebarWidths {
+            left: width(saved.map(|saved| saved.notes), NOTES_SIDEBAR_WIDTHS.first),
+            right: width(saved.map(|saved| saved.info), INFO_SIDEBAR_WIDTHS.first),
+        };
+        let sidebars = Sidebars::new(sizes(), widths, theme_for(state))
+            .with_buttons(true, false)
+            .opened(sides_of(open), room(state), time);
+        self.sidebars.sidebars = Some(sidebars);
+        self.note_text_column_laid_out(state);
+    }
+
+    pub(super) fn follow_room_with_sidebars(&mut self, state: HostState, time: HostTime) {
+        if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
+            sidebars.lay_out(room(state), time);
+        }
+    }
+
+    pub(super) fn follow_open_sidebars(&mut self, before: OpenSidebars, time: HostTime) {
+        let open = self.model.open_sidebars();
+        if open == before {
+            return;
+        }
+        let Some(sidebars) = self.sidebars.sidebars.as_mut() else {
+            return;
+        };
+        sidebars.set_open(sides_of(open), time);
+        self.keep_sidebars_for_saving();
+        self.follow_text_column();
+    }
+
+    pub(super) fn advance_sidebars(&mut self, time: HostTime) {
+        if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
+            sidebars.advance(time);
+            self.follow_text_column();
+        }
+    }
+
+    /// Lays the notebook out again when the text column's width changed, keeping the viewport anchor's block where
+    /// it is, and redraws when only its place did.
+    pub(super) fn follow_text_column(&mut self) {
+        let (Some(state), Some(_)) = (self.host_state, self.sidebars.sidebars.as_ref()) else {
+            return;
+        };
+        let column = self.text_column(state);
+        let before = self.sidebars.laid_out_column.replace(column);
+        if before.is_some_and(|before| before.width != column.width) {
+            let kept: Option<ViewportAnchor> =
+                self.view.as_ref().and_then(notebook_view::NotebookView::viewport_anchor);
+            self.lay_out_anew(kept);
+            self.requests.push(HostRequest::Frame);
+            self.report_own_change(false);
+        } else if before != Some(column) {
+            self.requests.push(HostRequest::Frame);
+            self.place_input_again_after_a_move_within_a_device_pixel();
+        }
+    }
+
+    pub(super) fn sidebars_take_pointer(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) -> Option<EventOutcome> {
+        let sidebars = self.sidebars.sidebars.as_mut()?;
+        let widths = sidebars.widths();
+        let response = sidebars.handle_pointer(pointer, time);
+        let in_a_panel = pointer.phase == PointerPhase::Down
+            && [sidebars.places().left.shown, sidebars.places().right.shown]
+                .iter()
+                .any(|shown| shown.contains(pointer.position));
+        if response.redraw {
+            self.requests.push(HostRequest::Frame);
+        }
+        if sidebars.widths() != widths {
+            self.keep_sidebars_for_saving();
+            self.follow_text_column();
+        }
+        let was_over_edge = std::mem::replace(&mut self.sidebars.over_edge, response.over_edge);
+        if response.over_edge {
+            self.ask_for_pointer_shape(PointerShape::ResizeSideways);
+        } else if was_over_edge {
+            self.ask_for_pointer_shape(PointerShape::Arrow);
+        }
+        if response.toggled == Some(SidebarSide::Left) {
+            self.end_composition_for_own_change();
+            self.apply_action(
+                Action::Named(NamedAction::ToggleSidebar(Sidebar::Notes)),
+                time,
+            );
+        }
+        (response.taken || response.over_edge || in_a_panel).then_some(EventOutcome::Handled)
+    }
+
+    pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
+        if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
+            sidebars.draw(paper, display_list);
+        }
+    }
+
+    pub(super) fn drain_sidebar_requests(&mut self) {
+        if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
+            sidebars.drain_requests(&mut self.requests);
+        }
+    }
+
+    fn keep_sidebars_for_saving(&mut self) {
+        let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
+            return;
+        };
+        let open = self.model.open_sidebars();
+        let widths = sidebars.widths();
+        let whole = |width: f32| {
+            u32::try_from(whole_pixels_nearest(f64::from(width)))
+                .unwrap_or(1)
+                .max(1)
+        };
+        self.library.keep_sidebars(SavedSidebars {
+            notes: SavedSidebar {
+                open: open.notes,
+                width: whole(widths.left),
+            },
+            info: SavedSidebar {
+                open: open.info,
+                width: whole(widths.right),
+            },
+        });
+    }
+}
+
+fn sizes() -> SidebarsSizes {
+    SidebarsSizes {
+        left: range_of(NOTES_SIDEBAR_WIDTHS),
+        right: range_of(INFO_SIDEBAR_WIDTHS),
+        middle_widest: f32::from(LONGEST_TEXT_WIDTH + SIDE_MARGIN * 2),
+        middle_least: f32::from(LEAST_TEXT_COLUMN_WIDTH),
+        least_height: f32::from(LEAST_WINDOW_HEIGHT),
+    }
+}
+
+fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {
+    SidebarWidthRange {
+        least: f32::from(widths.least),
+        most: f32::from(widths.most),
+    }
+}
+
+/// The sides of the division the model's open sidebars are. The info sidebar is not built yet, so it never opens
+/// beside the notebook view.
+const fn sides_of(open: OpenSidebars) -> OpenSides {
+    OpenSides {
+        left: open.notes,
+        right: false,
+    }
+}
+
+const fn room(state: HostState) -> SidebarsRoom {
+    SidebarsRoom {
+        area: state.area.size,
+        window_growth: state.abilities.window_growth,
+        reduce_motion: state.preferences.reduce_motion,
+        window_buttons: state.area.window_buttons,
+    }
+}

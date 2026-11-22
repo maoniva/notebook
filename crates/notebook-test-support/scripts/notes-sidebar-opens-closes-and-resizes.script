@@ -1,0 +1,50 @@
+# The notes sidebar is open at a first launch, beside the text column centred at its widest. Its key and its button
+# close and open it on the spring, which moves nothing else while there is room, and its inner edge drags it wider,
+# pushing the text column, with the pointer shaped for resizing sideways.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect text column 256 0 688 by 800
+expect least window size 690 by 360
+
+press keys for show or hide notes sidebar
+expect handled
+wait 100 ms
+refresh
+expect notes sidebar shown 0 0 89.42 by 800 progress 0.36
+expect text column 256 0 688 by 800
+wait 500 ms
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect least window size 440 by 360
+refresh
+expect no frame
+
+click at 26 25
+expect handled
+wait 100 ms
+refresh
+expect notes sidebar shown 0 0 160.59 by 800 progress 0.64
+expect text column 256 0 688 by 800
+wait 500 ms
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+
+move pointer to 250 400
+expect pointer shape resize sideways
+press at 250 400
+move pointer to 330 400
+expect notes sidebar shown 0 0 330 by 800 progress 1
+expect text column 330 0 688 by 800
+move pointer to 600 400
+release at 600 400
+refresh
+expect notes sidebar shown 0 0 400 by 800 progress 1
+expect text column 400 0 688 by 800
+expect least window size 840 by 360
+expect window growths none

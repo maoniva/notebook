@@ -7,7 +7,6 @@ use notebook_store::{NoteHeight, NoteSummary, ViewportAnchorToSave};
 use notebook_view::{NotebookView, ViewportAnchor};
 
 use super::NotebookApp;
-use crate::environment::text_layout_environment;
 
 const CLOSE_SAVE_RETRY_INTERVAL: Duration = Duration::from_millis(500);
 const CLOSE_SAVE_RETRY_LIMIT: Duration = Duration::from_secs(5);
@@ -97,7 +96,7 @@ impl NotebookApp {
         let state = self.host_state?;
         let view = self.view.as_ref()?;
         let environment =
-            self.storage_environment(text_layout_environment(state, self.model.text_size()));
+            self.storage_environment(self.text_layout_environment(state, self.model.text_size()));
         let note_heights = view
             .notes()
             .iter()
