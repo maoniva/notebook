@@ -3,6 +3,7 @@
 
 mod clipboard;
 mod input_method;
+mod key_store;
 mod typing;
 mod window_host;
 mod window_place;

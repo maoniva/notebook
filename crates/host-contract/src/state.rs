@@ -55,6 +55,21 @@ pub struct HostAbilities {
     pub paste_control: PasteControl,
     /// What the platform shows in the band it covers at the top of the app area.
     pub covered_top: CoveredTop,
+    /// Whether the host keeps secrets in a key store, and whether a shared one reaches the person's other devices.
+    pub secrets: Secrets,
+}
+
+/// Whether a host keeps secrets, which it is asked for through
+/// [`ServiceRequest::ReadSecrets`](crate::ServiceRequest::ReadSecrets) and the requests beside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Secrets {
+    /// The host keeps them, and a store marked shared reaches the person's other devices, as iCloud Keychain does.
+    Shared,
+    /// The host keeps them on this device alone, whether or not a store is marked shared.
+    DeviceOnly,
+    /// The host keeps none, and answers every request about them
+    /// [`ServiceFailure::Unavailable`](crate::ServiceFailure::Unavailable).
+    Unavailable,
 }
 
 /// What the platform shows in the band it covers at the top of the app area, `AppArea::covered`'s top.

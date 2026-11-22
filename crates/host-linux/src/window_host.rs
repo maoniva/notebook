@@ -19,10 +19,10 @@ mod input_method;
 mod services;
 
 use super::window_placing::WindowPlacing;
-use host_shared::PlatformClipboard;
 use host_shared::ThreadWakes;
 pub use host_shared::WheelDelta;
 use host_shared::fallback_preferences;
+use host_shared::{PlatformClipboard, PlatformKeyStore};
 use input_method::InputMethodPushes;
 pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
@@ -65,6 +65,7 @@ pub struct WindowHost<A: App> {
     wake_at: Option<HostTime>,
     services_to_answer: Vec<(RequestId, ServiceRequest)>,
     clipboard: Option<Box<dyn PlatformClipboard>>,
+    key_store: Option<Box<dyn PlatformKeyStore>>,
     close_requested: bool,
     close_wanted: bool,
     pointer_position: Point,
@@ -109,6 +110,7 @@ impl<A: App> WindowHost<A> {
             wake_at: None,
             services_to_answer: Vec::new(),
             clipboard: None,
+            key_store: None,
             close_requested: false,
             close_wanted: false,
             pointer_position: Point::default(),

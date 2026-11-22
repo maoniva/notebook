@@ -23,5 +23,6 @@ drawing = { path = "../drawing" }
 drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
+host-shared = { path = "../host-shared" }
 
 [dev-dependencies]

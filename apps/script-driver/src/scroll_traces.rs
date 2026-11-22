@@ -132,5 +132,6 @@ fn window_options(title: &str) -> WindowOptions {
         surface_size: WINDOW_SIZE,
         frame_log: None,
         cache_folder: None,
+        data_folder: None,
     }
 }

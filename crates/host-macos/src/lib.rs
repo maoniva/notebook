@@ -79,6 +79,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     edit_menu: EditMenu::None,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
+    secrets: host_contract::Secrets::Unavailable,
 };
 
 /// How [`run`] opens its window.
@@ -96,6 +97,9 @@ pub struct WindowOptions {
     /// The app's own cache folder. The macOS host keeps nothing there: wgpu keeps no compiled pipelines on Metal,
     /// and Metal keeps the shaders it compiled in a cache of its own for each app (`docs/not-yet.md`).
     pub cache_folder: Option<PathBuf>,
+    /// The app's own data folder. The macOS host keeps no secrets there, nor anywhere until it is signed with a
+    /// profile that lets it reach iCloud Keychain, so its key store is unavailable (`docs/not-yet.md`).
+    pub data_folder: Option<PathBuf>,
 }
 
 /// Why [`run`] returned at once: the program does not run on macOS.

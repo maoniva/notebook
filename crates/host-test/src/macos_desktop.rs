@@ -37,6 +37,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             edit_menu: EditMenu::None,
             paste_control: host_contract::PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
+            secrets: host_contract::Secrets::Unavailable,
         },
         preferences: Preferences {
             appearance: Appearance::Light,
