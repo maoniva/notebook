@@ -125,10 +125,10 @@ impl NotebookApp {
                 .notes
                 .iter()
                 .find(|summary| summary.id == note)
-                .copied()
+                .map(|summary| (summary.id, summary.block_count))
         });
-        if let (Some(view), Some(summary)) = (self.view.as_mut(), summary) {
-            view.change_note(summary.id, summary.block_count, height - height_before);
+        if let (Some(view), Some((note, block_count))) = (self.view.as_mut(), summary) {
+            view.change_note(note, block_count, height - height_before);
         }
         self.bring_view_up_to_date();
     }

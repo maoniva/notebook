@@ -33,7 +33,8 @@ impl Action {
             | Self::StartPlatformSelectionDrag
             | Self::EndPlatformSelectionDrag
             | Self::StartKeyboardCaretFloat
-            | Self::EndKeyboardCaretFloat => false,
+            | Self::EndKeyboardCaretFloat
+            | Self::GoToNote(_) => false,
         }
     }
 
@@ -71,7 +72,8 @@ impl Action {
             | Self::EndComposing
             | Self::FinishComposing
             | Self::PasteArrived(_)
-            | Self::CutWritten(_) => false,
+            | Self::CutWritten(_)
+            | Self::GoToNote(_) => false,
         }
     }
 }

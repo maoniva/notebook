@@ -48,6 +48,13 @@ pub fn text(row: &Row, column: usize) -> Result<&str, StoreError> {
     }
 }
 
+pub fn optional_text(row: &Row, column: usize) -> Result<Option<String>, StoreError> {
+    match row.get(column) {
+        Some(Value::Null) => Ok(None),
+        _ => text(row, column).map(|text| Some(text.to_owned())),
+    }
+}
+
 pub fn id(row: &Row, column: usize) -> Result<Id, StoreError> {
     let bytes = bytes(row, column)?;
     let bytes = bytes

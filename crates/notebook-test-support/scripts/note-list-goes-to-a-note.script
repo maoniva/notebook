@@ -1,0 +1,25 @@
+# A press on a note list row takes the notebook view to that note: the viewport anchor is its first block, with the
+# caret at the block's start and the toolbar hidden. The notes sidebar stays open, and the row is marked once the
+# note is the one being read.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect list "Note List" counts 4 rows
+expect list row 4 is marked
+click list row 1
+expect handled
+refresh
+expect viewport anchor at note 1 block 1, 200 pixels below the viewport top
+expect caret at note 1 block 1 offset 0
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect list row 1 is marked
+expect list row 4 is plain
+
+click list row 3
+refresh
+expect viewport anchor at note 3 block 1, 200 pixels below the viewport top
+expect list row 3 is marked

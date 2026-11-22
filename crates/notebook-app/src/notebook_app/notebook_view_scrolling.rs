@@ -190,7 +190,7 @@ impl NotebookApp {
             time,
             kind: HostEventKind::Scroll(scroll),
         };
-        if self.toolbar_takes_scroll(&event) {
+        if self.toolbar_takes_scroll(&event) || self.note_list_takes_event(&event).is_some() {
             return;
         }
         if scroll.phase != ScrollPhase::FingerStart {

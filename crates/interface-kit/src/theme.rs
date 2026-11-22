@@ -52,6 +52,10 @@ pub struct Theme {
     pub panel_spring: SpringTimes,
     /// The hairline along a sidebar's inner edge.
     pub pane_border: Colour,
+    /// Words a person reads beside the main ones: a list row's second line.
+    pub secondary_ink: Colour,
+    /// How long a list takes to scroll a row into view, in milliseconds, easing out as a cubic.
+    pub list_reveal_millis: u16,
 }
 
 /// The sizes controls are laid out with, in pixels, for one kind of pointer.
@@ -117,12 +121,30 @@ pub struct ControlSizes {
     pub sidebar_button_picture_size: u16,
     /// The radius of the corners of the fill of the button that opens a sidebar, under the pointer.
     pub sidebar_button_corner_radius: u16,
+    /// The height of a list's row.
+    pub list_row_height: u16,
+    /// The room between two rows of a list.
+    pub list_row_gap: u16,
+    /// The room between a list's sides and its rows.
+    pub list_side_inset: u16,
+    /// How far in from a row's sides its lines start.
+    pub list_line_inset: u16,
+    /// How far below a row's top its first line starts.
+    pub list_line_top: u16,
+    /// The room between a row's first line and its second.
+    pub list_line_gap: u16,
+    /// The radius of the corners of the border around a list's marked row.
+    pub list_marked_corner_radius: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.
     pub words: ParagraphStyle,
     /// The type of a segment's label.
     pub segment_label: ParagraphStyle,
+    /// The type of a list row's first line; a marked row's is set at the bold weight.
+    pub list_first_line: ParagraphStyle,
+    /// The type of a list row's second line.
+    pub list_second_line: ParagraphStyle,
 }
 
 impl ControlSizes {
@@ -157,6 +179,13 @@ impl ControlSizes {
         sidebar_button_gap: 8,
         sidebar_button_picture_size: 18,
         sidebar_button_corner_radius: 6,
+        list_row_height: 52,
+        list_row_gap: 6,
+        list_side_inset: 8,
+        list_line_inset: 10,
+        list_line_top: 9,
+        list_line_gap: 2,
+        list_marked_corner_radius: 7,
         label: ParagraphStyle {
             font_size: 14,
             line_height: 18,
@@ -174,6 +203,18 @@ impl ControlSizes {
             line_height: 14,
             weight: 600,
             bold_weight: 750,
+        },
+        list_first_line: ParagraphStyle {
+            font_size: 13,
+            line_height: 18,
+            weight: 400,
+            bold_weight: 500,
+        },
+        list_second_line: ParagraphStyle {
+            font_size: 11,
+            line_height: 14,
+            weight: 400,
+            bold_weight: 600,
         },
     };
 
@@ -208,6 +249,13 @@ impl ControlSizes {
         sidebar_button_gap: 8,
         sidebar_button_picture_size: 18,
         sidebar_button_corner_radius: 6,
+        list_row_height: 64,
+        list_row_gap: 6,
+        list_side_inset: 12,
+        list_line_inset: 12,
+        list_line_top: 13,
+        list_line_gap: 2,
+        list_marked_corner_radius: 9,
         label: ParagraphStyle {
             font_size: 17,
             line_height: 22,
@@ -225,6 +273,18 @@ impl ControlSizes {
             line_height: 16,
             weight: 600,
             bold_weight: 750,
+        },
+        list_first_line: ParagraphStyle {
+            font_size: 15,
+            line_height: 20,
+            weight: 400,
+            bold_weight: 600,
+        },
+        list_second_line: ParagraphStyle {
+            font_size: 13,
+            line_height: 16,
+            weight: 400,
+            bold_weight: 600,
         },
     };
 
@@ -309,6 +369,8 @@ impl Theme {
             blue: 0,
             alpha: 18,
         },
+        secondary_ink: with_alpha(LIGHT_INK, 128),
+        list_reveal_millis: 180,
     };
 
     /// Light ink on a dark row, for a mouse.
@@ -342,6 +404,7 @@ impl Theme {
             blue: 255,
             alpha: 61,
         },
+        secondary_ink: with_alpha(DARK_INK, 128),
         ..Self::LIGHT
     };
 

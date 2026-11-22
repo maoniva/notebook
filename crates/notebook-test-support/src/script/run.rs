@@ -14,6 +14,7 @@ use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::haptic_steps::ScriptHaptics;
+use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
@@ -27,7 +28,7 @@ use launching::{AppSettings, launched_app};
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
-mod described_checks;
+pub(in crate::script) mod described_checks;
 mod drawn_checks;
 mod input_method_checks;
 mod launching;
@@ -45,6 +46,8 @@ mod window_checks;
 const LIBRARIES_AREA: &str = "scripts";
 
 const MOST_REPEATS: u32 = 100_000;
+
+const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test app";
 
 /// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
@@ -84,6 +87,7 @@ impl ScriptRun {
             SceneLibrary::Generated(recipe) => recipe.content(),
             SceneLibrary::Written(notes) => written_library(notes)?,
             SceneLibrary::Empty => Save::default(),
+            SceneLibrary::Controls(_) => return Err(failure(PAGE_OF_CONTROLS.to_owned())),
         };
         let library_folder = ScratchFolder::new(LIBRARIES_AREA)
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
@@ -232,6 +236,7 @@ impl ScriptRun {
             InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
             InputStep::PressKeysFor(row) => self.press_keys_for(row),
+            InputStep::PressKey(ref key) => Ok(press_key(self.host.as_mut(), key)),
             InputStep::Type(ref text) => Ok(self.type_text(text)),
             InputStep::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
             InputStep::PlaceWindow(place) => self.host.place_window(place),

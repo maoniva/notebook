@@ -28,6 +28,7 @@ notebook-editing = { path = "../notebook-editing" }
 notebook-editor = { path = "../notebook-editor" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
+notebook-notes-sidebar = { path = "../notebook-notes-sidebar" }
 notebook-store = { path = "../notebook-store" }
 notebook-toolbar = { path = "../notebook-toolbar" }
 notebook-view = { path = "../notebook-view" }

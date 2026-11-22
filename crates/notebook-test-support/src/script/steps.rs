@@ -3,7 +3,8 @@ use std::time::Duration;
 
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, WindowPlace,
+    Appearance, EventOutcome, KeyEvent, Lifecycle, PointerShape, ScrollDelta, ScrollPhase,
+    WindowPlace,
 };
 
 use notebook_editor::ActionRow;
@@ -76,6 +77,7 @@ pub enum InputStep {
     Appearance(Appearance),
     LaunchAgain(Option<SavedAnchor>),
     PressKeysFor(&'static ActionRow),
+    PressKey(KeyEvent),
     Type(String),
     InputMethodCommits(String),
     InputMethod(InputMethodInput),
@@ -200,6 +202,11 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("launch again", read_launch_again),
     ("press keys for", read_press_keys_for),
+    ("press key", |values| {
+        Ok(Step::Input(InputStep::PressKey(
+            crate::script::key_steps::read_key(values)?,
+        )))
+    }),
     ("type", |values| {
         Ok(Step::Input(InputStep::Type(quoted(values)?)))
     }),

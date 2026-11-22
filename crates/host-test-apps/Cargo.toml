@@ -1,6 +1,6 @@
 [package]
 name = "host-test-apps"
-description = "Small apps that the hosts' tests run: one that records what its host sends it, and one with a text document."
+description = "Small apps that the hosts' tests and the kit's scripts run: one that records what its host sends it, one with a text document, and one that shows the kit's controls."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,3 +18,5 @@ workspace = true
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
+interface-kit = { path = "../interface-kit" }
+text-layout = { path = "../text-layout" }

@@ -46,5 +46,6 @@ fn new_note_summary(note: NoteId, note_before: Option<&NoteSummary>, time: Time)
         large_heading_count: 0,
         small_heading_count: 0,
         height: None,
+        preview: None,
     }
 }

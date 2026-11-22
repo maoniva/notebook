@@ -10,8 +10,8 @@ use crate::requests::{
     LaunchedNotebook, NoteBlock, NotePart, NoteRequest, NoteSummary,
 };
 use crate::rows::{
-    BLOCK_COLUMNS, block_from_row, id, id_value, integer, number_value, optional_integer, text,
-    time, whole_number,
+    BLOCK_COLUMNS, block_from_row, id, id_value, integer, number_value, optional_integer,
+    optional_text, text, time, whole_number,
 };
 use crate::walk::{WalkStart, walk, walk_start_from_row};
 
@@ -135,7 +135,7 @@ fn note_summaries(
 ) -> Result<Vec<NoteSummary>, StoreError> {
     let rows = database.run(
         "SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, n.large_heading_count, \
-         n.small_heading_count, h.height \
+         n.small_heading_count, h.height, n.preview \
          FROM notes AS n \
          LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row \
          WHERE n.notebook_row = :notebook_row \
@@ -161,6 +161,7 @@ fn note_summaries(
                     .map_err(|error| {
                         StoreError::BadRow(format!("a note height is out of range: {error}"))
                     })?,
+                preview: optional_text(row, 8)?,
             })
         })
         .collect()

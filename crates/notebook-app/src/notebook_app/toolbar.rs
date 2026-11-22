@@ -277,6 +277,7 @@ impl NotebookApp {
         self.wakes.momentum = [
             self.notebook_view_scrolling.scroll_view().wake_at(),
             toolbar_wake,
+            self.note_list_wake_at(),
         ]
         .into_iter()
         .flatten()
@@ -289,12 +290,13 @@ impl NotebookApp {
             kind: HostEventKind::Wake,
         };
         let toolbar_woken = self.toolbar_takes_scroll(&wake);
+        let note_list_woken = self.note_list_takes_event(&wake).is_some();
         let notebook_woken = self
             .notebook_view_scrolling
             .scroll_view_mut()
             .handle_event(&wake)
             .taken;
-        toolbar_woken || notebook_woken
+        toolbar_woken || notebook_woken || note_list_woken
     }
 
     pub(super) fn toolbar_takes_scroll(&mut self, event: &HostEvent) -> bool {

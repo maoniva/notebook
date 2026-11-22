@@ -1,0 +1,12 @@
+# A note list row's date is the month, day and year for a note created in another year.
+note
+  body "From the first of January"
+host linux desktop
+app area 1200 by 800
+launched at 2027-03-01 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect list row "From the first of January" reads "Jan 1, 2026"
+wait 200 ms
+refresh
