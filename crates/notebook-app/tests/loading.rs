@@ -21,10 +21,7 @@ fn scrolling_up_loads_the_blocks_above_and_lets_go_of_those_far_below() {
         host.refresh();
     }
 
-    assert_eq!(
-        glyph_run_tops(host.force_frame()),
-        [212.0, 300.0]
-    );
+    assert_eq!(glyph_run_tops(host.force_frame()), [212.0, 300.0]);
     host.send_scroll(wheel(-1.0));
     assert_eq!(host.refresh(), None);
     assert_eq!(
