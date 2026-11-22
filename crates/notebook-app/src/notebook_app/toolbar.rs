@@ -115,6 +115,22 @@ impl NotebookApp {
         self.apply_action(Action::EditMenuWanted { after_tap_in_place }, time)
     }
 
+    pub(super) fn take_platform_selection_drag(
+        &mut self,
+        started: bool,
+        time: HostTime,
+    ) -> EventOutcome {
+        if !self.platform_runs_selection_gestures() {
+            return EventOutcome::Ignored;
+        }
+        let action = if started {
+            Action::StartPlatformSelectionDrag
+        } else {
+            Action::EndPlatformSelectionDrag
+        };
+        self.apply_action(action, time)
+    }
+
     pub(super) fn hide_toolbar(&mut self) {
         if self.model.toolbar() == ToolbarShowing::Shown {
             self.apply_action(Action::HideToolbar, self.last_event_time);

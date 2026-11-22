@@ -25,6 +25,9 @@ impl ScriptRun {
             ToolbarStep::PlatformAsksForEditMenu { after_tap_in_place } => {
                 self.host.ask_for_edit_menu(after_tap_in_place)?
             }
+            ToolbarStep::PlatformDragsSelection { started } => {
+                self.host.drag_selection_by_platform(started)?
+            }
             ToolbarStep::ExpectToolbar(expected) => return self.check_toolbar(expected),
             ToolbarStep::ExpectChosenHeading(_)
             | ToolbarStep::ExpectToolbarOpacity(_)

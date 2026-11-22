@@ -356,6 +356,12 @@ impl NotebookApp {
             HostEventKind::EditMenuWanted { after_tap_in_place } => {
                 return self.take_edit_menu_wanted(after_tap_in_place, event.time);
             }
+            HostEventKind::PlatformSelectionDragStarted => {
+                return self.take_platform_selection_drag(true, event.time);
+            }
+            HostEventKind::PlatformSelectionDragEnded => {
+                return self.take_platform_selection_drag(false, event.time);
+            }
             HostEventKind::PlatformPasteControlPressed => {
                 return self.run_action(NamedAction::Paste, event.time);
             }

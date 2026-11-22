@@ -14,7 +14,7 @@ use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_phase::MousePhase;
 use crate::script::platform_steps::{change_appearance, press_platform_paste_control};
 
-use crate::script::script_host::ScriptHost;
+use super::ScriptHost;
 
 impl ScriptHost for TestHost<NotebookApp> {
     fn app(&self) -> &NotebookApp {
@@ -201,6 +201,10 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn ask_for_edit_menu(&mut self, after_tap_in_place: bool) -> Result<EventOutcome, String> {
         Ok(self.send_edit_menu_wanted(after_tap_in_place))
+    }
+
+    fn drag_selection_by_platform(&mut self, started: bool) -> Result<EventOutcome, String> {
+        Ok(self.send_platform_selection_drag(started))
     }
 
     fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {

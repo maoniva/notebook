@@ -69,6 +69,17 @@ impl<A: App> ScrollerHost<A> {
         self.deliver(now, HostEventKind::PlatformPasteControlPressed)
     }
 
+    /// Tells the app a finger began dragging the selection by a gesture of the platform's (`started`), or that it
+    /// lifted or the platform took it away.
+    pub fn send_platform_selection_drag(&mut self, started: bool, now: HostTime) -> EventOutcome {
+        let kind = if started {
+            HostEventKind::PlatformSelectionDragStarted
+        } else {
+            HostEventKind::PlatformSelectionDragEnded
+        };
+        self.deliver(now, kind)
+    }
+
     /// Tells the app the platform would show its own edit menu now, after a short tap that left the selection as it
     /// was when `after_tap_in_place`.
     pub fn send_edit_menu_wanted(

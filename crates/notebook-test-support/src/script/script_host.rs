@@ -12,6 +12,8 @@ use notebook_app::NotebookApp;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_phase::MousePhase;
 
+mod test_host;
+
 /// A host a script runs against: the test host, or a real host's window driven by a program.
 ///
 /// The runner takes every step of a script through these calls, so a step means the same on each host
@@ -238,6 +240,16 @@ pub trait ScriptHost {
     fn ask_for_edit_menu(&mut self, after_tap_in_place: bool) -> Result<EventOutcome, String> {
         let _ = after_tap_in_place;
         Err("this host's platform asks for no edit menu of its own".to_owned())
+    }
+
+    /// A finger begins dragging the selection by a gesture of the platform's when `started`, or ends it.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform whose selection gestures the app runs itself.
+    fn drag_selection_by_platform(&mut self, started: bool) -> Result<EventOutcome, String> {
+        let _ = started;
+        Err("this host's platform runs no selection gestures of its own".to_owned())
     }
 
     /// Where the last frame named the platform's paste control, or an error for a host that cannot tell.
