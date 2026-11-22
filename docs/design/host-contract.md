@@ -903,7 +903,13 @@ code units with the platforms' way of placing inserted and marked text, and the 
   `UIStandardTextCursorView`, the platform's own caret view, in the text input view, centred on each point and as
   tall as the caret in the text, while the caret in the text is faded within 15 points of it and grey further away,
   as in `UITextView` (`host_ios::FloatingCaret`). When the finger lifts, the floating caret settles onto the caret in
-  the text and goes. The gesture counts as a drag of the selection by the platform's gesture for the toolbar.
+  the text over 0.06 s and goes. The gesture counts as a drag of the selection by the platform's gesture for the
+  toolbar. Held past the top or the bottom of the text shown, the floating caret scrolls the scroll view as a
+  selection handle held there does, at the same speeds, and keeps its place on screen while the text moves under
+  it; the host puts the caret in the text nearest it, kept within the text shown. The keyboard does not see that
+  scroll: its later points, and its hit tests through `closestPositionToPoint:`, are moved by as much as the text
+  scrolled, so that lifting the finger leaves the selection where the scroll took it. Across notes nothing changes:
+  the input text holds every block on screen, so the keyboard's hit tests reach the notes around the selection.
 
 ### Settled by the iOS editor
 
