@@ -28,6 +28,10 @@ text size the library file holds; making it is not a change.
 | The text size | `u16` | The text size, in whole pixels. | `text_size` |
 | Window focus | `bool` | Whether the window has the keyboard's focus. `false` until the host says so. | part of `caret_blink` |
 
+Phase 2 adds the open sidebars and their arrangement, the current notebook, the note order, the search text, what the
+note list shows, how dates read and the chrome, with the actions that change them: `docs/design/sidebars.md`, "What
+joins the interface model".
+
 With every field written by one function, two checks that exist only because of back doors go: the held typing
 format no longer records the caret it was set at to notice that something else moved the caret, and the toolbar no
 longer has to be withdrawn from each handler that might move the selection. Applying an action lets go of the typing
