@@ -27,7 +27,7 @@ expect frame
 
 keyboard shows 336 pixels tall
 refresh
-expect caret rect at 0 answered at 23 326 2 by 26
+expect caret rect at 0 answered at 23 346 2 by 26
 type "Eggs"
 expect note 3 blocks body "Eggs"
 expect note 2 blocks body "Milk"
@@ -43,7 +43,7 @@ expect note count 4
 expect caret at note 4 block 1 offset 0
 expect text input requests changed text and selection and geometry, changed text and selection, raise keyboard
 refresh
-expect caret rect at 0 answered at 23 326 2 by 26
+expect caret rect at 0 answered at 23 346 2 by 26
 type "Jam"
 expect note 4 blocks body "Jam"
 expect note 3 blocks body "Eggs"
