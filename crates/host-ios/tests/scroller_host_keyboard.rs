@@ -35,6 +35,7 @@ fn hosting() -> ScrollerHost<RecordingApp> {
                 reduce_motion: false,
                 body_text_size: 17,
             },
+            window_focused: false,
         },
         AT_START,
     )

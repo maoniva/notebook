@@ -58,6 +58,7 @@ fn hosting(app: DocumentApp) -> ScrollerHost<DocumentApp> {
                 reduce_motion: false,
                 body_text_size: 13,
             },
+            window_focused: false,
         },
         AT_START,
     )

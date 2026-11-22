@@ -17,14 +17,23 @@ unsafe-folders = [
     "crates/drawing-vello/src/graphics_card/platform_surface",
     "crates/host-apple/src",
     "crates/host-driving/src/macos",
+    "crates/host-ios-scenarios/src",
     "crates/host-ios/src",
     "crates/host-macos/src",
 ]
 
-platform-crates = ["host", "host-apple", "host-driving", "host-ios", "host-linux", "host-macos"]
+platform-crates = [
+    "host",
+    "host-apple",
+    "host-driving",
+    "host-ios",
+    "host-ios-scenarios",
+    "host-linux",
+    "host-macos",
+]
 adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
-test-only = ["notebook-test-support", "host-driving", "host-test-apps"]
-tools = ["notebook-script-driver", "xtask"]
+test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps"]
+tools = ["notebook-script-driver", "notebook-ios-scenarios", "xtask"]
 kit = [
     "geometry",
     "drawing",
@@ -35,6 +44,7 @@ kit = [
     "host-apple",
     "host-driving",
     "host-ios",
+    "host-ios-scenarios",
     "host-linux",
     "host-macos",
     "host-shared",
@@ -50,7 +60,7 @@ kit = [
 3 = ["notebook-editor", "notebook-drawing", "interface-kit"]
 4 = ["notebook-toolbar"]
 5 = ["notebook-app"]
-6 = ["notebook-desktop", "notebook-ios", "notebook-script-driver", "xtask"]
+6 = ["notebook-desktop", "notebook-ios", "notebook-ios-scenarios", "notebook-script-driver", "xtask"]
 
 [[heavy]]
 kind = "graphics and windowing"
@@ -72,7 +82,15 @@ kind = "Apple binding"
 libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
 # drawing-vello reaches them only through wgpu's Metal backend, and calls none itself. host-linux reaches them only
 # through winit's and clipboard-rs's code for Apple targets, which it never builds.
-crates = ["host-apple", "host-driving", "host-ios", "host-linux", "host-macos", "drawing-vello"]
+crates = [
+    "host-apple",
+    "host-driving",
+    "host-ios",
+    "host-ios-scenarios",
+    "host-linux",
+    "host-macos",
+    "drawing-vello",
+]
 
 [[heavy]]
 kind = "SQLite"

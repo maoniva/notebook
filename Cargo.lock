@@ -886,6 +886,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "host-ios-scenarios"
+version = "0.0.0"
+dependencies = [
+ "host-apple",
+ "host-ios",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
+]
+
+[[package]]
 name = "host-linux"
 version = "0.0.0"
 dependencies = [
@@ -1607,6 +1620,16 @@ name = "notebook-ios"
 version = "0.0.0"
 dependencies = [
  "host-ios",
+ "notebook-app",
+ "notebook-store-sqlite",
+]
+
+[[package]]
+name = "notebook-ios-scenarios"
+version = "0.0.0"
+dependencies = [
+ "host-ios",
+ "host-ios-scenarios",
  "notebook-app",
  "notebook-store-sqlite",
 ]

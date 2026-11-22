@@ -1,6 +1,8 @@
 #!/bin/bash
 # Runs one scenario's steps against the app (mode "app") or the platform's own UITextView (mode "ref"), saving each
-# dump and screenshot to <out>/<mode>-<name>.
+# dump and screenshot to <out>/<mode>-<name>. After launching, it taps the top of the screen, which focuses the text,
+# and dismisses the keyboard's first-use sheet if one shows; with SCENARIO_KEYBOARD_DOWN set it leaves out the tap, so
+# the scenario starts with the keyboard down, as a person finds it at launch.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -11,7 +13,11 @@ mkdir -p "$out"
 scenario="$here/scenario.sh"
 bash "$scenario" keyboards ${SCENARIO_KEYBOARDS:-"en_US@sw=QWERTY;hw=Automatic"} "emoji@sw=Emoji"
 bash "$scenario" launch "$mode"
-bash "$here/hid.sh" tap:330,100 wait:1.5 maybe:Continue
+if [ -n "${SCENARIO_KEYBOARD_DOWN:-}" ]; then
+  bash "$here/hid.sh" maybe:Continue
+else
+  bash "$here/hid.sh" tap:330,100 wait:1.5 maybe:Continue
+fi
 sleep 1.5
 data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
 point() {
