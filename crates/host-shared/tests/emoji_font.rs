@@ -28,7 +28,9 @@ fn ios_finds_apple_color_emoji_in_the_system_or_under_the_simulator_root() {
         PathBuf::from("/System/Library/Fonts/CoreAddition/AppleColorEmoji-160px.ttc")
     );
     assert_eq!(
-        ios_emoji_font_file(Some(Path::new("/var/tmp/notebook-rust/tests/host/RuntimeRoot"))),
+        ios_emoji_font_file(Some(Path::new(
+            "/var/tmp/notebook-rust/tests/host/RuntimeRoot"
+        ))),
         PathBuf::from(
             "/var/tmp/notebook-rust/tests/host/RuntimeRoot/System/Library/Fonts/CoreAddition/AppleColorEmoji-160px.ttc"
         )

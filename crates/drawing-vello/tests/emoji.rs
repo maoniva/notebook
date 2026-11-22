@@ -3,7 +3,9 @@ use std::path::Path;
 use drawing::{Colour, DisplayItem, DisplayList};
 use drawing_vello::ProcessorRenderer;
 use geometry::{Point, Rect, Size};
-use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};
+use text_layout::{
+    EmojiSizing, Fonts, Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle,
+};
 
 use crate::stored_image::assert_matches_stored_image;
 
@@ -43,10 +45,13 @@ pub fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
     ];
     let mut display_list = DisplayList::new();
     display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, top), Size::new(f32::from(WIDTH) + 40.0, 64.0)),
+        rect: Rect::new(
+            Point::new(0.0, top),
+            Size::new(f32::from(WIDTH) + 40.0, 64.0),
+        ),
         colour: paper,
     });
-    for (index, styled_ranges) in [&[][..], &styled_ranges[..]].into_iter().enumerate() {
+    for (line_top, styled_ranges) in [(6.0, &[][..]), (32.0, &styled_ranges[..])] {
         let paragraph = fonts.lay_out_paragraph(
             Paragraph {
                 text: SPREAD,
@@ -56,7 +61,7 @@ pub fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
             WIDTH,
         );
         paragraph.draw(
-            Point::new(20.0, top + 6.0 + 26.0 * index as f32),
+            Point::new(20.0, top + line_top),
             TextColours {
                 ink,
                 highlight: Colour::opaque(255, 226, 120),
@@ -70,7 +75,13 @@ pub fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
 #[test]
 fn emoji_draw_in_colour_whatever_the_ink_and_style_of_their_text() {
     let mut display_list = emoji_lines(0.0, Colour::opaque(30, 30, 40), Colour::WHITE);
-    for item in emoji_lines(64.0, Colour::opaque(230, 230, 225), Colour::opaque(28, 28, 30)).items() {
+    for item in emoji_lines(
+        64.0,
+        Colour::opaque(230, 230, 225),
+        Colour::opaque(28, 28, 30),
+    )
+    .items()
+    {
         display_list.push(item.clone());
     }
     let image = ProcessorRenderer::new().draw(&display_list, 520, 128);

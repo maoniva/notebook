@@ -58,7 +58,6 @@ struct EmojiFont {
     identity: Vec<u8>,
 }
 
-/// An emoji's text and how much wider than its glyph Core Text sets it.
 struct EmojiSpacing {
     text_range: Range<usize>,
     spacing: f32,
@@ -116,7 +115,11 @@ impl Fonts {
         let shared_bytes: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(blob.clone());
         let blob_id = blob.id();
         let mut first_font_family = None;
-        for (family, fonts) in self.font_context.collection.register_fonts(blob.clone(), None) {
+        for (family, fonts) in self
+            .font_context
+            .collection
+            .register_fonts(blob.clone(), None)
+        {
             for font in fonts {
                 let index = font.index();
                 if index == 0 {
@@ -149,7 +152,9 @@ impl Fonts {
     pub fn layout_fingerprint(&self) -> [u8; 8] {
         crate::fingerprint::layout_fingerprint(
             &BUNDLED_FONT_FILES,
-            self.emoji_font.as_ref().map(|emoji| emoji.identity.as_slice()),
+            self.emoji_font
+                .as_ref()
+                .map(|emoji| emoji.identity.as_slice()),
         )
     }
 
@@ -195,7 +200,9 @@ impl Fonts {
                     continue;
                 }
                 for cluster in run.clusters() {
-                    let Some(sized) = emoji.sized.core_text_emoji(run.font_size(), cluster.advance())
+                    let Some(sized) = emoji
+                        .sized
+                        .core_text_emoji(run.font_size(), cluster.advance())
                     else {
                         return Vec::new();
                     };
@@ -252,7 +259,7 @@ impl Fonts {
                 builder.push(StyleProperty::Brush(Highlighted(true)), range);
             }
         }
-        for emoji_presentation in emoji_presentation_ranges(paragraph.text) {
+        for emoji_presentation in characters_asking_for_emoji_presentation(paragraph.text) {
             builder.push(
                 StyleProperty::FontFamily(FontFamily::List(EMOJI_FIRST_FONT_STACK[..].into())),
                 emoji_presentation,
@@ -271,9 +278,7 @@ impl Fonts {
     }
 }
 
-/// Each character with the emoji variation selector after it, with the selector: such a character is drawn from the
-/// emoji font when the font has it, as Core Text draws ©️ and ™️, though a bundled font has a glyph for it.
-fn emoji_presentation_ranges(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+fn characters_asking_for_emoji_presentation(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
     let mut before = None;
     text.char_indices().filter_map(move |(offset, character)| {
         let base = before.replace(offset);

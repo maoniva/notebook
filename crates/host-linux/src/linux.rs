@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use host_contract::{
-    EditMenu, EmojiFont, EmojiFontSizing, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,
+    EditMenu, EmojiFont, EmojiFontSizing, Haptics, HostAbilities, KeyConventions, PointerKind,
+    Scrolling,
 };
 use host_shared::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
 

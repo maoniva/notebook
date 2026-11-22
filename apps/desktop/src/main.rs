@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use geometry::Size;
 use host::window::{WindowOptions, cache_folder, data_folder, emoji_font, run};
-use notebook_app::{APP_IDENTIFIER, ProgramPlaces, ProgramApp};
+use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread;
 
 const WINDOW_TITLE: &str = "Notebook Rust";

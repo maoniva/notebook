@@ -65,8 +65,7 @@ pub struct ParagraphLayout {
 
 type FontDataByBlob = HashMap<(u64, u32), FontData>;
 
-/// The emoji font's blob, and how it is sized.
-pub(crate) type EmojiBlob<'a> = Option<(u64, &'a SizedEmojiFont)>;
+pub type EmojiBlob<'a> = Option<(u64, &'a SizedEmojiFont)>;
 
 impl ParagraphLayout {
     pub(crate) fn from_parley(
@@ -241,9 +240,15 @@ fn glyph_run_of(
     let core_text_emoji = emoji
         .filter(|(blob_id, _)| *blob_id == font.data.id() && font.index == 0)
         .and_then(|(_, sized)| sized.core_text_emoji(run.font_size(), 0.0));
-    let (font_size, shift_right, shift_down) = core_text_emoji.map_or(
-        (run.font_size(), 0.0, 0.0),
-        |emoji| (emoji.drawn_size, emoji.glyph_shift_right, emoji.glyph_shift_down),
+    let (font_size, shift_right, shift_down) = core_text_emoji.map_or_else(
+        || (run.font_size(), 0.0, 0.0),
+        |emoji| {
+            (
+                emoji.drawn_size,
+                emoji.glyph_shift_right,
+                emoji.glyph_shift_down,
+            )
+        },
     );
     Some(GlyphRun {
         font: font_data.clone(),

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use host_test::{TestHost, linux_desktop_state};
-use notebook_app::{ProgramPlaces, ProgramApp};
+use notebook_app::{ProgramApp, ProgramPlaces};
 use notebook_test_support::{
     make_library_file, notes_of_lines, start_storage_that_answers_at_once,
 };

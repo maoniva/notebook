@@ -14,7 +14,8 @@ pub const TEST_EMOJI_FONT: &str = concat!(
     "/../../assets/fonts/test/NotoColorEmoji-Subset.ttf"
 );
 
-const SPREAD: &str = "a😀b👨\u{200d}👩\u{200d}👧\u{200d}👦c🇧🇷d1\u{fe0f}\u{20e3}e\u{2764}\u{fe0f}f👍🏽g";
+const SPREAD: &str =
+    "a😀b👨\u{200d}👩\u{200d}👧\u{200d}👦c🇧🇷d1\u{fe0f}\u{20e3}e\u{2764}\u{fe0f}f👍🏽g";
 
 const WIDE: u16 = 600;
 
@@ -33,10 +34,16 @@ fn each_emoji_is_one_character_for_moving_the_caret() {
     let paragraph = spread();
     let forwards: Vec<usize> =
         std::iter::successors(Some(0), |&offset| paragraph.character_after(offset)).collect();
-    assert_eq!(forwards, [0, 1, 5, 6, 31, 32, 40, 41, 48, 49, 55, 56, 64, 65]);
+    assert_eq!(
+        forwards,
+        [0, 1, 5, 6, 31, 32, 40, 41, 48, 49, 55, 56, 64, 65]
+    );
     let backwards: Vec<usize> =
         std::iter::successors(Some(65), |&offset| paragraph.character_before(offset)).collect();
-    assert_eq!(backwards, [65, 64, 56, 55, 49, 48, 41, 40, 32, 31, 6, 5, 1, 0]);
+    assert_eq!(
+        backwards,
+        [65, 64, 56, 55, 49, 48, 41, 40, 32, 31, 6, 5, 1, 0]
+    );
 }
 
 #[test]
@@ -105,7 +112,10 @@ fn an_emoji_font_changes_the_layout_fingerprint() {
 #[test]
 fn an_emoji_font_that_cannot_be_opened_leaves_the_bundled_fonts() {
     let mut fonts = Fonts::bundled();
-    fonts.add_emoji_font(Path::new("/var/tmp/notebook-rust/no-such-font.ttf"), EmojiSizing::TextSize);
+    fonts.add_emoji_font(
+        Path::new("/var/tmp/notebook-rust/no-such-font.ttf"),
+        EmojiSizing::TextSize,
+    );
     assert_eq!(
         fonts.layout_fingerprint(),
         Fonts::bundled().layout_fingerprint()
@@ -214,6 +224,9 @@ fn draws_from_the_emoji_font(text: &str) -> Vec<bool> {
 
 #[test]
 fn a_character_the_bundled_fonts_cover_is_an_emoji_when_the_emoji_variation_selector_follows_it() {
-    assert_eq!(draws_from_the_emoji_font("a©\u{fe0f}b"), [false, true, false]);
+    assert_eq!(
+        draws_from_the_emoji_font("a©\u{fe0f}b"),
+        [false, true, false]
+    );
     assert_eq!(draws_from_the_emoji_font("a©b"), [false]);
 }

@@ -29,7 +29,10 @@ pub fn font_file_identity(font_file: &[u8]) -> Vec<u8> {
     identity
 }
 
-pub fn layout_fingerprint(bundled_font_files: &[&[u8]], emoji_font_identity: Option<&[u8]>) -> [u8; 8] {
+pub fn layout_fingerprint(
+    bundled_font_files: &[&[u8]],
+    emoji_font_identity: Option<&[u8]>,
+) -> [u8; 8] {
     let hash = mix_bytes(FNV_OFFSET_BASIS, LAYOUT_LIBRARY.as_bytes());
     let hash = mix(hash, LAYOUT_RULES_VERSION);
     let hash = bundled_font_files

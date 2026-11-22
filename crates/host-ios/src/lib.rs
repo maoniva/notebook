@@ -131,8 +131,9 @@ pub const fn data_folder(_identifier: &str) -> Option<PathBuf> {
     None
 }
 
-/// Apple Color Emoji, as [`host_shared::emoji_font::ios_emoji_font_file`] finds it from this process's environment,
-/// sized as Core Text sizes it, or `None` when it is not there or on any platform other than iOS.
+/// Apple Color Emoji, sized as Core Text sizes it, or `None` when it is not there or on any platform other than iOS.
+///
+/// [`host_shared::emoji_font::ios_emoji_font_file`] finds it from this process's environment.
 #[must_use]
 pub fn emoji_font() -> Option<host_contract::EmojiFont> {
     let simulator_root = std::env::var_os("SIMULATOR_ROOT").map(PathBuf::from);
