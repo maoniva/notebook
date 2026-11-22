@@ -30,6 +30,8 @@ is a record of how something behaved or what was available. It is never a reason
 | `ios-edit-menu-animation.md` | How iOS's edit menu grows in and shrinks away (springs from and to a scale of 0.2 about the edge facing the selection, 380 and 450 ms), measured for the toolbar's motion with a finger |
 | `ios-edit-menu-placement.md` | How far iOS's edit menu floats from the selection (15 points, above or below, over a word, several lines or a caret) and which side it takes, measured for the toolbar's place with a finger |
 | `ios-space-bar-caret.md` | Issue #87: what the keyboard calls while the space bar is held and dragged, the floating caret `UITextView` draws in reply, and why the app's caret jumps |
+| `cloudflare-free-plan.md` | Ticket #144: yes, the sync Worker runs within Cloudflare's free plan, with the rows each request reads and writes, a first upload and an ordinary day worked out, the owner's deploying steps, and the Rust crates for HTTPS and the WebSocket without an async runtime |
+| `apple-synced-keychain.md` | Ticket #145: whether the Mac and iPhone apps can share the library key through iCloud Keychain with the signing they have (iPhone yes, ad hoc Mac no), what the Mac would need, and the host ability's calls |
 
 The reports were written on 18 November 2026 and are not kept up to date. Each Phase 0 experiment adds its verdict
 here.

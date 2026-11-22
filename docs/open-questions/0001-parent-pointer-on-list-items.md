@@ -1,6 +1,6 @@
 # A parent pointer on each list item
 
-**Comes up again when:** sync between devices is designed, or indenting an item whose child blocks reach past the
+**Comes up again when:** merged indents from two devices break lists in use, or indenting an item whose child blocks reach past the
 loaded blocks turns out to be slow in use.
 
 **The idea** (the owner's, 20 November 2026): each list item stores the id of its parent list item, or nothing when
@@ -25,3 +25,6 @@ it has none, in place of an indent.
 
 **Where it stands:** ADR 0002 keeps one indent on each block. The round of fixes after Phase 1 loosened the list
 item rule instead, so that no edit changes the indent of a block it does not touch.
+
+Sync's design (`docs/design/sync.md`, 22 November 2026) weighed it again and kept the indent: a block is one
+record, and a merge of indents from two devices may break the list item rule, which `docs/not-yet.md` records.

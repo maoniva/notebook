@@ -1,7 +1,7 @@
 # Roadmap
 
-Phases 0 and 1 are built. Phase 2 is the current work, and its spec is issue #121. Phase 3 has its decisions
-recorded and a ticket in Phase 2, #146, to write its spec. Everything after that is a list of intentions, not a plan.
+Phases 0 and 1 are built. Phase 2 is the current work, and its spec is issue #121. Phase 3's spec is issue #147,
+with its design in `docs/design/sync.md`. Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -95,10 +95,14 @@ settings. Linux shares the Mac's layout.
 
 ## Phase 3: sync
 
-Decided so far (ADR 0017, ADR 0018): everything is encrypted on the device and there are no accounts; the server is
-the Solid rewrite's Cloudflare Worker, kept in TypeScript; the client is new Rust on a thread of its own; a device
-syncs while the app is open; and a minimal settings sheet holds sync's controls. The spec is written by a ticket
-of Phase 2.
+Goal: the same library on every device, encrypted on the device, with no accounts (ADR 0017, ADR 0018). The spec is
+issue #147 and the design is `docs/design/sync.md`.
+
+- The Solid rewrite's Worker in `services/sync`, cut and changed, deployable to Cloudflare's free plan by a script.
+- A Rust client on threads of its own: records, rounds, merge rules that never lose text, and generated tests.
+- The library key in iCloud Keychain, the one way a device gets it for now; a library starts by itself and every
+  device settles on the oldest.
+- Sync always on, with its status at the foot of the notes sidebar, and no settings sheet.
 
 ## After Phase 3
 
