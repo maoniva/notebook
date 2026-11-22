@@ -5,6 +5,7 @@ use notebook_model::{Formats, Kind};
 pub use crate::caret_movement::CaretMovement;
 use crate::key_chords::KeyChord;
 pub use crate::notebook_and_note_ends::{NoteEnd, NotebookEnd};
+pub use crate::sidebar::Sidebar;
 pub use crate::text_size::TextSizeChange;
 
 /// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
@@ -69,6 +70,8 @@ pub enum NamedAction {
     ChangeTextSize(TextSizeChange),
     /// Hides the toolbar and shows the platform's edit menu, as the toolbar's more control does.
     ShowEditMenu,
+    /// Opens the sidebar, or closes it when it is open.
+    ToggleSidebar(Sidebar),
 }
 
 impl NamedAction {
@@ -98,6 +101,7 @@ impl NamedAction {
         !matches!(
             self,
             Self::ShowEditMenu
+                | Self::ToggleSidebar(_)
                 | Self::MoveToNotebookEnd(_)
                 | Self::NewNote
                 | Self::Undo
@@ -463,6 +467,12 @@ pub const ACTIONS: &[ActionRow] = &[
         &[command(ZERO)],
     ),
     row(NamedAction::ShowEditMenu, "show edit menu", &[], &[]),
+    row(
+        NamedAction::ToggleSidebar(Sidebar::Notes),
+        "show or hide notes sidebar",
+        &[control(ONE)],
+        &[command(ONE)],
+    ),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.

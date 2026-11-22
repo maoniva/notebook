@@ -17,6 +17,7 @@ mod loading_in_place;
 mod open_library;
 mod patches;
 mod saving;
+mod sidebars;
 mod summaries;
 mod taking_in;
 mod undoing;

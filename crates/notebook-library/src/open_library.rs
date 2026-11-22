@@ -59,6 +59,7 @@ pub enum AwaitedAnswer {
     Opened,
     WindowPlace,
     TextSize,
+    Sidebars,
     Launch {
         blocks_before: u32,
         blocks_after: u32,
@@ -73,7 +74,9 @@ pub enum AwaitedAnswer {
 impl AwaitedAnswer {
     pub const fn brings_blocks(&self) -> bool {
         match self {
-            Self::Opened | Self::WindowPlace | Self::TextSize | Self::Saved => false,
+            Self::Opened | Self::WindowPlace | Self::TextSize | Self::Sidebars | Self::Saved => {
+                false
+            }
             Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(_) => true,
         }
     }
@@ -99,8 +102,8 @@ pub struct OpenLibrary {
 }
 
 impl OpenLibrary {
-    /// Asks the storage thread at the end of `storage` to open the library file at `path` and read its text size,
-    /// without waiting.
+    /// Asks the storage thread at the end of `storage` to open the library file at `path` and read the window's place,
+    /// the text size and the sidebars, without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -122,6 +125,7 @@ impl OpenLibrary {
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
         library.send(StorageRequest::ReadTextSize, AwaitedAnswer::TextSize);
+        library.send(StorageRequest::ReadSidebars, AwaitedAnswer::Sidebars);
         library
     }
 

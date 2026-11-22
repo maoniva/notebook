@@ -2,7 +2,7 @@ use drawing::Colour;
 use host_contract::PointerKind;
 use text_layout::{ParagraphStyle, TextColours};
 
-use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring};
+use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -48,6 +48,10 @@ pub struct Theme {
     pub disabled_ink: Colour,
     /// The fill behind a label's highlighted text.
     pub label_highlight: Colour,
+    /// The spring a sidebar opens and closes on.
+    pub panel_spring: SpringTimes,
+    /// The hairline along a sidebar's inner edge.
+    pub pane_border: Colour,
 }
 
 /// The sizes controls are laid out with, in pixels, for one kind of pointer.
@@ -96,6 +100,23 @@ pub struct ControlSizes {
     pub selection_gap: u16,
     /// The least room between a bar of controls and the sides of the area it is placed in.
     pub bar_edge_room: u16,
+    /// How wide the place that drags a sidebar's inner edge is, centred on the edge.
+    pub sidebar_edge_handle_width: u16,
+    /// How thick the hairline along a sidebar's inner edge is.
+    pub sidebar_hairline_width: u16,
+    /// How wide the button that opens a sidebar is.
+    pub sidebar_button_width: u16,
+    /// How tall the button that opens a sidebar is.
+    pub sidebar_button_height: u16,
+    /// How far in from the top of the area and from its side the button that opens a sidebar sits.
+    pub sidebar_button_inset: u16,
+    /// The room between the window's own buttons and the button that opens the left sidebar, where the platform
+    /// draws its buttons over the area.
+    pub sidebar_button_gap: u16,
+    /// The width and height of the picture on the button that opens a sidebar.
+    pub sidebar_button_picture_size: u16,
+    /// The radius of the corners of the fill of the button that opens a sidebar, under the pointer.
+    pub sidebar_button_corner_radius: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.
@@ -128,6 +149,14 @@ impl ControlSizes {
         bar_gap: 8,
         selection_gap: 8,
         bar_edge_room: 12,
+        sidebar_edge_handle_width: 16,
+        sidebar_hairline_width: 1,
+        sidebar_button_width: 28,
+        sidebar_button_height: 26,
+        sidebar_button_inset: 12,
+        sidebar_button_gap: 8,
+        sidebar_button_picture_size: 18,
+        sidebar_button_corner_radius: 6,
         label: ParagraphStyle {
             font_size: 14,
             line_height: 18,
@@ -171,6 +200,14 @@ impl ControlSizes {
         bar_gap: 8,
         selection_gap: 15,
         bar_edge_room: 16,
+        sidebar_edge_handle_width: 16,
+        sidebar_hairline_width: 1,
+        sidebar_button_width: 28,
+        sidebar_button_height: 26,
+        sidebar_button_inset: 12,
+        sidebar_button_gap: 8,
+        sidebar_button_picture_size: 18,
+        sidebar_button_corner_radius: 6,
         label: ParagraphStyle {
             font_size: 17,
             line_height: 22,
@@ -262,6 +299,16 @@ impl Theme {
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
         label_highlight: Colour::opaque(255, 236, 153),
+        panel_spring: SpringTimes {
+            response_millis: 320,
+            damping_percent: 85,
+        },
+        pane_border: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 18,
+        },
     };
 
     /// Light ink on a dark row, for a mouse.
@@ -289,6 +336,12 @@ impl Theme {
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),
         label_highlight: Colour::opaque(94, 80, 24),
+        pane_border: Colour {
+            red: 255,
+            green: 255,
+            blue: 255,
+            alpha: 61,
+        },
         ..Self::LIGHT
     };
 

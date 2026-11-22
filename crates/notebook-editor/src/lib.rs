@@ -45,13 +45,14 @@ mod list_marker_reach;
 mod new_note_pull;
 mod notebook_and_note_ends;
 mod pointer_selecting;
+mod sidebar;
 mod text_commands;
 mod text_size;
 mod typing;
 mod unit_boundaries;
 
 pub use actions::{
-    ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, TextSizeChange,
+    ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, Sidebar, TextSizeChange,
     action_for_key, action_named,
 };
 pub use caret_blink::CaretBlink;
@@ -64,8 +65,8 @@ pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
     Action, Applied, Ask, Composition, ContentChange, InterfaceModel, LoadedNotebook,
-    NamedActionReads, NoteBlockCount, ReadFirst, StepPatch, TextInputChange, TextRange,
-    ToolbarShowing, TypingFormat, WindowFocus,
+    NamedActionReads, NoteBlockCount, OpenSidebars, ReadFirst, StepPatch, TextInputChange,
+    TextRange, ToolbarShowing, TypingFormat, WindowFocus,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};

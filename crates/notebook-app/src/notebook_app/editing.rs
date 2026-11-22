@@ -7,7 +7,6 @@ use notebook_model::{BlockId, NoteId, Time};
 
 use super::NotebookApp;
 use crate::block_layouts::LayingOut;
-use crate::environment::text_layout_environment;
 
 impl NotebookApp {
     pub(super) fn report_own_change(&mut self, text: bool) {
@@ -54,7 +53,7 @@ impl NotebookApp {
         self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
             self.lay_out_loaded_blocks(
-                text_layout_environment(state, self.model.text_size()),
+                self.text_layout_environment(state, self.model.text_size()),
                 LayingOut::EveryLoadedBlock,
             );
         }

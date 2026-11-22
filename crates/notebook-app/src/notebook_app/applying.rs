@@ -14,7 +14,6 @@ use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookApp;
-use crate::environment::picture;
 use crate::new_ids::NewIds;
 
 struct AppNotebook<'a> {
@@ -153,12 +152,13 @@ impl NotebookApp {
         action: Action,
         reads_made: &[ReadFirst],
     ) -> Result<Applied, ReadFirst> {
+        let text_left = self
+            .host_state
+            .map(|state| f32::from(self.picture(state).text_left));
         let mut notebook = AppNotebook {
             library: &self.library,
             layouts: &self.layouts,
-            text_left: self
-                .host_state
-                .map(|state| f32::from(picture(state).text_left)),
+            text_left,
             notes: OnceCell::new(),
             reads_made,
             new_ids: &mut self.new_ids,
@@ -327,6 +327,7 @@ impl NotebookApp {
             self.caret_blink.restart(time);
             self.requests.push(HostRequest::Frame);
         }
+        self.follow_open_sidebars(before.model.open_sidebars(), time);
         self.start_text_input();
     }
 

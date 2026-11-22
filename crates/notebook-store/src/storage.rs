@@ -11,6 +11,7 @@ use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::read_around::read_around;
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
+use crate::sidebars::read_sidebars;
 use crate::text_size::read_text_size;
 use crate::window_place::read_window_place;
 
@@ -256,6 +257,7 @@ fn answer<D: Database>(
         StorageRequest::ReadTextSize => {
             Ok(StorageAnswer::TextSize(read_text_size(open(library)?)?))
         }
+        StorageRequest::ReadSidebars => Ok(StorageAnswer::Sidebars(read_sidebars(open(library)?)?)),
         StorageRequest::ReadAtLaunch(launch) => {
             let notebook = read_at_launch(open(library)?, &launch)?;
             Ok(StorageAnswer::ReadAtLaunch(notebook.map(Box::new)))

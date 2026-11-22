@@ -26,6 +26,7 @@ impl DescribesControls for NotebookApp {
             });
         }
         self.describe_new_note_control(&mut descriptions);
+        self.describe_sidebars(&mut descriptions);
         if let Some(toolbar) = self
             .toolbar
             .toolbar

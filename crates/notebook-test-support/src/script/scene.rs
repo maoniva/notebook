@@ -63,7 +63,15 @@ pub struct Scene {
     pub launched_at: Time,
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
+    pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
     pub first_step_line: usize,
+}
+
+/// Which sidebars open at a first launch, when the library file holds none the device kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SidebarsAtFirstLaunch {
+    Closed,
+    TheApps,
 }
 
 /// How many blocks read from storage the app lays out in one frame.
@@ -93,6 +101,7 @@ enum SceneWord {
     LaunchedAt,
     DefaultTextSize,
     BlocksLaidOutInAFrame,
+    SidebarsAtFirstLaunch,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -106,6 +115,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         "blocks laid out in a frame",
         SceneWord::BlocksLaidOutInAFrame,
     ),
+    ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -138,6 +148,7 @@ pub struct SceneLines {
     launched_at: Option<Time>,
     default_text_size: Option<DefaultTextSize>,
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
+    sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
 }
 
 impl SceneLines {
@@ -177,15 +188,11 @@ impl SceneLines {
                 read_app_area(&mut values)?,
                 "an app area",
             )?,
-            SceneWord::LaunchedAt => {
-                let date = values.word("a date as yyyy-mm-dd")?;
-                let time = values.word("a time as hh:mm:ss")?;
-                set_once(
-                    &mut self.launched_at,
-                    utc_time(&date.text, &time.text)?,
-                    "a launch time",
-                )?;
-            }
+            SceneWord::LaunchedAt => set_once(
+                &mut self.launched_at,
+                read_launch_time(&mut values)?,
+                "a launch time",
+            )?,
             SceneWord::DefaultTextSize => set_once(
                 &mut self.default_text_size,
                 read_default_text_size(&mut values)?,
@@ -195,6 +202,11 @@ impl SceneLines {
                 &mut self.blocks_laid_out_in_a_frame,
                 read_blocks_laid_out_in_a_frame(&mut values)?,
                 "how many blocks are laid out in a frame",
+            )?,
+            SceneWord::SidebarsAtFirstLaunch => set_once(
+                &mut self.sidebars_at_first_launch,
+                read_sidebars_at_first_launch(&mut values)?,
+                "the sidebars at first launch",
             )?,
         }
         values.end()
@@ -252,9 +264,18 @@ impl SceneLines {
             blocks_laid_out_in_a_frame: self
                 .blocks_laid_out_in_a_frame
                 .unwrap_or(BlocksLaidOutInAFrame::Every),
+            sidebars_at_first_launch: self
+                .sidebars_at_first_launch
+                .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
         })
     }
+}
+
+fn read_launch_time(values: &mut Values<'_>) -> Result<Time, String> {
+    let date = values.word("a date as yyyy-mm-dd")?;
+    let time = values.word("a time as hh:mm:ss")?;
+    utc_time(&date.text, &time.text)
 }
 
 fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
@@ -295,6 +316,17 @@ fn read_blocks_laid_out_in_a_frame(
     Ok(BlocksLaidOutInAFrame::Blocks(
         values.number("a whole number of blocks, or \"of the app\"")?,
     ))
+}
+
+fn read_sidebars_at_first_launch(values: &mut Values<'_>) -> Result<SidebarsAtFirstLaunch, String> {
+    if values.next_is("closed") {
+        values.exactly("closed")?;
+        return Ok(SidebarsAtFirstLaunch::Closed);
+    }
+    values.exactly("of")?;
+    values.exactly("the")?;
+    values.exactly("app")?;
+    Ok(SidebarsAtFirstLaunch::TheApps)
 }
 
 fn set_once<T>(place: &mut Option<T>, value: T, what: &str) -> Result<(), String> {

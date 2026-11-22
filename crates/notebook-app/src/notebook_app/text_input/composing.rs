@@ -8,7 +8,6 @@ use notebook_drawing::{
 use notebook_editor::{Action, Composition};
 use notebook_model::{Block, BlockId};
 
-use crate::environment::text_layout_environment;
 use crate::notebook_app::NotebookApp;
 
 impl NotebookApp {
@@ -109,12 +108,8 @@ impl NotebookApp {
             .layouts
             .get(&id)
             .and_then(notebook_drawing::BlockLayout::list_number);
-        let layout = lay_out_block(
-            &mut self.fonts,
-            block,
-            list_number,
-            text_layout_environment(state, self.model.text_size()),
-        );
+        let environment = self.text_layout_environment(state, self.model.text_size());
+        let layout = lay_out_block(&mut self.fonts, block, list_number, environment);
         let height = i64::from(layout.height());
         let height_before = self
             .layouts

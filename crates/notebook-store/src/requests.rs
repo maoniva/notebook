@@ -219,6 +219,25 @@ pub struct SavedWindowPlace {
     pub maximised: bool,
 }
 
+/// One sidebar as the device last had it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SavedSidebar {
+    /// Whether it was open.
+    pub open: bool,
+    /// Its width, in whole pixels.
+    pub width: u32,
+}
+
+/// The sidebars as the device last had them, beside the notebook view on the desktop: each `None` until the person
+/// first opens, closes or resizes it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SavedSidebars {
+    /// The notes sidebar.
+    pub notes: Option<SavedSidebar>,
+    /// The info sidebar.
+    pub info: Option<SavedSidebar>,
+}
+
 /// The text layout environment a save's heights were measured in, and when the save was made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MeasuredEnvironment {
@@ -254,6 +273,8 @@ pub struct Save {
     pub window_place: Option<SavedWindowPlace>,
     /// The text size the person chose on this device, in whole pixels, when it changed.
     pub text_size: Option<u32>,
+    /// The sidebars, when they changed.
+    pub sidebars: Option<SavedSidebars>,
 }
 
 /// A request to the storage thread.
@@ -265,6 +286,8 @@ pub enum StorageRequest {
     ReadWindowPlace,
     /// Read the text size the person chose on this device.
     ReadTextSize,
+    /// Read the sidebars as this device last had them.
+    ReadSidebars,
     /// The read at launch.
     ReadAtLaunch(LaunchRequest),
     /// Read the blocks beside a block.
@@ -288,6 +311,8 @@ pub enum StorageAnswer {
     WindowPlace(Option<SavedWindowPlace>),
     /// The text size the person chose on this device, in whole pixels. `None` when they never changed it.
     TextSize(Option<u32>),
+    /// The sidebars as this device last had them.
+    Sidebars(SavedSidebars),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read.

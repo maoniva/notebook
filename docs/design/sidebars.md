@@ -284,7 +284,7 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 
 | | Linux | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `HostRequest::SetMinimumWindowSize(Size)` | winit's least inner size; a window under it is widened at once, on the right | `contentMinSize`, widened likewise | ignored | kept for a script to read; widens its area at once |
+| `HostRequest::SetMinimumWindowSize(Size)` | winit's least inner size; a window under it is widened at once, on the right | `contentMinSize`, widened likewise | ignored | kept for a script to read, without keeping its area to it |
 | `HostAbilities::window_growth` | `EitherSide` on X11, `RightSide` on Wayland, where a program cannot move its window, and `Never` while maximised or full screen | `EitherSide`, and `Never` in full screen | `Never` | what the test says |
 | `HostRequest::GrowWindow { left, right, motion }` | resizes at once, moving the window left by `left` on X11; `motion` is ignored (`docs/not-yet.md`) | sets the window's frame, on the spring `motion` names (#139), within the screen's visible frame | never sent | widens its area at once, up to a width the test may set |
 | A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum | none: no trackpad | sent on to the app, by the nesting rule it already plays |
@@ -319,6 +319,7 @@ after an action. The ticket that adds a field adds it to the glossary's **Interf
 | The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote`, `SwitchNotebook` and `ShowRecentlyDeleted` empty it | asking storage for the matches, and dropping an answer to an older text |
 | What the note list shows | `NoteListShows`: `Notes`, `RecentlyDeleted` | Whether the note list shows the notebook's notes or its deleted ones | `ShowRecentlyDeleted`, `ShowNotes`; `SwitchNotebook` goes back to `Notes` | reading the rows |
 | How dates read | `DatesRead`: `Full`, `Relative` | Whether the info sidebar's dates read as "3 days ago" | `ToggleRelativeDates` | saving it |
+| The notebook view's focus | `bool` | Whether the notebook view has the keyboard's focus, beside window focus; `true` at launch. The `KeyboardFocus` that decides it is `notebook-app`'s (`docs/design/controls.md`, "The keyboard's focus") | `FocusNotebookView(bool)`, which the shell sends when the focus moves onto the notebook view or off it (#129) | nothing: drawing leaves out the caret while it is `false`, as for an unfocused window |
 | The chrome | `ChromeShowing` | Whether typing or Escape hid the chrome, whether it rests after a scroll, and which sidebars show in full ("When chrome fades") | `Type`, `Compose`, `Cancel`, `ToggleSidebar`, `ShowChrome`, `RestChrome`, `KeepSidebarInFull` | nothing: drawing reads it |
 
 A device keeps the open sidebars, the current notebook, the note order and how dates read, and the sidebars'
@@ -339,8 +340,10 @@ person presses one.
 | The opacity each chrome region is drawn at, and which region the pointer is over | The shell's chrome fading | Animation, and hover |
 | The minute at which relative dates were last worked out | The info sidebar | A timer |
 
-Which control has the keyboard's focus is `docs/design/controls.md`'s to place. This note needs one thing of it:
-typing into a field of the kit is not the model's `Type`, so it never hides the chrome.
+Which control has the keyboard's focus is `docs/design/controls.md`'s to place, in a `KeyboardFocus` that
+`notebook-app` holds. The model holds only the one fact about it that a rule reads, the notebook view's focus, in the
+table above. This note needs one more thing of it: typing into a field of the kit is not the model's `Type`, so it
+never hides the chrome.
 
 ## The actions the sidebars add
 
@@ -497,7 +500,8 @@ not laid out is far outside the viewport on that side, where the estimated place
 
 ## Scripts
 
-The steps a script needs for the sidebars, which #126 writes into `docs/design/scripts.md` in the form it gives:
+The steps a script needs for the sidebars, which #126 wrote into `docs/design/scripts.md` ("The sidebars") for the
+notes sidebar, the text column, the window's least size and its growths; #128 and #138 add the rest:
 
 - reading a sidebar's shown rectangle and progress, and the text column's rectangle, as literals;
 - reading the window's least size and each growth the app asked for, and setting the widest the test host's area

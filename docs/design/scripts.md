@@ -44,12 +44,13 @@ host starts the app there, at host time zero:
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
 | `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
+| `sidebars at first launch of the app`, `sidebars at first launch closed` | Which sidebars open when the library file holds none the device kept: the app's own, the notes sidebar alone on the desktop, or none |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
 text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
-default, such as `default-text-size`, names `default text size of the app`. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
+default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 688 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
 default text size its scene says, too; the real program run by `screenshot` and `speed` opens at the app's own.
 
 ### A library written in the script
@@ -160,7 +161,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect blocks drawn at <y> <y> ...` | How far below the top of the app area the last frame drew each block it drew, in notebook order, in pixels to a hundredth: a list drag draws blocks away from their block tops, and a host's scroller between whole pixels draws them at its device pixel |
 | `expect lifted item drawn at <x> <y>` | The last frame drew a list item lifted by a list drag with its first block's top left corner at that point of the app area; `expect no lifted item` when it drew none |
-| `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
+| `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab`, `grabbing` or `resize sideways` |
 | `expect scroller moves <name> <offset> of <extent> for <how>, ...` | The changes of the scroller named `name` the app asked for since the last such expectation of it, each with its offset, its extent and how the host applies it (`jump`, `animate` or `keep motion`); `expect scroller moves <name> none` when there were none. A change of its region alone counts too. |
 | `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
@@ -203,6 +204,23 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
 | `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
+
+### The sidebars
+
+| Step | Meaning |
+|---|---|
+| `window grows on either side`, `window grows on the right only`, `window grows never` | The host reports from now on that it can widen its window on either side, only on the right, as on Wayland, or not at all, as while maximised: a `StateChanged` with `window_growth` changed. Only the test host can. |
+| `widest app area <w>` | From now on the test host widens its app area for a growth the app asks for only up to `w` pixels, as a screen's width bounds a window's. Only the test host can. |
+
+| Expectation | What it checks |
+|---|---|
+| `expect notes sidebar shown <x> <y> <w> by <h> progress <p>` | The part of the app area the notes sidebar covers now, and how far open it is from 0 to 1, each to a hundredth; a closed sidebar is `0 0 0 by <h> progress 0`. It fails on a host whose pointer is a finger, which has no sidebars yet. |
+| `expect text column <x> <y> <w> by <h>` | Where the text column lies now: the part of the app area the notebook view lays its text in, with the side margin on each side, to a hundredth of a pixel |
+| `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
+| `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
+
+The notes sidebar is described as `group "Notes sidebar"` while any of it shows, and its button as
+`button "Show notes sidebar"`, shown `on` while the sidebar is open.
 
 ### A control by its role and label
 

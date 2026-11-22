@@ -19,7 +19,8 @@ fn open_small_library_in(state: HostState) -> (TestHost<NotebookApp>, ScratchFol
     let storage = notebook_test_support::start_storage_that_answers_at_once()
         .expect("the storage thread starts");
     let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
-        .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE);
+        .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE)
+        .with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default());
     (TestHost::new(app, state), test_folder)
 }
 

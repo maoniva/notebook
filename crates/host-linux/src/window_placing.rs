@@ -1,5 +1,5 @@
 use geometry::Size;
-use host_contract::{App, HostEventKind, HostTime, ScreenPosition, WindowPlace};
+use host_contract::{App, HostEventKind, HostTime, ScreenPosition, WindowGrowth, WindowPlace};
 
 use super::window_host::WindowHost;
 
@@ -11,6 +11,8 @@ pub struct WindowReport {
     pub position: Option<ScreenPosition>,
     /// Whether the window is maximised.
     pub maximised: bool,
+    /// Whether the window fills the screen.
+    pub full_screen: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -30,7 +32,12 @@ impl<A: App> WindowHost<A> {
     /// after every move and after every resize, once [`Self::resize`] has told the app of the new surface.
     ///
     /// While the window is maximised, the place keeps the size and position it had before, which it returns to.
+    ///
+    /// It tells the app whether it can grow the window, and on which side, when that changed: on neither side while
+    /// the window is maximised or fills the screen, on the right only where the platform does not tell a program
+    /// where its window is, as on Wayland, since there it cannot move it either, and on either side otherwise.
     pub fn report_window(&mut self, report: WindowReport, now: HostTime) {
+        self.follow_window_growth(window_growth(report), now);
         let size = self.state().area.size;
         if !report.maximised {
             self.placing.before_maximised = Some((size, report.position));
@@ -49,5 +56,15 @@ impl<A: App> WindowHost<A> {
         }
         self.placing.sent = Some(place);
         self.deliver(now, HostEventKind::WindowPlaced(place));
+    }
+}
+
+const fn window_growth(report: WindowReport) -> WindowGrowth {
+    if report.maximised || report.full_screen {
+        WindowGrowth::Never
+    } else if report.position.is_some() {
+        WindowGrowth::EitherSide
+    } else {
+        WindowGrowth::RightSide
     }
 }

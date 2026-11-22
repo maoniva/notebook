@@ -9,7 +9,7 @@ use notebook_view::NotebookView;
 
 use super::NotebookApp;
 use crate::block_layouts::LayingOut;
-use crate::environment::{body_line_height, picture};
+use crate::environment::body_line_height;
 use crate::settings::SCROLL_LINE_IN_TEXT_LINES;
 
 pub(super) const NOTEBOOK_SCROLLER: ScrollerName = ScrollerName("notebook");
@@ -108,7 +108,7 @@ impl NotebookApp {
                 self.notebook_view_scrolling
                     .scroller_fraction(state.area.scale)
             }),
-            ..picture(state)
+            ..self.picture(state)
         }
     }
 

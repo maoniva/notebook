@@ -6,6 +6,7 @@ use crate::error::StoreError;
 use crate::library_file::in_write_transaction;
 use crate::requests::{NoteToPut, NotebookToPut, Save, ViewportAnchorToSave};
 use crate::rows::{block_values, id_value, number_value, time_value};
+use crate::sidebars::save_sidebars;
 use crate::text_size::save_text_size;
 use crate::window_place::save_window_place;
 
@@ -47,6 +48,9 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         }
         if let Some(place) = &save.window_place {
             save_window_place(database, place)?;
+        }
+        if let Some(sidebars) = &save.sidebars {
+            save_sidebars(database, sidebars)?;
         }
         Ok(())
     })

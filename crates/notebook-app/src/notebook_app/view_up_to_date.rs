@@ -5,7 +5,6 @@ use notebook_drawing::lay_out_block;
 use text_layout::TextLayoutEnvironment;
 
 use crate::block_layouts::LayingOut;
-use crate::environment::text_layout_environment;
 use host_contract::HostRequest;
 use notebook_editor::Action;
 
@@ -33,7 +32,7 @@ impl NotebookApp {
         } else {
             laying_out
         };
-        let environment = text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.model.text_size());
         if self.far_read_has_come() {
             match (laying_out, self.layout_amount_left_in_frame) {
                 (LayingOut::EveryLoadedBlock, _) => {

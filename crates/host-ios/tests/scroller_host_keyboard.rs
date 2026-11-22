@@ -14,6 +14,7 @@ const PHONE: ViewSize = ViewSize {
     width: 402.0,
     height: 874.0,
     scale: 3.0,
+    window_buttons: None,
     covered: Insets {
         top: 62.0,
         right: 0.0,

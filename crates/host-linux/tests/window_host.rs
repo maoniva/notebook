@@ -43,6 +43,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 scale: Scale(1.0),
                 covered: Insets::ZERO,
                 keyboard: None,
+                window_buttons: None,
             },
             abilities: HostAbilities {
                 primary_pointer: PointerKind::Mouse,
@@ -55,6 +56,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 edit_menu: host_contract::EditMenu::None,
                 paste_control: host_contract::PasteControl::Drawn,
                 covered_top: host_contract::CoveredTop::Backed,
+                window_growth: host_contract::WindowGrowth::EitherSide,
             },
             preferences: Preferences {
                 appearance: Appearance::Light,

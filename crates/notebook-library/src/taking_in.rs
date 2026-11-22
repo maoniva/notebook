@@ -33,6 +33,9 @@ impl OpenLibrary {
             (AwaitedAnswer::TextSize, StorageAnswer::TextSize(text_size)) => {
                 self.saving.take_in_saved_text_size(text_size);
             }
+            (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
+                self.saving.take_in_sidebars(sidebars);
+            }
             (
                 AwaitedAnswer::Launch {
                     blocks_before,

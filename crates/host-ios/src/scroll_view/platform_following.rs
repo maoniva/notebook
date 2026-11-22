@@ -105,6 +105,7 @@ impl HostScrollView {
             width: bounds.size.width,
             height: bounds.size.height,
             scale: if scale > 0.0 { scale } else { 1.0 },
+            window_buttons: None,
             covered: insets(self.safeAreaInsets()),
         }
     }

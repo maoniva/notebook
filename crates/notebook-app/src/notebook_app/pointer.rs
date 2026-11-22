@@ -21,6 +21,9 @@ impl NotebookApp {
         if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
             return outcome;
         }
+        if let Some(outcome) = self.sidebars_take_pointer(&pointer, time) {
+            return outcome;
+        }
         let toolbar_shown_at_down = self.model.toolbar() == ToolbarShowing::Shown;
         if pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down {
             self.hide_toolbar();
@@ -156,6 +159,9 @@ impl NotebookApp {
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
         if self.toolbar_contains(point) {
             return HitKind::Toolbar;
+        }
+        if self.sidebars_hold(point) {
+            return HitKind::Control;
         }
         if self.new_note_control_contains(point)
             || self.list_marker_at(point, self.primary_pointer()).is_some()

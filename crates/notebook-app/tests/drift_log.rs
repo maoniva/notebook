@@ -31,7 +31,8 @@ fn the_drift_log_writes_no_drift_after_the_first_frame_and_no_paper_in_place_of_
     let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
     let written = WrittenLines::default();
     let app = DriftLog::new(
-        NotebookApp::new(storage, path, LAUNCH_TIME, 0),
+        NotebookApp::new(storage, path, LAUNCH_TIME, 0)
+            .with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default()),
         Box::new(written.clone()),
     );
     let mut host = TestHost::new(app, linux_desktop_state(WINDOW));

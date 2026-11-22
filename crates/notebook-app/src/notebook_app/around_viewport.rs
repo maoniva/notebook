@@ -6,7 +6,7 @@ use notebook_view::NotebookView;
 
 use super::NotebookApp;
 use crate::block_layouts::{LayingOut, list_numbers};
-use crate::environment::{body_line_height, text_layout_environment};
+use crate::environment::body_line_height;
 use crate::settings::{MOST_SCREENS_READ_AHEAD, SCREENS_KEPT_AROUND_VIEWPORT};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +78,7 @@ impl NotebookApp {
             return 0;
         };
         let (mut above, mut below) = laid_out_reach(view);
-        let environment = text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.model.text_size());
         let loaded = self.library.loaded_blocks();
         let numbers = list_numbers(self.library.list_numbering_before_loaded(), loaded);
         let mut laid_out = 0;
