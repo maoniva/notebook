@@ -41,5 +41,8 @@ pub const PING_FRAME: &str = r#"{"type":"ping"}"#;
 /// The server's answer to a ping.
 pub const PONG_FRAME: &str = r#"{"type":"pong"}"#;
 
+/// The code the server closes a socket with when its session is not good.
+pub const UNAUTHORIZED_CLOSE_CODE: u16 = 4401;
+
 /// The code the server closes a socket with when its library is deleted.
 pub const LIBRARY_DELETED_CLOSE_CODE: u16 = 4404;

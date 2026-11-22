@@ -28,7 +28,10 @@ pub use device::{
     RegistrationProblem, SessionSignature, SignPub, auth_message,
 };
 pub use envelope::{ENVELOPE_OVERHEAD, Subkey};
-pub use frames::{ClientFrame, LIBRARY_DELETED_CLOSE_CODE, PING_FRAME, PONG_FRAME, ServerFrame};
+pub use frames::{
+    ClientFrame, LIBRARY_DELETED_CLOSE_CODE, PING_FRAME, PONG_FRAME, ServerFrame,
+    UNAUTHORIZED_CLOSE_CODE,
+};
 pub use identifiers::{
     DeviceId, LibraryId, NotAllowed, RecordKind, RecordName, RefusalMessage, SessionToken, Writer,
 };
