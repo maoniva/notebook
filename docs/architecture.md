@@ -41,6 +41,10 @@ These are words for how the code is built. They are defined here and kept out of
 - **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout
   and interface kit crates are kit crates.
 - **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
+- **Sync contract**: the one interface between the app and whatever syncs its library: the messages that pass between
+  them, in `notebook-sync-contract` (ADR 0019, `docs/design/sync.md`, "The sync contract").
+- **Sync engine**: the code behind the sync contract, which talks to the server, merges, and keeps its own tables in
+  the library file. Its crates are listed under `sync-engine` in `layers.toml`, and nothing of the app depends on one.
 - **Script**: a text file of input and actions that is run against the app through the test host, or against the
   real program through the script driver. `docs/design/scripts.md` gives its format.
 
@@ -94,6 +98,10 @@ client meets it only over HTTP and its socket, so no crate depends on it and no 
 `livetree task sync-worker-dev` runs it locally, and `livetree task sync-worker` runs the contract scenarios of
 `sync-test-server` against its test build under `wrangler dev` (`docs/tasks.md`).
 
+`sync-protocol` and `sync-test-server` are the first crates of the sync engine. The rest of it, and
+`notebook-sync-contract`, which the app depends on in its place, are in `docs/design/sync.md`, "Crates", and join
+the table above when their code lands.
+
 Code that only a test or a test tool runs, such as a driven window, a trace of scrolling or the iPhone's scenario
 hooks, lives in a test-only
 crate, which the programs that ship cannot depend on (ADR 0016, `docs/design/host-crates.md`).
@@ -123,7 +131,8 @@ and `notebook-ios` are the programs in `apps/` that ship, `notebook-script-drive
 a script against the real program (`docs/design/driving-a-host.md`), `notebook-ios-scenarios` is the iPhone program
 the text input scenarios install (`tools/ios-scenarios/`), and `xtask` holds the checks. Those three are tools, the
 only programs that may use the test-only crates. The file also lists the
-kit crates and which crates may see each heavy library, and the folders where `unsafe` may appear.
+kit crates and which crates may see each heavy library, the folders where `unsafe` may appear, and the crates of
+the sync engine.
 
 ### Rules a check enforces
 
@@ -158,6 +167,11 @@ kit crates and which crates may see each heavy library, and the folders where `u
 11. Only the interface kit talks to the host about scrolling. Every region that scrolls is an
     `interface_kit::ScrollView`, so no crate but the kit crates, the adapters, the test-only crate and the tools
     names a host's scroller: `Scroller`, `SetScroller`, `RemoveScroller` or `ScrollerMoved` (ADR 0015).
+12. The app sees sync only through the sync contract. A crate of the sync engine, listed under `sync-engine` in
+    `layers.toml`, is depended on only by the engine's other crates, by the programs and tools of the top layer,
+    which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
+    library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
+    engine can take its place without changing them (ADR 0019).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
@@ -187,8 +201,10 @@ screen:
    and the view without changing them, and the host presents one frame.
 7. Later, on the storage thread, `notebook-store` writes the unsaved blocks.
 
-Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 with a patch that some
-other device planned; a move of the selection it causes is an action.
+Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 too: the sync engine
+hands `notebook-app` a remote change through the sync contract, `notebook-library` saves any unsaved edit it would
+meet, has storage write it, and applies what was written as a patch that is not an undo step
+(`docs/design/sync.md`, "Applying a slice"). A move of the selection it causes is an action.
 
 One edit is still planned outside an action: an empty library's first note, which `notebook-app` plans and applies
 itself (`docs/not-yet.md`, "The interface model").

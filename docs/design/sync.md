@@ -18,6 +18,12 @@ ADR 0017 says a device gets the key in three ways; for now there is one, iCloud 
 in `docs/not-yet.md`. ADR 0012 gains one named wait ("Applying a slice"). ADR 0008 holds: sync adds two plain
 threads and no runtime. `docs/architecture.md` gains the crates, layers and threads below when their code lands.
 
+The owner decided on 22 November 2026, after this note was first written, that the sync engine must be replaceable
+without changing the app, the editor, the library's own behaviour or the sidebars (ADR 0019). The app sees sync only
+through the sync contract ("The sync contract"); the merge happens in the engine alone ("Applying a slice"); and the
+engine's tables are its own, in the library file ("The tables sync adds"). "What replacing the engine would consist
+of" says what that buys.
+
 **What this note assumes of Phase 2's tables.** Phase 2's storage note (#124) is not written yet. Sync assumes that
 after Phase 2:
 
@@ -345,7 +351,90 @@ the client sends exactly these fields (after the changes in "The server"):
 
 ## The tables sync adds
 
-Four tables, created by the library file version that brings sync, through Phase 2's upgrade step:
+Sync keeps its state in the library file, so that what is queued, agreed and applied is written in the same
+transaction as the notebooks, notes and blocks it is about. The tables have two owners (ADR 0019):
+
+| Tables | Owner | What they hold |
+|---|---|---|
+| `unsynced_changes`, `unsynced_change_numbers`, and the triggers that fill them | `notebook-store` | The **change queue**: which notebooks, notes and blocks changed on this device and have not been settled |
+| `sync_library`, `sync_records`, `sync_held` | the sync engine, `notebook-sync` | This engine's own state: its library, what it and the server agreed on, and what it could not read |
+
+Storage knows that content changed. It knows no record name, payload, version, base, cursor, library or server,
+and none of the merge rules: those are this engine's, and `notebook-store` holds no statement that names a `sync_`
+table.
+
+### The change queue, which is storage's
+
+```sql
+CREATE TABLE unsynced_changes (
+    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 2),
+    id BLOB NOT NULL CHECK (length(id) = 16),
+    change_number INTEGER NOT NULL,
+    PRIMARY KEY (content_kind, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE unsynced_change_numbers (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    next_change_number INTEGER NOT NULL DEFAULT 1
+) STRICT;
+INSERT INTO unsynced_change_numbers (only_row) VALUES (1);
+```
+
+`content_kind` is 0 for a notebook, 1 for a note and 2 for a block, fixed forever as storage's kinds are. One row
+for each notebook, note or block changed on this device since it was last settled. It holds no value: whoever reads
+the queue reads the row as it is then, so a queue row never goes stale.
+
+**Every write queues what it changed.** Triggers on `notebooks`, `notes` and `blocks` put a row in the queue for
+every insert, update and delete, in the transaction that made the change, so no write path can forget, as storage's
+other triggers keep its rebuildable values:
+
+```sql
+CREATE TRIGGER block_change_queued_on_insert AFTER INSERT ON blocks BEGIN
+    INSERT INTO unsynced_changes (content_kind, id, change_number)
+        VALUES (2, NEW.id, (SELECT next_change_number FROM unsynced_change_numbers))
+        ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
+    UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
+END;
+```
+
+and the same `AFTER UPDATE` and `AFTER DELETE` (with `OLD.id`) on `blocks`, and on `notebooks` (kind 0) and `notes`
+(kind 1). The note's triggers name their columns, `AFTER UPDATE OF notebook_row, created, modified, written,
+deleted ON notes`, so the rebuildable counts that block triggers keep on a note do not queue it. Each update
+trigger carries a `WHEN` that compares the content columns of `OLD` and `NEW`, since a save's put names every
+column: a note or block put without a change raises no change number, so a save of one block does not make storage
+refuse a change from another device to its neighbours ("Applying a slice").
+
+**The queue rule.** A row's `change_number` is raised by every change to its notebook, note or block, and the
+counter never goes back, so a number is never given twice. A reader takes a row's number with the content, and
+**settles** it when it has dealt with what it read, which removes the row only if its number is still the one read:
+
+```sql
+DELETE FROM unsynced_changes WHERE content_kind = :kind AND id = :id AND change_number = :change_number;
+```
+
+So a change made while its push was on the network stays queued, and goes in the next push, against the version that
+push just made. The same number guards writing a change from another device ("Applying a slice").
+
+**Why the queue is storage's and not the engine's.** The owner's decision gives the engine its tables, and the queue
+was weighed as one of them. It stays with storage for reasons of its own:
+
+- **Only storage can promise it.** "Every library write queues what it changed in the same transaction" is a
+  promise about every write path of `notebook-store`. The triggers sit on storage's tables and name its columns;
+  which of a note's columns are content and which are rebuildable is storage's knowledge; and an upgrade step that
+  makes `notes` or `blocks` again drops their triggers, which the same step must put back. Triggers written in
+  another crate would break silently at the first such step.
+- **It holds none of this engine's rules.** A row says "this block changed", with a number. Any engine that sends
+  what changed on the device needs exactly that, so replacing the engine does not touch it.
+- **It queues with no engine.** A program built with no server address, or run where the key store is unavailable,
+  still queues every change, so nothing is missed when sync starts.
+
+Storage's tests, on real files, show every kind of write queuing, and the queue rule keeping a row changed after it
+was read. `docs/design/storage.md` gains these two tables and their triggers with the ticket that builds them
+(#151), as one more version by the rules of "Upgrading a file".
+
+### The engine's tables
+
+Three tables, in the library file, that only `notebook-sync` reads and writes:
 
 ```sql
 CREATE TABLE sync_library (
@@ -357,7 +446,6 @@ CREATE TABLE sync_library (
     cursor_floor INTEGER NOT NULL DEFAULT 0,
     session_token TEXT,
     session_expires INTEGER,
-    next_outbox_seq INTEGER NOT NULL DEFAULT 1,
     left_library_id BLOB CHECK (left_library_id IS NULL OR length(left_library_id) = 16)
 ) STRICT;
 INSERT INTO sync_library (only_row) VALUES (1);
@@ -371,13 +459,6 @@ CREATE TABLE sync_records (
     PRIMARY KEY (record_kind, id)
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE sync_outbox (
-    record_kind INTEGER NOT NULL CHECK (record_kind BETWEEN 0 AND 2),
-    id BLOB NOT NULL CHECK (length(id) = 16),
-    seq INTEGER NOT NULL,
-    PRIMARY KEY (record_kind, id)
-) STRICT, WITHOUT ROWID;
-
 CREATE TABLE sync_held (
     name TEXT PRIMARY KEY,
     version INTEGER NOT NULL,
@@ -386,7 +467,7 @@ CREATE TABLE sync_held (
 ) STRICT;
 ```
 
-`record_kind` is 0 for a notebook, 1 for a note and 2 for a block, fixed forever as storage's kinds are.
+`record_kind` has the numbers of the queue's `content_kind`.
 
 | Table, column | Why |
 |---|---|
@@ -395,50 +476,59 @@ CREATE TABLE sync_held (
 | `device_id` | The device id this file last synced as. A device that finds another id here is holding a copy of another device's file, and forgets every version (below, "A copied library file"). |
 | `generation`, `cursor_seq`, `cursor_floor` | The pull cursor, `{generation, seq, floor}`, written in the same transaction as the last records of the page it ends. |
 | `session_token`, `session_expires` | The session ("Signing in"). |
-| `next_outbox_seq` | The counter the outbox rule needs. |
 | `left_library_id` | A younger library this device left while joining the oldest, until the server has deleted it and its key is gone from the key store. |
 | `sync_records` | One row for each record the server and this device have agreed on. |
 | `version` | The server's version of that agreement. Null after joining another library: the bytes still say what was last agreed, but the version belongs to the library left. |
 | `base` | The payload last agreed, as bytes: the base of every three-way merge. |
 | `unconfirmed` | Set on every row when a pull starts from 0, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has. |
-| `sync_outbox` | One row for each record changed on this device since it was last agreed. It holds no payload: the payload is rebuilt from the row when it is pushed, so an outbox row never goes stale. |
 | `sync_held` | Records pulled and not applied ("Records that cannot be read"); `reason` 1 cannot be read, 2 newer format, 3 waits for its note or notebook; `tried` is when it was last tried. |
 
-The library key, the device key and the server's address are not in the file. Everything here but the outbox is
-rebuildable from the server by pulling from 0, though not cheaply.
+The library key, the device key and the server's address are not in the file. Everything in these three tables is
+rebuildable from the server by pulling from 0, though not cheaply; the change queue is not.
 
-### Every write queues what it changed
+### How the engine's tables live in the file and are reached
 
-Triggers on `notebooks`, `notes` and `blocks` put a row in `sync_outbox` for every insert, update and delete, in
-the transaction that made the change, so no write path can forget, as storage's other triggers keep its rebuildable
-values:
+`notebook-store` gains two things that name no engine: **file parts**, by which another crate owns tables in the
+library file, and **part work**, by which that crate reads and writes on the storage thread.
 
-```sql
-CREATE TRIGGER block_queued_on_insert AFTER INSERT ON blocks BEGIN
-    INSERT INTO sync_outbox (record_kind, id, seq)
-        VALUES (2, NEW.id, (SELECT next_outbox_seq FROM sync_library))
-        ON CONFLICT (record_kind, id) DO UPDATE SET seq = excluded.seq;
-    UPDATE sync_library SET next_outbox_seq = next_outbox_seq + 1;
-END;
-```
+**A file part** is a name, a version number and one step for each version, as the file itself has
+(`docs/design/storage.md`, "The version number"). The engine's part is named `sync`.
 
-and the same `AFTER UPDATE` and `AFTER DELETE` (with `OLD.id`) on `blocks`, and on `notebooks` (kind 0) and `notes`
-(kind 1). The note's triggers name their columns, `AFTER UPDATE OF notebook_row, created, modified, written,
-deleted ON notes`, so the rebuildable counts that block triggers keep on a note do not queue it.
+- **The program names the parts** when it starts the storage thread, before any file is opened. Storage keeps each
+  part's number in a table of its own, `file_parts (name TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT`.
+- **At `Open`**, after the file's own upgrade steps and under the copy they keep, storage runs each named part's
+  missing steps, each in one transaction with the part's new number. No write of content can come before them.
+- **A part of a newer number than the program's refuses the file**, as a file of a newer version is refused, never
+  misread. A part the program does not name is left alone: its tables are another engine's, and with the change
+  queue storage's, leaving them unattended loses nothing.
+- **A part's tables start with its name**, `sync_`, and its statements name no other table. The part has the test
+  storage has for itself: it fails when the part's tables change and its number does not.
 
-**The outbox rule.** A row's `seq` is raised by every change to its record. A push reads a row's `seq` with the
-record, and when the server has saved it, removes the row only if its `seq` is still the one it read:
+**Part work** is a value the engine sends the storage thread, which runs it in one transaction, between its other
+requests and in the order it arrived. Storage does not know what it does. It is given a `PartTransaction`:
 
-```sql
-DELETE FROM sync_outbox WHERE record_kind = :kind AND id = :id AND seq = :seq;
-```
+| `PartTransaction` gives | For |
+|---|---|
+| The `Database` interface | The part's own statements, on its own tables |
+| Reading notebooks, notes and blocks by id, as `notebook-model` values, each with its change number when queued | Rebuilding payloads, and the local copy of a merge |
+| The blocks of a note, and the block holding an order key in a note | Order keys, and deleting a note's records |
+| Reading the change queue: up to a count of rows after a change number, oldest first, with what each names | Pushing |
+| Settling a queue row, by the queue rule | A record the server saved |
+| Queuing every notebook, note and block | Joining |
 
-So a change made while its push was on the network stays queued, and goes in the next push, against the version that
-push just made. The same rule guards applying a pulled change ("Applying a slice").
+Everything in the lower five rows is storage's own code and statements; the part's statements are only the first.
+So one piece of part work reads a record's row, its change number and its `sync_records` row together, in one visit
+to the storage thread, as one request of storage's own did in this note's first form.
 
-Triggers queue too much rather than too little: an applied remote change queues its record as well. The transaction
-that applies it then removes that row when the record now equals what the server holds, so only a merge that
-differs from the server's copy stays queued.
+- **Part work carries its own way to answer**, the engine's channel, so storage has no reply type for it and still
+  has one caller of its requests, the interface thread.
+- **Part work never writes a notebook, note or block.** `PartTransaction` gives no way to. Content from another
+  device is written by storage's own request, `ApplyRemoteChange` ("Applying a slice"), which the interface thread
+  sends.
+- **Part work is short.** A piece reads or writes at most 64 rows, so a save sent behind it waits under 1 ms; the
+  speed check measures saves while a pull is applied.
+- **Rule 4 gains one place.** Database queries appear in `notebook-store`, and in `notebook-sync`'s module of
+  statements for its own tables. The check learns that place when the module lands (#151).
 
 ## Rounds
 
@@ -451,15 +541,16 @@ its backoff. One round runs at a time; a reason that comes during a round starts
 - **Pull before push,** so a push meets as few conflicts as possible and merges happen against the newest copy.
 - **Backoff**: a failed connection retries after 2 s, doubling to 60 s while the app is in front; `retry` waits the
   `retryAfter` the server gave; `internal` doubles from 30 s to 15 minutes. Coming to the front retries at once.
-- **At `Background`** the round under way finishes its request, a push starts if the outbox holds rows, and the socket
-  closes. A device syncs only while the app is open.
+- **At `Background`** the round under way finishes its request, a push starts if the change queue holds rows, and the
+  socket closes. A device syncs only while the app is open.
 
 ### Pulling
 
 `POST /lib/:id/pull` from the stored cursor answers a page of at most 400 records or 2,000,000 bytes, in the order
 the server numbered them. The sync thread opens and decodes each record, then applies the page in slices. The cursor
-is written with the page's last slice, so a crash part way through a page pulls the page again, and every record
-already applied is skipped because its version equals the stored one.
+is written by the receipt of the page's last remote change, the one that leaves none of the page's records refused, so
+a crash part way through a page pulls the page again, and every record already applied is skipped because its version
+equals the stored one.
 
 - **A record whose version equals `sync_records.version`** is this device's own push coming back, or one already
   applied: skipped.
@@ -472,42 +563,75 @@ already applied is skipped because its version equals the stored one.
 
 ### Applying a slice
 
-A slice is at most 32 records. It is applied in five steps, so that a remote change reaches the open library through
-step 4 of the change path as a patch (`docs/architecture.md`, "How a change flows"), and storage's tables never hold
-a merge the open library has not taken in.
+A slice is at most 32 records. It reaches the library as a **remote change**, the one way the sync contract brings
+content in ("The sync contract"), in five steps, so that it reaches the open library through step 4 of the change
+path (`docs/architecture.md`, "How a change flows"), and storage's tables never hold a value the open library has
+not taken in.
 
-1. **The sync thread reads** the slice's records from storage: each one's row, its `sync_records` row and its
-   outbox `seq`, and for a block, any other block of its note holding its order key.
+1. **The sync thread reads** the slice's records from storage, in one piece of part work: each one's notebook, note
+   or block as stored, its `sync_records` row and its change number in the change queue, and for a block, any other
+   block of its note holding its order key.
 2. **The sync thread merges** each record with the rules below: the base, the row as stored, and the server's copy.
-   The outcome of each is a value to store, the server's payload and version as the new base, and whether the record
-   stays queued (when the merge differs from the server's copy). Merging off the storage thread keeps storage's
-   transactions short.
-3. **It sends the slice to the interface thread** as a remote patch, and wakes it.
-4. **The interface thread takes it in**, at the next `WokenByThread`, one slice a turn:
-   - a block or note in the patch that has unsaved edits in the open library is merged again, the stored value as
-     base, the unsaved one as local and the patch's as remote, and the result stays unsaved, to go out with the next
-     ordinary save;
-   - order keys are repaired against the loaded blocks, unsaved ones too ("Order keys");
-   - it sends storage one `ApplyRemote` request and **waits for its answer**. In one transaction, for each record
-     whose outbox `seq` is still what step 1 read, it writes the stored value, the base and the version, and removes
-     the outbox row unless the record stays queued; it writes the cursor if the slice ends a page; it refuses the
-     other records;
-   - it applies what storage wrote to the open library through `notebook-library`'s one applier, as a patch that is
-     not an undo step; cuts the undo history ("Undo"); moves the selection by an action when the patch moved its
-     text; lays out the changed blocks that are loaded; and updates the note heights it estimates;
-   - it tells the sync thread which records were refused.
-5. **The sync thread reads the refused records again** and merges them anew: a save of the person's landed between
-   steps 1 and 4.
+   The outcome of each is a value to store or a removal, the server's payload and version as the new base, and
+   whether the record stays queued (when the merge differs from the server's copy). Merging off the storage thread
+   keeps storage's transactions short.
+3. **It sends the interface thread a remote change**, and wakes it. A remote change is storage's type and names
+   nothing of the engine's:
 
-Why the wait in step 4. Every save of the open library is sent by the interface thread to the one storage thread, in
-order. If the interface sent `ApplyRemote` and carried on, a save sent after it could write a block from before the
-remote change over the merge. Waiting means nothing else is sent between writing a remote change and taking it into
-the open library. A slice of 32 rows is a write like a save of a few blocks; the budget below holds it under 1 ms.
-This is a named wait to add to ADR 0012's list, for the same reason as the wait for a save.
+   | Part of a remote change | What it is |
+   |---|---|
+   | Its items | For each notebook, note or block: its id; the whole value to store, or that it is removed; the change number step 1 read for it, or that it was not queued; and whether it stays queued |
+   | Its receipt | Part work of the engine's, which storage runs in the transaction that writes the items, after them, told which were written. This engine's receipt writes each written record's base and version, and the cursor |
+
+4. **The interface thread takes it in**, at the next `WokenByThread`, one remote change a turn. `notebook-app`
+   hands it to `notebook-library`, which:
+   - **saves first.** When the open library holds an unsaved edit in a note the change names, the note itself or
+     any block of it, or to a notebook it names, it saves those edits now, as an ordinary save, and waits for it as
+     for any save;
+   - sends storage one `ApplyRemoteChange` request and **waits for its answer**. In one transaction storage writes
+     each item whose change number is still the one step 1 read, and removes the queue row that writing it made
+     unless the item stays queued. It refuses an item whose number moved, and one whose write would break a rule of
+     the tables, such as a block whose place another block holds or whose note is gone. Then it runs the receipt;
+   - applies what storage wrote to the open library through its one applier, as a patch that is not an undo step,
+     and says which blocks changed.
+
+   `notebook-app` then cuts the undo history ("Undo"); moves the selection by an action when the change moved its
+   text; lays out the changed blocks that are loaded; updates the note heights it estimates; and tells the sync
+   thread which items were refused.
+5. **The sync thread reads the refused records again** and merges them anew: a save of the person's landed between
+   steps 1 and 4, or was made by step 4 itself.
+
+**How an arriving change meets unsaved blocks: it never does.** The library saves them first, the save raises their
+change numbers, storage refuses those items, and the sync thread merges them again, now against the saved text, with
+the same rules as any other merge. So there is one place a merge happens, the sync thread, and one copy it merges
+against, the row in storage. `notebook-library` holds no merge rule and does not depend on `notebook-merge`
+(ADR 0019).
+
+- **An unsaved block the engine could not have seen** is covered the same way. A block made on this device and not
+  yet saved may hold the order key an arriving block has. The save writes it; storage then refuses the arriving
+  block, whose place is held; and the sync thread, reading again, finds both and repairs the keys ("Order keys").
+- **Saving a note's edits, not every edit.** Typing in one note while a large pull applies to others forces no
+  save. A change to the note being typed in forces one save for each remote change that names it, which is one
+  save of the kind the app makes 800 ms after every edit, made sooner.
+- **The cost** is that such a change reaches the screen one visit to the sync thread later, a few milliseconds, and
+  that a person who types into a block without a pause of that length keeps another device's change to the same
+  note waiting. Their own text is saved each time, nothing is lost, and the change lands at the first pause.
+- **Why not merge in the library**, as this note first had it: the stored value as base, the unsaved one as local
+  and the arriving one as remote, with order keys repaired against the loaded blocks. It saved the early save and
+  the second visit. It also put this engine's merge rules inside the open library, ran them in two places against
+  two different bases, and made every other engine carry them or break the library. The case it speeds up needs
+  two devices changing one note within the 800 ms before a save.
+
+Why the wait for `ApplyRemoteChange`. Every save of the open library is sent by the interface thread to the one
+storage thread, in order. If the interface sent the request and carried on, a save sent after it could write a
+block from before the remote change over the merge. Waiting means nothing else is sent between writing a remote
+change and taking it into the open library. A slice of 32 rows is a write like a save of a few blocks; the budget
+below holds it under 1 ms. This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
+save.
 
 **A slice never keeps a save waiting longer than one slice.** The storage thread does one request at a time, so a
 save sent while a slice is written waits for it. A slice is 32 records so that it costs under 1 ms on the Linux
-machine; the sync thread's own reads are at most 64 rows for the same reason. Budgets to add to
+machine; the sync thread's own part work reads at most 64 rows for the same reason. Budgets to add to
 `docs/architecture.md`, measured by `livetree task speed` while 20,000 records of the large generated library are
 pulled and applied:
 
@@ -515,22 +639,25 @@ pulled and applied:
 |---|---|
 | Saving 3 unsaved blocks while a pull is applied | 95 in 100 within 3 ms, as now |
 | The work for one keystroke while a pull is applied | 95 in 100 within 3 ms, as now |
-| Taking in one slice on the interface thread, from the wake to its patch applied, laying out what is loaded | 95 in 100 within 2 ms |
-| Writing one slice on the storage thread (`ApplyRemote`) | 95 in 100 within 1 ms |
+| Taking in one remote change on the interface thread, from the wake to its patch applied, laying out what is loaded, when it forces no save | 95 in 100 within 2 ms |
+| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 1 ms |
 
-The slice size is a count, not a time, so a test with a fixed clock applies the same slices every run. If the budget
-fails, the count shrinks.
+A remote change that forces a save adds that save, which has the budget of the first row. The slice size is a
+count, not a time, so a test with a fixed clock applies the same slices every run. If the budget fails, the count
+shrinks.
 
 **A note never holds no block.** Records arrive in the order the other device pushed them, which is notebooks, then
 notes, then blocks, so a note normally arrives before its blocks and a block's replacement in the same push. When a
 page ends with a live note holding no block, as when its blocks were removed on one device and its new ones are still
-on another, the sync thread gives it one empty body block, as an ordinary patch that is pushed like an edit.
+on another, the sync thread gives it one empty body block, as an item of a remote change that stays queued, so it is
+pushed like an edit.
 
 ### Pushing
 
-1. **Read the outbox**, 64 rows at a time, oldest `seq` first, with each record's row, base and version.
-2. **Rebuild each payload** from its row. A payload equal to its base has nothing to send: its outbox row is removed
-   by the outbox rule. A record with no row and no base never reached the server: removed the same way.
+1. **Read the change queue**, 64 rows at a time, oldest change number first, with each record's row, base and
+   version.
+2. **Rebuild each payload** from its row. A payload equal to its base has nothing to send: its queue row is settled
+   by the queue rule. A record with no row and no base never reached the server: settled the same way.
 3. **Build a batch** of at most 400 records and 2,000,000 sealed bytes: saves of notebooks, then notes, then blocks,
    so the other device meets each before what names it; then deletions, in the order of "Deleting". A record held
    as a newer format is left out.
@@ -539,8 +666,8 @@ on another, the sync thread gives it one empty body block, as an ordinary patch 
 
 | Result | What the device does |
 |---|---|
-| `saved(version)` | Base := the payload sent, version := `version`, and remove the outbox row by the outbox rule, in one storage request |
-| `deleted` | Remove the `sync_records` row, and the outbox row by the outbox rule |
+| `saved(version)` | Base := the payload sent, version := `version`, and settle the queue row by the queue rule, in one piece of part work |
+| `deleted` | Remove the `sync_records` row, and settle the queue row by the queue rule |
 | `conflict(server record)` | Apply the server's copy as a pulled record, in a slice; the merge, if it differs, stays queued and goes in the next pass |
 | `tombstone(version)` | The record was deleted on the server: an edit meets a delete ("Deleting") |
 | `notFound` | The server has no record and no tombstone of it, such as one pruned after 90 days: send it again as a create |
@@ -548,7 +675,7 @@ on another, the sync thread gives it one empty body block, as an ordinary patch 
 A round makes at most 8 passes, so two devices that keep conflicting cannot loop for ever; what is left waits for the
 next round.
 
-**A lost reply** leaves the outbox row and the old version. The next push sends the same save against the old
+**A lost reply** leaves the queue row and the old version. The next push sends the same save against the old
 version and gets `conflict` with the record it already wrote; the merge finds local and remote equal and adopts the
 server's version. The Worker carries no request ids, and needs none.
 
@@ -562,15 +689,16 @@ day's rows written, about 33,000 records (`docs/not-yet.md`).
 | Interrupted | What survives, and what the next round does |
 |---|---|
 | A pull, part way through a page | The cursor from before the page; the page is pulled again, and what was applied is skipped by version |
-| Applying a slice | Nothing of the slice, or all of it: `ApplyRemote` is one transaction |
-| A push, before its reply | The outbox rows and old versions; replayed, as for a lost reply |
+| Applying a slice | Nothing of its remote change, or all that was not refused, with the receipt: `ApplyRemoteChange` is one transaction |
+| A push, before its reply | The queue rows and old versions; replayed, as for a lost reply |
 | A push, after its reply and before the bases were written | The same |
 | Joining, at any step | `sync_library` says which library the file is on and which it left; each step is checked again from the start |
 
 ## Merge rules
 
 Each rule is a pure function in `notebook-merge`, from the base, this device's copy and the server's copy to one
-result, the same on every device and every run. A record with no base is merged as if each field had no base:
+result, the same on every device and every run. Only the sync thread calls them, and this device's copy is always
+the row in storage ("Applying a slice"). A record with no base is merged as if each field had no base:
 equal values are kept, and otherwise the server's wins, except where a rule below says more. Each rule's reason is
 its own, and each is guarded by generated-input tests (`proptest`, a seeded run of 256 cases on every test run, and
 a stored file of the cases that once failed), listed with it.
@@ -653,8 +781,8 @@ The deleted state is a plain field, with two exceptions:
 
 When a notebook arriving or merged has a name another notebook already has, by Phase 2's comparison without regard
 to case, the notebook created later (by created, then by id) takes the name followed by a space and the smallest
-whole number from 2 that makes it unique: `Journal 2`, then `Journal 3`. The rename is an ordinary patch, pushed like
-an edit.
+whole number from 2 that makes it unique: `Journal 2`, then `Journal 3`. The rename is an item of a remote change
+that stays queued, so it is pushed like an edit.
 
 - **Why the later one.** Every device works out the same answer from the two notebooks alone, so two devices that
   both rename make the same name, and their merge finds them equal. The older notebook is the one the person has had
@@ -666,14 +794,15 @@ an edit.
 
 Two devices can make the same order key in one note, such as both pressing Return at the end of the same block. When
 an arriving or merged block's place is held by another block of the same note, the block with the smaller id keeps
-the key, and the other gets `between(the key, the next key in the note)`, as an ordinary patch, pushed like an edit
-(`docs/not-yet.md`'s row on it is removed by this).
+the key, and the other gets `between(the key, the next key in the note)`, as an item of a remote change that stays
+queued, so it is pushed like an edit (`docs/not-yet.md`'s row on it is removed by this).
 
 - **Why the smaller id.** Any rule both devices can work out alone would do; ids are unique, so it always decides,
   and both devices repairing make the same key, which their merge finds equal. The moved block lands right after the
   one that kept the key, next to where both devices put it.
-- The interface thread runs the same rule against the loaded blocks, unsaved ones too, when it takes a slice in, so a
-  save never meets `blocks_in_order`'s uniqueness.
+- An unsaved block is no exception: the library saves it before the remote change is written, storage refuses an
+  arriving block whose place it holds, and the sync thread repairs the keys when it reads again ("Applying a slice").
+  So neither a save nor a remote change meets `blocks_in_order`'s uniqueness, and the rule runs in one place.
 - Generated: after any arrivals, keys in a note are unique, the smaller id of each collision keeps its key, and the
   new key lies between its neighbours.
 
@@ -715,9 +844,9 @@ every note in it has been. Every edit to a block changes its note's modified, so
 bases, drops the queued deletions of them and of its notebook, and the next pull brings the remote edits. Pushing
 the note first means the server never holds a block whose note it has deleted.
 
-**A pulled deletion** of a record that this device has queued (its row or any record it needs has an outbox row) is
-not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its blocks, and
-its `sync_records` row with it.
+**A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change
+queue) is not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its
+blocks, and its `sync_records` row with it.
 
 ## Undo
 
@@ -737,7 +866,7 @@ contact with a library and when it moves from a younger library into the oldest.
 
 1. **Admit** this device to the library ("Admission"), sign in and `prepare`, for the generation.
 2. **Point the file at the library**: `library_id`, the generation and a cursor of 0; forget every version and keep
-   every base; queue every notebook, note and block in the outbox.
+   every base; queue every notebook, note and block in the change queue.
 3. **Pull everything** and apply it, merging as above. Records with ids both sides hold merge against the kept bases,
    which is why the bases stay: a device moving between two libraries that hold the same notes finds the same
    records and merges them as edits, instead of keeping both copies of every block.
@@ -745,7 +874,7 @@ contact with a library and when it moves from a younger library into the oldest.
    device's library, named `Notebook`, every note in it blank. It holds nothing the person wrote. One the person
    renamed or wrote in stays, and is numbered if its name is taken.
 5. **Push everything queued.**
-6. **Leave the younger library**, when there was one: once its outbox is empty, `DELETE /lib/<younger>` with a
+6. **Leave the younger library**, when there was one: once the change queue is empty, `DELETE /lib/<younger>` with a
    session there, then delete its key from the key store, which removes it from every device. `left_library_id`
    holds it until both are done, so a crash finishes the job at the next launch.
 
@@ -790,47 +919,89 @@ A copy then merges into the library like any device's notes, instead of replayin
 
 ## Threads and crates
 
+### The sync contract
+
+The app does not know what syncs it. Between `notebook-app` and the sync engine stands the **sync contract**, the
+crate `notebook-sync-contract`: the messages below, and the two ends they pass between. `notebook-app` depends on
+it and on no crate of the engine; the engine's crates are everything listed under `sync-engine` in `layers.toml`,
+and a check keeps every crate but them, the programs and the test-only crates from depending on one (rule 12, ADR
+0019). The library, the editor and the sidebars see the same and less: the notes sidebar takes `SyncStatus`,
+`notebook-library` takes storage's remote change, and `notebook-editor` sees nothing of sync.
+
+| To the engine | When |
+|---|---|
+| `Foreground`, `Background`, `Close` | The lifecycle |
+| `Saved` | A save was answered, so the change queue may hold more |
+| `ChangeApplied { change, refused }` | Step 4 of "Applying a slice" is done for the remote change of that number |
+| `KeyStoreAnswered(KeyStoreAnswer)` | The host answered a key store request the engine asked for |
+
+| To the app | What the app does |
+|---|---|
+| `Status(SyncStatus)` | Shows the sync status |
+| `RemoteChange { change, remote_change }` | Takes it in ("Applying a slice") |
+| `AskKeyStore(KeyStoreRequest)` | Sends the host service, and passes its reply back |
+
+- **The app's end is `SyncEngine`**, made over a `SyncEngineLink` as `Storage` is over a `StorageLink`: sending
+  never waits, messages are taken when the interface thread is woken, and the app hands the link a function that
+  wakes it, which calls the host's `ThreadWaker` (`docs/design/host-contract.md`, "Wakes from another thread").
+- **The program makes the engine and hands the app its end**, as it starts the storage thread and hands the app
+  `Storage`. A program built with no server address makes none, the app holds no `SyncEngine`, and no sync status
+  is shown. The app sends `Close` in place of the first `Foreground` when the host's `secrets` ability is
+  `Unavailable`.
+- **The rules of the contract**, which every engine keeps:
+  - it starts nothing before the first `Foreground`, and sends nothing after `Close`;
+  - it never writes a notebook, note or block. Content from another device enters only as a remote change;
+  - it sends one remote change at a time, the next after `ChangeApplied` for the one before;
+  - the app answers each `AskKeyStore` once, in the order asked;
+  - the newest `Status` is the one shown.
+- **It depends on `notebook-model` and `notebook-store`** and nothing else: a remote change is storage's type, and
+  its items are model values. The key store requests are the contract's own three, read every key of a store,
+  write one and delete one, for the library keys or the device key, with bytes that print as their count alone.
+  `notebook-app` turns them into the host's `ReadSecrets`, `WriteSecret` and `DeleteSecret` with the service names,
+  so the engine does not see the host contract, and a test's service names stay the app's to pass.
+- **Why a crate of its own.** The messages are neither storage's (the status, the key store and the lifecycle are
+  nothing a table holds) nor the library's (the engine would then depend on the whole open library to name a
+  message, and the notes sidebar on it for a status). The host contract is a kit crate and may not hold a
+  notebook's types. A small crate at layer 2 is seen by the app and the sidebar above it and by the engine beside
+  them, and holds no behaviour.
+- **Two things stand behind it from the start**: the sync thread of `notebook-sync-net`, and the multi-device
+  harness, which steps the same engine with no thread ("Testing"). A test of the app alone can stand a scripted
+  link there, to show a status or a remote change with no engine at all.
+
+**The contract is the seam for another engine, and `SyncServer` is not a seam for another server.** `SyncServer`
+in `sync-protocol` is this server's protocol: its routes, its versions, tombstones and cursors, its admission. It
+has two things behind it, the network client and the in-memory server, so that tests run without a network. It is
+not meant to front another kind of backend, such as CloudKit, Convex or a CRDT's relay, and nothing is to be
+shaped so that one could stand there. Such a backend would be another engine behind the sync contract, with a
+protocol of its own.
+
 ### The sync thread
 
-Two threads of their own, and no async runtime (ADR 0008):
+Two threads of the engine's own, and no async runtime (ADR 0008):
 
 - **The sync thread** runs the rounds: HTTP requests, which block it, sealing and opening, merging, and the messages
-  below. It waits on its channel with a timeout set to its next deadline (a backoff or the next key store read).
+  of the contract. It waits on its channel with a timeout set to its next deadline (a backoff or the next key store
+  read).
 - **The socket thread** owns the WebSocket. It blocks reading with a 30 s timeout, sends the ping when the timeout
   passes, and passes every frame to the sync thread's channel. The sync thread stops it by shutting the connection
   down from its side. One thread cannot wait on both a socket and a channel without polling, and polling would keep an
   iPhone awake.
 
-The sync thread talks to the storage thread with requests of its own, and storage answers each caller on its own
-channel (a change to `notebook-store-sqlite`, which today has one caller). It never writes a notebook, note or block:
-those go through the interface thread ("Applying a slice"). Its requests:
+The sync thread reaches the library file by part work ("How the engine's tables live in the file and are reached").
+It never writes a notebook, note or block: those go through the interface thread ("Applying a slice").
+`notebook-sync`'s rounds give each piece of part work as plain data, and its module of statements runs it against a
+`PartTransaction`, so the thread and the harness run the same ones:
 
-| Request | Reply |
+| Part work | Answer |
 |---|---|
 | `ReadSyncLibrary` | The row of `sync_library` |
 | `WriteSyncLibrary { … }` | Done |
-| `ReadForMerge { names }` | Each record's row, base, version and outbox `seq`, and any block holding its order key |
-| `ReadOutbox { after_seq, count }` | Up to `count` rows, oldest first, with rows, bases and versions |
-| `RecordsPushed { results }` | Bases and versions written, outbox rows removed by the rule |
+| `ReadForMerge { names }` | Each record's notebook, note or block, its base and version, its change number, and any block holding its order key |
+| `ReadChangeQueue { after, count }` | Up to `count` queue rows, oldest first, with what each names, its base and version |
+| `RecordsPushed { results }` | Bases and versions written, queue rows settled |
 | `QueueEverything` | Every notebook, note and block queued; versions forgotten |
 | `MarkUnconfirmed`, `RecordsGone { names }` | For a pull from 0 |
 | `Hold { … }`, `ReadHeld`, `Release { names }` | `sync_held` |
-
-Messages between the sync thread and the interface thread, each sent with the host's `ThreadWaker`
-(`docs/design/host-contract.md`, "Wakes from another thread"):
-
-| To the sync thread | When |
-|---|---|
-| `KeyStore(KeyStoreAnswer)` | The host answered a key store request the sync thread asked for |
-| `Saved` | A save that queued records was answered |
-| `SliceApplied { slice, refused }` | Step 4 of "Applying a slice" is done |
-| `Foreground`, `Background`, `Close` | The lifecycle |
-
-| To the interface thread | What the app does |
-|---|---|
-| `Status(SyncStatus)` | Shows the sync status |
-| `RemotePatch { slice, patch, writes }` | Takes it in ("Applying a slice") |
-| `AskKeyStore(KeyStoreRequest)` | Sends the host service, and passes its reply back |
 
 The key store is reached through the host, which answers on the interface thread, so its requests pass through the
 app, as every host service does.
@@ -839,38 +1010,65 @@ app, as every host service does.
 
 | Crate | Owns | Must not contain |
 |---|---|---|
+| `notebook-sync-contract` | The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end, `SyncEngine`. Not a crate of the engine | Behaviour, an engine's types, the host contract |
 | `sync-protocol` | The Worker's protocol, as plain data: routes, request and reply bodies, base64url, cursors and results; and the client's cryptography: the derived keys, the envelope, the admission proofs, the device key, its id and the signed message. Nonces and keys are passed in. The trait `SyncServer`, each request and its reply, which the network client and the in-memory server stand behind. A kit crate: record names are text to it. | Input or output, time, randomness, Notebook types |
-| `notebook-merge` | The merge rules: a notebook, a note and a block merged three ways against the last agreed copy, keeping both, the deleted state, numbered names and repaired order keys. Pure values. | Storage, the network, payloads |
-| `notebook-sync` | Records and payloads, their canonical encoding, rounds as a state machine with inputs (replies, frames, storage answers, the lifecycle) and outputs (requests), joining, the sync status, and the remote patch it hands the interface | Input or output, threads, a TLS library |
-| `notebook-sync-net` | The sync thread and the socket thread: HTTPS through ureq, the WebSocket through tungstenite, TLS through rustls with ring and rustls-platform-verifier, behind `SyncServer`; drives `notebook-sync`'s state machine | Merge rules, queries |
+| `notebook-merge` | The merge rules: a notebook, a note and a block merged three ways against the last agreed copy, keeping both, the deleted state, numbered names and repaired order keys. Pure values. Used by `notebook-sync` alone | Storage, the network, payloads |
+| `notebook-sync` | The engine: records and payloads, their canonical encoding, rounds as a state machine with inputs (replies, frames, answers to part work, the contract's messages) and outputs (requests, part work, the contract's messages), joining, the sync status, the remote change it hands the interface, and its file part: the three `sync_` tables and the statements on them | Input or output, threads, a TLS library, a statement that names a table of storage's |
+| `notebook-sync-net` | The sync thread and the socket thread: HTTPS through ureq, the WebSocket through tungstenite, TLS through rustls with ring and rustls-platform-verifier, behind `SyncServer`; drives `notebook-sync`'s state machine, and is the engine's end of the contract in the programs | Merge rules, queries |
 | `sync-test-server` | The in-memory server: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, behind `SyncServer`, with knobs a test turns; the contract scenarios | Shipped code |
 
 Layers, as `layers.toml` would hold them:
 
 ```
-2  notebook-library    notebook-view    notebook-sync    text-layout    host-contract
-1  notebook-editing    notebook-store   notebook-merge   drawing
-0  notebook-model      geometry         sync-protocol
+3  notebook-editor     notebook-drawing   interface-kit    notebook-sync
+2  notebook-library    notebook-view      text-layout      host-contract    notebook-sync-contract
+1  notebook-editing    notebook-store     notebook-merge   drawing
+0  notebook-model      geometry           sync-protocol
 
-adapters:   … notebook-store-sqlite    notebook-sync-net
-test-only:  … sync-test-server
+adapters:     … notebook-store-sqlite    notebook-sync-net
+test-only:    … sync-test-server
+sync-engine:  sync-protocol    notebook-merge    notebook-sync    notebook-sync-net    sync-test-server
 ```
 
 - `sync-protocol` depends on nothing of ours, so it is a kit crate at layer 0.
-- `notebook-merge` depends on `notebook-model`. It sits at layer 1 so that both `notebook-sync`, which merges a
-  slice, and `notebook-library`, which merges a slice with unsaved blocks, can use it.
-- `notebook-sync` depends on `notebook-model`, `notebook-merge`, `notebook-store` (its requests and `Storage`) and
-  `sync-protocol`. `notebook-app` depends on it, for the messages and the status.
+- `notebook-sync-contract` depends on `notebook-model` and `notebook-store`. `notebook-app`, the notes sidebar and
+  `notebook-sync` depend on it. `notebook-library` does not: it is handed storage's remote change.
+- `notebook-merge` depends on `notebook-model`. It stays a crate of its own, though only `notebook-sync` uses it
+  now, because its rules are tested alone with generated input, and it builds beside `notebook-store`.
+- `notebook-sync` depends on `notebook-model`, `notebook-merge`, `notebook-store` (file parts, part work and the
+  remote change), `sync-protocol` and `notebook-sync-contract`. Nothing below the programs depends on it but
+  `notebook-sync-net`.
 - `notebook-sync-net` is an adapter, like `notebook-store-sqlite`: heavy libraries and threads, used only by the
   programs and tests.
-- `sync-test-server` depends only on `sync-protocol`, and is used by the tests of `notebook-sync` and of
+- `sync-test-server` depends only on `sync-protocol`, and is used by the tests of `notebook-sync` and by
   `notebook-test-support`, whose multi-device harness runs on it.
+- **The layers alone do not hide the engine.** `sync-protocol` and `notebook-merge` sit below the library, where
+  any crate above could depend on them, and they stay there so that rule 7 checks them for the web and Android,
+  which it would not if they were adapters. So the engine's crates are listed by name under `sync-engine`, and rule
+  12 forbids every crate but them, the programs, the tools and the test-only crates to depend on one, in tests too.
+  A test of the app reaches the engine only through `notebook-test-support`.
 - **`SyncServer` is in `sync-protocol`, not `notebook-sync`** (#152), so that `sync-test-server` stands behind it
   while depending only on `sync-protocol`, and the contract scenarios, which live in `sync-test-server`, run through
   it against both servers. It is plain data and a trait, with no input or output of its own: a reply is a
   `ServerAnswer`, a refusal, no reply (`NoReply`, which a lost reply and a network that is down both give), or a
   reply that breaks the protocol. A socket is a `SocketId` whose events, frames and its close, a caller asks for,
   waiting up to a time it gives.
+
+### What replacing the engine would consist of
+
+Another engine, for another server or another way of merging, would be:
+
+| Written anew | Changed | Not touched |
+|---|---|---|
+| The engine's crates, which stand behind `SyncEngineLink`, keep the contract's rules and bring content in as remote changes | The programs' few lines that make the engine and hand the app its end | `notebook-app`, `notebook-library`, `notebook-editor`, the sidebars and the toolbar |
+| Its file part, for whatever it must remember, whose first step may drop the `sync_` tables | The names under `sync-engine` in `layers.toml`, and the place rule 4 lets it keep statements | `notebook-store`'s tables, its change queue, file parts, part work and `ApplyRemoteChange` |
+| Its server and the stand-in its tests run on | The multi-device harness in `notebook-test-support`, which steps the new engine; its script steps keep their meaning | The host contract and the key store; the notes sidebar's words for each status |
+
+What the contract does not carry, and so what another engine could not change without changing the app: an engine
+brings content in as whole notebooks, notes and blocks, written between saves; it reports one of the six states of
+"The sync status"; and it keeps its secrets in the host's key store or nowhere. An engine that merged inside the
+editor keystroke by keystroke, as a CRDT of the text would, does not fit this contract, and the contract is not
+shaped to fit it.
 
 Heavy libraries, each seen only by the crates beside it:
 
@@ -963,9 +1161,9 @@ real library key.
 
 ## The sync status
 
-A short line at the foot of the notes sidebar, in the secondary text colour, never a dialog. `notebook-sync` reports
-the state as `SyncStatus`, and the notes sidebar holds the words. When more than one state holds, the first in this
-table is shown:
+A short line at the foot of the notes sidebar, in the secondary text colour, never a dialog. The engine reports the
+state as the sync contract's `SyncStatus`, and the notes sidebar holds the words. When more than one state holds, the
+first in this table is shown:
 
 | State | Shown when | Words |
 |---|---|---|
@@ -974,7 +1172,7 @@ table is shown:
 | Syncing | A round has had records to send or receive for a second or more, and until it ends; and all through joining | Syncing… |
 | Not read | `sync_held` holds a record that cannot be read or that waits | Some changes couldn’t be read |
 | Not read, newer | `sync_held` holds a record in a newer format | Some changes couldn’t be read. Update the app to see them. |
-| Up to date | Nothing above: the outbox is empty, and the last pull reached the end of the library | Up to date |
+| Up to date | Nothing above: the change queue is empty, and the last pull reached the end of the library | Up to date |
 
 - **A second before "Syncing…"**, so the push after each save, a fraction of a second, does not make the line flicker.
   While it waits, the line keeps what it showed.
@@ -1092,9 +1290,15 @@ from a seeded source.
 - **Merge rules**, in `notebook-merge`: the generated-input tests under each rule, and literal cases ported from
   Solid's `packages/engine/test/Sync/SyncMerge.test.ts` (the cases of lines 92–147 and 270–346 that do not involve
   transcription), with times and formats as this note's rules give them.
-- **Storage**, in `notebook-store-sqlite` on real files: every write queues its record; the outbox rule keeps a row
-  changed during a push; `ApplyRemote` refuses a record whose `seq` moved and writes the rest; the version guard of
-  `docs/design/storage.md` covers the new tables.
+- **Storage**, in `notebook-store-sqlite` on real files, with no engine: every write queues what it changed; the
+  queue rule keeps a row changed after it was read; `ApplyRemoteChange` refuses an item whose change number moved or
+  whose place is held, writes the rest and runs the receipt in the same transaction; a file part's steps run at
+  `Open`, and a part of a newer number refuses the file; the version guard of `docs/design/storage.md` covers the
+  queue's tables and `file_parts`.
+- **The engine's tables**, in `notebook-sync` on real files: each piece of part work against the three `sync_`
+  tables, and the part's own version guard.
+- **The sync contract**: the rules under "The sync contract", through the multi-device harness; and in the app's
+  own scripts, a scripted link that sends a status or a remote change with no engine behind it.
 - **The in-memory server**, `sync-test-server`. **The contract scenarios** run against it and against the real Worker
   under `wrangler dev` (Miniflare) with state under `/var/tmp/notebook-rust/sync-worker/<run>/`, so the two never
   differ. Ported from `packages/engine/test/Sync/SyncProviderContract.ts`:

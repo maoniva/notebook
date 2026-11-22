@@ -11,6 +11,8 @@
 #   path from the root and must exist.
 # - A check for the platform (`cfg(target_os)` and the like) appears only in the crates under `platform-crates`, the
 #   hosts' own crates (rule 5).
+# - A crate under `sync-engine` is depended on only by the others under it, by the top layer and by the test-only
+#   crates, in tests too (rule 12). Every other crate sees sync through the sync contract (ADR 0019).
 
 unsafe-folders = [
     "crates/drawing-vello/src/graphics_card/driver",
@@ -31,6 +33,9 @@ platform-crates = [
     "host-linux",
     "host-macos",
 ]
+# `notebook-merge`, `notebook-sync` and `notebook-sync-net` join the list when their code lands (docs/design/sync.md,
+# "Crates"). `notebook-sync-contract`, which the app depends on, never does.
+sync-engine = ["sync-protocol", "sync-test-server"]
 adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
 test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps", "sync-test-server"]
 tools = ["notebook-script-driver", "notebook-ios-scenarios", "xtask"]

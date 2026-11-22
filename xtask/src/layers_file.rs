@@ -53,6 +53,8 @@ struct LayersFileText {
     unsafe_folders: Vec<String>,
     #[serde(default)]
     platform_crates: Vec<String>,
+    #[serde(default)]
+    sync_engine: Vec<String>,
 }
 
 /// The contents of `layers.toml`: each crate's layer, the kit crates, and who may see which heavy libraries.
@@ -72,6 +74,8 @@ pub struct Layers {
     pub unsafe_folders: Vec<String>,
     /// The crates where a check for the platform may appear: the hosts' own crates.
     pub platform_crates: Vec<String>,
+    /// The crates of the sync engine, which the rest of the app sees only through the sync contract.
+    pub sync_engine: Vec<String>,
     numbered: Vec<(u32, Vec<String>)>,
 }
 
@@ -103,6 +107,7 @@ impl Layers {
             heavy: file.heavy,
             unsafe_folders: file.unsafe_folders,
             platform_crates: file.platform_crates,
+            sync_engine: file.sync_engine,
             numbered,
         })
     }
@@ -141,6 +146,11 @@ impl Layers {
         self.platform_crates
             .iter()
             .any(|listed| listed == crate_name)
+    }
+
+    /// Whether the crate is one of the sync engine's.
+    pub fn is_sync_engine(&self, crate_name: &str) -> bool {
+        self.sync_engine.iter().any(|listed| listed == crate_name)
     }
 
     /// Whether the crate is a tool.
