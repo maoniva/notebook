@@ -53,9 +53,9 @@ impl ControlsRun {
     pub fn finish(&mut self) -> Result<(), String> {
         let on_screen = self.host.last_frame().cloned();
         match self.host.refresh() {
-            Some(frame) if Some(frame) != on_screen.as_ref() => Err(
-                "the app asked for a frame that differs from the one on screen".to_owned(),
-            ),
+            Some(frame) if Some(frame) != on_screen.as_ref() => {
+                Err("the app asked for a frame that differs from the one on screen".to_owned())
+            }
             _ => Ok(()),
         }
     }

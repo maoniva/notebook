@@ -51,7 +51,9 @@ impl List {
     }
 
     fn draw_row_fill(&self, row: usize, rect: Rect, items: &mut DisplayList) {
-        let held = self.held.filter(|held| held.row == row && held.pointer_over);
+        let held = self
+            .held
+            .filter(|held| held.row == row && held.pointer_over);
         let colour = if held.is_some() {
             self.theme.held_fill
         } else if self.hovered == Some(row) {
@@ -124,7 +126,10 @@ impl List {
 fn inset(rect: Rect, by: f32) -> Rect {
     Rect::new(
         Point::new(rect.origin.x + by, rect.origin.y + by),
-        Size::new(by.mul_add(-2.0, rect.size.width), by.mul_add(-2.0, rect.size.height)),
+        Size::new(
+            by.mul_add(-2.0, rect.size.width),
+            by.mul_add(-2.0, rect.size.height),
+        ),
     )
 }
 

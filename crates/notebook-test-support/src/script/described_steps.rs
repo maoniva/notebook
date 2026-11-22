@@ -134,7 +134,13 @@ fn read_expect(values: &mut Values) -> Result<Step, String> {
     let name = control_name(values)?;
     let what = values.one_of(
         "at, is, holds, reads or counts",
-        &[("at", 0), ("is", 1), ("holds", 2), ("reads", 3), ("counts", 4)],
+        &[
+            ("at", 0),
+            ("is", 1),
+            ("holds", 2),
+            ("reads", 3),
+            ("counts", 4),
+        ],
     )?;
     let expectation = match what {
         0 => DescribedExpectation::At(name, rect(values)?),

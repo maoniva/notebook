@@ -142,7 +142,9 @@ impl App for ControlsApp {
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.list.advance(request.time);
         self.give_rows();
-        let state = self.state.expect("the host starts the app before asking for a frame");
+        let state = self
+            .state
+            .expect("the host starts the app before asking for a frame");
         let size = state.area.size;
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::FillRect {

@@ -14,6 +14,7 @@ mod applying;
 mod composing;
 mod following;
 mod gestures;
+mod going_to_note;
 mod loaded_notebook;
 mod named;
 mod new_note;
@@ -156,6 +157,9 @@ pub enum Action {
     /// The finger that dragged the selection lifted or was taken away. The toolbar shows again when it showed as the
     /// drag started and the selection holds characters, or when the platform wanted its edit menu during the drag.
     EndPlatformSelectionDrag,
+    /// Goes to the note, as a press on its note list row does: puts the caret at the start of its first block, hides
+    /// the toolbar and asks for the viewport at the note's view.
+    GoToNote(NoteId),
     /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
     /// moving the selection leaves the toolbar as it was, as iOS leaves its edit menu.
     StartKeyboardCaretFloat,
@@ -285,6 +289,8 @@ pub enum ReadFirst {
     NotebookEnd,
     /// The whole of a note, in place of the loaded blocks.
     WholeNote(NoteId),
+    /// The first screen of a note, in place of the loaded blocks.
+    NoteStart(NoteId),
     /// The rest of the notes the selection is in, added to the loaded blocks.
     RestOfNotes(Selection),
     /// The notes of the step to undo.
@@ -468,6 +474,7 @@ impl InterfaceModel {
             Action::EndPlatformSelectionDrag => changed.end_platform_selection_drag(),
             Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
+            Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
         };
         let applied = applying.finish(taken);
         *self = changed;

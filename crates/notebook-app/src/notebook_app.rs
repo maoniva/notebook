@@ -40,6 +40,7 @@ mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
+mod note_list;
 mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
@@ -346,6 +347,11 @@ impl NotebookApp {
 impl NotebookApp {
     fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
+        if matches!(event.kind, HostEventKind::ScrollerMoved { .. })
+            && let Some(outcome) = self.note_list_takes_event(&event)
+        {
+            return outcome;
+        }
         if !matches!(
             event.kind,
             HostEventKind::Scroll(_) | HostEventKind::Pointer(_)

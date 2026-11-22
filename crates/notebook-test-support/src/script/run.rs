@@ -86,7 +86,8 @@ impl ScriptRun {
             SceneLibrary::Empty => Save::default(),
             SceneLibrary::Controls(_) => {
                 return Err(failure(
-                    "a page of controls runs against the kit's test app, not the notebook's".to_owned(),
+                    "a page of controls runs against the kit's test app, not the notebook's"
+                        .to_owned(),
                 ));
             }
         };

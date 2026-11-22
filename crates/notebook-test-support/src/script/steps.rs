@@ -3,7 +3,8 @@ use std::time::Duration;
 
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, KeyEvent, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, WindowPlace,
+    Appearance, EventOutcome, KeyEvent, Lifecycle, PointerShape, ScrollDelta, ScrollPhase,
+    WindowPlace,
 };
 
 use notebook_editor::ActionRow;

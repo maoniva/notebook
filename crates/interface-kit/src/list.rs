@@ -120,9 +120,14 @@ impl List {
     /// Puts it where `place` says with the rows it has. Built rows that no longer show, or whose width changed, are
     /// let go of, to be given again.
     pub fn place(&mut self, place: ListPlace) {
-        let width_changed = self
-            .place
-            .is_some_and(|before| before.region.size.width.total_cmp(&place.region.size.width).is_ne());
+        let width_changed = self.place.is_some_and(|before| {
+            before
+                .region
+                .size
+                .width
+                .total_cmp(&place.region.size.width)
+                .is_ne()
+        });
         self.place = Some(place);
         if width_changed {
             self.built.clear();
@@ -229,6 +234,15 @@ impl List {
         self.reveal = Some(Eased::start(from, target, time, ease));
     }
 
+    /// Scrolls so that `row` shows whole between the room kept clear, as little as it must, at once.
+    pub fn reveal_at_once(&mut self, row: usize) {
+        self.reveal = None;
+        if let Some(offset) = self.offset_revealing(row) {
+            self.scroll.move_to(offset, ScrollerMove::Jump);
+            self.keep_rows_wanted();
+        }
+    }
+
     /// Whether a reveal is under way.
     #[must_use]
     pub const fn is_revealing(&self) -> bool {
@@ -316,12 +330,14 @@ impl List {
     /// Whether `point` lies where it shows.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
-        self.visible().is_some_and(|visible| visible.contains(point))
+        self.visible()
+            .is_some_and(|visible| visible.contains(point))
     }
 
     fn take_pointer(&mut self, pointer: &PointerEvent, taken: &mut bool) -> Option<ListActivation> {
         let over = self.row_at(pointer.position);
-        let primary = pointer.button == Some(PointerButton::Primary) || pointer.kind == PointerKind::Finger;
+        let primary =
+            pointer.button == Some(PointerButton::Primary) || pointer.kind == PointerKind::Finger;
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
                 self.hovered = over.filter(|_| pointer.kind == PointerKind::Mouse);
@@ -375,19 +391,29 @@ impl List {
         };
         let rows = rows_as_f64(place.row_count);
         let gaps = rows_as_f64(place.row_count.saturating_sub(1));
-        gaps.mul_add(f64::from(self.theme.sizes.list_row_gap), rows.mul_add(f64::from(self.theme.sizes.list_row_height), f64::from(place.room_above)))
-            + f64::from(place.room_below)
+        gaps.mul_add(
+            f64::from(self.theme.sizes.list_row_gap),
+            rows.mul_add(
+                f64::from(self.theme.sizes.list_row_height),
+                f64::from(place.room_above),
+            ),
+        ) + f64::from(place.room_below)
     }
 
     fn line_width(&self) -> u16 {
         let sizes = self.theme.sizes;
         let width = self.place.map_or(0.0, |place| place.region.size.width);
-        let room = f32::mul_add(f32::from(sizes.list_side_inset + sizes.list_line_inset), -2.0, width);
+        let room = f32::mul_add(
+            f32::from(sizes.list_side_inset + sizes.list_line_inset),
+            -2.0,
+            width,
+        );
         u16::try_from(geometry::whole_pixels_at_most(room).max(1)).unwrap_or(u16::MAX)
     }
 
     fn visible(&self) -> Option<Rect> {
-        self.place.and_then(|place| place.shown.overlap(place.region))
+        self.place
+            .and_then(|place| place.shown.overlap(place.region))
     }
 
     /// Where row `row` lies in the app area now, scrolled, whether or not it shows.
@@ -395,7 +421,8 @@ impl List {
         let place = self.place?;
         let sizes = self.theme.sizes;
         let inset = f32::from(sizes.list_side_inset);
-        let top = rows_as_f64(row).mul_add(f64::from(self.row_pitch()), f64::from(place.room_above))
+        let top = rows_as_f64(row)
+            .mul_add(f64::from(self.row_pitch()), f64::from(place.room_above))
             - self.scroll.offset();
         Some(Rect::new(
             Point::new(
@@ -413,10 +440,8 @@ impl List {
         if !self.contains(point) {
             return None;
         }
-        self.rows_wanted().find(|&row| {
-            self.row_rect(row)
-                .is_some_and(|rect| rect.contains(point))
-        })
+        self.rows_wanted()
+            .find(|&row| self.row_rect(row).is_some_and(|rect| rect.contains(point)))
     }
 
     fn offset_revealing(&self, row: usize) -> Option<f64> {
@@ -424,9 +449,12 @@ impl List {
         if row >= place.row_count {
             return None;
         }
-        let top = rows_as_f64(row).mul_add(f64::from(self.row_pitch()), f64::from(place.room_above));
+        let top =
+            rows_as_f64(row).mul_add(f64::from(self.row_pitch()), f64::from(place.room_above));
         let bottom = top + f64::from(self.theme.sizes.list_row_height);
-        let offset = self.reveal.map_or_else(|| self.scroll.offset(), |reveal| reveal.goal());
+        let offset = self
+            .reveal
+            .map_or_else(|| self.scroll.offset(), |reveal| reveal.goal());
         let height = f64::from(place.region.size.height);
         let band_top = offset + f64::from(place.room_above);
         let band_bottom = offset + height - f64::from(place.room_below);

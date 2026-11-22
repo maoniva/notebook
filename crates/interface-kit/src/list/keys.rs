@@ -1,4 +1,4 @@
-use host_contract::{Key, KeyEvent, KeyState, Modifiers, NamedKey, ScrollerMove};
+use host_contract::{Key, KeyEvent, KeyState, Modifiers, NamedKey};
 
 use super::{List, ListActivation, rows_from};
 
@@ -41,11 +41,7 @@ impl List {
             KeyMove::PageUp => from.saturating_sub(page),
         };
         self.keys_on = Some(to);
-        if let Some(offset) = self.offset_revealing(to) {
-            self.reveal = None;
-            self.scroll.move_to(offset, ScrollerMove::Jump);
-            self.keep_rows_wanted();
-        }
+        self.reveal_at_once(to);
         (true, None)
     }
 

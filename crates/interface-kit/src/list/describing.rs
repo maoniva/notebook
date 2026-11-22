@@ -32,7 +32,10 @@ impl List {
             };
             let states = ControlStates::NONE
                 .with_if(ControlState::Marked, self.marked == Some(row))
-                .with_if(ControlState::Focused, self.focused && self.keys_on == Some(row));
+                .with_if(
+                    ControlState::Focused,
+                    self.focused && self.keys_on == Some(row),
+                );
             descriptions.push(ControlDescription {
                 id: ControlId::new(self.id.control, built.row.key),
                 parent: Some(self.id),
@@ -53,7 +56,13 @@ impl List {
 
 fn clipped(rect: Rect, visible: Rect) -> Rect {
     rect.overlap(visible).unwrap_or_else(|| {
-        let top = rect.origin.y.clamp(visible.origin.y, visible.origin.y + visible.size.height);
-        Rect::new(Point::new(rect.origin.x, top), Size::new(rect.size.width, 0.0))
+        let top = rect
+            .origin
+            .y
+            .clamp(visible.origin.y, visible.origin.y + visible.size.height);
+        Rect::new(
+            Point::new(rect.origin.x, top),
+            Size::new(rect.size.width, 0.0),
+        )
     })
 }

@@ -165,7 +165,11 @@ impl SceneLines {
         let mut values = Values::new(rest);
         match scene_word {
             SceneWord::Library => {
-                set_once(&mut self.named_library, read_library(&mut values)?, "a library")?;
+                set_once(
+                    &mut self.named_library,
+                    read_library(&mut values)?,
+                    "a library",
+                )?;
             }
             SceneWord::Controls => set_once(
                 &mut self.named_library,

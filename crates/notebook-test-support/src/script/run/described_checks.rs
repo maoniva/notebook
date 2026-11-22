@@ -240,7 +240,10 @@ fn is_inside(
     false
 }
 
-pub(in crate::script) fn middle_of(description: &ControlDescription, name: &ControlName) -> Result<Point, String> {
+pub(in crate::script) fn middle_of(
+    description: &ControlDescription,
+    name: &ControlName,
+) -> Result<Point, String> {
     let rect = description.rect;
     if rect.size.width <= 0.0 || rect.size.height <= 0.0 {
         return Err(format!(
