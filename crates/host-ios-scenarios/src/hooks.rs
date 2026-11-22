@@ -268,10 +268,12 @@ fn act_on_reference(text_view: &UITextView, verb: &str, argument: &str) {
         "caret" => {
             if let Some(selected) = text_view.selectedTextRange() {
                 let view: &UIView = text_view.as_ref();
-                write_point(view.convertRect_toView(
-                    text_view.caretRectForPosition(&selected.start()),
-                    None,
-                ));
+                write_point(
+                    view.convertRect_toView(
+                        text_view.caretRectForPosition(&selected.start()),
+                        None,
+                    ),
+                );
             }
         }
         "nearest" => {
