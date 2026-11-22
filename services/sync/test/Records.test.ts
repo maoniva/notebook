@@ -2,7 +2,8 @@ import { prepareReply, pushRequest, type RecordSave, stringifyJson } from "../sr
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { bytesOf } from "./Support/Bytes.ts";
-import { Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
+import { admitDevice, Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
+import { rowsWritten } from "./Support/Paused.ts";
 import { blockKind, deletion, deviceOne, firstName, recordAt, save, savedVersion, secondName, texts } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 
@@ -108,14 +109,14 @@ test("a stale deletion conflicts and leaves the record", async () => {
   expect(texts((await client.pull({ generation: 1, seq: 0, floor: 0 })).records)).toEqual(["server"]);
 });
 
-test("updating a deleted record is notFound and deleting a missing one is deleted", async () => {
+test("updating a deleted record answers its tombstone's version, and deleting a missing one is deleted", async () => {
   const { client } = await claimedLibrary(server.base);
 
   await client.push({ generation: 1, saves: [save()], deletions: [] });
   await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, 1)] });
 
   expect((await client.push({ generation: 1, saves: [save({ version: 1 })], deletions: [deletion(secondName, null)] })).results).toEqual([
-    { status: "notFound", name: firstName },
+    { status: "tombstone", name: firstName, version: 2 },
     { status: "deleted", name: secondName },
   ]);
 });
@@ -131,15 +132,68 @@ test("a deletion shows up after the cursor that saw the record", async () => {
   expect(await client.pull(before.cursor)).toEqual({ records: [], deletions: [firstName], cursor: { generation: 1, seq: 2, floor: 0 }, moreComing: false });
 });
 
-test("a recreated record after a deletion starts a new version", async () => {
+test("a save against a tombstone's version brings the record back with a new version", async () => {
   const { client } = await claimedLibrary(server.base);
 
   await client.push({ generation: 1, saves: [save()], deletions: [] });
   await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, null)] });
 
-  expect((await client.push({ generation: 1, saves: [save({ text: "again" })], deletions: [] })).results).toEqual([
-    { status: "saved", name: firstName, version: 3 },
+  expect([
+    (await client.push({ generation: 1, saves: [save({ text: "again", version: 2 })], deletions: [] })).results,
+    await client.pull({ generation: 1, seq: 0, floor: 0 }),
+  ]).toEqual([
+    [{ status: "saved", name: firstName, version: 3 }],
+    {
+      records: [{ name: firstName, kind: blockKind, parent: null, writer: deviceOne, version: 3, payload: bytesOf("again") }],
+      deletions: [],
+      cursor: { generation: 1, seq: 3, floor: 0 },
+      moreComing: false,
+    },
   ]);
+});
+
+test("creating over a tombstone answers the tombstone's version and changes nothing", async () => {
+  const { client } = await claimedLibrary(server.base);
+
+  await client.push({ generation: 1, saves: [save()], deletions: [] });
+  await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, 1)] });
+
+  expect([
+    (await client.push({ generation: 1, saves: [save({ text: "again" })], deletions: [] })).results,
+    await client.pull({ generation: 1, seq: 0, floor: 0 }),
+  ]).toEqual([
+    [{ status: "tombstone", name: firstName, version: 2 }],
+    { records: [], deletions: [firstName], cursor: { generation: 1, seq: 2, floor: 0 }, moreComing: false },
+  ]);
+});
+
+test("two saves against one tombstone's version: the first brings it back and the second conflicts with it", async () => {
+  const linked = await claimedLibrary(server.base);
+  const second = await admitDevice(linked);
+  const { client } = linked;
+
+  await client.push({ generation: 1, saves: [save()], deletions: [] });
+  await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, 1)] });
+
+  const first = await client.push({ generation: 1, saves: [save({ text: "first back", version: 2 })], deletions: [] });
+  const later = await second.client.push({ generation: 1, saves: [save({ text: "second back", version: 2 })], deletions: [] });
+
+  expect([first.results, later.results]).toEqual([
+    [{ status: "saved", name: firstName, version: 3 }],
+    [{ status: "conflict", name: firstName, server: { name: firstName, kind: blockKind, parent: null, writer: deviceOne, version: 3, payload: bytesOf("first back") } }],
+  ]);
+});
+
+test("prepare writes no row", async () => {
+  const { client } = await claimedLibrary(server.base);
+
+  await client.call(client.route("prepare"), null, null, prepareReply);
+
+  const afterPrepare = await rowsWritten(server.base, client.library);
+
+  await client.push({ generation: 1, saves: [save()], deletions: [] });
+
+  expect([afterPrepare, (await rowsWritten(server.base, client.library)) > 0]).toEqual([0, true]);
 });
 
 test("each record in a batch gets its own result", async () => {

@@ -57,3 +57,17 @@ export async function pausedSend(base: string, route: Route, body: Uint8Array, t
 
   return heldAt(base, id, replyOf(fetch(new URL(path, base), { method, headers, body })));
 }
+
+export async function rowsWritten(base: string, library: LibraryID): Promise<number> {
+  const response = await fetch(new URL(`/__test/rows-written/${library}`, base), { method: "POST", signal: AbortSignal.timeout(reachTimeoutMs) });
+
+  return Number(await response.text());
+}
+
+export async function setUsedBytes(base: string, library: LibraryID, usedBytes: number): Promise<void> {
+  const response = await fetch(new URL(`/__test/used-bytes/${library}?bytes=${String(usedBytes)}`, base), { method: "POST", signal: AbortSignal.timeout(reachTimeoutMs) });
+
+  if (response.status !== 204) {
+    throw new Error(`the used bytes of ${library} could not be set`);
+  }
+}

@@ -152,7 +152,3 @@ export function sessionFor(sql: SqlStorage, hash: Bytes, now: number): Session |
 
   return row !== undefined && isDeviceID(row.device_id) ? { deviceID: row.device_id, expiresAt: row.expires_at } : null;
 }
-
-export function touchDevice(sql: SqlStorage, device: DeviceID, now: number): void {
-  sql.exec("UPDATE devices SET last_seen_at = ? WHERE device_id = ?", now, device);
-}
