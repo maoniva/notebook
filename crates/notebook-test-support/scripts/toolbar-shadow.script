@@ -1,6 +1,6 @@
 # The toolbar floats over the note with a soft shadow that fades to nothing, mostly below the bar, and leaves the bar's
-# see-through fill showing the paper with no shadow in it. The shadow is black at 16% where deepest in the light
-# appearance and at 43% in the dark one, where the paper is darker, 3 below the bar and blurred by a deviation of 6.
+# see-through fill showing the paper with no shadow in it. The shadow is black at 13% where deepest in the light
+# appearance and at 36% in the dark one, where the paper is darker, 6 below the bar and blurred by a deviation of 16.
 
 note
   body "Lunch with Sam on March 14 at noon."

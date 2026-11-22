@@ -80,9 +80,12 @@ kit's first scroll view, with the platform's momentum and bounce and no scroll b
 
 The bar is see-through glass as near as our renderer draws it: the paper's colour at 92% over what is behind it, a
 hairline of the ink at 12% drawn over its edge, and a soft shadow that floats it over the note, as the platforms'
-own menus and toolbars float. The shadow is the bar's capsule moved 3 down and blurred by a Gaussian whose standard
-deviation is 6, so it fades smoothly to nothing about 18 out and lies mostly below the bar; it is black at 16% where
-deepest in the light appearance and at 43% in the dark one, whose darker paper shows less of it. It is drawn only
+own menus and toolbars float. The shadow is the bar's capsule moved 6 down and blurred by a Gaussian whose standard
+deviation is 16, so it is a faint, wide dimming with no dark band at the bar's edge: it fades to nothing about 48 out,
+reaches around the bar on every side and lies somewhat more below it. It is black at 13% where deepest in the light
+appearance and at 36% in the dark one, whose darker paper shows less of it. These values are fitted to iOS's own edit
+menu on white paper, read from a screenshot: its paper is dimmed by about 6% just below the menu, 3% just above and
+4% at its ends, and still by 2% 20 below; a single Gaussian matches that to within about 1% everywhere. It is drawn only
 outside the bar (`DisplayItem::RoundedRectShadow`), so the bar's see-through fill shows the paper with no shadow in
 it, and the hairline, not the shadow, draws the bar's outline. A blur of what is behind it is not drawn
 (`docs/not-yet.md`, "A blur behind the toolbar").
