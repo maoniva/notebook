@@ -83,10 +83,14 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         }))
     }),
     ("keyboard starts floating the caret", |_| {
-        Ok(Step::Toolbar(ToolbarStep::KeyboardFloatsCaret { started: true }))
+        Ok(Step::Toolbar(ToolbarStep::KeyboardFloatsCaret {
+            started: true,
+        }))
     }),
     ("keyboard stops floating the caret", |_| {
-        Ok(Step::Toolbar(ToolbarStep::KeyboardFloatsCaret { started: false }))
+        Ok(Step::Toolbar(ToolbarStep::KeyboardFloatsCaret {
+            started: false,
+        }))
     }),
     ("expect toolbar at", |values| {
         let x = values.number("an x in pixels")?;

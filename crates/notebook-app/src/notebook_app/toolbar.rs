@@ -131,7 +131,11 @@ impl NotebookApp {
         self.apply_action(action, time)
     }
 
-    pub(super) fn take_keyboard_caret_float(&mut self, started: bool, time: HostTime) -> EventOutcome {
+    pub(super) fn take_keyboard_caret_float(
+        &mut self,
+        started: bool,
+        time: HostTime,
+    ) -> EventOutcome {
         if !self.platform_runs_selection_gestures() {
             return EventOutcome::Ignored;
         }
