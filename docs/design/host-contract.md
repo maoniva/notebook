@@ -89,6 +89,10 @@ HostState
 | `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero | the title bar's band at the top, where the window's buttons sit over the content: the content view's height less the height of the window's `contentLayoutRect` | the safe area insets |
 | `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
 
+- **`window_buttons: Option<Rect>`**, a fifth field, is the rectangle of the window's own buttons where the platform
+  draws them over the app area: the three buttons at the top left of a macOS window, and `None` in full screen,
+  where they are gone. Linux and iOS report `None`. The app keeps its own controls clear of it: the button that
+  opens the notes sidebar sits beside it (`docs/design/sidebars.md`). Ticket #126 adds the field.
 - **The keyboard while it moves.** While the platform animates the keyboard in or out, the host reports
   `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
   frame. The app therefore follows the keyboard by ordinary state, frame by frame, as the prototype's caret did
@@ -238,6 +242,67 @@ what is on screen stays still. The host keeps it this way:
   presented to, in device pixels, so a run can check that they never differ.
 
 The app keeps the viewport anchor still across a change of size, as it does for any change of heights.
+
+### The window's least size and growing it
+
+The sidebars need two things of a desktop window that only the app can work out: how small the person may make it,
+and more room when a sidebar opens with none beside the text (`docs/design/sidebars.md`, "Where the text column
+lies"). Ticket #126 adds them to the contract, to every host and to the test host.
+
+```
+HostRequest::SetMinimumWindowSize(Size)
+HostRequest::GrowWindow { left: f32, right: f32, motion: WindowGrowthMotion }
+WindowGrowthMotion { AtOnce, Spring { response: Duration, damping: f32 } }
+HostAbilities::window_growth: WindowGrowth          // EitherSide, RightSide, Never
+```
+
+**`SetMinimumWindowSize(size)`** sets the least size of the window's inside, in pixels, as `AppArea::size` counts.
+
+- The app sends it after `Started` and whenever the size changes, which is when a sidebar opens, closes or is
+  resized. It replaces the one before. Until the first, the host's own least size holds.
+- The host keeps the person from resizing the window below it. A window that is smaller when the request comes is
+  enlarged at once to it, keeping its top left corner, and the new size is reported in `StateChanged` like any
+  resize.
+- A size larger than the screen allows is cut to what the screen allows. The app lays out for whatever size it is
+  given, so nothing breaks when the window stays smaller.
+- A lower least size never shrinks the window.
+- A host with no window of its own, such as iOS, ignores it. A maximised or full screen window keeps it for when it
+  is neither.
+
+**`window_growth`** says whether the host can widen its window when the app asks, and on which side. It is an
+ability because the answer changes while the app runs, and the app must know before it asks: it lays out
+differently where no room can come.
+
+| `WindowGrowth` | What the host can do |
+|---|---|
+| `EitherSide` | Move either side edge of the window outwards and keep the other where it is on the screen |
+| `RightSide` | Move only the right edge outwards: the platform does not let a program move its window, so its left edge stays where the platform has it |
+| `Never` | Nothing: there is no window, or it is maximised, tiled or full screen. The host reports this in a `StateChanged` when the window becomes so, and its usual value again when it no longer is. |
+
+**`GrowWindow { left, right, motion }`** asks the host to widen the window's inside by `left` on its left side and
+by `right` on its right, both in pixels and neither negative, keeping the rest of the inside where it is on the
+screen: after a growth of `left`, what the app drew at x is on the screen where the app now draws x + `left`.
+
+- **Sent only for a side the host can grow**: `left` is 0 for a host whose `window_growth` is `RightSide`, and the
+  request is never sent to a host whose `window_growth` is `Never`.
+- **No reply.** The room arrives as `StateChanged` with a wider `AppArea::size`, and then `WindowPlaced`, as for
+  any resize. The app takes a widening that follows its request as that request's, and decides for itself when to
+  stop waiting: when its sidebar's motion settles.
+- **Less is allowed, the other side is not.** The host grows each side by as much of what was asked as the screen
+  allows, and by nothing when it can give nothing. It never grows the other side in its place: the app works out
+  the pointer's place in a drag from which side it asked for.
+- **`motion`** says how the app would like the growth made. `AtOnce` is one step. `Spring` is the spring the app
+  moves its sidebar on, as the time one undamped swing takes and the share of the damping that would just stop an
+  overshoot; a host that animates moves the window's frame on it and reports each step's size in a `StateChanged`
+  before the frame drawn for it, as for a resize by the person. A host may make every growth at once.
+- **A second request while one is being made** adds to what is left of the first.
+- **The height never changes.**
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `SetMinimumWindowSize` | winit's `set_min_inner_size`, and `request_inner_size` when the window is under it | the window's `contentMinSize`, and `setContentSize:` when the window is under it | ignored | kept, for a test to read; an area under it is widened at once and reported |
+| `window_growth` | `EitherSide` on X11; `RightSide` on Wayland, where a program cannot place its window; `Never` while winit says the window is maximised or full screen. A window a tiling window manager holds reports `EitherSide` and ignores the request (`docs/not-yet.md`). | `EitherSide`; `Never` in full screen | `Never` | what the test's `HostState` says |
+| `GrowWindow` | `request_inner_size` with the wider size and, for `left` on X11, `set_outer_position` moved left by as much, in one turn of the event loop. It is made at once whatever `motion` says (`docs/not-yet.md`). | `setFrame:display:` within the screen's `visibleFrame`, stepped on the display's refresh along the spring when `motion` is `Spring` (ticket #139); until #139, at once | never sent | the area is widened at once and reported, up to the widest area the test set, and the request is kept for the test to read; a request it must never get, such as one under `Never`, panics |
 
 ## Frames
 
@@ -437,7 +502,7 @@ Who supplies momentum is a host ability, `HostAbilities::scrolling`:
 | `Scrolling` | The host sends | The app |
 |---|---|---|
 | `AppMomentum` (Linux) | `ScrollEvent`s | Moves the viewport offset by each delta and, after `FingerEnd`, makes the momentum itself with frames |
-| `HostScroller` (macOS and iOS) | No `ScrollEvent`s. The host owns a platform scroller, such as `NSScrollView` or `UIScrollView`, that takes the gestures, and reports where it is with `ScrollerMoved`. | Reports its extent and its own moves with `SetScroller` |
+| `HostScroller` (macOS and iOS) | No `ScrollEvent`s for what a scroller takes. The host owns a platform scroller, such as `NSScrollView` or `UIScrollView`, that takes the gestures, and reports where it is with `ScrollerMoved`. What no scroller takes reaches the app (below). | Reports its extent and its own moves with `SetScroller` |
 
 Phase 0 had a third way, `HostMomentum`, for macOS through winit: the host sent the platform's momentum as
 `ScrollEvent`s with phases of their own, and the app followed each delta and made none itself. Ticket #66 removed
@@ -498,6 +563,21 @@ ScrollerMove { KeepMotion, Animate, Jump }
   `NSScrollView` swallows up-and-down scrolls, so the child's scroll view hands the parent's every event of a
   gesture whose first move is mostly across its axis, deciding once per gesture, and each wheel click that is
   (`docs/research/scroll-view-prototype.md`).
+- **What no scroller takes reaches the app.** A gesture that starts on a scroller across its axis, with no parent
+  on that axis to take it, is the app's, on a host with scrollers as on one without. The sidebars are opened and
+  closed by such gestures (`docs/design/sidebars.md`), and since ticket #126 the hosts pass them on:
+  - **A trackpad's gesture or a wheel's click** reaches the app as `ScrollEvent`s, with the phases and deltas of
+    "Scrolling input". The host decides once for a gesture, at its first event that moves, by whether that move is
+    mostly across the axis, as it decides for a child and its parent, and keeps the decision to the gesture's end.
+    The platform's momentum after such a gesture is dropped: nothing moves after the fingers lift unless the app
+    moves it. On macOS the notebook's `NSScrollView` hands these events to the content view, which sends them.
+  - **A finger's pan** is already the `PointerEvent`s of its touch. The scroller's own pan does not begin for it,
+    so the touch is not cancelled and its moves keep coming. On iOS the scroll view's
+    `gestureRecognizerShouldBegin:` refuses its pan when the finger's travel so far is further across the axis
+    than along it.
+  - The app answers `EventOutcome` as for any event, and an ignored one goes nowhere else.
+  - The test host plays this rule with the nesting rule: scrolling input and a finger's pan that no scroller of
+    its own takes are passed to the app.
 - **The layout pass draws every scroller's moves.** On iOS the host's root view, which does not scroll, runs the
   layout pass, and each scroller's `scrollViewDidScroll:` marks it as needing layout, so a move of any scroller is
   drawn in the commit that shows it. On macOS the content view's pass is marked by a move of any clip view.
@@ -761,7 +841,8 @@ and the primary selection on Linux, each a row.
 |---|---|
 | `Frame` | A frame at the next screen refresh |
 | `WakeAt(HostTime)` | One `Wake` event at or after that time |
-| `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab` or `Grabbing`. Hosts without a pointer to shape ignore it. |
+| `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab`, `Grabbing` or, since ticket #126, `ResizeSideways`, the shape over an edge that drags left and right: winit's `EwResize`, AppKit's `resizeLeftRightCursor`. Hosts without a pointer to shape ignore it. |
+| `SetMinimumWindowSize(Size)`, `GrowWindow { left, right, motion }` | As under "The window's least size and growing it" |
 | `TextInput(TextInputRequest)` | As under "Text input" |
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
@@ -808,6 +889,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and shows no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
+| `window_growth: WindowGrowth` | `EitherSide`, `RightSide`, `Never` | `EitherSide` on X11, `RightSide` on Wayland, `Never` while maximised or full screen | `EitherSide`, `Never` in full screen | `Never` | Whether to ask for room with `GrowWindow` when a sidebar opens with none beside the text, and on which side; where none can come, the text column narrows instead (under "The window's least size and growing it") |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
@@ -1269,6 +1351,9 @@ against the same promises a real host keeps:
   text as `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret,
   moving the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
 - **The window's place:** the test can send `WindowPlaced` with any place.
+- **The window's least size and growth:** it keeps the last `SetMinimumWindowSize` and every `GrowWindow` for the
+  test to read, and widens its area at once for each, up to the widest area the test set, reporting the new size in
+  a `StateChanged`. A `GrowWindow` its `window_growth` does not allow panics.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for

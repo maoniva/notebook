@@ -60,7 +60,7 @@ kit = [
 1 = ["notebook-editing", "notebook-store", "drawing"]
 2 = ["notebook-library", "notebook-view", "text-layout", "host-contract"]
 3 = ["notebook-editor", "notebook-drawing", "interface-kit"]
-4 = ["notebook-toolbar"]
+4 = ["notebook-toolbar", "notebook-notes-sidebar", "notebook-info-sidebar"]
 5 = ["notebook-app"]
 6 = ["notebook-desktop", "notebook-ios", "notebook-ios-scenarios", "notebook-script-driver", "xtask"]
 

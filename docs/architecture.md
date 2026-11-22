@@ -2,7 +2,7 @@
 
 How the Rust code is divided, and the rules that keep it that way. `GLOSSARY.md` defines the words for what Notebook
 is, `docs/adr/` records why the large choices were made, `docs/roadmap.md` holds the phases, and `docs/not-yet.md`
-lists what is deliberately unbuilt. This document covers Phases 0 and 1 only.
+lists what is deliberately unbuilt. This document covers Phases 0 and 1, and the crates Phase 2 adds.
 
 ## What we are building
 
@@ -67,7 +67,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
-| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). | Notebook types |
+| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
@@ -77,6 +77,8 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
 | `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, edge scrolling while selecting and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
 | `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
+| `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from interface kit controls that name actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
+| `notebook-info-sidebar` | What the info sidebar shows: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
@@ -103,7 +105,7 @@ A crate depends only on crates in a lower layer.
 ```
 6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-script-driver    xtask
 5  notebook-app
-4  notebook-toolbar
+4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar
 3  notebook-editor     notebook-drawing     interface-kit
 2  notebook-library    notebook-view        text-layout     host-contract
 1  notebook-editing    notebook-store       drawing
@@ -256,8 +258,8 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
   `notebook-store`.
 - Text offsets are stored as UTF-8 bytes (ADR 0004).
 - A version number is stored in the file and raised by hand whenever the tables change. A test fails if the tables
-  change and the number does not. A file with a different number is refused, never misread. There are no upgrades
-  from one version to the next until real data exists (`docs/not-yet.md`).
+  change and the number does not. A file of an older number is upgraded in place, one step per version, after a
+  copy of it is kept; a file of a newer number is refused, never misread.
 - Only the tables that Phase 1 uses are created.
 - Anything worked out from blocks, such as a saved note height, can be rebuilt from the blocks.
 

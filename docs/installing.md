@@ -207,16 +207,17 @@ first note. `tools/bundle-ios.sh` and `tools/bundle-ios-linux.sh` take the same 
 An install from a link cannot copy a library file into the app's container, as `tools/install-iphone.sh` does, but
 it can carry a starter library (above). What the app opens is the file already in its own data folder,
 `Library/Application Support/com.avinoam.notebook-rust/library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
-version table). The three cases, as the code behaves on every host and as tried with the Linux program:
+version table). The four cases, as the code behaves on every host and as tried with the Linux program:
 
 | On the phone before installing | What the app shows | What the owner does |
 |---|---|---|
 | No Notebook Rust | The build's starter library, copied into the app's data folder; without one, a new library is made there, with a notebook and one empty note to write in | Nothing: read and write |
 | Notebook Rust with a library of the version the build reads | That library, as it was | Nothing: read and write |
-| Notebook Rust with a library of another version, such as the large generated library of Phase 0 | A blank page. Storage refuses the file, the app shows no notebook and says nothing, and the file is left untouched | Touch and hold the app on the Home Screen, Remove App, Delete App (which deletes its library), and install from the link again; or, with the phone connected, `tools/install-iphone.sh --replace-library` with a library of the right version |
+| Notebook Rust with a library of an older version, from version 4 on | That library, upgraded in place after a copy named with its old version is kept beside it (`docs/design/storage.md`, "Upgrading a file") | Nothing: read and write |
+| Notebook Rust with a library of version 3 or older, or newer than the build reads, such as the large generated library of Phase 0 | A blank page. Storage refuses the file, the app shows no notebook and says nothing, and the file is left untouched | Touch and hold the app on the Home Screen, Remove App, Delete App (which deletes its library), and install from the link again; or, with the phone connected, `tools/install-iphone.sh --replace-library` with a library of the right version |
 
-The install page says this, with the library file version the build reads. Upgrading a library from one version to
-the next, and telling the person why a library was refused, are not built (`docs/not-yet.md`).
+The install page says this, with the library file version the build reads. Telling the person why a library was
+refused is not built (`docs/not-yet.md`).
 
 ## By hand
 

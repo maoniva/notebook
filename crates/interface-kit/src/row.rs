@@ -2,7 +2,9 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase};
 
-use crate::{Button, ButtonShape, Theme};
+use crate::{
+    Button, ButtonShape, ControlDescription, ControlId, ControlState, ControlStates, Theme,
+};
 use segment_choice::SegmentChoice;
 
 mod bar_drawing;
@@ -251,6 +253,47 @@ impl Row {
         }
         self.button_mut(index)
             .is_some_and(|button| std::mem::replace(&mut button.enabled, enabled) != enabled)
+    }
+
+    /// The control at `index` described as `id`, a part of `parent`: its button's role and label, where it is
+    /// clipped to the row, and whether it is disabled, on or focused; `None` when the row has no such
+    /// control. One scrolled wholly out of the row is described at the row's nearer end, with no width.
+    #[must_use]
+    pub fn control_description(
+        &self,
+        index: usize,
+        id: ControlId,
+        parent: Option<ControlId>,
+    ) -> Option<ControlDescription> {
+        let button = self.button(index)?;
+        let look = self.control_look(index)?;
+        let rect = self.control_rect(index)?;
+        let row = self.rect();
+        let shown = row.overlap(rect).unwrap_or_else(|| {
+            let nearer_end = if rect.origin.x < row.origin.x {
+                row.origin.x
+            } else {
+                row.origin.x + row.size.width
+            };
+            Rect::new(
+                Point::new(nearer_end, rect.origin.y),
+                Size::new(0.0, rect.size.height),
+            )
+        });
+        Some(ControlDescription {
+            id,
+            parent,
+            role: button.role,
+            label: button.label.clone(),
+            value: None,
+            rect: shown,
+            states: ControlStates::NONE
+                .with_if(ControlState::Disabled, !look.enabled)
+                .with_if(ControlState::On, look.on)
+                .with_if(ControlState::Focused, look.focused),
+            place_in_set: None,
+            problem: None,
+        })
     }
 
     /// Gives the control at `index` another button, such as one with another picture, keeping whether it is on and

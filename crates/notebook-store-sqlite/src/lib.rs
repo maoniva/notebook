@@ -103,4 +103,14 @@ impl Database for SqliteDatabase {
             .pragma(None, name, to_sqlite(&value), |_| Ok(()))
             .map_err(database_error)
     }
+
+    fn copy_file(&mut self, copy: &Path) -> Result<(), DatabaseError> {
+        let path = self
+            .0
+            .path()
+            .ok_or_else(|| DatabaseError::new("the database is not a file"))?;
+        std::fs::copy(path, copy)
+            .map(|_| ())
+            .map_err(|error| DatabaseError::new(format!("the copy cannot be written: {error}")))
+    }
 }

@@ -1872,6 +1872,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-info-sidebar"
+version = "0.0.0"
+
+[[package]]
 name = "notebook-ios"
 version = "0.0.0"
 dependencies = [
@@ -1905,6 +1909,10 @@ version = "0.0.0"
 dependencies = [
  "proptest",
 ]
+
+[[package]]
+name = "notebook-notes-sidebar"
+version = "0.0.0"
 
 [[package]]
 name = "notebook-script-driver"
@@ -1946,6 +1954,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-test",
+ "interface-kit",
  "notebook-app",
  "notebook-editing",
  "notebook-editor",

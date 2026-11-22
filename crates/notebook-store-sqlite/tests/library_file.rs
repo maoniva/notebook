@@ -5,9 +5,9 @@ use rusqlite::Connection;
 
 use crate::support::{Asker, new_library};
 
-const NOTEBOOK_RUST_APPLICATION_ID: i64 = 0x4E62_5273;
+pub const NOTEBOOK_RUST_APPLICATION_ID: i64 = 0x4E62_5273;
 
-fn header_numbers(path: &std::path::Path) -> (i64, i64) {
+pub fn header_numbers(path: &std::path::Path) -> (i64, i64) {
     let connection = Connection::open(path).expect("the file opens");
     let read = |name: &str| -> i64 {
         connection
@@ -17,7 +17,7 @@ fn header_numbers(path: &std::path::Path) -> (i64, i64) {
     (read("application_id"), read("user_version"))
 }
 
-fn sqlite_file(path: &std::path::Path, application_id: i64, user_version: i64) {
+pub fn sqlite_file(path: &std::path::Path, application_id: i64, user_version: i64) {
     let connection = Connection::open(path).expect("the file opens");
     connection
         .execute_batch("CREATE TABLE something (value INTEGER);")
@@ -30,7 +30,7 @@ fn sqlite_file(path: &std::path::Path, application_id: i64, user_version: i64) {
         .expect("the user version is set");
 }
 
-fn open(path: &std::path::Path) -> Result<StorageAnswer, StoreError> {
+pub fn open(path: &std::path::Path) -> Result<StorageAnswer, StoreError> {
     Asker::start().ask(StorageRequest::Open(path.to_path_buf()))
 }
 
@@ -47,18 +47,6 @@ fn a_library_file_opens_again() {
     let path = new_library();
     Asker::open(&path).close();
     Asker::open(&path).close();
-}
-
-#[test]
-fn a_library_file_of_another_version_is_refused() {
-    let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 2);
-    let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::OtherVersion { file_version: 2 }));
-    assert_eq!(
-        refusal.unwrap_err().to_string(),
-        "the library file is version 2, and this app reads only version 5"
-    );
 }
 
 #[test]
@@ -103,7 +91,7 @@ fn fnv1a_64(text: &str) -> u64 {
     })
 }
 
-fn schema_text(path: &std::path::Path) -> String {
+pub fn schema_text(path: &std::path::Path) -> String {
     let connection = Connection::open(path).expect("the file opens");
     let mut statement = connection
         .prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name")
