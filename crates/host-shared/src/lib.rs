@@ -23,7 +23,10 @@ mod thread_wakes;
 
 pub use fallback_preferences::fallback_preferences;
 pub use frame_log::FrameLog;
-pub use key_store_check::{KEY_STORE_CHECK_ACCOUNT, KeyStoreCheck, check_key_store};
+pub use key_store_check::{
+    KEY_STORE_CHECK_ACCOUNT, KEY_STORE_CHECK_SERVICE, KeyStoreCheck, UnavailableKeyStore,
+    check_key_store, key_store_check_store,
+};
 pub use platform_clipboard::{
     PlatformClipboard, PlatformHaptics, PlatformServices, service_result,
 };

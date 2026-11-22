@@ -77,5 +77,8 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "objc2-core-foundation",
 ] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-security = { version = "=0.3.2", default-features = false, features = ["SecTask"] }
+
 [dev-dependencies]
 host-test-apps = { path = "../host-test-apps" }

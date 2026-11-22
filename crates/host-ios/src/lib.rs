@@ -56,7 +56,7 @@ pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
-pub use key_store_check::{KEY_STORE_CHECK_SERVICE, check_key_store};
+pub use key_store_check::check_key_store;
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]

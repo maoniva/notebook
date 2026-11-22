@@ -266,3 +266,34 @@ fn the_key_store_check_writes_reads_back_and_deletes_a_throwaway_key_and_shows_e
         0
     );
 }
+
+#[test]
+fn the_desktop_key_store_check_keeps_its_throwaway_key_in_the_test_library_keys_of_the_data_folder()
+{
+    let data_folder = empty_data_folder("desktop-key-store-check");
+
+    let check = host_linux::check_key_store(Some(&data_folder));
+
+    assert!(check.passed);
+    assert_eq!(
+        check.lines()[1],
+        "WriteSecret key-store-check: SecretWritten"
+    );
+    assert_eq!(
+        fs::read_dir(data_folder.join("test-library-keys"))
+            .unwrap()
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn the_desktop_key_store_check_fails_with_no_data_folder() {
+    let check = host_linux::check_key_store(None);
+
+    assert!(!check.passed);
+    assert_eq!(
+        check.lines()[1],
+        "WriteSecret key-store-check: Failed(Unavailable)"
+    );
+}

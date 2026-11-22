@@ -4,27 +4,47 @@
 //! and shows its notebook in a window, on the Linux host or the native macOS host. It never opens a file inside
 //! another app's data folder. With `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of
 //! opening, for each key pressed and for each frame it presents, with the times, and for each frame how far a block
-//! drifted, for measuring.
+//! drifted, for measuring. With `NOTEBOOK_KEY_STORE_CHECK` set, it opens no library and no window: it writes a
+//! throwaway key through the host's key store, reads it back and deletes it, writes each call and its answer to
+//! standard error without the key's bytes, and exits with success when every answer was right.
 
 use std::error::Error;
 use std::process::ExitCode;
 use std::time::Instant;
 
 use geometry::Size;
-use host::window::{WindowOptions, cache_folder, data_folder, emoji_font, run};
+use host::window::{WindowOptions, cache_folder, check_key_store, data_folder, emoji_font, run};
 use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread;
 
 const WINDOW_TITLE: &str = "Notebook Rust";
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
+const KEY_STORE_CHECK_VARIABLE: &str = "NOTEBOOK_KEY_STORE_CHECK";
 
 fn main() -> ExitCode {
+    if std::env::var_os(KEY_STORE_CHECK_VARIABLE).is_some() {
+        return check_the_key_store();
+    }
     match open_notebook() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("notebook-desktop: {error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+fn check_the_key_store() -> ExitCode {
+    let check = check_key_store(data_folder(APP_IDENTIFIER).as_deref());
+    for line in check.lines() {
+        eprintln!("notebook-desktop: key store check: {line}");
+    }
+    let verdict = if check.passed { "passed" } else { "failed" };
+    eprintln!("notebook-desktop: key store check {verdict}");
+    if check.passed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 

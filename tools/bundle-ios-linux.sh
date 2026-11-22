@@ -4,7 +4,7 @@
 # the one actool compiled on the Mac for this checkout's assets/icon (tools/setup-apple-linux.sh). It signs for
 # development with rcodesign and the owner's key in the signing folder (~/.config/notebook-rust-signing unless
 # NOTEBOOK_SIGNING_FOLDER names another): signing.p12, its password in p12-password, and the provisioning profiles
-# there, chosen by tools/bundle-ios.sh's rules. rcodesign's output, which names the certificate, goes only to
+# there, chosen by tools/bundle-ios.sh's rules (tools/choose-signing-profile.py). rcodesign's output, which names the certificate, goes only to
 # signing.log in that folder. With --starter-library, the bundle carries that library file as
 # starter-library.sqlite, which the app copies into its data folder when it starts with no library there.
 #
@@ -46,10 +46,6 @@ icon_folder=$(ios_icon_folder)
     echo "No icon compiled for this assets/icon, which is new or changed: run tools/setup-apple-linux.sh ios" >&2
     exit 1
 }
-for file in signing.p12 p12-password; do
-    [ -f "$signing_folder/$file" ] || { echo "$signing_folder/$file is missing" >&2; exit 1; }
-done
-
 mkdir -p /var/tmp/notebook-rust/iphone-bundle
 scratch=$(mktemp -d /var/tmp/notebook-rust/iphone-bundle/scratch.XXXXXX)
 trap 'rm -rf "$scratch"' EXIT
@@ -62,51 +58,18 @@ cp "$icon_folder/Assets.car" "$icon_folder"/AppIcon*.png "$bundle/"
 python3 "$repository_root/tools/ios-info-plist.py" "$bundle/Info.plist" "$app_identifier" "$build_number" \
     iPhoneOS "$icon_folder/partial-info.plist"
 
-openssl pkcs12 -in "$signing_folder/signing.p12" -passin "file:$signing_folder/p12-password" -nokeys -clcerts \
-    -out "$scratch/certificate.pem" 2>/dev/null \
-    || openssl pkcs12 -legacy -in "$signing_folder/signing.p12" -passin "file:$signing_folder/p12-password" \
-        -nokeys -clcerts -out "$scratch/certificate.pem" 2>/dev/null \
-    || { echo "openssl cannot read the certificate in $signing_folder/signing.p12 with its password" >&2; exit 1; }
-openssl x509 -in "$scratch/certificate.pem" -outform der -out "$scratch/certificate.der"
-
+signing_certificate "$scratch/certificate.der"
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-chosen_profile=""
-chosen_rank=0
-for profile in "$signing_folder"/*.mobileprovision; do
-    [ -f "$profile" ] || continue
-    openssl smime -verify -noverify -inform der -in "$profile" -out "$scratch/profile.plist" 2>/dev/null || continue
-    profile_answer=$(python3 -I - "$scratch/profile.plist" "$scratch/certificate.der" "$app_identifier" "$now" \
-        <<'PYTHON'
-import plistlib, sys
-profile = plistlib.load(open(sys.argv[1], "rb"))
-certificate = open(sys.argv[2], "rb").read()
-app_identifier, now = sys.argv[3], sys.argv[4]
-team = profile["TeamIdentifier"][0]
-covered = profile["Entitlements"].get("application-identifier", "")
-expires = profile["ExpirationDate"].strftime("%Y-%m-%dT%H:%M:%SZ")
-if "iOS" not in profile.get("Platform", []) or expires <= now:
-    sys.exit(0)
-if certificate not in profile.get("DeveloperCertificates", []):
-    sys.exit(0)
-if covered == f"{team}.{app_identifier}":
-    print(2, team)
-elif covered == f"{team}.*":
-    print(1, team)
-PYTHON
-)
-    rank=${profile_answer% *}
-    if [ -n "$profile_answer" ] && [ "$rank" -gt "$chosen_rank" ]; then
-        chosen_profile=$profile
-        chosen_rank=$rank
-        chosen_team=${profile_answer#* }
-    fi
-done
-if [ -z "$chosen_profile" ]; then
+chosen=$(python3 -I "$repository_root/tools/choose-signing-profile.py" iOS "$signing_folder" .mobileprovision \
+    "$scratch/certificate.der" "$app_identifier" "$now")
+if [ -z "$chosen" ]; then
     echo "No provisioning profile in $signing_folder covers $app_identifier, is in date and lists the certificate" >&2
     echo "in signing.p12. Copy the team's profile from the Mac's" >&2
     echo "~/Library/Developer/Xcode/UserData/Provisioning Profiles there." >&2
     exit 1
 fi
+chosen_profile=$(printf '%s' "$chosen" | cut -f 1)
+chosen_team=$(printf '%s' "$chosen" | cut -f 2)
 
 cp "$chosen_profile" "$bundle/embedded.mobileprovision"
 cat > "$scratch/entitlements.plist" <<PLIST

@@ -1,13 +1,15 @@
 //! What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
 //!
 //! Drawing is on the graphics card onto a Metal layer ([`LayerDrawing`]). The data folder is here too, and the key
-//! store in the keychain ([`SyncedKeychain`]).
+//! store in the keychain ([`SyncedKeychain`]) with, on the Mac, whether the app is signed to reach it.
 //!
 //! [`ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that talk to
 //! Apple's libraries are built for macOS and iOS alone.
 
 mod child_scroll_views;
 mod key_rule;
+#[cfg(target_os = "macos")]
+mod keychain_signing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod layer_drawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -26,6 +28,8 @@ use std::path::PathBuf;
 
 pub use child_scroll_views::{ChildScrollView, ChildScrollViews};
 pub use key_rule::{KeyFacts, KeyTaker};
+#[cfg(target_os = "macos")]
+pub use keychain_signing::signed_for_keychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use layer_drawing::LayerDrawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]

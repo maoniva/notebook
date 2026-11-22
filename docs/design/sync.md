@@ -919,14 +919,17 @@ The host ability `secrets: Secrets` says which: `Shared` (the iPhone, and the Ma
 (Linux) or `Unavailable` (the Mac signed ad hoc, and the test host unless a test gives it a store). Shared code runs
 the same way for `Shared` and `DeviceOnly`; on Linux only a test or a developer tool puts another device's key in
 place (`tools/sync-library-key.py`), and joining from the app on Linux is a row in `docs/not-yet.md`. With
-`Unavailable` the app starts no sync and shows no sync status: until the Mac is signed with a profile it cannot sync.
+`Unavailable` the app starts no sync and shows no sync status: a Mac app signed ad hoc cannot sync.
 
 On Linux the service names the folder: the service's last part after a `.`, followed by `s`, so `library-keys` for
 `…library-key`, `device-keys` for `…device-key` and `test-library-keys` for `…test-library-key`. One rule for every
 store keeps each secret's account, which a single file named `device-key` would lose. The Linux host keeps its key
 store in the data folder `WindowOptions::data_folder` names (`host_linux::FileKeyStore`); with none, it answers
-`Failed(Unavailable)`. The iOS host answers from the keychain (`host_apple::SyncedKeychain`); the macOS host answers
-`Failed(Unavailable)` and reports `Unavailable` until it is signed with a profile. The test host answers from a
+`Failed(Unavailable)`. The iOS host answers from the keychain (`host_apple::SyncedKeychain`); the macOS host answers from the
+keychain too and reports `Shared` when its signature claims `com.apple.application-identifier`
+(`host_apple::signed_for_keychain`, `host_macos::macos_abilities`), which only a build signed with the owner's Mac
+development profile does (`tools/bundle-mac-linux.sh`), and otherwise answers `Failed(Unavailable)` and reports
+`Unavailable`. A window a script drives reports `Unavailable` either way. The test host answers from a
 `host_test::TestKeyStore` a test gives it, when the test calls `answer_key_store_requests`; the shared items of one
 test key store reach every key store made from it by `another_device`, as iCloud Keychain does, so the multi-device
 harness gives each device its own.
@@ -938,7 +941,9 @@ refuses any path through `com.avinoam.notebook` or `com.avinoam.notebook2`.
 On the iPhone, `notebook-ios` launched with `NOTEBOOK_KEY_STORE_CHECK` set opens no library: it writes a throwaway key
 in the store `com.avinoam.notebook-rust.test-library-key`, writes it again with other bytes, reads it back, deletes
 it, prints each call and its answer without the bytes, and exits with success when each answer was right
-(`host_shared::check_key_store`, which the Linux host's tests run on files).
+(`host_shared::check_key_store`, which the Linux host's tests run on files). `notebook-desktop` does the same with
+`NOTEBOOK_KEY_STORE_CHECK` set, on the Mac in the keychain and on Linux in the data folder's files, and
+`tools/mac-app-linux.sh key-store-check` runs it on the Mac.
 The app passes the service names, and every test that runs on the Mac or the iPhone passes
 `com.avinoam.notebook-rust.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
 real library key.

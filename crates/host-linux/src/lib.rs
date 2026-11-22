@@ -10,6 +10,7 @@
 
 mod event_loop;
 mod file_key_store;
+mod key_store_check;
 mod linux;
 mod window_drawing;
 mod window_host;
@@ -26,6 +27,7 @@ use host_contract::HostAbilities;
 
 pub use event_loop::run;
 pub use file_key_store::FileKeyStore;
+pub use key_store_check::check_key_store;
 pub use linux::{cache_folder, data_folder, emoji_font};
 pub use window_host::{
     InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
