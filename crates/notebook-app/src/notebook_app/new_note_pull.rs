@@ -98,7 +98,7 @@ impl NotebookApp {
         self.new_note_pull.drawn
     }
 
-    fn play_haptic(&mut self, haptic: Haptic) {
+    pub(super) fn play_haptic(&mut self, haptic: Haptic) {
         if self
             .host_state
             .is_some_and(|state| state.abilities.haptics == Haptics::Played)
