@@ -5,11 +5,13 @@ use text_layout::TextStyle;
 
 use crate::pictures;
 
-/// One control of the toolbar: its name, what it shows and which group it sits in.
+/// One control of the toolbar: its name, its label, what it shows and which group it sits in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ToolbarControl {
     /// Its name: the name of its action in the action table, or `list` or `more` for the toolbar's own controls.
     pub name: &'static str,
+    /// What a person calls it: its word where it shows a word, and what it does otherwise.
+    pub label: &'static str,
     /// What it shows.
     pub face: ControlFace,
     /// The group of controls it belongs to, set apart from the next group by a divider.
@@ -54,43 +56,79 @@ pub enum ControlGroup {
     More,
 }
 
-const fn control(name: &'static str, face: ControlFace, group: ControlGroup) -> ToolbarControl {
-    ToolbarControl { name, face, group }
-}
-
-const fn letters(name: &'static str, text: &'static str, style: TextStyle) -> ToolbarControl {
-    control(
+const fn word(name: &'static str, word: &'static str, group: ControlGroup) -> ToolbarControl {
+    ToolbarControl {
         name,
-        ControlFace::Letters(text, style),
-        ControlGroup::Formats,
-    )
+        label: word,
+        face: ControlFace::Word(word),
+        group,
+    }
 }
 
-const fn picture(name: &'static str, picture: Picture, group: ControlGroup) -> ToolbarControl {
-    control(name, ControlFace::Picture(picture), group)
+const fn letters(
+    name: &'static str,
+    label: &'static str,
+    text: &'static str,
+    style: TextStyle,
+) -> ToolbarControl {
+    ToolbarControl {
+        name,
+        label,
+        face: ControlFace::Letters(text, style),
+        group: ControlGroup::Formats,
+    }
 }
 
-const fn segment(name: &'static str, text: &'static str) -> ToolbarControl {
-    control(name, ControlFace::Segment(text), ControlGroup::Headings)
+const fn picture(
+    name: &'static str,
+    label: &'static str,
+    picture: Picture,
+    group: ControlGroup,
+) -> ToolbarControl {
+    ToolbarControl {
+        name,
+        label,
+        face: ControlFace::Picture(picture),
+        group,
+    }
 }
 
-const BOLD: ToolbarControl = letters("bold", "B", TextStyle::BOLD);
-const ITALIC: ToolbarControl = letters("italic", "I", TextStyle::ITALIC);
-const UNDERLINE: ToolbarControl = letters("underline", "U", TextStyle::UNDERLINE);
-const STRIKETHROUGH: ToolbarControl = letters("strikethrough", "S", TextStyle::STRIKETHROUGH);
-const LIST: ToolbarControl = picture("list", pictures::BULLET_LIST, ControlGroup::List);
-const OUTDENT: ToolbarControl = picture("outdent", pictures::OUTDENT, ControlGroup::Indents);
-const INDENT: ToolbarControl = picture("indent", pictures::INDENT, ControlGroup::Indents);
-const LARGE_HEADING: ToolbarControl = segment("large heading", "T1");
-const SMALL_HEADING: ToolbarControl = segment("small heading", "T2");
-const BODY: ToolbarControl = segment("body", "Aa");
-const MORE: ToolbarControl = picture("more", pictures::MORE, ControlGroup::More);
+const fn segment(name: &'static str, label: &'static str, text: &'static str) -> ToolbarControl {
+    ToolbarControl {
+        name,
+        label,
+        face: ControlFace::Segment(text),
+        group: ControlGroup::Headings,
+    }
+}
+
+const BOLD: ToolbarControl = letters("bold", "Bold", "B", TextStyle::BOLD);
+const ITALIC: ToolbarControl = letters("italic", "Italic", "I", TextStyle::ITALIC);
+const UNDERLINE: ToolbarControl = letters("underline", "Underline", "U", TextStyle::UNDERLINE);
+const STRIKETHROUGH: ToolbarControl = letters(
+    "strikethrough",
+    "Strikethrough",
+    "S",
+    TextStyle::STRIKETHROUGH,
+);
+const LIST: ToolbarControl = picture("list", "List", pictures::BULLET_LIST, ControlGroup::List);
+const OUTDENT: ToolbarControl = picture(
+    "outdent",
+    "Outdent",
+    pictures::OUTDENT,
+    ControlGroup::Indents,
+);
+const INDENT: ToolbarControl = picture("indent", "Indent", pictures::INDENT, ControlGroup::Indents);
+const LARGE_HEADING: ToolbarControl = segment("large heading", "Large Heading", "T1");
+const SMALL_HEADING: ToolbarControl = segment("small heading", "Small Heading", "T2");
+const BODY: ToolbarControl = segment("body", "Body", "Aa");
+pub const MORE: ToolbarControl = picture("more", "More", pictures::MORE, ControlGroup::More);
 
 /// The toolbar's controls with a finger, from the leading end.
 pub const FINGER_CONTROLS: &[ToolbarControl] = &[
-    control("cut", ControlFace::Word("Cut"), ControlGroup::Cut),
-    control("copy", ControlFace::Word("Copy"), ControlGroup::Copy),
-    control("paste", ControlFace::Word("Paste"), ControlGroup::Paste),
+    word("cut", "Cut", ControlGroup::Cut),
+    word("copy", "Copy", ControlGroup::Copy),
+    word("paste", "Paste", ControlGroup::Paste),
     BOLD,
     ITALIC,
     UNDERLINE,
@@ -101,13 +139,9 @@ pub const FINGER_CONTROLS: &[ToolbarControl] = &[
     LARGE_HEADING,
     SMALL_HEADING,
     BODY,
-    control(
-        "select all",
-        ControlFace::Word("Select All"),
-        ControlGroup::SelectAll,
-    ),
-    picture("undo", pictures::UNDO, ControlGroup::UndoAndRedo),
-    picture("redo", pictures::REDO, ControlGroup::UndoAndRedo),
+    word("select all", "Select All", ControlGroup::SelectAll),
+    picture("undo", "Undo", pictures::UNDO, ControlGroup::UndoAndRedo),
+    picture("redo", "Redo", pictures::REDO, ControlGroup::UndoAndRedo),
     MORE,
 ];
 

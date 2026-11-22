@@ -1698,6 +1698,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-test",
+ "interface-kit",
  "notebook-app",
  "notebook-editing",
  "notebook-editor",

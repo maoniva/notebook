@@ -1,0 +1,89 @@
+# Every control names its role and its label (`docs/design/controls.md`, "Roles and labels"), and a script presses
+# a toolbar control by them, at the middle of where the app describes it. The notebook view is a text area labelled
+# "Notebook" over the whole app area, focused while the window is. With a mouse the toolbar is a group labelled
+# "Toolbar", floating at 12 242, 326 by 36 (`toolbar-every-control`), holding a button for the list control, the
+# indents and the formats, each labelled by what it does, and a segment for each heading; the list control keeps its
+# label "List" whichever kind a press gives next. Bold comes after the list control, a divider, the indents and
+# another divider: 17 + 26 + 11 + 26 + 2 + 26 + 11 = 119. The new note control is a button labelled "New Note", described
+# only while it is drawn, at 387 555, 26 by 26 (`new-note-control-press`).
+
+note
+  body "Shopping"
+  body "Eggs and milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect text area "Notebook" at 0 0, 800 by 600
+expect text area "Notebook" is plain
+window gains focus
+expect text area "Notebook" is focused
+expect no group "Toolbar"
+expect no button "New Note"
+
+click at 95 299
+click at 95 299
+refresh
+expect group "Toolbar" at 12 242, 326 by 36
+expect group "Toolbar" holds button "List", button "Outdent", button "Indent", button "Bold", button "Italic", button "Underline", button "Strikethrough", segment "Large Heading", segment "Small Heading", segment "Body" on
+expect button "Bold" in group "Toolbar" at 119 247, 26 by 26
+
+click button "Bold"
+expect handled
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold 0 to 4
+refresh
+expect button "Bold" is on
+click button "Italic"
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic 0 to 4
+refresh
+click button "Underline"
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline 0 to 4
+refresh
+click button "Strikethrough"
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+
+click segment "Large Heading"
+expect note 1 blocks body "Shopping", large heading "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+expect segment "Large Heading" is on
+expect segment "Body" is plain
+click segment "Small Heading"
+expect note 1 blocks body "Shopping", small heading "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+click segment "Body"
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+
+click button "Indent"
+expect note 1 blocks body "Shopping", body indent 1 "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+click button "Outdent"
+expect note 1 blocks body "Shopping", body "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+click button "List"
+expect note 1 blocks body "Shopping", bullet "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+click button "List"
+expect note 1 blocks body "Shopping", numbered "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+
+# A control the app does not describe fails the step, naming the controls of that role it does describe.
+expect no button "Highlight"
+expect no menu button "More"
+
+# The toolbar hides with a click on the paper, and the new note control shows under the mouse at the end of the
+# notebook.
+click at 400 100
+refresh
+expect no group "Toolbar"
+move pointer to 400 575
+refresh
+wait 150 ms
+refresh
+expect button "New Note" at 387 555, 26 by 26
+click button "New Note"
+expect handled
+expect note count 2
+refresh

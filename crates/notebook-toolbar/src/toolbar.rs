@@ -4,7 +4,7 @@ use host_contract::{
     ClippedPlace, EditMenu, HostAbilities, HostTime, PasteControl, PlatformPasteControl,
     PointerEvent, PointerKind, ScrollAxis, ScrollBar,
 };
-use interface_kit::{Button, ControlLook, Row, RowItem, ScrollView, Theme};
+use interface_kit::{Button, ControlLook, Letters, Row, RowItem, ScrollView, Theme};
 use notebook_editor::{NamedAction, action_named};
 use notebook_model::{Formats, Kind};
 use text_layout::Fonts;
@@ -46,7 +46,7 @@ pub enum SelectionHolds {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Press {
+pub enum Press {
     Run(NamedAction),
     List,
     More,
@@ -60,14 +60,14 @@ pub struct Toolbar {
     pointer: PointerKind,
     pub(crate) theme: Theme,
     controls: Vec<ToolbarControl>,
-    presses: Vec<Press>,
-    in_row: Vec<usize>,
+    pub(crate) presses: Vec<Press>,
+    pub(crate) in_row: Vec<usize>,
     state: ToolbarState,
     pub(crate) row: Row,
     pub(crate) row_scroll: ScrollView,
     room_width: f32,
     menu: Option<Row>,
-    menu_open: bool,
+    pub(crate) menu_open: bool,
     room: Rect,
 }
 
@@ -113,9 +113,10 @@ impl Toolbar {
             .map(|control| press_of(control, abilities.paste_control))
             .collect();
         let menu = match edit_menu {
-            EditMenu::OnRequest(name) => {
-                Some(Row::new(vec![Button::worded(fonts, name, &theme)], theme))
-            }
+            EditMenu::OnRequest(name) => Some(Row::new(
+                vec![Button::worded(fonts, name, &theme).as_menu_item()],
+                theme,
+            )),
             EditMenu::None => None,
         };
         let mut toolbar = Self {
@@ -370,15 +371,21 @@ impl Toolbar {
 
     fn button_for(&self, fonts: &mut Fonts, index: usize) -> Button {
         let theme = &self.theme;
+        let label = self.controls[index].label;
         match (self.presses[index], self.controls[index].face) {
-            (Press::List, _) => Button::pictured(NextList::after(self.state.kind).picture()),
+            (Press::List, _) => Button::pictured(label, NextList::after(self.state.kind).picture()),
             (Press::PlatformPaste, ControlFace::Word(word)) => {
                 Button::worded_room(fonts, word, theme)
             }
-            (_, ControlFace::Letters(text, style)) => Button::labelled(fonts, text, style, theme),
+            (_, ControlFace::Letters(text, style)) => {
+                Button::lettered(fonts, label, Letters { text, style }, theme)
+            }
             (_, ControlFace::Word(word)) => Button::worded(fonts, word, theme),
-            (_, ControlFace::Picture(picture)) => Button::pictured(picture),
-            (_, ControlFace::Segment(text)) => Button::segment(fonts, text, theme),
+            (Press::More, ControlFace::Picture(picture)) => {
+                Button::pictured(label, picture).opening_menu()
+            }
+            (_, ControlFace::Picture(picture)) => Button::pictured(label, picture),
+            (_, ControlFace::Segment(text)) => Button::segment(fonts, label, text, theme),
         }
     }
 

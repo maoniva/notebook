@@ -1,0 +1,196 @@
+use geometry::Rect;
+
+/// One control, or one part of one, as a person would name it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ControlDescription {
+    /// Which control it is, the same while the control lives.
+    pub id: ControlId,
+    /// The control it is a part of, or `None` for one that is a part of nothing.
+    pub parent: Option<ControlId>,
+    /// What it is.
+    pub role: Role,
+    /// What a person would call it: the words on it where it shows words, and what it does where it shows a
+    /// picture. Never empty in [`ControlDescriptions`].
+    pub label: String,
+    /// What it holds beside its label: a text field's text, a list row's second line, a menu item's second line.
+    pub value: Option<String>,
+    /// Where it was last placed, in the app area, clipped to what shows of it: no wider or taller than nothing where
+    /// none of it shows.
+    pub rect: Rect,
+    /// The states it is in.
+    pub states: ControlStates,
+    /// For a list row: its number from 1 and how many rows the list has.
+    pub place_in_set: Option<PlaceInSet>,
+    /// For a text field: what is wrong with what is typed.
+    pub problem: Option<String>,
+}
+
+/// Which control a description is of. `control` is chosen by the control's user, as a scroller's name is; `part` is
+/// 0 for the control itself and a key its user gives for a part, such as a list row's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ControlId {
+    /// The name of the control.
+    pub control: &'static str,
+    /// 0 for the control itself, and the key of one of its parts otherwise.
+    pub part: u64,
+}
+
+impl ControlId {
+    /// The id of `part` of the control named `control`, or of the control itself with a part of 0.
+    #[must_use]
+    pub const fn new(control: &'static str, part: u64) -> Self {
+        Self { control, part }
+    }
+}
+
+/// Which of how many a list row is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlaceInSet {
+    /// Its number, from 1.
+    pub number: usize,
+    /// How many there are, built or not.
+    pub count: usize,
+}
+
+/// What a control is, as a person or a screen reader would take it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Role {
+    /// A button that does one thing.
+    Button,
+    /// A button that opens a menu.
+    MenuButton,
+    /// One segment of a segmented control.
+    Segment,
+    /// Controls that belong together: a row, a segmented control, a sidebar.
+    Group,
+    /// A list.
+    List,
+    /// One row of a list.
+    ListRow,
+    /// An open menu or submenu.
+    Menu,
+    /// One item of a menu.
+    MenuItem,
+    /// A text field.
+    TextField,
+    /// A dialog.
+    Dialog,
+    /// A calendar's month.
+    Calendar,
+    /// One day of a calendar.
+    Day,
+    /// Words a person reads and cannot press.
+    Text,
+    /// Text of many lines that a person edits, such as the notebook view.
+    TextArea,
+}
+
+/// One state a control can be in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ControlState {
+    /// It cannot be used now.
+    Disabled,
+    /// It is shown on: a format the selection has, a chosen segment, a check mark, today in a calendar.
+    On,
+    /// It is the one marked among its neighbours: the list row being read, the chosen day.
+    Marked,
+    /// It has the keyboard's focus, or the keys are on it.
+    Focused,
+    /// What it opens is open: a menu button's menu, a menu item's submenu.
+    Expanded,
+    /// Using it deletes or loses something.
+    Destructive,
+    /// Nothing outside it can be used while it shows.
+    Modal,
+}
+
+/// Every [`ControlState`], in the order a description names them.
+pub const CONTROL_STATES: [ControlState; 7] = [
+    ControlState::Disabled,
+    ControlState::On,
+    ControlState::Marked,
+    ControlState::Focused,
+    ControlState::Expanded,
+    ControlState::Destructive,
+    ControlState::Modal,
+];
+
+/// The states a control is in, as a set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct ControlStates {
+    held_states: u8,
+}
+
+impl ControlStates {
+    /// No state at all.
+    pub const NONE: Self = Self { held_states: 0 };
+
+    /// These states and `state` too.
+    #[must_use]
+    pub const fn with(self, state: ControlState) -> Self {
+        Self {
+            held_states: self.held_states | state_bit(state),
+        }
+    }
+
+    /// These states, and `state` too when `held` is true.
+    #[must_use]
+    pub const fn with_if(self, state: ControlState, held: bool) -> Self {
+        if held { self.with(state) } else { self }
+    }
+
+    /// Whether `state` is among these.
+    #[must_use]
+    pub const fn contains(self, state: ControlState) -> bool {
+        self.held_states & state_bit(state) != 0
+    }
+}
+
+const fn state_bit(state: ControlState) -> u8 {
+    match state {
+        ControlState::Disabled => 1,
+        ControlState::On => 2,
+        ControlState::Marked => 4,
+        ControlState::Focused => 8,
+        ControlState::Expanded => 16,
+        ControlState::Destructive => 32,
+        ControlState::Modal => 64,
+    }
+}
+
+/// The controls of one frame: every parent before its parts, and controls beside each other in reading order. It
+/// refuses a description whose label is empty, and keeps the id of each it refused.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ControlDescriptions {
+    descriptions: Vec<ControlDescription>,
+    unlabelled: Vec<ControlId>,
+}
+
+impl ControlDescriptions {
+    /// Adds `description` after the others, or, when its label is empty, keeps only its id among the refused.
+    pub fn push(&mut self, description: ControlDescription) {
+        if description.label.is_empty() {
+            self.unlabelled.push(description.id);
+        } else {
+            self.descriptions.push(description);
+        }
+    }
+
+    /// The descriptions, in the order they were added.
+    #[must_use]
+    pub fn as_slice(&self) -> &[ControlDescription] {
+        &self.descriptions
+    }
+
+    /// The ids of the controls refused for having no label, in the order they were added.
+    #[must_use]
+    pub fn unlabelled(&self) -> &[ControlId] {
+        &self.unlabelled
+    }
+}
+
+/// Something that shows controls and can say what they are.
+pub trait DescribesControls {
+    /// Its controls as they were last placed, in the order they are drawn, worked out when asked.
+    fn control_descriptions(&self) -> ControlDescriptions;
+}

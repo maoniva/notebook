@@ -208,7 +208,13 @@ A step the app panics on is reported the same way, with the panic's message.
 
 Every control carries a role and a label (`docs/design/controls.md`, "Roles and labels"), and a script names a
 control by them. The steps below come with the tickets that build the controls (#127, #129, #142); until a control
-is described, a step that names it fails as for any control that is not there.
+is described, a step that names it fails as for any control that is not there. Built so far (#142): the control
+names, with a number and `in`; `click`, `press`, `release on`, `right click`, `move pointer to`, `tap` and `finger
+down on` a control; and the expectations `at`, `no`, `is` and `holds`. A control described with no width or no height,
+such as a toolbar control scrolled wholly out of the bar, cannot be pressed: the step fails, saying so. After every
+step the runner reads the descriptions, and a control described with an empty label fails the step. The scene line
+`controls <page>`, the keys, `finger moves`, `finger up`, `reads`, `has problem`, `counts`, `expect focus on`,
+`expect field selection` and the rule for a dialog come with the tickets that need them.
 
 A control is written `<role> "<label>"`:
 

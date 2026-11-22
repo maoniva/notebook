@@ -1,0 +1,81 @@
+# With a finger the toolbar's group labelled "Toolbar" holds the worded controls too, each labelled by its word, the
+# undo and redo buttons, and the more control, a menu button labelled "More", expanded while its menu is open. The
+# menu is labelled "More" too and holds one menu item, labelled with the host's name for its edit menu. A tap on a
+# control by its label lands at the middle of what shows of it in the bar (`toolbar-every-control-with-a-finger`,
+# `toolbar-more-opens-the-edit-menu`), so a control scrolled wholly out of the bar is scrolled in first. Paste is
+# described as a button too, though on iOS the platform draws its own paste control over it and takes its presses
+# (`toolbar-hides-after-cut-copy-paste`).
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+clipboard holds plain text "Dinner"
+clipboard answers
+refresh
+expect group "Toolbar" at 16 299, 358 by 50
+expect group "Toolbar" holds button "Cut", button "Copy", button "Paste", button "Bold", button "Italic", button "Underline", button "Strikethrough", button "List", button "Outdent", button "Indent", segment "Large Heading", segment "Small Heading", segment "Body" on, button "Select All", button "Undo" disabled, button "Redo" disabled, menu button "More"
+
+tap button "Bold"
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
+refresh
+move scroller "toolbar row" to 520 settled
+refresh
+tap button "Undo"
+expect note 1 blocks body "Lunch with Sam on March 14 at noon."
+refresh
+tap button "Redo"
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
+refresh
+
+tap menu button "More"
+refresh
+expect menu button "More" is expanded
+expect menu "More" holds menu item "Open iOS Menu"
+tap menu item "Open iOS Menu" in menu "More"
+expect handled
+expect edit menus shown 1
+refresh
+expect no menu "More"
+
+platform selects 6 to 10
+platform asks for edit menu
+refresh
+clipboard answers
+refresh
+move scroller "toolbar row" to 520 settled
+refresh
+tap button "Select All"
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 35
+refresh
+
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+clipboard answers
+refresh
+expect button "Copy" at 16 305, 0 by 38
+move scroller "toolbar row" to 0 settled
+refresh
+tap button "Copy"
+clipboard answers
+expect clipboard plain text "Lunch"
+refresh
+expect no group "Toolbar"
+
+platform selects 6 to 10
+platform asks for edit menu
+refresh
+clipboard answers
+refresh
+tap button "Cut"
+clipboard answers
+expect note 1 blocks body "Lunch  Sam on March 14 at noon." bold 0 to 5
+refresh
+

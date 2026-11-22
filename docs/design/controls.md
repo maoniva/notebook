@@ -52,7 +52,7 @@ pub struct ControlDescription {
     pub label: String,                    // never empty
     pub value: Option<String>,            // a text field's text, a list row's second line, a menu item's second line
     pub rect: Rect,                       // where it was last placed, in the app area, clipped to what shows
-    pub state: ControlState,
+    pub states: ControlStates,
     pub place_in_set: Option<PlaceInSet>, // a list row: its number from 1 and how many rows the list has
     pub problem: Option<String>,          // a text field: what is wrong with what is typed
 }
@@ -67,8 +67,8 @@ pub struct PlaceInSet { pub number: usize, pub count: usize }
 pub struct ControlDescriptions(Vec<ControlDescription>);
 ```
 
-`ControlState` is a set, as `Modifiers` is, of: `Disabled`, `On`, `Marked`, `Focused`, `Expanded`, `Destructive`
-and `Modal`.
+`ControlStates` is a set, as `Modifiers` is, of the `ControlState`s `Disabled`, `On`, `Marked`, `Focused`,
+`Expanded`, `Destructive` and `Modal`.
 
 | Role | Word in a script | What carries it | States it uses |
 |---|---|---|---|
@@ -92,8 +92,15 @@ and `Modal`.
   Note", "Delete Note", "Clear". Two controls beside each other in one parent never share a role and a label,
   except list rows and menu items, whose text is the person's.
 - **A label is required.** The constructor of every control takes one, and a `ControlDescriptions` refuses a
-  description with an empty label: the script runner and the kit's tests read the descriptions after every step, so
-  a control without a label fails the first script that shows it (#142's check).
+  description with an empty label, keeping only its id among `unlabelled()`: the script runner reads the
+  descriptions after every step and fails the step when one was refused, so a control without a label fails the
+  first script that shows it (#142's check). A worded button's word is its label; a lettered, pictured or segment
+  button takes its label beside what it shows.
+- **A row describes its controls, not itself.** A `Row` is glass that its user lays buttons on, so it has no label:
+  `Row::control_description(index, id, parent)` gives one control's description, clipped to the row, with no width
+  where the control is scrolled wholly out of it, and its user adds the group or menu the row stands for and any
+  state the row cannot know, such as `Expanded` on the more control. A button's role is `Button`, or `Segment` for a
+  segment, and `opening_menu()` and `as_menu_item()` make it a `MenuButton` or a `MenuItem`.
 - **What is only drawn is not described**: a divider, a hairline, a scrim, a shadow, a check mark, a caret.
 - **A part that is not built is still counted.** A list builds only the rows on screen, and each row's
   `place_in_set` says which it is of how many, so a reader of the descriptions knows the list's length.
@@ -102,8 +109,11 @@ and `Modal`.
   `interface_kit::DescribesControls::control_descriptions(&self) -> ControlDescriptions`, a trait of the kit's that
   `NotebookApp` and the kit's test app implement. It is not part of the host contract.
 - **The roles Phase 1's controls take** (#142): each toolbar control is a `Button`, or a `Segment` for a heading,
-  inside a `Group` labelled "Toolbar"; the more control is a `MenuButton`; the new note control is a `Button`
-  labelled "New Note"; the notebook view is a `TextArea` labelled "Notebook".
+  inside a `Group` labelled "Toolbar"; the more control is a `MenuButton` labelled "More", and its open menu a `Menu`
+  labelled "More" holding a `MenuItem` labelled with the host's name for its edit menu; the new note control is a
+  `Button` labelled "New Note"; the notebook view is a `TextArea` labelled "Notebook" over the whole app area,
+  `Focused` while the window has the focus, until #129's focus says more. A toolbar control is labelled by what it
+  does, as "Bold" or "Large Heading", and the list control is "List" whichever kind a press gives next.
 
 ### What publishing them would need
 
