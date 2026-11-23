@@ -72,6 +72,9 @@ impl NotebookApp {
             for put_note in &patch.put_notes {
                 if let Some(index) = notes.iter().position(|summary| summary.id == put_note.note) {
                     view.insert_note(index, put_note.note);
+                    if let Some(note_list) = self.sidebars.note_list.as_mut() {
+                        note_list.glide_in(index, self.last_event_time);
+                    }
                 }
             }
             for (note, height_change) in height_changes {

@@ -1,8 +1,9 @@
-use drawing::{DisplayItem, DisplayList};
+use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 use super::{SidebarSide, Sidebars};
+use crate::header_button::{DrawnHeaderButton, HeaderButtonLook};
 use crate::{
     ControlDescription, ControlId, ControlState, ControlStates, Picture, PictureStep, Role,
 };
@@ -148,34 +149,23 @@ impl Sidebars {
         let Some(place) = self.button_place(side) else {
             return;
         };
-        let corner_radius = f32::from(self.theme.sizes.sidebar_button_corner_radius);
-        let fill = if self.buttons.held == Some(side) {
-            Some(self.theme.held_fill)
+        let look = if self.buttons.held == Some(side) {
+            HeaderButtonLook::Held
         } else if self.buttons.hovered == Some(side) {
-            Some(self.theme.hovered_fill)
+            HeaderButtonLook::Hovered
         } else {
-            None
+            HeaderButtonLook::Plain
         };
-        if let Some(colour) = fill {
-            display_list.push(DisplayItem::FillRoundedRect {
-                rect: place,
-                corner_radius,
-                colour,
-            });
-        }
-        let picture_size = f32::from(self.theme.sizes.sidebar_button_picture_size);
-        let picture_place = Rect::new(
-            Point::new(
-                place.origin.x + (place.size.width - picture_size) / 2.0,
-                place.origin.y + (place.size.height - picture_size) / 2.0,
-            ),
-            Size::new(picture_size, picture_size),
-        );
         let picture = match side {
             SidebarSide::Left => LEFT_SIDEBAR,
             SidebarSide::Right => RIGHT_SIDEBAR,
         };
-        picture.draw(picture_place, self.theme.ink, display_list);
+        DrawnHeaderButton {
+            place,
+            picture,
+            look,
+        }
+        .draw(&self.theme, display_list);
     }
 }
 
