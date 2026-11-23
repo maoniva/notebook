@@ -6,10 +6,12 @@
 
 mod controls_app;
 mod document_app;
+mod menu_page;
 mod recording_app;
 
 pub use controls_app::{
     ControlsApp, ControlsPage, LIST_PAGE_ROOM, LIST_PAGE_ROWS, LIST_PAGE_WIDTH,
 };
 pub use document_app::DocumentApp;
+pub use menu_page::MENU_BUTTON;
 pub use recording_app::RecordingApp;

@@ -1,0 +1,40 @@
+# The kit's menu opens 4 below the control it opens from, its leading edge at the control's, as wide as its least
+# width of 180 since every label is shorter. Its panel keeps 5 between its edge and its items, which are 26 tall, or
+# 40 with a second line, with a section's line taking 11. Its items say whether they are checked, disabled or
+# destructive, and the menu button is expanded while it is open. A press on the button opens it and its release
+# there leaves it open; a press and release on an item chooses it and closes the menu, which fades out.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+expect text "Nothing Chosen" is plain
+expect menu button "Fruit" is plain
+click menu button "Fruit"
+expect handled
+refresh
+expect menu button "Fruit" is expanded
+expect menu "Fruit" in menu button "Fruit" at 20 52, 180 by 176
+expect menu "Fruit" holds menu item "Apples" on, menu item "Apricots", menu item "Bananas" disabled, menu item "Berries", menu item "Throw Away" destructive
+expect menu item "Apples" at 25 57, 170 by 26
+expect menu item "Apricots" at 25 83, 170 by 40
+expect menu item "Apricots" reads "Dried or fresh"
+expect menu item "Throw Away" at 25 197, 170 by 26
+
+# The mouse never highlights a disabled item, and a release on one chooses nothing.
+move pointer to menu item "Bananas"
+expect menu item "Bananas" is disabled
+click menu item "Bananas"
+refresh
+expect menu "Fruit" at 20 52, 180 by 176
+
+move pointer to menu item "Apricots"
+expect menu item "Apricots" is focused
+click menu item "Apricots"
+expect handled
+refresh
+expect text "Chose Apricots" is plain
+expect no menu "Fruit"
+expect menu button "Fruit" is plain
+wait 300 ms
+refresh

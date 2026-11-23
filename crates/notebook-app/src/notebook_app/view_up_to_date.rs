@@ -51,6 +51,7 @@ impl NotebookApp {
             view.set_laid_out_run(run);
         } else {
             self.view = self.open_view(environment, run);
+            self.note_current_notebook();
         }
         if self.model.selection().is_none() {
             let caret = self

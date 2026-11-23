@@ -183,6 +183,7 @@ impl NotebookApp {
                 self.bring_view_up_to_date();
             }
             ReadFirst::RestOfNotes(selection) => self.read_rest_of_notes(selection),
+            ReadFirst::Notebook(notebook) => self.read_other_notebook(notebook),
             ReadFirst::UndoStep => {
                 if self.library.read_to_undo() {
                     self.take_in_read_note();
@@ -333,6 +334,11 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
         self.follow_open_sidebars(before.model.open_sidebars(), time);
+        if before.model.current_notebook().is_some()
+            && self.model.current_notebook() != before.model.current_notebook()
+        {
+            self.follow_switched_notebook();
+        }
         self.start_text_input();
     }
 

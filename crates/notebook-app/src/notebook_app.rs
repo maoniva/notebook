@@ -48,6 +48,7 @@ mod saving;
 mod selecting;
 mod selection_reading;
 mod sidebars;
+mod switching_notebooks;
 mod text_input;
 mod text_size;
 mod toolbar;
