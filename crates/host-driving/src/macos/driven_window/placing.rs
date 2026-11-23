@@ -31,9 +31,6 @@ impl<A: App> DrivenWindow<A> {
         let _ = self.host.report_window_place(place, self.time);
     }
 
-    /// Widens the window's inside at once by every growth the app asked for since the last call, and tells the app, as
-    /// the host's window does once its spring settles. The window stays in the region it opened in, so a growth on the
-    /// left widens it on the right. A least size the app asked for is left, since a script sizes the window itself.
     pub(super) fn grow_as_the_app_asked(&mut self) {
         let widened_by: f32 = self
             .host
