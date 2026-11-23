@@ -7,7 +7,7 @@ use crate::library_file::{in_read_transaction, in_write_transaction};
 use crate::list_numbering_above::list_numbering_above;
 use crate::requests::{
     BlocksAround, BlocksRead, BlocksRequest, Direction, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, NoteBlock, NotePart, NoteRequest, NoteSummary,
+    LaunchedNotebook, NoteBlock, NotePart, NoteRequest, NoteSummary, NotebookSummary,
 };
 use crate::rows::{
     BLOCK_COLUMNS, block_from_row, id, id_value, integer, number_value, optional_integer,
@@ -21,13 +21,26 @@ pub fn read_at_launch(
     request: &LaunchRequest,
 ) -> Result<Option<LaunchedNotebook>, StoreError> {
     in_write_transaction(database, |database| {
-        let rows = database.run(
-            "SELECT notebook_row, id, name FROM notebooks ORDER BY notebook_row LIMIT 1",
-            &[],
-        )?;
-        let Some(notebook) = rows.first() else {
+        let notebooks = notebooks_by_name(database)?;
+        if notebooks.is_empty() {
             return Ok(None);
-        };
+        }
+        let rows = database.run(
+            "SELECT notebook_row, id, name FROM notebooks WHERE id = coalesce(:named, \
+                 (SELECT n.id FROM saved_choices AS c JOIN notebooks AS n \
+                     ON n.notebook_row = c.current_notebook_row WHERE c.only_row = 1), \
+                 :first_by_name)",
+            &[
+                (
+                    ":named",
+                    request
+                        .notebook
+                        .map_or(Value::Null, |notebook| id_value(notebook.id())),
+                ),
+                (":first_by_name", id_value(notebooks[0].id.id())),
+            ],
+        )?;
+        let notebook = rows.first().ok_or(StoreError::UnknownNotebook)?;
         let notebook_row = integer(notebook, 0)?;
         let environment_row = use_environment(database, &request.environment, request.now)?;
         let notes = note_summaries(database, notebook_row, environment_row)?;
@@ -41,6 +54,7 @@ pub fn read_at_launch(
             None => (Vec::new(), ListNumbering::default()),
         };
         Ok(Some(LaunchedNotebook {
+            notebooks,
             id: NotebookId::new(id(notebook, 1)?),
             name: text(notebook, 2)?.to_owned(),
             notes,
@@ -49,6 +63,25 @@ pub fn read_at_launch(
             list_numbering,
         }))
     })
+}
+
+/// Every notebook, by name without regard to case, with how many notes each holds.
+fn notebooks_by_name(database: &mut impl Database) -> Result<Vec<NotebookSummary>, StoreError> {
+    let rows = database.run(
+        "SELECT id, name, (SELECT count(*) FROM notes \
+             WHERE notes.notebook_row = notebooks.notebook_row AND deleted IS NULL) \
+         FROM notebooks ORDER BY name COLLATE NOCASE, id",
+        &[],
+    )?;
+    rows.iter()
+        .map(|row| {
+            Ok(NotebookSummary {
+                id: NotebookId::new(id(row, 0)?),
+                name: text(row, 1)?.to_owned(),
+                note_count: whole_number(row, 2)?,
+            })
+        })
+        .collect()
 }
 
 /// The blocks beside a block, in notebook order, in one transaction.

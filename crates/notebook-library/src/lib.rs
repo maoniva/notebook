@@ -19,6 +19,7 @@ mod patches;
 mod saving;
 mod sidebars;
 mod summaries;
+mod switching;
 mod taking_in;
 mod undoing;
 mod window_place;

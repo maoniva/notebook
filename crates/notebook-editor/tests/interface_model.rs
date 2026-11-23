@@ -12,6 +12,7 @@ use notebook_model::{
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
+mod notebooks;
 mod text_input;
 mod toolbar;
 

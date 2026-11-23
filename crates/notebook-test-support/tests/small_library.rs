@@ -9,6 +9,7 @@ use crate::support::new_test_folder;
 
 const fn launch_request() -> LaunchRequest {
     LaunchRequest {
+        notebook: None,
         environment: FingerprintedTextLayoutEnvironment {
             text_width: 640,
             text_size: 17,
@@ -135,10 +136,10 @@ fn a_library_reached_through_a_link_into_an_apps_data_folder_is_refused_and_noth
 fn a_library_goes_under_var_tmp_in_a_folder_for_its_library_file_version_unless_told_otherwise() {
     assert_eq!(
         Recipe::SMALL.default_path(),
-        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-7/small.sqlite")
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-8/small.sqlite")
     );
     assert_eq!(
         Recipe::LARGE.default_path(),
-        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-7/large.sqlite")
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-8/large.sqlite")
     );
 }

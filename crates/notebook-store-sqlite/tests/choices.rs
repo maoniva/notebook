@@ -32,6 +32,7 @@ fn saved_choices_are_read_back_after_reopening_and_a_later_save_replaces_them() 
     let mut asker = Asker::open(&path);
     let relative = SavedChoices {
         dates_read_as_relative: true,
+        current_notebook: None,
     };
     save_choices(&mut asker, relative);
     asker.close();
@@ -39,6 +40,7 @@ fn saved_choices_are_read_back_after_reopening_and_a_later_save_replaces_them() 
     assert_eq!(read_choices(&mut asker), Some(relative));
     let full = SavedChoices {
         dates_read_as_relative: false,
+        current_notebook: None,
     };
     save_choices(&mut asker, full);
     assert_eq!(read_choices(&mut asker), Some(full));

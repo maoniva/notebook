@@ -12,6 +12,7 @@ use crate::support::{
 
 fn launch(asker: &mut Asker, blocks_before: u32, blocks_after: u32) -> LaunchedNotebook {
     let request = LaunchRequest {
+        notebook: None,
         environment: ENVIRONMENT,
         blocks_before,
         blocks_after,
@@ -120,6 +121,7 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
 fn a_library_with_no_notebook_says_so_at_launch() {
     let mut asker = Asker::open_new();
     let request = LaunchRequest {
+        notebook: None,
         environment: ENVIRONMENT,
         blocks_before: 5,
         blocks_after: 5,
@@ -351,6 +353,7 @@ fn launch_in(
     now: i64,
 ) -> LaunchedNotebook {
     let request = LaunchRequest {
+        notebook: None,
         environment,
         blocks_before: 0,
         blocks_after: 1,

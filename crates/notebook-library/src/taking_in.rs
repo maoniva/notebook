@@ -86,6 +86,7 @@ impl OpenLibrary {
         let read_after = launched.blocks.len() - read_before;
         self.reaches_start = read_before < count_as_usize(blocks_before);
         self.reaches_end = read_after < count_as_usize(blocks_after);
+        self.notebooks = launched.notebooks;
         self.loaded_blocks = launched.blocks;
         self.list_numbering_before_loaded = launched.list_numbering;
         self.notebook = Some(OpenNotebook {

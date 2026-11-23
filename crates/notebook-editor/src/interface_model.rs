@@ -1,8 +1,8 @@
 use host_contract::{ClipboardContent, ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, Selection, TextOffset,
-    TextPosition,
+    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NotebookId, Selection,
+    TextOffset, TextPosition,
 };
 
 use crate::actions::{NamedAction, NotebookEnd};
@@ -18,6 +18,7 @@ mod gestures;
 mod loaded_notebook;
 mod named;
 mod new_note;
+mod notebooks;
 mod note_ends;
 mod platform_selection_drag;
 mod sidebars;
@@ -47,6 +48,8 @@ pub struct InterfaceModel {
     text_size_steps: TextSizeSteps,
     window_focused: bool,
     open_sidebars: OpenSidebars,
+    current_notebook: Option<NotebookId>,
+    notebook_view_focused: bool,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -159,6 +162,11 @@ pub enum Action {
     EndPlatformSelectionDrag,
     /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden.
     GoToNote(NoteId),
+    /// Opens another notebook in the notebook view and the note list, reading it first: lets go of the selection,
+    /// the typing format and a dragged list item and hides the toolbar, so that a caret is placed as at launch.
+    SwitchNotebook(NotebookId),
+    /// The keyboard's focus moved onto the notebook view, or off it to another control.
+    FocusNotebookView(bool),
     /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
     /// moving the selection leaves the toolbar as it was, as iOS leaves its edit menu.
     StartKeyboardCaretFloat,
@@ -290,6 +298,9 @@ pub enum ReadFirst {
     WholeNote(NoteId),
     /// The first screen of a note, in place of the loaded blocks.
     NoteStart(NoteId),
+    /// The notebook to open in place of the loaded one, with its notes and a screen of blocks around its viewport
+    /// anchor.
+    Notebook(NotebookId),
     /// The rest of the notes the selection is in, added to the loaded blocks.
     RestOfNotes(Selection),
     /// The notes of the step to undo.
@@ -321,6 +332,8 @@ impl InterfaceModel {
             text_size_steps,
             window_focused: false,
             open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
+            current_notebook: None,
+            notebook_view_focused: true,
         }
     }
 
@@ -474,6 +487,10 @@ impl InterfaceModel {
             Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
+            Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
+            Action::FocusNotebookView(focused) => {
+                std::mem::replace(&mut changed.notebook_view_focused, focused) != focused
+            }
         };
         let applied = applying.finish(taken);
         *self = changed;
