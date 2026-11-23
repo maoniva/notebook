@@ -87,7 +87,7 @@ impl InterfaceModel {
                     SidebarArrangement::Beside => toggled,
                     SidebarArrangement::Strip => toggled.only(sidebar),
                 };
-                self.set_open_sidebars(open);
+                let _ = self.set_open_sidebars(open);
             }
             NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
             _ => return false,

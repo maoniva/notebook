@@ -22,11 +22,13 @@ mod note_ends;
 mod platform_selection_drag;
 mod sidebars;
 mod typing;
+mod window_focus;
 
 use applying::Applying;
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use sidebars::{DatesRead, OpenSidebars, SidebarArrangement};
+pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
@@ -180,15 +182,6 @@ impl Action {
             _ => None,
         }
     }
-}
-
-/// Whether the window gained or lost the keyboard's focus.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowFocus {
-    /// The window has the keyboard's focus.
-    Gained,
-    /// Another window has it.
-    Lost,
 }
 
 /// What changed that the platform's text input is told of.
@@ -481,19 +474,11 @@ impl InterfaceModel {
             Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
-            Action::SettleSidebars(open) => {
-                changed.set_open_sidebars(open);
-                true
-            }
+            Action::SettleSidebars(open) => changed.set_open_sidebars(open),
         };
         let applied = applying.finish(taken);
         *self = changed;
         Ok(applied)
-    }
-
-    const fn focus_window(&mut self, focus: WindowFocus) -> bool {
-        self.window_focused = matches!(focus, WindowFocus::Gained);
-        true
     }
 
     const fn set_toolbar(&mut self, toolbar: ToolbarShowing) -> bool {

@@ -258,8 +258,6 @@ impl NotebookApp {
         self.toolbar = shown;
     }
 
-    /// Takes the toolbar's row scroller away at once, as a toolbar the model hid would at its next frame, so that what
-    /// slides over its place in the same event does not overlap it.
     pub(super) const fn stop_toolbar_scrolling(&mut self) {
         if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
             toolbar.stop_scrolling();

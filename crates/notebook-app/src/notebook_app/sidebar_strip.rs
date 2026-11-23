@@ -55,9 +55,6 @@ impl NotebookApp {
         true
     }
 
-    /// Offers a finger's event to the strip before anything else. A touch may become a pan only where the design
-    /// allows one; once it does, whatever else the touch began is dropped and text input stops, which lowers the
-    /// on-screen keyboard. A pan let go settles the open sidebars.
     pub(super) fn strip_takes_pointer(
         &mut self,
         pointer: &PointerEvent,
@@ -88,9 +85,6 @@ impl NotebookApp {
         Some(EventOutcome::Handled)
     }
 
-    /// Where the notebook's scroller takes scrolling: the whole app area beside the notebook view, and on the strip
-    /// the part of the screen the notebook view and the info sidebar cover, which is empty while the notes sidebar
-    /// fills the screen.
     pub(super) fn notebook_scroller_region(&self) -> Rect {
         let Some(state) = self.host_state else {
             return Rect::default();
@@ -143,8 +137,6 @@ impl NotebookApp {
         }
     }
 
-    /// Fades the notebook view into the paper at the bottom of the screen on the strip, over the covered bottom and
-    /// 10 more, one whole pixel at a time.
     pub(super) fn draw_strip_bottom_fade(&self, paper: Colour, display_list: &mut DisplayList) {
         let (Some(strip), Some(state)) = (self.sidebars.strip.as_ref(), self.host_state) else {
             return;

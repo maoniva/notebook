@@ -8,8 +8,6 @@ use super::HostScrollView;
 const TRAVEL_TOO_SHORT_TO_TELL: f64 = 1.0;
 
 impl HostScrollView {
-    /// Whether the notebook's pan begins: not on the toolbar, not outside the notebook scroller's region, and not
-    /// when the finger travels further sideways than up or down, which leaves the touch to the app.
     pub(super) fn lets_pan_begin_where_the_notebook_takes_it(
         &self,
         recognizer: &UIGestureRecognizer,
