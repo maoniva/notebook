@@ -24,7 +24,8 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// Each record is merged with the rules of `notebook-merge` against what was agreed and this device's copy as
 /// stored. A server's copy this device wrote is a push of its own whose reply it never stored, as when the reply
 /// was lost: that copy is the base, so this device's copy, changed only on top of it since, wins. A merge that
-/// differs from the server's copy stays queued, to be pushed: overlapping text kept as a second block, a notebook
+/// differs from the server's copy stays queued, to be pushed: overlapping text kept as a second block, written
+/// together with the server's text of the block or not at all, a notebook
 /// name numbered, an order key repaired. A notebook or block of this device's that the merge
 /// renames or moves is an item of its own, before the record that made it move. `random` gives the random bytes of
 /// a new block's id.
@@ -202,6 +203,7 @@ impl SliceMerge<'_> {
                 value: Some(value),
                 read_change_number,
                 stays_queued: false,
+                written_with_next: false,
             },
             ReceiptRecord::Unchanged,
         ));
@@ -219,6 +221,7 @@ impl SliceMerge<'_> {
                 value,
                 read_change_number: read.stored.change_number,
                 stays_queued,
+                written_with_next: false,
             },
             receipt,
         ));
@@ -238,6 +241,7 @@ impl SliceMerge<'_> {
                     value: Some(local.clone()),
                     read_change_number: read.stored.change_number,
                     stays_queued: true,
+                    written_with_next: false,
                 },
                 ReceiptRecord::Gone,
             ));
@@ -294,6 +298,7 @@ impl SliceMerge<'_> {
                 value,
                 read_change_number,
                 stays_queued: false,
+                written_with_next: false,
             },
             ReceiptRecord::Gone,
         ));
@@ -385,6 +390,9 @@ impl SliceMerge<'_> {
         let id = BlockId::new(Id::new(time_of(local.block.id()), id_random));
         let kept = block_kept_beside(local, id, after, next.as_ref());
         self.push_beside(ContentId::Block(id), Content::Block(kept), None);
+        if let Some((kept_item, _)) = self.items.last_mut() {
+            kept_item.written_with_next = true;
+        }
         server
     }
 
@@ -400,6 +408,7 @@ impl SliceMerge<'_> {
                 value: Some(value),
                 read_change_number,
                 stays_queued: true,
+                written_with_next: false,
             },
             ReceiptRecord::Unchanged,
         ));

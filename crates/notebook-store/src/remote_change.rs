@@ -29,6 +29,10 @@ pub struct RemoteItem {
     /// other device has, or when the other device no longer has it at all. Storage queues it even when writing it
     /// changed nothing.
     pub stays_queued: bool,
+    /// Whether it is written only together with the item after it, both or neither: a block kept beside an
+    /// overlapping edit, before the server's text of that block, so that the server's text never replaces this
+    /// device's while this device's is refused.
+    pub written_with_next: bool,
 }
 
 /// Work of the sync engine's that storage runs in the transaction that writes a remote change, after its items, told
@@ -102,12 +106,19 @@ pub fn write_remote_change(
         let mut items = items.into_iter().peekable();
         while let Some(item) = items.next() {
             notes.extend(notes_of(database, &item)?);
+            if item.written_with_next
+                && let Some(next) = items.next()
+            {
+                notes.extend(notes_of(database, &next)?);
+                write_pair(database, [item, next], &mut written, &mut refused)?;
+                continue;
+            }
             if !is_block_put(&item) {
                 write_item(database, item, &mut written, &mut refused)?;
                 continue;
             }
             let mut run = vec![item];
-            while let Some(next) = items.next_if(is_block_put) {
+            while let Some(next) = items.next_if(|next| is_block_put(next) && !next.written_with_next) {
                 notes.extend(notes_of(database, &next)?);
                 run.push(next);
             }
@@ -225,6 +236,29 @@ fn write_block_run(
     }
     database.run_batch("DELETE FROM temp.remote_blocks; RELEASE remote_blocks")?;
     written.extend(standing);
+    Ok(())
+}
+
+fn write_pair(
+    database: &mut impl Database,
+    pair: [RemoteItem; 2],
+    written: &mut Vec<RemoteItem>,
+    refused: &mut Vec<ContentId>,
+) -> Result<(), StoreError> {
+    let ids = pair.each_ref().map(|item| item.id);
+    let mut pair_written = Vec::new();
+    let mut pair_refused = Vec::new();
+    database.run_batch("SAVEPOINT remote_pair")?;
+    for item in pair {
+        write_item(database, item, &mut pair_written, &mut pair_refused)?;
+    }
+    if pair_refused.is_empty() {
+        database.run_batch("RELEASE remote_pair")?;
+        written.extend(pair_written);
+    } else {
+        database.run_batch("ROLLBACK TO remote_pair; RELEASE remote_pair")?;
+        refused.extend(ids);
+    }
     Ok(())
 }
 

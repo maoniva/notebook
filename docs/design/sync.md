@@ -877,7 +877,11 @@ slice holds a notebook, every notebook with its change number.
   stores nothing (`ReceiptRecord::Unchanged`): what was agreed for it does not change.
 - **The block that keeps this device's version** beside an overlapping edit is a new item, staying queued, before
   the block. Its id takes the time of the block whose version it keeps and random bytes from the rounds' source.
-  Its key comes after the block's, and before a block this device moved away from that key.
+  Its key comes after the block's, and before a block this device moved away from that key. The two are written
+  together or not at all (`RemoteItem::written_with_next`): storage refuses both when it refuses either, as when a
+  save just before the change put a new block at the kept block's key, so the server's text never replaces this
+  device's while this device's is refused. Both are then read and merged again, and the kept block takes a place
+  that is free (#267; the script `overlapping-edit-kept-when-an-unsaved-block-takes-its-place`).
 - **A clash with a record of the same slice is left to storage.** When the holder of a place or a name is itself in
   the slice, the merge does not move it; storage refuses whichever item meets it first, and reading again finds
   the slice as written.

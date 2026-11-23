@@ -30,6 +30,7 @@ pub fn brought_back_from_recently_deleted(
             let item = RemoteItem {
                 id: read.id,
                 stays_queued: base != Some(&payload(&value)),
+                written_with_next: false,
                 value: Some(value),
                 read_change_number: read.stored.change_number,
             };

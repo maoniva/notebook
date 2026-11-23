@@ -90,6 +90,7 @@ const fn block_item(note_block: NoteBlock, read_change_number: Option<ChangeNumb
         value: Some(Content::Block(note_block)),
         read_change_number,
         stays_queued: false,
+        written_with_next: false,
     }
 }
 
@@ -276,6 +277,7 @@ fn the_answer_gives_each_note_a_written_item_names_as_stored_now() {
                 value: Some(Content::Note(new_note)),
                 read_change_number: None,
                 stays_queued: false,
+                written_with_next: false,
             },
             block_item(first_block, None),
         ],
@@ -488,4 +490,99 @@ fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_tim
             Some(Content::Block(blocks[number as usize].clone()))
         );
     }
+}
+
+fn kept_beside(note_block: NoteBlock) -> RemoteItem {
+    RemoteItem {
+        stays_queued: true,
+        written_with_next: true,
+        ..block_item(note_block, None)
+    }
+}
+
+#[test]
+fn a_block_kept_beside_whose_place_another_block_holds_is_refused_with_the_block_after_it() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let at_block_0s_place = note_blocks(0, &["kept from this device"], 40).remove(0);
+    let from_the_other_device = block_with_text(0, 0, "from the other device");
+    let (answer, seen) = apply(
+        &mut asker,
+        vec![
+            kept_beside(at_block_0s_place),
+            block_item(from_the_other_device, None),
+        ],
+        false,
+    );
+    let written = written(answer);
+    assert_eq!(
+        written.refused,
+        [ContentId::Block(block_id(40)), ContentId::Block(block_id(0))]
+    );
+    assert_eq!(seen, [Vec::<ContentId>::new()]);
+    assert_eq!(
+        stored(&asker, ContentId::Block(block_id(0))).content,
+        Some(Content::Block(note_blocks(0, &["note 0 block 0"], 0).remove(0)))
+    );
+    assert_eq!(stored(&asker, ContentId::Block(block_id(40))).content, None);
+}
+
+#[test]
+fn a_block_kept_beside_is_refused_when_the_change_number_of_the_block_after_it_moved() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let read_before_the_save = stored(&asker, ContentId::Block(block_id(0))).change_number;
+    let saved_here = block_with_text(0, 0, "typed on this device");
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(Save {
+            blocks: vec![saved_here.clone()],
+            ..Save::default()
+        }))),
+        Ok(StorageAnswer::Saved)
+    );
+    let at_a_free_place = note_blocks(0, &["", "", "kept from this device"], 40).remove(2);
+    let from_the_other_device = block_with_text(0, 0, "from the other device");
+    let (answer, _) = apply(
+        &mut asker,
+        vec![
+            kept_beside(at_a_free_place),
+            block_item(from_the_other_device, read_before_the_save),
+        ],
+        false,
+    );
+    assert_eq!(
+        written(answer).refused,
+        [ContentId::Block(block_id(42)), ContentId::Block(block_id(0))]
+    );
+    assert_eq!(
+        stored(&asker, ContentId::Block(block_id(0))).content,
+        Some(Content::Block(saved_here))
+    );
+    assert_eq!(stored(&asker, ContentId::Block(block_id(42))).content, None);
+}
+
+#[test]
+fn a_block_kept_beside_and_the_block_after_it_are_written_together() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let at_a_free_place = note_blocks(0, &["", "", "kept from this device"], 40).remove(2);
+    let from_the_other_device = block_with_text(0, 0, "from the other device");
+    let (answer, seen) = apply(
+        &mut asker,
+        vec![
+            kept_beside(at_a_free_place.clone()),
+            block_item(from_the_other_device.clone(), None),
+        ],
+        false,
+    );
+    assert_eq!(written(answer).refused, []);
+    assert_eq!(
+        seen,
+        [vec![ContentId::Block(block_id(42)), ContentId::Block(block_id(0))]]
+    );
+    assert_eq!(
+        stored(&asker, ContentId::Block(block_id(42))).content,
+        Some(Content::Block(at_a_free_place))
+    );
+    assert_eq!(
+        stored(&asker, ContentId::Block(block_id(0))).content,
+        Some(Content::Block(from_the_other_device))
+    );
 }
