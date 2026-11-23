@@ -3,9 +3,16 @@ set -eu
 
 zero_commit=0000000000000000000000000000000000000000
 
+changed_paths_of_push() {
+    if [ "$1" = "$zero_commit" ]; then
+        git log --no-renames --name-only -m --format= "$2" --not --remotes -- 2>/dev/null
+    else
+        git diff --no-renames --name-only "$1" "$2" -- 2>/dev/null
+    fi
+}
+
 only_markdown_changed() {
-    [ "$1" != "$zero_commit" ] || return 1
-    changed_paths=$(git diff --no-renames --name-only "$1" "$2" -- 2>/dev/null) || return 1
+    changed_paths=$(changed_paths_of_push "$1" "$2") || return 1
     [ -n "$changed_paths" ] || return 1
     ! printf '%s\n' "$changed_paths" | grep -qv '\.md$'
 }
