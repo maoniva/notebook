@@ -1,0 +1,61 @@
+# A remote change that moves the first loaded block to a place the loaded blocks do not reach removes it from them,
+# when they do not reach the start of the notebook. A note restored on another device comes back above the note on
+# screen, so the loaded blocks keep only the run beside it; another device then moves the note's second block above
+# its first, and edits it. The block leaves the loaded blocks rather than staying where it was with its old text, so
+# typing at the end of the note at once goes into the block that is now last, and the other device's text is kept.
+
+devices A B C
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on C: refresh
+on A: right click list row "Groceries"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+sync all
+on B: refresh
+on B: click menu button "Note Order"
+on B: refresh
+on B: click menu item "Recently Deleted"
+on B: refresh
+on B: click button "Restore" in list row "Groceries"
+on B: refresh
+on B: wait 800 ms
+sync B
+sync A
+sync C
+on C: refresh
+on C: press keys for move to note end
+on C: type " on Friday"
+on C: press keys for move blocks up
+on C: wait 800 ms
+on C: expect note 2 blocks body "Book the hall on Friday", body "Plan the launch"
+sync C
+sync A
+on A: press keys for move to note end
+on A: type " today"
+on A: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 2 blocks body "Book the hall on Friday", body "Plan the launch today"
+on C: expect note 2 blocks body "Book the hall on Friday", body "Plan the launch today"
+
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh
+on C: wait 400 ms
+on C: refresh
