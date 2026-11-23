@@ -417,9 +417,7 @@ impl NotebookApp {
         }
         EventOutcome::Handled
     }
-}
 
-impl NotebookApp {
     fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
         if let Some(outcome) = self.dialog_takes_event(event) {
