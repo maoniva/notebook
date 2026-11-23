@@ -88,7 +88,7 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
             DisplayItem::Faded { opacity, items } => {
                 Drawn::Faded(*opacity, drawn_items(items.items(), controls))
             }
-            DisplayItem::FillRectFadingDown { .. } => {
+            DisplayItem::FillRectFadingDown { .. } | DisplayItem::FillRectFadingUp { .. } => {
                 panic!("a row of controls draws no fade into the paper")
             }
             DisplayItem::Scaled { .. } => panic!("a row of controls draws nothing scaled"),

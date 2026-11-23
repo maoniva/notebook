@@ -60,3 +60,7 @@ type "Tea"
 expect note 4 blocks body "Tea"
 expect note 3 blocks body "Jam"
 refresh
+
+# What moves finishes, so that the script ends with the app at rest.
+wait 400 ms
+refresh

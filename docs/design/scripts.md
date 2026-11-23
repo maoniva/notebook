@@ -22,7 +22,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   a driven window. `livetree task drive` runs every script on
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
-  such as `appearance changes to dark` or `window grows never`, since a real window's platform decides those itself. Each script's saved frames, frame log and report go to
+  such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, since a
+  real window's platform decides those itself. Each script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/driven/<name>/`.
 
 ## The shape of a script
@@ -124,7 +125,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `input method replaces <start> to <end> with "<text>"` | An input method replaces that range of the input text, in bytes, wherever the selection is, as macOS's and iOS's may |
 | `platform selects <anchor> to <head>` | The platform moves the selection to that selection anchor and head, in bytes of the input text, through the text input document, as its selection gestures do |
 | `platform asks for edit menu`, `platform asks for edit menu after a tap in place` | The platform would show its own edit menu now, as iOS does when the person selects text or taps the caret where it already is: an `EditMenuWanted` event, with `after_tap_in_place` when a short tap left the selection as it was |
-| `platform starts dragging the selection`, `platform stops dragging the selection` | A finger begins dragging the selection by a gesture of the platform's, such as a selection handle, or lifts or is taken away: a `PlatformSelectionDragStarted` or `PlatformSelectionDragEnded` event. The selection itself moves with `platform selects`. |
+| `platform starts dragging the selection`, `platform stops dragging the selection` | A finger begins dragging the selection by a gesture of the platform's, such as a selection handle, or lifts or is taken away: a `PlatformSelectionDragStarted` or `PlatformSelectionDragEnded` event. The selection itself moves with `platform selects`. Only the test host can. |
 | `keyboard starts floating the caret`, `keyboard stops floating the caret` | The keyboard begins floating the caret, as the person holds its space bar and drags, or the finger lifts: a `KeyboardCaretFloatStarted` or `KeyboardCaretFloatEnded` event. The keyboard moves the selection with `platform selects`. |
 | `covered insets <top> <right> <bottom> <left>` | The platform covers the app area that far in from each edge, as a phone's status bar and home indicator do |
 | `finger down at <x> <y>`, `finger moves to <x> <y>`, `finger up at <x> <y>` | A finger touches the app area at the point, moves there or lifts there: a pointer of its own, with `PointerKind::Finger`, as a host whose platform runs its own gestures passes a touch it leaves to the app. `finger cancelled at <x> <y>` is the platform taking the finger away (`Cancel`). |
@@ -149,6 +150,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `clipboard holds a fragment of <n> body blocks counting "<text>"` | The clipboard holds a fragment in the app's own format of `n` body blocks, each the text, a space and its number from 1, with their plain text beside it, as a copy in another window of the app would leave it |
 | `clipboard holds plain text "<text>"` | The clipboard holds plain text alone, as a copy in another app would leave it; with `beside "<format>" holding "<text>"` after it, it also holds that text in a second format of that name |
 | `repeat until no frame, <step>, <step>, ...` | Takes the steps after it in turn, again and again, until a `refresh` among them draws no frame, which ends the repeat at once. The steps must hold a `refresh`, and cannot hold another repeat. A step that is not met fails the line, naming the round. It fails after 100,000 rounds. |
+| `repeat <n> times, <step>, <step>, ...` | Takes the steps after it in turn, `n` rounds, as `repeat until no frame` does but with no refresh needed: for a loop whose end is a place, such as the start of the notebook, past which a host's scroller would go on drawing frames as it bounces. |
 
 ### Expectations
 

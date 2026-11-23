@@ -87,3 +87,7 @@ click button "New Note"
 expect handled
 expect note count 2
 refresh
+
+# What moves finishes, so that the script ends with the app at rest.
+wait 400 ms
+refresh

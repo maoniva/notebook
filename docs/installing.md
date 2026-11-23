@@ -57,7 +57,7 @@ checkout of the branch to install:
 
 ```sh
 tools/mac-app-linux.sh build
-tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/version-<n>/large.sqlite
+tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/version-<n>-<tables>/large.sqlite
 ```
 
 - **`build`** needs no connection to the Mac. It builds `notebook-desktop` for `aarch64-apple-darwin` with

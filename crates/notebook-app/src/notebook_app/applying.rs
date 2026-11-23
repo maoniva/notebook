@@ -155,6 +155,7 @@ impl NotebookApp {
         let text_left = self
             .host_state
             .map(|state| geometry::pixels_from_whole(self.picture(state).text_left));
+        let made_at = self.wall_time(self.last_event_time);
         let mut notebook = AppNotebook {
             library: &self.library,
             layouts: &self.layouts,
@@ -162,7 +163,7 @@ impl NotebookApp {
             notes: OnceCell::new(),
             reads_made,
             new_ids: &mut self.new_ids,
-            made_at: self.launch_time.after(self.last_event_time.0),
+            made_at,
         };
         self.model.apply(action, &mut notebook)
     }

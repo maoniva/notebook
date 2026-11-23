@@ -1,11 +1,25 @@
 use notebook_model::{BlockId, Id, NoteId, NotebookId, Time};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NewIds(u64);
+pub struct NewIds {
+    state: u64,
+    numbered_in_order: bool,
+}
 
 impl NewIds {
     pub const fn new(random_seed: u64) -> Self {
-        Self(random_seed)
+        Self {
+            state: random_seed,
+            numbered_in_order: false,
+        }
+    }
+
+    /// New ids whose random part counts the ids made, so that ids made at one time sort in the order made.
+    pub const fn numbered_in_order() -> Self {
+        Self {
+            state: 0,
+            numbered_in_order: true,
+        }
     }
 
     pub fn block_id(&mut self, time: Time) -> BlockId {
@@ -21,6 +35,12 @@ impl NewIds {
     }
 
     fn id(&mut self, time: Time) -> Id {
+        if self.numbered_in_order {
+            self.state += 1;
+            let mut random = [0; 10];
+            random[2..].copy_from_slice(&self.state.to_be_bytes());
+            return Id::new(time, random);
+        }
         let first = self.next_number().to_le_bytes();
         let second = self.next_number().to_le_bytes();
         let mut random = [0; 10];
@@ -30,8 +50,8 @@ impl NewIds {
     }
 
     const fn next_number(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut mixed = self.0;
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut mixed = self.state;
         mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         mixed ^ (mixed >> 31)

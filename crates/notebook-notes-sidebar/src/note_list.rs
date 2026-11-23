@@ -1,6 +1,6 @@
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
-use host_contract::{HostEvent, HostRequest, HostTime, KeyConventions, ScrollerName};
+use host_contract::{HostEvent, HostRequest, HostTime, KeyConventions, PointerKind, ScrollerName};
 use interface_kit::{
     ControlDescriptions, ControlId, List, ListActivation, ListPlace, ListRow, Picture, RowAction,
     RowActionShows, RowSwipeAction, Theme,
@@ -132,9 +132,14 @@ pub struct NoteList {
 }
 
 impl NoteList {
-    /// A note list in `theme`, whose empty notebook's hint names the key for a new note under `key_conventions`.
+    /// A note list in `theme`, whose empty notebook's hint names the key for a new note under `key_conventions`
+    /// when the primary pointer is a mouse, and New Note's plus when it is a finger, as the Swift app's iPhone did.
     #[must_use]
-    pub fn new(theme: Theme, key_conventions: KeyConventions) -> Self {
+    pub fn new(
+        theme: Theme,
+        key_conventions: KeyConventions,
+        primary_pointer: PointerKind,
+    ) -> Self {
         Self {
             list: List::new(
                 ControlId::new("note list", 0),
@@ -143,9 +148,10 @@ impl NoteList {
                 theme,
             ),
             theme,
-            hint: match key_conventions {
-                KeyConventions::CommandKey => "Press ⌘N to create one",
-                KeyConventions::ControlKey => "Press Ctrl+N to create one",
+            hint: match (primary_pointer, key_conventions) {
+                (PointerKind::Finger, _) => "Swipe right and tap + to create one",
+                (_, KeyConventions::CommandKey) => "Press ⌘N to create one",
+                (_, KeyConventions::ControlKey) => "Press Ctrl+N to create one",
             },
             place: None,
             count: 0,

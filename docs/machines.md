@@ -53,7 +53,9 @@ when written; check it still holds before relying on it, and fix this file when 
     org.gnome.desktop.interface enable-hot-corners false` on the session bus before starting the shell.
   - A window too large for the virtual monitor is maximised: give the monitor room for the window and the top bar.
 - Generated libraries are kept in a folder per library file version,
-  `/var/tmp/notebook-rust/generated-libraries/version-<n>/`, so a branch that raises the version makes its own.
+  `/var/tmp/notebook-rust/generated-libraries/version-<n>-<tables>/`, where `<tables>` is the fingerprint of the
+  tables a new file is made with (`library_file_tables_fingerprint`), so a branch that raises the version makes its
+  own, and so does a branch that took the same version number for other tables.
 - systemd-tmpfiles deletes a file under `/var/tmp` 30 days after it was last used, file by file. What must last, such
   as the iOS SDK copied from the Mac, lives in the home folder instead (`~/.local/share/notebook-rust-apple/`).
 

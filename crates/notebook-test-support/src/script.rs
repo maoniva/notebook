@@ -19,6 +19,7 @@ mod mouse_phase;
 mod platform_steps;
 mod pointer_place;
 mod recorded_storage;
+mod repeat_steps;
 mod run;
 mod saving_steps;
 mod scene;

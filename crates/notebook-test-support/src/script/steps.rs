@@ -24,6 +24,7 @@ use crate::script::input_method_steps::{
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
+use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
@@ -59,16 +60,23 @@ pub enum Step {
     Described(DescribedStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
+    /// Steps taken again and again, a number of rounds.
+    RepeatRounds(u32, Vec<Self>),
 }
 
 impl Step {
-    /// Whether only the test host can take the step: a platform's appearance, its window's growth or its menu bar.
+    /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
+    /// the platform's appearance, how far its window can grow, its menu bar, and when its own gestures drag the
+    /// selection.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
-            | Self::MenuBar(MenuBarStep::Choose(_)) => true,
-            Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
+            | Self::MenuBar(MenuBarStep::Choose(_))
+            | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. }) => true,
+            Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
+                steps.iter().any(Self::only_the_test_host_takes)
+            }
             _ => false,
         }
     }
@@ -163,6 +171,7 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("wait", read_wait),
     ("repeat until no frame", read_repeat),
+    ("repeat", read_repeat_rounds),
     ("move pointer to", |values| {
         if values
             .peek()
@@ -468,33 +477,4 @@ fn read_wait(values: &mut Values) -> Result<Step, String> {
     let millis = values.number("a whole number of milliseconds")?;
     values.exactly("ms")?;
     Ok(Step::Input(InputStep::Wait(Duration::from_millis(millis))))
-}
-
-fn read_repeat(values: &mut Values) -> Result<Step, String> {
-    let rest = values.rest();
-    let mut parts = rest.split(|word| !word.quoted && word.text == ",");
-    if parts.next().is_none_or(|before| !before.is_empty()) {
-        return Err("expected a comma, then the steps to repeat".to_owned());
-    }
-    let mut steps = Vec::new();
-    for step_words in parts {
-        let step = read_step(step_words).unwrap_or_else(|| {
-            Err(format!(
-                "expected a step to repeat, but found \"{}\"",
-                step_words
-                    .iter()
-                    .map(|word| word.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            ))
-        })?;
-        if matches!(step, Step::RepeatUntilNoFrame(_)) {
-            return Err("a repeat cannot hold another repeat".to_owned());
-        }
-        steps.push(step);
-    }
-    if !steps.contains(&Step::Input(InputStep::Refresh)) {
-        return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
-    }
-    Ok(Step::RepeatUntilNoFrame(steps))
 }
