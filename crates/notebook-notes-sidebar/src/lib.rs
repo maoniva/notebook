@@ -21,13 +21,16 @@ mod row_pictures;
 mod search_field;
 mod search_snippet;
 mod sidebar_words;
+mod strip_layout;
 
 pub use header::{
     HeaderAsk, NoteOrderMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
     NotesSidebarHeaderResponse,
 };
 pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
-pub use note_list::{NoteList, NoteListAsk, NoteListPlace, NoteListResponse};
+pub use note_list::{
+    NoteList, NoteListAsk, NoteListBands, NoteListPlace, NoteListResponse, STRIP_TRAILING_GUTTER,
+};
 pub use note_list_rows::{NoteListRows, SearchRow};
 pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
@@ -35,9 +38,10 @@ pub use notebook_dialogs::{
 };
 pub use notebook_switcher::{
     CountedNotes, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherChoice,
-    SwitcherPlace, SwitcherResponse, opens_menu,
+    SwitcherPlace, SwitcherResponse, TitlePlace, opens_menu, title_scale,
 };
 pub use row_date::{row_date, row_date_in_order};
 pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuResponse};
 pub use search_field::{SEARCH_FIELD, SearchField, search_band};
 pub use search_snippet::search_snippet;
+pub use strip_layout::NotesSidebarOnStrip;

@@ -446,8 +446,10 @@ moved sideways, and so are the rectangles the text input document gives the plat
     where a selection owns the drag;
   - while a menu, a dialog or the calendar of the kit shows.
 
-  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth, and the third and the
-  fifth wait for the row swipe and the menus, which are not built yet (`docs/not-yet.md`). A pan that starts also
+  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth. For the third, #141
+  gives up the strip's touch before it becomes a pan once `NoteList::finger_leans_into_swipe` says the finger holds a
+  row and has moved to the right more than up or down, so a pan to the left from a row still moves the strip. A menu
+  and a dialog take every press first while they show (#129, #130). A pan that starts also
   hides the toolbar, and on the strip a sidebar that opens hides it in the model, since the toolbar belongs to the
   notebook view sliding aside. Text input starts again with the action that settles the pan, without raising the
   keyboard.
@@ -462,6 +464,28 @@ moved sideways, and so are the rectangles the text input document gives the plat
   safe area; the info sidebar's runs the whole height of its left edge (`Root/iOS/PhoneContentView.swift`, read for
   #140: an earlier draft of this line gave the notes sidebar's hairline to the info sidebar).
 - **No resize, no chrome fading and no buttons** in this arrangement.
+
+### The notes sidebar on the strip
+
+Built by #141 from the Swift app's iPhone sidebar (`NoteListPane/iOS/PhoneSidebarView.swift`), with T and B the
+covered top and bottom of the app area and K how far up an on-screen keyboard reaches, 0 while none shows. Every
+control of the notes sidebar takes a finger's sizes, and so do its menus. `NotesSidebarOnStrip` in
+`notebook-notes-sidebar` places them:
+
+- **The note list** runs the sidebar's whole height and its width less a gutter of 9.5 on its trailing side, where
+  the hairline is, with its rows 12 in from each side. Its first row starts T + 86 down and its last ends B + 96 + K
+  up, and its rows scroll under the title and the foot.
+- **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
+  starting 24 in and T + 16 down, a chevron 15 across 4 after it, and the count, 13 on 16 in the secondary ink, 1
+  below it. It is described as before, `menu button "<name>"` reading the count, and a press opens the notebooks'
+  menu below it. As the list scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to
+  `max(0.62, 1 - s / 220)` of its size, the count fades out between 30 and 90, and paper comes in behind the band
+  over the first 24, solid for 0.55 of its depth and fading out to 26 below it.
+- **The note order button** is 44 square, its trailing edge 12 out from the title's room, at T + 2 + 33 × scale − 22,
+  so it rises with the shrinking title. The Swift app's Settings button stood before it (`docs/not-yet.md`).
+- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the gutter,
+  12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
+  button, placed there; a header button on the strip takes its size from where it is placed.
 
 Scrolling up and down in the info sidebar is under "The info sidebar follows the notebook view" below.
 

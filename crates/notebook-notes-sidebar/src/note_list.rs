@@ -3,12 +3,14 @@ use geometry::{Point, Rect, Size};
 use host_contract::{HostEvent, HostRequest, HostTime, KeyConventions, ScrollerName};
 use interface_kit::{
     ControlDescriptions, ControlId, List, ListActivation, ListPlace, ListRow, Picture, RowAction,
-    RowActionShows, Theme,
+    RowActionShows, RowSwipeAction, Theme,
 };
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
 
 use text_layout::{Fonts, TextColours};
+
+mod empty_words;
 
 use crate::note_list_rows::NoteListRows;
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
@@ -31,14 +33,36 @@ const DELETE_PERMANENTLY: &str = "Delete Permanently";
 /// The scroller the note list scrolls on.
 pub const NOTE_LIST_SCROLLER: ScrollerName = ScrollerName("note list");
 
-/// Where the notes sidebar lies: where its content is laid out, at its whole width, and the part that shows.
+/// Where the notes sidebar lies: where its content is laid out, at its whole width, the part that shows, and what
+/// lies above and below the note list.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NoteListPlace {
     /// Where the sidebar's content is laid out.
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
+    /// What lies above and below the note list.
+    pub bands: NoteListBands,
 }
+
+/// What lies above and below the note list in the notes sidebar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NoteListBands {
+    /// Beside the notebook view: the header and the search field above the list, the notebook switcher below it.
+    Beside,
+    /// On a phone's strip, as the Swift app laid it out: the list runs the sidebar's whole height, short of the
+    /// hairline's gutter on its trailing side, and its rows scroll under the notebook's title at the top and the search
+    /// field and New Note at the foot, which keep the room given clear above its first row and below its last.
+    Strip {
+        /// The room above the first row, from the sidebar's top.
+        above: f32,
+        /// The room below the last row, from the sidebar's foot.
+        below: f32,
+    },
+}
+
+/// The gutter a phone's strip keeps between the note list and the notes sidebar's trailing edge, where its hairline is.
+pub const STRIP_TRAILING_GUTTER: f32 = 9.5;
 
 /// What the note list did with an event.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -51,6 +75,8 @@ pub struct NoteListResponse {
     pub action: Option<Action>,
     /// What a press on a row's action or a secondary press on a row asks of the note list's user.
     pub ask: Option<NoteListAsk>,
+    /// The haptic a row's swipe asks the host for.
+    pub haptic: Option<host_contract::Haptic>,
 }
 
 /// What a row's action or menu asks of the note list's user, which decides whether to ask the person first.
@@ -142,20 +168,36 @@ impl NoteList {
         self.place = Some(place);
         self.count = note_count;
         let content = place.content;
-        let above = HEADER_BAND + search_band(&self.theme);
-        let region = Rect::new(
-            Point::new(content.origin.x, content.origin.y + above),
-            Size::new(
-                content.size.width,
-                (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
+        let (region, room_above, room_below) = match place.bands {
+            NoteListBands::Beside => {
+                let above = HEADER_BAND + search_band(&self.theme);
+                let region = Rect::new(
+                    Point::new(content.origin.x, content.origin.y + above),
+                    Size::new(
+                        content.size.width,
+                        (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
+                    ),
+                );
+                (region, ROOM_ABOVE_ROWS, ROOM_BELOW_ROWS)
+            }
+            NoteListBands::Strip { above, below } => (
+                Rect::new(
+                    content.origin,
+                    Size::new(
+                        (content.size.width - STRIP_TRAILING_GUTTER).max(0.0),
+                        content.size.height,
+                    ),
+                ),
+                above,
+                below,
             ),
-        );
+        };
         self.list.place(ListPlace {
             region,
             shown: place.shown,
             row_count: note_count,
-            room_above: ROOM_ABOVE_ROWS,
-            room_below: ROOM_BELOW_ROWS,
+            room_above,
+            room_below,
         });
     }
 
@@ -207,6 +249,10 @@ impl NoteList {
                 RowActionShows::OnHover,
             )]
         };
+        let swipe = (!rows.are_deleted()).then(|| RowSwipeAction {
+            label: DELETE_NOTE.to_owned(),
+            picture: TRASH,
+        });
         let list_rows = wanted
             .clone()
             .filter_map(|row| {
@@ -222,6 +268,7 @@ impl NoteList {
                         .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
                     second_line: Some(second_line),
                     actions: actions.clone(),
+                    swipe: swipe.clone(),
                 })
             })
             .collect();
@@ -260,6 +307,7 @@ impl NoteList {
         let mut answer = NoteListResponse {
             taken: response.taken,
             redraw: response.redraw,
+            haptic: response.haptic,
             ..NoteListResponse::default()
         };
         let Some(activated) = response.activated else {
@@ -267,6 +315,7 @@ impl NoteList {
         };
         let row = match activated {
             ListActivation::Row(row)
+            | ListActivation::Swiped(row)
             | ListActivation::Action { row, .. }
             | ListActivation::MenuWanted { row, .. } => row,
         };
@@ -289,12 +338,26 @@ impl NoteList {
             ListActivation::Action { .. } if rows.are_deleted() => {
                 answer.ask = Some(NoteListAsk::DeletePermanently(note));
             }
-            ListActivation::Action { .. } => answer.ask = Some(NoteListAsk::Delete(note)),
+            ListActivation::Action { .. } | ListActivation::Swiped(_) => {
+                answer.ask = Some(NoteListAsk::Delete(note));
+            }
             ListActivation::MenuWanted { at, .. } => {
                 answer.ask = Some(NoteListAsk::Menu { note, at });
             }
         }
         answer
+    }
+
+    /// Whether a finger swipes one of its rows now.
+    #[must_use]
+    pub fn swipes(&self) -> bool {
+        self.list.swipes()
+    }
+
+    /// Whether the finger of `pointer` holds a row and leans into swiping it, so that a pan under the list leaves it.
+    #[must_use]
+    pub fn finger_leans_into_swipe(&self, pointer: &host_contract::PointerEvent) -> bool {
+        self.list.finger_leans_into_swipe(pointer)
     }
 
     /// Says whether it has the keyboard's focus, so that it takes the keys that move among its rows, and whether that
@@ -316,7 +379,7 @@ impl NoteList {
 
     /// When its scroll view's own momentum next wants a wake.
     #[must_use]
-    pub const fn wake_at(&self) -> Option<HostTime> {
+    pub fn wake_at(&self) -> Option<HostTime> {
         self.list.wake_at()
     }
 
@@ -377,72 +440,6 @@ impl NoteList {
             descriptions.push(no_notes.describe(parent, shown(no_notes_at)));
             descriptions.push(hint.describe(parent, shown(hint_at)));
         }
-    }
-
-    fn no_notes_shown(&self) -> Option<&(SidebarWords, SidebarWords)> {
-        self.empty_lines
-            .as_ref()
-            .filter(|_| self.count == 0 && !self.shows_deleted && !self.searched)
-    }
-
-    fn no_deleted_notes_shown(&self) -> Option<&SidebarWords> {
-        self.no_deleted_notes
-            .as_ref()
-            .filter(|_| self.count == 0 && self.shows_deleted)
-    }
-
-    fn lay_out_words(&mut self, fonts: &mut Fonts) {
-        if self.no_deleted_notes.is_none() {
-            self.no_deleted_notes = Some(SidebarWords::new(
-                ControlId::new("no deleted notes", 0),
-                NO_DELETED_NOTES.to_owned(),
-                self.theme.sizes.list_first_line,
-                fonts,
-            ));
-        }
-        let style = self.theme.sizes.list_second_line;
-        if self.empty_lines.is_none() {
-            self.empty_lines = Some((
-                SidebarWords::new(
-                    ControlId::new("no notes", 0),
-                    NO_NOTES.to_owned(),
-                    self.theme.sizes.list_first_line,
-                    fonts,
-                ),
-                SidebarWords::new(
-                    ControlId::new("no notes hint", 0),
-                    self.hint.to_owned(),
-                    style,
-                    fonts,
-                ),
-            ));
-        }
-    }
-
-    fn empty_places(&self, no_notes: &SidebarWords, hint: &SidebarWords) -> (Rect, Rect) {
-        let content = self.place.map_or(
-            Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
-            |place| place.content,
-        );
-        let sizes = self.theme.sizes;
-        let first_height = f32::from(sizes.list_first_line.line_height);
-        let second_height = f32::from(sizes.list_second_line.line_height);
-        let middle = content.origin.x + content.size.width / 2.0;
-        let top = (content.origin.y + content.size.height / 2.0 - first_height).round();
-        let centred = |width: f32, top: f32, height: f32| {
-            Rect::new(
-                Point::new((middle - width / 2.0).round(), top),
-                Size::new(width, height),
-            )
-        };
-        (
-            centred(no_notes.width(), top, first_height),
-            centred(
-                hint.width(),
-                top + first_height + f32::from(sizes.list_line_gap),
-                second_height,
-            ),
-        )
     }
 }
 

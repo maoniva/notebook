@@ -220,6 +220,7 @@ impl ControlsApp {
                             .unwrap_or_else(|| format!("Second line {number}")),
                     ),
                     actions,
+                    swipe: None,
                 }
             })
             .collect();
@@ -241,6 +242,9 @@ impl ControlsApp {
                 };
                 self.row_second_lines
                     .insert(row, format!("{label} pressed"));
+            }
+            ListActivation::Swiped(row) => {
+                self.row_second_lines.insert(row, "Swiped".to_owned());
             }
             ListActivation::MenuWanted { row, at } => {
                 self.row_second_lines

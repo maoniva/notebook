@@ -141,6 +141,15 @@ impl SidebarStrip {
         }
     }
 
+    /// Gives up the touch that is down before it has become a pan, as when what lies under the finger takes its move,
+    /// letting the strip settle on as a lift would.
+    pub fn let_touch_go(&mut self, time: HostTime) {
+        self.advance(time);
+        if self.touch.take_if(|touch| touch.pan.is_none()).is_some() {
+            self.spring.let_go(self.now);
+        }
+    }
+
     /// Moves the time on to `time`.
     pub fn advance(&mut self, time: HostTime) {
         self.now = self.now.max(time);

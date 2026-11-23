@@ -1,0 +1,94 @@
+# On the iPhone a finger's swipe to the right on a row of the note list deletes its note, as the Swift app's did. The
+# row follows the finger once it has gone 12 to the right, further sideways than up or down, and the strip of
+# sidebars leaves the finger to it. Once the row has moved 36 a trash picture shows in the middle of the room it
+# uncovers, and past 92 the picture turns destructive, a haptic says that letting go now deletes, and the row follows
+# only 0.35 of the finger's further distance. Lifted short of 92 nothing happens; either way the row springs back.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "The second note."
+note
+  body ""
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list row 1 at 12 86, 366.5 by 64
+
+# The row stays until the finger has gone 12, then follows it.
+finger down at 200 118
+finger moves to 212 118
+expect strip offset 400
+expect list row 1 at 12 86, 366.5 by 64
+finger moves to 240 118
+expect list row 1 at 40 86, 350.5 by 64
+expect no text "Delete Note"
+finger moves to 260 118
+expect list row 1 at 60 86, 330.5 by 64
+expect text "Delete Note" at 28 110, 16 by 16
+expect text "Delete Note" is plain
+expect haptics none
+
+# Past 92 the row follows 0.35 of the finger: 98 is 92 + 6 × 0.35 = 94.1.
+finger moves to 310 118
+expect list row 1 at 106.1 86, 284.4 by 64
+expect text "Delete Note" at 51 110, 16 by 16
+expect text "Delete Note" is destructive
+expect haptics armed at 1000 ms
+finger moves to 300 118
+expect list row 1 at 100 86, 290.5 by 64
+expect text "Delete Note" is plain
+expect haptics disarmed at 1000 ms
+finger moves to 320 118
+expect haptics armed at 1000 ms
+expect strip offset 400
+
+# Let go past 92, the note with text asks first, as a press on its row's delete does.
+finger up at 320 118
+expect handled
+refresh
+expect dialog "Delete “Lunch with Sam on March 14 at noon.”?" holds text "You can restore it from Recently Deleted.", button "Cancel" focused, button "Delete" destructive
+tap button "Delete"
+refresh
+expect no dialog "Delete “Lunch with Sam on March 14 at noon.”?"
+expect list "Note List" holds list row "The second note.", list row "New Note" marked
+expect note count 2
+
+# Lifted short of 92 nothing is deleted, and the row springs back to its place on a spring that takes 300 ms a swing
+# undamped, damped to 0.8: from 68 away, after t seconds it is 68 × e^(-16.76t) × (cos 12.57t + 1.333 sin 12.57t)
+# away, 46.86 after 50 ms.
+finger down at 200 118
+finger moves to 212 118
+finger moves to 280 118
+expect list row 1 at 80 86, 310.5 by 64
+finger up at 280 118
+expect haptics none
+wait 50 ms
+refresh
+expect list row 1 at 58.86165 86, 331.63837 by 64
+wait 1000 ms
+refresh
+expect list row 1 at 12 86, 366.5 by 64
+expect note count 2
+
+# A blank note goes at once, without asking.
+finger down at 200 188
+finger moves to 212 188
+finger moves to 320 188
+finger up at 320 188
+refresh
+expect list "Note List" holds list row "The second note." marked
+expect note count 1
+expect strip offset 400
+
+# A pan to the left from a row is the strip's, back to the notebook view.
+finger pans 300 pixels left at 200 118
+wait 1000 ms
+refresh
+expect strip offset 0

@@ -12,6 +12,11 @@ use notebook_model::NotebookId;
 use notebook_store::NotebookSummary;
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
 
+mod title;
+
+pub use title::SIDE_ROOM as TITLE_SIDE_ROOM;
+pub use title::{TitlePlace, title_scale};
+
 /// The notebook switcher's id, which its menu's items are parts of.
 pub const NOTEBOOK_SWITCHER: ControlId = ControlId::new("notebook switcher", 0);
 
@@ -110,6 +115,7 @@ struct Shown {
     words: (String, String),
     name: ParagraphLayout,
     count: ParagraphLayout,
+    title: Option<title::TitleLook>,
 }
 
 /// The capsule at the foot of the notes sidebar that shows the current notebook's name and how many notes it holds.
@@ -148,21 +154,12 @@ impl NotebookSwitcher {
             ),
             Size::new(SIDE_ROOM.mul_add(-2.0, content.size.width).max(0.0), HEIGHT),
         );
-        let counted = match place.counted {
-            CountedNotes::Notes(1) => "1 note".to_owned(),
-            CountedNotes::Notes(count) => format!("{count} notes"),
-            CountedNotes::Deleted(1) => "1 deleted note".to_owned(),
-            CountedNotes::Deleted(count) => format!("{count} deleted notes"),
-            CountedNotes::SearchHits(0) => "No Matches".to_owned(),
-            CountedNotes::SearchHits(1) => "1 result".to_owned(),
-            CountedNotes::SearchHits(count) => format!("{count} results"),
-        };
+        let counted = counted_words(place.counted);
         let words = (place.name.to_owned(), counted);
         let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, COUNT), u16::MAX);
-        let same = self
-            .shown
-            .as_ref()
-            .is_some_and(|shown| shown.words == words && shown.rect.size == rect.size);
+        let same = self.shown.as_ref().is_some_and(|shown| {
+            shown.words == words && shown.rect.size == rect.size && shown.title.is_none()
+        });
         if same {
             if let Some(shown) = self.shown.as_mut() {
                 shown.rect = rect;
@@ -182,6 +179,7 @@ impl NotebookSwitcher {
             words,
             name,
             count,
+            title: None,
         });
     }
 
@@ -308,13 +306,22 @@ impl NotebookSwitcher {
 
     /// Adds the capsule to a display list, clipped to what shows of the sidebar: the toolbar's look, the name, the
     /// note count in the secondary ink and the chevrons.
-    pub fn draw(&self, display_list: &mut DisplayList) {
+    pub fn draw(&self, paper: drawing::Colour, display_list: &mut DisplayList) {
         let Some(shown) = self.shown.as_ref() else {
             return;
         };
         let theme = &self.theme;
         let rect = shown.rect;
         let mut items = DisplayList::new();
+        if let Some(look) = shown.title {
+            self.draw_title((shown, look), paper, &mut items);
+            display_list.push(DisplayItem::Clip {
+                rect: shown.visible,
+                corner_radius: 0.0,
+                items,
+            });
+            return;
+        }
         self.draw_capsule(rect, &mut items);
         let top = rect.origin.y + (HEIGHT - f32::from(NAME.line_height)) / 2.0;
         let ink = TextColours {
@@ -411,6 +418,18 @@ impl NotebookSwitcher {
         if let Some(menu) = self.menu.as_ref() {
             menu.describe(Some(NOTEBOOK_SWITCHER), descriptions);
         }
+    }
+}
+
+fn counted_words(counted: CountedNotes) -> String {
+    match counted {
+        CountedNotes::Notes(1) => "1 note".to_owned(),
+        CountedNotes::Notes(count) => format!("{count} notes"),
+        CountedNotes::Deleted(1) => "1 deleted note".to_owned(),
+        CountedNotes::Deleted(count) => format!("{count} deleted notes"),
+        CountedNotes::SearchHits(0) => "No Matches".to_owned(),
+        CountedNotes::SearchHits(1) => "1 result".to_owned(),
+        CountedNotes::SearchHits(count) => format!("{count} results"),
     }
 }
 

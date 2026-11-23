@@ -44,16 +44,30 @@ impl NotebookApp {
                 CountedNotes::Deleted(self.library.deleted_notes().len())
             }
         };
-        switcher.place(
-            SwitcherPlace {
-                content: place.content,
-                shown: place.shown,
-                within: Rect::new(Point::new(0.0, 0.0), state.area.size),
-                name,
-                counted,
-            },
-            &mut self.fonts,
-        );
+        let switcher_place = SwitcherPlace {
+            content: place.content,
+            shown: place.shown,
+            within: Rect::new(Point::new(0.0, 0.0), state.area.size),
+            name,
+            counted,
+        };
+        if self.sidebars.strip.is_some() {
+            let scrolled = self
+                .sidebars
+                .note_list
+                .as_ref()
+                .map_or(0.0, notebook_notes_sidebar::NoteList::offset);
+            switcher.place_as_title(
+                notebook_notes_sidebar::TitlePlace {
+                    switcher: switcher_place,
+                    covered_top: state.area.covered.top,
+                    scrolled,
+                },
+                &mut self.fonts,
+            );
+        } else {
+            switcher.place(switcher_place, &mut self.fonts);
+        }
     }
 
     pub(super) fn open_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {

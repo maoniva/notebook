@@ -48,6 +48,7 @@ impl ControlSizes {
         list_action_gap: 6,
         list_hover_action_size: 18,
         list_hover_action_picture_size: 9,
+        list_swipe_picture_size: 16,
         label: ParagraphStyle {
             font_size: 14,
             line_height: 18,
@@ -227,6 +228,7 @@ impl ControlSizes {
         list_action_gap: 6,
         list_hover_action_size: 18,
         list_hover_action_picture_size: 9,
+        list_swipe_picture_size: 16,
         label: ParagraphStyle {
             font_size: 17,
             line_height: 22,

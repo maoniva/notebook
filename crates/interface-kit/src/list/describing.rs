@@ -43,7 +43,7 @@ impl List {
                 role: Role::ListRow,
                 label: built.row.first_line.clone(),
                 value: built.row.second_line.clone(),
-                rect: clipped(rect, visible),
+                rect: clipped(self.moved_by_swipe(row, rect), visible),
                 states,
                 place_in_set: Some(PlaceInSet {
                     number: row + 1,
@@ -51,6 +51,7 @@ impl List {
                 }),
                 problem: None,
             });
+            self.describe_swipe_picture((row, row_id, visible), descriptions);
             self.describe_actions((row, row_id, visible), descriptions);
         }
     }

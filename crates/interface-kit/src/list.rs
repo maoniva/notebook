@@ -8,18 +8,21 @@ use host_contract::{
 };
 use text_layout::{Fonts, ParagraphLayout};
 
-use crate::{ControlId, Ease, Eased, Easing, ScrollPlace, ScrollView, Theme};
+use crate::{ControlId, Eased, ScrollPlace, ScrollView, Theme};
 
 mod describing;
 pub mod drawing;
 mod gliding;
 mod keys;
 mod pointer;
+mod revealing;
 mod row_actions;
 mod row_lines;
+mod swiping;
 
 pub use row_actions::{RowAction, RowActionShows};
 pub use row_lines::{cut_to_width, width_of};
+pub use swiping::RowSwipeAction;
 
 /// Where a list lies, how many rows it has, and the room it keeps clear above its first row and below its last.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +51,8 @@ pub struct ListRow {
     pub second_line: Option<String>,
     /// The buttons at its trailing end, in order from its leading side. Its lines give up their room to them.
     pub actions: Vec<RowAction>,
+    /// What a finger's swipe to the right uncovers, when the row can be swiped.
+    pub swipe: Option<RowSwipeAction>,
 }
 
 /// What an event a list took did, beside scrolling it.
@@ -62,6 +67,8 @@ pub enum ListActivation {
         /// Which of its actions.
         action: usize,
     },
+    /// A finger swiped the row to the right past its threshold and lifted.
+    Swiped(usize),
     /// A secondary press on the row asks for its menu at a point of the app area. The list opens none itself.
     MenuWanted {
         /// The row.
@@ -80,6 +87,8 @@ pub struct ListResponse {
     pub redraw: bool,
     /// What the event activated.
     pub activated: Option<ListActivation>,
+    /// The haptic a swipe asks the host for as it crosses its threshold.
+    pub haptic: Option<host_contract::Haptic>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -91,11 +100,12 @@ struct BuiltRow {
     second_line: Option<ParagraphLayout>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct HeldRow {
     row: usize,
     action: Option<usize>,
     pointer_over: bool,
+    finger_still: Option<(Point, HostTime)>,
 }
 
 /// Rows of one height in a column that scrolls, of which only the rows on screen are built.
@@ -120,6 +130,8 @@ pub struct List {
     held: Option<HeldRow>,
     reveal: Option<Eased>,
     glide: Option<gliding::Glide>,
+    swipe: Option<swiping::RowSwipe>,
+    row_return: Option<swiping::RowReturn>,
 }
 
 impl List {
@@ -141,6 +153,8 @@ impl List {
             held: None,
             reveal: None,
             glide: None,
+            swipe: None,
+            row_return: None,
         }
     }
 
@@ -183,6 +197,8 @@ impl List {
         self.held = None;
         self.hovered = None;
         self.hovered_action = None;
+        self.swipe = None;
+        self.row_return = None;
     }
 
     /// How many rows it has, built or not.
@@ -248,37 +264,6 @@ impl List {
         std::mem::replace(&mut self.focused, focused) != focused
     }
 
-    /// Scrolls so that `row` shows whole between the room kept clear, as little as it must, over
-    /// [`Theme::list_reveal_millis`]. A row that already shows whole moves nothing.
-    pub fn reveal(&mut self, row: usize, time: HostTime) {
-        let Some(target) = self.offset_revealing(row) else {
-            return;
-        };
-        let from = self
-            .reveal
-            .map_or_else(|| self.scroll.offset(), |reveal| reveal.value(time));
-        let ease = Ease {
-            millis: self.theme.list_reveal_millis,
-            easing: Easing::CubicOut,
-        };
-        self.reveal = Some(Eased::start(from, target, time, ease));
-    }
-
-    /// Scrolls so that `row` shows whole between the room kept clear, as little as it must, at once.
-    pub fn reveal_at_once(&mut self, row: usize) {
-        self.reveal = None;
-        if let Some(offset) = self.offset_revealing(row) {
-            self.scroll.move_to(offset, ScrollerMove::Jump);
-            self.keep_rows_wanted();
-        }
-    }
-
-    /// Whether a reveal is under way.
-    #[must_use]
-    pub const fn is_revealing(&self) -> bool {
-        self.reveal.is_some()
-    }
-
     /// How far its content is scrolled from its start.
     #[must_use]
     pub const fn offset(&self) -> f64 {
@@ -290,7 +275,12 @@ impl List {
     /// keyboard's focus, the keys that move among its rows.
     pub fn handle_event(&mut self, event: &HostEvent) -> ListResponse {
         let looks = self.looks();
-        let scrolled = self.scroll.handle_event(event);
+        let swiped_finger = self.swipes() && matches!(event.kind, HostEventKind::Pointer(_));
+        let scrolled = if swiped_finger {
+            crate::ScrollResponse::default()
+        } else {
+            self.scroll.handle_event(event)
+        };
         let mut response = ListResponse {
             taken: scrolled.taken,
             ..ListResponse::default()
@@ -304,12 +294,15 @@ impl List {
             response.redraw = true;
         }
         match &event.kind {
-            HostEventKind::Pointer(pointer) if !scrolled.moved => {
-                if let Some(activated) = self.take_pointer(pointer, &mut response.taken) {
-                    response.activated = Some(activated);
-                }
+            HostEventKind::Pointer(pointer) if !scrolled.moved || self.swipes() => {
+                let taken = self.take_pointer(pointer, event.time, &mut response);
+                response.taken |= taken;
             }
-            HostEventKind::Pointer(_) => self.held = None,
+            HostEventKind::Pointer(_) => {
+                self.held = None;
+                self.swipe = None;
+            }
+            HostEventKind::Wake => response.activated = self.take_finger_held(event.time),
             HostEventKind::Key(key) if self.focused => {
                 let (taken, activated) = self.take_key(key);
                 response.taken |= taken;
@@ -335,24 +328,31 @@ impl List {
             }
         }
         self.advance_glide(time);
+        self.advance_row_return(time);
         self.keep_rows_wanted();
     }
 
     /// Whether nothing of its own moves at `time`.
     #[must_use]
     pub fn is_still(&self, time: HostTime) -> bool {
-        self.reveal.is_none_or(|reveal| reveal.is_still(time)) && self.glide_is_still(time)
+        self.reveal.is_none_or(|reveal| reveal.is_still(time))
+            && self.glide_is_still(time)
+            && self.row_return_is_still(time)
     }
 
     /// When its scroll view's own momentum next wants a wake.
     #[must_use]
-    pub const fn wake_at(&self) -> Option<HostTime> {
-        self.scroll.wake_at()
+    pub fn wake_at(&self) -> Option<HostTime> {
+        let menu_due = self.finger_menu_due();
+        match (self.scroll.wake_at(), menu_due) {
+            (Some(scroll), Some(menu)) => Some(scroll.min(menu)),
+            (scroll, menu) => scroll.or(menu),
+        }
     }
 
     /// What it asks of the host: its scroller, and a frame while it reveals a row.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if self.reveal.is_some() || self.glide.is_some() {
+        if self.reveal.is_some() || self.glide.is_some() || self.row_moves() {
             requests.push(HostRequest::Frame);
         }
         self.scroll.drain_requests(requests);
@@ -365,8 +365,9 @@ impl List {
             .is_some_and(|visible| visible.contains(point))
     }
 
-    const fn looks(&self) -> ListLooks {
+    fn looks(&self) -> ListLooks {
         (
+            self.swiped_travel().map(f32::to_bits),
             self.hovered,
             self.hovered_action,
             self.held,
@@ -442,34 +443,10 @@ impl List {
         self.rows_wanted()
             .find(|&row| self.row_rect(row).is_some_and(|rect| rect.contains(point)))
     }
-
-    fn offset_revealing(&self, row: usize) -> Option<f64> {
-        let place = self.place?;
-        if row >= place.row_count {
-            return None;
-        }
-        let top =
-            rows_as_f64(row).mul_add(f64::from(self.row_pitch()), f64::from(place.room_above));
-        let bottom = top + f64::from(self.theme.sizes.list_row_height);
-        let offset = self
-            .reveal
-            .map_or_else(|| self.scroll.offset(), |reveal| reveal.goal());
-        let height = f64::from(place.region.size.height);
-        let band_top = offset + f64::from(place.room_above);
-        let band_bottom = offset + height - f64::from(place.room_below);
-        let target = if top < band_top {
-            top - f64::from(place.room_above)
-        } else if bottom > band_bottom {
-            bottom - height + f64::from(place.room_below)
-        } else {
-            return None;
-        };
-        let farthest = (self.content_length() - height).max(0.0);
-        Some(target.clamp(0.0, farthest))
-    }
 }
 
 type ListLooks = (
+    Option<u32>,
     Option<usize>,
     Option<(usize, usize)>,
     Option<HeldRow>,

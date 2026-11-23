@@ -4,8 +4,8 @@ use interface_kit::{ControlDescriptions, ControlId, SidebarSide};
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
-    HeaderAsk, NoteList, NoteListPlace, NoteListRows, NotesSidebarHeader, NotesSidebarHeaderPlace,
-    SearchField, SearchRow,
+    HeaderAsk, NoteList, NoteListBands, NoteListPlace, NoteListRows, NotesSidebarHeader,
+    NotesSidebarHeaderPlace, NotesSidebarOnStrip, SearchField, SearchRow,
 };
 
 use super::NotebookApp;
@@ -31,7 +31,8 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return;
         };
-        let mut note_list = NoteList::new(theme_for(state), state.abilities.key_conventions);
+        let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
+        let mut note_list = NoteList::new(theme, state.abilities.key_conventions);
         note_list.handle_event(
             &HostEvent {
                 time,
@@ -40,8 +41,8 @@ impl NotebookApp {
             NoteListRows::Notes(&[]),
         );
         self.sidebars.note_list = Some(note_list);
-        self.sidebars.notes_header = Some(NotesSidebarHeader::new(theme_for(state)));
-        self.sidebars.search_field = Some(SearchField::new(theme_for(state)));
+        self.sidebars.notes_header = Some(NotesSidebarHeader::new(theme));
+        self.sidebars.search_field = Some(SearchField::new(theme));
         self.keep_note_list_in_place(time);
     }
 
@@ -52,33 +53,8 @@ impl NotebookApp {
         let Some(place) = self.notes_sidebar_place() else {
             return;
         };
-        let buttons_top = self.sidebars.sidebars.as_ref().and_then(|sidebars| {
-            sidebars
-                .button_place(SidebarSide::Left)
-                .map(|button| button.origin.y)
-        });
-        if let Some(header) = self.sidebars.notes_header.as_mut() {
-            match buttons_top.filter(|_| shows) {
-                Some(buttons_top) => header.place(NotesSidebarHeaderPlace {
-                    content: place.content,
-                    shown: place.shown,
-                    buttons_top,
-                }),
-                None => header.hide(time),
-            }
-        }
-        let opening = self.model.open_sidebars().notes;
-        if let Some(field) = self.sidebars.search_field.as_mut() {
-            if shows || opening {
-                field.place(
-                    (place.content, NoteList::search_field_top(place.content)),
-                    place.shown,
-                    &mut self.fonts,
-                );
-            } else {
-                field.hide();
-            }
-        }
+        let on_strip = self.notes_sidebar_on_strip(place.content);
+        self.place_notes_header_and_search_field((place, on_strip), shows, time);
         let now = self.launch_time.after(self.last_event_time.0);
         let note_read = self.note_read();
         let search_rows = self.search_rows();
@@ -98,6 +74,7 @@ impl NotebookApp {
             NoteListPlace {
                 content: place.content,
                 shown: place.shown,
+                bands: on_strip.map_or(NoteListBands::Beside, |room| room.list_bands()),
             },
             rows.len(),
         );
@@ -118,6 +95,9 @@ impl NotebookApp {
         let response = note_list.handle_event(event, rows);
         if response.redraw {
             self.requests.push(HostRequest::Frame);
+        }
+        if let Some(haptic) = response.haptic {
+            self.play_haptic(haptic);
         }
         let acted = response.action.is_some() || response.ask.is_some();
         if let Some(action) = response.action {
@@ -198,14 +178,14 @@ impl NotebookApp {
         {
             note_list.draw(paper, display_list);
         }
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
+            switcher.draw(paper, display_list);
+        }
         if let Some(header) = self.sidebars.notes_header.as_ref() {
             header.draw(display_list);
         }
         if let Some(field) = self.sidebars.search_field.as_ref() {
             field.draw(display_list);
-        }
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
-            switcher.draw(display_list);
         }
     }
 
@@ -234,6 +214,74 @@ impl NotebookApp {
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.describe(sidebar, descriptions);
         }
+    }
+
+    fn place_notes_header_and_search_field(
+        &mut self,
+        (place, on_strip): (interface_kit::SidebarPlace, Option<NotesSidebarOnStrip>),
+        shows: bool,
+        time: HostTime,
+    ) {
+        let buttons_top = self.sidebars.sidebars.as_ref().and_then(|sidebars| {
+            sidebars
+                .button_place(SidebarSide::Left)
+                .map(|button| button.origin.y)
+        });
+        let scrolled = self
+            .sidebars
+            .note_list
+            .as_ref()
+            .map_or(0.0, NoteList::offset);
+        if let Some(header) = self.sidebars.notes_header.as_mut() {
+            match buttons_top.filter(|_| shows) {
+                _ if !shows => header.hide(time),
+                _ if on_strip.is_some() => {
+                    if let Some(room) = on_strip {
+                        header.place_on_strip(room, place.shown, scrolled);
+                    }
+                }
+                Some(buttons_top) => header.place(NotesSidebarHeaderPlace {
+                    content: place.content,
+                    shown: place.shown,
+                    buttons_top,
+                }),
+                None => header.hide(time),
+            }
+        }
+        let opening = self.model.open_sidebars().notes;
+        if let Some(field) = self.sidebars.search_field.as_mut() {
+            if let Some(room) = on_strip.filter(|_| shows || opening) {
+                field.place_at(room.search_field(), place.shown, &mut self.fonts);
+            } else if shows || opening {
+                field.place(
+                    (place.content, NoteList::search_field_top(place.content)),
+                    place.shown,
+                    &mut self.fonts,
+                );
+            } else {
+                field.hide();
+            }
+        }
+    }
+
+    fn notes_sidebar_on_strip(&self, content: geometry::Rect) -> Option<NotesSidebarOnStrip> {
+        let state = self.host_state.filter(|_| self.sidebars.strip.is_some())?;
+        let area = state.area;
+        Some(NotesSidebarOnStrip {
+            content,
+            covered_top: area.covered.top,
+            covered_bottom: area.covered.bottom,
+            keyboard: area.keyboard.map_or(0.0, |keyboard| {
+                (area.size.height - keyboard.origin.y).max(0.0)
+            }),
+        })
+    }
+
+    pub(super) fn note_list_claims_finger(&self, pointer: &PointerEvent) -> bool {
+        self.sidebars
+            .note_list
+            .as_ref()
+            .is_some_and(|note_list| note_list.finger_leans_into_swipe(pointer))
     }
 
     fn notes_sidebar_shows(&self) -> bool {
