@@ -18,7 +18,7 @@ refresh
 right click list row "Plan the launch"
 expect handled
 refresh
-expect menu "Plan the launch" holds menu item "Delete" destructive
+expect menu "Plan the launch" holds menu item "Duplicate", menu item "Delete" destructive
 click menu item "Delete"
 refresh
 click button "Delete"

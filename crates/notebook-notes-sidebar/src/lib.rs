@@ -33,4 +33,4 @@ pub use notebook_switcher::{
     SwitcherPlace, SwitcherResponse, opens_menu,
 };
 pub use row_date::{row_date, row_date_in_order};
-pub use row_menu::{NoteRowMenu, NoteRowMenuResponse};
+pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuResponse};

@@ -1,0 +1,54 @@
+# Copy to Notebook leaves the note where it is, with the person still in it, and makes a note like it in the other
+# notebook: new ids for the note and each block, its blocks, kinds, indents and formats as they are, and the note's
+# created time, so it stands where the note does in the written order, but modified at the time of the copy.
+notebook "Journal"
+note
+  body "Monday"
+note
+  small heading "Tuesday"
+  bullet "Buy paper" bold 0 to 3
+  bullet indent 1 "From the shop" italic 5 to 13
+note
+  body "Wednesday"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body "Order paper"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Tuesday"
+expect note 2 block ids "019b7711-9680-76a5-b441-d35127ed4002", "019b7711-9681-76d2-9e32-45407746f20c", "019b7711-9682-70e9-a9b2-86d9d4c6833a"
+wait 1000 ms
+right click list row "Tuesday"
+refresh
+move pointer to menu item "Copy to Notebook"
+wait 200 ms
+refresh
+expect menu "Copy to Notebook" holds menu item "Work"
+click menu item "Work"
+expect handled
+refresh
+expect no menu "Tuesday"
+expect list "Note List" holds list row "Monday", list row "Tuesday" marked, list row "Wednesday"
+expect caret at note 2 block 1 offset 0
+expect menu button "Journal" reads "3 notes"
+expect library notebooks "Journal" with 3 notes, "Work" with 3 notes
+
+click menu button "Journal"
+refresh
+click menu item "Work"
+refresh
+expect list "Note List" holds list row "Tuesday", list row "Plan the launch", list row "Order paper" marked
+expect note 1 blocks small heading "Tuesday", bullet "Buy paper" bold 0 to 3, bullet indent 1 "From the shop" italic 5 to 13
+expect note 1 block ids "019b796d-dab0-79f4-92bc-39f0e248877c", "019b796d-dab0-7f86-adfb-ff075f90a9cb", "019b796d-dab0-707e-84de-05bc2588ff01"
+expect note 1 created at 2026-01-01 01:00:00.000
+expect note 1 modified at 2026-01-01 12:00:01.200
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -183,6 +183,13 @@ impl Block {
         self.0.kind == Kind::Body && SECTION_BREAK_TEXTS.contains(&self.0.text.as_str())
     }
 
+    /// The same block under the id `id`: its order key, kind, indent, text and spans as they are.
+    #[must_use]
+    pub const fn with_id(mut self, id: BlockId) -> Self {
+        self.0.id = id;
+        self
+    }
+
     /// The values the block was built from.
     #[must_use]
     pub fn into_parts(self) -> BlockParts {
