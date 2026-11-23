@@ -6,7 +6,7 @@ use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
     HeaderAsk, NoteList, NoteListBands, NoteListPlace, NoteListRows, NotesSidebarHeader,
-    NotesSidebarHeaderPlace, NotesSidebarOnStrip, SearchField, SearchRow,
+    NotesSidebarHeaderPlace, NotesSidebarOnStrip, SearchField, SearchRow, strip_trailing_gutter,
 };
 
 use super::NotebookApp;
@@ -341,6 +341,7 @@ impl NotebookApp {
             covered_top: area.covered.top,
             covered_bottom: area.covered.bottom,
             keyboard: geometry::pixels_from_f64(rising.value(time)),
+            trailing_gutter: strip_trailing_gutter(&theme_for(state)),
         })
     }
 

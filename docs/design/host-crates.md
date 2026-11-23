@@ -162,7 +162,7 @@ growth of an interface in the split, about a dozen items.
 ### `host-ios`
 
 Kept: `run`, `IOS_ABILITIES`, `NotIos`, `data_folder`, `bundle_folder`, `EdgeScrolling`, `SeenSpan` and the
-handle constants, `OnePresentPerCommit`, `AfterCommit`, `PresentChoice`, `RefreshRates`, `MOVING_REFRESH_RATES`.
+handle constants, `OnePresentPerCommit`, `AfterCommit`, `PresentChoice`, `LayoutPassWork`, `RefreshRates`, `MOVING_REFRESH_RATES`.
 
 Changed: `IosOptions` loses `scenario` and gains `scene_watcher: Option<Box<dyn SceneWatcher>>`; `Scenario` moves to
 `host-ios-scenarios`. New: `SceneWatcher` and `AppScene` (see "The hooks that stay"), and `IOS_BODY_TEXT_SIZE`,

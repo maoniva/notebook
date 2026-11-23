@@ -63,6 +63,12 @@ pub enum Expectation {
     NoteBlockCount(usize, usize),
     Control(&'static str, Option<Rect>),
     ControlInk(&'static str, DevicePixelRect),
+    /// The colours of the device pixels the last frame drew in a row from a device pixel rightwards.
+    DevicePixels {
+        x: u32,
+        y: u32,
+        colours: Vec<[u8; 3]>,
+    },
     NotebookHeight(u64),
     BlocksDrawn,
     Haptics(Vec<PlayedHaptic>),

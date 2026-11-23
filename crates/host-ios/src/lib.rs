@@ -20,6 +20,7 @@ mod frame_drawing;
 mod key_presses;
 #[cfg(target_os = "ios")]
 mod keyboard_following;
+mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
 mod one_present_per_commit;
@@ -54,6 +55,7 @@ pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
+pub use layout_pass_work::LayoutPassWork;
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]

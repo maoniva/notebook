@@ -61,6 +61,26 @@ fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
     Ok(Step::Expect(Expectation::ListNumbers(list_numbers)))
 }
 
+fn read_device_pixels(values: &mut Values) -> Result<Step, String> {
+    values.exactly("at")?;
+    let x = values.number("an x in device pixels")?;
+    let y = values.number("a y in device pixels")?;
+    let mut colours = vec![device_colour(values)?];
+    while !values.rest_is_empty() {
+        values.exactly(",")?;
+        colours.push(device_colour(values)?);
+    }
+    Ok(Step::Expect(Expectation::DevicePixels { x, y, colours }))
+}
+
+fn device_colour(values: &mut Values) -> Result<[u8; 3], String> {
+    Ok([
+        values.number("a red from 0 to 255")?,
+        values.number("a green from 0 to 255")?,
+        values.number("a blue from 0 to 255")?,
+    ])
+}
+
 fn read_paper_in_place_of_blocks(values: &mut Values) -> Result<Step, String> {
     let pixels = values.number("a whole number of pixels")?;
     values.exactly("pixels")?;
@@ -74,6 +94,7 @@ pub const DRAWN_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Expect(Expectation::BlocksDrawn))
     }),
     ("expect list numbers", read_list_numbers),
+    ("expect device pixels", read_device_pixels),
     (
         "expect paper in place of blocks",
         read_paper_in_place_of_blocks,

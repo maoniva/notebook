@@ -481,7 +481,7 @@ covered top and bottom of the app area and K how far up an on-screen keyboard re
 control of the notes sidebar takes a finger's sizes, and so do its menus. `NotesSidebarOnStrip` in
 `notebook-notes-sidebar` places them:
 
-- **The note list** runs the sidebar's whole height and its width less a gutter of 9.5 on its trailing side, where
+- **The note list** runs the sidebar's whole height and its width less a gutter of 9 on its trailing side, where
   the hairline is, with its rows 12 in from each side. Its first row starts T + 86 down and its last ends B + 96 + K
   up, and its rows scroll under the title and the foot.
 - **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
