@@ -72,6 +72,9 @@ pub struct Scene {
     pub first_step_line: usize,
     /// The devices of a script of several devices, by name, each its own app on one server; none for a script of one.
     pub devices: Vec<String>,
+    /// Whether the app of a script of one device syncs through an engine the script plays, which sends what its
+    /// steps say and takes every message.
+    pub scripted_sync_engine: bool,
     /// The script's first step that only the test host can take, in the script's words.
     pub test_host_step: Option<String>,
 }
@@ -114,6 +117,7 @@ enum SceneWord {
     BlocksLaidOutInAFrame,
     SidebarsAtFirstLaunch,
     Devices,
+    ScriptedSyncEngine,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -131,6 +135,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ),
     ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
     ("devices", SceneWord::Devices),
+    ("sync engine scripted", SceneWord::ScriptedSyncEngine),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -166,6 +171,7 @@ pub struct SceneLines {
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
     devices: Option<Vec<String>>,
+    scripted_sync_engine: Option<()>,
 }
 
 impl SceneLines {
@@ -216,6 +222,9 @@ impl SceneLines {
             )?,
             SceneWord::Devices => {
                 set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;
+            }
+            SceneWord::ScriptedSyncEngine => {
+                set_once(&mut self.scripted_sync_engine, (), "a scripted sync engine")?;
             }
             SceneWord::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,
@@ -304,6 +313,7 @@ impl SceneLines {
                 .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
             devices: self.devices.unwrap_or_default(),
+            scripted_sync_engine: self.scripted_sync_engine.is_some(),
             test_host_step: None,
         })
     }

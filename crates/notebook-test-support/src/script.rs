@@ -23,6 +23,7 @@ mod run;
 mod saving_steps;
 mod scene;
 mod script_host;
+mod scripted_engine;
 mod scroller_steps;
 mod sidebar_steps;
 mod steps;

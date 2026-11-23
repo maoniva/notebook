@@ -18,6 +18,7 @@ use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
+use crate::script::scripted_engine::ScriptedEngine;
 use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
@@ -122,8 +123,9 @@ impl ScriptRun {
             default_text_size: scene.default_text_size,
             blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
             sidebars_at_first_launch: scene.sidebars_at_first_launch,
+            scripted_engine: scene.scripted_sync_engine.then(ScriptedEngine::default),
         };
-        let app = launched_app(&path, app_settings, &storage, sync.as_mut()).map_err(failure)?;
+        let app = launched_app(&path, &app_settings, &storage, sync.as_mut()).map_err(failure)?;
         let Some(host) = open_host(
             app,
             host.state_at(scene.app_area, scene.scale),

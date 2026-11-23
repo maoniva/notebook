@@ -1,6 +1,6 @@
 [package]
 name = "notebook-notes-sidebar"
-description = "What the notes sidebar shows: its header, the notebook switcher, search and the note list."
+description = "What the notes sidebar shows: its header, the notebook switcher, search, the note list and the sync status line."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -26,4 +26,5 @@ interface-kit = { path = "../interface-kit" }
 notebook-editor = { path = "../notebook-editor" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
+notebook-sync-contract = { path = "../notebook-sync-contract" }
 text-layout = { path = "../text-layout" }

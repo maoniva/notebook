@@ -38,6 +38,8 @@ pub struct NoteListPlace {
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
+    /// The room the sync status line takes at the sidebar's foot, below the notebook switcher.
+    pub sync_status_band: f32,
 }
 
 /// What the note list did with an event.
@@ -147,7 +149,8 @@ impl NoteList {
             Point::new(content.origin.x, content.origin.y + above),
             Size::new(
                 content.size.width,
-                (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
+                (content.size.height - above - NOTEBOOK_SWITCHER_BAND - place.sync_status_band)
+                    .max(0.0),
             ),
         );
         self.list.place(ListPlace {

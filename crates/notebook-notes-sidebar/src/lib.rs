@@ -6,7 +6,8 @@
 //! a row names the action that goes to its note. The [`NotebookSwitcher`] at the sidebar's foot shows the current
 //! notebook's name and note count and opens a menu of every notebook, with the items that make, rename and delete
 //! one, each through a [`NotebookDialog`]. The [`SearchField`] below the header searches the note list, whose rows
-//! are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
+//! are then the notes found, each over a [`search_snippet`]. The [`SyncStatusLine`] below the switcher says how sync
+//! stands, on a device that syncs. Where the sidebar lies and how it moves is the interface
 //! kit's `Sidebars`.
 
 mod header;
@@ -21,6 +22,7 @@ mod row_pictures;
 mod search_field;
 mod search_snippet;
 mod sidebar_words;
+mod sync_status_line;
 
 pub use header::{
     HeaderAsk, NoteOrderMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
@@ -41,3 +43,4 @@ pub use row_date::{row_date, row_date_in_order};
 pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuResponse};
 pub use search_field::{SEARCH_FIELD, SearchField, search_band};
 pub use search_snippet::search_snippet;
+pub use sync_status_line::{SYNC_STATUS_LINE, SyncStatusLine, SyncStatusPlace, sync_status_words};

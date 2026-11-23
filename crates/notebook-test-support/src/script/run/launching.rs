@@ -15,6 +15,7 @@ use crate::generated_library::write_library_file;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::HostKind;
 use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize, SidebarsAtFirstLaunch};
+use crate::script::scripted_engine::ScriptedEngine;
 use crate::script::steps::SavedAnchor;
 
 const RANDOM_SEED: u64 = 32;
@@ -24,17 +25,18 @@ const SUBSET_OF_LINUX_EMOJI_FONT: &str = concat!(
     "/../../assets/fonts/test/NotoColorEmoji-Subset.ttf"
 );
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(super) struct AppSettings {
     pub launched_at: Time,
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
+    pub scripted_engine: Option<ScriptedEngine>,
 }
 
 pub(super) fn launched_app(
     library_path: &Path,
-    settings: AppSettings,
+    settings: &AppSettings,
     recorded: &RecordedStorage,
     sync: Option<&mut DeviceSync>,
 ) -> Result<NotebookApp, String> {
@@ -59,9 +61,10 @@ pub(super) fn launched_app(
         file: PathBuf::from(SUBSET_OF_LINUX_EMOJI_FONT),
         sizing: EmojiFontSizing::TextSize,
     });
-    let app = match engine_end {
-        Some(end) => app.with_sync_engine(end),
-        None => app,
+    let app = match (engine_end, settings.scripted_engine.as_ref()) {
+        (Some(end), _) => app.with_sync_engine(end),
+        (None, Some(scripted)) => app.with_sync_engine(scripted.app_end()),
+        (None, None) => app,
     };
     let app = match settings.default_text_size {
         DefaultTextSize::Pixels(default_text_size) => app.with_default_text_size(default_text_size),
@@ -112,7 +115,7 @@ impl super::ScriptRun {
         }
         let app = launched_app(
             &self.library_path,
-            self.app_settings,
+            &self.app_settings,
             &self.storage,
             self.sync.as_mut(),
         )?;

@@ -13,18 +13,34 @@ pub enum SyncStep {
         device: Option<String>,
         end: RoundEnd,
     },
-    /// The newest sync status the app was told, or none.
-    ExpectSyncStatus(Option<SyncStatus>),
+    /// The words of the sync status line, or none.
+    ExpectSyncStatus(Option<String>),
+    /// The scripted sync engine sends the app this status.
+    EngineSendsStatus(SyncStatus),
+    /// Something done to the server of a script of several devices.
+    Server(ServerStep),
     /// The writes the app sent storage since the last such expectation.
     ExpectLibraryWrites(Vec<LibraryWrite>),
 }
 
-const SYNC_STATUSES: &[(&str, Option<SyncStatus>)] = &[
-    ("none", None),
-    ("up to date", Some(SyncStatus::UpToDate)),
-    ("syncing", Some(SyncStatus::Syncing)),
-    ("offline", Some(SyncStatus::Offline)),
-    ("unavailable", Some(SyncStatus::Unavailable)),
+/// What a step does to the server of a script of several devices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServerStep {
+    /// The reply to the next request is lost after the server has done its work, as a dropped connection loses it.
+    LosesTheNextReply,
+    /// The library holds as many bytes as the quota allows, so a push that adds any is refused.
+    IsFull,
+    /// The library is counted as holding no bytes, so pushes fit again.
+    HasRoom,
+}
+
+const SYNC_STATUSES: &[(&str, SyncStatus)] = &[
+    ("up to date", SyncStatus::UpToDate),
+    ("syncing", SyncStatus::Syncing),
+    ("offline", SyncStatus::Offline),
+    ("unavailable", SyncStatus::Unavailable),
+    ("some unreadable", SyncStatus::SomeUnreadable),
+    ("newer format", SyncStatus::NewerFormat),
 ];
 
 pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
@@ -36,14 +52,41 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("sync", read_sync),
     ("on", read_on),
-    ("expect sync status", |values| {
-        Ok(Step::Sync(SyncStep::ExpectSyncStatus(values.one_of(
-            "a sync status: none, up to date, syncing, offline or unavailable",
+    ("expect sync status", read_expect_sync_status),
+    ("sync engine sends status", |values| {
+        Ok(Step::Sync(SyncStep::EngineSendsStatus(values.one_of(
+            "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format",
             SYNC_STATUSES,
         )?)))
     }),
+    ("server loses the next reply", |_| {
+        Ok(Step::Sync(SyncStep::Server(ServerStep::LosesTheNextReply)))
+    }),
+    ("server is full", |_| {
+        Ok(Step::Sync(SyncStep::Server(ServerStep::IsFull)))
+    }),
+    ("server has room", |_| {
+        Ok(Step::Sync(SyncStep::Server(ServerStep::HasRoom)))
+    }),
     ("expect library writes", read_expect_library_writes),
 ];
+
+fn read_expect_sync_status(values: &mut Values) -> Result<Step, String> {
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::Sync(SyncStep::ExpectSyncStatus(None)));
+    }
+    let words = values.word("the sync status line's words in quotes, or none")?;
+    if !words.quoted {
+        return Err(format!(
+            "expected the sync status line's words in quotes, or none, but found {}",
+            words.text
+        ));
+    }
+    Ok(Step::Sync(SyncStep::ExpectSyncStatus(Some(
+        words.text.clone(),
+    ))))
+}
 
 fn read_sync(values: &mut Values) -> Result<Step, String> {
     let device = values.word("a device's name")?.text.clone();
