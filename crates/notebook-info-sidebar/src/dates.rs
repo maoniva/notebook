@@ -43,7 +43,9 @@ pub fn date_with_year_words(date: Time) -> String {
 /// "Dec 20, 2025", or with its year always when `with_year`.
 #[must_use]
 pub fn written_day_words(day: i32, now: Time, with_year: bool) -> String {
-    let moment = civil_moment_in_utc(Time::from_unix_millis(i64::from(day) * SECONDS_IN_A_DAY * 1000));
+    let moment = civil_moment_in_utc(Time::from_unix_millis(
+        i64::from(day) * SECONDS_IN_A_DAY * 1000,
+    ));
     let month = month_short_name(moment.month);
     if with_year || moment.year != civil_moment_in_utc(now).year {
         format!("{month} {}, {}", moment.day, moment.year)

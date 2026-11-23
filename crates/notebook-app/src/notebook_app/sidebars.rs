@@ -35,8 +35,8 @@ pub struct ShownSidebars {
     pub(super) note_actions: notebook_info_sidebar::NoteActions,
     pub(super) date_pressed: bool,
     pub(super) chrome: super::chrome_fading::ChromeFading,
-    pub(super) notebook_dialog: Option<notebook_notes_sidebar::NotebookDialog>,
-    pub(super) notebook_dialog_time: host_contract::HostTime,
+    pub(super) open_dialog: Option<super::dialogs::OpenDialog>,
+    pub(super) dialog_time: host_contract::HostTime,
 }
 
 impl NotebookApp {
@@ -351,7 +351,7 @@ impl NotebookApp {
         self.sidebars
             .note_actions
             .drain_requests(self.last_event_time, &mut self.requests);
-        self.drain_notebook_dialog_requests();
+        self.drain_dialog_requests();
     }
 
     fn keep_sidebars_for_saving(&mut self) {

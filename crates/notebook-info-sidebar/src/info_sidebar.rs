@@ -6,7 +6,7 @@ use geometry::{Point, Rect, Size};
 use host_contract::PointerEvent;
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, HeaderButton,
-    HeaderButtonPlace, PlaceInSet, Picture, PictureStep, Role, Theme,
+    HeaderButtonPlace, Picture, PictureStep, PlaceInSet, Role, Theme,
 };
 use notebook_editor::DatesRead;
 use notebook_model::{NoteId, Time};
@@ -90,8 +90,10 @@ pub struct InfoSidebarScene<'a> {
     pub theme: Theme,
 }
 
-/// The info sidebar's headers, built for one moment: a header beside each note whose text is in view, with the
-/// note's Created line, or Written when a written day is set, its Edited line, and a Note Actions button.
+/// The info sidebar's headers, built for one moment: a header beside each note whose text is in view.
+///
+/// Each holds the note's Created line, or Written when a written day is set, its Edited line, and a Note Actions
+/// button.
 ///
 /// It keeps the words it laid out for the moment before, so that scrolling lays out only words it has not shown.
 #[derive(Clone, Debug, Default)]
@@ -162,10 +164,10 @@ impl InfoSidebar {
         self.clip = clipped_below(scene.shown, scene.pin_top);
         self.note_count = scene.note_count;
         self.lay_out_words(fonts);
-        self.place_note_actions(scene.theme);
+        self.place_note_actions(&scene.theme);
     }
 
-    fn place_note_actions(&mut self, theme: Theme) {
+    fn place_note_actions(&mut self, theme: &Theme) {
         let mut before = std::mem::take(&mut self.note_actions);
         let width = f32::from(theme.sizes.sidebar_button_width);
         let height = f32::from(theme.sizes.sidebar_button_height);
@@ -177,10 +179,10 @@ impl InfoSidebar {
                     ControlId::new(HEADER_CONTROL, note_actions_part(header.number)),
                     NOTE_ACTIONS,
                     THREE_DOTS,
-                    theme,
+                    *theme,
                 )
             });
-            button.set_theme(theme);
+            button.set_theme(*theme);
             button.place(HeaderButtonPlace {
                 top_left: Point::new(left, header.top + ((HEADER_HEIGHT - height) / 2.0).round()),
                 shown: self.clip,
@@ -222,7 +224,10 @@ impl InfoSidebar {
     #[must_use]
     pub fn note_actions_button_id(&self, note: NoteId) -> Option<ControlId> {
         let header = self.headers.iter().find(|header| header.note == note)?;
-        Some(ControlId::new(HEADER_CONTROL, note_actions_part(header.number)))
+        Some(ControlId::new(
+            HEADER_CONTROL,
+            note_actions_part(header.number),
+        ))
     }
 
     /// Draws the headers in `theme`'s ink, within the part of the sidebar that shows below the pin top.

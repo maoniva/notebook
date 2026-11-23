@@ -1,7 +1,9 @@
 use geometry::Rect;
 
 use super::{Calendar, CalendarDay, CalendarPart};
-use crate::{ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role};
+use crate::{
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
+};
 
 const PREVIOUS_MONTH_PART: u64 = 1;
 const NEXT_MONTH_PART: u64 = 2;
@@ -37,7 +39,11 @@ impl Calendar {
             problem: None,
         });
         for (part, number, label) in [
-            (CalendarPart::PreviousMonth, PREVIOUS_MONTH_PART, "Previous Month"),
+            (
+                CalendarPart::PreviousMonth,
+                PREVIOUS_MONTH_PART,
+                "Previous Month",
+            ),
             (CalendarPart::NextMonth, NEXT_MONTH_PART, "Next Month"),
         ] {
             descriptions.push(ControlDescription {

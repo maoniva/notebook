@@ -125,7 +125,11 @@ impl CalendarPage {
     }
 
     pub fn contains(&self, point: Point) -> bool {
-        CALENDAR_BUTTON.contains(point) || self.panel.as_ref().is_some_and(|panel| panel.contains(point))
+        CALENDAR_BUTTON.contains(point)
+            || self
+                .panel
+                .as_ref()
+                .is_some_and(|panel| panel.contains(point))
     }
 
     pub fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
@@ -153,7 +157,10 @@ impl CalendarPage {
         let style = theme.sizes.menu_item;
         let label = fonts.lay_out_paragraph(Paragraph::plain(BUTTON_LABEL, style), u16::MAX);
         label.draw(
-            Point::new(CALENDAR_BUTTON.origin.x + 10.0, CALENDAR_BUTTON.origin.y + 5.0),
+            Point::new(
+                CALENDAR_BUTTON.origin.x + 10.0,
+                CALENDAR_BUTTON.origin.y + 5.0,
+            ),
             colours,
             display_list,
         );

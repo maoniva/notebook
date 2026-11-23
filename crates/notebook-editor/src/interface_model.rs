@@ -28,6 +28,7 @@ mod read_first;
 mod sidebars;
 mod typing;
 mod window_focus;
+mod written_day;
 
 use applying::Applying;
 pub use ask::Ask;
@@ -425,9 +426,7 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
-        if matches!(action, Action::Type { .. } | Action::Compose { .. }) {
-            changed.hide_chrome_for_typing();
-        }
+        changed.hide_chrome_for_typing(&action);
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
@@ -475,10 +474,7 @@ impl InterfaceModel {
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
             Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
             Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
-            Action::SetWrittenDay { note, day } => {
-                applying.change(ContentChange::SetWrittenDay { note, day });
-                true
-            }
+            Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
             Action::ShowChrome
             | Action::RestChrome
             | Action::KeepSidebarInFull(_)

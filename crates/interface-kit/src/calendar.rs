@@ -132,11 +132,12 @@ pub struct Calendar {
 }
 
 impl Calendar {
-    /// A calendar of `content` in `theme`, showing the chosen day's month, with its corner at the app area's.
+    /// A calendar of `content` in `theme`, showing the chosen day's month, with its corner at the app area's. Its
+    /// user lays out its words before it is drawn.
     #[must_use]
-    pub fn new(content: CalendarContent, theme: Theme, fonts: &mut Fonts) -> Self {
+    pub fn new(content: CalendarContent, theme: Theme) -> Self {
         let shown_month = content.chosen.first_of_month_after(0);
-        let mut calendar = Self {
+        Self {
             content,
             shown_month,
             theme,
@@ -144,9 +145,7 @@ impl Calendar {
             hovered: None,
             held: None,
             laid_out: HashMap::new(),
-        };
-        calendar.lay_out_words(fonts);
-        calendar
+        }
     }
 
     /// The day chosen now.
@@ -182,8 +181,13 @@ impl Calendar {
 
     /// Follows the pointer: the part under the mouse is highlighted, and a press and release on one part chooses
     /// its day or shows the month before or after.
-    pub fn handle_pointer(&mut self, pointer: &PointerEvent, fonts: &mut Fonts) -> CalendarResponse {
-        let looks = (self.hovered, self.held, self.content.chosen, self.shown_month);
+    pub fn handle_pointer(&mut self, pointer: &PointerEvent) -> CalendarResponse {
+        let looks = (
+            self.hovered,
+            self.held,
+            self.content.chosen,
+            self.shown_month,
+        );
         let over = self.part_at(pointer.position);
         let taken = match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
@@ -210,16 +214,21 @@ impl Calendar {
                 false
             }
         };
-        self.lay_out_words(fonts);
         CalendarResponse {
             taken,
-            redraw: looks != (self.hovered, self.held, self.content.chosen, self.shown_month),
+            redraw: looks
+                != (
+                    self.hovered,
+                    self.held,
+                    self.content.chosen,
+                    self.shown_month,
+                ),
         }
     }
 
     /// Takes the keys that move the chosen day: Left and Right by a day, Up and Down by a week, Home and End to the
     /// ends of its week, and Page Up and Page Down by a month, kept within the shorter month.
-    pub fn handle_key(&mut self, key: &KeyEvent, fonts: &mut Fonts) -> CalendarResponse {
+    pub fn handle_key(&mut self, key: &KeyEvent) -> CalendarResponse {
         if key.state != KeyState::Pressed || key.modifiers != Modifiers::NONE {
             return CalendarResponse::default();
         }
@@ -238,7 +247,6 @@ impl Calendar {
         };
         self.content.chosen = moved;
         self.shown_month = moved.first_of_month_after(0);
-        self.lay_out_words(fonts);
         CalendarResponse {
             taken: true,
             redraw: moved != chosen,
@@ -247,7 +255,9 @@ impl Calendar {
 
     fn press(&mut self, part: CalendarPart) {
         match part {
-            CalendarPart::PreviousMonth => self.shown_month = self.shown_month.first_of_month_after(-1),
+            CalendarPart::PreviousMonth => {
+                self.shown_month = self.shown_month.first_of_month_after(-1);
+            }
             CalendarPart::NextMonth => self.shown_month = self.shown_month.first_of_month_after(1),
             CalendarPart::Day(day) => {
                 self.content.chosen = CalendarDay {
@@ -259,17 +269,25 @@ impl Calendar {
     }
 
     fn column_of(&self, day: CalendarDay) -> u8 {
-        (day.weekday().days_after_sunday() + 7 - self.content.words.week_starts_on.days_after_sunday()) % 7
+        (day.weekday().days_after_sunday() + 7
+            - self.content.words.week_starts_on.days_after_sunday())
+            % 7
     }
 
     fn month_words(&self) -> String {
         let month = usize::from(self.shown_month.month.saturating_sub(1));
-        format!("{} {}", self.content.words.months[month], self.shown_month.year)
+        format!(
+            "{} {}",
+            self.content.words.months[month], self.shown_month.year
+        )
     }
 
     fn day_words(&self, day: CalendarDay) -> String {
         let month = usize::from(day.month.saturating_sub(1));
-        format!("{} {} {}", day.day, self.content.words.months[month], day.year)
+        format!(
+            "{} {} {}",
+            day.day, self.content.words.months[month], day.year
+        )
     }
 
     fn button_rect(&self, part: CalendarPart) -> Rect {
@@ -344,7 +362,9 @@ impl Calendar {
         wanted
     }
 
-    fn lay_out_words(&mut self, fonts: &mut Fonts) {
+    /// Lays out the words it shows now that are not laid out yet, which it needs before it is drawn: after it is made
+    /// and after an event that changed the month it shows or the day chosen.
+    pub fn lay_out_words(&mut self, fonts: &mut Fonts) {
         for key in self.words_wanted() {
             if !self.laid_out.contains_key(&key) {
                 let style = self.style_of(key.1);

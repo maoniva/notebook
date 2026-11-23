@@ -47,7 +47,10 @@ impl Calendar {
         if let Some(month) = self.laid_out.get(&(self.month_words(), WordsKind::Header)) {
             let line = f32::from(sizes.calendar_header.line_height);
             month.draw(
-                Point::new(self.origin.x, (self.origin.y + (header - line) / 2.0).round()),
+                Point::new(
+                    self.origin.x,
+                    (self.origin.y + (header - line) / 2.0).round(),
+                ),
                 self.colours(self.theme.ink),
                 display_list,
             );
@@ -89,10 +92,14 @@ impl Calendar {
         let room = f32::from(sizes.calendar_weekday_height);
         let line = f32::from(sizes.calendar_weekday.line_height);
         for (column, weekday) in self.content.words.weekdays.iter().enumerate() {
-            let Some(words) = self.laid_out.get(&((*weekday).to_owned(), WordsKind::Weekday)) else {
+            let Some(words) = self
+                .laid_out
+                .get(&((*weekday).to_owned(), WordsKind::Weekday))
+            else {
                 continue;
             };
-            let left = f32::from(u8::try_from(column).unwrap_or(0)).mul_add(day, self.origin.x) + (day - words.width()) / 2.0;
+            let left = f32::from(u8::try_from(column).unwrap_or(0)).mul_add(day, self.origin.x)
+                + (day - words.width()) / 2.0;
             words.draw(
                 Point::new(left.round(), (top + (room - line) / 2.0).round()),
                 self.colours(self.theme.secondary_ink),
@@ -123,7 +130,11 @@ impl Calendar {
             display_list.push(DisplayItem::FillRoundedRect {
                 rect: circle,
                 corner_radius: circle_size / 2.0,
-                colour: if chosen { theme.ink } else { theme.hovered_fill },
+                colour: if chosen {
+                    theme.ink
+                } else {
+                    theme.hovered_fill
+                },
             });
         }
         if today && !chosen {

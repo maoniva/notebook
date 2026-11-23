@@ -158,9 +158,9 @@ impl NotebookApp {
         self.sidebars.note_actions.contains(point)
             || self
                 .sidebars
-            .notebook_switcher
-            .as_ref()
-            .is_some_and(|switcher| switcher.menu_contains(point))
+                .notebook_switcher
+                .as_ref()
+                .is_some_and(|switcher| switcher.menu_contains(point))
             || self
                 .sidebars
                 .notes_header

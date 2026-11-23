@@ -15,4 +15,5 @@ pub use header_places::{
 pub use info_sidebar::{HeaderNote, InfoSidebar, InfoSidebarScene, NoteActionsPress};
 pub use note_actions::{
     NoteActions, NoteActionsChoice, NoteActionsOpening, NoteActionsResponse, NoteDates,
+    written_date_calendar,
 };

@@ -81,7 +81,9 @@ impl KeyboardFocus {
                 self.move_among(controls, backward);
                 true
             }
-            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight) if key.modifiers == Modifiers::NONE => {
+            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight)
+                if key.modifiers == Modifiers::NONE =>
+            {
                 self.move_within_group(controls, key.key == Key::Named(NamedKey::ArrowLeft))
             }
             Key::Named(NamedKey::Escape)
@@ -217,7 +219,6 @@ impl KeyboardFocus {
         self.shows = true;
     }
 
-    /// The group of buttons whose part has the focus.
     fn group_holding_focus(&self, controls: &ControlDescriptions) -> Option<ControlId> {
         let all = controls.as_slice();
         let parent = all
@@ -230,13 +231,11 @@ impl KeyboardFocus {
             .map(|group| group.id)
     }
 
-    /// Moves the focus to the part before or after inside the group of buttons that has it, or onto the group's
-    /// first or last part from the group itself, stopping at the ends, and says whether the focus is in a group.
     fn move_within_group(&mut self, controls: &ControlDescriptions, backward: bool) -> bool {
         let all = controls.as_slice();
-        let on_group = all
-            .iter()
-            .any(|description| description.id == self.focused && is_group_of_buttons(description, all));
+        let on_group = all.iter().any(|description| {
+            description.id == self.focused && is_group_of_buttons(description, all)
+        });
         let Some(group) = on_group
             .then_some(self.focused)
             .or_else(|| self.group_holding_focus(controls))
@@ -252,7 +251,10 @@ impl KeyboardFocus {
             })
             .map(|description| description.id)
             .collect();
-        let to = match (parts.iter().position(|&part| part == self.focused), backward) {
+        let to = match (
+            parts.iter().position(|&part| part == self.focused),
+            backward,
+        ) {
             (Some(place), true) => place.checked_sub(1).or(Some(place)),
             (Some(place), false) => Some((place + 1).min(parts.len().saturating_sub(1))),
             (None, true) => parts.len().checked_sub(1),

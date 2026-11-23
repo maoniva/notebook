@@ -105,8 +105,7 @@ impl NoteActions {
         &mut self,
         opening: NoteActionsOpening,
         (dates, now): (NoteDates, Time),
-        theme: Theme,
-        fonts: &mut Fonts,
+        (theme, fonts): (Theme, &mut Fonts),
     ) {
         let written_words = dates.written.map_or_else(
             || "None".to_owned(),
@@ -156,18 +155,10 @@ impl NoteActions {
         &mut self,
         opening: NoteActionsOpening,
         (dates, now): (NoteDates, Time),
-        theme: Theme,
-        fonts: &mut Fonts,
+        (theme, fonts): (Theme, &mut Fonts),
     ) {
-        let chosen = dates.written.unwrap_or_else(|| day_of(dates.created));
         let panel = CalendarPanel::open(
-            CalendarContent {
-                id: WRITTEN_DATE_CALENDAR,
-                label: WRITTEN_DATE_LABEL.to_owned(),
-                chosen: CalendarDay::from_days_since_epoch(chosen),
-                today: CalendarDay::from_days_since_epoch(day_of(now)),
-                words: CALENDAR_WORDS,
-            },
+            written_date_calendar(dates, now),
             CalendarPanelOpening {
                 from: opening.from,
                 within: opening.within,
@@ -196,7 +187,11 @@ impl NoteActions {
     }
 
     /// Takes an event while the menu or the calendar is open, which is offered every event first.
-    pub fn take_event(&mut self, event: &HostEvent, fonts: &mut Fonts) -> Option<NoteActionsResponse> {
+    pub fn take_event(
+        &mut self,
+        event: &HostEvent,
+        fonts: &mut Fonts,
+    ) -> Option<NoteActionsResponse> {
         if let Some((note, menu)) = self.menu.as_mut().filter(|(_, menu)| menu.is_open()) {
             let response = menu.handle_event(event);
             let choice = match response.chosen {
@@ -210,29 +205,30 @@ impl NoteActions {
                 choice: choice.map(|choice| (*note, choice)),
             });
         }
-        let (note, panel) = self.calendar.as_mut().filter(|(_, panel)| panel.is_open())?;
+        let (note, panel) = self
+            .calendar
+            .as_mut()
+            .filter(|(_, panel)| panel.is_open())?;
         let response = panel.handle_event(event, fonts);
         Some(NoteActionsResponse {
             taken: response.taken,
             redraw: response.redraw,
-            choice: response
-                .set
-                .map(|day| (*note, NoteActionsChoice::WrittenDaySet(day.days_since_epoch()))),
+            choice: response.set.map(|day| {
+                (
+                    *note,
+                    NoteActionsChoice::WrittenDaySet(day.days_since_epoch()),
+                )
+            }),
         })
     }
 
     /// Closes the menu and the calendar at `time`, and says whether one was open.
     pub fn close(&mut self, time: HostTime) -> bool {
-        let mut closed = false;
-        if let Some((_, menu)) = self.menu.as_mut().filter(|(_, menu)| menu.is_open()) {
-            menu.close(time);
-            closed = true;
-        }
-        if let Some((_, panel)) = self.calendar.as_mut().filter(|(_, panel)| panel.is_open()) {
-            panel.close(time);
-            closed = true;
-        }
-        closed
+        let menu = self.menu.as_mut().filter(|(_, menu)| menu.is_open());
+        let menu_closed = menu.map(|(_, menu)| menu.close(time)).is_some();
+        let panel = self.calendar.as_mut().filter(|(_, panel)| panel.is_open());
+        let panel_closed = panel.map(|(_, panel)| panel.close(time)).is_some();
+        menu_closed || panel_closed
     }
 
     /// Moves them on to `time`, and lets go of one that has gone.
@@ -240,10 +236,18 @@ impl NoteActions {
         if let Some((_, menu)) = self.menu.as_mut() {
             menu.advance(time);
         }
-        if self.menu.as_ref().is_some_and(|(_, menu)| menu.is_gone(time)) {
+        if self
+            .menu
+            .as_ref()
+            .is_some_and(|(_, menu)| menu.is_gone(time))
+        {
             self.menu = None;
         }
-        if self.calendar.as_ref().is_some_and(|(_, panel)| panel.is_gone(time)) {
+        if self
+            .calendar
+            .as_ref()
+            .is_some_and(|(_, panel)| panel.is_gone(time))
+        {
             self.calendar = None;
         }
     }
@@ -261,7 +265,9 @@ impl NoteActions {
     /// Whether `point` lies on the open menu or calendar.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
-        self.menu.as_ref().is_some_and(|(_, menu)| menu.contains(point))
+        self.menu
+            .as_ref()
+            .is_some_and(|(_, menu)| menu.contains(point))
             || self
                 .calendar
                 .as_ref()
@@ -290,6 +296,22 @@ impl NoteActions {
         if let Some((note, panel)) = self.calendar.as_ref() {
             panel.describe(button_of(*note), descriptions);
         }
+    }
+}
+
+/// The calendar of a note's written day, titled "Written Date".
+///
+/// It opens at the written day or the day the note was created, with today the day of `now`, counted in UTC, in
+/// English with weeks from Sunday (`docs/not-yet.md`).
+#[must_use]
+pub fn written_date_calendar(dates: NoteDates, now: Time) -> CalendarContent {
+    let chosen = dates.written.unwrap_or_else(|| day_of(dates.created));
+    CalendarContent {
+        id: WRITTEN_DATE_CALENDAR,
+        label: WRITTEN_DATE_LABEL.to_owned(),
+        chosen: CalendarDay::from_days_since_epoch(chosen),
+        today: CalendarDay::from_days_since_epoch(day_of(now)),
+        words: CALENDAR_WORDS,
     }
 }
 

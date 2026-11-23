@@ -90,10 +90,14 @@ impl CalendarPanel {
         let calendar_size = Calendar::size(&theme);
         let size = Size::new(
             padding.mul_add(2.0, calendar_size.width),
-            padding.mul_add(3.0, calendar_size.height + f32::from(sizes.dialog_button_height)),
+            padding.mul_add(
+                3.0,
+                calendar_size.height + f32::from(sizes.dialog_button_height),
+            ),
         );
         let rect = placed(size, opening, &theme);
-        let mut calendar = Calendar::new(content, theme, fonts);
+        let mut calendar = Calendar::new(content, theme);
+        calendar.lay_out_words(fonts);
         calendar.place(Point::new(rect.origin.x + padding, rect.origin.y + padding));
         let buttons = lay_out_buttons(rect, &theme, fonts);
         let mut appearance = BarAppearance::default();
@@ -215,7 +219,8 @@ impl CalendarPanel {
             PointerPhase::Down => self.focus_shows = false,
             PointerPhase::Up | PointerPhase::Cancel => self.held = None,
         }
-        let calendar = self.calendar.handle_pointer(pointer, fonts);
+        let calendar = self.calendar.handle_pointer(pointer);
+        self.calendar.lay_out_words(fonts);
         response.taken |= calendar.taken;
         response.redraw |= calendar.redraw;
         response
@@ -244,7 +249,8 @@ impl CalendarPanel {
                 taken
             }
             _ if self.stop == PanelStop::Calendar => {
-                let calendar = self.calendar.handle_key(key, fonts);
+                let calendar = self.calendar.handle_key(key);
+                self.calendar.lay_out_words(fonts);
                 if calendar.taken {
                     self.focus_shows = true;
                 }
@@ -264,7 +270,10 @@ impl CalendarPanel {
             PanelStop::Button(CANCEL),
             PanelStop::Button(SET),
         ];
-        let place = stops.iter().position(|stop| *stop == self.stop).unwrap_or(0);
+        let place = stops
+            .iter()
+            .position(|stop| *stop == self.stop)
+            .unwrap_or(0);
         let next = (place + if backward { 2 } else { 1 }) % stops.len();
         self.stop = stops[next];
         self.focus_shows = true;
@@ -286,7 +295,11 @@ impl CalendarPanel {
 
     /// Adds itself while it is open, inside `parent`, the control it opened from: the calendar, its days and buttons,
     /// and Cancel and Set inside it.
-    pub fn describe(&self, parent: Option<ControlId>, descriptions: &mut crate::ControlDescriptions) {
+    pub fn describe(
+        &self,
+        parent: Option<ControlId>,
+        descriptions: &mut crate::ControlDescriptions,
+    ) {
         if !self.is_open() {
             return;
         }
@@ -296,7 +309,8 @@ impl CalendarPanel {
             self.stop == PanelStop::Calendar,
             descriptions,
         );
-        for (index, (button, part)) in self.buttons.iter().zip([CANCEL_PART, SET_PART]).enumerate() {
+        for (index, (button, part)) in self.buttons.iter().zip([CANCEL_PART, SET_PART]).enumerate()
+        {
             descriptions.push(crate::ControlDescription {
                 id: ControlId::new(id.control, part),
                 parent: Some(id),
