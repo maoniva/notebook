@@ -32,7 +32,7 @@ mod window_focus;
 mod written_day;
 
 use applying::Applying;
-pub use ask::Ask;
+pub use ask::{Ask, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
@@ -221,15 +221,6 @@ impl Action {
             _ => None,
         }
     }
-}
-
-/// What changed that the platform's text input is told of.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextInputChange {
-    /// The selection, and not the text.
-    Selection,
-    /// The text, and with it the selection.
-    TextAndSelection,
 }
 
 /// A stretch of text between two text positions, from `start` to `end` in notebook order.

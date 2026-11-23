@@ -7,8 +7,8 @@ use host_contract::{
     HostState, HostTime, Lifecycle, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker,
     WindowPlace,
 };
-use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
-use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting, TextSizeSteps};
+use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
+use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
@@ -75,6 +75,7 @@ use notebook_view_scrolling::NotebookViewScrolling;
 use selection_reading::SelectionHeadNote;
 use sidebars::ShownSidebars;
 use text_input::InputStretch;
+use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
@@ -490,12 +491,5 @@ impl App for NotebookApp {
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
         self.library
             .wake_on_reply(ReplyWake::new(move || waker.wake()));
-    }
-}
-
-const fn text_size_steps(default: u16) -> TextSizeSteps {
-    TextSizeSteps {
-        sizes: &TEXT_SIZES,
-        default,
     }
 }

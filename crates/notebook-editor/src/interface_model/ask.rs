@@ -1,7 +1,6 @@
 use host_contract::ClipboardContent;
 use notebook_model::{NoteId, Selection, TextPosition};
 
-use super::TextInputChange;
 use crate::actions::NotebookEnd;
 
 /// What an applied action asks of the host or of the notebook view.
@@ -32,4 +31,13 @@ pub enum Ask {
     RaiseKeyboard,
     /// Give the keyboard's focus to the notes sidebar's search field.
     FocusSearchField,
+}
+
+/// What changed that the platform's text input is told of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextInputChange {
+    /// The selection, and not the text.
+    Selection,
+    /// The text, and with it the selection.
+    TextAndSelection,
 }

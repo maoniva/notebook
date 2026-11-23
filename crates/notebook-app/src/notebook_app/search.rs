@@ -71,7 +71,6 @@ impl NotebookApp {
             .is_some_and(|field| field.text_contains(point))
     }
 
-    /// Offers the search field a press on it, and a key or a text command while it has the keyboard's focus.
     pub(super) fn search_field_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let offered = match &event.kind {
             HostEventKind::Pointer(pointer) => {
@@ -186,14 +185,12 @@ impl NotebookApp {
         })
     }
 
-    /// Gives the search field the keyboard's focus, as a press on it, a key or `StartSearch` does.
     pub(super) fn focus_search_field(&mut self, cause: FocusCause, time: HostTime) {
         let before = self.keyboard_focus.focused();
         self.keyboard_focus.move_to(SEARCH_FIELD, cause);
         self.follow_keyboard_focus(before, time);
     }
 
-    /// Starts text input into the search field when the focus came onto it, and stops it when the focus left it.
     pub(super) fn follow_search_field_focus(&mut self, before: interface_kit::ControlId) {
         let focused = self.keyboard_focus.focused() == SEARCH_FIELD;
         if let Some(field) = self.sidebars.search_field.as_mut() {
@@ -217,8 +214,6 @@ impl NotebookApp {
         }
     }
 
-    /// Searches for what the search field holds when it differs from the search text, as the platform's text input
-    /// or a key changed it.
     pub(super) fn follow_search_field(&mut self, time: HostTime) {
         let Some(text) = self
             .sidebars
@@ -233,9 +228,6 @@ impl NotebookApp {
         }
     }
 
-    /// Follows a change of the search text: empties the field when an action such as making a note emptied the text,
-    /// giving the keyboard's focus back to the notebook view, and sends the search after what is unsaved, so that the
-    /// search index holds what is on screen.
     pub(super) fn follow_search_text(&mut self, before: &str) {
         let text = self.model.search_text().to_owned();
         if text == before {
@@ -267,7 +259,6 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    /// Searches again for the search text, after a save or a switch of notebooks changed what it would find.
     pub(super) fn search_again(&mut self) {
         let text = self.model.search_text().to_owned();
         if !text.is_empty() {
@@ -275,8 +266,6 @@ impl NotebookApp {
         }
     }
 
-    /// The note list's rows while it is searched and the latest search's answer is in: each note found, in the note
-    /// order, over the words around its match.
     pub(super) fn search_rows(&self) -> Option<Vec<SearchRow>> {
         if self.model.search_text().is_empty() {
             return None;

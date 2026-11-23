@@ -105,8 +105,6 @@ fn mark_matches(
     Ok(())
 }
 
-/// Each word of `typed` as an FTS5 term that matches the start of a word: split at every character that is not a
-/// letter or a digit, with no term twice, and at most [`MOST_TERMS`].
 fn search_terms(typed: &str) -> Vec<String> {
     let mut terms: Vec<String> = Vec::new();
     for word in typed
@@ -124,8 +122,6 @@ fn search_terms(typed: &str) -> Vec<String> {
     terms
 }
 
-/// The terms as a JSON array of strings. A term holds letters, digits, its quotation marks and its star, so only
-/// the quotation marks need escaping.
 fn json_array(terms: &[String]) -> String {
     let quoted: Vec<String> = terms
         .iter()
@@ -134,7 +130,6 @@ fn json_array(terms: &[String]) -> String {
     format!("[{}]", quoted.join(","))
 }
 
-/// The ranges in `own_text` that FTS5 marked in `marked_text`, or none when the marks cannot be read against it.
 fn match_ranges(own_text: &str, marked_text: &str) -> Vec<Range<TextOffset>> {
     if own_text.contains([MATCH_START, MATCH_END]) {
         return Vec::new();
