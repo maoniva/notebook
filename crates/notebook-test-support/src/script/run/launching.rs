@@ -39,6 +39,7 @@ pub(super) fn launched_app(
     sync: Option<&mut DeviceSync>,
 ) -> Result<NotebookApp, String> {
     let cannot_start = |error: std::io::Error| format!("the storage thread cannot start: {error}");
+    let random_seed = RANDOM_SEED + sync.as_ref().map_or(0, |sync| u64::from(sync.seed));
     let (storage, engine_end) = match sync {
         None => (start_storage_thread().map_err(cannot_start)?, None),
         Some(sync) => {
@@ -53,7 +54,7 @@ pub(super) fn launched_app(
         recorded.link(storage),
         library_path.to_path_buf(),
         settings.launched_at,
-        RANDOM_SEED,
+        random_seed,
     )
     .with_emoji_font(&EmojiFont {
         file: PathBuf::from(SUBSET_OF_LINUX_EMOJI_FONT),

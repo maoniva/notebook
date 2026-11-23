@@ -1,0 +1,32 @@
+# Two devices type at the end of the same block, and each saves before either syncs. The edits start at the same
+# text offset, so no one text keeps both: the block keeps the text the server had first, A's, and B's version
+# becomes a new block right after it, which B pushes. Both devices end with both versions whole.
+
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: expect caret at note 1 block 1 offset 4
+on A: type " and bread"
+on B: expect caret at note 1 block 1 offset 4
+on B: type " and jam"
+on A: wait 800 ms
+on B: wait 800 ms
+on A: expect saves saved
+on B: expect saves saved
+
+sync all
+on A: expect note 1 blocks body "Milk and bread", body "Milk and jam"
+on B: expect note 1 blocks body "Milk and bread", body "Milk and jam"
+on A: expect sync status up to date
+on B: expect sync status up to date
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

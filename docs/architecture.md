@@ -86,6 +86,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-sync-contract` | The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end, `SyncEngine`, over a `SyncEngineLink` (ADR 0019). Not a crate of the engine. | Behaviour, an engine's types, the host contract |
+| `notebook-merge` | The merge rules of sync: a notebook, a note and a block merged three ways against the copy last agreed, both versions of overlapping text kept as two blocks, formats for each character, the deleted state, numbered notebook names and the order key kept by the smaller id. Pure values, used by `notebook-sync` alone (`docs/design/sync.md`, "Merge rules"). | Storage, the network, payloads |
 | `notebook-sync` | The sync engine: records and their payloads in their canonical encoding; the rounds that pull, apply and push, as a state machine with no input or output (`SyncRounds`); its part work and the receipt of a remote change; and its file part `sync`, with the three `sync_` tables and every statement on them in one module (`docs/design/sync.md`, "Crates"). | Input or output, threads, a statement that names a table of storage's |
 | `notebook-test-support` | Generated libraries, fixtures, the script runner, and the multi-device harness, which steps each device's sync engine with no thread on one in-memory server | Shipped code |
 | `sync-test-server` | The sync server in memory, behind `sync-protocol`'s `SyncServer`: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, with knobs a test turns; and the contract scenarios, which it and the real Worker pass alike (`docs/design/sync.md`, "Testing") | Shipped code |
@@ -100,9 +101,9 @@ client meets it only over HTTP and its socket, so no crate depends on it and no 
 `livetree task sync-worker-dev` runs it locally, and `livetree task sync-worker` runs the contract scenarios of
 `sync-test-server` against its test build under `wrangler dev` (`docs/tasks.md`).
 
-`sync-protocol`, `notebook-sync` and `sync-test-server` are the first crates of the sync engine, and
-`notebook-app` sees them only through `notebook-sync-contract`. The rest of the engine, `notebook-merge` and
-`notebook-sync-net`, is in `docs/design/sync.md`, "Crates", and joins the table above when its code lands.
+`sync-protocol`, `notebook-merge`, `notebook-sync` and `sync-test-server` are the first crates of the sync engine,
+and `notebook-app` sees them only through `notebook-sync-contract`. The rest of the engine, `notebook-sync-net`, is
+in `docs/design/sync.md`, "Crates", and joins the table above when its code lands.
 
 Code that only a test or a test tool runs, such as a driven window, a trace of scrolling or the iPhone's scenario
 hooks, lives in a test-only
@@ -118,7 +119,7 @@ A crate depends only on crates in a lower layer.
 4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar
 3  notebook-editor     notebook-drawing     interface-kit    notebook-sync
 2  notebook-library    notebook-view        text-layout     host-contract    notebook-sync-contract
-1  notebook-editing    notebook-store       drawing
+1  notebook-editing    notebook-store       notebook-merge    drawing
 0  notebook-model      geometry         sync-protocol
 
 adapters, used only by layer 6 and by tests:
