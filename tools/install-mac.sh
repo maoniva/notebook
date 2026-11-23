@@ -1,14 +1,14 @@
 #!/bin/sh
 # Installs the macOS app bundle made by tools/bundle-mac.sh as "Notebook Rust.app" in /Applications, or in
 # ~/Applications when /Applications is not writable, and puts a library file where the program looks when no file is
-# named: library.sqlite in ~/Library/Application Support/com.avinoam.notebook-rust. A library already there is kept
-# unless --replace-library is given. It refuses any bundle whose identifier is not com.avinoam.notebook-rust, and
+# named: library.sqlite in ~/Library/Application Support/com.maoniva.notebook. A library already there is kept
+# unless --replace-library is given. It refuses any bundle whose identifier is not com.maoniva.notebook, and
 # never replaces an installed app with another identifier.
 #
 # Usage: tools/install-mac.sh [--replace-library] <Notebook Rust.app> <library file>
 set -eu
 
-app_identifier=com.avinoam.notebook-rust
+app_identifier=com.maoniva.notebook
 app_name="Notebook Rust.app"
 data_folder="$HOME/Library/Application Support/$app_identifier"
 
@@ -36,7 +36,7 @@ if [ "$identifier" != "$app_identifier" ]; then
 fi
 codesign --verify --strict "$bundle"
 case "$library" in
-    *com.avinoam.*) echo "Refused: $library lies in an app's data folder; name a file outside every one" >&2; exit 1 ;;
+    *com.avinoam.*|*com.maoniva.*) echo "Refused: $library lies in an app's data folder; name a file outside every one" >&2; exit 1 ;;
 esac
 [ -f "$library" ] || { echo "$library is not a file" >&2; exit 1; }
 

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use notebook_store::app_data_folders_holding;
 
 /// The app's identifier, which names its data folder on every platform.
-pub const APP_IDENTIFIER: &str = "com.avinoam.notebook-rust";
+pub const APP_IDENTIFIER: &str = "com.maoniva.notebook";
 
 /// The name of the library file in the app's data folder.
 pub const LIBRARY_FILE_NAME: &str = "library.sqlite";
@@ -103,7 +103,7 @@ pub fn named_library_file(
 /// It is `named` when a file is named, such as on the command line, and otherwise [`LIBRARY_FILE_NAME`] in
 /// `data_folder`, the app's data folder. A file inside another app's data folder is refused before anything is
 /// made, whether its path names that folder or reaches it through a link: any folder whose name starts with
-/// [`notebook_store::APP_DATA_FOLDER_PREFIX`] other than [`APP_IDENTIFIER`] belongs to another app.
+/// one of [`notebook_store::APP_DATA_FOLDER_PREFIXES`] other than [`APP_IDENTIFIER`] belongs to another app.
 ///
 /// # Errors
 ///
