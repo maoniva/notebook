@@ -11,6 +11,7 @@ use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
 mod applying;
+mod blank_notes;
 mod caret_placing;
 mod composing;
 mod following;
@@ -237,6 +238,9 @@ pub enum ContentChange {
     },
     /// Apply the planned edit without recording an undo step, as adding a note does.
     EditWithoutUndo(PlannedEdit),
+    /// Apply the planned edit, which removes a blank note for good, without recording an undo step, and let go of
+    /// the undo steps that change the note.
+    RemoveBlankNote(PlannedEdit),
     /// End the open undo step.
     EndUndoStep,
     /// Join the latest undo step to the one before it.
@@ -475,6 +479,7 @@ impl InterfaceModel {
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
         };
+        changed.remove_blank_note_left(self.selection(), &mut applying);
         let applied = applying.finish(taken);
         *self = changed;
         Ok(applied)

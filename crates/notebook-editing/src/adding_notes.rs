@@ -43,3 +43,44 @@ pub fn plan_add_note(
         },
     })
 }
+
+pub fn plan_remove_note(
+    run: LoadedRun<'_>,
+    note: NoteId,
+    selection: Selection,
+) -> Result<PlannedEdit, Refusal> {
+    let first = run
+        .blocks
+        .iter()
+        .position(|note_block| note_block.note == note)
+        .ok_or(Refusal::BlockNotLoaded)?;
+    let blocks: Vec<NoteBlock> = run.blocks_of(note).cloned().collect();
+    let after_last = first + blocks.len();
+    let note_before = first
+        .checked_sub(1)
+        .and_then(|before| run.blocks.get(before))
+        .map(|note_block| note_block.note);
+    let note_after = run.blocks.get(after_last).map(|note_block| note_block.note);
+    let place = match (note_before, note_after) {
+        (Some(before), _) => NotePlace::After(before),
+        (None, Some(after)) => NotePlace::Before(after),
+        (None, None) if run.reaches_end => NotePlace::AtEnd,
+        (None, None) => return Err(Refusal::NeighbourNotLoaded),
+    };
+    Ok(PlannedEdit {
+        patch: Patch {
+            put_notes: Vec::new(),
+            put: Vec::new(),
+            remove: blocks.iter().map(|note_block| note_block.block.id()).collect(),
+            remove_notes: vec![note],
+            selection,
+        },
+        inverse: Patch {
+            put_notes: vec![PutNote { note, place }],
+            put: blocks,
+            remove: Vec::new(),
+            remove_notes: Vec::new(),
+            selection,
+        },
+    })
+}
