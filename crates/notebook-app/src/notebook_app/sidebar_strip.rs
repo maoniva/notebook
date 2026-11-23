@@ -66,7 +66,8 @@ impl NotebookApp {
         if pointer.kind != PointerKind::Finger || self.sidebars.strip.is_none() {
             return None;
         }
-        let may_pan = pointer.phase == PointerPhase::Down && self.pan_may_start_at(pointer.position);
+        let may_pan =
+            pointer.phase == PointerPhase::Down && self.pan_may_start_at(pointer.position);
         let response = self
             .sidebars
             .strip

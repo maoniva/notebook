@@ -5,9 +5,9 @@ use notebook_editing::{
 use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
 use super::applying::{Applying, UndoOrRedo};
-use super::{SidebarArrangement, 
-    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch,
-    TextInputChange, ToolbarShowing, TypingFormat,
+use super::{
+    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, SidebarArrangement,
+    StepPatch, TextInputChange, ToolbarShowing, TypingFormat,
 };
 use crate::actions::{CaretMovement, NamedAction, NotebookEnd, TextSizeChange};
 use crate::caret_movement::SelectionWithCaretGoal;

@@ -85,7 +85,10 @@ impl PlacingCaret<'_> {
         let block_top_y = self
             .shift
             .on_screen(self.view.distance_below_viewport_top(placed.block_top));
-        Point::new(point.x - geometry::pixels_from_whole(self.text_left), point.y - block_top_y)
+        Point::new(
+            point.x - geometry::pixels_from_whole(self.text_left),
+            point.y - block_top_y,
+        )
     }
 
     fn position_in_block(&self, placed: &PlacedBlock, point: Point) -> Option<TextPosition> {

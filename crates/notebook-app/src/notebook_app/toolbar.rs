@@ -260,7 +260,7 @@ impl NotebookApp {
 
     /// Takes the toolbar's row scroller away at once, as a toolbar the model hid would at its next frame, so that what
     /// slides over its place in the same event does not overlap it.
-    pub(super) fn stop_toolbar_scrolling(&mut self) {
+    pub(super) const fn stop_toolbar_scrolling(&mut self) {
         if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
             toolbar.stop_scrolling();
         }
@@ -466,7 +466,10 @@ impl NotebookApp {
         }
         let picture = self.picture(self.host_state?);
         Some(Rect::new(
-            Point::new(geometry::pixels_from_whole(picture.text_left), start.origin.y),
+            Point::new(
+                geometry::pixels_from_whole(picture.text_left),
+                start.origin.y,
+            ),
             Size::new(f32::from(picture.text_width), bottom - start.origin.y),
         ))
     }

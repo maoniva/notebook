@@ -7,7 +7,7 @@ use crate::{OpenSidebars, SidebarPlace, SidebarPlaces};
 mod strip_spring;
 mod strip_touch;
 
-use strip_spring::StripSpring;
+use strip_spring::{StripMotion, StripSpring};
 use strip_touch::{Reach, StripPan, StripTouch};
 
 /// The room the strip has.
@@ -32,9 +32,10 @@ pub struct StripResponse {
     pub settled_open: Option<OpenSidebars>,
 }
 
-/// The middle part and a sidebar on each side, laid side by side on one strip as wide as three parts, of which the
-/// screen shows one: the left sidebar the whole width of the screen, the middle part the whole width, and the right
-/// sidebar 0.6 of it.
+/// The middle part and a sidebar on each side, laid side by side on one strip, of which the screen shows one.
+///
+/// The left sidebar is the whole width of the screen, the middle part the whole width, and the right sidebar 0.6 of
+/// it.
 ///
 /// One offset places the strip: the screen's width with the left sidebar open, 0 with neither, and -0.6 of the width
 /// with the right sidebar open. A finger's sideways pan moves it, as far as the place it rested at allows, and on
@@ -56,6 +57,7 @@ pub struct SidebarStrip {
 
 const RIGHT_SHARE: f64 = 0.6;
 const FLICK_SPEED: f64 = 250.0;
+const STILL_APART: f64 = 0.01;
 const HAIRLINE_IN_FROM_THE_RIGHT: f32 = 9.0;
 const HAIRLINE_HIDDEN_BELOW_THE_TOP: f32 = 40.0;
 const HAIRLINE_FADES_IN_OVER: u16 = 48;
@@ -81,7 +83,7 @@ impl SidebarStrip {
     pub fn lay_out(&mut self, room: StripRoom, time: HostTime) {
         self.advance(time);
         let before = std::mem::replace(&mut self.room, room);
-        if before.area.width != room.area.width {
+        if before.area.width.total_cmp(&room.area.width).is_ne() {
             self.touch = None;
             self.spring
                 .jump_to(self.resting_offset(self.open), self.now);
@@ -206,8 +208,9 @@ impl SidebarStrip {
                 colour: hairline,
             });
         }
-        let left_hairline =
-            places.left.content.origin.x + places.left.content.size.width - HAIRLINE_IN_FROM_THE_RIGHT - 1.0;
+        let left_hairline = places.left.content.origin.x + places.left.content.size.width
+            - HAIRLINE_IN_FROM_THE_RIGHT
+            - 1.0;
         if places.left.shown.size.width > 0.0 && left_hairline >= 0.0 {
             self.draw_fading_hairline(left_hairline, hairline, display_list);
         }
@@ -263,7 +266,10 @@ impl SidebarStrip {
         let resting = self.resting_offsets();
         let current = self.spring.value(now);
         let goal = self.spring.goal();
-        let Some(touch) = self.touch.as_mut().filter(|touch| touch.pointer == pointer.pointer)
+        let Some(touch) = self
+            .touch
+            .as_mut()
+            .filter(|touch| touch.pointer == pointer.pointer)
         else {
             return StripResponse::default();
         };
@@ -287,7 +293,10 @@ impl SidebarStrip {
     }
 
     fn lift_finger(&mut self, pointer: &PointerEvent) -> StripResponse {
-        if self.touch.is_none_or(|touch| touch.pointer != pointer.pointer) {
+        if self
+            .touch
+            .is_none_or(|touch| touch.pointer != pointer.pointer)
+        {
             return StripResponse::default();
         }
         let touch = self.touch.take();
@@ -306,7 +315,14 @@ impl SidebarStrip {
         };
         let goal = goal_after_pan(offset, speed, pan.reach, self.resting_offsets());
         self.open = self.open_at(goal);
-        self.spring.set_off(offset, speed, goal, self.now);
+        self.spring.set_off(
+            StripMotion {
+                start: offset,
+                speed,
+            },
+            goal,
+            self.now,
+        );
         self.requests.push(HostRequest::Frame);
         StripResponse {
             taken: true,
@@ -334,16 +350,16 @@ impl SidebarStrip {
     fn open_at(&self, offset: f64) -> OpenSidebars {
         let [right, _, left] = self.resting_offsets();
         OpenSidebars {
-            left: offset == left,
-            right: offset == right,
+            left: same_place(offset, left),
+            right: same_place(offset, right),
         }
     }
 }
 
 fn reach_from(goal: f64, current: f64, [right, middle, left]: [f64; 3]) -> Reach {
-    let (least, most) = if goal == left {
+    let (least, most) = if same_place(goal, left) {
         (middle, left)
-    } else if goal == right {
+    } else if same_place(goal, right) {
         (right, middle)
     } else {
         (right, left)
@@ -381,4 +397,8 @@ fn goal_after_pan(offset: f64, speed: f64, reach: Reach, resting: [f64; 3]) -> f
         nearest(&reachable)
     };
     goal.unwrap_or(offset)
+}
+
+fn same_place(one: f64, other: f64) -> bool {
+    (one - other).abs() < STILL_APART
 }

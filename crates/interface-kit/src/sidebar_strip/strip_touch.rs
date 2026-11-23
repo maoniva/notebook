@@ -53,7 +53,8 @@ impl StripTouch {
         if !self.may_pan || self.pan.is_some() {
             return false;
         }
-        let travel = geometry::Vector::new(position.x - self.down_at.x, position.y - self.down_at.y);
+        let travel =
+            geometry::Vector::new(position.x - self.down_at.x, position.y - self.down_at.y);
         if travel.x.hypot(travel.y) < PAN_STARTS_AFTER {
             return false;
         }
@@ -86,9 +87,8 @@ impl StripPan {
             self.before = Some(std::mem::replace(&mut self.last, sample));
         }
         let wanted = self.offset_from + f64::from(x - self.finger_from);
-        let offset = wanted.clamp(self.reach.least, self.reach.most);
-        self.against_an_end = offset != wanted;
-        offset
+        self.against_an_end = wanted < self.reach.least || wanted > self.reach.most;
+        wanted.clamp(self.reach.least, self.reach.most)
     }
 
     /// How fast the finger moved sideways between its last two places, in pixels a second, to the right when

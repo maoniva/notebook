@@ -127,7 +127,8 @@ fn on_the_strip_opening_one_sidebar_closes_the_other() {
 }
 
 #[test]
-fn on_the_strip_going_to_a_note_closes_the_notes_sidebar_and_raises_the_keyboard_only_for_a_blank_note() {
+fn on_the_strip_going_to_a_note_closes_the_notes_sidebar_and_raises_the_keyboard_only_for_a_blank_note()
+ {
     let mut notebook = FixedNotebook::of(&[(1, "Written"), (2, "")]);
     let mut asked_for_keyboard = Vec::new();
     for note in [1, 2] {

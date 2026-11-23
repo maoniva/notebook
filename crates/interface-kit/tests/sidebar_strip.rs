@@ -38,7 +38,7 @@ const fn rect(x: f32, width: f32) -> Rect {
     Rect::new(Point::new(x, 0.0), Size::new(width, 800.0))
 }
 
-fn strip() -> SidebarStrip {
+const fn strip() -> SidebarStrip {
     SidebarStrip::new(room(400.0), at(0))
 }
 
@@ -53,7 +53,8 @@ fn offset_at(strip: &mut SidebarStrip, millis: u64) -> f32 {
 }
 
 #[test]
-fn the_strip_starts_on_the_notebook_view_with_the_notes_sidebar_left_of_it_and_the_info_sidebar_right() {
+fn the_strip_starts_on_the_notebook_view_with_the_notes_sidebar_left_of_it_and_the_info_sidebar_right()
+ {
     let places = strip().places();
     assert_eq!(places.left.content, rect(-400.0, 400.0));
     assert_eq!(places.left.shown, rect(0.0, 0.0));
@@ -237,7 +238,8 @@ fn with_less_motion_a_sidebar_opens_at_once() {
 }
 
 #[test]
-fn the_notes_sidebar_is_drawn_with_a_hairline_nine_in_from_its_right_edge_that_fades_in_below_the_covered_top() {
+fn the_notes_sidebar_is_drawn_with_a_hairline_nine_in_from_its_right_edge_that_fades_in_below_the_covered_top()
+ {
     let paper = Colour::opaque(250, 249, 246);
     let ink = Colour {
         alpha: 49,

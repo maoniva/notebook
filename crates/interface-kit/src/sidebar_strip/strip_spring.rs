@@ -4,6 +4,13 @@ const FREQUENCY: f64 = 18.0;
 const STILL_WITHIN: f64 = 0.1;
 const STILL_BELOW_SPEED: f64 = 2.0;
 
+/// Where the strip sets off from, and how fast, in pixels a second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StripMotion {
+    pub start: f64,
+    pub speed: f64,
+}
+
 /// Where the strip lies: on a critically damped spring heading for a goal, or held where a finger keeps it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StripSpring {
@@ -48,10 +55,11 @@ impl StripSpring {
         } else {
             (self.value(time), self.speed(time))
         };
-        self.set_off(start, speed, goal, time);
+        self.set_off(StripMotion { start, speed }, goal, time);
     }
 
-    pub fn set_off(&mut self, start: f64, speed: f64, goal: f64, time: HostTime) {
+    pub fn set_off(&mut self, motion: StripMotion, goal: f64, time: HostTime) {
+        let StripMotion { start, speed } = motion;
         let away = start - goal;
         self.frequency = if away == 0.0 {
             FREQUENCY
@@ -69,7 +77,7 @@ impl StripSpring {
         *self = Self::at_rest(value, time);
     }
 
-    pub fn hold_at(&mut self, value: f64, time: HostTime) {
+    pub const fn hold_at(&mut self, value: f64, time: HostTime) {
         self.start = value;
         self.start_speed = 0.0;
         self.changed_at = time;
@@ -78,7 +86,11 @@ impl StripSpring {
 
     pub fn let_go(&mut self, time: HostTime) {
         if self.held {
-            self.set_off(self.start, 0.0, self.goal, time);
+            let motion = StripMotion {
+                start: self.start,
+                speed: 0.0,
+            };
+            self.set_off(motion, self.goal, time);
         }
     }
 

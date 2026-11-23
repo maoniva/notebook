@@ -51,7 +51,12 @@ impl NotebookApp {
 
     pub(super) fn sidebar_places(&self) -> Option<interface_kit::SidebarPlaces> {
         self.sidebars.sidebars.as_ref().map_or_else(
-            || self.sidebars.strip.as_ref().map(interface_kit::SidebarStrip::places),
+            || {
+                self.sidebars
+                    .strip
+                    .as_ref()
+                    .map(interface_kit::SidebarStrip::places)
+            },
             |sidebars| Some(sidebars.places()),
         )
     }
@@ -112,14 +117,14 @@ impl NotebookApp {
     pub(super) fn sidebars_hold(&self, point: geometry::Point) -> bool {
         self.strip_holds(point)
             || self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
-            let places = sidebars.places();
-            places.left.shown.contains(point)
-                || places.right.shown.contains(point)
-                || [SidebarSide::Left, SidebarSide::Right]
-                    .into_iter()
-                    .filter_map(|side| sidebars.button_place(side))
-                    .any(|place| place.contains(point))
-        })
+                let places = sidebars.places();
+                places.left.shown.contains(point)
+                    || places.right.shown.contains(point)
+                    || [SidebarSide::Left, SidebarSide::Right]
+                        .into_iter()
+                        .filter_map(|side| sidebars.button_place(side))
+                        .any(|place| place.contains(point))
+            })
     }
 
     pub(super) fn open_sidebars(&mut self, state: HostState, time: HostTime) {

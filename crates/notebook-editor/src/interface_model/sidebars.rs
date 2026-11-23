@@ -119,7 +119,8 @@ impl InterfaceModel {
     /// hidden.
     pub(super) const fn set_open_sidebars(&mut self, open: OpenSidebars) {
         self.open_sidebars = open;
-        if matches!(self.sidebar_arrangement, SidebarArrangement::Strip) && (open.notes || open.info)
+        if matches!(self.sidebar_arrangement, SidebarArrangement::Strip)
+            && (open.notes || open.info)
         {
             self.toolbar = super::ToolbarShowing::Hidden;
         }

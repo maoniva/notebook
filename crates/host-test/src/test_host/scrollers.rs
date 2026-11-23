@@ -130,7 +130,12 @@ impl<A: App> TestHost<A> {
         self.move_scroller(name, offset, ScrollerMotion::Settled)
     }
 
-    fn scroller_pan_begins(&self, position: Point, delta: Vector, hands_on_to_parent: bool) -> bool {
+    fn scroller_pan_begins(
+        &self,
+        position: Point,
+        delta: Vector,
+        hands_on_to_parent: bool,
+    ) -> bool {
         let mut under = self
             .scrollers
             .iter()
