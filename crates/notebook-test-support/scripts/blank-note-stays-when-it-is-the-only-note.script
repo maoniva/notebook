@@ -1,0 +1,36 @@
+# A notebook's only note stays while it is blank, since the caret has no other note to leave it for: New Note goes
+# to it, going to it from the note list keeps it, and it is still there, blank, when the app is launched again.
+
+note
+  body ""
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+type "Milk"
+press keys for delete backward
+press keys for delete backward
+press keys for delete backward
+press keys for delete backward
+expect note 1 blocks body ""
+press keys for new note
+expect note count 1
+click list row 1
+expect handled
+expect note count 1
+refresh
+expect list "Note List" counts 1 rows
+wait 1000 ms
+expect saves saved
+
+launch again
+refresh
+expect note count 1
+expect note 1 blocks body ""
+expect list "Note List" counts 1 rows
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
+use geometry::{Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
     ScrollBar, ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
@@ -9,7 +9,7 @@ use notebook_view::NotebookView;
 
 use super::NotebookApp;
 use crate::block_layouts::LayingOut;
-use crate::environment::{body_line_height, picture};
+use crate::environment::body_line_height;
 use crate::settings::SCROLL_LINE_IN_TEXT_LINES;
 
 pub(super) const NOTEBOOK_SCROLLER: ScrollerName = ScrollerName("notebook");
@@ -108,7 +108,7 @@ impl NotebookApp {
                 self.notebook_view_scrolling
                     .scroller_fraction(state.area.scale)
             }),
-            ..picture(state)
+            ..self.picture(state)
         }
     }
 
@@ -116,6 +116,10 @@ impl NotebookApp {
         self.view.as_ref().map_or(0, |view| {
             u32::try_from(self.notebook_view_scrolling.bounce(view)).unwrap_or(0)
         })
+    }
+
+    pub(super) fn notebook_is_scrolling(&self) -> bool {
+        self.notebook_view_scrolling.scroll_view.motion() != ScrollerMotion::Settled
     }
 
     fn notebook_is_in_momentum(&self) -> bool {
@@ -130,9 +134,7 @@ impl NotebookApp {
             .scroller_move
             .take()
             .unwrap_or(ScrollerMove::KeepMotion);
-        let region = self.host_state.map_or_else(Rect::default, |state| {
-            Rect::new(Point::new(0.0, 0.0), state.area.size)
-        });
+        let region = self.notebook_scroller_region();
         let place = ScrollPlace {
             region,
             content_length: whole_pixels_as_f64(view.notebook_height()),
@@ -181,6 +183,12 @@ impl NotebookApp {
         }
         let motion = self.notebook_view_scrolling.scroll_view.motion();
         self.hide_toolbar_for_scroller(motion);
+        if matches!(
+            motion,
+            ScrollerMotion::Dragging | ScrollerMotion::Decelerating
+        ) {
+            self.rest_chrome_for_scroll(event.time);
+        }
         self.follow_notebook_view_scrolling(offset_before);
         Some(self.follow_new_note_pull(motion, event.time))
     }
@@ -190,11 +198,12 @@ impl NotebookApp {
             time,
             kind: HostEventKind::Scroll(scroll),
         };
-        if self.toolbar_takes_scroll(&event) {
+        if self.toolbar_takes_scroll(&event) || self.note_list_takes_event(&event).is_some() {
             return;
         }
         if scroll.phase != ScrollPhase::FingerStart {
             self.hide_toolbar();
+            self.rest_chrome_for_scroll(time);
         }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         self.place_notebook_view_scrolling();

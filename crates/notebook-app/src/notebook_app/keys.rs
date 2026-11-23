@@ -7,14 +7,17 @@ use notebook_store::Direction;
 
 use super::NotebookApp;
 use super::applying::caret_blocks;
-use crate::environment::picture;
 
 impl NotebookApp {
     pub(super) fn handle_key(&mut self, key: &KeyEvent, time: HostTime) -> EventOutcome {
         let Some(state) = self.host_state else {
             return EventOutcome::Ignored;
         };
+        if let Some(outcome) = self.focus_takes_key(key, time) {
+            return outcome;
+        }
         action_for_key(key, state.abilities.key_conventions)
+            .filter(|action| self.key_names_action_here(*action))
             .map_or(EventOutcome::Ignored, |action| {
                 self.run_named_action(action, Action::NamedByKey(action), time)
             })
@@ -81,7 +84,7 @@ impl NotebookApp {
         &self,
         use_blocks: impl FnOnce(&[CaretBlock<'_>]) -> T,
     ) -> Option<T> {
-        let text_left = f32::from(picture(self.host_state?).text_left);
+        let text_left = geometry::pixels_from_whole(self.picture(self.host_state?).text_left);
         let blocks = caret_blocks(&self.library, &self.layouts, text_left);
         Some(use_blocks(&blocks))
     }

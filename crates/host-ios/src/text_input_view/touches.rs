@@ -46,6 +46,34 @@ impl TextInputView {
             && self.kind_where_gesture_started(recognizer) == Some(HitKind::Toolbar)
     }
 
+    /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting outside the region the app gave
+    /// the window's first scroller, as over a phone's notes sidebar, where an up-and-down pan belongs to the note list
+    /// or to nothing.
+    pub fn pan_starts_outside_notebook_region(
+        &self,
+        notebook_pan: &UIPanGestureRecognizer,
+        recognizer: &UIGestureRecognizer,
+    ) -> bool {
+        let notebook_pan: &UIGestureRecognizer = notebook_pan;
+        let view: &UIView = self.as_ref();
+        let Some(point) = self.app_point_of(where_gesture_started(recognizer, view)) else {
+            return false;
+        };
+        std::ptr::eq(notebook_pan, recognizer)
+            && self
+                .ivars()
+                .scroll_view
+                .load()
+                .and_then(|scroll_view| {
+                    scroll_view.with_host(|host, _| {
+                        host.scrollers()
+                            .first()
+                            .is_some_and(|first| !first.region.contains(point))
+                    })
+                })
+                .unwrap_or(false)
+    }
+
     fn kind_where_gesture_started(&self, recognizer: &UIGestureRecognizer) -> Option<HitKind> {
         let view: &UIView = self.as_ref();
         self.app_point_of(where_gesture_started(recognizer, view))
@@ -58,7 +86,9 @@ impl TextInputView {
         !self.ivars().toolbar_touches.borrow().is_empty()
     }
 
-    /// Passes the app the touches that start on a control or the toolbar, and the rest on to the platform.
+    /// Passes the app the touches that start on a control or the toolbar, and the rest on to the platform. A touch on
+    /// the text or the paper goes to the platform and is watched by the app as well, which may take it for a pan of its
+    /// own as it moves.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         let mut passed_on = Vec::new();
         for touch in touches {
@@ -74,10 +104,10 @@ impl TextInputView {
                         .push(touch_id(&touch));
                 }
             } else {
-                if kind == Some(HitKind::Background) {
+                if matches!(kind, Some(HitKind::Background | HitKind::Text)) {
                     self.send_touch(&touch, PointerPhase::Down);
                     self.ivars()
-                        .paper_touches
+                        .watched_touches
                         .borrow_mut()
                         .push(touch_id(&touch));
                 }
@@ -92,9 +122,11 @@ impl TextInputView {
         }
     }
 
-    /// Passes the app the moves of the touches it took, and the rest on to the platform.
+    /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
+    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         let rest = self.send_app_touches(touches, PointerPhase::Move, false);
+        let rest = self.take_watched_touches_the_app_wants(rest, event);
         if !rest.is_empty() {
             let rest = NSSet::from_retained_slice(&rest);
             // SAFETY: `touchesMoved:withEvent:` takes a set of touches and an optional event and returns nothing, on
@@ -110,7 +142,7 @@ impl TextInputView {
         } else {
             PointerPhase::Up
         };
-        self.send_paper_touch_ends(touches, phase);
+        self.send_watched_touch_ends(touches, phase);
         let rest = self.send_app_touches(touches, phase, true);
         if rest.is_empty() {
             return;
@@ -235,15 +267,46 @@ impl TextInputView {
         scroll_view.with_host(|host, _| host.hit_kind(point))
     }
 
-    fn send_paper_touch_ends(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
+    fn take_watched_touches_the_app_wants(
+        &self,
+        touches: Vec<Retained<UITouch>>,
+        event: Option<&UIEvent>,
+    ) -> Vec<Retained<UITouch>> {
+        let mut rest = Vec::new();
+        let mut taken = Vec::new();
         for touch in touches {
             let id = touch_id(&touch);
-            let mut paper_touches = self.ivars().paper_touches.borrow_mut();
-            let Some(place) = paper_touches.iter().position(|kept| *kept == id) else {
+            let watched = self.ivars().watched_touches.borrow().contains(&id);
+            if watched && self.send_touch(&touch, PointerPhase::Move) == EventOutcome::Handled {
+                self.ivars()
+                    .watched_touches
+                    .borrow_mut()
+                    .retain(|kept| *kept != id);
+                self.ivars().app_touches.borrow_mut().push(id);
+                taken.push(touch);
+            } else {
+                rest.push(touch);
+            }
+        }
+        if !taken.is_empty() {
+            let taken = NSSet::from_retained_slice(&taken);
+            // SAFETY: `touchesCancelled:withEvent:` takes a set of touches and an optional event and returns nothing,
+            // on the superclass as here, and is called with touches the superclass was given as they began and the
+            // event UIKit passed.
+            let () = unsafe { msg_send![super(self), touchesCancelled: &*taken, withEvent: event] };
+        }
+        rest
+    }
+
+    fn send_watched_touch_ends(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
+        for touch in touches {
+            let id = touch_id(&touch);
+            let mut watched_touches = self.ivars().watched_touches.borrow_mut();
+            let Some(place) = watched_touches.iter().position(|kept| *kept == id) else {
                 continue;
             };
-            paper_touches.remove(place);
-            drop(paper_touches);
+            watched_touches.remove(place);
+            drop(watched_touches);
             self.send_touch(&touch, phase);
         }
     }

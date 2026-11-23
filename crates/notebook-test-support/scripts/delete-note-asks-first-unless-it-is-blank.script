@@ -1,0 +1,69 @@
+# The note list deletes a note from the × that shows on its row under the mouse. A note that holds text asks first,
+# naming its note preview and saying it can be restored, with the focus on Cancel; Delete moves it to Recently
+# Deleted, and it leaves the note list and the notebook view, the caret going on to the next note. A blank note is
+# deleted at once, without asking, and for good: Recently Deleted holds only the note with text.
+note
+  body "Groceries"
+note
+  small heading "Plan the launch"
+  body "Print the posters"
+note
+  body ""
+note
+  body "Call the printer"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect list "Note List" holds list row "Groceries", list row "Plan the launch", list row "New Note", list row "Call the printer" marked
+expect no button "Delete Note"
+click list row "Plan the launch"
+expect caret at note 2 block 1 offset 0
+move pointer to list row "Plan the launch"
+refresh
+expect list row "Plan the launch" holds button "Delete Note"
+click button "Delete Note" in list row "Plan the launch"
+expect handled
+refresh
+expect dialog "Delete “Plan the launch”?" holds text "You can restore it from Recently Deleted.", button "Cancel" focused, button "Delete" destructive
+wait 300 ms
+refresh
+expect frame like delete-note-asks-first
+click button "Delete"
+refresh
+expect no dialog "Delete “Plan the launch”?"
+expect list "Note List" holds list row "Groceries", list row "New Note" marked, list row "Call the printer"
+expect caret at note 2 block 1 offset 0
+expect note count 3
+expect note 1 blocks body "Groceries"
+expect note 2 blocks body ""
+expect note 3 blocks body "Call the printer"
+wait 300 ms
+refresh
+
+move pointer to list row "New Note"
+refresh
+click button "Delete Note" in list row "New Note"
+refresh
+expect no dialog "Delete “New Note”?"
+expect list "Note List" holds list row "Groceries", list row "Call the printer" marked
+expect note count 2
+expect note 1 blocks body "Groceries"
+expect note 2 blocks body "Call the printer"
+expect caret at note 2 block 1 offset 0
+expect library notebooks "Notebook written in a script" with 2 notes
+
+click menu button "Note Order"
+refresh
+expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" holds list row "Plan the launch"
+expect menu button "Notebook written in a script" reads "1 deleted note"
+expect note count 2
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

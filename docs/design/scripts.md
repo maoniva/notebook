@@ -21,7 +21,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
   a driven window. `livetree task drive` runs every script on
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
-  abilities are another platform's is not run there. Each script's saved frames, frame log and report go to
+  abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
+  such as `appearance changes to dark` or `window grows never`, since a real window's platform decides those itself. Each script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/driven/<name>/`.
 
 ## The shape of a script
@@ -36,20 +37,22 @@ host starts the app there, at host time zero:
 
 | Line | Meaning |
 |---|---|
-| `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small` |
+| `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small`, or `library notebooks` for three notebooks of short notes, "Journal", "Recipes" and "Work" |
 | `library empty` | Open a new library file that holds no notebook, as on a first launch |
 | `note`, then block lines | Open a library written in the script instead (below) |
+| `notebook "<name>"` | Start a notebook of a library written in the script: the `note` lines after it are its notes (below) |
 | `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. |
 | `app area <width> by <height>`, `app area <width> by <height> at scale <n>` | The size of the app area in pixels, at a scale of 1 or of `n` device pixels to a pixel, such as 3 for an iPhone |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
 | `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
+| `sidebars at first launch of the app`, `sidebars at first launch closed` | Which sidebars open when the library file holds none the device kept: the app's own, the notes sidebar alone on the desktop, or none |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
 text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
-default, such as `default-text-size`, names `default text size of the app`. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
+default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 688 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
 default text size its scene says, too; the real program run by `screenshot` and `speed` opens at the app's own.
 
 ### A library written in the script
@@ -68,9 +71,17 @@ A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `num
 `checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then its spans, if any, in
 order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
 then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The
-notes are created an
-hour apart, in the order written, and every id and order key is fixed, so a written library is the same on every
-run.
+notes are created an hour apart, in the order written, from 2026-01-01 00:00:00 in UTC, and every id and order key
+is fixed, so a written library is the same on every run. A note is modified when it was created, and has no written
+day, unless its line says otherwise: `note written <yyyy-mm-dd>` gives it that written day, and
+`note modified at <yyyy-mm-dd> <hh:mm:ss>` that modified time, in UTC, and both may follow `note` in that order, as
+in `note written 2025-12-20 modified at 2026-01-05 09:00:00`.
+
+The notes belong to one notebook named "Notebook written in a script" unless the script names notebooks: each
+`notebook "<name>"` line starts a notebook, and the notes after it, up to the next, are its own. Notes before the
+first `notebook` line go into the unnamed one, and a notebook line with no notes after it makes an empty notebook.
+The app opens the first notebook by name, so `note 1` and the other names of notes and blocks count the notes of
+the notebook open at the time: after a step switches notebooks, they name the other notebook's.
 
 ## Steps
 
@@ -117,7 +128,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `keyboard starts floating the caret`, `keyboard stops floating the caret` | The keyboard begins floating the caret, as the person holds its space bar and drags, or the finger lifts: a `KeyboardCaretFloatStarted` or `KeyboardCaretFloatEnded` event. The keyboard moves the selection with `platform selects`. |
 | `covered insets <top> <right> <bottom> <left>` | The platform covers the app area that far in from each edge, as a phone's status bar and home indicator do |
 | `finger down at <x> <y>`, `finger moves to <x> <y>`, `finger up at <x> <y>` | A finger touches the app area at the point, moves there or lifts there: a pointer of its own, with `PointerKind::Finger`, as a host whose platform runs its own gestures passes a touch it leaves to the app. `finger cancelled at <x> <y>` is the platform taking the finger away (`Cancel`). |
-| `finger pans <n> pixels up` or `down`, `left` or `right` `at <x> <y>` | A finger starting at the point pans `n` pixels that way, on a host that owns its scrollers, as the platform's pan takes it, and the content under it follows the finger: the test host moves the last set of the scrollers under the point when the pan is mostly along its axis, and its parent otherwise, kept between its ends, and reports the move dragging and then settled. A pan that starts where the app answers `HitKind::Toolbar` goes to no parent, so it moves only the toolbar's row, along its axis, and never the notebook. The touch itself does not reach the app (`docs/not-yet.md`); `expect ignored` follows a pan that moved nothing. |
+| `finger pans <n> pixels up` or `down`, `left` or `right` `at <x> <y>` | A finger starting at the point pans `n` pixels that way, on a host that owns its scrollers, as the platform's pan takes it, and the content under it follows the finger: the test host moves the last set of the scrollers under the point when the pan is mostly along its axis, and its parent otherwise, kept between its ends, and reports the move dragging and then settled. A pan that starts where the app answers `HitKind::Toolbar` goes to no parent, so it moves only the toolbar's row, along its axis, and never the notebook. The touch of a pan some scroller's pan begins for does not reach the app (`docs/not-yet.md`); `expect ignored` follows such a pan that moved nothing. A pan across the axis of every scroller it could go to, or where no scroller lies, begins no scroller's pan, and its touch goes on to the app as a finger: down at the point, moved 12 along the pan and then to its end, and lifted there, all at once, so the strip takes it as let go at rest. |
 | `second finger down at <x> <y>`, `second finger up at <x> <y>` | A second finger, with a pointer of its own, touches or lifts while the first is down |
 | `tap at <x> <y>` | The finger touches the point and lifts there at once; `expect handled` and `expect ignored` look at the touch |
 | `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
@@ -160,7 +171,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect blocks drawn at <y> <y> ...` | How far below the top of the app area the last frame drew each block it drew, in notebook order, in pixels to a hundredth: a list drag draws blocks away from their block tops, and a host's scroller between whole pixels draws them at its device pixel |
 | `expect lifted item drawn at <x> <y>` | The last frame drew a list item lifted by a list drag with its first block's top left corner at that point of the app area; `expect no lifted item` when it drew none |
-| `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab` or `grabbing` |
+| `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab`, `grabbing` or `resize sideways` |
 | `expect scroller moves <name> <offset> of <extent> for <how>, ...` | The changes of the scroller named `name` the app asked for since the last such expectation of it, each with its offset, its extent and how the host applies it (`jump`, `animate` or `keep motion`); `expect scroller moves <name> none` when there were none. A change of its region alone counts too. |
 | `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
@@ -201,8 +212,37 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect notebook height <n>` | The notebook height now, in whole pixels |
 | `expect window opens <w> by <h>`, `... at <x> <y>`, `... maximised` | What the app answered when the host last asked where to open the window, at launch or `launch again`, written as in `window placed`; `expect window opens where the host chooses` when it answered none |
 | `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
+| `expect library notebooks "<name>" with <n> notes, ...` | Every notebook the library file holds now, read through storage as the launch read lists them, by name without regard to case, each with how many notes it holds that are not deleted (`with 1 note` for one). What is not saved yet is not in the file, so a script waits for the save first (#130) |
 | `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
+
+### The sidebars
+
+| Step | Meaning |
+|---|---|
+| `window grows on either side`, `window grows on the right only`, `window grows never` | The host reports from now on that it can widen its window on either side, only on the right, as on Wayland, or not at all, as while maximised: a `StateChanged` with `window_growth` changed. Only the test host can. |
+| `widest app area <w>` | From now on the test host widens its app area for a growth the app asks for only up to `w` pixels, as a screen's width bounds a window's. Only the test host can. |
+
+| Expectation | What it checks |
+|---|---|
+| `expect notes sidebar shown <x> <y> <w> by <h> progress <p>` | The part of the app area the notes sidebar covers now, and how far open it is from 0 to 1, each to a hundredth; a closed sidebar is `0 0 0 by <h> progress 0`. With a finger it is the part of the screen the notes sidebar covers on the strip, and its progress is how far the strip has moved towards it. |
+| `expect info sidebar shown <x> <y> <w> by <h> progress <p>` | The same for the info sidebar, which a closed one gives as `<area width> 0 0 by <h> progress 0` |
+| `expect text column <x> <y> <w> by <h>` | Where the text column lies now: the part of the app area the notebook view lays its text in, with the side margin on each side, to a hundredth of a pixel |
+| `expect strip offset <x>` | With a finger, how far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook view fills the screen, to a hundredth: the width with the notes sidebar open, 0 with neither and -0.6 of the width with the info sidebar open. It fails where the sidebars lie beside the notebook view. |
+| `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
+| `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
+| `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
+
+The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
+`button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is
+`list "Note List"`, a row for each note whose label is its note preview, or "New Note" for a blank note, and whose
+value is its date, `marked` for the note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint
+for an empty notebook. The info sidebar is described likewise as `group "Info Sidebar"` and
+`button "Show Info Sidebar"`. Inside it, each header that shows is `group <n> "Note Dates"`, numbered by its note's
+place in the notebook from 1, at the part of it below the pin top, and holds `button "Created"` and
+`button "Edited"`, each reading its date in words, as in
+`expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
+long ago and in full.
 
 ### A control by its role and label
 
@@ -212,9 +252,11 @@ is described, a step that names it fails as for any control that is not there. B
 names, with a number and `in`; `click`, `press`, `release on`, `right click`, `move pointer to`, `tap` and `finger
 down on` a control; and the expectations `at`, `no`, `is` and `holds`. A control described with no width or no height,
 such as a toolbar control scrolled wholly out of the bar, cannot be pressed: the step fails, saying so. After every
-step the runner reads the descriptions, and a control described with an empty label fails the step. The scene line
-`controls <page>`, the keys, `finger moves`, `finger up`, `reads`, `has problem`, `counts`, `expect focus on`,
-`expect field selection` and the rule for a dialog come with the tickets that need them.
+step the runner reads the descriptions, and a control described with an empty label fails the step. Built by #127:
+the scene line `controls <page>` with the page `list`, `press key`, `reads` and `counts`. Built by #132: the page `calendar`. Built by #130: the pages
+`field` and `dialog`, `has problem`, `expect focus on` (without `drawn`), `expect field selection`, the rule for a
+dialog, and on a page of controls `type`, the input method's steps, `expect composing range` and `expect clipboard
+plain text`. `finger moves` and `finger up` come with the tickets that need them.
 
 A control is written `<role> "<label>"`:
 
@@ -235,7 +277,7 @@ host, as `click at` does. On the script driver it gives the real program the sam
 
 | Step | Meaning |
 |---|---|
-| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app showing that page of controls, such as `controls list` or `controls menu`. The steps and expectations about notes fail there. |
+| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app, `ControlsApp` in `host-test-apps`, showing that page of controls, such as `controls list` or `controls menu`. It needs a host and an app area and no launch time. The page `list` is a list labelled "Rows" of 40 rows down the left of the app area, 260 wide, with the keyboard's focus: row n reads "Row n" over "Second line n", and a press or Return on a row marks it and reveals it. The page `menu` is a menu button labelled "Fruit" at 20 20, 120 by 28, whose menu, labelled "Fruit" too, holds "Apples" checked, "Apricots" with the second line "Dried or fresh", a section line, "Bananas" disabled, "Berries" with a submenu of "Blackberries" and "Blueberries", another section line and "Throw Away", destructive; a press on the button, or Down, Return or Space, opens the menu, a secondary press anywhere else opens the same items at the pointer, and a text says "Nothing Chosen" or "Chose" and the item chosen last. Such a script takes the screen's, time's, the app area's, the mouse's, the wheel's and the keys' steps, the steps that name a control, and `expect frame`, `expect no frame`, `expect handled` and `expect ignored`; every other step fails there. It runs on the test host only: the script driver passes it over. The page `field` (#130) is a rounded text field labelled "Name" at 20 20, 240 wide and as tall as the theme's field, with the placeholder "Untitled" and the keyboard's focus, and a text that says "Nothing Submitted", "Submitted" and the text after Return, or "Cancelled" after Escape; its scripts also take `type`, the input method's steps, `expect composing range` and `expect clipboard plain text`, the clipboard being one the run keeps, which answers every write and read at once. The page `dialog` (#130) has a text "Fruit: Apples", a button "Rename…" at 20 20 that asks "Rename Fruit" for a name in a dialog with a field labelled "Name", refusing an empty name and "Pears" in any case once the name changed or Return was pressed, and a button "Throw Away…" at 160 20 that asks "Throw Away Apples?" with a destructive button. The page `calendar` (#132) is a button "Choose Day" at 20 20, 120 by 28, whose press, Return or Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as today, in English with weeks from Sunday, and a text that says "Day" and the day set last, as "Day 10 November 2026". |
 | `click <control>`, `press <control>`, `release on <control>`, `right click <control>`, `move pointer to <control>` | As `click at`, `press at`, `release at`, `right click at` and `move pointer to`, at the middle of the control |
 | `tap <control>`, `finger down on <control>` | As `tap at` and `finger down at`, at the middle of the control |
 | `finger moves <n> pixels up` or `down`, `left` or `right` | The finger that is down moves that far from where it is |
@@ -253,7 +295,7 @@ host, as `click at` does. On the script driver it gives the real program the sam
 | `expect <control> holds <control> <state> ..., <control>, ...` | The controls directly inside the control, in order, each with its states after it; `holds nothing` when it has none. For a list these are the rows that are built. |
 | `expect list "<label>" counts <n> rows` | How many rows the list has, built or not |
 | `expect focus on <control>`, `expect focus on <control> drawn` | Which control has the keyboard's focus, and with `drawn`, that the last frame drew the focus on it |
-| `expect field selection <anchor> to <head>` | The selection of the focused text field, in UTF-8 bytes of its text |
+| `expect field selection <anchor> to <head>` | The selection of the focused text field, in UTF-8 bytes of its text: a dialog's field in the notebook, the page's field on a page of controls |
 
 `press control for <action>`, `click control for <action>` and `expect control for <action>` stay: they name a
 toolbar control by what it does, and a control named either way is the same control.

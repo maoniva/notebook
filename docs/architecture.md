@@ -276,7 +276,8 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
 - A version number is stored in the file and raised by hand whenever the tables change. A test fails if the tables
   change and the number does not. A file of an older number is upgraded in place, one step per version, after a
   copy of it is kept; a file of a newer number is refused, never misread.
-- Only the tables that Phase 1 uses are created.
+- Only the tables and columns that the code uses are created. The note preview (#127) made `notes` again with all four of
+  Phase 2's columns, as `docs/design/storage.md` asks.
 - Anything worked out from blocks, such as a saved note height, can be rebuilt from the blocks.
 
 ## Identity
@@ -341,8 +342,9 @@ the Mac, which fits more text on a screen, and since 20 November 2026 at 17 on t
 reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and the column "At 13 px" holds one run of every measurement at it. Each budget
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
-speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar` and `speed-saving` measure one
-each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key press to its frame. They run
+speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving` and
+`speed-note-list` and `speed-notebooks` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
+press to its frame, and `speed-note-list` and `speed-notebooks` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
 stops every other job on the machine. The command reads its budgets from this table, by the start of the first cell.
 
@@ -373,6 +375,9 @@ other than the scroll.
 | Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 240 ms | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs |
 | Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 4 ms | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing |
 | Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing |
+| Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 99 in 100 within 2 ms | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured |
+| Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 95 in 100 within 12 ms | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured |
+| Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | 95 in 100 within 50 ms | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured |
 
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
   because its launch read adds the library file's text layout environment, which writes to the file and waits for
@@ -391,7 +396,11 @@ other than the scroll.
 - The provisional budget for a key press to its frame was the next screen refresh. Xvfb has no refresh to wait for,
   so the budget stood for one at 60 Hz with 16.7 ms until ticket #79 set it to 36 ms for the graphics card (the
   last bullet), and it asks that each key is presented in one frame: the frame drawn after a key holds the edit and
-  the caret together, so a key in one frame never shows its glyph without its caret. It lets 1 key in 100 over the
+  the caret together, so a key in one frame never shows its glyph without its caret. A key's own frame is the first
+  presented after it whose work started after the key arrived, since the app handles a key and draws on one thread;
+  the key is in one frame when no frame drawn before it was presented first. The time to its frame is to its own
+  frame, and frames after it belong to other animations, such as the chrome fading as typing hides it (#138), so
+  they are not counted against the key. It lets 1 key in 100 over the
   budget, because drawing and presenting are most of the time and a frame the platform is slow to take would
   otherwise fail the check on noise; on the processor the slowest of 1,000 keys took 15.0 ms.
 - The provisional budget for saving was 5 ms. The measured budget is tighter for 95 saves in 100 and lets 5 in 100
@@ -433,6 +442,11 @@ other than the scroll.
   measured with the atlas. The app's own part grew in every run with the atlas, though it does not touch it: the
   edit by about 0.4 ms for 95 keys in 100, and the longest app part while scrolling to 18 to 21 ms
   (`docs/research/key-to-glass.md`, "Linux, with the glyph atlas").
+- With the info sidebar open (ticket #128). Since then the scrolling measurement opens the info sidebar with
+  Ctrl+2 before the wheel turns, so every frame also places and draws a header of dates beside each note in view.
+  On 22 November 2026, with other work on the machine, one run of 6,144 frames had 1.97 in 100 over 16.7 ms, the
+  median frame 5.8 ms and the app's part 18.7 ms at the longest; a run the same hour with the key arriving after the
+  wheel had started had 1.04 in 100. Every budget holds.
 - What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac's scrolling and
   reading, a real reboot and screens beyond 1200 × 900.
 - The time to a key's frame on Linux is drawing, not waiting for a refresh (`docs/research/key-to-glass.md`, 22

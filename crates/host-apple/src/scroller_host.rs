@@ -16,6 +16,7 @@ mod platform_requests;
 mod text_input;
 
 use platform_requests::PlatformRequests;
+pub use platform_requests::WindowChange;
 use text_input::TextInputFollowing;
 
 /// The size of the view the app draws into, in points, how many device pixels make one point, and how far in from
@@ -31,6 +32,8 @@ pub struct ViewSize {
     /// How far in from each edge the platform covers the view, in points: the status bar and the home indicator
     /// on iOS, the band of the window's buttons on macOS.
     pub covered: Insets,
+    /// Where the platform draws the window's own buttons over the view, in points, or `None`.
+    pub window_buttons: Option<Rect>,
 }
 
 /// A change to one of the host's scrollers that the app asked for, which the caller applies to the platform's
@@ -392,6 +395,16 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::WakeAt(time) => self.platform.wake_at = Some(time),
                 HostRequest::PointerShape(shape) => self.platform.pointer_shape = Some(shape),
                 HostRequest::ShowEditMenu => self.platform.edit_menu_wanted = true,
+                HostRequest::SetMinimumWindowSize(size) => {
+                    self.platform
+                        .window_changes
+                        .push(WindowChange::LeastSize(size));
+                }
+                HostRequest::GrowWindow { left, right, .. } => {
+                    self.platform
+                        .window_changes
+                        .push(WindowChange::Grow { left, right });
+                }
             }
         }
     }
@@ -471,6 +484,7 @@ fn app_area(view: ViewSize) -> AppArea {
         scale: Scale(pixels_from_f64(view.scale)),
         covered: view.covered,
         keyboard: None,
+        window_buttons: view.window_buttons,
     }
 }
 

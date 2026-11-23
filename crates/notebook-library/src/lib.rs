@@ -12,12 +12,17 @@
 //! [`OpenLibrary::redo`] apply a step's patches as ordinary patches, once [`OpenLibrary::read_to_undo`] or
 //! [`OpenLibrary::read_to_redo`] has read the blocks they change.
 
+mod deleted_notes;
 mod first_notebook;
 mod loading_in_place;
+mod note_order;
+mod notebook_changes;
 mod open_library;
 mod patches;
 mod saving;
+mod sidebars;
 mod summaries;
+mod switching;
 mod taking_in;
 mod undoing;
 mod window_place;

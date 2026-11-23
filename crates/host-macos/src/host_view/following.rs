@@ -4,12 +4,12 @@ use host_contract::{HostTime, PointerShape, TextInputRequest, WindowPlace};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, DefinedClass};
-use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions};
-use objc2_foundation::NSRect;
+use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions, NSWindow};
+use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::HostContentView;
 use super::input::unmark;
-use host_apple::{ScrollerHost, WakeTimer};
+use host_apple::{ScrollerHost, WakeTimer, WindowChange};
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed.
@@ -23,11 +23,18 @@ pub struct Following {
 
 impl HostContentView {
     pub(super) fn follow_app(&self) {
-        let Some((requests, pointer_shape, wake_at, now)) = self.take_what_to_follow() else {
+        let Some((requests, pointer_shape, window_changes, wake_at, now)) =
+            self.take_what_to_follow()
+        else {
             return;
         };
         for request in requests {
             self.follow_text_input(request);
+        }
+        if let Some(window) = self.window() {
+            for change in window_changes {
+                change_window(&window, change);
+            }
         }
         if let Some(shape) = pointer_shape {
             self.ivars().following.borrow_mut().pointer_shape = Some(shape);
@@ -90,6 +97,7 @@ impl HostContentView {
         Some((
             host.take_text_input_requests(),
             host.take_pointer_shape(),
+            host.take_window_changes(),
             host.wake_at(),
             now,
         ))
@@ -140,6 +148,7 @@ impl HostContentView {
 type WhatToFollow = (
     Vec<TextInputRequest>,
     Option<PointerShape>,
+    Vec<WindowChange>,
     Option<HostTime>,
     HostTime,
 );
@@ -151,5 +160,46 @@ fn cursor_of(shape: PointerShape) -> Retained<NSCursor> {
         PointerShape::Hand => NSCursor::pointingHandCursor(),
         PointerShape::Grab => NSCursor::openHandCursor(),
         PointerShape::Grabbing => NSCursor::closedHandCursor(),
+        PointerShape::ResizeSideways => NSCursor::columnResizeCursor(),
     }
+}
+
+fn change_window(window: &NSWindow, change: WindowChange) {
+    let frame = window.frame();
+    let content = window.contentRectForFrameRect(frame);
+    let wanted = match change {
+        WindowChange::LeastSize(least) => {
+            let least = NSSize::new(f64::from(least.width), f64::from(least.height));
+            window.setContentMinSize(least);
+            let width = content.size.width.max(least.width);
+            let height = content.size.height.max(least.height);
+            if width <= content.size.width && height <= content.size.height {
+                return;
+            }
+            NSRect::new(
+                NSPoint::new(
+                    content.origin.x,
+                    content.origin.y + content.size.height - height,
+                ),
+                NSSize::new(width, height),
+            )
+        }
+        WindowChange::Grow { left, right } => {
+            let mut left = f64::from(left);
+            let mut right = f64::from(right);
+            if let Some(screen) = window.screen() {
+                let visible = screen.visibleFrame();
+                left = left.min((frame.origin.x - visible.origin.x).max(0.0));
+                right = right.min(
+                    (visible.origin.x + visible.size.width - frame.origin.x - frame.size.width)
+                        .max(0.0),
+                );
+            }
+            NSRect::new(
+                NSPoint::new(content.origin.x - left, content.origin.y),
+                NSSize::new(content.size.width + left + right, content.size.height),
+            )
+        }
+    };
+    window.setFrame_display(window.frameRectForContentRect(wanted), true);
 }

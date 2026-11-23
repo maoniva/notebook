@@ -42,6 +42,9 @@ impl ScriptRun {
                 self.check_note_time(note, time, CREATED)
             }
             SavingExpectation::NotebookName(ref expected) => self.check_notebook_name(expected),
+            SavingExpectation::LibraryNotebooks(ref expected) => {
+                self.check_library_notebooks(expected)
+            }
             SavingExpectation::ViewportAnchor(expected) => self.check_viewport_anchor(expected),
         }
     }

@@ -22,8 +22,17 @@ pub const DESKTOP_PROGRAM: &str = "target/release/notebook-desktop";
 pub const READING_PROGRAM: &str = "target/release/measure-reading";
 /// The program that times saving on the interface thread.
 pub const SAVING_PROGRAM: &str = "target/release/measure-saving";
+/// The program that times the note list on the test host.
+pub const NOTE_LIST_PROGRAM: &str = "target/release/measure-note-list";
+/// The program that times switching notebooks on the test host.
+pub const NOTEBOOK_SWITCHING_PROGRAM: &str = "target/release/measure-notebook-switching";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
+const NOTE_ORDER_PROGRAM: &str = "target/release/save-note-order";
+
+/// The variable that names the note order a measurement copies the large generated library in, `written`, `created`
+/// or `edited`; with none, the library keeps none and opens in the written order.
+pub const NOTE_ORDER_VARIABLE: &str = "NOTEBOOK_SPEED_NOTE_ORDER";
 
 const GENERATE_PROGRAM: &str = "target/release/generate-library";
 const WAIT_BEFORE_LAUNCH: Duration = Duration::from_millis(1500);
@@ -44,7 +53,13 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "--bin",
                 "measure-saving",
                 "--bin",
+                "measure-note-list",
+                "--bin",
+                "measure-notebook-switching",
+                "--bin",
                 "save-viewport-anchor",
+                "--bin",
+                "save-note-order",
             ])
             .current_dir(root),
     )
@@ -73,7 +88,8 @@ pub fn empty_folder(folder: &Path) -> Result<(), String> {
 }
 
 /// Copies the large generated library to `path`, making it first if it is missing, replacing any library there with
-/// its journal files, and waits until the copy is on disk.
+/// its journal files, and waits until the copy is on disk, then saves into the copy the note order that
+/// [`NOTE_ORDER_VARIABLE`] names, if it names one.
 pub fn copy_large_library(root: &Path, path: &Path) -> Result<(), String> {
     let large_library = large_library(root)?;
     for suffix in ["", "-wal", "-shm"] {
@@ -91,7 +107,14 @@ pub fn copy_large_library(root: &Path, path: &Path) -> Result<(), String> {
                 large_library.display(),
                 path.display()
             )
-        })
+        })?;
+    std::env::var(NOTE_ORDER_VARIABLE).map_or(Ok(()), |note_order| {
+        run_to_end(
+            Command::new(root.join(NOTE_ORDER_PROGRAM))
+                .arg(path)
+                .arg(note_order),
+        )
+    })
 }
 
 /// Saves the viewport anchor of the large generated library at `path` at the start of block `block` of note `note`,

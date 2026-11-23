@@ -14,7 +14,6 @@ use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookApp;
-use crate::environment::picture;
 use crate::new_ids::NewIds;
 
 struct AppNotebook<'a> {
@@ -153,12 +152,13 @@ impl NotebookApp {
         action: Action,
         reads_made: &[ReadFirst],
     ) -> Result<Applied, ReadFirst> {
+        let text_left = self
+            .host_state
+            .map(|state| geometry::pixels_from_whole(self.picture(state).text_left));
         let mut notebook = AppNotebook {
             library: &self.library,
             layouts: &self.layouts,
-            text_left: self
-                .host_state
-                .map(|state| f32::from(picture(state).text_left)),
+            text_left,
             notes: OnceCell::new(),
             reads_made,
             new_ids: &mut self.new_ids,
@@ -177,7 +177,13 @@ impl NotebookApp {
             ReadFirst::BlocksBeside(position) => self.load_blocks_beside(position),
             ReadFirst::NotebookStart | ReadFirst::NotebookEnd => self.read_notebook_end(read),
             ReadFirst::WholeNote(note) => self.take_in_note(note, NotePart::Whole),
+            ReadFirst::NoteStart(note) => {
+                let count = self.blocks_per_screen();
+                self.take_in_note(note, NotePart::First(count));
+                self.bring_view_up_to_date();
+            }
             ReadFirst::RestOfNotes(selection) => self.read_rest_of_notes(selection),
+            ReadFirst::Notebook(notebook) => self.read_other_notebook(notebook),
             ReadFirst::UndoStep => {
                 if self.library.read_to_undo() {
                     self.take_in_read_note();
@@ -293,6 +299,11 @@ impl NotebookApp {
                     library.apply(&planned.patch, time);
                 });
             }
+            ContentChange::RemoveBlankNote(planned) => {
+                self.apply_with_layout(&planned.patch, |library, time| {
+                    library.apply_removing_notes(&planned, time);
+                });
+            }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
@@ -303,6 +314,16 @@ impl NotebookApp {
             ContentChange::Redo => {
                 if let Some(patch) = self.library.patch_to_redo().cloned() {
                     self.apply_with_layout(&patch, OpenLibrary::redo);
+                }
+            }
+            ContentChange::SetWrittenDay { note, day } => {
+                let time = self.last_event_time;
+                if self
+                    .library
+                    .set_written_day(note, day, self.wall_time(time))
+                {
+                    self.save(time);
+                    self.requests.push(HostRequest::Frame);
                 }
             }
         }
@@ -327,6 +348,16 @@ impl NotebookApp {
             self.caret_blink.restart(time);
             self.requests.push(HostRequest::Frame);
         }
+        self.follow_open_sidebars(before.model.open_sidebars(), time);
+        if before.model.current_notebook().is_some()
+            && self.model.current_notebook() != before.model.current_notebook()
+        {
+            self.follow_switched_notebook();
+        }
+        self.follow_dates_read(before.model.dates_read());
+        self.follow_note_order(before.model.note_order(), time);
+        self.follow_note_list_shows(before.model.note_list_shows(), time);
+        self.follow_chrome();
         self.start_text_input();
     }
 

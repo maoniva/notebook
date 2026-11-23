@@ -124,6 +124,7 @@ fn a_list_item_is_never_more_than_one_deeper_than_the_block_before_it() {
 fn recipes_are_found_by_name() {
     assert_eq!(Recipe::named("small"), Some(Recipe::SMALL));
     assert_eq!(Recipe::named("large"), Some(Recipe::LARGE));
+    assert_eq!(Recipe::named("notebooks"), Some(Recipe::NOTEBOOKS));
     assert_eq!(Recipe::named("medium"), None);
 }
 
@@ -132,4 +133,28 @@ fn the_small_library_as_plain_text_holds_its_thirty_six_blocks_and_a_line_betwee
     let text = Recipe::SMALL.plain_text();
 
     assert_eq!(text.lines().count(), 39);
+}
+
+#[test]
+fn the_notebooks_recipe_holds_three_notebooks_of_short_notes() {
+    let content = Recipe::NOTEBOOKS.content();
+    let names: Vec<&str> = content
+        .notebooks
+        .iter()
+        .map(|notebook| notebook.name.as_str())
+        .collect();
+    assert_eq!(names, ["Journal", "Work", "Recipes"]);
+    let notes_in = |index: usize| {
+        content
+            .notes
+            .iter()
+            .filter(|note| note.notebook == content.notebooks[index].id)
+            .count()
+    };
+    assert_eq!((notes_in(0), notes_in(1), notes_in(2)), (3, 4, 2));
+    assert!(
+        block_counts(&content)
+            .iter()
+            .all(|&count| (1..=4).contains(&count))
+    );
 }

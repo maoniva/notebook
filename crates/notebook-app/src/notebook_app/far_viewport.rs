@@ -4,7 +4,6 @@ use notebook_view::{EstimatedPlace, NotebookView};
 
 use super::NotebookApp;
 use crate::block_layouts::list_numbers;
-use crate::environment::text_layout_environment;
 use crate::settings::SCREENS_KEPT_AROUND_VIEWPORT;
 
 impl NotebookApp {
@@ -28,6 +27,7 @@ impl NotebookApp {
             order: place.order,
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen * 2,
+            note_order: self.library.note_order(),
         });
         self.far_read_place = Some(place);
         self.kept_frame.bringing_in_far_place = true;
@@ -45,7 +45,7 @@ impl NotebookApp {
         let (Some(state), Some(block)) = (self.host_state, self.library.block_at_place()) else {
             return 0;
         };
-        let environment = text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.model.text_size());
         let loaded = self.library.loaded_blocks();
         let numbers = list_numbers(self.library.list_numbering_before_loaded(), loaded);
         let Some(place) = self.library.place_of(block) else {

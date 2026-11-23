@@ -84,6 +84,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,
+    window_growth: host_contract::WindowGrowth::Never,
 };
 
 /// How [`run`] starts the app.

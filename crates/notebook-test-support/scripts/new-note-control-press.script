@@ -45,3 +45,7 @@ expect viewport offset 1202
 expect notebook height 1802
 expect block tops 1468
 expect control for new note at 387 555, 26 by 26
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

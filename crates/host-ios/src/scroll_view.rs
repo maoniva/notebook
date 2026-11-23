@@ -94,7 +94,7 @@ define_class!(
     impl HostScrollView {
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            self.lets_pan_begin_off_the_toolbar(recognizer)
+            self.lets_pan_begin_where_the_notebook_takes_it(recognizer)
         }
 
         #[unsafe(method(traitCollectionDidChange:))]

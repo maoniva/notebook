@@ -1,0 +1,55 @@
+# The note order menu sits in the notes sidebar's header, before the New Note button, and lists Written, Created and
+# Edited with a check mark on the current order, Written until the person chooses another. The note list's rows and
+# the notebook view's notes are always in the same order, earliest first, and each row reads the date of the order:
+# Bravo's written day is long before the three notes were created, Alpha was edited last and Charlie before it.
+note modified at 2026-01-05 09:00:00
+  body "Alpha"
+note written 2025-12-20
+  body "Bravo"
+note modified at 2026-01-03 09:00:00
+  body "Charlie"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", list "Note List", menu button "Notebook written in a script"
+expect list "Note List" holds list row "Bravo", list row "Alpha", list row "Charlie" marked
+expect list row "Bravo" reads "Dec 20, 2025"
+expect list row "Alpha" reads "Jan 1"
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"
+expect note 3 blocks body "Charlie"
+
+click menu button "Note Order"
+expect handled
+refresh
+expect menu button "Note Order" is expanded
+expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+click menu item "Created"
+expect handled
+refresh
+expect no menu "Note Order"
+expect list "Note List" holds list row "Alpha", list row "Bravo", list row "Charlie" marked
+expect list row "Bravo" reads "Jan 1"
+expect note 1 blocks body "Alpha"
+expect note 2 blocks body "Bravo"
+expect note 3 blocks body "Charlie"
+
+click menu button "Note Order"
+refresh
+expect menu "Note Order" holds menu item "Written", menu item "Created" on, menu item "Edited", menu item "Recently Deleted"
+click menu item "Edited"
+refresh
+expect list "Note List" holds list row "Bravo", list row "Charlie" marked, list row "Alpha"
+expect list row "Bravo" reads "Jan 1"
+expect list row "Charlie" reads "Jan 3"
+expect list row "Alpha" reads "Jan 5"
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Charlie"
+expect note 3 blocks body "Alpha"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

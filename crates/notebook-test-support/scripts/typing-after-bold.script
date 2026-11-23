@@ -24,3 +24,7 @@ type " jam"
 expect note 1 blocks body "Milk jam" bold italic 0 to 8, body "Bbreads" underline 0 to 7
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

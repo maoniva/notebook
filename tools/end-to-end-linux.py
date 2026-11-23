@@ -23,6 +23,9 @@ import time
 from PIL import Image, ImageChops, ImageDraw, ImageGrab
 
 REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 22 November 2026 at 12:00:00 UTC, in milliseconds: every launch starts at it, so that the time of the note made in the
+# run, which its note list row shows to the minute, reads 12:00 PM in every run that makes it within a minute.
+LAUNCH_TIME = "1795348800000"
 PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "notebook-desktop")
 STORED_FRAMES = os.path.join(REPOSITORY_ROOT, "tools", "end-to-end-frames")
 # The program draws on the graphics card target; the stored frames may be the processor target's, which may differ
@@ -142,7 +145,7 @@ class Session:
     def launch(self):
         self.launches += 1
         self.frame_log = os.path.join(self.output_folder, "frames-launch-%d.log" % self.launches)
-        environment = dict(os.environ, NOTEBOOK_FRAME_LOG="1")
+        environment = dict(os.environ, NOTEBOOK_FRAME_LOG="1", NOTEBOOK_LAUNCH_TIME=LAUNCH_TIME)
         with open(self.frame_log, "w") as log, open(
             os.path.join(self.output_folder, "program-output-launch-%d.log" % self.launches), "w"
         ) as output:
@@ -381,12 +384,16 @@ def read_saved_text_size(library):
 def bold_control_place(image, caret):
     # The toolbar sits above the line the selection's press was on, with paper between them: its rows are the first
     # run of rows above the caret's line that hold anything but paper. Its left edge is the first pixel along its
-    # middle row as dark as its hairline, past the fainter shadow, and bold is a fixed way along from it.
+    # middle row as dark as its hairline, past the fainter shadow, and bold is a fixed way along from it. A sidebar's
+    # hairline runs the window's whole height, so the columns with ink at the window's top row are left out of both.
     paper = image.getpixel((PAPER_SAMPLE, PAPER_SAMPLE))
+    columns = [
+        x for x in range(image.width) if colour_distance(image.getpixel((x, PAPER_SAMPLE)), paper) <= INK_DISTANCE
+    ]
     rows_with_ink = [
         y
         for y in range(int(caret.y) - 1, max(int(caret.y) - TOOLBAR_SEARCH_HEIGHT, 0), -1)
-        if any(colour_distance(image.getpixel((x, y)), paper) > INK_DISTANCE for x in range(image.width))
+        if any(colour_distance(image.getpixel((x, y)), paper) > INK_DISTANCE for x in columns)
     ]
     if not rows_with_ink:
         raise CheckFailed("no toolbar was found above the caret's line")
@@ -395,7 +402,7 @@ def bold_control_place(image, caret):
     while top - 1 in rows_with_ink:
         top -= 1
     middle = (top + bottom) // 2
-    for x in range(image.width):
+    for x in columns:
         if colour_distance(image.getpixel((x, middle)), paper) > BAR_EDGE_DISTANCE:
             return (x + BOLD_MIDDLE_FROM_TOOLBAR_LEFT, middle)
     raise CheckFailed("the toolbar has no edge")

@@ -15,7 +15,6 @@ use notebook_store::{LaunchRequest, ReplyWake, Storage};
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
-use crate::environment::text_layout_environment;
 use crate::new_ids::NewIds;
 use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
@@ -27,26 +26,38 @@ mod advancing;
 mod applying;
 mod around_viewport;
 mod caret;
+mod chrome_fading;
 mod clipboard;
 mod describing;
+mod dialogs;
 mod drawing;
 mod drawn_toolbar;
 mod editing;
 mod far_places;
 mod far_viewport;
+mod info_sidebar;
 mod kept_frame;
+mod keyboard_focus;
 mod keys;
 mod kinds;
 mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
+mod note_actions;
+mod note_deleting;
+mod note_list;
+mod note_order;
+mod notebook_menu;
 mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
 mod saving;
 mod selecting;
 mod selection_reading;
+mod sidebar_strip;
+mod sidebars;
+mod switching_notebooks;
 mod text_input;
 mod text_size;
 mod toolbar;
@@ -62,6 +73,7 @@ use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use notebook_view_scrolling::NotebookViewScrolling;
 use selection_reading::SelectionHeadNote;
+use sidebars::ShownSidebars;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
@@ -173,6 +185,9 @@ pub struct NotebookApp {
     list_drag: ListDrag,
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
+    sidebars: ShownSidebars,
+    keyboard_focus: interface_kit::KeyboardFocus,
+    sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
     input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
     wakes: Wakes,
@@ -228,6 +243,9 @@ impl NotebookApp {
             list_drag: ListDrag::default(),
             new_note_control: NewNoteControl::default(),
             new_note_pull: PulledNewNoteControl::default(),
+            sidebars: ShownSidebars::default(),
+            keyboard_focus: interface_kit::KeyboardFocus::new(keyboard_focus::NOTEBOOK_VIEW),
+            sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
             keyboard_room: 0,
             input_viewport_place: None,
             wakes: Wakes::default(),
@@ -300,13 +318,18 @@ impl NotebookApp {
         let default_text_size = self.default_text_size_on(state);
         let text_size = self.text_size_at_start(default_text_size);
         self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
-        let environment = text_layout_environment(state, text_size);
+        self.open_sidebars(state, HostTime::default());
+        self.take_dates_read_at_open();
+        self.take_note_order_at_open();
+        let environment = self.text_layout_environment(state, text_size);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);
         self.open_new_note_pull(state);
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
+            notebook: None,
+            note_order: None,
             environment: self.storage_environment(environment),
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen,
@@ -315,13 +338,17 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn change_state(&mut self, state: HostState) {
+    fn change_state(&mut self, state: HostState, time: HostTime) {
         let before = self.host_state.replace(state);
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
-        if before.map(|before| before.area.size) != Some(state.area.size) {
+        self.follow_room_with_sidebars(state, time);
+        if before.map(|before| before.area.size) == Some(state.area.size) {
+            self.follow_text_column();
+        } else {
             let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.lay_out_anew(viewport_anchor);
+            self.note_text_column_laid_out(state);
         }
         self.follow_keyboard(before, state);
         self.requests.push(HostRequest::Frame);
@@ -336,16 +363,12 @@ impl NotebookApp {
 impl NotebookApp {
     fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
-        if !matches!(
-            event.kind,
-            HostEventKind::Scroll(_) | HostEventKind::Pointer(_)
-        ) && let Some(outcome) = self.take_scroller_move(&event)
-        {
+        if let Some(outcome) = self.offer_event_first(&event) {
             return outcome;
         }
         match event.kind {
             HostEventKind::Started(state) => self.start(state),
-            HostEventKind::StateChanged(state) => self.change_state(state),
+            HostEventKind::StateChanged(state) => self.change_state(state, event.time),
             HostEventKind::Scroll(scroll) => self.scroll(scroll, event.time),
             HostEventKind::Wake => return self.wake(event.time),
             HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
@@ -388,6 +411,35 @@ impl NotebookApp {
     }
 }
 
+impl NotebookApp {
+    fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
+        if let Some(outcome) = self.dialog_takes_event(event) {
+            return Some(outcome);
+        }
+        if let Some(outcome) = self.open_menu_takes_event(event) {
+            return Some(outcome);
+        }
+        if let HostEventKind::Pointer(pointer) = &event.kind {
+            self.focus_follows_pointer(pointer, event.time);
+        }
+        if !matches!(
+            event.kind,
+            HostEventKind::Scroll(_) | HostEventKind::Pointer(_) | HostEventKind::Wake
+        ) && let Some(outcome) = self.note_list_takes_event(event)
+        {
+            return Some(outcome);
+        }
+        if matches!(
+            event.kind,
+            HostEventKind::Scroll(_) | HostEventKind::Pointer(_)
+        ) {
+            return None;
+        }
+        self.take_scroller_move(event)
+    }
+}
+
 impl App for NotebookApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         let outcome = self.dispatch_event(event);
@@ -401,6 +453,9 @@ impl App for NotebookApp {
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        if self.dialog_shows() {
+            return self.dialog_document();
+        }
         self.text_input_started
             .then_some(self as &mut dyn TextInputDocument)
     }
@@ -416,6 +471,7 @@ impl App for NotebookApp {
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.drain_scroll_requests();
+        self.drain_sidebar_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
     }

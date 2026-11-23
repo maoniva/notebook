@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use notebook_model::{BlockId, ListNumbering, NoteId, NotebookId, Time};
+use notebook_model::{BlockId, ListNumbering, NoteDates, NoteId, NoteOrder, NotebookId, Time};
 
 /// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
 /// `text-layout` that changes whenever its fonts or line breaking change.
@@ -14,9 +14,16 @@ pub struct FingerprintedTextLayoutEnvironment {
     pub layout_fingerprint: [u8; 8],
 }
 
-/// The read at launch: the first notebook, its notes and one screen of blocks around its viewport anchor.
+/// The read at launch, and the read that opens another notebook: every notebook, the one to open, its notes and one
+/// screen of blocks around its viewport anchor.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchRequest {
+    /// The notebook to open, or `None` at launch for the one this device was last in, or the first by name when it
+    /// kept none.
+    pub notebook: Option<NotebookId>,
+    /// The note order to read the notes in, or `None` at launch for the one this device kept, or written when it
+    /// kept none.
+    pub note_order: Option<NoteOrder>,
     /// The text layout environment the launch lays out in.
     pub environment: FingerprintedTextLayoutEnvironment,
     /// How many blocks to read before the anchor's block.
@@ -45,6 +52,8 @@ pub struct BlocksRequest {
     pub direction: Direction,
     /// The most blocks to read.
     pub count: u32,
+    /// The note order to cross from note to note in.
+    pub note_order: NoteOrder,
 }
 
 /// Which blocks of a note to read.
@@ -80,6 +89,8 @@ pub struct PlaceRequest {
     pub blocks_before: u32,
     /// How many blocks to read from the block at the place on, that block included.
     pub blocks_after: u32,
+    /// The note order to cross from note to note in.
+    pub note_order: NoteOrder,
 }
 
 /// The blocks read around a place.
@@ -106,8 +117,9 @@ pub struct BlocksRead {
 
 pub use notebook_model::NoteBlock;
 
-/// One note as the launch read gives it: enough to know its note height without reading its blocks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// One note as the launch read gives it: enough to know its note height without reading its blocks, and what its
+/// note list row shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NoteSummary {
     /// The note.
     pub id: NoteId,
@@ -115,6 +127,8 @@ pub struct NoteSummary {
     pub created: Time,
     /// When a person last changed it.
     pub modified: Time,
+    /// The day a person says it was written, as days since the Unix epoch, when a person set one.
+    pub written: Option<i32>,
     /// How many blocks it holds.
     pub block_count: u64,
     /// The total length in UTF-8 bytes of its block texts.
@@ -125,6 +139,21 @@ pub struct NoteSummary {
     pub small_heading_count: u64,
     /// Its saved note height in the launch's text layout environment, when one is saved.
     pub height: Option<u32>,
+    /// Its note preview, or `None` for a blank note.
+    pub preview: Option<String>,
+}
+
+impl NoteSummary {
+    /// What places it in each note order.
+    #[must_use]
+    pub const fn dates(&self) -> NoteDates {
+        NoteDates {
+            id: self.id,
+            created: self.created,
+            modified: self.modified,
+            written: self.written,
+        }
+    }
 }
 
 /// The viewport anchor a notebook opens at.
@@ -142,13 +171,28 @@ pub struct LaunchAnchor {
     pub height_above_in_note: Option<u32>,
 }
 
-/// What the launch read found in a library that holds a notebook.
+/// One notebook as the notebook switcher lists it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LaunchedNotebook {
+pub struct NotebookSummary {
     /// The notebook.
     pub id: NotebookId,
     /// Its name.
     pub name: String,
+    /// How many notes it holds that are not deleted.
+    pub note_count: u64,
+}
+
+/// What the launch read found in a library that holds a notebook.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LaunchedNotebook {
+    /// Every notebook of the library, by name without regard to case.
+    pub notebooks: Vec<NotebookSummary>,
+    /// The notebook.
+    pub id: NotebookId,
+    /// Its name.
+    pub name: String,
+    /// The note order its notes and blocks were read in.
+    pub note_order: NoteOrder,
     /// Its notes, in notebook order.
     pub notes: Vec<NoteSummary>,
     /// Where it opens. `None` when it holds no block.
@@ -166,7 +210,7 @@ pub struct NotebookToPut {
     pub id: NotebookId,
     /// Its name.
     pub name: String,
-    /// When it was made.
+    /// When it was made. A put of a notebook the file holds keeps the time it was made with.
     pub created: Time,
 }
 
@@ -181,6 +225,20 @@ pub struct NoteToPut {
     pub created: Time,
     /// When a person last changed it.
     pub modified: Time,
+    /// The day a person says it was written, as days since the Unix epoch, when a person set one.
+    pub written: Option<i32>,
+    /// When it was moved to Recently Deleted, or `None` for a note in its notebook. A put sets and clears it, so the
+    /// same put deletes a note and restores it.
+    pub deleted: Option<Time>,
+}
+
+/// A note in Recently Deleted, as the read of a notebook's deleted notes gives it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeletedNote {
+    /// The note as a notebook's read gives it, with no saved note height.
+    pub summary: NoteSummary,
+    /// When it was moved to Recently Deleted.
+    pub deleted: Time,
 }
 
 /// A note height to save.
@@ -219,6 +277,36 @@ pub struct SavedWindowPlace {
     pub maximised: bool,
 }
 
+/// One sidebar as the device last had it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SavedSidebar {
+    /// Whether it was open.
+    pub open: bool,
+    /// Its width, in whole pixels.
+    pub width: u32,
+}
+
+/// What a person chose in the sidebars on this device, which is theirs and not content, so it never syncs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SavedChoices {
+    /// Whether the info sidebar's dates read as relative, as "3 days ago", rather than in full.
+    pub dates_read_as_relative: bool,
+    /// The notebook the person was last in, which opens at the next launch; `None` for the first by name.
+    pub current_notebook: Option<NotebookId>,
+    /// The note order the notebook view and the note list show.
+    pub note_order: NoteOrder,
+}
+
+/// The sidebars as the device last had them, beside the notebook view on the desktop: each `None` until the person
+/// first opens, closes or resizes it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SavedSidebars {
+    /// The notes sidebar.
+    pub notes: Option<SavedSidebar>,
+    /// The info sidebar.
+    pub info: Option<SavedSidebar>,
+}
+
 /// The text layout environment a save's heights were measured in, and when the save was made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MeasuredEnvironment {
@@ -236,6 +324,8 @@ pub struct MeasuredEnvironment {
 pub struct Save {
     /// Notebooks to write.
     pub notebooks: Vec<NotebookToPut>,
+    /// Notebooks to remove, with their notes, deleted ones too, and their blocks.
+    pub notebooks_to_remove: Vec<NotebookId>,
     /// Notes to write.
     pub notes: Vec<NoteToPut>,
     /// Notes to remove, with their blocks.
@@ -254,6 +344,10 @@ pub struct Save {
     pub window_place: Option<SavedWindowPlace>,
     /// The text size the person chose on this device, in whole pixels, when it changed.
     pub text_size: Option<u32>,
+    /// The sidebars, when they changed.
+    pub sidebars: Option<SavedSidebars>,
+    /// What the person chose in the sidebars, when it changed.
+    pub choices: Option<SavedChoices>,
 }
 
 /// A request to the storage thread.
@@ -265,6 +359,10 @@ pub enum StorageRequest {
     ReadWindowPlace,
     /// Read the text size the person chose on this device.
     ReadTextSize,
+    /// Read the sidebars as this device last had them.
+    ReadSidebars,
+    /// Read what the person chose in the sidebars on this device.
+    ReadChoices,
     /// The read at launch.
     ReadAtLaunch(LaunchRequest),
     /// Read the blocks beside a block.
@@ -273,6 +371,8 @@ pub enum StorageRequest {
     ReadNote(NoteRequest),
     /// Read the blocks around a place in a note.
     ReadAround(PlaceRequest),
+    /// Read the notes of a notebook that are in Recently Deleted.
+    ReadDeletedNotes(NotebookId),
     /// Write a save.
     Save(Box<Save>),
     /// Close the library file and end the storage thread.
@@ -288,12 +388,18 @@ pub enum StorageAnswer {
     WindowPlace(Option<SavedWindowPlace>),
     /// The text size the person chose on this device, in whole pixels. `None` when they never changed it.
     TextSize(Option<u32>),
+    /// The sidebars as this device last had them.
+    Sidebars(SavedSidebars),
+    /// What the person chose in the sidebars on this device, or `None` when they never changed any of it.
+    Choices(Option<SavedChoices>),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read.
     Blocks(BlocksRead),
     /// The blocks read around a place.
     BlocksAround(BlocksAround),
+    /// A notebook's notes in Recently Deleted, the one deleted longest ago first.
+    DeletedNotes(Vec<DeletedNote>),
     /// The save is written.
     Saved,
     /// The library file is closed and the storage thread has ended.

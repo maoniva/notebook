@@ -33,7 +33,15 @@ impl Action {
             | Self::StartPlatformSelectionDrag
             | Self::EndPlatformSelectionDrag
             | Self::StartKeyboardCaretFloat
-            | Self::EndKeyboardCaretFloat => false,
+            | Self::EndKeyboardCaretFloat
+            | Self::ShowChrome
+            | Self::RestChrome
+            | Self::KeepSidebarInFull(_)
+            | Self::GoToNote(_)
+            | Self::SwitchNotebook(_)
+            | Self::FocusNotebookView(_)
+            | Self::SettleSidebars(_)
+            | Self::SetWrittenDay { .. } => false,
         }
     }
 
@@ -60,6 +68,9 @@ impl Action {
             | Self::StartPlatformSelectionDrag
             | Self::StartKeyboardCaretFloat
             | Self::EndKeyboardCaretFloat
+            | Self::ShowChrome
+            | Self::RestChrome
+            | Self::KeepSidebarInFull(_)
             | Self::DragSelection(_)
             | Self::ToggleCheckedAt(_)
             | Self::LiftListItem(_)
@@ -71,7 +82,12 @@ impl Action {
             | Self::EndComposing
             | Self::FinishComposing
             | Self::PasteArrived(_)
-            | Self::CutWritten(_) => false,
+            | Self::CutWritten(_)
+            | Self::GoToNote(_)
+            | Self::SwitchNotebook(_)
+            | Self::FocusNotebookView(_)
+            | Self::SettleSidebars(_)
+            | Self::SetWrittenDay { .. } => false,
         }
     }
 }

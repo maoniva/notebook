@@ -1,14 +1,18 @@
 use geometry::{Scale, Size};
 use host_contract::{Haptics, HostState};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
+use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
 use crate::recipe::Recipe;
+use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
 use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
-use crate::script::{Failure, written_library::WrittenBlock, written_library::WrittenNote};
+use crate::script::written_library::{
+    DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNoteDates, WrittenNotebooks,
+};
 
 /// The hosts a script can run under, each reporting the abilities and preferences of that platform's host, and iOS's
 /// without haptics, as the iOS host reports so far.
@@ -49,8 +53,9 @@ impl HostKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SceneLibrary {
     Generated(Recipe),
-    Written(Vec<WrittenNote>),
+    Written(WrittenNotebooks),
     Empty,
+    Controls(ControlsPage),
 }
 
 /// Everything a script sets before its first step.
@@ -63,7 +68,17 @@ pub struct Scene {
     pub launched_at: Time,
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
+    pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
     pub first_step_line: usize,
+    /// The script's first step that only the test host can take, in the script's words.
+    pub test_host_step: Option<String>,
+}
+
+/// Which sidebars open at a first launch, when the library file holds none the device kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SidebarsAtFirstLaunch {
+    Closed,
+    TheApps,
 }
 
 /// How many blocks read from storage the app lays out in one frame.
@@ -87,16 +102,21 @@ const UNNAMED_DEFAULT_TEXT_SIZE: u16 = 17;
 #[derive(Clone, Copy, Debug)]
 enum SceneWord {
     Library,
+    Controls,
+    Notebook,
     Note,
     Host,
     AppArea,
     LaunchedAt,
     DefaultTextSize,
     BlocksLaidOutInAFrame,
+    SidebarsAtFirstLaunch,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("library", SceneWord::Library),
+    ("controls", SceneWord::Controls),
+    ("notebook", SceneWord::Notebook),
     ("note", SceneWord::Note),
     ("host", SceneWord::Host),
     ("app area", SceneWord::AppArea),
@@ -106,6 +126,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         "blocks laid out in a frame",
         SceneWord::BlocksLaidOutInAFrame,
     ),
+    ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -132,12 +153,14 @@ pub fn is_scene_line(words: &[Word]) -> bool {
 #[derive(Debug, Default)]
 pub struct SceneLines {
     named_library: Option<SceneLibrary>,
+    notebooks: Vec<String>,
     notes: Vec<WrittenNote>,
     hosts: Option<Vec<HostKind>>,
     app_area: Option<(Size, Scale)>,
     launched_at: Option<Time>,
     default_text_size: Option<DefaultTextSize>,
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
+    sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
 }
 
 impl SceneLines {
@@ -150,20 +173,21 @@ impl SceneLines {
         let mut values = Values::new(rest);
         match scene_word {
             SceneWord::Library => {
-                let name = values.word("the name of a recipe, or empty")?;
-                let library = if name.text == "empty" {
-                    SceneLibrary::Empty
-                } else {
-                    Recipe::named(&name.text)
-                        .map(SceneLibrary::Generated)
-                        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))?
-                };
-                set_once(&mut self.named_library, library, "a library")?;
+                set_once(
+                    &mut self.named_library,
+                    read_library(&mut values)?,
+                    "a library",
+                )?;
             }
-            SceneWord::Note => self.notes.push(WrittenNote {
-                line,
-                blocks: Vec::new(),
-            }),
+            SceneWord::Controls => set_once(
+                &mut self.named_library,
+                SceneLibrary::Controls(read_page(&mut values)?),
+                "a library",
+            )?,
+            SceneWord::Notebook => self
+                .notebooks
+                .push(values.word("the notebook's name")?.text.clone()),
+            SceneWord::Note => self.start_note(line, read_note_dates(&mut values)?),
             SceneWord::Host => {
                 let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
                 while values.next_is(",") {
@@ -177,15 +201,11 @@ impl SceneLines {
                 read_app_area(&mut values)?,
                 "an app area",
             )?,
-            SceneWord::LaunchedAt => {
-                let date = values.word("a date as yyyy-mm-dd")?;
-                let time = values.word("a time as hh:mm:ss")?;
-                set_once(
-                    &mut self.launched_at,
-                    utc_time(&date.text, &time.text)?,
-                    "a launch time",
-                )?;
-            }
+            SceneWord::LaunchedAt => set_once(
+                &mut self.launched_at,
+                read_launch_time(&mut values)?,
+                "a launch time",
+            )?,
             SceneWord::DefaultTextSize => set_once(
                 &mut self.default_text_size,
                 read_default_text_size(&mut values)?,
@@ -196,8 +216,25 @@ impl SceneLines {
                 read_blocks_laid_out_in_a_frame(&mut values)?,
                 "how many blocks are laid out in a frame",
             )?,
+            SceneWord::SidebarsAtFirstLaunch => set_once(
+                &mut self.sidebars_at_first_launch,
+                read_sidebars_at_first_launch(&mut values)?,
+                "the sidebars at first launch",
+            )?,
         }
         values.end()
+    }
+
+    fn start_note(&mut self, line: usize, dates: WrittenNoteDates) {
+        if self.notebooks.is_empty() {
+            self.notebooks.push(DEFAULT_NOTEBOOK_NAME.to_owned());
+        }
+        self.notes.push(WrittenNote {
+            line,
+            notebook: self.notebooks.len() - 1,
+            dates,
+            blocks: Vec::new(),
+        });
     }
 
     fn read_block(&mut self, line: usize, block_line: BlockLine) -> Result<(), String> {
@@ -227,9 +264,12 @@ impl SceneLines {
                 message: "a note holds at least one block".to_owned(),
             });
         }
-        let library = match (self.named_library, self.notes.is_empty()) {
+        let library = match (self.named_library, self.notebooks.is_empty()) {
             (Some(library), true) => library,
-            (None, false) => SceneLibrary::Written(self.notes),
+            (None, false) => SceneLibrary::Written(WrittenNotebooks {
+                names: self.notebooks,
+                notes: self.notes,
+            }),
             (None, true) => return Err(missing("library")),
             (Some(_), false) => {
                 return Err(Failure {
@@ -240,21 +280,73 @@ impl SceneLines {
             }
         };
         let (app_area, scale) = self.app_area.ok_or_else(|| missing("app area"))?;
+        let controls = matches!(library, SceneLibrary::Controls(_));
+        let launched_at = match self.launched_at {
+            Some(time) => time,
+            None if controls => Time::from_unix_millis(0),
+            None => return Err(missing("launch time")),
+        };
         Ok(Scene {
             library,
             hosts: self.hosts.ok_or_else(|| missing("host"))?,
             app_area,
             scale,
-            launched_at: self.launched_at.ok_or_else(|| missing("launch time"))?,
+            launched_at,
             default_text_size: self
                 .default_text_size
                 .unwrap_or(DefaultTextSize::Pixels(UNNAMED_DEFAULT_TEXT_SIZE)),
             blocks_laid_out_in_a_frame: self
                 .blocks_laid_out_in_a_frame
                 .unwrap_or(BlocksLaidOutInAFrame::Every),
+            sidebars_at_first_launch: self
+                .sidebars_at_first_launch
+                .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
+            test_host_step: None,
         })
     }
+}
+
+fn read_library(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
+    let name = values.word("the name of a recipe, or empty")?;
+    if name.text == "empty" {
+        return Ok(SceneLibrary::Empty);
+    }
+    Recipe::named(&name.text)
+        .map(SceneLibrary::Generated)
+        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))
+}
+
+fn read_page(values: &mut Values<'_>) -> Result<ControlsPage, String> {
+    let name = values.word("the name of a page of controls, such as list")?;
+    ControlsPage::named(&name.text)
+        .ok_or_else(|| format!("there is no page of controls named \"{}\"", name.text))
+}
+
+fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> {
+    let mut dates = WrittenNoteDates::default();
+    if values.next_is("written") {
+        values.exactly("written")?;
+        let date = values.word("a written day as yyyy-mm-dd")?;
+        let millis = utc_time(&date.text, "00:00:00")?.unix_millis();
+        dates.written = Some(
+            i32::try_from(millis.div_euclid(86_400_000)).map_err(|error| {
+                format!("the written day {} is out of range: {error}", date.text)
+            })?,
+        );
+    }
+    if values.next_is("modified") {
+        values.exactly("modified")?;
+        values.exactly("at")?;
+        dates.modified = Some(read_launch_time(values)?);
+    }
+    Ok(dates)
+}
+
+fn read_launch_time(values: &mut Values<'_>) -> Result<Time, String> {
+    let date = values.word("a date as yyyy-mm-dd")?;
+    let time = values.word("a time as hh:mm:ss")?;
+    utc_time(&date.text, &time.text)
 }
 
 fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
@@ -295,6 +387,17 @@ fn read_blocks_laid_out_in_a_frame(
     Ok(BlocksLaidOutInAFrame::Blocks(
         values.number("a whole number of blocks, or \"of the app\"")?,
     ))
+}
+
+fn read_sidebars_at_first_launch(values: &mut Values<'_>) -> Result<SidebarsAtFirstLaunch, String> {
+    if values.next_is("closed") {
+        values.exactly("closed")?;
+        return Ok(SidebarsAtFirstLaunch::Closed);
+    }
+    values.exactly("of")?;
+    values.exactly("the")?;
+    values.exactly("app")?;
+    Ok(SidebarsAtFirstLaunch::TheApps)
 }
 
 fn set_once<T>(place: &mut Option<T>, value: T, what: &str) -> Result<(), String> {

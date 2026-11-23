@@ -30,6 +30,8 @@ pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
     let mut library = OpenLibrary::open(storage, library_file);
     library.read_at_launch(LaunchRequest {
+        notebook: None,
+        note_order: None,
         environment: LAYOUT_ENVIRONMENT,
         blocks_before: BLOCKS_PER_SCREEN,
         blocks_after: BLOCKS_PER_SCREEN,

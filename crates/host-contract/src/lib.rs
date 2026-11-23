@@ -28,11 +28,12 @@ pub use request::{
     Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest, InputChanges,
     InputContentType, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, Secret, SecretBytes,
     SecretStore, ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
+    WindowGrowthMotion,
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use state::{
     AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
-    PasteControl, PointerKind, Preferences, Scrolling, Secrets,
+    PasteControl, PointerKind, Preferences, Scrolling, Secrets, WindowGrowth,
 };
 pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,

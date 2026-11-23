@@ -99,7 +99,7 @@ impl NotebookApp {
         }
         self.draw_new_note_control(state, time, &mut display_list);
         self.draw_new_note_pull(&mut display_list);
-        let over_selection = self.draw_over_notes(state, picture, &mut display_list);
+        let over_selection = self.draw_over_notes(state, (picture, time), &mut display_list);
         Drawing::Drawn {
             frame: Frame {
                 size: state.area.size,
@@ -127,7 +127,7 @@ impl NotebookApp {
     fn draw_over_notes(
         &self,
         state: HostState,
-        picture: ViewportPicture,
+        (picture, time): (ViewportPicture, HostTime),
         display_list: &mut DisplayList,
     ) -> DisplayList {
         let mut over_selection = DisplayList::new();
@@ -136,14 +136,27 @@ impl NotebookApp {
         } else {
             display_list
         };
+        self.draw_strip_bottom_fade(picture.theme.paper, over_notes);
+        self.draw_sidebars(picture.theme.paper, over_notes);
         self.draw_toolbar(over_notes);
+        if self.keyboard_focus.shows() && !self.dialog_shows() {
+            let theme = super::toolbar::theme_for(state);
+            let controls = interface_kit::DescribesControls::control_descriptions(self);
+            self.keyboard_focus.draw(&controls, &theme, over_notes);
+        }
+        self.draw_open_menu(time, over_notes);
+        self.draw_dialog(time, over_notes);
         draw_fade_under_covered_top(state, picture, over_notes);
         over_selection
     }
 
     pub(super) fn caret_to_draw(&self) -> Option<Rect> {
-        self.caret_in_viewport()
-            .filter(|_| self.model.window_focused() && !self.list_drag.dragging.moves_blocks())
+        self.caret_in_viewport().filter(|_| {
+            self.model.window_focused()
+                && self.model.notebook_view_focused()
+                && !self.list_drag.dragging.moves_blocks()
+                && !self.dialog_shows()
+        })
     }
 
     pub(super) const fn started_state(&self) -> HostState {

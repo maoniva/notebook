@@ -1,0 +1,42 @@
+# Escape is the open menu's before it is an action at all: it closes the notebook switcher's menu and leaves the
+# chrome as it was. With no menu open and the keyboard's focus on a control, Escape gives the focus back to the
+# notebook view, and still leaves the chrome. Only then does Escape hide the sidebars, as `chrome-escape-order` says. The pointer is moved
+# onto the text first, so that the new note control at the notebook's end, which shows under the mouse, is no stop.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 600
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+click menu button "Journal"
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+press key escape
+expect handled
+move pointer to 700 100
+wait 400 ms
+refresh
+expect no menu "Journal"
+expect opacity of notes sidebar 1, notes sidebar button 0.3, info sidebar button 0.3
+
+press key control tab
+expect button "Show Notes Sidebar" is on, focused
+press key escape
+expect handled
+wait 400 ms
+refresh
+expect text area "Notebook" is focused
+expect opacity of notes sidebar 1, notes sidebar button 0.3, info sidebar button 0.3
+
+press key escape
+expect handled
+wait 400 ms
+refresh
+expect opacity of notes sidebar 0, notes sidebar button 0, info sidebar button 0

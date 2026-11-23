@@ -48,6 +48,7 @@ fn hosting(app: DocumentApp) -> ScrollerHost<DocumentApp> {
                 width: 375.0,
                 height: 812.0,
                 scale: 3.0,
+                window_buttons: None,
                 covered: Insets::ZERO,
             },
             abilities: IOS_ABILITIES,

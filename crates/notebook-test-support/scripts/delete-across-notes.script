@@ -52,3 +52,7 @@ expect note 2 blocks body "fixed."
 expect caret at note 1 block 2 offset 10
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

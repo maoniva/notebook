@@ -84,6 +84,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,
+    window_growth: host_contract::WindowGrowth::EitherSide,
 };
 
 /// What the macOS host does itself: [`MACOS_ABILITIES`], and when `signed_for_keychain`, keeping secrets in the

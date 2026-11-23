@@ -14,6 +14,7 @@ use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::haptic_steps::ScriptHaptics;
+use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
@@ -27,7 +28,7 @@ use launching::{AppSettings, launched_app};
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
-mod described_checks;
+pub(in crate::script) mod described_checks;
 mod drawn_checks;
 mod input_method_checks;
 mod launching;
@@ -37,6 +38,7 @@ mod pointer_steps;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod sidebar_checks;
 mod toolbar_checks;
 mod touch_checks;
 mod window_checks;
@@ -44,6 +46,8 @@ mod window_checks;
 const LIBRARIES_AREA: &str = "scripts";
 
 const MOST_REPEATS: u32 = 100_000;
+
+const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test app";
 
 /// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
@@ -63,13 +67,13 @@ pub struct ScriptRun {
     haptics: ScriptHaptics,
     clipboard: ScriptClipboard,
     text_input_requests: Vec<String>,
+    window_growths: Vec<(f32, f32)>,
     fingers_at: Option<Point>,
 }
 
 impl ScriptRun {
     /// Makes the scene's library in a new folder and starts the app on it in the host `open_host` opens for `host`,
-    /// failing on the scene's first step if the library or the host cannot be made. Gives `None` when the script
-    /// is not run under `host` here.
+    /// failing on the scene's first step if the library or the host cannot be made; `None` when not run there.
     pub fn start(
         scene: &Scene,
         host: HostKind,
@@ -82,6 +86,7 @@ impl ScriptRun {
             SceneLibrary::Generated(recipe) => recipe.content(),
             SceneLibrary::Written(notes) => written_library(notes)?,
             SceneLibrary::Empty => Save::default(),
+            SceneLibrary::Controls(_) => return Err(failure(PAGE_OF_CONTROLS.to_owned())),
         };
         let library_folder = ScratchFolder::new(LIBRARIES_AREA)
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
@@ -93,6 +98,7 @@ impl ScriptRun {
         let app_settings = AppSettings {
             default_text_size: scene.default_text_size,
             blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
+            sidebars_at_first_launch: scene.sidebars_at_first_launch,
         };
         let app =
             launched_app(&path, scene.launched_at, app_settings, &storage).map_err(failure)?;
@@ -100,6 +106,7 @@ impl ScriptRun {
             app,
             host.state_at(scene.app_area, scene.scale),
             host.words(),
+            scene.test_host_step.as_deref(),
         )
         .map_err(failure)?
         else {
@@ -122,6 +129,7 @@ impl ScriptRun {
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
             text_input_requests: Vec::new(),
+            window_growths: Vec::new(),
             fingers_at: None,
         };
         run.take_requests();
@@ -145,6 +153,7 @@ impl ScriptRun {
             }
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
+            Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
             Step::Described(described_step) => self.take_described_step(described_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
         };
@@ -185,6 +194,11 @@ impl ScriptRun {
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
         self.note_text_input_requests(&requests);
+        self.window_growths
+            .extend(requests.iter().filter_map(|request| match request {
+                HostRequest::GrowWindow { left, right, .. } => Some((*left, *right)),
+                _ => None,
+            }));
         self.requests.extend(requests);
     }
 
@@ -222,6 +236,7 @@ impl ScriptRun {
             InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
             InputStep::PressKeysFor(row) => self.press_keys_for(row),
+            InputStep::PressKey(ref key) => Ok(press_key(self.host.as_mut(), key)),
             InputStep::Type(ref text) => Ok(self.type_text(text)),
             InputStep::InputMethodCommits(ref text) => Ok(self.host.commit_text(text)),
             InputStep::PlaceWindow(place) => self.host.place_window(place),

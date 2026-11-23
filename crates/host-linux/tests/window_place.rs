@@ -44,6 +44,7 @@ fn the_window_s_place_is_reported_in_the_app_s_pixels() {
         WindowReport {
             position: Some(at(100, -50)),
             maximised: false,
+            full_screen: false,
         },
         AT_START,
     );
@@ -64,6 +65,7 @@ fn a_report_that_changes_nothing_sends_nothing() {
     let report = WindowReport {
         position: Some(at(10, 20)),
         maximised: false,
+        full_screen: false,
     };
 
     host.report_window(report, AT_START);
@@ -79,6 +81,7 @@ fn a_report_after_a_resize_gives_the_new_size_after_the_new_state() {
         WindowReport {
             position: Some(at(10, 20)),
             maximised: false,
+            full_screen: false,
         },
         AT_START,
     );
@@ -95,6 +98,7 @@ fn a_report_after_a_resize_gives_the_new_size_after_the_new_state() {
         WindowReport {
             position: Some(at(10, 20)),
             maximised: false,
+            full_screen: false,
         },
         LATER,
     );
@@ -121,6 +125,7 @@ fn a_maximised_window_reports_the_size_and_position_it_returns_to() {
         WindowReport {
             position: Some(at(10, 20)),
             maximised: false,
+            full_screen: false,
         },
         AT_START,
     );
@@ -137,6 +142,7 @@ fn a_maximised_window_reports_the_size_and_position_it_returns_to() {
         WindowReport {
             position: Some(at(0, 0)),
             maximised: true,
+            full_screen: false,
         },
         LATER,
     );
@@ -164,6 +170,7 @@ fn a_window_opened_maximised_returns_to_the_place_it_was_opened_at() {
         WindowReport {
             position: Some(at(0, 0)),
             maximised: true,
+            full_screen: false,
         },
         AT_START,
     );
@@ -186,6 +193,7 @@ fn a_window_whose_position_the_platform_keeps_to_itself_reports_none() {
         WindowReport {
             position: None,
             maximised: false,
+            full_screen: false,
         },
         AT_START,
     );

@@ -24,7 +24,8 @@ pub fn open_small_library(size: Size) -> (TestHost<NotebookApp>, ScratchFolder) 
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
     let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
     let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
-        .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE);
+        .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE)
+        .with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default());
     (TestHost::new(app, linux_desktop_state(size)), test_folder)
 }
 

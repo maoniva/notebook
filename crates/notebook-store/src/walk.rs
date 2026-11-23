@@ -1,4 +1,4 @@
-use notebook_model::{NoteId, Time};
+use notebook_model::{NoteId, NoteOrder, Time};
 
 use crate::database::{Database, Row, Value};
 use crate::error::StoreError;
@@ -7,13 +7,54 @@ use crate::rows::{
     BLOCK_COLUMNS, block_from_row, bytes, id, id_value, integer, number_value, time, time_value,
 };
 
-/// A note, as the walk through a notebook holds it between two statements.
+/// A note, as the walk through a notebook holds it between two statements: its rows and the values that place it
+/// in each note order, as stored.
 #[derive(Clone, Copy, Debug)]
 pub struct NotePlace {
     pub notebook_row: i64,
     pub note_row: i64,
     pub id: NoteId,
     pub created: Time,
+    pub modified: Time,
+    pub written_or_created_day: i64,
+}
+
+/// The columns of `notes` that a [`NotePlace`] is read from after its notebook row, in order, for a table named `n`.
+pub const NOTE_PLACE_COLUMNS: &str =
+    "n.note_row, n.id, n.created, n.modified, n.written_or_created_day";
+
+/// The note place in the columns of [`NOTE_PLACE_COLUMNS`] from column `first` on, in `notebook_row`.
+pub fn note_place_from_row(
+    row: &Row,
+    first: usize,
+    notebook_row: i64,
+) -> Result<NotePlace, StoreError> {
+    Ok(NotePlace {
+        notebook_row,
+        note_row: integer(row, first)?,
+        id: NoteId::new(id(row, first + 1)?),
+        created: time(row, first + 2)?,
+        modified: time(row, first + 3)?,
+        written_or_created_day: integer(row, first + 4)?,
+    })
+}
+
+/// The columns of `notes`, for a table named `n`, that order its notes in `note_order`, ending in the id.
+pub const fn order_columns(note_order: NoteOrder) -> &'static str {
+    match note_order {
+        NoteOrder::Written => "n.written_or_created_day, n.created, n.id",
+        NoteOrder::Created => "n.created, n.id",
+        NoteOrder::Modified => "n.modified, n.id",
+    }
+}
+
+/// The same columns, each taken the other way, for the notes in `note_order` from the last.
+pub const fn order_columns_from_last(note_order: NoteOrder) -> &'static str {
+    match note_order {
+        NoteOrder::Written => "n.written_or_created_day DESC, n.created DESC, n.id DESC",
+        NoteOrder::Created => "n.created DESC, n.id DESC",
+        NoteOrder::Modified => "n.modified DESC, n.id DESC",
+    }
 }
 
 /// Where a walk starts: a block's order key in a note, and whether the walk reads that block too.
@@ -24,23 +65,27 @@ pub struct WalkStart {
     pub with_start_block: bool,
 }
 
-/// The start of a walk from a row that holds, from column `first` on: notebook row, note row, note id, created and
-/// order key.
+/// The columns a [`WalkStart`] is read from, for `notes` named `n` and `blocks` named `b`.
+pub const WALK_START_COLUMNS: &str = "n.notebook_row, n.note_row, n.id, n.created, n.modified, n.written_or_created_day, b.order_key";
+
+/// The start of a walk from a row that holds the columns of [`WALK_START_COLUMNS`] from column `first` on.
 pub fn walk_start_from_row(
     row: &Row,
     first: usize,
     with_start_block: bool,
 ) -> Result<WalkStart, StoreError> {
     Ok(WalkStart {
-        note: NotePlace {
-            notebook_row: integer(row, first)?,
-            note_row: integer(row, first + 1)?,
-            id: NoteId::new(id(row, first + 2)?),
-            created: time(row, first + 3)?,
-        },
-        order_key: bytes(row, first + 4)?.to_vec(),
+        note: note_place_from_row(row, first + 1, integer(row, first)?)?,
+        order_key: bytes(row, first + 6)?.to_vec(),
         with_start_block,
     })
+}
+
+/// How a walk goes: which way, and in which note order.
+#[derive(Clone, Copy, Debug)]
+pub struct WalkWay {
+    pub direction: Direction,
+    pub note_order: NoteOrder,
 }
 
 /// Reads up to `limit` blocks from `start` in `direction`, crossing from note to note in notebook order. The blocks
@@ -48,9 +93,10 @@ pub fn walk_start_from_row(
 pub fn walk(
     database: &mut impl Database,
     start: &WalkStart,
-    direction: Direction,
+    way: WalkWay,
     limit: usize,
 ) -> Result<Vec<NoteBlock>, StoreError> {
+    let direction = way.direction;
     let mut blocks = Vec::new();
     let mut note = start.note;
     let mut from_key = Some((start.order_key.as_slice(), start.with_start_block));
@@ -70,7 +116,7 @@ pub fn walk(
         if blocks.len() >= limit {
             break;
         }
-        let Some(next) = next_note(database, &note, direction)? else {
+        let Some(next) = next_note(database, &note, way)? else {
             break;
         };
         note = next;
@@ -126,36 +172,42 @@ fn blocks_of_note(
 fn next_note(
     database: &mut impl Database,
     note: &NotePlace,
-    direction: Direction,
+    way: WalkWay,
 ) -> Result<Option<NotePlace>, StoreError> {
-    let sql = match direction {
-        Direction::Forward => {
-            "SELECT note_row, id, created FROM notes \
-             WHERE notebook_row = :notebook_row AND (created, id) > (:created, :note_id) \
-             ORDER BY created, id LIMIT 1"
-        }
-        Direction::Backward => {
-            "SELECT note_row, id, created FROM notes \
-             WHERE notebook_row = :notebook_row AND (created, id) < (:created, :note_id) \
-             ORDER BY created DESC, id DESC LIMIT 1"
-        }
+    let (columns, values) = match way.note_order {
+        NoteOrder::Written => (
+            "(n.written_or_created_day, n.created, n.id)",
+            "(:written_or_created_day, :created, :note_id)",
+        ),
+        NoteOrder::Created => ("(n.created, n.id)", "(:created, :note_id)"),
+        NoteOrder::Modified => ("(n.modified, n.id)", "(:modified, :note_id)"),
     };
-    let rows = database.run(
-        sql,
-        &[
-            (":notebook_row", Value::Integer(note.notebook_row)),
-            (":created", time_value(note.created)),
-            (":note_id", id_value(note.id.id())),
-        ],
-    )?;
+    let (comparison, order) = match way.direction {
+        Direction::Forward => (">", order_columns(way.note_order)),
+        Direction::Backward => ("<", order_columns_from_last(way.note_order)),
+    };
+    let mut bound = vec![
+        (":notebook_row", Value::Integer(note.notebook_row)),
+        (":note_id", id_value(note.id.id())),
+    ];
+    match way.note_order {
+        NoteOrder::Written => {
+            bound.push((
+                ":written_or_created_day",
+                Value::Integer(note.written_or_created_day),
+            ));
+            bound.push((":created", time_value(note.created)));
+        }
+        NoteOrder::Created => bound.push((":created", time_value(note.created))),
+        NoteOrder::Modified => bound.push((":modified", time_value(note.modified))),
+    }
+    let sql = format!(
+        "SELECT {NOTE_PLACE_COLUMNS} FROM notes AS n \
+         WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL AND {columns} {comparison} {values} \
+         ORDER BY {order} LIMIT 1"
+    );
+    let rows = database.run(&sql, &bound)?;
     rows.first()
-        .map(|row| {
-            Ok(NotePlace {
-                notebook_row: note.notebook_row,
-                note_row: integer(row, 0)?,
-                id: NoteId::new(id(row, 1)?),
-                created: time(row, 2)?,
-            })
-        })
+        .map(|row| note_place_from_row(row, 0, note.notebook_row))
         .transpose()
 }

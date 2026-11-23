@@ -240,7 +240,9 @@ saved height. A deleted note stays until a person restores it or deletes it for 
 Reading a note by its id ("Reading a note") reads a deleted note too. It is not a read of a notebook: it stays
 inside the note, and the app needs it to show or undo into a note it names.
 
-The note list's Recently Deleted is read by a request of its own, which names the notebook:
+The note list's Recently Deleted is read by a request of its own, which names the notebook,
+`StorageRequest::ReadDeletedNotes`, answered with each note's summary as a notebook's read gives it, with no saved
+height, and when it was deleted (`DeletedNote`, #133):
 
 ```sql
 SELECT id, deleted, created, modified, written, preview FROM notes
@@ -763,7 +765,9 @@ window exists and the app area's size is known.
 
 Launch makes one request to the storage thread, which answers in one read transaction, so everything comes from one
 moment of the file. Changing to another notebook sends the same request, naming the notebook and the note order;
-at launch it names neither, and the read takes both from `saved_choices`. The request carries:
+at launch it names neither, and the read takes both from `saved_choices`. Ticket #129 built the notebook's part:
+`LaunchRequest::notebook` is `Some` when the app switches, after a save of what is unsaved, and the answer's
+`notebooks` lists every notebook as "Reading the notebooks" says. The request carries:
 
 - the text layout environment: `text_width`, `text_size` and `layout_fingerprint`;
 - `blocks_before` and `blocks_after`: how many blocks to read on each side of the anchor's block. The caller works
@@ -789,11 +793,11 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    FROM notes AS n
    LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row
    WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
-   ORDER BY n.created, n.id;
+   ORDER BY n.written_or_created_day, n.created, n.id;
    ```
 
-   This is the statement for the created order; the other two differ only in `ORDER BY` ("The note order in every
-   read"). It walks the order's index and looks each height up by its key. It reads one row per note and no
+   This is the statement for the written order; the created and modified orders differ only in `ORDER BY` ("The
+   note order in every read"). It walks the order's index and looks each height up by its key. It reads one row per note and no
    block, and it is everything the note list shows: a row's preview and its dates.
 4. **The anchor.** The notebook's row in `saved_viewport_anchors`, with the block's id, its note and its order key.
    `height_above_in_note` is returned only when its `environment_row` is this one. If there is no saved anchor, or
@@ -810,10 +814,11 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    WHERE note_row = :note_row AND order_key >= :order_key
    ORDER BY order_key LIMIT :remaining;
 
-   -- when the note runs out before :remaining does: the next note
+   -- when the note runs out before :remaining does: the next note in the note order, here the written order
    SELECT note_row, id FROM notes
-   WHERE notebook_row = :notebook_row AND deleted IS NULL AND (created, id) > (:created, :note_id)
-   ORDER BY created, id LIMIT 1;
+   WHERE notebook_row = :notebook_row AND deleted IS NULL
+       AND (written_or_created_day, created, id) > (:written_or_created_day, :created, :note_id)
+   ORDER BY written_or_created_day, created, id LIMIT 1;
 
    -- and its blocks from the start
    SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
@@ -823,8 +828,9 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    Backward is the same with `<`, `>` turned round and `DESC`. Each statement is one seek in an index and then
    reads only the rows it returns, so the cost depends on the size of a screen, not of the notebook.
 
-The answer holds the notebooks, the note order and whether dates read as relative, the notebook's id and name, the
-notes in order, the anchor, and the blocks read, each tagged with its note's id, in notebook order. Scrolling asks
+The answer holds the notebooks, the notebook's id and name, the notes in order, the anchor, and the blocks read,
+each tagged with its note's id, in notebook order. The choices are read before it ("Reading the choices"), since
+the read at launch takes the note order and the current notebook as values. Scrolling asks
 for more blocks with the same step 5 from another block.
 
 ## The note order in every read
@@ -832,16 +838,10 @@ for more blocks with the same step 5 from another block.
 Every read that goes from note to note takes the note order as a value in its request: the read at launch, the
 blocks beside a block, the blocks around a place, and search. `notebook-store` holds, for each of the three orders,
 the columns of "The note order", and writes them into the two places a statement names an order: the `ORDER BY` of
-the notes, and the comparison that finds the next or previous note. For the written order the walk's statement is:
-
-```sql
-SELECT note_row, id FROM notes
-WHERE notebook_row = :notebook_row AND deleted IS NULL
-    AND (written_or_created_day, created, id) > (:written_or_created_day, :created, :note_id)
-ORDER BY written_or_created_day, created, id LIMIT 1;
-```
-
-and for the modified order `(modified, id) > (:modified, :note_id)` with `ORDER BY modified, id`. The values a
+the notes, and the comparison that finds the next or previous note. For the written order the walk's statement is
+the one of "Reading at launch", step 5; for the created order it is `(created, id) > (:created, :note_id)` with
+`ORDER BY created, id`, and for the modified order `(modified, id) > (:modified, :note_id)` with
+`ORDER BY modified, id`. The values a
 walk compares with are the note's own, read from its row inside the read's transaction, never passed in: the app
 may hold a modified time that is not saved yet, and the order storage walks is always the order of what is stored.
 
@@ -856,14 +856,23 @@ three moments, and tells storage nothing but what it would save anyway:
 | When | What the app does | What storage is asked |
 |---|---|---|
 | A save is answered that changed a note's `modified`, under the modified order, or its `written`, under the written order | Moves the note to its new place among the notes it holds, in the notebook view and the note list at once | Nothing: the save was the write, and the new place follows from the values saved |
-| The person chooses another note order | Sorts the notes it holds by the new order | Nothing to read; the next save writes `saved_choices` |
+| The person chooses another note order | Saves what is unsaved, then sorts the notes it holds by the new order, as `notebook-library`'s `put_notes_in_order` does after every save | Nothing to read: the save writes `saved_choices` too |
 | A note is added, deleted, restored or moved to another notebook | Puts it in, or takes it out of, the notes it holds | The save that writes it |
 
 A note moves when its save is answered and not when the person types, as the owner decided, so the order on screen
 is the order a read would walk. Replies are taken in in the order their requests were sent ("When the app
 waits"), so a read answered before the save is taken in before the note moves, and a read sent after it walks the
-new order. A read's reply names the order it walked; one that walked an order the app has since changed is not
-taken in, as a read of more whose edge an edit changed is not.
+new order. A read that walked an order the app has since changed is not taken as it came: ticket #131 built this by
+moments rather than by naming the order in the reply. When notes move, `notebook-library` stops waiting for the reads
+of more blocks at either end, so their replies are not taken in, and a read around a far place answered after the
+move keeps only the run beside its place that is one run in the new order. Notes move only while no block, note or
+notebook is unsaved, since their place follows from what is stored; a save that is refused leaves them where they
+are until one is answered.
+
+Measured on 22 November 2026 on the Linux machine, with `livetree task speed` in each order
+(`NOTEBOOK_SPEED_NOTE_ORDER`) on the large generated library: the cold open on a library file took 130.1 ms
+(written), 127.5 ms (created) and 125.8 ms (edited) against 150 ms, and scrolling fast through 200 notes had 2.85,
+1.78 and 2.61 frames in 100 over 16.7 ms against 12, with no drift and no paper in place of blocks in any.
 
 **What a note moving does to what is stored: nothing.**
 
@@ -876,7 +885,8 @@ taken in, as a read of more whose edge an edit changed is not.
   moves to the end of the notebook view, and after a change of order the block being read does not move.
   `height_above_in_note` is a height inside the anchor's note, which no reordering touches.
 - **The loaded blocks** are one run in notebook order. After a move, the blocks that are no longer beside the
-  anchor's note in the new order are let go of, and the blocks now beside it are read by the next frame's reads
+  anchor's note in the new order are let go of (under the modified order, the note of the block under the caret
+  while the viewport shows it), and the blocks now beside it are read by the next frame's reads
   ahead, as after any scroll, with the request "the blocks beside a block", which now walks the new order.
 
 ## Reading the notebooks
@@ -905,6 +915,22 @@ SELECT sidebar, width, open FROM saved_sidebars;
 The answer is at most two rows. It is a request of its own, before the read at launch, because an open sidebar
 takes its width from the app area, and the width left for text is part of the text layout environment the read at
 launch names. The app waits for it where it waits for the text size.
+
+## Reading the choices
+
+One request with no arguments, sent with the read of the sidebars, and waited for where it is:
+
+```sql
+SELECT c.dates_read_as_relative, n.id FROM saved_choices AS c
+LEFT JOIN notebooks AS n ON n.notebook_row = c.current_notebook_row WHERE c.only_row = 1;
+```
+
+No row answers that the person never changed a choice. A save of the choices inserts the row with the note order
+at its default, Written, and otherwise updates only the columns it carries, so the ticket that builds one choice
+never writes over another. Ticket #128 built how dates read and #129 the current notebook, which the save names by
+its id and writes as `(SELECT notebook_row FROM notebooks WHERE id = :current_notebook)`; the note order joins the
+request and the save with the ticket that builds it. The app keeps the choices it read and changes one field at a
+time (`OpenLibrary::keep_current_notebook`), so a save always carries the others as they stand.
 
 ## Searching
 
@@ -938,7 +964,7 @@ SELECT n.id, b.id, b.block_row, b.text
 FROM hits CROSS JOIN notes AS n ON n.note_row = hits.note_row
 CROSS JOIN blocks AS b ON b.note_row = hits.note_row AND b.order_key = hits.order_key
 WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
-ORDER BY n.created, n.id;
+ORDER BY n.written_or_created_day, n.created, n.id;
 ```
 
 - `first_block_holding_term` has a row for each term and each note that holds it, with the order key of the first
@@ -1158,11 +1184,8 @@ The steps run in this order, each for its reason:
 
    An edit never gives a block an order key that another block of its note holds once the edit is made (see "Order
    keys"), and step 2 freed every place that changes hands, so no put conflicts with a row.
-4. **Remove notes, then notebooks.** After the blocks, so that a block moved out of a removed note in the same save
-   survives; a notebook after the notes, so that a note moved out of it in the same save does too. Removing a
-   notebook removes the notes still in it, deleted ones too, with their blocks, their saved heights and the
-   notebook's saved viewport anchor, and makes `current_notebook_row` null if it named it. The app offers it only
-   while there is more than one notebook; storage does not check that.
+4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
+   Notebooks are removed last of all (step 11).
 5. **Save note heights**, with `INSERT OR REPLACE`. After the blocks, because the triggers in steps 2 and 3 cleared
    the old ones. The environment is found, or added when the file
    lacks it, as step 2 of the launch read does, and its `last_used` is set to the time of the save: the window may
@@ -1177,6 +1200,14 @@ The steps run in this order, each for its reason:
    in the statement. After the notebooks are put and removed, so that it can name a notebook this save made and
    cannot name one it removed.
 10. **Save the sidebars**, with `INSERT OR REPLACE`, one row for each sidebar the save carries.
+11. **Remove notebooks** (#130). Last, so that a note moved out of one in the same save survives, and so that the
+    save that removes a notebook may still carry its viewport anchor and its notes' heights, as the app's does: it
+    saves what the open notebook holds before it opens another. Removing a notebook removes the notes still in it,
+    deleted ones too, with their blocks, their saved heights and its saved viewport anchor, and makes
+    `current_notebook_row` null if it named it. The app offers it only while there is more than one notebook;
+    storage does not check that.
+
+A put of a notebook the file holds writes its name and keeps the time it was made, so a rename needs no read of it.
 
 A save is safe to send twice. Every put names its row by id and writes whole values, and every removal names an
 id, so a save replayed after a lost reply leaves the rows it left the first time.
@@ -1338,7 +1369,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1404,10 +1435,11 @@ step:
   then the indexes, the statement that fills `preview`, and the preview's triggers. Tried on the large generated
   library: the 240 notes and 20,152 blocks were all there after it, `PRAGMA foreign_key_check` found nothing, the
   stored text of `notes` equalled the text given, and the block triggers, which name `notes`, still ran.
-- **Foreign keys are off while steps run**, as they are on every new connection until the pragmas are set, and
-  the steps rely on it: with them on, `DROP TABLE notes` would remove every block, by `ON DELETE CASCADE`. The
-  rows keep their `note_row`, so the blocks, saved heights and anchors that refer to a note still do. The test of a
-  saved file's upgrade runs `PRAGMA foreign_key_check` on the result.
+- **Foreign keys are off while steps run**: the upgrade turns them off before its transaction, since the bundled
+  SQLite starts every connection with them on and a transaction cannot change them, and the steps rely on it: with
+  them on, `DROP TABLE notes` would remove every block, by `ON DELETE CASCADE`. The rows keep their `note_row`, so
+  the blocks, saved heights and anchors that refer to a note still do. The test of a saved file's upgrade runs
+  `PRAGMA foreign_key_check` on the result.
 - **A ticket that adds one of the four columns of `notes` adds the table as this note has it,** all four, so that
   `notes` is made again once and the columns' order does not depend on which ticket lands first. The indexes,
   triggers and reads of a column come with the ticket that uses it.
@@ -1425,7 +1457,20 @@ with the columns added by `ALTER TABLE`, 79 ms of it building the search index; 
 place took 30 ms (that one measured from Python, on SQLite 3.46.1). The copy doubles the library's size on disk,
 6.4 MB here.
 
-For notebook names, the step makes the names unique before it makes the index, by sync's rule
+For Recently Deleted, the step is `from_version_10.sql`: ticket #133 built the read of a notebook's deleted notes
+with the index it reads, `deleted_notes`, as library file version 11, after #130's version 10. The column it indexes
+came with #127's version 7, and only the index is new:
+
+```sql
+CREATE INDEX deleted_notes ON notes (notebook_row, deleted, id) WHERE deleted IS NOT NULL;
+```
+
+Its saved file of version 10 is #130's file of version 9 upgraded, with its notebooks `Journal` and `journal 2`.
+
+For notebook names, the step makes the names unique before it makes the index, by sync's rule. It is
+`from_version_9.sql`: ticket #130 built the index with the dialogs that rename a notebook, as library file version
+10, after #131's version 9, and its saved file of version 9 holds a second notebook named `journal`, made after
+`Journal`, which the step names `journal 2`. The rule
 (`docs/design/sync.md`, "Notebook names"): of two notebooks with one name, the one created later, or with the
 larger id when they were created together, takes the name followed by a space and a number.
 

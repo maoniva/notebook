@@ -246,6 +246,9 @@ scenario program turns on.
 
 - **The frame log** (`NOTEBOOK_FRAME_LOG`): it measures the real program, which the speed budgets of
   `docs/architecture.md` are set on, so it belongs to the shipped apps.
+- **The launch time** (`NOTEBOOK_LAUNCH_TIME`): `livetree task end-to-end` compares the real program's screens with
+  stored frames, and the note list shows a new note's time from the clock; the variable fixes the time the program
+  launches at, which the app adds the host's time to, and changes nothing else.
 - **`HOST_WINDOW_REGION`**: the Mac's tools place the real program on the display they lease with it
   (`tools/speed-mac.sh`, `tools/first-frame-mac.sh`), so it stays in `host-macos`.
 - **`WindowHost` on Linux and `ScrollerHost` on Apple**: the driven windows feed them as the platform does. They are

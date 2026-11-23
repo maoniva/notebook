@@ -20,6 +20,7 @@ pub const fn ios_state(size: Size) -> HostState {
             scale: Scale(1.0),
             covered: Insets::ZERO,
             keyboard: None,
+            window_buttons: None,
         },
         abilities: HostAbilities {
             primary_pointer: PointerKind::Finger,
@@ -33,6 +34,7 @@ pub const fn ios_state(size: Size) -> HostState {
             paste_control: host_contract::PasteControl::Platform,
             covered_top: host_contract::CoveredTop::TextOnly,
             secrets: host_contract::Secrets::Shared,
+            window_growth: host_contract::WindowGrowth::Never,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

@@ -2,7 +2,9 @@ use drawing::Colour;
 use host_contract::PointerKind;
 use text_layout::{ParagraphStyle, TextColours};
 
-use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring};
+mod control_sizes;
+
+use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -48,6 +50,33 @@ pub struct Theme {
     pub disabled_ink: Colour,
     /// The fill behind a label's highlighted text.
     pub label_highlight: Colour,
+    /// The spring a sidebar opens and closes on.
+    pub panel_spring: SpringTimes,
+    /// The hairline along a sidebar's inner edge.
+    pub pane_border: Colour,
+    /// Words a person reads beside the main ones: a list row's second line.
+    pub secondary_ink: Colour,
+    /// How long a list takes to scroll a row into view, in milliseconds, easing out as a cubic.
+    pub list_reveal_millis: u16,
+    /// The fill of a menu's panel: the paper, opaque.
+    pub panel_fill: Colour,
+    /// A destructive item's label.
+    pub destructive: Colour,
+    /// How long the mouse rests on an item before its submenu opens, or on another item before an open submenu
+    /// closes, in milliseconds.
+    pub submenu_rest_millis: u16,
+    /// How long after a letter typed in a menu the next one adds to it, in milliseconds.
+    pub type_to_find_millis: u16,
+    /// The word on a destructive button.
+    pub on_destructive: Colour,
+    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque.
+    pub field_fill: Colour,
+    /// The fill behind selected text in a text field.
+    pub text_selection: Colour,
+    /// What dims the app area behind a dialog.
+    pub scrim: Colour,
+    /// A dialog's shadow where it is deepest.
+    pub panel_shadow: Colour,
 }
 
 /// The sizes controls are laid out with, in pixels, for one kind of pointer.
@@ -79,6 +108,8 @@ pub struct ControlSizes {
     pub segment_lead: u16,
     /// How thick the ring around a focused control is.
     pub focus_ring_width: u16,
+    /// The radius of the corners of the ring around a focused control.
+    pub focus_ring_corner_radius: u16,
     /// How thick a row's hairline edge is.
     pub row_edge_width: u16,
     /// How far below its row a row's shadow falls.
@@ -96,109 +127,163 @@ pub struct ControlSizes {
     pub selection_gap: u16,
     /// The least room between a bar of controls and the sides of the area it is placed in.
     pub bar_edge_room: u16,
+    /// How wide the place that drags a sidebar's inner edge is, centred on the edge.
+    pub sidebar_edge_handle_width: u16,
+    /// How thick the hairline along a sidebar's inner edge is.
+    pub sidebar_hairline_width: u16,
+    /// How wide the button that opens a sidebar is.
+    pub sidebar_button_width: u16,
+    /// How tall the button that opens a sidebar is.
+    pub sidebar_button_height: u16,
+    /// How far in from the top of the area and from its side the button that opens a sidebar sits.
+    pub sidebar_button_inset: u16,
+    /// The room between the window's own buttons and the button that opens the left sidebar, where the platform
+    /// draws its buttons over the area.
+    pub sidebar_button_gap: u16,
+    /// The width and height of the picture on the button that opens a sidebar.
+    pub sidebar_button_picture_size: u16,
+    /// The radius of the corners of the fill of the button that opens a sidebar, under the pointer.
+    pub sidebar_button_corner_radius: u16,
+    /// The height of a list's row.
+    pub list_row_height: u16,
+    /// The room between two rows of a list.
+    pub list_row_gap: u16,
+    /// The room between a list's sides and its rows.
+    pub list_side_inset: u16,
+    /// How far in from a row's sides its lines start.
+    pub list_line_inset: u16,
+    /// How far below a row's top its first line starts.
+    pub list_line_top: u16,
+    /// The room between a row's first line and its second.
+    pub list_line_gap: u16,
+    /// The radius of the corners of the border around a list's marked row.
+    pub list_marked_corner_radius: u16,
+    /// The width and height of a list row's action that always shows.
+    pub list_action_size: u16,
+    /// The width and height of the picture on a list row's action that always shows.
+    pub list_action_picture_size: u16,
+    /// The room between a list row's actions, and between its lines and its first action.
+    pub list_action_gap: u16,
+    /// The width and height of a list row's action that shows under the mouse.
+    pub list_hover_action_size: u16,
+    /// The width and height of the picture on a list row's action that shows under the mouse.
+    pub list_hover_action_picture_size: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.
     pub words: ParagraphStyle,
     /// The type of a segment's label.
     pub segment_label: ParagraphStyle,
-}
-
-impl ControlSizes {
-    /// The sizes for a mouse or a pen.
-    pub const MOUSE: Self = Self {
-        control_size: 26,
-        picture_size: 12,
-        plus_length: 8,
-        control_gap: 2,
-        row_side_padding: 5,
-        row_end_padding: 5,
-        divider_height: 16,
-        divider_side_room: 3,
-        word_side_padding: 10,
-        segment_width: 30,
-        segment_track_height: 24,
-        segment_lead: 3,
-        focus_ring_width: 2,
-        row_edge_width: 1,
-        row_shadow_drop: 6,
-        row_shadow_blur_deviation: 16,
-        divider_width: 1,
-        segment_on_inset: 2,
-        bar_gap: 8,
-        selection_gap: 8,
-        bar_edge_room: 12,
-        label: ParagraphStyle {
-            font_size: 14,
-            line_height: 18,
-            weight: 500,
-            bold_weight: 750,
-        },
-        words: ParagraphStyle {
-            font_size: 13,
-            line_height: 18,
-            weight: 500,
-            bold_weight: 750,
-        },
-        segment_label: ParagraphStyle {
-            font_size: 11,
-            line_height: 14,
-            weight: 600,
-            bold_weight: 750,
-        },
-    };
-
-    /// The sizes for a finger.
-    pub const FINGER: Self = Self {
-        control_size: 38,
-        picture_size: 15,
-        plus_length: 10,
-        control_gap: 2,
-        row_side_padding: 6,
-        row_end_padding: 6,
-        divider_height: 20,
-        divider_side_room: 3,
-        word_side_padding: 10,
-        segment_width: 44,
-        segment_track_height: 32,
-        segment_lead: 3,
-        focus_ring_width: 2,
-        row_edge_width: 1,
-        row_shadow_drop: 6,
-        row_shadow_blur_deviation: 16,
-        divider_width: 1,
-        segment_on_inset: 2,
-        bar_gap: 8,
-        selection_gap: 15,
-        bar_edge_room: 16,
-        label: ParagraphStyle {
-            font_size: 17,
-            line_height: 22,
-            weight: 500,
-            bold_weight: 750,
-        },
-        words: ParagraphStyle {
-            font_size: 15,
-            line_height: 20,
-            weight: 500,
-            bold_weight: 750,
-        },
-        segment_label: ParagraphStyle {
-            font_size: 13,
-            line_height: 16,
-            weight: 600,
-            bold_weight: 750,
-        },
-    };
-
-    /// The sizes for `pointer`.
-    #[must_use]
-    pub const fn for_pointer(pointer: PointerKind) -> Self {
-        match pointer {
-            PointerKind::Finger => Self::FINGER,
-            PointerKind::Mouse | PointerKind::Pen => Self::MOUSE,
-        }
-    }
+    /// The type of a list row's first line; a marked row's is set at the bold weight.
+    pub list_first_line: ParagraphStyle,
+    /// The type of a list row's second line.
+    pub list_second_line: ParagraphStyle,
+    /// The height of a menu's item with one line.
+    pub menu_item_height: u16,
+    /// The height of a menu's item with a second line.
+    pub menu_item_with_second_line_height: u16,
+    /// The room between an item's sides and its words.
+    pub menu_item_inset: u16,
+    /// The width of the column for a check mark, kept in every item of a menu in which any item can be checked.
+    pub menu_check_width: u16,
+    /// The room between the check mark's column and the label.
+    pub menu_check_gap: u16,
+    /// The width of the chevron at the end of an item that opens a submenu.
+    pub menu_chevron_width: u16,
+    /// The room above and below the line between two sections of a menu.
+    pub menu_section_room: u16,
+    /// The radius of the corners of a menu's panel.
+    pub menu_corner_radius: u16,
+    /// The room between a menu's edge and its items.
+    pub menu_padding: u16,
+    /// The least width of a menu's panel.
+    pub menu_least_width: u16,
+    /// The most width of a menu's panel.
+    pub menu_most_width: u16,
+    /// The radius of the corners of a highlighted item's fill.
+    pub menu_highlight_corner_radius: u16,
+    /// The room between a control and the menu that opens from it.
+    pub menu_gap: u16,
+    /// The least room between a menu and the edges of the room it is placed in.
+    pub menu_edge_room: u16,
+    /// How far a submenu laps over the menu it opens from.
+    pub submenu_overlap: u16,
+    /// The type of a menu item's label.
+    pub menu_item: ParagraphStyle,
+    /// The type of a menu item's second line.
+    pub menu_second_line: ParagraphStyle,
+    /// The height of a text field.
+    pub text_field_height: u16,
+    /// The room between a text field's sides and what it holds.
+    pub text_field_inset: u16,
+    /// The width of a text field's leading picture.
+    pub text_field_picture_size: u16,
+    /// The room between a text field's leading picture and its text.
+    pub text_field_picture_gap: u16,
+    /// The width and height of a text field's clear button.
+    pub text_field_clear_size: u16,
+    /// The width of the filled circle a text field's clear button draws its cross in.
+    pub text_field_clear_circle: u16,
+    /// The room between a text field's clear button and its trailing side.
+    pub text_field_clear_room: u16,
+    /// The radius of the corners of a rounded text field.
+    pub text_field_corner_radius: u16,
+    /// The width of the caret a text field draws.
+    pub text_field_caret_width: u16,
+    /// The type of a text field's text and placeholder.
+    pub text_field: ParagraphStyle,
+    /// The width of a dialog's panel.
+    pub dialog_width: u16,
+    /// The least room between a dialog's panel and the sides of the room it is centred in.
+    pub dialog_side_room: u16,
+    /// The radius of the corners of a dialog's panel.
+    pub dialog_corner_radius: u16,
+    /// The room between a dialog's edge and what it holds.
+    pub dialog_padding: u16,
+    /// How far a dialog's shadow is blurred, as the deviation of a Gaussian blur.
+    pub dialog_shadow_blur_deviation: u16,
+    /// The room between a dialog's title and its message.
+    pub dialog_title_gap: u16,
+    /// The room between a dialog's message and its body.
+    pub dialog_message_gap: u16,
+    /// The room between a dialog's body and its buttons.
+    pub dialog_buttons_gap: u16,
+    /// The room between a dialog's text field and its problem line.
+    pub dialog_problem_gap: u16,
+    /// The height of a dialog's button.
+    pub dialog_button_height: u16,
+    /// The room on each side of a dialog button's word.
+    pub dialog_button_side_padding: u16,
+    /// The radius of the corners of a dialog's button.
+    pub dialog_button_corner_radius: u16,
+    /// The room between two of a dialog's buttons.
+    pub dialog_button_gap: u16,
+    /// The type of a dialog's title.
+    pub dialog_title: ParagraphStyle,
+    /// The type of a dialog's message.
+    pub dialog_message: ParagraphStyle,
+    /// The type of a dialog button's word.
+    pub dialog_button: ParagraphStyle,
+    /// The type of the line that says what is wrong with what is typed in a text field.
+    pub problem_line: ParagraphStyle,
+    /// The width and height of one day of a calendar.
+    pub calendar_day_size: u16,
+    /// The height of a calendar's header, which holds its month and the buttons that change it.
+    pub calendar_header_height: u16,
+    /// The height of the row of a calendar's weekdays.
+    pub calendar_weekday_height: u16,
+    /// How wide the circle behind a calendar's chosen day is.
+    pub calendar_circle_size: u16,
+    /// The room between the calendar's panel's edge and what it holds, and between the calendar and its buttons.
+    pub calendar_panel_padding: u16,
+    /// The radius of the corners of the calendar's panel.
+    pub calendar_panel_corner_radius: u16,
+    /// The type of a calendar's month and year.
+    pub calendar_header: ParagraphStyle,
+    /// The type of a calendar's weekdays.
+    pub calendar_weekday: ParagraphStyle,
+    /// The type of a calendar's days.
+    pub calendar_day: ParagraphStyle,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
@@ -262,6 +347,37 @@ impl Theme {
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
         label_highlight: Colour::opaque(255, 236, 153),
+        panel_spring: SpringTimes {
+            response_millis: 320,
+            damping_percent: 85,
+        },
+        pane_border: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 18,
+        },
+        secondary_ink: with_alpha(LIGHT_INK, 128),
+        list_reveal_millis: 180,
+        panel_fill: Colour::opaque(255, 254, 252),
+        destructive: Colour::opaque(201, 52, 37),
+        submenu_rest_millis: 200,
+        type_to_find_millis: 700,
+        on_destructive: Colour::opaque(255, 255, 255),
+        field_fill: Colour::opaque(241, 240, 237),
+        text_selection: Colour::opaque(199, 220, 250),
+        scrim: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 51,
+        },
+        panel_shadow: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 51,
+        },
     };
 
     /// Light ink on a dark row, for a mouse.
@@ -289,6 +405,24 @@ impl Theme {
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),
         label_highlight: Colour::opaque(94, 80, 24),
+        pane_border: Colour {
+            red: 255,
+            green: 255,
+            blue: 255,
+            alpha: 61,
+        },
+        secondary_ink: with_alpha(DARK_INK, 128),
+        panel_fill: Colour::opaque(28, 27, 24),
+        destructive: Colour::opaque(255, 105, 97),
+        on_destructive: Colour::opaque(28, 27, 24),
+        field_fill: Colour::opaque(43, 41, 38),
+        text_selection: Colour::opaque(42, 70, 110),
+        panel_shadow: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 92,
+        },
         ..Self::LIGHT
     };
 

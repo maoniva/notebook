@@ -34,3 +34,7 @@ type "Eggs"
 expect note 3 blocks body "Eggs"
 expect caret at note 3 block 1 offset 4
 refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

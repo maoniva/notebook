@@ -36,7 +36,9 @@ pub use layer_drawing::LayerDrawing;
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use pasteboard_types::pasteboard_type;
-pub use scroller_host::{ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize};
+pub use scroller_host::{
+    ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize, WindowChange,
+};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use synced_keychain::SyncedKeychain;
 pub use utf16_document::{MarkedText, ParagraphLines, Utf16Clause};

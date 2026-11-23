@@ -1,0 +1,40 @@
+# The note order is one for the library, kept on the device: the app launched again on the same library file shows
+# the notes in the order chosen before, with its check mark in the note order menu.
+note modified at 2026-01-05 09:00:00
+  body "Alpha"
+note
+  body "Bravo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect list "Note List" holds list row "Alpha", list row "Bravo" marked
+click menu button "Note Order"
+refresh
+click menu item "Edited"
+refresh
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
+expect saves saved
+wait 400 ms
+refresh
+
+close window
+expect saves none
+expect window closes
+
+launch again
+refresh
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"
+click menu button "Note Order"
+refresh
+expect menu "Note Order" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted"
+press key escape
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

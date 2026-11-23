@@ -11,5 +11,18 @@ autotests = false
 test = false
 doctest = false
 
+[[test]]
+name = "notebook-info-sidebar"
+path = "tests/main.rs"
+
 [lints]
 workspace = true
+
+[dependencies]
+drawing = { path = "../drawing" }
+geometry = { path = "../geometry" }
+host-contract = { path = "../host-contract" }
+interface-kit = { path = "../interface-kit" }
+notebook-editor = { path = "../notebook-editor" }
+notebook-model = { path = "../notebook-model" }
+text-layout = { path = "../text-layout" }

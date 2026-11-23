@@ -21,7 +21,7 @@
 //!
 //! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
 //! when the arguments are wrong, and 3 when it does not run: a script that runs under host abilities this host does
-//! not have, or a trace on a platform other than macOS.
+//! not have or takes a step only the test host can, or a trace on a platform other than macOS.
 
 mod driven_host;
 mod presented_frames;
@@ -79,10 +79,19 @@ fn main() -> ExitCode {
 fn drive(script: &Path, output_folder: &Path) -> ExitCode {
     let mut not_run = None;
     let mut ran_under_a_host = false;
-    let mut open_host = |app: NotebookApp, state: HostState, host_words: &str| {
+    let mut open_host = |app: NotebookApp,
+                         state: HostState,
+                         host_words: &str,
+                         test_host_step: Option<&str>| {
         if state.abilities != HOST_ABILITIES {
             not_run = Some(format!(
                 "the script runs under the host abilities of {host_words}, which this host does not have"
+            ));
+            return Ok(None);
+        }
+        if let Some(step) = test_host_step {
+            not_run = Some(format!(
+                "the script's step \"{step}\" is one only the test host can take"
             ));
             return Ok(None);
         }

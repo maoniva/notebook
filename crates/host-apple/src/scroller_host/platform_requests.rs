@@ -3,6 +3,8 @@ use host_contract::{
     WindowPlace,
 };
 
+use geometry::Size;
+
 use super::ScrollerHost;
 use host_contract::ServiceResult;
 
@@ -22,6 +24,23 @@ pub(super) struct PlatformRequests {
     pub(super) paste_control: Option<host_contract::PlatformPasteControl>,
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
+    pub(super) window_changes: Vec<WindowChange>,
+}
+
+/// A change to the window that the app asked for, in points, which the caller makes to a window of its own and a host
+/// with no window of its own leaves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WindowChange {
+    /// The least size of the window's inside. A window under it is enlarged to it, keeping its top left corner.
+    LeastSize(Size),
+    /// Widen the window's inside by `left` on its left and `right` on its right, keeping the rest where it is on the
+    /// screen.
+    Grow {
+        /// How far the left edge moves out.
+        left: f32,
+        /// How far the right edge moves out.
+        right: f32,
+    },
 }
 
 impl<A: App> ScrollerHost<A> {
@@ -58,6 +77,11 @@ impl<A: App> ScrollerHost<A> {
     /// The pointer shape the app asked for since the last call, the last of several, which the caller shows.
     pub const fn take_pointer_shape(&mut self) -> Option<PointerShape> {
         self.platform.pointer_shape.take()
+    }
+
+    /// The changes to the window the app asked for since the last call, in order, which the caller makes.
+    pub fn take_window_changes(&mut self) -> Vec<WindowChange> {
+        std::mem::take(&mut self.platform.window_changes)
     }
 
     /// Whether the app asked to show the platform's edit menu since the last call, which the caller shows.

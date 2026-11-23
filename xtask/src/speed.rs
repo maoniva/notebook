@@ -2,6 +2,8 @@ mod budgets;
 mod cold_open;
 mod logs;
 mod measuring;
+mod note_list;
+mod notebook_switching;
 mod reading;
 mod saving;
 mod scrolling;
@@ -35,6 +37,8 @@ pub const ALL: &[Measurement] = &[
     typing::MEASUREMENT,
     toolbar::MEASUREMENT,
     saving::MEASUREMENT,
+    note_list::MEASUREMENT,
+    notebook_switching::MEASUREMENT,
 ];
 
 /// The usage of `cargo xtask speed`, with the list of measurements.

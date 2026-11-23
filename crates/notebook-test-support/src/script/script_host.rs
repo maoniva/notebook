@@ -231,6 +231,29 @@ pub trait ScriptHost {
         ))
     }
 
+    /// Reports that the host can grow its window on these sides from now on, as when the window is maximised.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose abilities are the platform's.
+    fn set_window_growth(
+        &mut self,
+        growth: host_contract::WindowGrowth,
+    ) -> Result<EventOutcome, String> {
+        Err(format!(
+            "this host cannot report that its window grows {growth:?}"
+        ))
+    }
+
+    /// Sets the widest the app area may grow to when the app asks, as a screen's width bounds a window's.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose screen is the platform's.
+    fn set_widest_area(&mut self, widest: f32) -> Result<(), String> {
+        Err(format!("this host cannot bound its app area at {widest}"))
+    }
+
     /// Moves the selection through the text input document, as the platform's selection gestures do.
     ///
     /// # Errors

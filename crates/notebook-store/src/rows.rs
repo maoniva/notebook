@@ -48,12 +48,26 @@ pub fn text(row: &Row, column: usize) -> Result<&str, StoreError> {
     }
 }
 
+pub fn optional_text(row: &Row, column: usize) -> Result<Option<String>, StoreError> {
+    match row.get(column) {
+        Some(Value::Null) => Ok(None),
+        _ => text(row, column).map(|text| Some(text.to_owned())),
+    }
+}
+
 pub fn id(row: &Row, column: usize) -> Result<Id, StoreError> {
     let bytes = bytes(row, column)?;
     let bytes = bytes
         .try_into()
         .map_err(|error| bad_row(format!("an id is {} bytes, not 16: {error}", bytes.len())))?;
     Ok(Id::from_bytes(bytes))
+}
+
+pub fn optional_id(row: &Row, column: usize) -> Result<Option<Id>, StoreError> {
+    match row.get(column) {
+        Some(Value::Null) => Ok(None),
+        _ => id(row, column).map(Some),
+    }
 }
 
 pub fn time(row: &Row, column: usize) -> Result<Time, StoreError> {

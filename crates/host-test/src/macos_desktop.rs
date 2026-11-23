@@ -25,6 +25,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
                 ..Insets::ZERO
             },
             keyboard: None,
+            window_buttons: None,
         },
         abilities: HostAbilities {
             primary_pointer: PointerKind::Mouse,
@@ -38,6 +39,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             paste_control: host_contract::PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
+            window_growth: host_contract::WindowGrowth::EitherSide,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

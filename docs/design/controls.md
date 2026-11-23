@@ -112,7 +112,7 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
   inside a `Group` labelled "Toolbar"; the more control is a `MenuButton` labelled "More", and its open menu a `Menu`
   labelled "More" holding a `MenuItem` labelled with the host's name for its edit menu; the new note control is a
   `Button` labelled "New Note"; the notebook view is a `TextArea` labelled "Notebook" over the whole app area,
-  `Focused` while the window has the focus, until #129's focus says more. A toolbar control is labelled by what it
+  `Focused` while the window has the focus and the keyboard's focus is on it (#129). A toolbar control is labelled by what it
   does, as "Bold" or "Large Heading", and the list control is "List" whichever kind a press gives next.
 
 ### What publishing them would need
@@ -160,6 +160,8 @@ impl KeyboardFocus {
     /// A pointer press gave `control` the focus, or the app did.
     pub fn move_to(&mut self, control: ControlId, by: FocusCause);
     pub fn return_to_main(&mut self);
+    // #129 added: `main()`; `key_used()`, after a key pressed the focused control, so that the focus is drawn;
+    // `pointer_pressed()`, so that it is not; and `draw(controls, theme, display_list)`, the ring.
     /// A dialog opened: the focus goes to `first` and stays among the dialog's controls until it closes.
     pub fn enter(&mut self, dialog: ControlId, first: ControlId);
     /// The dialog closed: the focus goes back to where it was when the dialog opened.
@@ -193,7 +195,7 @@ A list row, a menu item, a day and a button inside a row are not stops of their 
 | Tab, Shift+Tab | The focus is on any control but the `TextArea` | The next or the previous stop, going round from the last to the first |
 | Ctrl+Tab, Ctrl+Shift+Tab | Anywhere | The same, also out of the `TextArea`, where Tab indents. `NSTextView` and GTK's text view both leave a text view with these keys. |
 | Escape | The focus is on a control that does not take Escape itself | The focus returns to the main control |
-| Left, Right | A `Group` | The control before or after, stopping at the ends |
+| Left, Right | A `Group` | The control before or after, stopping at the ends; from the group itself, its first or its last (#132) |
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |
 | Down, Up | A `MenuButton` | Opens its menu with the first or the last item highlighted |
 
@@ -223,8 +225,11 @@ item: the focus then returns to where it was before the menu.
 
 **Text input follows the focus.** When the focus moves to a text field the app sends `TextInputRequest::Start` with
 the field's content type and no scroller; when it moves back to the notebook view, `Start` with the notebook's; when
-it moves to a control that takes no text, `Stop`. This removes the row "Moving the keyboard's focus to a control" of
-`docs/not-yet.md` when #129 builds it.
+it moves to a control that takes no text, `Stop`. #129 built this, with Tab, Ctrl+Tab and Escape, Return and Space
+on the notes sidebar's button and the new note control, and Return, Space, Down and Up on the notebook switcher; the
+keys inside the toolbar as a stop are a row of `docs/not-yet.md`. A key the focus and the focused control do not
+take goes on to the actions that `NamedAction::applies_wherever_the_focus_is` names: new note, the sidebars and the
+text size. The app marks the focused control's description `Focused`.
 
 ## The list
 
@@ -233,16 +238,23 @@ it moves to a control that takes no text, `Stop`. This removes the row "Moving t
 ```rust
 impl List {
     pub fn new(id: ControlId, label: &str, scroller: ScrollerName, theme: Theme) -> Self;
-    /// Where it lies, how many rows it has, and the room kept clear above its first row and below its last.
+    /// Where it lies at its whole width (`region`), the part that shows (`shown`), how many rows it has, and the
+    /// room kept clear above its first row and below its last.
     pub fn place(&mut self, place: ListPlace);
+    pub fn hide(&mut self);
     /// The rows that show now, which its user must give with `set_rows` before drawing.
     pub fn rows_wanted(&self) -> Range<usize>;
-    pub fn set_rows(&mut self, first: usize, rows: Vec<ListRow>);
-    pub fn mark(&mut self, row: Option<usize>);
+    /// Lays out the lines of each row that is new or changed, cut to their room.
+    pub fn set_rows(&mut self, first: usize, rows: Vec<ListRow>, fonts: &mut Fonts);
+    pub fn mark(&mut self, row: Option<usize>) -> bool;
+    /// Whether it has the keyboard's focus, which its user decides until `KeyboardFocus` is built (#129).
+    pub fn set_focused(&mut self, focused: bool) -> bool;
     /// Scrolls so that the row shows whole, as little as it must, over `Theme::list_reveal_millis`.
     pub fn reveal(&mut self, row: usize, time: HostTime);
+    /// The same at once, as the keys and a first marking do.
+    pub fn reveal_at_once(&mut self, row: usize);
     pub fn handle_event(&mut self, event: &HostEvent) -> ListResponse;
-    // advance, is_still, drain_requests, wake_at, draw, describe
+    // advance, is_still, drain_requests, wake_at, draw(paper, display_list), describe(parent, descriptions)
 }
 
 pub struct ListRow {
@@ -252,6 +264,11 @@ pub struct ListRow {
     pub actions: Vec<RowAction>,  // buttons at its trailing end, each with a picture, a label and when it shows
     pub swipe: Option<Picture>,   // what a finger's swipe to the right uncovers, when the row can be swiped
 }
+// #127 built `key`, `first_line` and `second_line`, and `ListActivation::Row`. #133 built `actions`, as
+// `RowAction { control, label, picture, shows: RowActionShows::{Always, OnHover}, destructive }`, with
+// `ListActivation::Action` and `MenuWanted` from a secondary press; the swipe and a held finger's menu are not built
+// (`docs/not-yet.md`). A row's key is never 0, which is the list's own part. An action is described with the id
+// `ControlId::new(action.control, row key)`.
 
 /// What a list's response says the event did, beside whether it was taken and whether the list looks different.
 pub enum ListActivation {
@@ -280,9 +297,13 @@ pub enum ListActivation {
 - **A press** on a row holds it, and its release over the same row activates it (`Row`). A finger that moves 10
   along the list first is the scroll view's drag, which cancels the press.
 - **Actions.** A row's actions are square buttons at its trailing end, 20 / 36, with a picture of 11 / 15 and 6
-  between them, pressed as any button. An action that shows on hover is 18 square with a picture of 9, drawn only
+  between them, pressed as any button: a primary press holds the action and not the row, and its release over the
+  same action answers `Action`. Each is filled round while the mouse is over it or holds it.
+  The last action's trailing edge lies as far in from the row's as its lines start. An action that shows on hover is 18 square with a picture of 9, drawn only
   under a mouse while it is over the row, fading in and out over 100 ms, easing out as a cubic; with a finger it is
-  not drawn and cannot be pressed. The first line gives up its room to the actions that show.
+  not drawn and cannot be pressed. As built, both lines give up the room of every action, shown or not, so that a
+  row's lines do not move or lay out again as the mouse comes and goes; the hover action shows at once, with no
+  fade (`docs/not-yet.md`).
 - **A finger's swipe.** On a row that can be swiped, a finger that moves more than 12 to the right, and further
   sideways than up or down, starts a swipe: the scroll view lets the touch go and the row follows the finger, moved
   by the distance past those 12. Its picture, 16 across, shows in the uncovered room once the row has moved 36, in
@@ -292,7 +313,8 @@ pub enum ListActivation {
   springs back to its place (`Theme::row_return_spring`). One row swipes at a time, and the list does not scroll
   while one does.
 - **A menu on a row.** A secondary press on a row, or a finger held still on it for 500 ms, answers `MenuWanted`
-  with the row and the point, and the held row lets go without activating. The list opens no menu itself.
+  with the row and the point, and the held row lets go without activating. The list opens no menu itself. As built
+  (#133), the secondary press answers it as the button goes down; the held finger does not (`docs/not-yet.md`).
 - **Revealing a row** moves the scroll view over 180 ms, easing out as a cubic, until the row lies whole between the
   room kept clear at the top and the bottom, by the shorter way; a row that already does moves nothing. A drag or a
   scroll by the person ends a reveal where it is.
@@ -314,6 +336,16 @@ pub enum ListActivation {
 The note list's own matters, what a row's lines say, which row is marked and what a press does, are
 `docs/design/sidebars.md`'s and ticket #127's.
 
+## A header button
+
+`HeaderButton` (#135) is a button that shows a picture with no bar under it, as a sidebar's header holds: the
+notes sidebar's New Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while
+the mouse is over it and darker while it is held, with corners of radius 6, the same as the buttons that open the
+sidebars, which draw through the same code (`DrawnHeaderButton`). Its user places it by its top left corner with
+the part of the app area that shows, which clips it and is the only part that takes presses, so a button in a
+sliding sidebar slides with it. A primary press on it holds it, and the release over it presses it. It is
+described as a `Button` with its label while any of it shows. It has no keyboard focus stop yet (#129).
+
 ## The menu
 
 `Menu` is a column of items in a panel that floats over everything but a dialog.
@@ -334,6 +366,14 @@ impl Menu {
 
 pub enum MenuFrom { Control(Rect), Point(Point) }
 ```
+
+As #129 built it, `open` takes four values, as `clippy.toml` allows: `Menu::open(MenuContent { id, label, items },
+MenuOpening { from, within, by_key, time }, theme, fonts)`. Items are made with `MenuItem::item(key, label)` and
+`checked`, `enabled`, `destructive` and `with_second_line`. `MenuResponse` says `taken`, `redraw`, `chosen` and
+`closed`; `is_open`, `is_gone`, `wake_at` and `contains` are its other calls. A menu taller than its room is cut to
+the room and does not scroll yet (`docs/not-yet.md`), so the host contract's change for a scrolling menu below is
+not made either. The first user is the notebook switcher, which holds its menu and draws it after everything else
+the app draws.
 
 - **Items.** An item is 26 / 44 tall, and 40 / 58 with a second line. Its label is at 13 on 18 / 17 on 22, its
   second line at 11 on 14 / 13 on 16 in the secondary ink. From its leading side: 8 / 12, a column 16 / 20 wide for
@@ -395,11 +435,12 @@ pub enum MenuFrom { Control(Rect), Point(Point) }
   of one scroller may overlap, and the one set later lies over the other and takes the gestures that start where
   both lie. On iOS and macOS that is the order the hosts add their scroll views in.
 - The app answers `HitKind::Toolbar` over an open menu, as it does over the toolbar's menu now: no gesture of the
-  platform's begins there, and a finger's pan that starts there scrolls nothing under it.
+  platform's begins there, and a finger's pan that starts there scrolls nothing under it. (Built by #129.)
 - On a host that draws the selection, an open menu, a dialog and its scrim are drawn into `Frame::over_selection`,
-  as the toolbar is, so that the platform's selection lies beneath them.
+  as the toolbar is, so that the platform's selection lies beneath them. (Built by #129 for the menu.)
 
-The toolbar's more menu becomes this menu, which removes the row "The more menu as a column of items".
+The toolbar's more menu becomes this menu: #129 left that for later, and rewrote the row of `docs/not-yet.md` as
+"The more menu on the kit's menu".
 
 ## The text field
 
@@ -432,6 +473,14 @@ pub enum TextFieldShape { Capsule, Rounded }
 Its response says whether the event was taken, whether the text or the selection changed, and what its user must
 do: `Submitted` (Return), `Cancelled` (Escape), `WriteClipboard(String)`, `ReadClipboard`, and
 `TellTextInput(InputChanges)` for a change the platform did not make.
+
+As #130 built it, the field takes every event through one call, `handle_event(&HostEvent, FieldHost)`, where
+`FieldHost` carries the host's `KeyConventions`, the double click interval and whether the host draws the caret and
+the selection; the response holds `finished` (`FieldEnd::Submitted` or `Cancelled`), `clipboard`
+(`FieldClipboard::Write` or `Read`) and `tell_text_input`. `TextField` itself implements `TextInputDocument`, so a
+user hands `&mut field` to the host. The document is written without the fonts, so the field lays its text out
+again when its user calls `lay_out(fonts)`, before each event and frame, and the rectangles it answers between a
+write and that call are a step behind (`docs/not-yet.md`). The caret does not blink yet (`docs/not-yet.md`).
 
 - **Sizes.** 28 / 36 tall, with its text at 13 on 18 / 17 on 22, centred in its height. From its leading side: 10,
   the leading picture if it has one, 11 / 15 across, then 5, the text, and at the trailing side the clear button
@@ -524,6 +573,15 @@ pub struct DialogButton { pub key: u32, pub label: String, pub kind: DialogButto
 
   The focus starts on the field when there is one, on `Cancel` in a dialog with a `Destructive` button, and on the
   `Default` button otherwise. In a dialog the focus is drawn from the start, since no press put it there.
+- **As built** (#130): `Dialog::show(content, theme, time)` takes no fonts; `place((area, room), fonts)` lays it out,
+called before each event and frame, with the scrim over `area`. Its user says `set_accepts` beside `set_problem`, and
+`is_touched` says whether the text differs from what it opened with or Return met a disabled `Default` button, so
+that a user holds a problem back until then: New Notebook… does not open saying a name is needed. The dialog keeps
+the keyboard's focus among its own field and buttons itself, and the app's `KeyboardFocus` stays where it was
+underneath, so nothing needs giving back when it closes; `KeyboardFocus::enter` and `leave` are not used. A key
+with text that the field does not take answers `taken: false`, so that the host types it through the field's
+document, and its user offers it to nothing else. Its field is described with the problem as the field's `problem`.
+
 - **The pointer.** A press on a button holds it and its release presses it. A press anywhere else in the app area,
   on the panel or on the scrim, is taken and does nothing. The app answers `HitKind::Toolbar` everywhere while a
   dialog shows, and `Text` over its field's text, so that no gesture of the platform's begins under it and a
@@ -591,6 +649,17 @@ pub struct CalendarWords { pub months: [&'static str; 12], pub weekdays: [&'stat
 - **Described** as a `Calendar` labelled by what the day is for, with its days as `Day`s, each labelled in full, the
   chosen one `Marked` and today `On`, and its two buttons.
 
+As #132 built it: `Calendar::new(CalendarContent { id, label, chosen, today, words }, theme)`, then
+`lay_out_words(fonts)` before it is drawn and after an event that changed it; `handle_pointer` and `handle_key`
+answer a `CalendarResponse`, and `chosen()` gives the day. `CalendarDay` converts to and from days since the Unix
+epoch. The month and year are the calendar's value, as "November 2026", which a script reads. `CalendarPanel::open(
+content, CalendarPanelOpening { from, within, by_key, time }, theme, fonts)` is the mouse's panel; its response says
+`set: Option<CalendarDay>` or `cancelled`, and it closes itself on either. With a finger the calendar is the body of
+#130's `Dialog`, `DialogBody::Calendar(CalendarContent)`, whose `chosen_day()` its user reads when Set is pressed. The
+panel's buttons are drawn as a dialog's, with its sizes, `dialog_button_*`, and the calendar's own sizes are
+`calendar_day_size`, `calendar_header_height`, `calendar_weekday_height`, `calendar_circle_size`,
+`calendar_panel_padding` and `calendar_panel_corner_radius`.
+
 The kit works out the days of a month and their weekdays itself, by the Gregorian calendar, and holds no clock and
 no time zone: its user says which day is today.
 
@@ -602,8 +671,8 @@ and shrinks on. It gains:
 - **`Easing::CubicInOut`**: slow, fast, slow, as 4t³ in the first half and 1 − (−2t + 2)³ ⁄ 2 in the second. For a
   change that neither begins nor ends with the person's hand, such as chrome fading.
 - **`Eased`**: a number that goes from where it is to a goal over a time, by an easing: `Eased::start(from, to,
-  time, millis, easing)`, `value(time)`, `is_still(time)`. Started again while it moves, it goes on from where it
-  is. The list's reveal, a hover action's fade and the segment's slide, which has one of its own today, are each
+  time, Ease { millis, easing })`, `head_for(to, time)`, `value(time)`, `is_still(time)`, and `Eased::still(value)`.
+  Sent on to a new goal while it moves, it goes on from where it is (#127 built it). The list's reveal, a hover action's fade and the segment's slide, which has one of its own today, are each
   one.
 - **`SpringValue`**: a number that follows a goal on a spring and keeps its speed when the goal changes.
 
@@ -634,6 +703,7 @@ impl SpringValue {
 | A menu and the calendar's panel coming and going | `Theme::bar_motion`, as the toolbar |
 | A dialog and its scrim | `Theme::control_fade`: 150 ms in, 200 ms out, at one speed |
 | A list revealing a row (`Theme::list_reveal_millis`) | `Eased`, 180 ms, `CubicOut` |
+| A list's row gliding into its place from one pitch below, fading in (`List::glide_in`, #135) | `Eased`, 180 ms, `CubicOut` |
 | A row's hover action (`Theme::hover_action_fade_millis`) | `Eased`, 100 ms, `CubicOut` |
 
 Everything is worked out from the time of the frame about to be drawn, and a control asks for frames only while it
