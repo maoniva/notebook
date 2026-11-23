@@ -39,8 +39,9 @@ struct Changed {
 
 impl OpenLibrary {
     /// Takes in a change from another device: saves first, as an ordinary save with what `view` holds, any unsaved
-    /// edit to a notebook, note or block the change names, and any unsaved notebook name when it puts a notebook,
-    /// since names are unique across notebooks, so that the two never meet; sends storage the change and
+    /// edit to a note or block the change names, and any unsaved notebook change, since storage answers a change it
+    /// writes with every notebook as stored and names are unique across notebooks, so that the two never meet;
+    /// sends storage the change and
     /// waits for its answer; and gives what storage wrote and refused, with the patch [`OpenLibrary::apply_remote`]
     /// applies.
     ///
@@ -85,26 +86,24 @@ impl OpenLibrary {
     }
 
     fn unsaved_meets(&self, change: &RemoteChange) -> bool {
-        change
-            .items
-            .iter()
-            .any(|item| match (&item.id, &item.value) {
-                (ContentId::Notebook(notebook), value) => {
-                    self.saving.holds_notebook(*notebook)
-                        || (value.is_some() && self.saving.holds_a_notebook_put())
-                }
-                (ContentId::Note(note), _) => self.saving.holds_note(*note),
-                (ContentId::Block(block), value) => {
-                    let note_now = self.loaded_note_block(*block).map(|loaded| loaded.note);
-                    let note_then = match value {
-                        Some(Content::Block(note_block)) => Some(note_block.note),
-                        _ => None,
-                    };
-                    self.saving.holds(*block)
-                        || note_now.is_some_and(|note| self.saving.holds_note(note))
-                        || note_then.is_some_and(|note| self.saving.holds_note(note))
-                }
-            })
+        self.saving.holds_a_notebook_change()
+            || change
+                .items
+                .iter()
+                .any(|item| match (&item.id, &item.value) {
+                    (ContentId::Notebook(_), _) => false,
+                    (ContentId::Note(note), _) => self.saving.holds_note(*note),
+                    (ContentId::Block(block), value) => {
+                        let note_now = self.loaded_note_block(*block).map(|loaded| loaded.note);
+                        let note_then = match value {
+                            Some(Content::Block(note_block)) => Some(note_block.note),
+                            _ => None,
+                        };
+                        self.saving.holds(*block)
+                            || note_now.is_some_and(|note| self.saving.holds_note(note))
+                            || note_then.is_some_and(|note| self.saving.holds_note(note))
+                    }
+                })
     }
 
     fn remote_patch(&self, written: RemoteChangeWritten) -> RemoteChangeTaken {

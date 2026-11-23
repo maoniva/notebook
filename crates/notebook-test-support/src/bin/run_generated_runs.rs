@@ -5,43 +5,16 @@
 //! line for each seed that passes. Each that fails is shrunk to its shortest failing schedule, which is written out
 //! as a script with its seed; the program then goes on with the next seed, and exits with a failure once all have
 //! run if any failed.
+//!
+//! Each seed runs in a program of its own, this one started again with `--once` or `--shrunk` before the seed and
+//! the length, so that a run that never ends is stopped after 120 s, or its shrinking after 1,200 s,
+//! and fails with its seed while the seeds after it still run.
 
 use std::process::ExitCode;
 
-use notebook_test_support::GeneratedRun;
-
-const DEFAULT_SEEDS: [u64; 3] = [1000, 300, 60];
+use notebook_test_support::run_generated_runs;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let numbers: Option<Vec<u64>> = if arguments.is_empty() {
-        Some(DEFAULT_SEEDS.to_vec())
-    } else {
-        arguments.iter().map(|word| word.parse().ok()).collect()
-    };
-    let Some([first_seed, seeds, length]) = numbers.as_deref() else {
-        eprintln!("usage: run-generated-runs [<first-seed> <seeds> <length>]");
-        return ExitCode::from(2);
-    };
-    let mut failed = 0;
-    for seed in *first_seed..first_seed + seeds {
-        let run = GeneratedRun {
-            seed,
-            length: usize::try_from(*length).unwrap_or(usize::MAX),
-            last_steps: Vec::new(),
-        };
-        match run.run() {
-            Ok(()) => println!("seed {seed}: passed"),
-            Err(failure) => {
-                failed += 1;
-                println!("{failure}");
-            }
-        }
-    }
-    if failed == 0 {
-        ExitCode::SUCCESS
-    } else {
-        eprintln!("run-generated-runs: {failed} of {seeds} seeds failed");
-        ExitCode::FAILURE
-    }
+    run_generated_runs(&arguments)
 }

@@ -69,6 +69,26 @@ fn edits_that_overlap_or_insert_at_one_offset_keep_both_blocks() {
 }
 
 #[test]
+fn a_deletion_beside_text_that_could_match_either_side_keeps_both_blocks() {
+    assert_eq!(
+        merged(
+            Some(sketch("Book the hall c1.")),
+            sketch("Book the hall c1"),
+            sketch("Book the hal c1. d2.")
+        ),
+        kept_both(sketch("Book the hal c1. d2."), sketch("Book the hall c1"))
+    );
+    assert_eq!(
+        merged(
+            Some(sketch(".c1 hall")),
+            sketch("c1 hall"),
+            sketch(".d2 .c1 hal")
+        ),
+        kept_both(sketch(".d2 .c1 hal"), sketch("c1 hall"))
+    );
+}
+
+#[test]
 fn with_no_base_equal_text_is_kept_and_different_text_keeps_both() {
     assert_eq!(
         merged(None, sketch("a"), sketch("b")),

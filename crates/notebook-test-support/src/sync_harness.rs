@@ -23,8 +23,10 @@ use sync_test_server::contract::ContractServer;
 use crate::random::SeededNumbers;
 
 mod part_work_times;
+mod rounds_done;
 
 pub use part_work_times::{PartWorkTimes, TimedPartWork};
+pub use rounds_done::{RoundDone, RoundEnd};
 
 /// The time of the harness's server, and of each device's clock but for the device's own number of milliseconds
 /// after it, so that the first device's library is the oldest.
@@ -141,38 +143,6 @@ impl SyncEngineLink for HarnessLink {
 
 fn lock(queues: &Mutex<Queues>) -> std::sync::MutexGuard<'_, Queues> {
     queues.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Where a round the harness steps stops.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RoundEnd {
-    /// When the engine rests.
-    AtRest,
-    /// When the engine would store the bases of a push the server saved: the device crashes there.
-    CrashBeforeBasesAreStored,
-    /// When the engine rests, the reply to its first push lost after the server did its work.
-    AtRestLosingThePushReply,
-}
-
-/// What a round the harness stepped did.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct RoundDone {
-    /// How many items each remote change the engine sent held, in order.
-    pub remote_changes: Vec<usize>,
-    /// How many records the server saved or deleted.
-    pub records_pushed: usize,
-    /// Whether the device crashed where it was asked to.
-    pub crashed: bool,
-    /// Whether the reply to a push was lost, as it was asked to be.
-    pub push_reply_lost: bool,
-}
-
-impl RoundDone {
-    /// Whether the round changed anything on the device or the server.
-    #[must_use]
-    pub const fn changed_anything(&self) -> bool {
-        !self.remote_changes.is_empty() || self.records_pushed > 0
-    }
 }
 
 /// Who takes the engine's messages: the app, woken as by a thread, or storage itself, before any app is launched.
@@ -304,8 +274,12 @@ impl DeviceEngine {
                     self.rounds.take_part_work_answer(answer);
                 }
                 RoundStep::Tell(message) => {
-                    if let ToApp::RemoteChange { remote_change, .. } = &message {
-                        done.remote_changes.push(remote_change.items.len());
+                    match &message {
+                        ToApp::RemoteChange { remote_change, .. } => {
+                            done.remote_changes.push(remote_change.items.len());
+                        }
+                        ToApp::Status(status) => done.statuses.push(*status),
+                        ToApp::AskKeyStore(_) => {}
                     }
                     self.tell_app(message, app)?;
                 }

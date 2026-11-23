@@ -633,6 +633,11 @@ against, the row in storage. `notebook-library` holds no merge rule and does not
 - **An unsaved block the engine could not have seen** is covered the same way. A block made on this device and not
   yet saved may hold the order key an arriving block has. The save writes it; storage then refuses the arriving
   block, whose place is held; and the sync thread, reading again, finds both and repairs the keys ("Order keys").
+- **An unsaved notebook change is saved before every remote change.** Storage answers a change it writes with every
+  notebook as stored, which the library lists and names its open notebook by. A rename, a new notebook or a removed
+  one not yet saved would vanish from both, and a notebook then made under the name it held would meet it in one
+  save, which storage refuses whole (the generated runs of seeds 1044 and 1045). Such changes are rare, so the
+  extra save costs little. The script `an-unsaved-notebook-rename-outlasts-a-remote-change` shows it.
 - **Saving a note's edits, not every edit.** Typing in one note while a large pull applies to others forces no
   save. A change to the note being typed in forces one save for each remote change that names it, which is one
   save of the kind the app makes 800 ms after every edit, made sooner.
@@ -711,8 +716,12 @@ pushed like an edit.
 | `tombstone(version)` | The record was deleted on the server: an edit meets a delete ("Deleting") |
 | `notFound` | The server has no record and no tombstone of it, such as one pruned after 90 days: send it again as a create |
 
-A round makes at most 8 passes, so two devices that keep conflicting cannot loop for ever; what is left waits for the
-next round.
+A round makes at most 8 passes, so that a large push yields to pulls and to stopping, and two devices that keep
+conflicting cannot loop for ever. A round that stops there leaves the status "Syncing…", since the queue may still
+hold changes: when its last pass met no conflict, another round follows at once, pulling first and then pushing on,
+until a pass leaves the queue with nothing to send and the status says "Up to date"; when it met a conflict, what is
+left waits for the next round that a save, the server or a return to the front starts. A device joining with the
+large generated library's 20,152 records sends them in seven rounds, one after another.
 
 **A lost reply** leaves the queue row and the old version. The next push sends the same save against the old
 version and gets `conflict` with the record it already wrote; the merge finds local and remote equal and adopts the
@@ -770,7 +779,10 @@ and a block's place.
    of what remains, measured in characters; the edit replaces the base's middle with the side's middle.
 2. If either edit is empty, the other side's text is the result.
 3. If the edits do not overlap, both apply to the base. Two edits overlap when one starts before the other ends, or
-   when both start at the same text offset, even if both insert: nothing says whose text goes first.
+   when both start at the same text offset, even if both insert: nothing says whose text goes first. They also
+   overlap when the places each side's change could lie overlap so: a side's change could lie from the earliest
+   start to the latest end that a smallest character diff of it gives, matching kept characters as late as it can
+   and as early as it can (Myers's greedy diff, from either end).
 4. If they overlap, **both are kept**: the server's copy keeps the block's id and its text, and this device's text
    becomes a new block with a new id right after it, with its kind, indent and checked. Its order key is
    `between(server block's key, the next block's key)`.
@@ -781,6 +793,12 @@ and a block's place.
   bytes as everywhere else (ADR 0004). **Not grapheme clusters,** because which characters form a cluster depends on
   the Unicode version each build carries, and a merge must not depend on which build ran it. Two edits can meet
   inside a cluster, such as an accent added beside a letter changed; the text stays valid (`docs/not-yet.md`).
+- **Why the places a change could lie.** Rule 1 picks one way of matching the characters a side kept, and another
+  way can be as good: when the server's copy holds two devices' changes, ` c1. d2.` after a deleted letter, its
+  common end matches the base's `.` of ` c1.` to the `.` of ` d2.`, so this device's deletion of the `.` of ` c1.`
+  seems to fall outside the server's edit and takes D's `.`. Text whose matching is ambiguous next to the other
+  side's edit keeps both versions instead. The edits still apply as rule 1 reduces them, so formats of characters
+  the wider places hold still merge. The script `a-deletion-at-the-end-of-typed-text-stays-in-that-text` shows it.
 - **The server's copy keeps the id** because it is already on the other devices: only the new block is new
   anywhere.
 - Generated: no text lost (every character either side inserted is in the result, in the merged block or the new
@@ -1591,7 +1609,10 @@ How the contract runs (#152):
   removes it, by an edit or by deleting or moving its note, so a piece in a note deleted on a device that never
   showed it is owed, which is how "an edit that met a delete is present" is checked. `sync all` takes up to 8 turns,
   as four devices need five turns for an edit that met a permanent delete to come back everywhere. `livetree task
-  test` runs seeds 1 to 8 of 40 entries; `livetree task generated-runs` runs 300 more of 60. Against the Worker,
+  test` runs seeds 1 to 8 of 40 entries; `livetree task generated-runs` runs 300 more of 60, each seed in a program
+  of its own, so that a run that never ends fails with its seed after 120 s, its shrinking after 1,200 s, and the
+  seeds after it still run; such a seed is not shrunk, and its schedule is found by running its script lines one by
+  one. Against the Worker,
   `GeneratedRun::run_once_on` runs one schedule through `notebook-sync-net`, unshrunk, since the Worker keeps each
   run's library.
 - **Against the real Worker**: the contract scenarios, through the plain client above, and one two-device run of the

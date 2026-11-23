@@ -95,7 +95,7 @@ impl NotebookApp {
         if let Some(view) = self.view.as_mut() {
             for put_note in change.put_notes {
                 if let Some(index) = notes.iter().position(|summary| summary.id == *put_note) {
-                    view.insert_note(index, *put_note);
+                    view.insert_note(view_index_after(view, &notes[..index]), *put_note);
                     if let Some(note_list) = self.sidebars.note_list.as_mut() {
                         note_list.glide_in(index, self.last_event_time);
                     }
@@ -118,4 +118,15 @@ impl NotebookApp {
             .loaded_note_block(block)
             .map(|note_block| &note_block.block)
     }
+}
+
+fn view_index_after(
+    view: &notebook_view::NotebookView,
+    before: &[notebook_store::NoteSummary],
+) -> usize {
+    before
+        .iter()
+        .rev()
+        .find_map(|summary| view.notes().iter().position(|entry| entry.id == summary.id))
+        .map_or(0, |held| held + 1)
 }
