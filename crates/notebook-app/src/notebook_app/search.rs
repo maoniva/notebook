@@ -24,6 +24,20 @@ impl NotebookApp {
             .map(notebook_notes_sidebar::SearchField::text)
     }
 
+    /// Whether the note list shows the answer to a search for what the search field holds, or nothing is searched.
+    ///
+    /// The search runs on the storage thread and the app never waits for it, so this is how a measurement sees that
+    /// the answer is in.
+    #[must_use]
+    pub fn search_is_answered(&self) -> bool {
+        let text = self.model.search_text();
+        text.is_empty()
+            || self
+                .library
+                .search_results()
+                .is_some_and(|results| results.text == text && self.library.text_searched() == text)
+    }
+
     pub(super) fn search_field_has_focus(&self) -> bool {
         self.keyboard_focus.focused() == SEARCH_FIELD
             && self
@@ -219,30 +233,28 @@ impl NotebookApp {
         }
     }
 
-    /// Follows a change of the search text: empties the field when an action emptied the text, and sends the search
-    /// after what is unsaved, so that the search index holds what is on screen.
+    /// Follows a change of the search text: empties the field when an action such as making a note emptied the text,
+    /// giving the keyboard's focus back to the notebook view, and sends the search after what is unsaved, so that the
+    /// search index holds what is on screen.
     pub(super) fn follow_search_text(&mut self, before: &str) {
         let text = self.model.search_text().to_owned();
         if text == before {
             return;
         }
-        if let Some(field) = self
+        let emptied_by_an_action = self
             .sidebars
             .search_field
-            .as_mut()
-            .filter(|field| field.text() != text)
-        {
-            field.clear();
-            field.lay_out(&mut self.fonts);
+            .as_ref()
+            .is_some_and(|field| field.text() != text);
+        if emptied_by_an_action {
+            if let Some(field) = self.sidebars.search_field.as_mut() {
+                field.clear();
+                field.lay_out(&mut self.fonts);
+            }
             if self.keyboard_focus.focused() == SEARCH_FIELD {
-                self.requests
-                    .push(HostRequest::TextInput(TextInputRequest::Changed(
-                        host_contract::InputChanges {
-                            text: true,
-                            selection: true,
-                            geometry: true,
-                        },
-                    )));
+                let before = self.keyboard_focus.focused();
+                self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::App);
+                self.follow_keyboard_focus(before, self.last_event_time);
             }
         }
         if !text.is_empty() {

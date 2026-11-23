@@ -1025,9 +1025,9 @@ its note, tried for that gathering, saved a quarter at most and was left out.
 
 The storage thread answers one request at a time, so a save or a read sent during a search waits for it. A search
 is sent when the person types in the search field, when no key is being typed into the notebook view, and the one
-save that can meet it is the one 800 ms after the last edit. The search ticket sets the budget for a search in
-`docs/architecture.md` from these numbers (`docs/not-yet.md` has the row on a long search holding the storage
-thread).
+save that can meet it is the one 800 ms after the last edit. Ticket #136 set the budget in `docs/architecture.md`,
+"Searching": 95 in 100 letters typed reach the frame that shows their answer within 50 ms, measured at 25 to 35 ms
+on the large generated library (`docs/not-yet.md` has the row on a long search holding the storage thread).
 
 ## Reading a note
 
@@ -1476,6 +1476,11 @@ name become that name, the name with 2 and the name with 3. A library with `Jour
 would still fail at the index, and be refused with its file unchanged. No build has let a person make a second
 notebook, and the Swift app's names, which the import brought, were already unique by this comparison, so no file
 is known to hold two notebooks of one name.
+
+The search index is `from_version_10.sql`: ticket #136 built it with search, as library file version 11. The step is
+`block_search` and its three triggers, written as `schema.sql` writes them, then FTS5's `'rebuild'`, which fills
+the index from every block the file holds. Its saved file of version 10 is searched once upgraded, and finds what
+its blocks hold.
 
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:

@@ -65,8 +65,9 @@ impl NotebookApp {
                 None => header.hide(time),
             }
         }
+        let opening = self.model.open_sidebars().notes;
         if let Some(field) = self.sidebars.search_field.as_mut() {
-            if shows {
+            if shows || opening {
                 field.place(
                     (place.content, NoteList::search_field_top(place.content)),
                     place.shown,

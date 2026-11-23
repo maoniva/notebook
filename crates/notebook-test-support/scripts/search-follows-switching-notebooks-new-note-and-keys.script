@@ -1,0 +1,66 @@
+# Ctrl+F gives the search field the keyboard's focus, from the notebook view or with the notes sidebar closed, which
+# it opens. Switching notebooks keeps what the field holds and searches the notebook switched to. Escape in the
+# field empties it, and a second Escape gives the focus back to the notebook view. Making a note empties the field
+# and the note list comes back as it was.
+notebook "Journal"
+note
+  body "Plum jam"
+note
+  body "Pears"
+notebook "Work"
+note
+  body "Plumber on Monday"
+note
+  body "Invoices"
+note
+  body "Plum tree order"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+
+refresh
+window gains focus
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+press key control "f"
+expect handled
+wait 400 ms
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect text field "Search" is focused
+type "plum"
+refresh
+expect list "Note List" holds list row "Plum jam"
+expect menu button "Journal" reads "1 result"
+
+click menu button "Journal"
+refresh
+click menu item "Work"
+refresh
+expect text field "Search" reads "plum"
+expect list "Note List" holds list row "Plumber on Monday", list row "Plum tree order" marked
+expect menu button "Work" reads "2 results"
+
+press key control "f"
+press key escape
+refresh
+expect text field "Search" reads ""
+expect text field "Search" is focused
+expect list "Note List" counts 3 rows
+press key escape
+refresh
+expect text area "Notebook" is focused
+
+press key control "f"
+type "invoice"
+refresh
+expect list "Note List" holds list row "Invoices"
+press key control "n"
+refresh
+expect text field "Search" reads ""
+expect list "Note List" holds list row "Plumber on Monday", list row "Invoices", list row "Plum tree order", list row "New Note" marked
+expect caret at note 4 block 1 offset 0
+expect text area "Notebook" is focused
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
