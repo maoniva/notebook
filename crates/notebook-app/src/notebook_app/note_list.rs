@@ -324,10 +324,7 @@ impl NotebookApp {
         let rising = self
             .sidebars
             .strip_keyboard
-            .get_or_insert(Eased::still_easing(
-                f64::from(keyboard),
-                FOOT_FOLLOWS_KEYBOARD,
-            ));
+            .get_or_insert_with(|| Eased::still_easing(f64::from(keyboard), FOOT_FOLLOWS_KEYBOARD));
         if rising.goal().total_cmp(&f64::from(keyboard)).is_ne() {
             rising.head_for(f64::from(keyboard), time);
         }

@@ -1,4 +1,4 @@
-use std::fmt;
+use std::fmt::{self, Write as _};
 use std::io::Write;
 
 use geometry::Point;
@@ -67,15 +67,16 @@ impl DriftLog {
         let mut controls = String::from("controls:\n");
         for control in self.app.control_descriptions().as_slice() {
             let rect = control.rect;
-            controls.push_str(&format!(
-                "control {:?} {:?} at {} {} {} by {}\n",
+            let _ = writeln!(
+                controls,
+                "control {:?} {:?} at {} {} {} by {}",
                 control.role,
                 control.label,
                 rect.origin.x.round(),
                 rect.origin.y.round(),
                 rect.size.width.round(),
                 rect.size.height.round()
-            ));
+            );
         }
         if *last_controls != controls {
             self.destination

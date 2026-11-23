@@ -103,10 +103,7 @@ fn with_the_clock_standing_still_notes_made_one_after_another_have_ids_in_that_o
     }
 
     assert_eq!(
-        (
-            made_ids[0][0] < made_ids[0][1],
-            &made_ids[0] == &made_ids[1]
-        ),
+        (made_ids[0][0] < made_ids[0][1], made_ids[0] == made_ids[1]),
         (true, true)
     );
 }

@@ -17,8 +17,9 @@ use crate::{
 /// and for each frame presented, with the times, for measuring.
 pub const FRAME_LOG_VARIABLE: &str = "NOTEBOOK_FRAME_LOG";
 
-/// The environment variable that asks a program to write its controls' places on the frame log too
-/// ([`DriftLog::logging_controls`]), so that a run of the real program can find a control by its role and label.
+/// The environment variable that asks a program to write its controls' places on the frame log too.
+///
+/// See [`DriftLog::logging_controls`]: a run of the real program can then find a control by its role and label.
 pub const CONTROL_LOG_VARIABLE: &str = "NOTEBOOK_CONTROL_LOG";
 
 /// The environment variable that fixes the app's clock.
