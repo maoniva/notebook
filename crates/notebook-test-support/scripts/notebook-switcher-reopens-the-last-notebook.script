@@ -1,0 +1,36 @@
+# The current notebook is kept on the device: the app launched again on the same library file opens in the notebook
+# the person was last in, with its note list, the notebook switcher naming it and its viewport anchor, so the caret is at the start of the
+# first block whose top is in the viewport.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body "Order paper"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect menu button "Journal" reads "1 note"
+click menu button "Journal"
+refresh
+click menu item "Work"
+refresh
+expect menu button "Work" reads "2 notes"
+wait 300 ms
+refresh
+
+close window
+expect saves saved, saved
+expect window closes
+
+launch again
+refresh
+expect menu button "Work" reads "2 notes"
+expect list "Note List" holds list row "Plan the launch", list row "Order paper" marked
+expect note 2 blocks body "Order paper"
+expect caret at note 2 block 1 offset 0

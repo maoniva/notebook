@@ -38,6 +38,24 @@ impl DescribesControls for NotebookApp {
         {
             toolbar.describe(&mut descriptions);
         }
-        descriptions
+        self.mark_focused(descriptions)
+    }
+}
+
+impl NotebookApp {
+    fn mark_focused(&self, descriptions: ControlDescriptions) -> ControlDescriptions {
+        let focused = self.keyboard_focus.focused();
+        if focused == self.keyboard_focus.main() {
+            return descriptions;
+        }
+        let mut marked = ControlDescriptions::default();
+        for description in descriptions.as_slice() {
+            let mut description = description.clone();
+            if description.id == focused {
+                description.states = description.states.with(ControlState::Focused);
+            }
+            marked.push(description);
+        }
+        marked
     }
 }

@@ -1,0 +1,55 @@
+# Ctrl+Tab takes the keyboard's focus out of the notebook view, where Tab indents, to the next stop among the
+# controls, and Tab goes on from stop to stop: the button that opens the notes sidebar, the note list and the
+# notebook switcher. While the focus is off the notebook view, it is not focused and draws no caret, and text input
+# stops. Return on the notebook switcher opens its menu with its first item highlighted, and choosing in it leaves
+# the focus on the switcher. A key the focused control does not take, such as Delete, does nothing to the notes.
+# Escape gives the focus back to the notebook view, and text input starts again.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect text area "Notebook" is focused
+expect caret at note 1 block 1 offset 6
+expect text input requests start, changed geometry
+
+press key control tab
+expect handled
+expect text input requests stop
+refresh
+expect text area "Notebook" is plain
+expect no caret drawn
+press key tab
+expect list "Note List" is focused
+press key tab
+expect menu button "Journal" is focused
+
+press key backspace
+expect note 1 blocks body "Monday"
+press key return
+expect handled
+refresh
+expect menu "Journal" holds menu item "Journal" on focused, menu item "Work"
+press key down
+press key return
+refresh
+expect menu button "Work" is focused
+expect note 1 blocks body "Plan the launch"
+wait 300 ms
+refresh
+
+press key escape
+expect handled
+expect text input requests start, changed text and selection
+refresh
+expect text area "Notebook" is focused
+expect caret drawn at 402 346
