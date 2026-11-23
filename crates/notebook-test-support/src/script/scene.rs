@@ -330,8 +330,9 @@ fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> 
         let date = values.word("a written day as yyyy-mm-dd")?;
         let millis = utc_time(&date.text, "00:00:00")?.unix_millis();
         dates.written = Some(
-            i32::try_from(millis.div_euclid(86_400_000))
-                .map_err(|_| format!("the written day {} is out of range", date.text))?,
+            i32::try_from(millis.div_euclid(86_400_000)).map_err(|error| {
+                format!("the written day {} is out of range: {error}", date.text)
+            })?,
         );
     }
     if values.next_is("modified") {

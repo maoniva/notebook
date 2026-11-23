@@ -42,7 +42,6 @@ impl NotebookApp {
         );
     }
 
-    /// Offers `event` to the open menu, the notebook switcher's or the note order menu, which takes events first.
     pub(super) fn open_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         if let Some(response) = self
             .sidebars
@@ -50,7 +49,11 @@ impl NotebookApp {
             .as_mut()
             .and_then(|switcher| switcher.menu_takes_event(event))
         {
-            return self.follow_menu_choice(response.redraw, response.action, (response.taken, event.time));
+            return self.follow_menu_choice(
+                response.redraw,
+                response.action,
+                (response.taken, event.time),
+            );
         }
         let response = self
             .sidebars

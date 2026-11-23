@@ -71,9 +71,11 @@ A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `num
 `checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then its spans, if any, in
 order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
 then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The
-notes are created an
-hour apart, in the order written, and every id and order key is fixed, so a written library is the same on every
-run.
+notes are created an hour apart, in the order written, from 2026-01-01 00:00:00 in UTC, and every id and order key
+is fixed, so a written library is the same on every run. A note is modified when it was created, and has no written
+day, unless its line says otherwise: `note written <yyyy-mm-dd>` gives it that written day, and
+`note modified at <yyyy-mm-dd> <hh:mm:ss>` that modified time, in UTC, and both may follow `note` in that order, as
+in `note written 2025-12-20 modified at 2026-01-05 09:00:00`.
 
 The notes belong to one notebook named "Notebook written in a script" unless the script names notebooks: each
 `notebook "<name>"` line starts a notebook, and the notes after it, up to the next, are its own. Notes before the

@@ -6,6 +6,7 @@
 //! anchor, so a height that changes above the viewport moves the viewport offset and never what is on screen.
 
 mod far_places;
+mod note_order;
 mod note_texts;
 mod notebook_view;
 mod placing;

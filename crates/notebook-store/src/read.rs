@@ -94,7 +94,6 @@ fn saved_note_order(database: &mut impl Database) -> Result<NoteOrder, StoreErro
     })
 }
 
-/// The notes of a notebook to read, with their heights in an environment, in a note order.
 #[derive(Clone, Copy)]
 struct ReadNotes {
     notebook_row: i64,
@@ -304,8 +303,7 @@ fn launch_anchor(
         ),
         &notebook,
     )?;
-    last
-        .first()
+    last.first()
         .map(|row| anchor_from_row(row, None, None))
         .transpose()
 }

@@ -1,7 +1,7 @@
 use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
-use notebook_model::{NoteOrder, 
-    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NotebookId, Selection,
+use notebook_model::{
+    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
     TextOffset, TextPosition,
 };
 

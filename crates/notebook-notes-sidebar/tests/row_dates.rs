@@ -43,7 +43,7 @@ fn a_row_shows_the_year_of_a_note_from_another_year() {
     assert_eq!(row_date(leap_day, NOON_22_NOVEMBER_2026), "Feb 29, 2000");
 }
 
-fn note_with_dates(written: Option<i32>) -> NoteSummary {
+const fn note_with_dates(written: Option<i32>) -> NoteSummary {
     NoteSummary {
         id: NoteId::new(Id::from_bytes([1; 16])),
         created: hours_before_noon(24 * 3),

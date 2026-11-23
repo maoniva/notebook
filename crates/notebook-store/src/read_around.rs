@@ -13,7 +13,9 @@ pub fn read_around(
 ) -> Result<BlocksAround, StoreError> {
     in_read_transaction(database, |database| {
         let rows = database.run(
-            &format!("SELECT n.notebook_row, {NOTE_PLACE_COLUMNS} FROM notes AS n WHERE n.id = :note_id"),
+            &format!(
+                "SELECT n.notebook_row, {NOTE_PLACE_COLUMNS} FROM notes AS n WHERE n.id = :note_id"
+            ),
             &[(":note_id", id_value(request.note.id()))],
         )?;
         let row = rows.first().ok_or(StoreError::UnknownNote)?;

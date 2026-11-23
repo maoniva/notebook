@@ -20,7 +20,8 @@ pub struct NotePlace {
 }
 
 /// The columns of `notes` that a [`NotePlace`] is read from after its notebook row, in order, for a table named `n`.
-pub const NOTE_PLACE_COLUMNS: &str = "n.note_row, n.id, n.created, n.modified, n.written_or_created_day";
+pub const NOTE_PLACE_COLUMNS: &str =
+    "n.note_row, n.id, n.created, n.modified, n.written_or_created_day";
 
 /// The note place in the columns of [`NOTE_PLACE_COLUMNS`] from column `first` on, in `notebook_row`.
 pub fn note_place_from_row(
@@ -65,8 +66,7 @@ pub struct WalkStart {
 }
 
 /// The columns a [`WalkStart`] is read from, for `notes` named `n` and `blocks` named `b`.
-pub const WALK_START_COLUMNS: &str =
-    "n.notebook_row, n.note_row, n.id, n.created, n.modified, n.written_or_created_day, b.order_key";
+pub const WALK_START_COLUMNS: &str = "n.notebook_row, n.note_row, n.id, n.created, n.modified, n.written_or_created_day, b.order_key";
 
 /// The start of a walk from a row that holds the columns of [`WALK_START_COLUMNS`] from column `first` on.
 pub fn walk_start_from_row(
@@ -192,7 +192,10 @@ fn next_note(
     ];
     match way.note_order {
         NoteOrder::Written => {
-            bound.push((":written_or_created_day", Value::Integer(note.written_or_created_day)));
+            bound.push((
+                ":written_or_created_day",
+                Value::Integer(note.written_or_created_day),
+            ));
             bound.push((":created", time_value(note.created)));
         }
         NoteOrder::Created => bound.push((":created", time_value(note.created))),

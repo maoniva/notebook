@@ -8,8 +8,6 @@ use crate::support::{Asker, CREATED, ENVIRONMENT, block_id, new_library, note_id
 
 const ORDERS: [NoteOrder; 3] = [NoteOrder::Written, NoteOrder::Created, NoteOrder::Modified];
 
-/// Four notes of two blocks each, blocks numbered from 0 in created order, whose written, created and modified orders
-/// all differ: note 1 has a written day long before the others were created.
 fn notes_in_three_orders() -> Save {
     let mut save = notebook_save(4, 2);
     let modified = [4000, 1001, 3000, 2000];
@@ -48,14 +46,22 @@ fn launch(asker: &mut Asker, note_order: Option<NoteOrder>) -> LaunchedNotebook 
 fn note_numbers(notes: &[NoteId]) -> Vec<u32> {
     notes
         .iter()
-        .map(|note| (0..4).find(|number| note_id(*number) == *note).expect("a note"))
+        .map(|note| {
+            (0..4)
+                .find(|number| note_id(*number) == *note)
+                .expect("a note")
+        })
         .collect()
 }
 
 fn block_numbers(blocks: &[BlockId]) -> Vec<u32> {
     blocks
         .iter()
-        .map(|block| (0..8).find(|number| block_id(*number) == *block).expect("a block"))
+        .map(|block| {
+            (0..8)
+                .find(|number| block_id(*number) == *block)
+                .expect("a block")
+        })
         .collect()
 }
 
@@ -65,9 +71,18 @@ fn the_read_at_launch_gives_the_notes_in_the_order_it_names() {
     let orders = ORDERS.map(|order| {
         let notebook = launch(&mut asker, Some(order));
         assert_eq!(notebook.note_order, order);
-        note_numbers(&notebook.notes.iter().map(|note| note.id).collect::<Vec<_>>())
+        note_numbers(
+            &notebook
+                .notes
+                .iter()
+                .map(|note| note.id)
+                .collect::<Vec<_>>(),
+        )
     });
-    assert_eq!(orders, [vec![1, 0, 2, 3], vec![0, 1, 2, 3], vec![1, 3, 2, 0]]);
+    assert_eq!(
+        orders,
+        [vec![1, 0, 2, 3], vec![0, 1, 2, 3], vec![1, 3, 2, 0]]
+    );
 }
 
 #[test]
@@ -85,7 +100,10 @@ fn with_no_saved_anchor_a_notebook_opens_at_the_last_block_of_the_last_note_in_t
         let anchor = launch(&mut asker, Some(order))
             .viewport_anchor
             .expect("an anchor");
-        (note_numbers(&[anchor.note])[0], block_numbers(&[anchor.block])[0])
+        (
+            note_numbers(&[anchor.note])[0],
+            block_numbers(&[anchor.block])[0],
+        )
     });
     assert_eq!(anchors, [(3, 7), (3, 7), (0, 1)]);
 }
@@ -148,7 +166,10 @@ fn the_blocks_around_a_place_are_read_across_notes_in_the_order_the_read_names()
             place_index,
             ..
         })) => {
-            let ids: Vec<BlockId> = blocks.iter().map(|note_block| note_block.block.id()).collect();
+            let ids: Vec<BlockId> = blocks
+                .iter()
+                .map(|note_block| note_block.block.id())
+                .collect();
             assert_eq!((block_numbers(&ids), place_index), (vec![6, 7, 4, 5, 0], 2));
         }
         other => panic!("the blocks around the place are read, not {other:?}"),

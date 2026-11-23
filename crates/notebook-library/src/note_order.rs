@@ -53,7 +53,8 @@ impl OpenLibrary {
         if let Some(kept) = kept {
             self.keep_run_beside(kept);
         }
-        self.awaited.retain(|(_, awaited)| !matches!(awaited, AwaitedAnswer::Blocks(_)));
+        self.awaited
+            .retain(|(_, awaited)| !matches!(awaited, AwaitedAnswer::Blocks(_)));
         for (_, awaited) in &mut self.awaited {
             if let AwaitedAnswer::Around(_, notes_since) = awaited {
                 *notes_since = NotesSinceSent::Moved;
@@ -76,7 +77,8 @@ impl OpenLibrary {
         let start_loaded = kept_range.start > 0 || self.reaches_start;
         let end_loaded = kept_range.end < self.loaded_blocks.len() || self.reaches_end;
         self.reaches_start = start_loaded && note_place(first_note) == Some(0);
-        self.reaches_end = end_loaded && note_place(last_note) == Some(notes.len().saturating_sub(1));
+        self.reaches_end =
+            end_loaded && note_place(last_note) == Some(notes.len().saturating_sub(1));
         self.loaded_blocks.truncate(kept_range.end);
         for let_go in self.loaded_blocks.drain(..kept_range.start) {
             self.list_numbering_before_loaded
@@ -85,9 +87,11 @@ impl OpenLibrary {
     }
 }
 
-/// The blocks of `blocks`, one run in some note order, that stay one run in the order of `notes`: those of `kept`'s
-/// note and of the notes around it that are still next to each other.
-fn run_in_order_beside(blocks: &[NoteBlock], kept: BlockId, notes: &[NoteSummary]) -> Option<Range<usize>> {
+fn run_in_order_beside(
+    blocks: &[NoteBlock],
+    kept: BlockId,
+    notes: &[NoteSummary],
+) -> Option<Range<usize>> {
     let groups: Vec<Range<usize>> = blocks
         .chunk_by(|ahead, behind| ahead.note == behind.note)
         .scan(0, |start, group| {
@@ -103,9 +107,7 @@ fn run_in_order_beside(blocks: &[NoteBlock], kept: BlockId, notes: &[NoteSummary
             .iter()
             .position(|summary| summary.id == blocks[group.start].note)
     };
-    let next_to = |before: &Range<usize>, after: &Range<usize>| {
-        matches!((note_place(before), note_place(after)), (Some(a), Some(b)) if a + 1 == b)
-    };
+    let next_to = |before: &Range<usize>, after: &Range<usize>| matches!((note_place(before), note_place(after)), (Some(a), Some(b)) if a + 1 == b);
     let mut first = kept_group;
     while first > 0 && next_to(&groups[first - 1], &groups[first]) {
         first -= 1;

@@ -97,7 +97,7 @@ fn put_note(database: &mut impl Database, note: &NoteToPut) -> Result<(), StoreE
             (":modified", time_value(note.modified)),
             (
                 ":written",
-                note.written.map_or(Value::Null, |day| number_value(day)),
+                note.written.map_or(Value::Null, number_value),
             ),
         ],
     )?;

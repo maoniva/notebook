@@ -72,9 +72,10 @@ pub struct NotesSidebarHeaderResponse {
     pub opens_note_order_menu: bool,
 }
 
-/// The band at the top of the notes sidebar, holding the New Note button at its trailing end and the note order
-/// button before it, level with the button that opens the sidebar, and sliding with the sidebar. The note order
-/// button opens a menu of the three note orders, with a check mark on the current one.
+/// The band at the top of the notes sidebar, holding the New Note button and the note order button before it.
+///
+/// The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note order button
+/// opens a menu of the three note orders, with a check mark on the current one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesSidebarHeader {
     new_note: HeaderButton,

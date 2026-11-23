@@ -791,11 +791,11 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    FROM notes AS n
    LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row
    WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
-   ORDER BY n.created, n.id;
+   ORDER BY n.written_or_created_day, n.created, n.id;
    ```
 
-   This is the statement for the created order; the other two differ only in `ORDER BY` ("The note order in every
-   read"). It walks the order's index and looks each height up by its key. It reads one row per note and no
+   This is the statement for the written order; the created and modified orders differ only in `ORDER BY` ("The
+   note order in every read"). It walks the order's index and looks each height up by its key. It reads one row per note and no
    block, and it is everything the note list shows: a row's preview and its dates.
 4. **The anchor.** The notebook's row in `saved_viewport_anchors`, with the block's id, its note and its order key.
    `height_above_in_note` is returned only when its `environment_row` is this one. If there is no saved anchor, or
@@ -812,10 +812,11 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    WHERE note_row = :note_row AND order_key >= :order_key
    ORDER BY order_key LIMIT :remaining;
 
-   -- when the note runs out before :remaining does: the next note
+   -- when the note runs out before :remaining does: the next note in the note order, here the written order
    SELECT note_row, id FROM notes
-   WHERE notebook_row = :notebook_row AND deleted IS NULL AND (created, id) > (:created, :note_id)
-   ORDER BY created, id LIMIT 1;
+   WHERE notebook_row = :notebook_row AND deleted IS NULL
+       AND (written_or_created_day, created, id) > (:written_or_created_day, :created, :note_id)
+   ORDER BY written_or_created_day, created, id LIMIT 1;
 
    -- and its blocks from the start
    SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
@@ -835,16 +836,10 @@ for more blocks with the same step 5 from another block.
 Every read that goes from note to note takes the note order as a value in its request: the read at launch, the
 blocks beside a block, the blocks around a place, and search. `notebook-store` holds, for each of the three orders,
 the columns of "The note order", and writes them into the two places a statement names an order: the `ORDER BY` of
-the notes, and the comparison that finds the next or previous note. For the written order the walk's statement is:
-
-```sql
-SELECT note_row, id FROM notes
-WHERE notebook_row = :notebook_row AND deleted IS NULL
-    AND (written_or_created_day, created, id) > (:written_or_created_day, :created, :note_id)
-ORDER BY written_or_created_day, created, id LIMIT 1;
-```
-
-and for the modified order `(modified, id) > (:modified, :note_id)` with `ORDER BY modified, id`. The values a
+the notes, and the comparison that finds the next or previous note. For the written order the walk's statement is
+the one of "Reading at launch", step 5; for the created order it is `(created, id) > (:created, :note_id)` with
+`ORDER BY created, id`, and for the modified order `(modified, id) > (:modified, :note_id)` with
+`ORDER BY modified, id`. The values a
 walk compares with are the note's own, read from its row inside the read's transaction, never passed in: the app
 may hold a modified time that is not saved yet, and the order storage walks is always the order of what is stored.
 
@@ -859,14 +854,18 @@ three moments, and tells storage nothing but what it would save anyway:
 | When | What the app does | What storage is asked |
 |---|---|---|
 | A save is answered that changed a note's `modified`, under the modified order, or its `written`, under the written order | Moves the note to its new place among the notes it holds, in the notebook view and the note list at once | Nothing: the save was the write, and the new place follows from the values saved |
-| The person chooses another note order | Sorts the notes it holds by the new order | Nothing to read; the next save writes `saved_choices` |
+| The person chooses another note order | Saves what is unsaved, then sorts the notes it holds by the new order, as `notebook-library`'s `put_notes_in_order` does after every save | Nothing to read: the save writes `saved_choices` too |
 | A note is added, deleted, restored or moved to another notebook | Puts it in, or takes it out of, the notes it holds | The save that writes it |
 
 A note moves when its save is answered and not when the person types, as the owner decided, so the order on screen
 is the order a read would walk. Replies are taken in in the order their requests were sent ("When the app
 waits"), so a read answered before the save is taken in before the note moves, and a read sent after it walks the
-new order. A read's reply names the order it walked; one that walked an order the app has since changed is not
-taken in, as a read of more whose edge an edit changed is not.
+new order. A read that walked an order the app has since changed is not taken as it came: ticket #131 built this by
+moments rather than by naming the order in the reply. When notes move, `notebook-library` stops waiting for the reads
+of more blocks at either end, so their replies are not taken in, and a read around a far place answered after the
+move keeps only the run beside its place that is one run in the new order. Notes move only while no block, note or
+notebook is unsaved, since their place follows from what is stored; a save that is refused leaves them where they
+are until one is answered.
 
 **What a note moving does to what is stored: nothing.**
 
@@ -879,7 +878,8 @@ taken in, as a read of more whose edge an edit changed is not.
   moves to the end of the notebook view, and after a change of order the block being read does not move.
   `height_above_in_note` is a height inside the anchor's note, which no reordering touches.
 - **The loaded blocks** are one run in notebook order. After a move, the blocks that are no longer beside the
-  anchor's note in the new order are let go of, and the blocks now beside it are read by the next frame's reads
+  anchor's note in the new order are let go of (under the modified order, the note of the block under the caret
+  while the viewport shows it), and the blocks now beside it are read by the next frame's reads
   ahead, as after any scroll, with the request "the blocks beside a block", which now walks the new order.
 
 ## Reading the notebooks
@@ -957,7 +957,7 @@ SELECT n.id, b.id, b.block_row, b.text
 FROM hits CROSS JOIN notes AS n ON n.note_row = hits.note_row
 CROSS JOIN blocks AS b ON b.note_row = hits.note_row AND b.order_key = hits.order_key
 WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
-ORDER BY n.created, n.id;
+ORDER BY n.written_or_created_day, n.created, n.id;
 ```
 
 - `first_block_holding_term` has a row for each term and each note that holds it, with the order key of the first

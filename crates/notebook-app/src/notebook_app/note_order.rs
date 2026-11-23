@@ -12,8 +12,6 @@ impl NotebookApp {
         }
     }
 
-    /// Follows a note order the person chose: saves what is unsaved, so that the notes are placed by what is
-    /// stored, and puts the notes in the new order with no read.
     pub(super) fn follow_note_order(&mut self, before: NoteOrder, time: HostTime) {
         let note_order = self.model.note_order();
         if note_order == before {
@@ -24,9 +22,6 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    /// Moves the notes whose saved dates no longer place them where they are, in the library, the notebook view and
-    /// the note list at once, keeping the block under the caret where it is on screen when the viewport shows it, and
-    /// the viewport anchor's block otherwise.
     pub(super) fn follow_moved_notes(&mut self) {
         let kept = self.block_kept_on_screen();
         let kept_anchor = kept.and_then(|block| self.view.as_ref()?.viewport_anchor_on(block));
@@ -63,6 +58,9 @@ impl NotebookApp {
         let in_viewport = view.blocks_in_viewport();
         caret_block
             .filter(|block| in_viewport.iter().any(|placed| placed.block == *block))
-            .or_else(|| view.viewport_anchor().map(|anchor: ViewportAnchor| anchor.block))
+            .or_else(|| {
+                view.viewport_anchor()
+                    .map(|anchor: ViewportAnchor| anchor.block)
+            })
     }
 }

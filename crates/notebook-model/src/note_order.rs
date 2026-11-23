@@ -38,7 +38,7 @@ impl NoteDates {
     #[must_use]
     pub fn written_or_created_day(&self) -> i64 {
         self.written
-            .map_or(self.created.unix_millis() / DAY_MILLIS, i64::from)
+            .map_or_else(|| self.created.unix_millis() / DAY_MILLIS, i64::from)
     }
 }
 
