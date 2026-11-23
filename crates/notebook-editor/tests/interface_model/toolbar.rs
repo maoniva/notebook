@@ -1,4 +1,6 @@
-use notebook_editor::{Action, Ask, CaretMovement, InterfaceModel, NamedAction, ToolbarShowing};
+use notebook_editor::{
+    Action, Ask, CaretMovement, InterfaceModel, NamedAction, OpenSidebars, ToolbarShowing,
+};
 use notebook_model::{Formats, Selection};
 
 use super::{FixedNotebook, apply, at, caret, model_with};
@@ -114,9 +116,9 @@ fn cancel_hides_the_toolbar_and_keeps_the_selection() {
 }
 
 #[test]
-fn cancel_with_the_toolbar_hidden_is_not_taken() {
+fn cancel_with_the_toolbar_hidden_and_no_sidebar_open_is_not_taken() {
     let mut notebook = FixedNotebook::of(&[(1, "abc")]);
-    let mut model = model_with(caret(1, "abc", 1));
+    let mut model = model_with(caret(1, "abc", 1)).with_open_sidebars(OpenSidebars::default());
 
     let cancelled = apply(&mut model, NamedAction::Cancel, &mut notebook);
 

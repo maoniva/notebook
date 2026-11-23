@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
 use host_contract::WindowGrowth;
-use notebook_editor::Sidebar;
+use notebook_editor::{ChromeRegion, Sidebar};
 
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
@@ -28,7 +28,23 @@ pub enum SidebarStep {
     ExpectLeastWindowSize(Size),
     /// The growths of the window the app asked for since the last such expectation, each its left and its right.
     ExpectWindowGrowths(Vec<(f32, f32)>),
+    /// How opaque each named chrome region is drawn now.
+    ExpectChromeOpacities(Vec<(ChromeRegion, f32)>),
 }
+
+/// The chrome regions as a script names them.
+pub const CHROME_REGION_NAMES: &[(&str, ChromeRegion)] = &[
+    ("notes sidebar", ChromeRegion::Sidebar(Sidebar::Notes)),
+    ("info sidebar", ChromeRegion::Sidebar(Sidebar::Info)),
+    (
+        "notes sidebar button",
+        ChromeRegion::SidebarButton(Sidebar::Notes),
+    ),
+    (
+        "info sidebar button",
+        ChromeRegion::SidebarButton(Sidebar::Info),
+    ),
+];
 
 const GROWTHS: &[(&str, WindowGrowth)] = &[
     ("on either side", WindowGrowth::EitherSide),
@@ -67,7 +83,24 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
         )))
     }),
     ("expect window growths", read_window_growths),
+    ("expect opacity of", read_chrome_opacities),
 ];
+
+fn read_chrome_opacities(values: &mut Values) -> Result<Step, String> {
+    let mut opacities = Vec::new();
+    loop {
+        let region = values.one_of(
+            "notes sidebar, info sidebar, notes sidebar button or info sidebar button",
+            CHROME_REGION_NAMES,
+        )?;
+        let opacity = values.number("an opacity from 0 to 1")?;
+        opacities.push((region, opacity));
+        if !values.next_is(",") {
+            return Ok(Step::Sidebar(SidebarStep::ExpectChromeOpacities(opacities)));
+        }
+        values.exactly(",")?;
+    }
+}
 
 fn read_sidebar_shown(values: &mut Values, sidebar: Sidebar) -> Result<Step, String> {
     let shown = rect(values)?;

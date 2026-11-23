@@ -31,3 +31,7 @@ type "."
 expect note 1 blocks body "Notes: bold plain!!." bold 7 to 11 highlight 17 to 19
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -53,3 +53,7 @@ expect notes sidebar shown 0 0 400 by 800 progress 1
 expect text column 400 0 688 by 800
 expect least window size 840 by 360
 expect window growths none
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -63,3 +63,7 @@ input method commits "ab"
 expect note 1 blocks body "Eggs", body "Milk crèmepqab" bold 13 to 15
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

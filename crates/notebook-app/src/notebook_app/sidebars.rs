@@ -12,7 +12,7 @@ use notebook_drawing::{
     INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
     NOTES_SIDEBAR_WIDTHS, SIDE_MARGIN,
 };
-use notebook_editor::{Action, NamedAction, OpenSidebars, Sidebar};
+use notebook_editor::{Action, ChromeRegion, NamedAction, OpenSidebars, Sidebar};
 use notebook_store::{SavedSidebar, SavedSidebars};
 use notebook_view::ViewportAnchor;
 
@@ -32,6 +32,7 @@ pub struct ShownSidebars {
     over_edge: bool,
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
     pub(super) date_pressed: bool,
+    pub(super) chrome: super::chrome_fading::ChromeFading,
 }
 
 impl NotebookApp {
@@ -154,6 +155,7 @@ impl NotebookApp {
             .with_buttons(true, true)
             .opened(sides_of(open), room(state), time);
         self.sidebars.sidebars = Some(sidebars);
+        self.advance_chrome(time);
         self.note_text_column_laid_out(state);
         self.make_note_list(time);
     }
@@ -299,18 +301,35 @@ impl NotebookApp {
     }
 
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
-        if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
-            sidebars.draw(paper, display_list);
+        let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
+            self.draw_strip(paper, display_list);
+            self.draw_note_list(paper, display_list);
+            self.draw_info_sidebar(display_list);
+            return;
+        };
+        let mut notes = DisplayList::new();
+        sidebars.draw_panel(SidebarSide::Left, paper, &mut notes);
+        self.draw_note_list(paper, &mut notes);
+        self.draw_faded_chrome(ChromeRegion::Sidebar(Sidebar::Notes), notes, display_list);
+        let mut info = DisplayList::new();
+        sidebars.draw_panel(SidebarSide::Right, paper, &mut info);
+        self.draw_info_sidebar(&mut info);
+        self.draw_faded_chrome(ChromeRegion::Sidebar(Sidebar::Info), info, display_list);
+        for (side, sidebar) in [
+            (SidebarSide::Left, Sidebar::Notes),
+            (SidebarSide::Right, Sidebar::Info),
+        ] {
+            let mut button = DisplayList::new();
+            sidebars.draw_button(side, &mut button);
+            self.draw_faded_chrome(ChromeRegion::SidebarButton(sidebar), button, display_list);
         }
-        self.draw_strip(paper, display_list);
-        self.draw_note_list(paper, display_list);
-        self.draw_info_sidebar(display_list);
     }
 
     pub(super) fn drain_sidebar_requests(&mut self) {
         if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
             sidebars.drain_requests(&mut self.requests);
         }
+        self.chrome_frames();
         if let Some(strip) = self.sidebars.strip.as_mut() {
             strip.drain_requests(&mut self.requests);
         }

@@ -30,3 +30,7 @@ refresh
 expect note count 1
 expect note 1 blocks body ""
 expect list "Note List" counts 1 rows
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

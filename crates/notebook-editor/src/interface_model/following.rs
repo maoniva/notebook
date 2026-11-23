@@ -34,6 +34,9 @@ impl Action {
             | Self::EndPlatformSelectionDrag
             | Self::StartKeyboardCaretFloat
             | Self::EndKeyboardCaretFloat
+            | Self::ShowChrome
+            | Self::RestChrome
+            | Self::KeepSidebarInFull(_)
             | Self::GoToNote(_)
             | Self::SettleSidebars(_) => false,
         }
@@ -62,6 +65,9 @@ impl Action {
             | Self::StartPlatformSelectionDrag
             | Self::StartKeyboardCaretFloat
             | Self::EndKeyboardCaretFloat
+            | Self::ShowChrome
+            | Self::RestChrome
+            | Self::KeepSidebarInFull(_)
             | Self::DragSelection(_)
             | Self::ToggleCheckedAt(_)
             | Self::LiftListItem(_)

@@ -29,3 +29,7 @@ expect note 2 blocks body "Milk"
 press keys for redo
 expect note 2 blocks body "Milk and bread"
 refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

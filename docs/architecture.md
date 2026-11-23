@@ -362,7 +362,11 @@ other than the scroll.
 - The provisional budget for a key press to its frame was the next screen refresh. Xvfb has no refresh to wait for,
   so the budget stood for one at 60 Hz with 16.7 ms until ticket #79 set it to 36 ms for the graphics card (the
   last bullet), and it asks that each key is presented in one frame: the frame drawn after a key holds the edit and
-  the caret together, so a key in one frame never shows its glyph without its caret. It lets 1 key in 100 over the
+  the caret together, so a key in one frame never shows its glyph without its caret. A key's own frame is the first
+  presented after it whose work started after the key arrived, since the app handles a key and draws on one thread;
+  the key is in one frame when no frame drawn before it was presented first. The time to its frame is to its own
+  frame, and frames after it belong to other animations, such as the chrome fading as typing hides it (#138), so
+  they are not counted against the key. It lets 1 key in 100 over the
   budget, because drawing and presenting are most of the time and a frame the platform is slow to take would
   otherwise fail the check on noise; on the processor the slowest of 1,000 keys took 15.0 ms.
 - The provisional budget for saving was 5 ms. The measured budget is tighter for 95 saves in 100 and lets 5 in 100

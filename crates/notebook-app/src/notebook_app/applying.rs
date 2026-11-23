@@ -339,6 +339,7 @@ impl NotebookApp {
         }
         self.follow_open_sidebars(before.model.open_sidebars(), time);
         self.follow_dates_read(before.model.dates_read());
+        self.follow_chrome();
         self.start_text_input();
     }
 

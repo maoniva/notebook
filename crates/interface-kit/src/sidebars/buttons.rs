@@ -139,27 +139,33 @@ impl Sidebars {
     }
 
     pub(super) fn draw_buttons(&self, display_list: &mut DisplayList) {
-        for (side, picture) in [
-            (SidebarSide::Left, LEFT_SIDEBAR),
-            (SidebarSide::Right, RIGHT_SIDEBAR),
-        ] {
-            let Some(place) = self.button_place(side) else {
-                continue;
-            };
-            let look = if self.buttons.held == Some(side) {
-                HeaderButtonLook::Held
-            } else if self.buttons.hovered == Some(side) {
-                HeaderButtonLook::Hovered
-            } else {
-                HeaderButtonLook::Plain
-            };
-            DrawnHeaderButton {
-                place,
-                picture,
-                look,
-            }
-            .draw(&self.theme, display_list);
+        for side in [SidebarSide::Left, SidebarSide::Right] {
+            self.draw_button(side, display_list);
         }
+    }
+
+    /// Draws the button of `side`, if it is shown, so that its user may draw each button apart from the rest.
+    pub fn draw_button(&self, side: SidebarSide, display_list: &mut DisplayList) {
+        let Some(place) = self.button_place(side) else {
+            return;
+        };
+        let look = if self.buttons.held == Some(side) {
+            HeaderButtonLook::Held
+        } else if self.buttons.hovered == Some(side) {
+            HeaderButtonLook::Hovered
+        } else {
+            HeaderButtonLook::Plain
+        };
+        let picture = match side {
+            SidebarSide::Left => LEFT_SIDEBAR,
+            SidebarSide::Right => RIGHT_SIDEBAR,
+        };
+        DrawnHeaderButton {
+            place,
+            picture,
+            look,
+        }
+        .draw(&self.theme, display_list);
     }
 }
 
