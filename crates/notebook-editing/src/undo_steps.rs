@@ -223,16 +223,15 @@ impl UndoSteps {
             blocks.iter().any(|block| step.names_block(*block))
                 || step.notes().iter().any(|note| notes.contains(note))
         };
-        let mut cut = false;
-        if let Some(newest) = self.done.iter().rposition(touched) {
+        let newest_done = self.done.iter().rposition(touched);
+        let soonest_redone = self.undone.iter().rposition(touched);
+        if let Some(newest) = newest_done {
             self.done.drain(..=newest);
-            cut = true;
         }
-        if let Some(soonest_redone) = self.undone.iter().rposition(touched) {
-            self.undone.drain(..=soonest_redone);
-            cut = true;
+        if let Some(soonest) = soonest_redone {
+            self.undone.drain(..=soonest);
         }
-        if cut {
+        if newest_done.is_some() || soonest_redone.is_some() {
             self.end_step();
         }
     }

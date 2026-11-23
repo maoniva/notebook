@@ -13,8 +13,8 @@ use notebook_store::{Save, ViewportAnchorToSave};
 
 use crate::generated_library::write_library_file;
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::HostKind;
 use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize, SidebarsAtFirstLaunch};
+use crate::script::scene::{HostKind, Scene};
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::SavedAnchor;
 
@@ -33,6 +33,18 @@ pub(super) struct AppSettings {
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
 }
 
+impl AppSettings {
+    /// The settings the scene gives the app.
+    pub(super) const fn of(scene: &Scene) -> Self {
+        Self {
+            launched_at: scene.launched_at,
+            default_text_size: scene.default_text_size,
+            blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
+            sidebars_at_first_launch: scene.sidebars_at_first_launch,
+        }
+    }
+}
+
 /// What the app a run launches syncs through.
 pub(super) enum LaunchedSync<'a> {
     Nothing,
@@ -40,6 +52,21 @@ pub(super) enum LaunchedSync<'a> {
     Device(&'a mut DeviceSync),
     /// A scripted sync engine, made anew at each launch and kept here.
     Scripted(&'a mut Option<ScriptedSync>),
+}
+
+impl<'a> LaunchedSync<'a> {
+    /// A device's engine when the run is a device's, else a scripted engine kept in `scripted` when `scripted_wanted`.
+    pub(super) const fn chosen(
+        device: Option<&'a mut DeviceSync>,
+        scripted_wanted: bool,
+        scripted: &'a mut Option<ScriptedSync>,
+    ) -> Self {
+        match (device, scripted_wanted) {
+            (Some(device), _) => Self::Device(device),
+            (None, true) => Self::Scripted(scripted),
+            (None, false) => Self::Nothing,
+        }
+    }
 }
 
 pub(super) fn launched_app(
@@ -127,11 +154,9 @@ impl super::ScriptRun {
             write_library_file(save, &self.library_path)
                 .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))?;
         }
-        let sync = match (self.sync.as_mut(), self.scripted_sync.is_some()) {
-            (Some(device), _) => LaunchedSync::Device(device),
-            (None, true) => LaunchedSync::Scripted(&mut self.scripted_sync),
-            (None, false) => LaunchedSync::Nothing,
-        };
+        let scripted_wanted = self.scripted_sync.is_some();
+        let sync =
+            LaunchedSync::chosen(self.sync.as_mut(), scripted_wanted, &mut self.scripted_sync);
         let app = launched_app(&self.library_path, self.app_settings, &self.storage, sync)?;
         self.requests.clear();
         self.last_refresh_drew = None;

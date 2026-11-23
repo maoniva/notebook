@@ -69,7 +69,7 @@ impl ScriptedSync {
             return Err(format!("the library file holds no block {block:?}"));
         };
         let mut parts = note_block.block.into_parts();
-        parts.text = text.to_owned();
+        text.clone_into(&mut parts.text);
         parts.spans = Vec::new();
         let block = Block::new(parts).map_err(|error| error.to_string())?;
         let item = RemoteItem {
@@ -108,10 +108,10 @@ impl ScriptedSync {
                 stored: None,
                 answer,
             }))
-            .map_err(|_| "the storage thread has ended".to_owned())?;
+            .map_err(|ended| format!("the library file cannot be read: {ended}"))?;
         answered
             .recv()
-            .map_err(|_| "the storage thread did not answer".to_owned())?
+            .map_err(|unanswered| format!("the library file cannot be read: {unanswered}"))?
             .map_err(|error| format!("the library file cannot be read: {error}"))
     }
 }
@@ -133,7 +133,7 @@ impl PartWork for ReadContent {
         let read = outcome.and_then(|()| {
             stored.ok_or_else(|| StoreError::BadRow("the read did not run".to_owned()))
         });
-        answer.send(read).ok();
+        let _sent_unless_the_step_stopped_waiting = answer.send(read);
     }
 }
 

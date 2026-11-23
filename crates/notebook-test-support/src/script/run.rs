@@ -119,18 +119,13 @@ impl ScriptRun {
         let names = LibraryNames::of(&save);
         let mut sync = prepared_library(save, &path, device).map_err(failure)?;
         let storage = RecordedStorage::default();
-        let app_settings = AppSettings {
-            launched_at: scene.launched_at,
-            default_text_size: scene.default_text_size,
-            blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
-            sidebars_at_first_launch: scene.sidebars_at_first_launch,
-        };
+        let app_settings = AppSettings::of(scene);
         let mut scripted_sync = None;
-        let launched_sync = match (sync.as_mut(), scene.sync_engine_scripted) {
-            (Some(device), _) => LaunchedSync::Device(device),
-            (None, true) => LaunchedSync::Scripted(&mut scripted_sync),
-            (None, false) => LaunchedSync::Nothing,
-        };
+        let launched_sync = LaunchedSync::chosen(
+            sync.as_mut(),
+            scene.sync_engine_scripted,
+            &mut scripted_sync,
+        );
         let app = launched_app(&path, app_settings, &storage, launched_sync).map_err(failure)?;
         let Some(host) = open_host(
             app,
