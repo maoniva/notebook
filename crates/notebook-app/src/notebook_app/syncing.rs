@@ -167,8 +167,8 @@ impl NotebookApp {
             changed_notes: &taken.changed_notes,
         };
         self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
-        self.keep_selection_within_its_blocks(time);
         self.bring_view_up_to_date();
+        self.keep_selection_within_its_blocks(time);
         self.requests.push(HostRequest::Frame);
         self.tell_engine(ToEngine::ChangeApplied {
             change,
@@ -182,9 +182,20 @@ impl NotebookApp {
             return;
         };
         let run = self.library.loaded_run();
+        let on_screen = self
+            .view
+            .as_ref()
+            .and_then(|view| view.viewport_anchor())
+            .and_then(|anchor| run.block(anchor.block))
+            .or_else(|| run.blocks.first())
+            .map(|loaded| loaded.block.id());
         let within = |position: TextPosition| {
             let Some(loaded) = run.block(position.block) else {
-                return position;
+                return on_screen.map_or(position, |block| TextPosition {
+                    block,
+                    text_offset: TextOffset::START,
+                    ..position
+                });
             };
             let text = loaded.block.text();
             let mut byte = position.text_offset.get().min(text.len());

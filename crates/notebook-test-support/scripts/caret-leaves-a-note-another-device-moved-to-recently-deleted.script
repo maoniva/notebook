@@ -1,0 +1,39 @@
+# A remote change that moves the note holding the caret to Recently Deleted puts the caret at the start of the block
+# kept on screen, so typing goes into a note the person sees rather than into the one they can no longer see. Found
+# by a generated run (seed 191).
+
+devices A B
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: click list row 1
+on A: refresh
+on A: press keys for move to note end
+on A: refresh
+on B: right click list row 1
+on B: refresh
+on B: click menu item "Delete"
+on B: refresh
+on B: click button "Delete"
+on B: refresh
+on B: wait 800 ms
+sync B
+sync A
+on A: refresh
+on A: expect note count 1
+on A: expect caret at note 1 block 1 offset 0
+on A: type "Call "
+on A: expect note 1 blocks body "Call Plan the launch", body "Book the hall"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on B: refresh

@@ -13,6 +13,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "run-generated-runs"
+path = "src/bin/run_generated_runs.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "generate-library"
 path = "src/bin/generate_library.rs"
 test = false
