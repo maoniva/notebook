@@ -85,6 +85,10 @@ notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
+notebook-sync = { path = "../notebook-sync" }
+notebook-sync-contract = { path = "../notebook-sync-contract" }
+sync-protocol = { path = "../sync-protocol" }
+sync-test-server = { path = "../sync-test-server" }
 notebook-toolbar = { path = "../notebook-toolbar" }
 png = "=0.18.1"
 

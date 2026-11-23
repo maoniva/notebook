@@ -1,0 +1,42 @@
+# Two devices hold the same library. Text typed and saved on A reaches B when A syncs and then B does, and text
+# typed on B reaches A the same way. A device takes another's change in as a remote change, and its sync status
+# says it is up to date once a round has nothing left to send or take.
+
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: expect caret at note 1 block 1 offset 4
+on A: type " and bread"
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+on A: expect sync status up to date
+on B: expect note 1 blocks body "Milk"
+
+sync B
+on B: expect library writes remote change writing 2 refusing 0
+on B: expect note 1 blocks body "Milk and bread"
+on B: expect sync status up to date
+on B: refresh
+on B: expect frame
+
+on B: press keys for move to line end
+on B: type " and jam"
+on B: wait 800 ms
+on B: expect saves saved
+sync all
+on A: expect note 1 blocks body "Milk and bread and jam"
+on B: expect note 1 blocks body "Milk and bread and jam"
+on A: expect library notebooks "Notebook written in a script" with 1 note
+on B: expect library notebooks "Notebook written in a script" with 1 note
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

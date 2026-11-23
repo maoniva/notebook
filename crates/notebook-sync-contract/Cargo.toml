@@ -1,0 +1,23 @@
+[package]
+name = "notebook-sync-contract"
+description = "The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-sync-contract"
+path = "tests/main.rs"
+
+[dependencies]
+notebook-model = { path = "../notebook-model" }
+notebook-store = { path = "../notebook-store" }
+
+[lints]
+workspace = true

@@ -1302,6 +1302,10 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   and Select All read the note they go to and wait for it, and so does Undo or Redo of a step whose note is not
   loaded, and the new note action reading the newest note. A wait takes in every reply that comes before the one
   waited for, in the order they were sent, and lays out every block they brought, since the key acts on them.
+- **For a remote change**, where the interface thread takes one in from the sync engine: it waits for
+  `ApplyRemoteChange`, and first for the save of any unsaved edit the change meets, so that no save is sent between
+  writing the change and taking it into the open library ("Writing a remote change"; `docs/design/sync.md`,
+  "Applying a slice").
 
 Everything else is taken in without waiting: a reply is taken in when it has come, at the next `WokenByThread`, frame,
 scroll or other event, whichever is first. A wait of the list above takes in the replies before it too.
@@ -1637,9 +1641,9 @@ pub trait PartWork: Send {
   `Storage` or `StorageLink`. The sender is another end of the one channel the storage thread reads, which carries
   an internal `Arrival`, either a request with its number or part work, so the two kinds keep the order they were
   sent in. `StorageServer::part_work_sender` gives one before the thread starts, and
-  `start_storage_thread_with_file_parts` returns it beside `Storage`. That keeps `StorageRequest` plain data, which
-  is compared and copied, keeps the interface thread the one caller of requests through `Storage`, and keeps test
-  links (`Storage::over`) free of part work. The sync thread holds the sender; the thread ends at `Close`, or when
+  `start_storage_thread_with_file_parts` returns it beside `Storage`. That keeps the interface thread the one caller
+  of requests through `Storage`, and keeps test links (`Storage::over`) free of part work. `StorageRequest` is not
+  compared or copied: `ApplyRemoteChange` carries the engine's receipt, which is code (below). The sync thread holds the sender; the thread ends at `Close`, or when
   `Storage` and every sender are dropped.
 - **It answers by itself.** Storage calls `run` inside the transaction, then commits, or rolls back when `run`
   failed, and then calls `finish` once with the outcome, so an answer sent from `finish` never tells of a write that
@@ -1661,6 +1665,34 @@ pub trait PartWork: Send {
   request (`docs/design/sync.md`, "Applying a slice").
 - **Nothing but review keeps a part's statements to its own tables** (`docs/not-yet.md`). Rule 4 lets the sync
   engine keep its statements in one module, `crates/notebook-sync/src/sync_tables.rs`.
+
+### Writing a remote change
+
+`StorageRequest::ApplyRemoteChange(Box<RemoteChange>)` writes what another device changed (#153; `docs/design/sync.md`,
+"Applying a slice"). The interface thread sends it and waits for its answer, as for a save. A `RemoteChange` names
+nothing of the engine's:
+
+| Part | What it is |
+|---|---|
+| `items: Vec<RemoteItem>` | Each `RemoteItem` is a notebook, note or block (`ContentId`); its whole value as a `Content`, or `None` when it is removed; `read_change_number`, its number in the change queue when the engine read it, or `None` when it was not queued; and `stays_queued` |
+| `receipt: Box<dyn RemoteChangeReceipt>` | The engine's work, `run(&mut PartTransaction, written: &[ContentId])`, which storage runs after the items, told which were written |
+
+In one write transaction storage takes the items in order. Each whose change number is still the one read is
+written inside a savepoint: a notebook and a note by the save's own puts, a block by the save's upsert without freeing
+its place, a removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
+block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the savepoint, and
+the item is refused with those whose number moved. A written item's queue row, which its own trigger raised, is
+removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
+
+The answer, `StorageAnswer::RemoteChangeWritten`, gives the items written and the ids refused, and, when anything
+was written, every notebook as the launch read lists them and each note a written item names or holds or held a
+block of, as a `StoredNote` (its notebook, its summary with no saved height, and its deleted state) or `None` when it
+is gone, so the open library follows the change without another read.
+
+Storage's tests, on real files, show an item not queued written and left unqueued, one that stays queued keeping its
+row, one whose number moved refused while the rest are written, a held place and a missing note refused, a receipt
+that fails leaving nothing written, and the notes of the answer (`notebook-store-sqlite`'s `remote_change.rs`).
+`notebook-sync`'s `applying_a_slice.rs` shows the engine's receipt landing in the same transaction.
 
 ## Rebuilding
 

@@ -1,0 +1,338 @@
+use std::cmp::Ordering;
+
+use notebook_editing::{NotePlace, Patch, PutNote};
+use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition, Time};
+use notebook_store::{
+    Content, ContentId, RemoteChange, RemoteChangeWritten, StorageAnswer, StorageRequest,
+    StoreError, StoredNote,
+};
+
+use crate::open_library::{AwaitedAnswer, OpenLibrary};
+use crate::saving::ViewToSave;
+
+/// What storage wrote of a remote change, and the patch that brings the open library in step with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteChangeTaken {
+    /// The items storage refused, for the engine to read and merge again.
+    pub refused: Vec<ContentId>,
+    /// The blocks of the open notebook the change puts, whether or not they are loaded: what to lay out again. It is
+    /// not an undo step.
+    pub put: Vec<NoteBlock>,
+    /// The loaded blocks the change removes or moves.
+    pub remove: Vec<BlockId>,
+    /// The notes the open notebook gains.
+    pub put_notes: Vec<NoteId>,
+    /// The notes the open notebook loses.
+    pub remove_notes: Vec<NoteId>,
+    /// The notes of the open notebook whose summary the change gave anew.
+    pub changed_notes: Vec<NoteId>,
+    written: Option<RemoteChangeWritten>,
+}
+
+#[derive(Default)]
+struct Changed {
+    put: Vec<NoteBlock>,
+    remove: Vec<BlockId>,
+    put_notes: Vec<NoteId>,
+    remove_notes: Vec<NoteId>,
+}
+
+impl OpenLibrary {
+    /// Takes in a change from another device: saves first, as an ordinary save with what `view` holds, any unsaved
+    /// edit to a notebook, note or block the change names, so that the two never meet; sends storage the change and
+    /// waits for its answer; and gives what storage wrote and refused, with the patch [`OpenLibrary::apply_remote`]
+    /// applies.
+    ///
+    /// A failure of storage refuses every item.
+    pub fn write_remote_change(
+        &mut self,
+        change: RemoteChange,
+        view: Option<ViewToSave>,
+        now: Time,
+    ) -> RemoteChangeTaken {
+        let ids: Vec<ContentId> = change.items.iter().map(|item| item.id).collect();
+        if self.unsaved_meets(&change) {
+            self.save(view, now);
+        }
+        self.remote_written = None;
+        self.send(
+            StorageRequest::ApplyRemoteChange(Box::new(change)),
+            AwaitedAnswer::RemoteChange,
+        );
+        self.wait_for_replies();
+        match self.remote_written.take() {
+            Some(Ok(written)) => self.remote_patch(written),
+            Some(Err(_)) | None => RemoteChangeTaken {
+                refused: ids,
+                put: Vec::new(),
+                remove: Vec::new(),
+                put_notes: Vec::new(),
+                remove_notes: Vec::new(),
+                changed_notes: Vec::new(),
+                written: None,
+            },
+        }
+    }
+
+    pub(crate) fn take_in_remote_written(&mut self, answer: Result<StorageAnswer, StoreError>) {
+        self.remote_written = Some(answer.and_then(|answer| match answer {
+            StorageAnswer::RemoteChangeWritten(written) => Ok(*written),
+            other => Err(StoreError::BadRow(format!(
+                "storage answered {other:?} to a remote change"
+            ))),
+        }));
+    }
+
+    fn unsaved_meets(&self, change: &RemoteChange) -> bool {
+        change
+            .items
+            .iter()
+            .any(|item| match (&item.id, &item.value) {
+                (ContentId::Notebook(notebook), _) => self.saving.holds_notebook(*notebook),
+                (ContentId::Note(note), _) => self.saving.holds_note(*note),
+                (ContentId::Block(block), value) => {
+                    let note_now = self.loaded_note_block(*block).map(|loaded| loaded.note);
+                    let note_then = match value {
+                        Some(Content::Block(note_block)) => Some(note_block.note),
+                        _ => None,
+                    };
+                    self.saving.holds(*block)
+                        || note_now.is_some_and(|note| self.saving.holds_note(note))
+                        || note_then.is_some_and(|note| self.saving.holds_note(note))
+                }
+            })
+    }
+
+    fn remote_patch(&self, written: RemoteChangeWritten) -> RemoteChangeTaken {
+        let mut patch = Changed::default();
+        let mut changed_notes = Vec::new();
+        if let Some(notebook) = self.notebook.as_ref() {
+            for (note, stored) in &written.notes {
+                let in_open = stored
+                    .as_ref()
+                    .filter(|stored| stored.notebook == notebook.id && stored.deleted.is_none());
+                let held = notebook.notes.iter().any(|summary| summary.id == *note);
+                match (held, in_open) {
+                    (true, Some(_)) => changed_notes.push(*note),
+                    (true, None) => {
+                        patch.remove_notes.push(*note);
+                        patch.remove.extend(
+                            self.loaded_blocks
+                                .iter()
+                                .filter(|loaded| loaded.note == *note)
+                                .map(|loaded| loaded.block.id()),
+                        );
+                    }
+                    (false, Some(_)) => {
+                        patch.put_notes.push(*note);
+                        changed_notes.push(*note);
+                    }
+                    (false, None) => {}
+                }
+            }
+            for item in &written.written {
+                let ContentId::Block(block) = item.id else {
+                    continue;
+                };
+                let put = match &item.value {
+                    Some(Content::Block(note_block)) => Some(note_block),
+                    _ => None,
+                };
+                let loaded = self.loaded_note_block(block);
+                let goes_in_open = put.filter(|put| {
+                    changed_notes.contains(&put.note)
+                        || (!patch.remove_notes.contains(&put.note)
+                            && notebook.notes.iter().any(|summary| summary.id == put.note))
+                });
+                if loaded.is_some() && !patch.remove.contains(&block) {
+                    patch.remove.push(block);
+                }
+                if let Some(put) = goes_in_open {
+                    patch.remove.retain(|removed| *removed != block);
+                    patch.put.push(put.clone());
+                }
+            }
+        }
+        RemoteChangeTaken {
+            refused: written.refused.clone(),
+            put: patch.put,
+            remove: patch.remove,
+            put_notes: patch.put_notes,
+            remove_notes: patch.remove_notes,
+            changed_notes,
+            written: Some(written),
+        }
+    }
+
+    /// Applies to the open library what storage wrote of a remote change, as [`OpenLibrary::write_remote_change`]
+    /// gave it: the notebooks, the summaries of its notes, and the blocks it puts and removes among the loaded
+    /// blocks, where the loaded blocks reach. Nothing it applies is unsaved, and it is no undo step.
+    pub fn apply_remote(&mut self, taken: &RemoteChangeTaken) {
+        let Some(written) = taken.written.as_ref() else {
+            return;
+        };
+        let Some(notes) = self.follow_remote_notes(written) else {
+            return;
+        };
+        self.apply_remote_blocks(taken, &notes);
+    }
+
+    fn follow_remote_notes(&mut self, written: &RemoteChangeWritten) -> Option<Vec<NoteId>> {
+        if let Some(notebooks) = &written.notebooks {
+            self.notebooks.clone_from(notebooks);
+        }
+        let notebook = self.notebook.as_mut()?;
+        if let Some(listed) = self
+            .notebooks
+            .iter()
+            .find(|listed| listed.id == notebook.id)
+        {
+            notebook.name.clone_from(&listed.name);
+        }
+        for (note, stored) in &written.notes {
+            let in_open = stored
+                .as_ref()
+                .filter(|stored| stored.notebook == notebook.id && stored.deleted.is_none());
+            follow_note(&mut notebook.notes, *note, in_open, self.note_order);
+        }
+        Some(notebook.notes.iter().map(|summary| summary.id).collect())
+    }
+
+    fn apply_remote_blocks(&mut self, taken: &RemoteChangeTaken, notes: &[NoteId]) {
+        let remove: Vec<BlockId> = self
+            .loaded_blocks
+            .iter()
+            .filter(|loaded| {
+                !notes.contains(&loaded.note) || taken.remove.contains(&loaded.block.id())
+            })
+            .map(|loaded| loaded.block.id())
+            .collect();
+        let mut kept: Vec<NoteBlock> = self
+            .loaded_blocks
+            .iter()
+            .filter(|loaded| !remove.contains(&loaded.block.id()))
+            .cloned()
+            .collect();
+        let put: Vec<NoteBlock> = taken
+            .put
+            .iter()
+            .filter(|put| self.reaches_where_loaded(&mut kept, put, notes))
+            .cloned()
+            .collect();
+        let Some(any_block) = put
+            .first()
+            .or_else(|| self.loaded_blocks.first())
+            .map(|note_block| note_block.block.id())
+        else {
+            return;
+        };
+        let patch = Patch {
+            put_notes: self.places_of_notes_put(&put, &remove, notes),
+            put,
+            remove,
+            remove_notes: Vec::new(),
+            selection: Selection::caret(TextPosition::start_of(any_block)),
+        };
+        notebook_editing::apply_patch(&mut self.loaded_blocks, &patch);
+    }
+
+    fn reaches_where_loaded(
+        &self,
+        loaded_after_puts: &mut Vec<NoteBlock>,
+        put: &NoteBlock,
+        notes: &[NoteId],
+    ) -> bool {
+        loaded_after_puts.retain(|loaded| loaded.block.id() != put.block.id());
+        let Some(note_place) = notes.iter().position(|note| *note == put.note) else {
+            return false;
+        };
+        let notebook_place = |note_block: &NoteBlock| {
+            notes
+                .iter()
+                .position(|note| *note == note_block.note)
+                .map(|place| (place, note_block.block.order_key().clone()))
+        };
+        let wanted = (note_place, put.block.order_key().clone());
+        let place = loaded_after_puts
+            .iter()
+            .position(|loaded| notebook_place(loaded).is_some_and(|loaded| loaded > wanted))
+            .unwrap_or(loaded_after_puts.len());
+        let reached = if loaded_after_puts.is_empty() {
+            self.reaches_start && self.reaches_end
+        } else if place == 0 {
+            self.reaches_start
+        } else if place == loaded_after_puts.len() {
+            self.reaches_end
+        } else {
+            true
+        };
+        if reached {
+            loaded_after_puts.insert(place, put.clone());
+        }
+        reached
+    }
+
+    fn places_of_notes_put(
+        &self,
+        put: &[NoteBlock],
+        remove: &[BlockId],
+        notes: &[NoteId],
+    ) -> Vec<PutNote> {
+        let loaded_notes: Vec<NoteId> = self
+            .loaded_blocks
+            .iter()
+            .filter(|loaded| !remove.contains(&loaded.block.id()))
+            .map(|loaded| loaded.note)
+            .collect();
+        let mut put_notes: Vec<PutNote> = Vec::new();
+        for note_block in put {
+            let note = note_block.note;
+            if loaded_notes.contains(&note) || put_notes.iter().any(|put| put.note == note) {
+                continue;
+            }
+            let Some(note_place) = notes.iter().position(|other| *other == note) else {
+                continue;
+            };
+            let before = notes[..note_place]
+                .iter()
+                .rev()
+                .find(|other| loaded_notes.contains(other));
+            let after = notes[note_place + 1..]
+                .iter()
+                .find(|other| loaded_notes.contains(other));
+            let place = match (before, after) {
+                (Some(before), _) => NotePlace::After(*before),
+                (None, Some(after)) => NotePlace::Before(*after),
+                (None, None) => NotePlace::AtEnd,
+            };
+            put_notes.push(PutNote { note, place });
+        }
+        put_notes
+    }
+}
+
+fn follow_note(
+    notes: &mut Vec<notebook_store::NoteSummary>,
+    note: NoteId,
+    in_open: Option<&StoredNote>,
+    note_order: notebook_model::NoteOrder,
+) {
+    let held = notes.iter().position(|summary| summary.id == note);
+    match (held, in_open) {
+        (Some(place), Some(stored)) => notes[place] = stored.summary.clone(),
+        (Some(place), None) => {
+            notes.remove(place);
+        }
+        (None, Some(stored)) => {
+            let place = notes
+                .iter()
+                .position(|summary| {
+                    note_order.compare(&summary.dates(), &stored.summary.dates())
+                        == Ordering::Greater
+                })
+                .unwrap_or(notes.len());
+            notes.insert(place, stored.summary.clone());
+        }
+        (None, None) => {}
+    }
+}

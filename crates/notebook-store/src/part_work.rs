@@ -43,7 +43,11 @@ impl fmt::Debug for PartTransaction<'_> {
     }
 }
 
-impl PartTransaction<'_> {
+impl<'a> PartTransaction<'a> {
+    pub(crate) fn new(database: &'a mut dyn Database) -> Self {
+        Self { database }
+    }
+
     /// The database, for the part's own statements on its own tables.
     pub fn database(&mut self) -> &mut dyn Database {
         self.database

@@ -1,0 +1,37 @@
+# B types in one block of a note and, before B's save is due, takes A's change to another block of the same note.
+# B saves its own edit first and only then writes A's change, so B's library file never holds A's block without
+# B's: of A's change, storage writes the block and refuses the note, whose modified time B's save just changed, and
+# the engine reads the note again and keeps B's, to be sent on. Both blocks then hold their text on both devices.
+
+devices A B
+note
+  body "Eggs"
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " from A"
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+
+on B: press keys for move up
+on B: press keys for move to line end
+on B: type " from B"
+on B: expect saves none
+on B: expect library writes none
+sync B
+on B: expect library writes save, remote change writing 1 refusing 1, remote change writing 1 refusing 0
+on B: expect note 1 blocks body "Eggs from B", body "Milk from A"
+
+sync all
+on A: expect note 1 blocks body "Eggs from B", body "Milk from A"
+on B: expect note 1 blocks body "Eggs from B", body "Milk from A"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

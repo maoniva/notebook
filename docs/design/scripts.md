@@ -47,9 +47,10 @@ host starts the app there, at host time zero:
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
 | `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
 | `sidebars at first launch of the app`, `sidebars at first launch closed` | Which sidebars open when the library file holds none the device kept: the app's own, the notes sidebar alone on the desktop, or none |
+| `devices <name> <name> ...` | Two to four devices, by name, such as `devices A B`, each its own app on the test host with a library file and key of its own, all syncing with one in-memory server (`docs/design/sync.md`, "Testing"). The first device's library is the one the scene names, which it pushes before its app launches; each other device pulls it into a new library file before its own app launches, so every device starts with the same library, synced. Each is given the library key directly, as joining is not built (#158). Every step then names its device with `on`, or is a step of several devices below. The script runs on the test host only: the script driver passes it over. |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
-text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
+text size and the devices may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
 default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 688 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
@@ -314,6 +315,20 @@ window does not start with focus, for three reasons:
   every script; with the focus gained by name, only the scripts about the caret meet the blink.
 - The script driver's window passes on none of the platform's focus (`docs/design/driving-a-host.md`), so a window
   that starts without it is the same on the test host and on the real program.
+
+### Several devices
+
+A script whose scene names `devices` takes these steps, and every other step through `on`. Each device's sync engine
+is stepped by the runner with no thread: a round runs only at a `sync` step, and takes no host time.
+
+| Step | Meaning |
+|---|---|
+| `on <name>: <step>` | The step, taken on that device, such as `on A: type "Milk"` or `on B: expect note 1 blocks body "Milk"` |
+| `sync <name>` | One round on that device: it pulls every page and takes each remote change in, as the engine sends them, then pushes what its change queue holds, until it rests |
+| `sync <name> and crash before its bases are stored` | The same until the server has saved the device's push, when the device crashes before it stores the bases: its app and engine end without saving, and it is launched again on its library file at the same wall clock time, with an engine that knows nothing of the round |
+| `sync all` | A round on each device in the scene's order, again and again until a turn in which no device took in a remote change or pushed a record; it fails after 4 turns |
+| `expect sync status <status>` | The newest sync status the app was told: `up to date`, `syncing`, `offline`, `unavailable`, or `none` when it was told none. It needs no devices |
+| `expect library writes <write>, ...` | The writes the app sent storage since the last such expectation, in order, each `save` or `remote change writing <n> refusing <m>` with how many of its items storage wrote and refused; `expect library writes none` when there were none. It needs no devices |
 
 ## On the script driver
 

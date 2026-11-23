@@ -70,6 +70,8 @@ pub struct Scene {
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
     pub first_step_line: usize,
+    /// The devices of a script of several devices, by name, each its own app on one server; none for a script of one.
+    pub devices: Vec<String>,
     /// The script's first step that only the test host can take, in the script's words.
     pub test_host_step: Option<String>,
 }
@@ -111,6 +113,7 @@ enum SceneWord {
     DefaultTextSize,
     BlocksLaidOutInAFrame,
     SidebarsAtFirstLaunch,
+    Devices,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -127,6 +130,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         SceneWord::BlocksLaidOutInAFrame,
     ),
     ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
+    ("devices", SceneWord::Devices),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -161,6 +165,7 @@ pub struct SceneLines {
     default_text_size: Option<DefaultTextSize>,
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
+    devices: Option<Vec<String>>,
 }
 
 impl SceneLines {
@@ -188,14 +193,7 @@ impl SceneLines {
                 .notebooks
                 .push(values.word("the notebook's name")?.text.clone()),
             SceneWord::Note => self.start_note(line, read_note_dates(&mut values)?),
-            SceneWord::Host => {
-                let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
-                while values.next_is(",") {
-                    values.exactly(",")?;
-                    hosts.push(values.one_of(HOST_CHOICES, HOSTS)?);
-                }
-                set_once(&mut self.hosts, hosts, "its hosts")?;
-            }
+            SceneWord::Host => set_once(&mut self.hosts, read_hosts(&mut values)?, "its hosts")?,
             SceneWord::AppArea => set_once(
                 &mut self.app_area,
                 read_app_area(&mut values)?,
@@ -216,6 +214,9 @@ impl SceneLines {
                 read_blocks_laid_out_in_a_frame(&mut values)?,
                 "how many blocks are laid out in a frame",
             )?,
+            SceneWord::Devices => {
+                set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;
+            }
             SceneWord::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,
                 read_sidebars_at_first_launch(&mut values)?,
@@ -302,8 +303,34 @@ impl SceneLines {
                 .sidebars_at_first_launch
                 .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
+            devices: self.devices.unwrap_or_default(),
             test_host_step: None,
         })
+    }
+}
+
+fn read_hosts(values: &mut Values<'_>) -> Result<Vec<HostKind>, String> {
+    let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
+    while values.next_is(",") {
+        values.exactly(",")?;
+        hosts.push(values.one_of(HOST_CHOICES, HOSTS)?);
+    }
+    Ok(hosts)
+}
+
+fn read_devices(values: &mut Values<'_>) -> Result<Vec<String>, String> {
+    let mut devices: Vec<String> = Vec::new();
+    while !values.rest_is_empty() {
+        let name = values.word("a device's name")?.text.clone();
+        if devices.contains(&name) {
+            return Err(format!("the device {name} is named twice"));
+        }
+        devices.push(name);
+    }
+    if (2..=4).contains(&devices.len()) {
+        Ok(devices)
+    } else {
+        Err("a scene names two to four devices".to_owned())
     }
 }
 

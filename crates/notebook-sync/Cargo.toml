@@ -1,6 +1,6 @@
 [package]
 name = "notebook-sync"
-description = "The sync engine: records and their payloads, and its file part in the library file."
+description = "The sync engine: records and their payloads, rounds as a state machine, and its file part in the library file."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,9 +18,12 @@ path = "tests/main.rs"
 [dependencies]
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
+notebook-sync-contract = { path = "../notebook-sync-contract" }
+sync-protocol = { path = "../sync-protocol" }
 
 [dev-dependencies]
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
+sync-test-server = { path = "../sync-test-server" }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
 [lints]
