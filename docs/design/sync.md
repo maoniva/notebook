@@ -770,7 +770,10 @@ and a block's place.
    of what remains, measured in characters; the edit replaces the base's middle with the side's middle.
 2. If either edit is empty, the other side's text is the result.
 3. If the edits do not overlap, both apply to the base. Two edits overlap when one starts before the other ends, or
-   when both start at the same text offset, even if both insert: nothing says whose text goes first.
+   when both start at the same text offset, even if both insert: nothing says whose text goes first. They also
+   overlap when the places each side's change could lie overlap so: a side's change could lie from the earliest
+   start to the latest end that a smallest character diff of it gives, matching kept characters as late as it can
+   and as early as it can (Myers's greedy diff, from either end).
 4. If they overlap, **both are kept**: the server's copy keeps the block's id and its text, and this device's text
    becomes a new block with a new id right after it, with its kind, indent and checked. Its order key is
    `between(server block's key, the next block's key)`.
@@ -781,6 +784,12 @@ and a block's place.
   bytes as everywhere else (ADR 0004). **Not grapheme clusters,** because which characters form a cluster depends on
   the Unicode version each build carries, and a merge must not depend on which build ran it. Two edits can meet
   inside a cluster, such as an accent added beside a letter changed; the text stays valid (`docs/not-yet.md`).
+- **Why the places a change could lie.** Rule 1 picks one way of matching the characters a side kept, and another
+  way can be as good: when the server's copy holds two devices' changes, ` c1. d2.` after a deleted letter, its
+  common end matches the base's `.` of ` c1.` to the `.` of ` d2.`, so this device's deletion of the `.` of ` c1.`
+  seems to fall outside the server's edit and takes D's `.`. Text whose matching is ambiguous next to the other
+  side's edit keeps both versions instead. The edits still apply as rule 1 reduces them, so formats of characters
+  the wider places hold still merge. The script `a-deletion-at-the-end-of-typed-text-stays-in-that-text` shows it.
 - **The server's copy keeps the id** because it is already on the other devices: only the new block is new
   anywhere.
 - Generated: no text lost (every character either side inserted is in the result, in the merged block or the new

@@ -1,0 +1,60 @@
+# Four devices, none of which crashes or loses a reply. A deletes the last letter of "Book the hall", C types " c1."
+# at its end and D " d2.", and C then deletes the "." it typed. The server's copy, " c1. d2." after A's deletion,
+# ends in a "." too, so C's change could take either ".": the text merge keeps both versions as two blocks rather
+# than remove the "." D typed. Found by the generated run of seed 1096, where the merge took D's.
+devices A B C D
+notebook "Journal"
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: wait 7 ms
+on B: refresh
+on B: wait 14 ms
+on C: refresh
+on C: wait 21 ms
+on D: refresh
+on D: wait 28 ms
+on C: wait 50 ms
+on C: type " c1."
+on C: refresh
+on A: wait 50 ms
+on A: press key backspace
+on A: refresh
+on C: wait 800 ms
+on D: wait 50 ms
+on D: type " d2."
+on D: refresh
+sync C
+on C: refresh
+on C: wait 50 ms
+on C: press key backspace
+on C: refresh
+sync A
+on A: refresh
+sync D
+on D: refresh
+on A: wait 800 ms
+on B: wait 800 ms
+on C: wait 800 ms
+on D: wait 800 ms
+sync all
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+expect every live note holds a block
+expect unique order keys and notebook names
+expect every library holds text "d2." in a live note
+on B: expect note 2 blocks body "Plan the launch", body "Book the hal c1. d2.", body "Book the hall c1"
+
+# Each device draws the change it took in, so that the script ends with every device at rest.
+on A: refresh
+on B: refresh
+on C: refresh
+on D: refresh

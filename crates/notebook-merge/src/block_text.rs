@@ -124,6 +124,84 @@ impl FormattedText {
     }
 }
 
+/// Where in the base a side's change could lie, however the characters it kept are matched: from the earliest
+/// start that a smallest character diff gives to the latest end.
+struct Reach {
+    start: usize,
+    end: usize,
+}
+
+impl Reach {
+    const fn overlaps(&self, other: &Self) -> bool {
+        self.start == other.start || (self.start < other.end && other.start < self.end)
+    }
+}
+
+impl FormattedText {
+    fn reach_from(&self, base: &Self) -> Reach {
+        let ours: Vec<char> = self.characters.iter().map(|&(character, _)| character).collect();
+        let theirs: Vec<char> = base.characters.iter().map(|&(character, _)| character).collect();
+        let reversed = |characters: &[char]| characters.iter().rev().copied().collect::<Vec<_>>();
+        Reach {
+            start: kept_at_end(&reversed(&theirs), &reversed(&ours)),
+            end: theirs.len() - kept_at_end(&theirs, &ours),
+        }
+    }
+}
+
+/// How many characters at the end of `base` a smallest diff from `base` to `side` keeps, matching characters as
+/// early as it can, so that a change lies as late as it can (Myers's greedy diff).
+fn kept_at_end(base: &[char], side: &[char]) -> usize {
+    let most = base.len() + side.len();
+    let mut furthest: Vec<Option<usize>> = vec![None; 2 * most + 1];
+    for changes in 0..=most {
+        for diagonal in (most - changes..=most + changes).step_by(2) {
+            let Some(start) = diagonal_start(&furthest, diagonal, changes, (base, side)) else {
+                continue;
+            };
+            let mut base_place = start;
+            let mut side_place = start + most - diagonal;
+            while base_place < base.len()
+                && side_place < side.len()
+                && base[base_place] == side[side_place]
+            {
+                base_place += 1;
+                side_place += 1;
+            }
+            furthest[diagonal] = Some(base_place);
+            if base_place == base.len() && side_place == side.len() {
+                return base.len() - start;
+            }
+        }
+    }
+    0
+}
+
+/// Where in the base a path of `changes` changes onto `diagonal` starts its run of matched characters: one step
+/// further than the furthest path of one change fewer on a neighbouring diagonal, inside both texts.
+fn diagonal_start(
+    furthest: &[Option<usize>],
+    diagonal: usize,
+    changes: usize,
+    (base, side): (&[char], &[char]),
+) -> Option<usize> {
+    if changes == 0 {
+        return Some(0);
+    }
+    let most = base.len() + side.len();
+    let by_insertion = furthest
+        .get(diagonal + 1)
+        .copied()
+        .flatten()
+        .filter(|&base_place| base_place + most - diagonal <= side.len());
+    let by_deletion = diagonal
+        .checked_sub(1)
+        .and_then(|before| furthest[before])
+        .map(|base_place| base_place + 1)
+        .filter(|&base_place| base_place <= base.len());
+    by_insertion.max(by_deletion)
+}
+
 fn offset(text: &str, byte: usize) -> TextOffset {
     TextOffset::new(text, byte).unwrap_or_else(|_| TextOffset::end_of(text))
 }
@@ -146,7 +224,8 @@ pub fn merge_text(
     };
     if !sides.local_edit.is_empty()
         && !sides.remote_edit.is_empty()
-        && sides.local_edit.overlaps(&sides.remote_edit)
+        && (sides.local_edit.overlaps(&sides.remote_edit)
+            || local.reach_from(base).overlaps(&remote.reach_from(base)))
     {
         return TextMerge::Overlapping;
     }
