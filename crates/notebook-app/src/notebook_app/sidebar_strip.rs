@@ -1,7 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{
-    Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering, whole_pixels_nearest,
-};
+use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
 use host_contract::{
     EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerEvent, PointerKind,
     PointerPhase, TextInputRequest,
@@ -154,16 +152,13 @@ impl NotebookApp {
         let bottom = state.area.size.height;
         for row in 0..depth {
             let share = f64::from(row + 1) / f64::from(depth + 1);
-            let alpha = whole_pixels_nearest(f64::from(paper.alpha) * share);
+            let alpha = geometry::opacity_nearest(f64::from(paper.alpha) * share);
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
                     Point::new(middle.origin.x, bottom - pixels_from_whole_u32(depth - row)),
                     Size::new(middle.size.width, 1.0),
                 ),
-                colour: Colour {
-                    alpha: u8::try_from(alpha).unwrap_or(paper.alpha),
-                    ..paper
-                },
+                colour: Colour { alpha, ..paper },
             });
         }
     }

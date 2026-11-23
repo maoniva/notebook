@@ -222,8 +222,5 @@ fn scaled_style(style: ParagraphStyle, scale: f64) -> ParagraphStyle {
 }
 
 fn share_as_opacity(share: f64) -> u8 {
-    u8::try_from(geometry::whole_pixels_nearest(
-        share.clamp(0.0, 1.0) * 255.0,
-    ))
-    .unwrap_or(u8::MAX)
+    geometry::opacity_nearest(share * 255.0)
 }

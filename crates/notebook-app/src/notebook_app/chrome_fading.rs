@@ -148,8 +148,7 @@ impl NotebookApp {
         display_list: &mut DisplayList,
     ) {
         let opacity = self.sidebars.chrome.opacity(region);
-        let opacity = u8::try_from(geometry::whole_pixels_nearest(opacity * 255.0).clamp(0, 255))
-            .unwrap_or(u8::MAX);
+        let opacity = geometry::opacity_nearest(opacity * 255.0);
         match opacity {
             0 => {}
             u8::MAX => {

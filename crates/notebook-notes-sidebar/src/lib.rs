@@ -9,6 +9,7 @@
 //! are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
 //! kit's `Sidebars`.
 
+mod dialog_buttons;
 mod header;
 mod note_dialogs;
 mod note_list;

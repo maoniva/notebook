@@ -65,7 +65,7 @@ impl List {
         }
         let shown = (1.0 - below).clamp(0.0, 1.0) * f64::from(u8::MAX);
         items.push(DisplayItem::Faded {
-            opacity: whole_255ths(shown),
+            opacity: geometry::opacity_nearest(shown),
             items: row_items,
         });
     }
@@ -223,12 +223,4 @@ fn tab_path(tab: Rect, radius: f32) -> Path {
             Point::new(trailing, bottom + radius),
         ),
     ])
-}
-
-fn whole_255ths(value: f64) -> u8 {
-    let mut whole = 0_u8;
-    while whole < u8::MAX && f64::from(whole) + 0.5 <= value {
-        whole += 1;
-    }
-    whole
 }

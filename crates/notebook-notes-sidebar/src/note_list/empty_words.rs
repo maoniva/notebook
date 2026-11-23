@@ -12,7 +12,7 @@ impl NoteList {
             .filter(|_| self.count == 0 && !self.shows_deleted && !self.searched)
     }
 
-    pub(super) fn one_line_empty_words_shown(&self) -> Option<&SidebarWords> {
+    pub(super) const fn one_line_empty_words_shown(&self) -> Option<&SidebarWords> {
         if self.count > 0 {
             None
         } else if self.shows_deleted {

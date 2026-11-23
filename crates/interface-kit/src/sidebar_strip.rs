@@ -237,13 +237,10 @@ impl SidebarStrip {
         let top = self.room.covered_top + HAIRLINE_HIDDEN_BELOW_THE_TOP;
         for step in 0..HAIRLINE_FADES_IN_OVER {
             let share = f32::from(step + 1) / f32::from(HAIRLINE_FADES_IN_OVER + 1);
-            let alpha = geometry::whole_pixels_nearest(f64::from(f32::from(colour.alpha) * share));
+            let alpha = geometry::opacity_nearest(f64::from(f32::from(colour.alpha) * share));
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(Point::new(x, top + f32::from(step)), Size::new(1.0, 1.0)),
-                colour: Colour {
-                    alpha: u8::try_from(alpha).unwrap_or(colour.alpha),
-                    ..colour
-                },
+                colour: Colour { alpha, ..colour },
             });
         }
         let solid_top = top + f32::from(HAIRLINE_FADES_IN_OVER);
