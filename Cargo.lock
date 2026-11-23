@@ -1963,6 +1963,8 @@ dependencies = [
  "host-ios-scenarios",
  "notebook-app",
  "notebook-store-sqlite",
+ "notebook-sync-net",
+ "notebook-test-support",
 ]
 
 [[package]]

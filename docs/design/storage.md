@@ -1909,9 +1909,28 @@ by point:
   the thread up for tens of milliseconds over stretches of many changes, as in quiet run 3 at 32 blocks and loaded
   run 4 (a load average of 20), which no setting of the file moves. Saving and typing still hold their budgets
   (`livetree task speed-saving`, 95 in 100 within 2.58 ms against 3 ms, with saves at 0.5 to 0.7 ms in the
-  machine's fast state; `speed-typing`, 2.97 ms against 3 ms, in the slow state). The Mac and the iPhone were not
-  measured: their allocator is another, and their frame is 8.3 ms, so #164 checks the size and the budget there
-  (`docs/not-yet.md`).
+  machine's fast state; `speed-typing`, 2.97 ms against 3 ms, in the slow state). The Mac and the iPhone use
+  another allocator, and the iPhone's frame is 8.3 ms on a ProMotion screen, so #164 measured the size and the budget
+  there.
+- **On the Mac and the iPhone (#164).** The same program, `measure-slice-writing` built for the Mac on Linux
+  (`tools/build-apple-linux.sh macos notebook-test-support/measure-slice-writing`) and the same measurement inside
+  `notebook-ios-scenarios` on the iPhone (`NOTEBOOK_MEASURE_SLICE_WRITING`, run by `tools/sync-check-iphone.sh`), on
+  the large generated library with its viewport anchor at block 4,100 of the 8,200-block note, reported by `cargo
+  xtask speed slice-writing --logs`. Each cell the median / 95 in 100 within, in ms. The Mac is an M1 with 16 GB, at a
+  load average of 1.0 to 1.3, under an ordinary medium job, as `tools/speed-mac.sh` measures saving there:
+
+  | Blocks | Mac 1 | Mac 2 | Mac 3 |
+  |---|---|---|---|
+  | 4 | 1.69 / 2.37 | 1.78 / 2.49 | 1.86 / 2.49 |
+  | 8 | 2.21 / 3.11 | 2.26 / 3.08 | 2.28 / 3.16 |
+  | 16 | 3.63 / 4.72 | 3.68 / 4.84 | 3.61 / 4.74 |
+  | 32 | 4.92 / 6.82 | 4.83 / 6.74 | 4.93 / 6.72 |
+
+  A slice of 16 holds 8 ms, and the 8.3 ms of a frame at 120 frames a second, with room; even 32 would hold 8 ms. The
+  slowest change of 16 was 5.28 to 9.52 ms, and of 32 up to 13.45 ms. The Mac's built-in display, the one marked for
+  agents, runs at 60 frames a second.
+  The iPhone, an iPhone 13 mini, whose screen runs at 60 frames a second, was not measured yet: it was locked and then
+  out of the Mac's reach while the measurement waited for it (`docs/not-yet.md`).
 - **Remote changes need no care for the preview, the counts or the search index**: they are written through the
   same tables, and the triggers keep all three.
 - **`block_search` and its four tables are not content.** A pull from zero or a copied file needs none of them

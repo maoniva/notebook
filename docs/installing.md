@@ -286,16 +286,75 @@ runs the wizard and asks for a build with it (`docs/design/sync.md`, the protoco
   no address unless they are asked for one, so the owner's real library on the Mac is first synced only when the
   owner says so.
 - A developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the Worker that
-  `livetree task sync-worker-dev` starts.
+  `livetree task sync-worker-dev` starts, and syncs with it through the test key stores
+  (`com.maoniva.notebook.test-library-key` and `…test-device-key`), never the app's, so a developer's run never
+  touches the person's real library key (`docs/design/sync.md`, "The host's key store").
 - A build takes the address to build in from `NOTEBOOK_BUILT_IN_SYNC_SERVER`, set to the contents of
   `config/sync-server`, such as `NOTEBOOK_BUILT_IN_SYNC_SERVER=$(cat config/sync-server)` before the build; the
   bundle and install scripts do not set it yet (`docs/not-yet.md`). `NOTEBOOK_SYNC_SERVER` is read at launch, and
   only by a debug build.
 - A program with an address joins on its own: it reads the library keys in its key store, joins the oldest, or
   starts a library at once when there is none and writes its key there. On the Mac and the iPhone that is iCloud
-  Keychain, so a program with an address syncs the library it opens with the person's real library key. On Linux
-  the key is a file in the data folder; `tools/sync-library-key.py` copies one to another data folder under
+  Keychain, so a program with the address built in syncs the library it opens with the person's real library key. On
+  Linux the key is a file in the data folder, `library-keys/` with the address built in and `test-library-keys/`
+  with one from `NOTEBOOK_SYNC_SERVER`; `tools/sync-library-key.py` copies one to another data folder under
   `/var/tmp`, so a second program there joins the first one's library.
 
 `livetree task deploy-sync-worker-test` runs the wizard end to end with no account, against a stand-in wrangler that
 starts the real Worker locally, and checks every step but the three that are the owner's.
+
+## Checking sync on the Mac and the iPhone
+
+Sync is checked on the two devices with test programs beside the apps, never with the app the owner uses or the
+owner's library: each is bundled as `com.maoniva.notebook.scenarios`, syncs through the test key stores, which
+iCloud Keychain carries between the two in the keychain access group of `com.maoniva.notebook.test`, and opens a
+generated library, on the Mac under `/var/tmp/notebook-rust/` and on the iPhone in its own container. On Linux, from
+the checkout of the branch, with the address in `config/sync-server`:
+
+```sh
+livetree task --heavy -- tools/build-apple-linux.sh --debug macos
+tools/bundle-mac-linux.sh --identifier com.maoniva.notebook.scenarios \
+    target/aarch64-apple-darwin/debug/notebook-desktop "/var/tmp/notebook-rust/sync-check-mac/Notebook Rust Scenarios.app"
+livetree task --heavy -- tools/build-apple-linux.sh ios notebook-ios-scenarios
+tools/bundle-ios-linux.sh --build-number $(( $(date +%s) / 60 )) --identifier com.maoniva.notebook.scenarios \
+    target/aarch64-apple-ios/release/notebook-ios-scenarios /var/tmp/notebook-rust/iphone-bundle/NotebookRustScenarios.app
+target/release/generate-library small --path /var/tmp/notebook-rust/sync-check-mac/library.sqlite
+target/release/generate-library notebooks --path /var/tmp/notebook-rust/sync-check-mac/iphone-library.sqlite
+```
+
+Then copy that folder, `tools/sync-check-mac.sh`, `tools/sync-check-iphone.sh`, `tools/mac-agent-display.sh` and
+`tools/in-login-session.sh` to `/var/tmp/notebook-rust/sync-check-mac/` on the Mac, install the iPhone bundle with
+`xcrun devicectl device install app`, which puts it beside the app, copy the large generated library with its
+viewport anchor at block 4,100 of note 121 into its container as
+`Library/Application Support/com.maoniva.notebook/slice-writing.sqlite`, and on the Mac:
+
+- `NOTEBOOK_SYNC_SERVER=<address> ./sync-check-mac.sh "$PWD/Notebook Rust Scenarios.app" "$PWD/library.sqlite" 60
+  "$PWD/frames.log"` runs the Mac's test program for 60 seconds in the owner's login session, on the display marked
+  for agents, and says what its library file holds of sync. Its frame log writes each sync status line it shows.
+- `NOTEBOOK_SYNC_SERVER=<address> nohup ./sync-check-iphone.sh "$PWD" 180 90 > sync-check-iphone.log 2>&1 &` waits
+  up to 180 minutes for the phone to be unlocked, measures slice writing on it three times, then syncs the two test
+  programs for 90 seconds and says how long the phone's notebooks took to reach the Mac's library file and whether the
+  phone holds the Mac's notebook.
+
+What only a hand can check, which the owner does with both test programs open on the same test library: an agent
+cannot type on the iPhone, and the Mac's test program, opened from an agent's session, takes no key from it.
+
+1. On the Mac, open `/var/tmp/notebook-rust/sync-check-mac/Notebook Rust Scenarios.app` from a Terminal with
+   `NOTEBOOK_SYNC_SERVER=$(cat <address file>) "/var/tmp/notebook-rust/sync-check-mac/Notebook Rust
+   Scenarios.app/Contents/MacOS/notebook-desktop" /var/tmp/notebook-rust/sync-check-mac/library.sqlite`, and on the
+   iPhone the app named Notebook Rust whose identifier is `com.maoniva.notebook.scenarios`, launched from the Mac
+   with `xcrun devicectl device process launch --device <device> --environment-variables
+   '{"NOTEBOOK_SYNC_SERVER": "<address>"}' com.maoniva.notebook.scenarios`, since its icon opens it without an address.
+2. Type a word into a note on the iPhone: within a few seconds the Mac shows it in the same note, and the sync status
+   line on both reads "Up to date". Type a word on the Mac: within a few seconds the iPhone shows it.
+3. Type into the same block on both at once, a few words each: after both say "Up to date", both show the block the
+   same, with both texts kept.
+4. Put the iPhone in the background for a minute, type on the Mac, and bring the iPhone back: the word is there
+   within a few seconds of its return.
+5. Turn on Airplane Mode on the iPhone and type there: its status reads "Offline"; turn it off: the word reaches the
+   Mac within a few seconds and the status returns to "Up to date".
+6. Scroll and type on the iPhone while the Mac pushes a large change, such as a pasted note of a few thousand lines:
+   typing and scrolling stay as smooth as without it.
+
+Afterwards, delete the test bundle from the iPhone (touch and hold, Remove App, Delete App), which deletes its
+library, and remove `/var/tmp/notebook-rust/sync-check-mac/` on the Mac.

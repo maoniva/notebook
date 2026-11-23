@@ -12,6 +12,19 @@ pub const BUILT_IN_ADDRESS_VARIABLE: &str = "NOTEBOOK_BUILT_IN_SYNC_SERVER";
 
 const BUILT_IN_ADDRESS: Option<&str> = option_env!("NOTEBOOK_BUILT_IN_SYNC_SERVER");
 
+/// Where a program's sync server address came from.
+///
+/// A program syncs through the app's own key stores only with the address built in. An address from the
+/// environment is a developer's, such as a local Worker's, and its program syncs through the test key stores, so that
+/// a developer's run never reads or writes the person's real library key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AddressSource {
+    /// [`SERVER_ADDRESS_VARIABLE`], read at launch by a developer build.
+    TheEnvironment,
+    /// The address built in from [`BUILT_IN_ADDRESS_VARIABLE`].
+    BuiltIn,
+}
+
 /// Where the sync server answers: `http://` or `https://`, a host and a port, with no path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SyncServerAddress {
@@ -67,19 +80,23 @@ impl SyncServerAddress {
         })
     }
 
-    /// The address a program syncs with: in a developer build, the one `developer_address` gives, which is
-    /// [`SERVER_ADDRESS_VARIABLE`] read at launch; otherwise, or when it gives none, the one built in from
-    /// [`BUILT_IN_ADDRESS_VARIABLE`]; or `None` when the program has neither, and syncs nothing.
+    /// The address a program syncs with, and where it came from: in a developer build, the one `developer_address`
+    /// gives, which is [`SERVER_ADDRESS_VARIABLE`] read at launch; otherwise, or when it gives none, the one built in
+    /// from [`BUILT_IN_ADDRESS_VARIABLE`]; or `None` when the program has neither, and syncs nothing.
     ///
     /// # Errors
     ///
     /// Refuses an address that does not parse, rather than syncing with another.
-    pub fn for_program(developer_address: Option<&str>) -> Result<Option<Self>, NotAnAddress> {
-        let developer_address = developer_address.filter(|_| cfg!(debug_assertions));
+    pub fn for_program(
+        developer_address: Option<&str>,
+    ) -> Result<Option<(Self, AddressSource)>, NotAnAddress> {
+        let developer_address = developer_address
+            .filter(|_| cfg!(debug_assertions))
+            .map(|address| (address, AddressSource::TheEnvironment));
         developer_address
-            .or(BUILT_IN_ADDRESS)
-            .filter(|address| !address.trim().is_empty())
-            .map(Self::parse)
+            .or_else(|| BUILT_IN_ADDRESS.map(|address| (address, AddressSource::BuiltIn)))
+            .filter(|(address, _)| !address.trim().is_empty())
+            .map(|(address, source)| Self::parse(address).map(|parsed| (parsed, source)))
             .transpose()
     }
 

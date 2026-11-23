@@ -61,13 +61,13 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     Ok(within_scrolling && within_going)
 }
 
-struct Reported {
-    measured: String,
-    within: bool,
-    budget: String,
+pub struct Reported {
+    pub measured: String,
+    pub within: bool,
+    pub budget: String,
 }
 
-fn report_one(root: &Path, log: &Log, moment: &str, row: &str) -> Result<Reported, String> {
+pub fn report_one(root: &Path, log: &Log, moment: &str, row: &str) -> Result<Reported, String> {
     let times = Sorted::new(
         log.values_of_every(moment, &["ms"])?
             .into_iter()

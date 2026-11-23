@@ -398,6 +398,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          saving     saves 3 unsaved blocks of the 8,200-block note of the large generated library, 100 times\n  \
          slice-writing applies remote changes of 4, 8, 16 and 32 changed blocks of the 8,200-block note on the \
          storage thread, 100 of each\n  \
+         saving-while-pulling types and saves in the 8,200-block note on the test host while the sync engine pulls \
+         and applies another device's library of 20,152 records\n  \
          note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
          notebooks  switches between the large generated library's notebook and a second one\n  \
          search     types searches into the notes sidebar's search field over the large generated library\n"

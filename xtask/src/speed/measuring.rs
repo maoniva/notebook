@@ -28,6 +28,8 @@ pub const SLICE_WRITING_PROGRAM: &str = "target/release/measure-slice-writing";
 pub const NOTE_LIST_PROGRAM: &str = "target/release/measure-note-list";
 /// The program that times switching notebooks on the test host.
 pub const NOTEBOOK_SWITCHING_PROGRAM: &str = "target/release/measure-notebook-switching";
+/// The program that times typing and saving on the test host while a pull is applied.
+pub const SAVING_WHILE_PULLING_PROGRAM: &str = "target/release/measure-saving-while-pulling";
 /// The program that times searching from the notes sidebar on the test host.
 pub const SEARCH_PROGRAM: &str = "target/release/measure-search";
 /// The program that saves a viewport anchor into a generated library.
@@ -64,6 +66,8 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-notebook-switching",
                 "--bin",
                 "measure-search",
+                "--bin",
+                "measure-saving-while-pulling",
                 "--bin",
                 "save-viewport-anchor",
                 "--bin",

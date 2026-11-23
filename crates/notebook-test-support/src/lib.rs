@@ -4,8 +4,8 @@
 //! A generated library is made from a [`Recipe`]: [`Recipe::content`] gives everything it holds as one storage
 //! save, and [`make_generated_library`] writes that into a library file. The same recipe always gives the same file.
 //! The `generate-library` program does the same from the command line, through [`generate_library`], and
-//! [`time_reads`], [`time_saves`] and [`time_slice_writes`] are what the `measure-reading`, `measure-saving` and
-//! `measure-slice-writing` programs run.
+//! [`time_reads`], [`time_saves`], [`time_slice_writes`] and [`time_saving_while_pulling`] are what the
+//! `measure-reading`, `measure-saving`, `measure-slice-writing` and `measure-saving-while-pulling` programs run.
 //!
 //! A script is a text file of input and expectations run against `notebook-app` on the test host, in the format
 //! `docs/design/scripts.md` gives. [`run_script_file`] runs one, and its failure names the file, the line and what
@@ -19,6 +19,7 @@ mod generated_library;
 mod library_rows;
 mod note_list_times;
 mod notebook_switching_times;
+mod pulling_times;
 mod random;
 mod reading_times;
 mod recipe;
@@ -40,6 +41,7 @@ pub use generated_library::{GeneratedLibraryError, make_generated_library, make_
 pub use library_rows::LibraryRows;
 pub use note_list_times::time_note_list;
 pub use notebook_switching_times::time_notebook_switching;
+pub use pulling_times::time_saving_while_pulling;
 pub use reading_times::time_reads;
 pub use recipe::{LongNote, OtherNotebook, Recipe};
 pub use saving_times::time_saves;

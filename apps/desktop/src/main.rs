@@ -8,7 +8,9 @@
 //! throwaway key through the host's key store, reads it back and deletes it, writes each call and its answer to
 //! standard error without the key's bytes, and exits with success when every answer was right. With a sync server's
 //! address, `NOTEBOOK_SYNC_SERVER` in a developer build or the one built in, it syncs the library with the server on a
-//! sync thread of its own, joining the oldest library whose key the host's key store holds, or starting one.
+//! sync thread of its own, joining the oldest library whose key the host's key store holds, or starting one: through
+//! the test key stores `com.maoniva.notebook.test-library-key` and `…test-device-key` with an address from
+//! `NOTEBOOK_SYNC_SERVER`, and through the app's own only with the one built in.
 
 use std::error::Error;
 use std::process::ExitCode;
@@ -16,9 +18,9 @@ use std::time::Instant;
 
 use geometry::Size;
 use host::window::{WindowOptions, cache_folder, check_key_store, data_folder, emoji_font, run};
-use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces};
+use notebook_app::{APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync_net::{SYNC_FILE_PART, start_program_sync};
+use notebook_sync_net::{AddressSource, SYNC_FILE_PART, start_program_sync};
 
 const WINDOW_TITLE: &str = "Notebook Rust";
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
@@ -55,10 +57,14 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
     let program_started = Instant::now();
     let data_folder = data_folder(APP_IDENTIFIER);
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
-    let sync_engine = start_program_sync(part_work).unwrap_or_else(|refused| {
+    let sync = start_program_sync(part_work).unwrap_or_else(|refused| {
         eprintln!("notebook-desktop: {refused}");
         None
     });
+    let key_store_services = match sync.as_ref().map(|sync| sync.address_source) {
+        Some(AddressSource::TheEnvironment) => KeyStoreServices::of_tests(),
+        Some(AddressSource::BuiltIn) | None => KeyStoreServices::of_the_app(),
+    };
     let opened = ProgramApp::open(
         storage,
         std::env::args_os(),
@@ -69,7 +75,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         },
         program_started,
     )?
-    .syncing_through(sync_engine);
+    .syncing_through(sync.map(|sync| sync.engine), key_store_services);
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,

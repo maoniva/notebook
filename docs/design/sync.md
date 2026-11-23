@@ -1315,6 +1315,17 @@ The app passes the service names, and every test that runs on the Mac or the iPh
 `com.maoniva.notebook.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
 real library key.
 
+**A developer's address syncs through the test key stores (#164).** A program syncs through the app's own key
+stores only with the address built in. With an address from `NOTEBOOK_SYNC_SERVER`, which only a developer build
+reads, `notebook-desktop` and `notebook-ios` pass the test key stores' names, and `notebook-ios-scenarios`, which
+reads the variable in any build, always passes them: `start_program_sync` says where its address came from
+(`AddressSource`), and the program chooses the names by it. So a developer's run against a local or deployed Worker
+never reads or writes the person's real library key, on any host; on Linux its keys are in `test-library-keys` in
+the data folder. The test programs on the Mac and the iPhone, bundled as `com.maoniva.notebook.scenarios` beside the
+app, claim the keychain access group of `com.maoniva.notebook.test`, never the app's, so iCloud Keychain carries a
+test library key between them and no further (`tools/bundle-mac-linux.sh` and `tools/bundle-ios-linux.sh`,
+`--identifier`).
+
 - **No device name.** The label is the empty name sealed ("The device key and the session"), so no host service
   for the device's name is needed now.
 - **No network reachability ability.** A request that fails is the only reliable answer to whether the server can be

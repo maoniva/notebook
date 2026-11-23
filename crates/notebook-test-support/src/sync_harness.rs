@@ -2,6 +2,8 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use host_test::TestKeyStore;
 use notebook_app::{KeyStoreServices, key_store_answer};
@@ -20,11 +22,18 @@ use sync_test_server::contract::ContractServer;
 
 use crate::random::SeededNumbers;
 
+mod part_work_times;
+
+pub use part_work_times::{PartWorkTimes, TimedPartWork};
+
 /// The time of the harness's server, and of each device's clock but for the device's own number of milliseconds
 /// after it, so that the first device's library is the oldest.
 pub const HARNESS_START: u64 = 1_800_000_000_000;
 
 const SERVER_SEED: u64 = 153;
+const WAIT_FOR_THE_APP: Duration = Duration::from_micros(100);
+const LONGEST_WAIT_FOR_THE_APP: Duration = Duration::from_secs(60);
+const MOST_ROUNDS_TO_SETTLE_A_FILE: u32 = 100;
 
 /// The server the devices of a harness sync with: the in-memory server, or another that turns the same knobs, such as
 /// the Worker's test build reached through the network client.
@@ -170,6 +179,9 @@ impl RoundDone {
 pub enum AppSide<'a> {
     /// The app on its host, which this passes the engine's wake to and whose key store requests it has answered.
     Woken(&'a mut dyn FnMut()),
+    /// The app on its host on another thread, which takes the engine's messages when it is woken and answers in its
+    /// own time, so the engine waits for its answers.
+    OnAnotherThread,
     /// No app: each remote change is written through this storage, and each key store request answered from this
     /// key store, as the app and its host would.
     Storage(&'a Storage, &'a mut TestKeyStore),
@@ -179,6 +191,7 @@ impl std::fmt::Debug for AppSide<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Woken(_) => f.write_str("AppSide::Woken"),
+            Self::OnAnotherThread => f.write_str("AppSide::OnAnotherThread"),
             Self::Storage(..) => f.write_str("AppSide::Storage"),
         }
     }
@@ -191,6 +204,7 @@ pub struct DeviceEngine {
     queues: Arc<Mutex<Queues>>,
     part_work: PartWorkSender,
     next_request: u64,
+    part_work_times: Option<PartWorkTimes>,
 }
 
 impl DeviceEngine {
@@ -207,6 +221,7 @@ impl DeviceEngine {
                 queues,
                 part_work,
                 next_request: 1,
+                part_work_times: None,
             },
             SyncEngine::over(link),
         )
@@ -294,44 +309,74 @@ impl DeviceEngine {
                     }
                     self.tell_app(message, app)?;
                 }
-                RoundStep::Wait => {
-                    if lock(&self.queues).to_engine.is_empty() {
-                        return Err("the engine waits for the app, which sent nothing".to_owned());
-                    }
-                }
+                RoundStep::Wait => self.wait_for_the_app(app)?,
                 RoundStep::Rest => return Ok(done),
             }
         }
+    }
+
+    /// How many of the engine's messages the app has not taken yet.
+    #[must_use]
+    pub fn messages_for_the_app(&self) -> MessagesForTheApp {
+        MessagesForTheApp(Arc::clone(&self.queues))
+    }
+
+    /// Starts timing each piece of part work the engine runs, from sending it to its answer, kept in what this
+    /// returns.
+    #[must_use]
+    pub fn time_part_work(&mut self) -> PartWorkTimes {
+        let times = PartWorkTimes::default();
+        self.part_work_times = Some(times.clone());
+        times
+    }
+
+    fn wait_for_the_app(&self, app: &AppSide<'_>) -> Result<(), String> {
+        let waited_from = Instant::now();
+        while lock(&self.queues).to_engine.is_empty() {
+            if !matches!(app, AppSide::OnAnotherThread) {
+                return Err("the engine waits for the app, which sent nothing".to_owned());
+            }
+            if waited_from.elapsed() > LONGEST_WAIT_FOR_THE_APP {
+                return Err(format!(
+                    "the engine waited {} s for the app, which sent nothing",
+                    LONGEST_WAIT_FOR_THE_APP.as_secs()
+                ));
+            }
+            thread::sleep(WAIT_FOR_THE_APP);
+        }
+        Ok(())
     }
 
     fn run_part_work(
         &self,
         work: SyncPartWork,
     ) -> Result<Result<notebook_sync::PartWorkAnswer, notebook_store::StoreError>, String> {
+        let timed = self
+            .part_work_times
+            .as_ref()
+            .map(|times| (times, TimedPartWork::of(&work), Instant::now()));
         let (answer, answered) = mpsc::channel();
         self.part_work
             .send(Box::new(SyncPartWorkJob::new(work, move |result| {
                 let _taken_or_ended = answer.send(result);
             })))
             .map_err(|ended| ended.to_string())?;
-        answered
+        let answer = answered
             .recv()
-            .map_err(|_ended| "the storage thread ended".to_owned())
+            .map_err(|_ended| "the storage thread ended".to_owned());
+        if let Some((times, piece, started)) = timed {
+            times.record(piece, started.elapsed());
+        }
+        answer
     }
 
     fn tell_app(&mut self, message: ToApp, app: &mut AppSide<'_>) -> Result<(), String> {
         match app {
             AppSide::Woken(pass_wakes) => {
-                let wake = {
-                    let mut queues = lock(&self.queues);
-                    queues.to_app.push_back(message);
-                    queues.wake.clone()
-                };
-                if let Some(wake) = wake {
-                    wake.wake();
-                }
+                self.wake_the_app(message);
                 pass_wakes();
             }
+            AppSide::OnAnotherThread => self.wake_the_app(message),
             AppSide::Storage(storage, key_store) => {
                 let (change, remote_change) = match message {
                     ToApp::RemoteChange {
@@ -371,6 +416,31 @@ impl DeviceEngine {
     }
 }
 
+impl DeviceEngine {
+    fn wake_the_app(&self, message: ToApp) {
+        let wake = {
+            let mut queues = lock(&self.queues);
+            queues.to_app.push_back(message);
+            queues.wake.clone()
+        };
+        if let Some(wake) = wake {
+            wake.wake();
+        }
+    }
+}
+
+/// A count of the engine's messages the app has not taken yet, which another thread can read.
+#[derive(Debug, Clone)]
+pub struct MessagesForTheApp(Arc<Mutex<Queues>>);
+
+impl MessagesForTheApp {
+    /// How many messages wait for the app now.
+    #[must_use]
+    pub fn waiting(&self) -> usize {
+        lock(&self.0).to_app.len()
+    }
+}
+
 fn stores_bases(work: &SyncPartWork) -> bool {
     matches!(work, SyncPartWork::RecordsPushed(pushed)
         if pushed.iter().any(|record| matches!(record, PushedRecord::Saved { .. })))
@@ -379,8 +449,8 @@ fn stores_bases(work: &SyncPartWork) -> bool {
 /// Brings the library file at `library_file` in step with the server before any app opens it, with the key store
 /// `key_store`.
 ///
-/// It leaves the file as a device that synced once would: it joins the oldest library whose key the key store holds,
-/// or starts one, then pushes what the file holds and pulls what the server holds.
+/// It joins the oldest library whose key the key store holds, or starts one, then pushes what the file holds and pulls
+/// what the server holds, in rounds until one changes nothing, as a round makes at most `PUSH_PASSES` pushes.
 ///
 /// # Errors
 ///
@@ -405,11 +475,23 @@ pub fn sync_library_file(
     }
     let (mut engine, _end) = DeviceEngine::new(part_work, seed);
     engine.rounds.take_message(ToEngine::Foreground);
-    engine.run_round(
-        server,
-        &mut AppSide::Storage(&storage, key_store),
-        RoundEnd::AtRest,
-    )?;
+    let mut settled = false;
+    for _ in 0..MOST_ROUNDS_TO_SETTLE_A_FILE {
+        let done = engine.run_round(
+            server,
+            &mut AppSide::Storage(&storage, key_store),
+            RoundEnd::AtRest,
+        )?;
+        if !done.changed_anything() {
+            settled = true;
+            break;
+        }
+    }
+    if !settled {
+        return Err(format!(
+            "the library file still changed after {MOST_ROUNDS_TO_SETTLE_A_FILE} rounds"
+        ));
+    }
     storage
         .send(RequestNumber(u64::MAX), StorageRequest::Close)
         .map_err(|ended| ended.to_string())?;

@@ -8,7 +8,9 @@
 //! writes a throwaway key through the key store, reads it back and deletes it, writes each call and its answer to
 //! standard error without the key's bytes, and exits with success when every answer was right. With a sync server's
 //! address, as `notebook-sync-net`'s `start_program_sync` finds it, it syncs the library with the server on a sync
-//! thread of its own, joining the oldest library whose key iCloud Keychain holds, or starting one. On any platform other than iOS it stops at once with an error.
+//! thread of its own, joining the oldest library whose key iCloud Keychain holds, or starting one: through the test
+//! key stores with an address from `NOTEBOOK_SYNC_SERVER` in a developer build, and through the app's own only with
+//! the one built in. On any platform other than iOS it stops at once with an error.
 //! The text input scenarios run `notebook-ios-scenarios` instead, which this program does not contain.
 
 use std::error::Error;
@@ -16,9 +18,11 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use host_ios::{IosOptions, NotIos, bundle_folder, check_key_store, data_folder, emoji_font, run};
-use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME};
+use notebook_app::{
+    APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
+};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync_net::{SYNC_FILE_PART, start_program_sync};
+use notebook_sync_net::{AddressSource, SYNC_FILE_PART, start_program_sync};
 
 const KEY_STORE_CHECK_VARIABLE: &str = "NOTEBOOK_KEY_STORE_CHECK";
 
@@ -60,10 +64,14 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let emoji_font = emoji_font();
     let starter_library = bundle_folder().map(|bundle| bundle.join(STARTER_LIBRARY_FILE_NAME));
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
-    let sync_engine = start_program_sync(part_work).unwrap_or_else(|refused| {
+    let sync = start_program_sync(part_work).unwrap_or_else(|refused| {
         eprintln!("notebook-ios: {refused}");
         None
     });
+    let key_store_services = match sync.as_ref().map(|sync| sync.address_source) {
+        Some(AddressSource::TheEnvironment) => KeyStoreServices::of_tests(),
+        Some(AddressSource::BuiltIn) | None => KeyStoreServices::of_the_app(),
+    };
     let opened = ProgramApp::open(
         storage,
         std::env::args_os(),
@@ -74,7 +82,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         },
         program_started,
     )?
-    .syncing_through(sync_engine);
+    .syncing_through(sync.map(|sync| sync.engine), key_store_services);
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: None,
