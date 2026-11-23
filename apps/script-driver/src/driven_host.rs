@@ -1,14 +1,16 @@
+use std::cell::RefCell;
 use std::fs::File;
 use std::io::Write as _;
 use std::path::Path;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use drawing_vello::Image;
 use geometry::{Point, Scale, Size};
 use host_contract::{
     EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
-    PointerButton, RequestId, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
-    ServiceResult, WindowPlace,
+    PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
+    ScrollerName, ServiceResult, WindowPlace,
 };
 use host_driving::driven::{
     DrivenWindow, DrivenWindowOptions, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta,
@@ -21,15 +23,22 @@ use crate::presented_frames::PresentedFrames;
 /// The host abilities of the host this driver drives.
 pub const HOST_ABILITIES: HostAbilities = host_driving::driven::HOST_ABILITIES;
 
-/// Opens the platform's host's driven window for the scene's `state` as a script host, writing its frames, frame log
-/// and report into `output_folder`.
+/// The script a driven window runs: its file, the folder its frames, frame log and report go to, and where a step
+/// the window cannot take as the platform would is described, after which the script does not count.
+pub struct DrivenScript<'a> {
+    pub script: &'a Path,
+    pub output_folder: &'a Path,
+    pub step_not_taken: Rc<RefCell<Option<String>>>,
+}
+
+/// Opens the platform's host's driven window for the scene's `state` as a script host, for `driven`.
 pub fn open_driven_host(
     app: NotebookApp,
     state: HostState,
-    script: &Path,
-    output_folder: &Path,
+    driven: &DrivenScript<'_>,
 ) -> Result<Box<dyn ScriptHost>, String> {
-    let host = DrivenHost::open(app, state, script, output_folder)?;
+    let mut host = DrivenHost::open(app, state, driven.script, driven.output_folder)?;
+    host.step_not_taken = Rc::clone(&driven.step_not_taken);
     Ok(Box::new(host))
 }
 
@@ -43,6 +52,7 @@ pub struct DrivenHost {
     window: DrivenWindow<NotebookApp>,
     report: File,
     frames: PresentedFrames,
+    step_not_taken: Rc<RefCell<Option<String>>>,
 }
 
 impl DrivenHost {
@@ -75,6 +85,7 @@ impl DrivenHost {
             window,
             frames: PresentedFrames::new(output_folder),
             report,
+            step_not_taken: Rc::default(),
         };
         host.write_report_header(script);
         let opened = host.window.state();
@@ -230,6 +241,21 @@ impl ScriptHost for DrivenHost {
             "  input: DrivenWindow::move_scroller({:?}, {scroller_offset}, {motion:?}), in points",
             name.0
         ));
+        let past_an_end = self
+            .window
+            .scrollers()
+            .into_iter()
+            .find(|scroller| scroller.name == name)
+            .filter(|scroller| scroller_offset < 0.0 || scroller_offset > end_of(scroller));
+        if let Some(scroller) = past_an_end {
+            let why = format!(
+                "the script moves the scroller {:?} to {scroller_offset}, past an end, and the driven window put it \
+                 at {}: outside a live scroll the platform holds a scroll view inside its document",
+                name.0, scroller.scroller_offset
+            );
+            self.write_report(&format!("  not taken: {why}"));
+            self.step_not_taken.borrow_mut().get_or_insert(why);
+        }
         outcome
     }
 
@@ -445,4 +471,12 @@ impl ScriptHost for DrivenHost {
         self.write_report("  no frame presented");
         Ok(())
     }
+}
+
+fn end_of(scroller: &Scroller) -> f64 {
+    let visible_length = match scroller.axis {
+        ScrollAxis::Vertical => scroller.region.size.height,
+        ScrollAxis::Horizontal => scroller.region.size.width,
+    };
+    (scroller.extent - f64::from(visible_length)).max(0.0)
 }
