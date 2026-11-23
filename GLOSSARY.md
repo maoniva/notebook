@@ -389,6 +389,12 @@ stopped before reading every page, with a reason, and goes on only when the pers
 read every page.
 _Avoid_: Stopped, failed, cancelled (as a state); running, done
 
+**Generation run claim**:
+A device's hold on a generation run while it sends the run's requests. One device at a time holds it; it ends when
+that device pauses, finishes or cancels the run, and another device may take it over once the run has gone a while
+with no new generation.
+_Avoid_: Claim on its own, transcription run claim, lock, owner
+
 **Transcription dialog**:
 The dialog where a person chooses a photo transcription's pages and its options, and starts it.
 _Avoid_: Capture sheet, options sheet, options panel
