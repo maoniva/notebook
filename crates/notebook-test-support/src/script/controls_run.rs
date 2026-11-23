@@ -1,15 +1,20 @@
 use geometry::Point;
 use host_contract::{
-    EventOutcome, KeyEvent, KeyState, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
+    ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent,
+    KeyState, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceRequest, ServiceResult,
 };
 use host_test::TestHost;
 use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
 
+use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
+use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
-use crate::script::run::described_checks::{check_described, middle_of, one_control};
+use crate::script::run::described_checks::{
+    check_described, check_field_selection, middle_of, one_control,
+};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
 
@@ -21,6 +26,7 @@ pub struct ControlsRun {
     host: TestHost<ControlsApp>,
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
+    clipboard: Option<ClipboardContent>,
 }
 
 impl ControlsRun {
@@ -32,6 +38,7 @@ impl ControlsRun {
             host: TestHost::new(app, state),
             last_refresh_drew: None,
             last_outcome: None,
+            clipboard: None,
         };
         run.host.take_requests();
         run
@@ -43,9 +50,12 @@ impl ControlsRun {
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
+            Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {
+                self.check_clipboard(expected)
+            }
             _ => Err(not_on_a_page()),
         };
-        self.host.take_requests();
+        self.answer_clipboard();
         taken.and_then(|()| self.check_every_control_labelled())
     }
 
@@ -84,6 +94,13 @@ impl ControlsRun {
                 self.use_mouse(*pointer_step, *point)
             }
             InputStep::PressKey(key) => self.press_key(key),
+            InputStep::Type(text) => self.type_text(text),
+            InputStep::InputMethodCommits(text) => {
+                self.with_text_input()?;
+                self.host.commit_text(text);
+                EventOutcome::Handled
+            }
+            InputStep::InputMethod(input) => self.use_input_method(input)?,
             _ => return Err(not_on_a_page()),
         };
         self.last_outcome = Some(outcome);
@@ -101,11 +118,15 @@ impl ControlsRun {
                 Ok(())
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
+            DescribedStep::ExpectFieldSelection { anchor, head } => check_field_selection(
+                self.host.app().field_selection(),
+                (*anchor, *head),
+            ),
             DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => Err(not_on_a_page()),
         }
     }
 
-    fn check(&self, expectation: &Expectation) -> Result<(), String> {
+    fn check(&mut self, expectation: &Expectation) -> Result<(), String> {
         match expectation {
             Expectation::Frame | Expectation::NoFrame => {
                 let expected = *expectation == Expectation::Frame;
@@ -126,8 +147,110 @@ impl ControlsRun {
                 )),
                 None => Err("expected an outcome, but no input has been sent".to_owned()),
             },
+            Expectation::ComposingRange(expected) => {
+                let composing = self.host.text_input().and_then(|document| document.composing_range());
+                if composing == *expected {
+                    return Ok(());
+                }
+                let said = |range: Option<InputRange>| {
+                    range.map_or_else(
+                        || "no composing range".to_owned(),
+                        |range| format!("the composing range {} to {}", range.start.0, range.end.0),
+                    )
+                };
+                Err(format!("expected {}, but there is {}", said(*expected), said(composing)))
+            }
             _ => Err(not_on_a_page()),
         }
+    }
+
+    fn with_text_input(&mut self) -> Result<(), String> {
+        if self.host.text_input_content_type().is_some() && self.host.text_input().is_some() {
+            return Ok(());
+        }
+        Err("expected text input started on a text field, but nothing takes text".to_owned())
+    }
+
+    fn use_input_method(&mut self, input: &InputMethodInput) -> Result<EventOutcome, String> {
+        self.with_text_input()?;
+        match input {
+            InputMethodInput::Composes {
+                text,
+                selection_in_text,
+                clauses,
+            } => self.host.compose(text, *selection_in_text, clauses.clone()),
+            InputMethodInput::EndsComposing => self.host.end_composing(),
+            InputMethodInput::DeletesAroundSelection {
+                before_bytes,
+                after_bytes,
+            } => self.host.delete_surrounding(*before_bytes, *after_bytes),
+            InputMethodInput::Replaces { range, text } => self.host.replace_text(*range, text),
+        }
+        Ok(EventOutcome::Handled)
+    }
+
+    fn type_text(&mut self, text: &str) -> EventOutcome {
+        let mut outcome = EventOutcome::Ignored;
+        for character in text.chars() {
+            let typed = character.to_string();
+            let pressed = KeyEvent {
+                key: Key::Character(typed.clone()),
+                state: KeyState::Pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+                text: Some(typed),
+            };
+            let released = KeyEvent {
+                state: KeyState::Released,
+                text: None,
+                ..pressed.clone()
+            };
+            outcome = self.host.send_key(pressed).unwrap_or(EventOutcome::Ignored);
+            self.host.send_key(released);
+        }
+        outcome
+    }
+
+    fn answer_clipboard(&mut self) {
+        loop {
+            let services: Vec<_> = self
+                .host
+                .take_requests()
+                .into_iter()
+                .filter_map(|request| match request {
+                    HostRequest::Service { id, service } => Some((id, service)),
+                    _ => None,
+                })
+                .collect();
+            if services.is_empty() {
+                return;
+            }
+            for (id, service) in services {
+                let result = match service {
+                    ServiceRequest::WriteClipboard(content) => {
+                        self.clipboard = Some(content);
+                        ServiceResult::ClipboardWritten
+                    }
+                    ServiceRequest::ReadClipboard { .. } => ServiceResult::ClipboardRead(
+                        self.clipboard.clone().unwrap_or(ClipboardContent {
+                            representations: Vec::new(),
+                        }),
+                    ),
+                    _ => continue,
+                };
+                self.host.answer_service(id, result);
+            }
+        }
+    }
+
+    fn check_clipboard(&self, expected: &str) -> Result<(), String> {
+        let held = self.clipboard.as_ref().and_then(ClipboardContent::plain_text);
+        if held == Some(expected) {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the clipboard to hold the plain text {expected:?}, but it holds {held:?}"
+        ))
     }
 
     fn check_every_control_labelled(&self) -> Result<(), String> {

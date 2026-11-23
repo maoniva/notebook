@@ -15,6 +15,12 @@ impl NotebookApp {
             .map(|notebook| notebook.name.as_str())
     }
 
+    /// The selection of the open dialog's text field while it has the focus, in UTF-8 bytes of its text.
+    #[must_use]
+    pub const fn dialog_field_selection(&self) -> Option<host_contract::InputSelection> {
+        None
+    }
+
     pub(super) fn give_empty_library_its_first_note(&mut self) {
         if self.host_state.is_none() {
             return;

@@ -33,6 +33,10 @@ impl ScriptRun {
                 })
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
+            DescribedStep::ExpectFieldSelection { anchor, head } => check_field_selection(
+                self.host.app().dialog_field_selection(),
+                (*anchor, *head),
+            ),
         }
     }
 
@@ -96,10 +100,49 @@ pub(in crate::script) fn check_described(
                 held_words(&held)
             ))
         }
-        DescribedExpectation::Reads(..) | DescribedExpectation::Counts(..) => {
-            check_value(described, expectation)
+        DescribedExpectation::Reads(..)
+        | DescribedExpectation::Counts(..)
+        | DescribedExpectation::Problem(..) => check_value(described, expectation),
+        DescribedExpectation::FocusOn(name) => {
+            let control = one_control(described, name)?;
+            if control.states.contains(ControlState::Focused) {
+                return Ok(());
+            }
+            let focused: Vec<String> = described
+                .iter()
+                .filter(|description| description.states.contains(ControlState::Focused))
+                .map(|description| {
+                    format!("{} \"{}\"", role_word(description.role), description.label)
+                })
+                .collect();
+            Err(format!(
+                "expected the focus on {name}, but it is on {}",
+                if focused.is_empty() {
+                    "nothing described".to_owned()
+                } else {
+                    focused.join(", ")
+                }
+            ))
         }
     }
+}
+
+pub(in crate::script) fn check_field_selection(
+    selection: Option<host_contract::InputSelection>,
+    (anchor, head): (usize, usize),
+) -> Result<(), String> {
+    let Some(selection) = selection else {
+        return Err(format!(
+            "expected the field selection {anchor} to {head}, but no text field has the focus"
+        ));
+    };
+    if (selection.anchor.0, selection.head.0) == (anchor, head) {
+        return Ok(());
+    }
+    Err(format!(
+        "expected the field selection {anchor} to {head}, but it is {} to {}",
+        selection.anchor.0, selection.head.0
+    ))
 }
 
 fn check_value(
@@ -132,6 +175,20 @@ fn check_value(
                 "expected {name} counts {expected} rows, but it counts {count}"
             ))
         }
+        DescribedExpectation::Problem(name, expected) => {
+            let problem = &one_control(described, name)?.problem;
+            if problem == expected {
+                return Ok(());
+            }
+            let said = |problem: Option<&str>| {
+                problem.map_or_else(|| "no problem".to_owned(), |problem| format!("the problem \"{problem}\""))
+            };
+            Err(format!(
+                "expected {name} has {}, but it has {}",
+                said(expected.as_deref()),
+                said(problem.as_deref())
+            ))
+        }
         _ => Ok(()),
     }
 }
@@ -149,8 +206,17 @@ fn matching<'d>(
         .as_deref()
         .map(|inside| one_control(described, inside))
         .transpose()?;
+    let modal = described.iter().find(|description| {
+        description.role == interface_kit::Role::Dialog
+            && description.states.contains(ControlState::Modal)
+    });
     let found = described
         .iter()
+        .filter(|description| {
+            modal.is_none_or(|dialog| {
+                description.id == dialog.id || is_inside(described, description, dialog)
+            })
+        })
         .filter(|description| {
             description.role == name.role
                 && name

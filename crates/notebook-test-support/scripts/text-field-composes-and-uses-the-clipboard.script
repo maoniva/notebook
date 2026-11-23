@@ -1,0 +1,31 @@
+# An input method composes in the kit's text field through its text input document, as in a note: the composing
+# text is in the field's text, underlined, until it is committed. A line break typed, composed or pasted becomes a
+# space, since the field is one line. Select all, cut, copy and paste go through the host's clipboard as plain text.
+controls field
+host linux desktop
+app area 400 by 300
+
+refresh
+input method composes "にほ"
+expect composing range 0 to 6
+expect text field "Name" reads "にほ"
+input method composes "日本"
+expect composing range 0 to 6
+input method commits "日本"
+expect no composing range
+expect text field "Name" reads "日本"
+expect field selection 6 to 6
+
+input method commits " tea\nand cake"
+expect text field "Name" reads "日本 tea and cake"
+
+press key control "a"
+expect field selection 0 to 19
+press key control "c"
+expect clipboard plain text "日本 tea and cake"
+press key control "x"
+expect text field "Name" reads ""
+press key control "v"
+press key control "v"
+expect text field "Name" reads "日本 tea and cake日本 tea and cake"
+refresh
