@@ -1,6 +1,6 @@
 [package]
 name = "notebook-desktop"
-description = "The Notebook Rust program for Linux and macOS."
+description = "The Notebook program for Linux and macOS."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

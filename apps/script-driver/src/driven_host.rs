@@ -33,7 +33,7 @@ pub fn open_driven_host(
     Ok(Box::new(host))
 }
 
-const WINDOW_TITLE: &str = "Notebook Rust, driven by a script";
+const WINDOW_TITLE: &str = "Notebook, driven by a script";
 const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(500);
 const SCREEN_REFRESH: Duration = Duration::from_millis(16);
 

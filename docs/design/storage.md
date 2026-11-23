@@ -1370,7 +1370,7 @@ over the stored ones.
 
 The file says what it is in two numbers that SQLite keeps in the file's header:
 
-- `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
+- `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
   The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
@@ -1386,7 +1386,7 @@ a file that may not be ours:
 | `0x4E625273` | `LIBRARY_FILE_VERSION` | any | Set the pragmas and open it. |
 | `0x4E625273` | an older number | any | Keep a copy, upgrade it in place (below), then set the pragmas and open it. |
 | `0x4E625273` | a newer number | any | Refuse: the file is a library of a newer version, and the error names both numbers. |
-| anything else | anything | any | Refuse: the file is not a Notebook Rust library. |
+| anything else | anything | any | Refuse: the file is not a Notebook library. |
 
 A file that SQLite cannot read as a database is refused with SQLite's own message.
 

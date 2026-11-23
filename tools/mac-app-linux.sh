@@ -3,8 +3,8 @@
 # of the branch to build, after `tools/setup-apple-linux.sh macos`.
 #
 # - `build` builds notebook-desktop for a Mac with Apple silicon (tools/build-apple-linux.sh macos, as a heavy livetree
-#   task) and makes "Notebook Rust.app" from it with tools/bundle-mac-linux.sh, signed ad hoc and checked, at
-#   target/aarch64-apple-darwin/release/Notebook Rust.app. It needs no connection to the Mac. `--binary <file>` takes
+#   task) and makes "Notebook.app" from it with tools/bundle-mac-linux.sh, signed ad hoc and checked, at
+#   target/aarch64-apple-darwin/release/Notebook.app. It needs no connection to the Mac. `--binary <file>` takes
 #   a notebook-desktop already built.
 # - `copy` copies that bundle over `ssh` into /var/tmp/notebook-rust/mac-app-from-linux/ on the Mac (NOTEBOOK_MAC_HOST,
 #   avinoam.local unless set), with the tools the next two steps run there, replacing what an earlier copy left, and
@@ -28,9 +28,9 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 
 usage="usage: $0 build [--binary <file>] | copy | install [--replace-library] <library file> | first-frame <library file>"
-bundle="$repository_root/target/aarch64-apple-darwin/release/Notebook Rust.app"
+bundle="$repository_root/target/aarch64-apple-darwin/release/Notebook.app"
 mac_folder=/var/tmp/notebook-rust/mac-app-from-linux
-mac_bundle="$mac_folder/Notebook Rust.app"
+mac_bundle="$mac_folder/Notebook.app"
 binary_in_bundle=Contents/MacOS/notebook-desktop
 
 [ "$(uname -s)" = Linux ] || { echo "Run this on Linux" >&2; exit 1; }
@@ -109,7 +109,7 @@ install() {
 set -eu
 cd $mac_folder
 install_status=0
-./install-mac.sh $replace_library "Notebook Rust.app" library.sqlite > install.log || install_status=\$?
+./install-mac.sh $replace_library "Notebook.app" library.sqlite > install.log || install_status=\$?
 cat install.log
 [ "\$install_status" -eq 0 ] || exit "\$install_status"
 installed=\$(sed -n 's/^Installed \(.*\) (com\.maoniva\.notebook)\$/\1/p' install.log)
