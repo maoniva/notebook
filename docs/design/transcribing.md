@@ -27,6 +27,13 @@ run active takes, the open pausing the runs claimed here, a run reading forward,
 commit's limit on a generation's size, and `RemoveRun` removing a transcription it leaves empty. What only a
 second device gives a meaning to is left to 4.4 by name, where it would go.
 
+**What the last note asked of it.** The note on the info sidebar and the transcription viewer (4.6,
+`docs/design/info-sidebar-and-viewers.md`) was written last and found four things it needs that 4.3 needs first.
+They are in this note now, before any of it is built: how a photo is drawn at all, which the dialog's grid is the
+first to need ("Drawing a photo"); a model's name for a person beside its price ("The providers"); the scene
+words for a run's options and a generation's provider ("Scripts"); and the subtitle of the dialog opened by Add
+Pages and by Rerun ("The transcription dialog").
+
 **What it leaves to later notes.** The four record kinds, photo blobs, agreeing on the generation run claim between
 devices and deleting a transcription for good (4.4, #188); the alt popover, the date popover and Preselect Obvious
 Alts on a run already made (4.5, #191); the info sidebar's transcription row, its menu and the transcription viewer
@@ -88,9 +95,9 @@ kit:       … model-providers    model-providers-net
 
 | Crate | Owns | Must not contain |
 |---|---|---|
-| `model-providers`, new, a kit crate | The five providers as plain data: a provider call turned into an HTTP request and an HTTP reply turned into an answer or a failure; the list of a provider's models; each provider's limits; the price table; removing a key from text. The trait `ProviderTransport`, which the network and the recorded provider stand behind. | Input or output, threads, time, Notebook types |
+| `model-providers`, new, a kit crate | The five providers as plain data: a provider call turned into an HTTP request and an HTTP reply turned into an answer or a failure; the list of a provider's models; each provider's limits; the price table, with a model's name for a person; removing a key from text. The trait `ProviderTransport`, which the network and the recorded provider stand behind. | Input or output, threads, time, Notebook types |
 | `model-providers-net`, new, an adapter | A thread for each provider call: reads the photos, sends the request through ureq over rustls, and wakes the app with the answer | Request shapes, parsing |
-| `notebook-transcribing`, new | The reply grammar and its parser; the previous text of a continuation; which pages go in a request; the plan that turns a generation into notes and blocks; the rules of a run as a state machine with no input or output; the cost estimate; the default prompts | Input or output, threads, JSON, a provider's name for anything |
+| `notebook-transcribing`, new | The reply grammar and its parser; the previous text of a continuation; which pages go in a request; the plan that turns a generation into notes and blocks; the rules of a run as a state machine with no input or output; the cost estimate; the default prompts; the words of the dialog's subtitles | Input or output, threads, JSON, a provider's name for anything |
 | `notebook-transcription-dialog`, new | What the transcription dialog and the progress strip show, built from kit controls that name actions | Another part's state, where the dialog lies |
 | `notebook-editing` | `preselect_alts`, the preselecting of one block's alts, which 4.5's Preselect Obvious Alts calls too ("From a generation to notes", rule 6) | |
 | `notebook-settings` | The settings of "The choices" | |
@@ -98,8 +105,10 @@ kit:       … model-providers    model-providers-net
 | `notebook-library` | Taking a committed generation into the open library | |
 | `notebook-settings-pane` | Two modules: Provider keys and Development | |
 | `notebook-editor` | The actions of "Actions", and the dialog's open state in the interface model | |
-| `notebook-app` | Carries out what the run's state machine asks: storage requests, provider calls, host services | |
-| `interface-kit` | A grid, a concealed text field, a menu on a button's press and hold, a progress strip | |
+| `notebook-app` | Carries out what the run's state machine asks: storage requests, provider calls, host services. Keeps the decoded photos | |
+| `drawing` | `Bitmap`, and `DisplayItem::Bitmap` ("Drawing a photo") | Decoding |
+| `drawing-vello` | Drawing a bitmap on both targets, by the paint it already draws an emoji's picture with | |
+| `interface-kit` | A grid, a concealed text field, a menu on a button's press and hold, a progress strip, placing a bitmap to fit or to cover | |
 | `host-contract` and the hosts | "What the host contract gains" | |
 | `notebook-test-support` | The recorded provider, the script steps, literal photos | |
 
@@ -240,6 +249,66 @@ Cropping changes what is sent, never what is kept.
   left. A page whose corners are the photo's own, top left `0, 0` to bottom left `0, 65535`, is
   `0000 0000 ffff 0000 ffff ffff 0000 ffff`.
 - A host that cannot crop reports so, and the dialog shows no Crop pages row ("What the host contract gains").
+
+## Drawing a photo
+
+The grid's thumbnails are the first photos the app draws: until now the display list holds shapes and glyphs.
+4.6's transcription row, its viewer and its gallery draw photos by the same three things, so they are built
+once, here, with every size the later ones ask for.
+
+**A bitmap in the display list.**
+
+```rust
+/// Decoded pixels: `width × height × 4` bytes, red, green, blue and alpha, the colours multiplied by the alpha.
+pub struct Bitmap { pub id: BitmapId, pub width: u32, pub height: u32, pub pixels: Box<[u8]> }
+pub struct BitmapId(pub u64);       // made with the bitmap and never reused while the program runs
+
+DisplayItem::Bitmap { bitmap: Arc<Bitmap>, rect: Rect }
+```
+
+- The item draws the whole bitmap into `rect`, scaled, with the sampling `drawing-vello` already gives an emoji's
+  picture. A part of a bitmap or a rounded corner is the item inside a `Clip`, which exists.
+- **Two display lists that name the same bitmap are equal by its id**, so a test compares a frame without
+  comparing megabytes, and the pixels are asserted through a stored image where they matter.
+- **On the graphics card** the renderer keeps one texture for each id, made the first time a frame names it, and
+  lets go of the textures whose bitmaps no `Arc` holds any more when a frame ends. On the processor the pixels are
+  the paint's.
+- **It is plain data**, as the rest of the list is: nothing in `drawing` decodes anything.
+- A bitmap crosses the host contract inside the frame's display list, shared by its `Arc`: megabytes are not
+  copied for a frame.
+
+**A host service that decodes**, `DecodePhoto` ("What the host contract gains"): decode this file so that its
+longer edge is so many device pixels, or its own size where that is smaller, upright, off the interface thread.
+
+| Host | With |
+|---|---|
+| iOS, macOS | ImageIO in `host-apple`: `CGImageSourceCreateThumbnailAtIndex` with the transform and the size, which decodes at a reduced size without the whole photo in memory |
+| Linux, the test host | The `image` library in `host-shared`, as "Preparing" has it: a JPEG decoded at the nearest of its eighths above the size, then `resize` with `Triangle` |
+
+It is a host's because decoding is where the platforms differ, as preparing is ("Options weighed": "the storage
+thread decoding photos"). The test host answers when a script says `photos are decoded`.
+
+**Decoded photos, kept by `notebook-app`.** `DecodedPhotos` is the one place that holds bitmaps. It is asked for
+one of a page's photos, the page photo or the cropped photo, at a size; it answers the bitmap it holds or none,
+and sends `DecodePhoto` when it holds none.
+
+- **Sizes** are four: 128, 512, 1,024 and 2,576 on the longer edge. A photo is asked for at the smallest that is
+  at least the device pixels it is drawn at. While a larger one is decoded, a smaller one already held is drawn
+  scaled up, so a photo sharpens and is never blank once it has shown. The grid asks for the two smallest; the
+  other two are 4.6's viewer's and gallery's.
+- **At most two decodes are out at once**, the newest ask first, and an ask whose photo is no longer wanted when
+  its turn comes is dropped. So a fast scroll through 180 pages decodes the few that are in view when it rests.
+- **It holds at most 64 MB of pixels**, and at most one bitmap of 2,576, which is up to 26.5 MB. Past that it lets
+  go of the bitmap drawn longest ago, never one the last frame drew. A bitmap of 128 is 65 KB at most, one of 512
+  1 MB and one of 1,024 4 MB.
+- **Which file** is `PhotoFolder`'s path for that page and that photo. The bitmaps of a file are let go when the
+  file is written again or removed: a page replaced or removed, and a cropped photo that arrives.
+- **A photo that cannot be decoded**, or whose file is missing, is answered `Failed(Refused)`, kept as such until
+  its file is written, and drawn by its user as "Photo unavailable".
+
+**In the kit**, `place_bitmap(bitmap, rect, BitmapPlacing::Fit | Cover)` gives the display items that draw a
+bitmap inside a rectangle whole, or covering it about its middle inside a clip, with rounded corners. A grid
+cell's thumbnail is placed to fit, on `secondary_fill` until its bitmap has come.
 
 ## Tables
 
@@ -485,14 +554,27 @@ and a `Sheet` where it is. `notebook-app` keeps it as it keeps the settings pane
 |---|---|---|---|
 | "Transcribe Photos…" | The waiting pages of the transcription that is not started. With none, the app first asks for photos: the file chooser, or on a host with several photo sources a menu of them. Cancelling that opens nothing | every choice | "Start" |
 | Continue on a run | not shown | every choice, as the run holds them | "Continue" |
-| Add Pages on a transcription | Its waiting pages alone, and the same first ask | not shown; a line names the model | "Add" |
+| Add Pages on a transcription | Its waiting pages alone, and the same first ask | not shown; the subtitle names the model | "Add" |
 | Rerun on a transcription | Its pages, read only | every choice | "Rerun" |
 
 The first is 4.3's own way in. Continue comes from the progress strip, and from 4.6's menu. Add Pages and Rerun
 have no way in until 4.6 builds the menu (#187); until then scripts open them by their actions.
 
+**A subtitle** stands at the top of the dialog's first part, in the secondary ink, when it is opened by Add Pages
+or by Rerun (#193). Its words are `notebook-transcribing`'s, pure functions of what the dialog read:
+
+| Opened by | Subtitle |
+|---|---|
+| Rerun | "Makes a new run of this transcription's 180 pages. Your notes stay as they are until it finishes." |
+| Add Pages | "New pages continue “June 17th”, the last note of this transcription, with Claude Sonnet 5.5.": the note preview of the showing run's last note ("A request"), cut at 40 characters with an ellipsis, and the name of the model of the run's options as they stand ("The providers") |
+| Add Pages, when the showing run has no note left | "New pages start a new note, with Claude Sonnet 5.5." |
+
+`ReadWaitingPages` for a transcription that has a run answers what the subtitle needs beside the pages
+("Storage's requests").
+
 **Pages** is the kit's new `Grid` of the pages in order, each a thumbnail of the page photo, or of its cropped
-photo while Crop pages is on, with its number under it; a page still being prepared draws a spinner.
+photo while Crop pages is on, with its number under it; a page still being prepared draws a spinner. A thumbnail
+is drawn as "Drawing a photo" says, asked for when its cell comes within one viewport of the grid's viewport.
 
 - A drag moves a page to another place: `MovePage`, which gives it an order key between its new neighbours.
 - A page's menu, by a right click or a press and hold, has "Replace…" and "Remove". Replace asks for one photo
@@ -615,10 +697,15 @@ prices in millionths of a dollar for a million tokens, divided by a million and 
 `cost_microdollars`; null when the table lacks the model or a count is missing. 4,210 in, 1,830 out and 950
 thinking on a model at $2 and $10 is `4,210 × 2 + 2,780 × 10 = 36,220` millionths, $0.03622.
 
-**The price table** is one constant of `model-providers`: a date, and rows of a provider, a model id, an input
-price and an output price. It is filled from #179 on the day its ticket is built, with each price that is due to
-change given its later price and the day it starts, so the Gemini prices that double on 1 December 2026 need no
-new build.
+**The price table** is one constant of `model-providers`: a date, and rows of a provider, a model id, the model's
+name for a person, an input price and an output price. It is filled from #179 on the day its ticket is built, with
+each price that is due to change given its later price and the day it starts, so the Gemini prices that double on
+1 December 2026 need no new build.
+
+**A model's name** is `model_name(provider, model)`: the name in the model's row of the price table, such as
+"Claude Sonnet 5.5" for `claude-sonnet-5-5`, and the provider's own id for a model the build does not know. The
+name is compiled, and not the name a provider's list of models gives, because a run is named on devices that
+never asked for a list: the dialog's subtitle and the strip's details here, and 4.6's menu and viewer.
 
 ### The provider thread
 
@@ -917,10 +1004,14 @@ That note changed in five more ways that this one follows:
 
 **What 4.1's note changes.** Nothing in its storage, records or merge. `notebook-settings` gains the rows of "The
 choices"; `notebook-settings-pane` gains the two modules; the kit's `TextField` gains a concealed form and many
-lines; and `ShowSettingsAt` is sent with the Provider keys section. One thing that note does not say and 4.3
-needs: a setting whose value is long text. An entry's text has a 4-byte length, so it fits; the library's
-settings record must stay under a record's 1 MiB, so a prompt is refused over 100,000 bytes, with "The prompt is
-too long." under its part.
+lines; and `ShowSettingsAt` is sent with the Provider keys section. The kit's `Panel` is used as that note was
+amended to have it: at a size its user gives, which is the dialog's 860 by 600; with items of its user's at the
+header's ends, which are the dialog's Back and Next and the prompt editor's Cancel and its Done that can be
+disabled; and with a body its user lays out, which is the dialog's two parts side by side.
+
+One thing that note does not say and 4.3 needs: a setting whose value is long text. An entry's text has a 4-byte
+length, so it fits; the library's settings record must stay under a record's 1 MiB, so a prompt is refused over
+100,000 bytes, with "The prompt is too long." under its part.
 
 ## The generation run
 
@@ -1030,8 +1121,8 @@ sidebar's foot, 36 / 44 tall, and absent when `RunQueue::strip` gives none. It s
 
 - With other runs active or paused it adds "and 1 more".
 - **A press on the line opens the details**, a `Panel`: each run that is active or paused and not set aside, with
-  the requests it has made, its model, its pages read of pages in all, `pause_detail` in full, and the buttons of
-  its row above. A run that waits its turn reads "Waiting for another transcription".
+  the requests it has made, its model's name, its pages read of pages in all, `pause_detail` in full, and the
+  buttons of its row above. A run that waits its turn reads "Waiting for another transcription".
 - The strip is described as a `Group` labelled "Transcription progress", its line as text, so a script reads it.
 - `ReadRunQueue`, sent after the launch read and not waited for, gives the strip its runs: those active, and those
   paused but for the two reasons above.
@@ -1132,7 +1223,7 @@ reasons, and reuses its parts:
 
 | Request | Answer |
 |---|---|
-| `ReadWaitingPages { transcription: Option<TranscriptionId> }` | The waiting pages of that transcription, or of the one not started, in order; files no row names are removed |
+| `ReadWaitingPages { transcription: Option<TranscriptionId> }` | The waiting pages of that transcription, or of the one not started, in order; files no row names are removed. For a transcription that has a run, also the count of its pages that do not wait, the showing run's provider and model, and the note preview of the showing run's last note, or none |
 | `AddWaitingPages { transcription, pages: [id, arrival file], notebook, time }` | Makes the transcription when it is none yet; the pages' rows |
 | `SetPagePhoto { page, bytes, width, height }`, `SetPageCrop { page, corners }` | Done |
 | `MovePage { page, order_key }`, `RemovePages { pages }`, `ReplacePage { page, arrival file }` | Done; a removed page's files are removed |
@@ -1212,6 +1303,7 @@ script's scene names and answers each service when a script says so.
 | reply `PhotosChosen` | The one reply that ends a `ChoosePhotos`, after its last `PhotoArrived`; also when the person cancelled | |
 | `ServiceRequest::PreparePhoto { original, page_photo }` | "Preparing" | reply `PhotoPrepared { bytes, width, height }` or `NotPrepared(Unreadable \| UnsupportedFormat \| TooLarge)` |
 | `ServiceRequest::CropPhoto { original, cropped }` | "Cropping" | reply `PhotoCropped(Option<Cropped { corners, bytes }>)`; `Failed(Unavailable)` where `page_cropping` is false |
+| `ServiceRequest::DecodePhoto { file: PathBuf, longest_edge: u32 }` | "Drawing a photo" | reply `PhotoDecoded(Arc<Bitmap>)`, the pixels, upright; `Failed(Refused)` when the file is missing or cannot be decoded |
 | `HostRequest::BackgroundWork(Begin { title, read, in_all } \| Report { read, in_all } \| End)` | "Leaving the app" | iOS: a `BGContinuedProcessingTask`; the others ignore it |
 | `HostEventKind::BackgroundWorkEnded` | The system ended the work, or would not begin it | iOS |
 | `TextInputRequest`'s field gains `concealed: bool` | The platform's keyboard must not learn or suggest what is typed | iOS: `isSecureTextEntry`; elsewhere the kit draws dots and the host turns the input method off for the field |
@@ -1239,6 +1331,7 @@ Each is built once in the kit, shaped as `docs/design/controls.md`, "How a contr
 | A concealed `TextField` | A field that draws a dot for each character, offers no copy and no cut, and asks the host for a concealed field | The role `TextField` with a new state `Concealed`; its value is never described |
 | A menu on a hold | `HeaderButton` gains a second answer: a right click, or a press held 400 ms, answers `held`, and its user opens a `Menu` | `MenuButton` |
 | `ProgressStrip` | A line of text over a thin bar, with up to three worded buttons | "The progress strip" |
+| `place_bitmap` | "Drawing a photo": a function that gives display items, and no control | Not described: its user describes what the photo is |
 
 **The new note button** (#187) is the notes sidebar's New Note button with the menu on a hold: "New Note" and
 "Transcribe Photos…". A plain press still makes a note.
@@ -1275,6 +1368,7 @@ answer for a provider or a host.
 | `photos arrive "<file>", ...` | Answers the open `ChoosePhotos` with those literal photos of `notebook-test-support/photos/`, in order, then `PhotosChosen` |
 | `photos are cancelled` | Answers it with `PhotosChosen` alone |
 | `photos are prepared` | Answers every open `PreparePhoto` by preparing the photo with `host-shared`'s code |
+| `photos are decoded` | Answers every open `DecodePhoto` by decoding with `host-shared`'s code |
 | `page <n> is cropped to <eight numbers>`, `page <n> has no paper` | Answers a `CropPhoto` |
 | `provider answers "<file>"` | The next open provider call is answered from `notebook-test-support/provider-replies/<file>`: a status, headers and a body as the provider would send them |
 | `provider answers nothing` | The call fails with no reply |
@@ -1286,6 +1380,8 @@ answer for a provider or a host.
 | `expect waiting pages <n>`, `expect photo files <transcription n>: <name>, ...` | The rows, and the files in a transcription's folder |
 | `expect generation <n> pages <a> to <b>, context <c or none>` | A generation's pages, by their place in the transcription |
 | `expect generations <n>` | How many generations the library holds |
+| `expect bitmap drawn page <n> at <x> <y>, <w> by <h>` | The last frame drew a bitmap of that page there, wherever it is: the grid here, and 4.6's row, list and gallery |
+| `expect decoded pixels at most <n> MB` | What `DecodedPhotos` holds |
 
 - **Notes and blocks are asserted by `expect note <n> blocks`,** with each block's sources and annotations as the
   literal words of 4.2's block line (`docs/design/generated-text.md`, "In scripts"), which 4.2's ticket 2 builds.
@@ -1299,7 +1395,7 @@ expect note 1 blocks body "June 17th" source 0 to 9 generation 1 at 0 date 0 to 
 
 - **A transcription in the scene** is written with 4.2's lines, `transcription pages`, `generation run`,
   `generation pages` and `notes of generation` (that note, "In scripts"), which 4.2's ticket 4 builds. From 4.3's
-  upgrade step on they write its columns too, and two of them take more words:
+  upgrade step on they write its columns too, and three of them take more words:
 
 | Line | What 4.3 gives it |
 |---|---|
@@ -1307,12 +1403,16 @@ expect note 1 blocks body "June 17th" source 0 to 9 generation 1 at 0 date 0 to 
 | `transcription pages <n> photos "<file>", ...` | Each page has that literal photo of `notebook-test-support/photos/` as its page photo, one for each page in order, with its size in the row and its file in the transcription's folder |
 | `generation run` | The run is stored as "Tables" says of a run made before the step: finished when the generations under it name every page, and otherwise paused, Set aside; its provider, model and thinking its newest generation's; 8 pages a request, split on, the rest off |
 | `generation run paused` | The same run paused with the reason Paused, so the progress strip shows it and Continue goes on from its first unread page |
+| `generation run cropped`, `generation run one note`, each after `generation run` and before `paused` | The run crops pages, or does not split into notes |
+| `generation pages <a> to <b> ... by "<provider>" "<model>" thinking <level>` | The generation's provider, model and thinking, which its run takes when the generation is its newest. Without the words they are empty, as 4.2 writes them, and such a run cannot be continued until a Continue gives it a model |
 
   A transcription that is not started is not written in the scene: a script reaches one by `photos arrive`.
 - A recorded reply is a file a person can read: the first line the status, then headers, a blank line and the
   body. `tools/record-provider-reply` writes one from a real call with the owner's key, by hand only, never in
   `verify`, and removes the key from what it writes by `remove_key`.
-- `ControlsApp` gains the pages `grid` and `progress strip`.
+- `ControlsApp` gains the pages `grid`, `progress strip` and `bitmap`, the last a literal photo decoded by the
+  host and drawn to fit and to cover.
+- On the script driver `photos are decoded` fails, as every step that answers for a host does.
 
 ## Testing
 
@@ -1320,7 +1420,8 @@ By the spec's testing decisions, through the highest seam that shows each:
 
 - **`model-providers`**: each provider's request as a literal for a first request and a continuation; each row of
   the table of failures from a literal reply; each list of models from a literal body; `remove_key` on the table
-  of forms; the cost's literal; an address outside the five refused.
+  of forms; the cost's literal; `model_name` for a model of the table and for one the build does not know; an
+  address outside the five refused.
 - **`notebook-transcribing`**: the parser against "Literal replies" and its list; `plan_request` for the page
   counts, the byte limit, the context page and the previous text's cut; `plan_commit` for split on and off, the
   join and each condition that refuses it, confident alts at 95 and 94, a likelier reading listed second, reading
@@ -1335,13 +1436,22 @@ By the spec's testing decisions, through the highest seam that shows each:
   continued; `RemoveRun` clearing the showing run and deleting a transcription left with no run and no page;
   files removed with their rows and swept when no row names them.
 - **Hosts**: `host-shared`'s preparing on literal photos, one for each Exif orientation, a large one and a HEIC
-  file: sizes, orientation and refusals out. The Apple paths and cropping are checked on the Mac.
-- **Scripts on the test host**: choosing files, the grid's reorder, replace and remove, quitting and finding the
-  pages again, Discard; Start with the notes and blocks after each commit; a paragraph joined across requests and
-  the join refused after an edit; Pause, each failure and Continue; `launch again` mid-run and the run paused; a
-  second transcription behind a first; a typed undo before and after a commit; a rerun's hidden notes and its
-  switch; Add; a key saved, refused, replaced and removed; a run with no key opening settings; the prompt editor's
-  Done; the iPhone's abilities with background work ended.
+  file: sizes, orientation and refusals out. Its decoding of the same photos at each of the four sizes: the sizes
+  out, upright for each orientation, and a refusal for a file that is no photo. The Apple paths and cropping are
+  checked on the Mac.
+- **Drawing a photo**: in `drawing-vello`, a bitmap drawn on the processor target equals a stored image, and the
+  graphics card target is `graphics-card-pixels`'; two display lists naming one bitmap are equal. `DecodedPhotos`
+  against literal asks and answers: the size chosen for each drawn size, a smaller bitmap answered while a larger
+  is decoded, two decodes out at once with the newest first, an ask dropped when no longer wanted, the 64 MB and
+  the one bitmap of 2,576 with the one drawn longest ago let go, and a file written again. `place_bitmap`'s items
+  as literal rectangles, and the page `bitmap` as a stored image.
+- **Scripts on the test host**: choosing files, the grid's thumbnails drawn once decoded, a replaced page's new
+  thumbnail and a missing file's "Photo unavailable", the two subtitles, the grid's reorder, replace and remove,
+  quitting and finding the pages again, Discard; Start with the notes and blocks after each commit; a paragraph
+  joined across requests and the join refused after an edit; Pause, each failure and Continue; `launch again`
+  mid-run and the run paused; a second transcription behind a first; a typed undo before and after a commit; a
+  rerun's hidden notes and its switch; Add; a key saved, refused, replaced and removed; a run with no key opening
+  settings; the prompt editor's Done; the iPhone's abilities with background work ended.
 - **A key never appears**: a script whose provider answers echo the key in a body, a header and an error asserts
   that no description, strip line or `pause_detail` holds it in any form.
 - **`livetree task end-to-end`** gains transcribing two files against the recorded provider, which the real
@@ -1356,6 +1466,14 @@ By the spec's testing decisions, through the highest seam that shows each:
 - **The storage thread decoding photos.** It would put an image library under `notebook-store`, and a platform
   difference, ImageIO against `image`, outside a host.
 - **Photos through the contract as bytes.** No folder for the host to know, and hundreds of megabytes in events.
+- **A photo decoded in shared code**, by the `image` library everywhere. One decoder, and megabytes of it in the
+  iPhone app beside ImageIO, which decodes at a reduced size without the whole photo in memory.
+- **A photo as a view of the platform's laid over the frame**, as the paste control is. No decode in the app, and
+  then nothing of ours could be drawn over it, the test host could not show it, and Linux has no such view.
+- **A photo named in the display list by its file**, decoded by the renderer. The renderer would read files and
+  hold a cache with rules, and a frame would wait for a decode or draw without saying what it left out.
+- **A cache of thumbnails for the grid alone**, with 4.6 building the bitmap's other sizes. Two caches of the
+  same files, or one whose rules change under its first user.
 - **A crop baked into the page photo.** One file a page, and then Crop pages could not be changed for a rerun, a
   bad crop could not be put right, and 4.6 would have nothing to outline.
 - **A cropped photo for each run.** It keeps a run's crops as they were, and costs a file for each page of each
@@ -1383,26 +1501,28 @@ By the spec's testing decisions, through the highest seam that shows each:
 ## What 4.3 builds from this
 
 Each row is a ticket: a vertical slice, built test first, on Linux first, that leaves `livetree task verify`
-passing. Every ticket takes the spec's own blockers (#194): #185, #181 and #157.
+passing. Every ticket takes the spec's own blockers (#194): #185, #181 and #157. Ticket 17 was added after the
+others had their numbers, when 4.6's note showed that the dialog needs it; it is built before ticket 12.
 
 | Ticket | What it takes from this note | Blocked by |
 |---|---|---|
 | 1. The iPhone experiment | On a real iPhone, from the Rust host: the system camera kept open for several photos, the hand-declared photo picker, and `BGContinuedProcessingTask` with its limits. It builds nothing that ships, writes `docs/research/`, and corrects "What the host contract gains" and "Leaving the app" | |
-| 2. Pages and their photos in storage | The whole upgrade step, for all three tables; `transcription_pages`' columns, `page_crops`, 4.2's inserts and scene lines writing the new columns, `PhotoFolder`, the waiting pages' requests, files removed and swept | 4.2's ticket 4 |
+| 2. Pages and their photos in storage | The whole upgrade step, for all three tables; `transcription_pages`' columns, `page_crops`, 4.2's inserts and scene lines writing the new columns with the scene words `photos`, `paused`, `cropped`, `one note` and `by`, `PhotoFolder`, the waiting pages' requests, files removed and swept | 4.2's ticket 4 |
 | 3. Choosing and preparing photos on Linux | `photo_sources`, `ChoosePhotos`, `PhotoArrived`, `PreparePhoto`, `host-shared`'s preparing, the Linux file chooser, the HEIC refusal, the test host's steps | 2 |
 | 4. The kit's grid, concealed field, menu on a hold and progress strip | "What the interface kit gains", the pages of `ControlsApp` | 4.1's kit tickets for the panel and the form |
-| 5. The providers | `model-providers`: the five requests and replies, the failures, the lists of models, the limits, the price table, `remove_key`, the recorded provider; `model-providers-net` and its thread; a recorded reply of each provider through `tools/record-provider-reply` | |
+| 5. The providers | `model-providers`: the five requests and replies, the failures, the lists of models, the limits, the price table with `model_name`, `remove_key`, the recorded provider; `model-providers-net` and its thread; a recorded reply of each provider through `tools/record-provider-reply` | |
 | 6. The reply grammar | The default prompts with their hashes, `parse_reply`, which sets the flag 4 that 4.2's ticket 4 stores and reads, "Literal replies" | 4.2's ticket 4 |
 | 7. A request | `plan_request`, the previous text, `ReadNextRequest` reading forward, the estimate | 2, 5, 6; 4.2's ticket 9 |
 | 8. From a generation to notes | `plan_commit` with its limit on a generation's size, `preselect_alts` in `notebook-editing`, `ReadRunTail`, `CommitGeneration`, the open library taking it in, the undo cut | 6, 7; 4.2's tickets 5, 7 and 9 |
 | 9. Provider keys in settings | The section, the check on Save, the key store requests, `ProviderKeys`, a key never shown | 4, 5; 4.1's settings pane ticket; #157 |
 | 10. The prompt editor in settings | The two settings, the Development section, the editor, the field of many lines | 4.1's settings pane ticket |
 | 11. The run | The use of `generation_runs`' columns, the claim written and cleared, `RunQueue`, Start, Pause, Continue, Cancel, `RemoveRun`, the failures, the runs claimed here paused at open, two runs in turn, `ReadRunQueue`, the strip in the notes sidebar and its details | 4, 8, 9 |
-| 12. The transcription dialog | The dialog's Pages and Options, the settings of "The choices", "Models", the estimate's line, the new note button's menu, the Mac's File menu, Discard | 3, 4, 7, 9, 11 |
-| 13. Add Pages and Rerun | `AddPages`, `Rerun`, the dialog's two other ways in, the rerun's switch | 11, 12 |
-| 14. Photos and cropping on the Mac and the iPhone | ImageIO's preparing, `NSOpenPanel`, the camera, the photo picker and Files, `CropPhoto`, `page_crops`, the dialog's Crop pages, the camera's `Info.plist` key | 1, 12 |
+| 12. The transcription dialog | The dialog's Pages and Options, the settings of "The choices", "Models", the estimate's line, the new note button's menu, the Mac's File menu, Discard; the grid's thumbnails through `DecodedPhotos`, with the two expectations on bitmaps | 3, 4, 7, 9, 11, 17 |
+| 13. Add Pages and Rerun | `AddPages`, `Rerun`, the dialog's two other ways in with their subtitles, the rerun's switch | 11, 12 |
+| 14. Photos and cropping on the Mac and the iPhone | ImageIO's preparing and its `DecodePhoto`, `NSOpenPanel`, the camera, the photo picker and Files, `CropPhoto`, `page_crops`, the dialog's Crop pages, the camera's `Info.plist` key | 1, 12 |
 | 15. Leaving the app on the iPhone | `background_work`, `BackgroundWork`, `BackgroundWorkEnded`, the two pauses | 1, 11 |
 | 16. Closing checks | "Testing" in full, `livetree task end-to-end`, the tool that calls a real provider, the Mac and the iPhone, the rows for `docs/not-yet.md`, and the other notes brought in step | every other |
+| 17. A photo in the display list | "Drawing a photo": `Bitmap` and `DisplayItem::Bitmap` on both targets; `DecodePhoto` in the contract, on Linux and on the test host; `DecodedPhotos` with its sizes, its two decodes at once and its 64 MB; `place_bitmap`; the page `bitmap`; the step `photos are decoded` | 3 |
 
 Tickets 2, 4, 5 and 6 block nothing of each other and are built side by side, as are 9 and 10, and 14 and 15.
 
@@ -1416,8 +1536,9 @@ Tickets 2, 4, 5 and 6 block nothing of each other and are built side by side, as
 | 6 | Parsing a reply of 8 pages, about 30 KB: its time |
 | 8 | Writing a commit of 40 blocks in 3 notes on the storage thread, and taking it in on the interface thread, each held to the budgets `docs/design/sync.md` gives a remote change: 95 in 100 within 4 ms and within 2 ms. Saving 3 unsaved blocks while a run commits stays within 3 ms |
 | 11 | `ReadRunQueue` and `ReadNextRequest`, reading forward, on a transcription of 3,000 pages with 400 generations: each within the 4 ms of a read of one screen. A frame with the strip showing costs what a frame without it does, within the scrolling budget |
-| 12 | The grid scrolling 180 thumbnails: no frame over 16.7 ms on the test host, with thumbnails decoded off the interface thread |
-| 14, 15 | On the owner's iPhone: a photo's preparing and cropping times, and how long a run goes on off screen before the system ends it |
+| 12 | The grid scrolling 180 thumbnails: no frame over 16.7 ms on the test host, with thumbnails decoded off the interface thread, and at most 64 MB of decoded pixels held |
+| 14, 15 | On the owner's iPhone: a photo's preparing and cropping times, decoding a page photo at each of the four sizes, and how long a run goes on off screen before the system ends it |
+| 17 | Decoding a page photo of 2,576 by 1,932 on the Linux machine at 128, at 1,024 and whole, on the host's thread: provisionally within 25, 60 and 150 ms, each set from its first measurement and written into this note |
 
 **Rows this note adds to `docs/not-yet.md`**, each by the ticket that leaves the thing out:
 
@@ -1438,12 +1559,14 @@ Tickets 2, 4, 5 and 6 block nothing of each other and are built side by side, as
 | Add Pages and Rerun have no menu item until 4.6 | 13 |
 | Reordering or removing a page after Start | 12 |
 | A run goes on off screen only as long as the iPhone allows; nothing runs it on the sync server (open question 0007) | 15 |
-| Prices are compiled in and dated; a model newer than the build has none | 5 |
+| Prices and models' names are compiled in and dated; a model newer than the build has no price and is named by its provider's id | 5 |
+| A decoded photo is not kept on disk: a thumbnail is decoded again each time the app is opened | 17 |
 | A cost for OpenRouter from its catalogue's own prices, and xAI's from the cost its reply states | 5 |
 | A provider's rate limit is not waited out by the app; the person continues | 11 |
 | The ChatGPT sign-in, audio and translation | 16 |
 
-`docs/architecture.md` gains the four crates and the two libraries with the tickets that add them,
+`docs/architecture.md` gains the four crates and the two libraries with the tickets that add them, and the bitmap
+under `drawing` and `drawing-vello` with ticket 17,
 `docs/design/host-contract.md` and `docs/design/controls.md` each gain a pointer to this note with the ticket that
 changes what they describe, `docs/design/storage.md`'s "Rebuilding" gains nothing, since no value of this note is
 worked out from blocks, and the row of `docs/not-yet.md` on transcribing photos from the toolbar is rewritten to
