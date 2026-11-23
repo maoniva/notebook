@@ -1,7 +1,7 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{EventOutcome, HostEvent, HostRequest, HostTime};
-use notebook_notes_sidebar::{NotebookSwitcher, SwitcherPlace};
+use notebook_notes_sidebar::{NotebookDialogKind, NotebookSwitcher, SwitcherChoice, SwitcherPlace};
 
 use super::NotebookApp;
 
@@ -51,9 +51,21 @@ impl NotebookApp {
         if response.redraw {
             self.requests.push(HostRequest::Frame);
         }
-        if let Some(action) = response.action {
-            self.end_composition_for_own_change();
-            self.apply_action(action, event.time);
+        match response.choice {
+            Some(SwitcherChoice::Action(action)) => {
+                self.end_composition_for_own_change();
+                self.apply_action(action, event.time);
+            }
+            Some(SwitcherChoice::NewNotebook) => {
+                self.open_notebook_dialog(NotebookDialogKind::New, event.time);
+            }
+            Some(SwitcherChoice::RenameNotebook) => {
+                self.open_notebook_dialog(NotebookDialogKind::Rename, event.time);
+            }
+            Some(SwitcherChoice::DeleteNotebook) => {
+                self.open_notebook_dialog(NotebookDialogKind::Delete, event.time);
+            }
+            None => {}
         }
         response.taken.then_some(EventOutcome::Handled)
     }

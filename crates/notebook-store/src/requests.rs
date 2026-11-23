@@ -186,7 +186,7 @@ pub struct NotebookToPut {
     pub id: NotebookId,
     /// Its name.
     pub name: String,
-    /// When it was made.
+    /// When it was made. A put of a notebook the file holds keeps the time it was made with.
     pub created: Time,
 }
 

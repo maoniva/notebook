@@ -1,8 +1,8 @@
 use geometry::Point;
 use host_contract::{
-    ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent,
-    KeyState, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
-    ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, ServiceRequest, ServiceResult,
+    ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent, KeyState, Modifiers,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
+    ScrollPhase, Scrolling, ServiceRequest, ServiceResult,
 };
 use host_test::TestHost;
 use host_test_apps::{ControlsApp, ControlsPage};
@@ -118,10 +118,9 @@ impl ControlsRun {
                 Ok(())
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
-            DescribedStep::ExpectFieldSelection { anchor, head } => check_field_selection(
-                self.host.app().field_selection(),
-                (*anchor, *head),
-            ),
+            DescribedStep::ExpectFieldSelection { anchor, head } => {
+                check_field_selection(self.host.app().field_selection(), (*anchor, *head))
+            }
             DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => Err(not_on_a_page()),
         }
     }
@@ -148,7 +147,10 @@ impl ControlsRun {
                 None => Err("expected an outcome, but no input has been sent".to_owned()),
             },
             Expectation::ComposingRange(expected) => {
-                let composing = self.host.text_input().and_then(|document| document.composing_range());
+                let composing = self
+                    .host
+                    .text_input()
+                    .and_then(|document| document.composing_range());
                 if composing == *expected {
                     return Ok(());
                 }
@@ -158,7 +160,11 @@ impl ControlsRun {
                         |range| format!("the composing range {} to {}", range.start.0, range.end.0),
                     )
                 };
-                Err(format!("expected {}, but there is {}", said(*expected), said(composing)))
+                Err(format!(
+                    "expected {}, but there is {}",
+                    said(*expected),
+                    said(composing)
+                ))
             }
             _ => Err(not_on_a_page()),
         }
@@ -244,7 +250,10 @@ impl ControlsRun {
     }
 
     fn check_clipboard(&self, expected: &str) -> Result<(), String> {
-        let held = self.clipboard.as_ref().and_then(ClipboardContent::plain_text);
+        let held = self
+            .clipboard
+            .as_ref()
+            .and_then(ClipboardContent::plain_text);
         if held == Some(expected) {
             return Ok(());
         }

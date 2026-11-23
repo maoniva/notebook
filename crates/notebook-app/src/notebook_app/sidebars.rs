@@ -34,6 +34,8 @@ pub struct ShownSidebars {
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
     pub(super) date_pressed: bool,
     pub(super) chrome: super::chrome_fading::ChromeFading,
+    pub(super) notebook_dialog: Option<notebook_notes_sidebar::NotebookDialog>,
+    pub(super) notebook_dialog_time: host_contract::HostTime,
 }
 
 impl NotebookApp {
@@ -342,6 +344,7 @@ impl NotebookApp {
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
             switcher.drain_requests(&mut self.requests);
         }
+        self.drain_notebook_dialog_requests();
     }
 
     fn keep_sidebars_for_saving(&mut self) {

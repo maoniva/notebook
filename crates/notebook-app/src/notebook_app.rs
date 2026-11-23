@@ -44,6 +44,7 @@ mod new_note;
 mod new_note_control;
 mod new_note_pull;
 mod note_list;
+mod notebook_dialogs;
 mod notebook_menu;
 mod notebook_view_scrolling;
 mod pointer;
@@ -407,6 +408,10 @@ impl NotebookApp {
 
 impl NotebookApp {
     fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        self.sidebars.notebook_dialog_time = self.sidebars.notebook_dialog_time.max(event.time);
+        if let Some(outcome) = self.notebook_dialog_takes_event(event) {
+            return Some(outcome);
+        }
         if let Some(outcome) = self.notebook_menu_takes_event(event) {
             return Some(outcome);
         }
@@ -443,6 +448,9 @@ impl App for NotebookApp {
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        if self.notebook_dialog_shows() {
+            return self.notebook_dialog_document();
+        }
         self.text_input_started
             .then_some(self as &mut dyn TextInputDocument)
     }

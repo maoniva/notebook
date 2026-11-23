@@ -33,10 +33,9 @@ impl ScriptRun {
                 })
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
-            DescribedStep::ExpectFieldSelection { anchor, head } => check_field_selection(
-                self.host.app().dialog_field_selection(),
-                (*anchor, *head),
-            ),
+            DescribedStep::ExpectFieldSelection { anchor, head } => {
+                check_field_selection(self.host.app().dialog_field_selection(), (*anchor, *head))
+            }
         }
     }
 
@@ -103,28 +102,28 @@ pub(in crate::script) fn check_described(
         DescribedExpectation::Reads(..)
         | DescribedExpectation::Counts(..)
         | DescribedExpectation::Problem(..) => check_value(described, expectation),
-        DescribedExpectation::FocusOn(name) => {
-            let control = one_control(described, name)?;
-            if control.states.contains(ControlState::Focused) {
-                return Ok(());
-            }
-            let focused: Vec<String> = described
-                .iter()
-                .filter(|description| description.states.contains(ControlState::Focused))
-                .map(|description| {
-                    format!("{} \"{}\"", role_word(description.role), description.label)
-                })
-                .collect();
-            Err(format!(
-                "expected the focus on {name}, but it is on {}",
-                if focused.is_empty() {
-                    "nothing described".to_owned()
-                } else {
-                    focused.join(", ")
-                }
-            ))
-        }
+        DescribedExpectation::FocusOn(name) => check_focus_on(described, name),
     }
+}
+
+fn check_focus_on(described: &[ControlDescription], name: &ControlName) -> Result<(), String> {
+    let control = one_control(described, name)?;
+    if control.states.contains(ControlState::Focused) {
+        return Ok(());
+    }
+    let focused: Vec<String> = described
+        .iter()
+        .filter(|description| description.states.contains(ControlState::Focused))
+        .map(|description| format!("{} \"{}\"", role_word(description.role), description.label))
+        .collect();
+    Err(format!(
+        "expected the focus on {name}, but it is on {}",
+        if focused.is_empty() {
+            "nothing described".to_owned()
+        } else {
+            focused.join(", ")
+        }
+    ))
 }
 
 pub(in crate::script) fn check_field_selection(
@@ -181,7 +180,10 @@ fn check_value(
                 return Ok(());
             }
             let said = |problem: Option<&str>| {
-                problem.map_or_else(|| "no problem".to_owned(), |problem| format!("the problem \"{problem}\""))
+                problem.map_or_else(
+                    || "no problem".to_owned(),
+                    |problem| format!("the problem \"{problem}\""),
+                )
             };
             Err(format!(
                 "expected {name} has {}, but it has {}",

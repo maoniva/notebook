@@ -37,6 +37,6 @@ pub fn notebook_name<'a>(
 /// Whether two notebook names are the same name: equal once the letters A to Z are taken as their lower case, as
 /// SQLite's `NOCASE` compares them. Every other character equals only itself.
 #[must_use]
-pub fn same_notebook_name(first: &str, second: &str) -> bool {
+pub const fn same_notebook_name(first: &str, second: &str) -> bool {
     first.eq_ignore_ascii_case(second)
 }

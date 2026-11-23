@@ -14,6 +14,7 @@
 
 mod first_notebook;
 mod loading_in_place;
+mod notebook_changes;
 mod open_library;
 mod patches;
 mod saving;

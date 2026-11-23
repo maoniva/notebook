@@ -1,0 +1,59 @@
+# Delete Notebook… asks first, naming the notebook and how many notes it holds and saying they are deleted for good,
+# with the focus on Cancel, so that Return there cancels and leaves everything as it was. Delete removes the
+# notebook with its notes and opens the first other notebook by name, and the library file no longer holds it.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body "Call the printer"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click menu button "Journal"
+click menu item "Work"
+refresh
+expect menu button "Work" reads "2 notes"
+
+click menu button "Work"
+click menu item "Delete Notebook…"
+refresh
+expect dialog "Delete “Work”?" holds text "Its 2 notes are deleted with it, for good, and cannot be brought back.", button "Cancel" focused, button "Delete" destructive
+wait 300 ms
+refresh
+expect frame like delete-notebook-asks-first
+press key return
+refresh
+expect no dialog "Delete “Work”?"
+expect menu button "Work" reads "2 notes"
+expect list "Note List" counts 2 rows
+expect library notebooks "Journal" with 1 note, "Work" with 2 notes
+wait 300 ms
+refresh
+
+click menu button "Work"
+click menu item "Delete Notebook…"
+refresh
+click button "Delete"
+refresh
+expect no dialog "Delete “Work”?"
+expect menu button "Journal" reads "1 note"
+expect list "Note List" holds list row "Monday" marked
+expect note 1 blocks body "Monday"
+expect library notebooks "Journal" with 1 note
+wait 300 ms
+refresh
+
+# With one notebook left, the menu offers no Delete Notebook….
+click menu button "Journal"
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "New Notebook…", menu item "Rename Notebook…"
+expect no menu item "Delete Notebook…"
+press key escape
+wait 400 ms
+refresh

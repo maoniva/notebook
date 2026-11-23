@@ -216,3 +216,28 @@ fn removing_a_notebook_removes_its_notes_and_the_current_notebook_choice() {
     );
 }
 
+#[test]
+fn a_save_that_removes_the_notebook_it_carries_the_viewport_anchor_of_removes_it() {
+    let mut asker = Asker::open_new();
+    three_notebooks(&mut asker);
+    let anchor = notebook_store::ViewportAnchorToSave {
+        notebook: other_notebook(1),
+        block: crate::support::block_id(100),
+        distance_below_viewport_top: 40,
+        height_above_in_note: None,
+    };
+    save(
+        &mut asker,
+        Save {
+            viewport_anchor: Some(anchor),
+            notebooks_to_remove: vec![other_notebook(1)],
+            ..Save::default()
+        },
+    );
+    let names: Vec<String> = launch(&mut asker, None)
+        .notebooks
+        .into_iter()
+        .map(|notebook| notebook.name)
+        .collect();
+    assert_eq!(names, ["Journal", "Work"]);
+}
