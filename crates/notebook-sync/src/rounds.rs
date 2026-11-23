@@ -30,9 +30,11 @@ pub const SLICE_RECORDS: usize = 16;
 /// The most rows of the change queue one piece of part work reads.
 pub const QUEUE_ROWS_READ: u32 = 64;
 
-/// The most pushes a round makes, so that a round with much to push yields to pulls and to stopping, and two devices
-/// that keep conflicting cannot loop for ever. A round that ends there leaves the status syncing; when its last push
-/// met no conflict, another round follows at once.
+/// The most pushes a round makes.
+///
+/// A round with much to push so yields to pulls and to stopping, and two devices that keep conflicting cannot loop
+/// for ever. A round that ends there leaves the status syncing; when its last push met no conflict, another round
+/// follows at once.
 pub const PUSH_PASSES: u32 = 8;
 
 /// How many times the records of a slice storage refused are read and merged again within a round.
