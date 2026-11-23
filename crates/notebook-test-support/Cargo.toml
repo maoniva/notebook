@@ -49,6 +49,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-sidebars"
+path = "src/bin/measure_sidebars.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-search"
 path = "src/bin/measure_search.rs"
 test = false

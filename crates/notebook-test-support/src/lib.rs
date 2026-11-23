@@ -23,7 +23,9 @@ mod saving_times;
 mod scratch_folder;
 mod script;
 mod search_times;
+mod sidebar_times;
 mod text;
+mod timing_host;
 
 pub use content::notes_of_lines;
 pub use generate_command::generate_library;
@@ -40,3 +42,4 @@ pub use script::{
     save_note_order, save_viewport_anchor, start_storage_that_answers_at_once,
 };
 pub use search_times::{SEARCHES, time_search};
+pub use sidebar_times::time_sidebars;

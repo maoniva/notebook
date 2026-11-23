@@ -28,6 +28,8 @@ pub const NOTE_LIST_PROGRAM: &str = "target/release/measure-note-list";
 pub const NOTEBOOK_SWITCHING_PROGRAM: &str = "target/release/measure-notebook-switching";
 /// The program that times searching from the notes sidebar on the test host.
 pub const SEARCH_PROGRAM: &str = "target/release/measure-search";
+/// The program that times opening and closing the sidebars on the test host.
+pub const SIDEBARS_PROGRAM: &str = "target/release/measure-sidebars";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 const NOTE_ORDER_PROGRAM: &str = "target/release/save-note-order";
@@ -60,6 +62,8 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-notebook-switching",
                 "--bin",
                 "measure-search",
+                "--bin",
+                "measure-sidebars",
                 "--bin",
                 "save-viewport-anchor",
                 "--bin",
