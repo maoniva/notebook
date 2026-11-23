@@ -1,8 +1,9 @@
 use std::error::Error;
 use std::fmt;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use crate::choices::read_choices;
 use crate::database::{Database, DatabaseError};
@@ -20,6 +21,11 @@ use crate::search::search;
 use crate::sidebars::read_sidebars;
 use crate::text_size::read_text_size;
 use crate::window_place::read_window_place;
+
+/// How long the storage thread goes with nothing arriving before it counts as idle and checkpoints the log. A request
+/// often follows another within a few milliseconds, as the sync engine's write follows its read for the merge, and
+/// a checkpoint begun in that gap would hold the second up for its 10 to 30 ms.
+const IDLE_AFTER: Duration = Duration::from_millis(50);
 
 /// The number the caller gives a request, which its reply carries back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -262,16 +268,16 @@ impl StorageServer {
                     return;
                 }
             }
-            next_arrival = match arrivals.try_recv() {
-                Ok(waiting) => {
+            next_arrival = match arrivals.recv_timeout(IDLE_AFTER) {
+                Ok(arrived) => {
                     checkpoint_between(library.as_mut(), BUSY_LOG_LIMIT);
-                    Some(waiting)
+                    Some(arrived)
                 }
-                Err(TryRecvError::Empty) => {
+                Err(RecvTimeoutError::Timeout) => {
                     checkpoint_between(library.as_mut(), IDLE_LOG_LIMIT);
                     arrivals.recv().ok()
                 }
-                Err(TryRecvError::Disconnected) => None,
+                Err(RecvTimeoutError::Disconnected) => None,
             };
         }
     }
