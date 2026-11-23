@@ -27,6 +27,9 @@ read that 4.2 builds are in this note now, before any of it is built: the parsed
 date annotation keeps of its generation, the run in a note's summary, the read of a run's blocks, `ChooseReading`,
 the selection each edit leaves, and "In scripts".
 
+The note on transcriptions across devices (4.4) asked one thing more, for the same reason: which run shows is
+held as the run's id, `showing_run_id`, where this note first held a row number.
+
 ## The decisions in one table
 
 | Question the spec left | Answer | Where |
@@ -59,7 +62,7 @@ CREATE TABLE transcriptions (
     id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
     notebook_row INTEGER REFERENCES notebooks (notebook_row) ON DELETE SET NULL,
     created INTEGER NOT NULL,
-    showing_run_row INTEGER REFERENCES generation_runs (run_row) ON DELETE SET NULL
+    showing_run_id BLOB CHECK (length(showing_run_id) = 16)
 ) STRICT;
 
 CREATE TABLE generation_runs (
@@ -125,7 +128,14 @@ CREATE INDEX generations_of_block ON block_generations (block_row);
 |---|---|
 | `notebook_row` | The notebook the transcription was made in, which #188 syncs. No rule of 4.2 reads it; 4.3 says what it is for. It becomes null when that notebook is deleted, and the transcription stays, because notes moved or copied to another notebook can still point into its generations (#188, "Deleting for good"). |
 | `created` | When the person began it. |
-| `showing_run_row` | The run that shows, or null for a transcription that is not started. A plain field (#181). |
+| `showing_run_id` | The id of the run that shows, or null for a transcription that is not started. A plain field (#181). |
+
+- **An id, with no foreign key, where every other table here names a row.** From 4.4 on a transcription arrives
+  from another device before its runs, so the field must be able to name a run that is not on this device yet,
+  and a row number cannot. While it names such a run, every note of the transcription that has a run is hidden,
+  which is right: each belongs to a run that does not show.
+- **Nothing clears it when its run is removed**, since no foreign key does. No request of 4.2 removes a run alone;
+  4.3's `RemoveRun` clears the field in the same transaction when it names the run removed.
 
 Nothing in the table says photo. A photo transcription is one that has pages; a second kind of transcription adds
 its own table, as pages are this kind's.
@@ -191,7 +201,7 @@ them syncs. #181 says nothing is stored on the note; that stands for anything a 
 |---|---|
 | `annotation_written_day` | The day of the note's written date annotation, when its three parts all have a value and name a real day; else null. |
 | `generation_run_row` | The run of the note's first generated text: the first block in order that holds a source or an alt, and the generation of whichever of the two starts first in it. Null for a note with no generated text, and for one whose generation is not on this device. |
-| `hidden` | 1 when `generation_run_row` is set and is not the run its transcription shows. |
+| `hidden` | 1 when `generation_run_row` is set and its run's id is not its transcription's `showing_run_id`. |
 | `written_day` | Takes the place of `written_or_created_day`: the revised written of `GLOSSARY.md`. |
 
 - **The note order's indexes** name `written_day`, and each index of notes in order says
@@ -202,7 +212,7 @@ them syncs. #181 says nothing is stored on the note; that stands for anything a 
 - **Recently Deleted lists a hidden note** that is in it. It is the one place a person can still delete it for good.
 - **The store keeps the three columns** in the same transaction as what changes them: a block put or removed whose
   sources or annotations are not empty, before or after; a generation inserted, which gives a run to the notes
-  `block_generations` names for it; and a change of `showing_run_row`, which sets `hidden` on the notes of the
+  `block_generations` names for it; and a change of `showing_run_id`, which sets `hidden` on the notes of the
   two runs through `notes_of_run`.
 - **The keeping belongs to the put and the removal of a block, not to the save.** Every request that writes blocks
   goes through the one put, so a save, a remote change taken in and 4.3's commit of a generation each keep
@@ -229,8 +239,8 @@ CREATE INDEX notes_of_run ON notes (generation_run_row) WHERE generation_run_row
 
 ### Switching which run shows
 
-`showing_run_row` is the plain field. A save carries "transcriptions to put", each an id and its showing run; the
-store writes the field and `hidden` together, and answers with the notes that became hidden and the summaries of
+`showing_run_id` is the plain field. A save carries "transcriptions to put", each an id and its showing run's id;
+the store writes the field and `hidden` together, and answers with the notes that became hidden and the summaries of
 those that now show, so the open library follows without another read. The switch is an edit and one undo step:
 its inverse is the same save with the run that showed before.
 
