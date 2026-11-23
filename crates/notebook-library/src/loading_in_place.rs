@@ -97,8 +97,6 @@ impl OpenLibrary {
         }
     }
 
-    /// Sends what is unsaved as a save, at the time of the last edit, without waiting for its answer, so that a read
-    /// sent after it meets the blocks as edited.
     pub(crate) fn send_unsaved_save(&mut self) {
         let unsaved_save = self
             .notebook
