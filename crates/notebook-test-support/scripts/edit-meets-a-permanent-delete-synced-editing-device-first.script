@@ -1,0 +1,64 @@
+# A note deleted for good on A while B edits one of its blocks comes back on both, under the same ids, with B's text
+# and the block B left alone. Here B, the device that edited it, syncs first: A's pull brings B's edit to a note A
+# deleted, and the edit wins, so A puts the note back from the server's copy and the block B left alone from its
+# base, and drops the deletions it had queued.
+
+devices A B
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: right click list row "Plan the launch"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 300 ms
+on A: refresh
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Recently Deleted"
+on A: refresh
+on A: click button "Delete Permanently" in list row "Plan the launch"
+on A: refresh
+on A: click button "Delete Permanently"
+on A: refresh
+on A: expect list "Note List" counts 0 rows
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Back to Notes"
+on A: refresh
+on A: wait 800 ms
+on A: expect library notebooks "Notebook written in a script" with 1 note
+on B: expect caret at note 2 block 2 offset 13
+on B: type " in May"
+on B: wait 800 ms
+on B: expect saves saved
+
+sync B
+sync A
+sync all
+on A: expect note count 2
+on A: refresh
+on A: expect note 2 blocks body "Plan the launch", body "Book the hall in May"
+on A: expect library notebooks "Notebook written in a script" with 2 notes
+on B: expect note count 2
+on B: expect note 2 blocks body "Plan the launch", body "Book the hall in May"
+on B: expect library notebooks "Notebook written in a script" with 2 notes
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

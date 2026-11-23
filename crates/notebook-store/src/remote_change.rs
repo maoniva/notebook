@@ -4,7 +4,7 @@ use std::fmt;
 use notebook_model::{NoteId, NotebookId, Time};
 
 use crate::change_queue::{
-    ChangeNumber, Content, ContentId, change_number_of, forget_change, kind_and_id,
+    ChangeNumber, Content, ContentId, change_number_of, forget_change, kind_and_id, queue_change,
 };
 use crate::database::{Database, Value};
 use crate::error::StoreError;
@@ -25,8 +25,9 @@ pub struct RemoteItem {
     /// Its change number in the change queue when the change was made, or `None` when it was not queued. Storage
     /// writes the item only while the number is still this one.
     pub read_change_number: Option<ChangeNumber>,
-    /// Whether it stays in the change queue once written, to be sent on, as when the value differs from what the
-    /// other device has.
+    /// Whether it is in the change queue once written, to be sent on, as when the value differs from what the
+    /// other device has, or when the other device no longer has it at all. Storage queues it even when writing it
+    /// changed nothing.
     pub stays_queued: bool,
 }
 
@@ -216,7 +217,9 @@ fn write_block_run(
         return Ok(());
     }
     for item in &standing {
-        if !item.stays_queued {
+        if item.stays_queued {
+            queue_change(database, item.id)?;
+        } else {
             forget_change(database, item.id)?;
         }
     }
@@ -247,7 +250,9 @@ fn write_item(
     };
     match outcome {
         Ok(()) => {
-            if !item.stays_queued {
+            if item.stays_queued {
+                queue_change(database, item.id)?;
+            } else {
                 forget_change(database, item.id)?;
             }
             database.run_batch("RELEASE remote_item")?;

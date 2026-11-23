@@ -81,6 +81,8 @@ fn read_block(asker: &Asker) -> ReadRecord {
     let record = RecordToRead {
         id: block_id(),
         server_place: None,
+        server_parent: None,
+        deleted_on_server: false,
     };
     let read = asker
         .in_part_work(move |transaction| SyncPartWork::ReadForMerge(vec![record]).run(transaction));

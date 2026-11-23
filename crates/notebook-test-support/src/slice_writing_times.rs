@@ -112,6 +112,8 @@ impl Asker {
             .map(|id| RecordToRead {
                 id,
                 server_place: None,
+                server_parent: None,
+                deleted_on_server: false,
             })
             .collect();
         let job = SyncPartWorkJob::new(SyncPartWork::ReadForMerge(records), move |read| {

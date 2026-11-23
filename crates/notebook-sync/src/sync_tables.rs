@@ -1,5 +1,7 @@
-use notebook_store::{ContentId, FilePart, PartTransaction, StoreError, Value};
+use notebook_store::{Content, ContentId, FilePart, PartTransaction, StoreError, Value};
 use sync_protocol::{Cursor, Generation, Sequence, Version};
+
+use crate::payloads::content_from_payload;
 
 /// The engine's file part, `sync`: its library, what it and the server agreed on, and what it could not read.
 ///
@@ -7,7 +9,7 @@ use sync_protocol::{Cursor, Generation, Sequence, Version};
 /// reaches notebooks, notes, blocks and the change queue through storage's own reads in part work.
 pub const SYNC_FILE_PART: FilePart = FilePart {
     name: "sync",
-    steps: &[VERSION_1],
+    steps: &[VERSION_1, VERSION_2],
 };
 
 const VERSION_1: &str = "
@@ -40,6 +42,12 @@ CREATE TABLE sync_held (
     reason INTEGER NOT NULL CHECK (reason BETWEEN 1 AND 3),
     tried INTEGER NOT NULL
 ) STRICT;
+";
+
+const VERSION_2: &str = "
+ALTER TABLE sync_records ADD COLUMN parent_id BLOB CHECK (parent_id IS NULL OR length(parent_id) = 16);
+
+CREATE INDEX sync_records_by_parent ON sync_records (record_kind, parent_id) WHERE parent_id IS NOT NULL;
 ";
 
 /// What this device and the server last agreed on for one record: the server's version, and the payload as the
@@ -98,20 +106,22 @@ pub fn read_agreed(
         &[(":kind", Value::Integer(kind)), (":id", id)],
     )?;
     rows.first()
-        .map(|row| {
-            let version = match row[0] {
-                Value::Integer(version) => Some(number(version, Version::new)?),
-                _ => None,
-            };
-            let Value::Bytes(base) = &row[1] else {
-                return Err(bad_row("a record's base is not bytes"));
-            };
-            Ok(Agreed {
-                version,
-                base: base.clone(),
-            })
-        })
+        .map(|row| agreed_from_row(&row[0], &row[1]))
         .transpose()
+}
+
+fn agreed_from_row(version: &Value, base: &Value) -> Result<Agreed, StoreError> {
+    let version = match *version {
+        Value::Integer(version) => Some(number(version, Version::new)?),
+        _ => None,
+    };
+    let Value::Bytes(base) = base else {
+        return Err(bad_row("a record's base is not bytes"));
+    };
+    Ok(Agreed {
+        version,
+        base: base.clone(),
+    })
 }
 
 /// Stores what this device and the server agreed on for `content`.
@@ -121,20 +131,75 @@ pub fn write_agreed(
     agreed: &Agreed,
 ) -> Result<(), StoreError> {
     let (kind, id) = kind_and_id(content);
+    let parent = content_from_payload(content, &agreed.base)
+        .ok()
+        .and_then(|content| parent_of(&content))
+        .map_or(Value::Null, |parent| kind_and_id(parent).1);
     transaction.database().run(
-        "INSERT INTO sync_records (record_kind, id, version, base) VALUES (:kind, :id, :version, :base) \
-         ON CONFLICT (record_kind, id) DO UPDATE SET version = excluded.version, base = excluded.base, unconfirmed = 0",
+        "INSERT INTO sync_records (record_kind, id, version, base, parent_id) \
+         VALUES (:kind, :id, :version, :base, :parent) \
+         ON CONFLICT (record_kind, id) DO UPDATE SET version = excluded.version, base = excluded.base, \
+         parent_id = excluded.parent_id, unconfirmed = 0",
         &[
             (":kind", Value::Integer(kind)),
             (":id", id),
             (":version", agreed.version.map_or(Value::Null, |version| stored_number(version.get()))),
             (":base", Value::Bytes(agreed.base.clone())),
+            (":parent", parent),
         ],
     )?;
     Ok(())
 }
 
-/// Sets the version this device holds for `content`, keeping its base, or forgets it.
+/// The note a block belongs to, or the notebook a note does.
+pub const fn parent_of(content: &Content) -> Option<ContentId> {
+    match content {
+        Content::Notebook(_) => None,
+        Content::Note(note) => Some(ContentId::Notebook(note.notebook)),
+        Content::Block(note_block) => Some(ContentId::Note(note_block.note)),
+    }
+}
+
+/// Every record agreed whose base belongs to `parent`: the blocks of a note or the notes of a notebook, at most
+/// `count`.
+pub fn read_agreed_children(
+    transaction: &mut PartTransaction<'_>,
+    parent: ContentId,
+    count: u32,
+) -> Result<Vec<(ContentId, Agreed)>, StoreError> {
+    let (parent_kind, parent_id) = kind_and_id(parent);
+    let rows = transaction.database().run(
+        "SELECT id, version, base FROM sync_records \
+         WHERE record_kind = :kind AND parent_id = :parent ORDER BY id LIMIT :count",
+        &[
+            (":kind", Value::Integer(parent_kind + 1)),
+            (":parent", parent_id),
+            (":count", Value::Integer(i64::from(count))),
+        ],
+    )?;
+    rows.iter()
+        .map(|row| {
+            let Value::Bytes(id) = &row[0] else {
+                return Err(bad_row("a record's id is not bytes"));
+            };
+            let id = notebook_model::Id::from_bytes(
+                id.as_slice()
+                    .try_into()
+                    .map_err(|_wrong_length| bad_row("a record's id is not 16 bytes"))?,
+            );
+            let child = match parent {
+                ContentId::Notebook(_) => ContentId::Note(notebook_model::NoteId::new(id)),
+                ContentId::Note(_) | ContentId::Block(_) => {
+                    ContentId::Block(notebook_model::BlockId::new(id))
+                }
+            };
+            Ok((child, agreed_from_row(&row[1], &row[2])?))
+        })
+        .collect()
+}
+
+/// Sets the version this device holds for `content`, keeping its base, or forgets it. A record with nothing agreed
+/// gains the version with an empty base, which no payload equals, so that it is sent against the version.
 pub fn write_version(
     transaction: &mut PartTransaction<'_>,
     content: ContentId,
@@ -142,7 +207,8 @@ pub fn write_version(
 ) -> Result<(), StoreError> {
     let (kind, id) = kind_and_id(content);
     transaction.database().run(
-        "UPDATE sync_records SET version = :version WHERE record_kind = :kind AND id = :id",
+        "INSERT INTO sync_records (record_kind, id, version, base) VALUES (:kind, :id, :version, x'') \
+         ON CONFLICT (record_kind, id) DO UPDATE SET version = excluded.version",
         &[
             (":kind", Value::Integer(kind)),
             (":id", id),

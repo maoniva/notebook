@@ -11,7 +11,7 @@ use crate::support::{Asker, ScratchLibrary};
 const VERSION_11: &[u8] =
     include_bytes!("../../notebook-store-sqlite/tests/library-files/version-11.sqlite");
 
-const SYNC_PART_HASHES: [(i64, &str); 1] = [(1, "a6b6eff114bc4598")];
+const SYNC_PART_HASHES: [(i64, &str); 2] = [(1, "a6b6eff114bc4598"), (2, "bcfe66d1ecc01cc8")];
 
 fn note_id(number: u32) -> NoteId {
     let [a, b, c, d] = number.to_be_bytes();
@@ -115,6 +115,7 @@ fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
         name: "sync",
         steps: &[
             SYNC_FILE_PART.steps[0],
+            SYNC_FILE_PART.steps[1],
             "CREATE TABLE sync_later (number INTEGER) STRICT;",
         ],
     };
@@ -127,8 +128,8 @@ fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
         asker.open(&library.path()),
         Err(StoreError::NewerFilePart {
             name: "sync".to_owned(),
-            part_version: 2,
-            known_version: 1,
+            part_version: 3,
+            known_version: 2,
         })
     );
     asker.close();

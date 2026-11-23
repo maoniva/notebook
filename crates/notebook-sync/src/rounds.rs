@@ -11,7 +11,7 @@ use sync_protocol::{
 use crate::access::SyncAccess;
 use crate::merging::{merged_slice, record_to_read};
 use crate::part_work::{MergeReading, PartWorkAnswer, QueuedRecord, SyncPartWork, SyncReceipt};
-use crate::pulling::{PulledRecord, opened_records};
+use crate::pulling::{PulledRecord, opened_records, slice_length};
 use crate::pushing::PushBatch;
 
 /// The most records a remote change holds, so that writing one keeps a save waiting no longer than a short write.
@@ -109,6 +109,7 @@ enum RoundState {
 
 #[derive(Debug)]
 struct Applying {
+    deleted_in_page: Vec<ContentId>,
     waiting: Vec<PulledRecord>,
     slice: Vec<PulledRecord>,
     attempts: u32,
@@ -324,6 +325,11 @@ impl SyncRounds {
         then: AfterApplying,
     ) {
         let applying = Applying {
+            deleted_in_page: records
+                .iter()
+                .filter(|pulled| pulled.copy.is_none())
+                .map(|pulled| pulled.id)
+                .collect(),
             waiting: records,
             slice: Vec::new(),
             attempts: 0,
@@ -340,9 +346,7 @@ impl SyncRounds {
             self.finish_page(applying);
             return;
         }
-        let rest = applying
-            .waiting
-            .split_off(applying.waiting.len().min(SLICE_RECORDS));
+        let rest = applying.waiting.split_off(slice_length(&applying.waiting));
         applying.slice = std::mem::replace(&mut applying.waiting, rest);
         applying.attempts = 0;
         self.read_slice(applying);
@@ -372,7 +376,12 @@ impl SyncRounds {
     fn send_remote_change(&mut self, mut applying: Applying, reading: &MergeReading) {
         let mut items = Vec::new();
         let mut records = Vec::new();
-        for (item, receipt) in merged_slice(&applying.slice, reading, &mut *self.nonces) {
+        for (item, receipt) in merged_slice(
+            &applying.slice,
+            reading,
+            &applying.deleted_in_page,
+            &mut *self.nonces,
+        ) {
             records.push((item.id, receipt));
             items.push(item);
         }
@@ -464,7 +473,7 @@ impl SyncRounds {
     fn take_queue_rows(&mut self, pass: u32, mut batch: PushBatch, rows: Vec<QueuedRecord>) {
         let read_every_row = rows.len() < usize::try_from(QUEUE_ROWS_READ).unwrap_or(usize::MAX);
         let after = rows.last().map(|row| row.change.change_number);
-        for row in rows {
+        for row in rows.into_iter().filter(|row| !row.held_back) {
             let nonce = (self.nonces)();
             batch.add(&self.access, row, nonce);
         }

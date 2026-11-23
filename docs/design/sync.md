@@ -468,8 +468,11 @@ CREATE TABLE sync_records (
     version INTEGER,
     base BLOB NOT NULL,
     unconfirmed INTEGER NOT NULL DEFAULT 0 CHECK (unconfirmed IN (0, 1)),
+    parent_id BLOB CHECK (parent_id IS NULL OR length(parent_id) = 16),
     PRIMARY KEY (record_kind, id)
 ) STRICT, WITHOUT ROWID;
+
+CREATE INDEX sync_records_by_parent ON sync_records (record_kind, parent_id) WHERE parent_id IS NOT NULL;
 
 CREATE TABLE sync_held (
     name TEXT PRIMARY KEY,
@@ -492,6 +495,7 @@ CREATE TABLE sync_held (
 | `sync_records` | One row for each record the server and this device have agreed on. |
 | `version` | The server's version of that agreement. Null after joining another library: the bytes still say what was last agreed, but the version belongs to the library left. |
 | `base` | The payload last agreed, as bytes: the base of every three-way merge. |
+| `parent_id` | What the base belongs to: a block's note, a note's notebook; null for a notebook and for a row with no base. Version 2 of the part (#155) added it, so that a note this device deleted can find its blocks among what was agreed once storage holds none of them ("Deleting"). Rows agreed under version 1 have none |
 | `unconfirmed` | Set on every row when a pull starts from 0, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has. |
 | `sync_held` | Records pulled and not applied ("Records that cannot be read"); `reason` 1 cannot be read, 2 newer format, 3 waits for its note or notebook; `tried` is when it was last tried. |
 
@@ -524,6 +528,7 @@ requests and in the order it arrived. Storage does not know what it does. It is 
 | The `Database` interface | The part's own statements, on its own tables |
 | Reading notebooks, notes and blocks by id, as `notebook-model` values, each with its change number when queued | Rebuilding payloads, and the local copy of a merge |
 | The blocks of a note, and the block holding an order key in a note | Order keys, and deleting a note's records |
+| Whether a notebook holds any note | A notebook's deletion that would take an edited note with it ("Deleting") |
 | Reading the change queue: up to a count of rows after a change number, oldest first, with what each names | Pushing |
 | Settling a queue row, by the queue rule | A record the server saved |
 | Queuing every notebook, note and block | Joining |
@@ -902,6 +907,29 @@ the note first means the server never holds a block whose note it has deleted.
 **A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change
 queue) is not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its
 blocks, and its `sync_records` row with it.
+
+**What #155 built of this.** In `notebook-sync`, as the scripts `edit-meets-*`, `restore-and-permanent-delete-*` and
+`note-moved-while-edited-*` of `notebook-test-support` show on two devices:
+
+- **A deletion here meeting a change there brings the record back**, for a notebook, a note or a block alike: when
+  this device's copy is gone and queued, and the server's copy differs from the base, the merge takes the server's
+  copy. A note brought back brings back its notebook and each block agreed for it (`sync_records.parent_id`) that
+  this device deleted, from their bases, as items of the same remote change, not queued, with nothing new agreed.
+- **A pulled deletion is kept**, its record staying queued with nothing agreed, when this device changed it; when it
+  is a block whose note this device changed and the server deleted (in the same page, or kept so before); when it is
+  a note one of whose blocks is queued; and when it is a notebook that still holds a note. Kept records are pushed
+  with no expected version, answered `tombstone(version)`, which `write_version` stores with an empty base, and sent
+  again against it. Storage queues an item that stays queued even when writing it changes nothing, so a block that
+  comes back unchanged is pushed too.
+- **A page's deletions** come after its records, blocks first, then notes, then notebooks, and a notebook's deletion
+  starts a slice of its own, so that it is read once the notes the page deletes are gone. A note's removal names each
+  block it still holds as an item, so that the queue rows their removal makes are settled with it.
+- **On the deleting device**, `ReadChangeQueue` marks a block's deletion held back while its note's record is gone
+  and still agreed, and a notebook's while a note agreed for it is, so a push sends notes' deletions first, then
+  their blocks' and the notebook's in later passes.
+- **The open library** keeps Recently Deleted in step with remote changes while it is shown, and a note a remote
+  change brings into the open notebook keeps the loaded blocks to the run beside the block on screen, as a restore
+  does, so that its own blocks are read when they are reached.
 
 ## Undo
 
