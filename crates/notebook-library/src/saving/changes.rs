@@ -10,7 +10,7 @@ pub struct Changes {
     pub blocks: Vec<(BlockId, Option<NoteBlock>)>,
     pub block_places: HashMap<BlockId, usize>,
     pub notes: Vec<NoteId>,
-    pub notes_deleted: Vec<NoteToPut>,
+    pub notes_outside: Vec<NoteToPut>,
     pub notes_to_remove: Vec<NoteId>,
 }
 
@@ -20,7 +20,7 @@ impl Changes {
             && self.notebooks_to_remove.is_empty()
             && self.blocks.is_empty()
             && self.notes.is_empty()
-            && self.notes_deleted.is_empty()
+            && self.notes_outside.is_empty()
             && self.notes_to_remove.is_empty()
     }
 
@@ -49,7 +49,7 @@ impl Changes {
 
     pub fn change_note(&mut self, note: NoteId) {
         self.notes_to_remove.retain(|removed| *removed != note);
-        self.notes_deleted.retain(|deleted| deleted.id != note);
+        self.notes_outside.retain(|outside| outside.id != note);
         if !self.notes.contains(&note) {
             self.notes.push(note);
         }
@@ -57,17 +57,17 @@ impl Changes {
 
     pub fn remove_note(&mut self, note: NoteId) {
         self.notes.retain(|changed| *changed != note);
-        self.notes_deleted.retain(|deleted| deleted.id != note);
+        self.notes_outside.retain(|outside| outside.id != note);
         if !self.notes_to_remove.contains(&note) {
             self.notes_to_remove.push(note);
         }
     }
 
-    pub fn delete_note(&mut self, put: NoteToPut) {
+    pub fn put_note_outside(&mut self, put: NoteToPut) {
         self.notes.retain(|changed| *changed != put.id);
         self.notes_to_remove.retain(|removed| *removed != put.id);
-        self.notes_deleted.retain(|deleted| deleted.id != put.id);
-        self.notes_deleted.push(put);
+        self.notes_outside.retain(|outside| outside.id != put.id);
+        self.notes_outside.push(put);
     }
 
     pub fn put_under(&mut self, newer: Self) {
@@ -84,8 +84,8 @@ impl Changes {
         for note in newer.notes {
             merged.change_note(note);
         }
-        for put in newer.notes_deleted {
-            merged.delete_note(put);
+        for put in newer.notes_outside {
+            merged.put_note_outside(put);
         }
         for note in newer.notes_to_remove {
             merged.remove_note(note);

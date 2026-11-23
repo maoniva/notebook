@@ -15,6 +15,7 @@
 mod deleted_notes;
 mod first_notebook;
 mod loading_in_place;
+mod note_copies;
 mod note_order;
 mod notebook_changes;
 mod open_library;

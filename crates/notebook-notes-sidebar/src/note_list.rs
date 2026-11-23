@@ -6,7 +6,7 @@ use interface_kit::{
     RowActionShows, Theme,
 };
 use notebook_editor::Action;
-use notebook_model::{NoteId, NoteOrder, Time};
+use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
 
 use text_layout::{Fonts, TextColours};
 
@@ -62,6 +62,22 @@ pub enum NoteListAsk {
     Restore(NoteId),
     /// Delete the note in Recently Deleted for good.
     DeletePermanently(NoteId),
+    /// Move the note to another notebook.
+    Move {
+        /// The note.
+        note: NoteId,
+        /// The notebook it goes to.
+        to: NotebookId,
+    },
+    /// Make a note like it in another notebook.
+    Copy {
+        /// The note.
+        note: NoteId,
+        /// The notebook the copy goes to.
+        to: NotebookId,
+    },
+    /// Make a note like it in this notebook, and go to it.
+    Duplicate(NoteId),
     /// Open the menu of the note's row at a point of the app area.
     Menu {
         /// The note.
