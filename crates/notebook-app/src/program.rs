@@ -10,8 +10,8 @@ use notebook_store::Storage;
 use notebook_sync_contract::SyncEngine;
 
 use crate::{
-    DriftLog, LibraryFileRefused, NotebookApp, named_library_file, place_starter_library,
-    prepare_library_file,
+    DriftLog, KeyStoreServices, LibraryFileRefused, NotebookApp, named_library_file,
+    place_starter_library, prepare_library_file,
 };
 
 /// The environment variable that asks a program for its frame log: a line on standard error for each step of opening
@@ -78,15 +78,21 @@ impl ProgramApp {
         })
     }
 
-    /// The app, syncing through `sync_engine` when the program made one ([`NotebookApp::with_sync_engine`]).
+    /// The app, syncing through `sync_engine` when the program made one ([`NotebookApp::with_sync_engine`]), with
+    /// the host's key stores named by `key_store_services` ([`NotebookApp::with_key_store_services`]).
     #[must_use]
-    pub fn syncing_through(self, sync_engine: Option<SyncEngine>) -> Self {
-        match sync_engine {
-            Some(engine) => Self {
-                app: self.app.with_sync_engine(engine),
-                ..self
+    pub fn syncing_through(
+        self,
+        sync_engine: Option<SyncEngine>,
+        key_store_services: KeyStoreServices,
+    ) -> Self {
+        let app = self.app.with_key_store_services(key_store_services);
+        Self {
+            app: match sync_engine {
+                Some(engine) => app.with_sync_engine(engine),
+                None => app,
             },
-            None => self,
+            ..self
         }
     }
 

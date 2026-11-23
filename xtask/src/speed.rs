@@ -4,6 +4,7 @@ mod logs;
 mod measuring;
 mod note_list;
 mod notebook_switching;
+mod pulling;
 mod reading;
 mod saving;
 mod scrolling;
@@ -40,6 +41,7 @@ pub const ALL: &[Measurement] = &[
     toolbar::MEASUREMENT,
     saving::MEASUREMENT,
     slice_writing::MEASUREMENT,
+    pulling::MEASUREMENT,
     note_list::MEASUREMENT,
     notebook_switching::MEASUREMENT,
     search::MEASUREMENT,

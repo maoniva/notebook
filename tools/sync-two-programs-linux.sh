@@ -2,7 +2,8 @@
 # Runs two real desktop programs on Linux, each with a library file and a data folder of its own, syncing through the
 # Worker at the address given, under a virtual X screen of their own on the software driver: text typed into a new
 # note in the first must be in the second program's library file within a few seconds. The first program finds no
-# library key in its data folder and starts a library; once its file is on that library, `tools/sync-library-key.py`
+# library key in its data folder and starts a library, keeping its key in the test store, since an address from
+# NOTEBOOK_SYNC_SERVER syncs through the test key stores; once its file is on that library, `tools/sync-library-key.py`
 # copies its key to the second's data folder, as iCloud Keychain would carry it, and the second joins the library,
 # dropping its own untouched starter notebook. `tools/sync-worker.sh contract` runs it after the contract scenarios,
 # so it is part of `livetree task sync-worker`.
@@ -83,7 +84,7 @@ until [ "$(library_joined first)" = 1 ]; do
     waited=$((waited + 1))
     [ "$waited" -lt 300 ] || { echo "sync-two-programs: the first program started no library; logs in $output_folder" >&2; exit 1; }
 done
-python3 tools/sync-library-key.py "$output_folder/first/data/com.maoniva.notebook" \
+python3 tools/sync-library-key.py --store test-library-keys "$output_folder/first/data/com.maoniva.notebook" \
     "$output_folder/second/data/com.maoniva.notebook"
 start_program second
 second_pid=$!

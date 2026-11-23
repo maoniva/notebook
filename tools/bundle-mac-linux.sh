@@ -16,7 +16,12 @@
 # identifier, seals the Info.plist and the resources, and claims the app's identifier when signed for development.
 # Only the Mac's codesign checks it in full (tools/mac-app-linux.sh install).
 #
-# Usage: tools/bundle-mac-linux.sh <notebook-desktop binary> <app bundle to make, ending in .app>
+# With --identifier the bundle takes another identifier, such as com.maoniva.notebook.scenarios, for a test program
+# that runs from its own folder beside the app and is never installed over it; signed for development, it claims the
+# keychain access group of com.maoniva.notebook.test, which the test programs on the Mac and the iPhone share for the
+# test key stores, and never the app's.
+#
+# Usage: tools/bundle-mac-linux.sh [--identifier <identifier>] <notebook-desktop binary> <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.maoniva.notebook
@@ -24,7 +29,16 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 umask 077
 
-usage="usage: $0 <notebook-desktop binary> <app bundle to make, ending in .app>"
+usage="usage: $0 [--identifier <identifier>] <notebook-desktop binary> <app bundle to make, ending in .app>"
+keychain_group_identifier=$app_identifier
+if [ "${1:-}" = "--identifier" ] && [ $# -ge 2 ]; then
+    case "$2" in
+        com.maoniva.notebook) ;;
+        com.maoniva.notebook.?*) app_identifier=$2; keychain_group_identifier=com.maoniva.notebook.test ;;
+        *) echo "$usage" >&2; echo "The identifier must start with com.maoniva.notebook." >&2; exit 2 ;;
+    esac
+    shift 2
+fi
 [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
 binary=$1
 bundle=$2
@@ -72,7 +86,7 @@ sign_for_development() {
     if [ "$allows_keychain_group" = yes ]; then
         keychain_groups="<key>keychain-access-groups</key>
     <array>
-        <string>$team.$app_identifier</string>
+        <string>$team.$keychain_group_identifier</string>
     </array>"
     fi
     cp "$profile" "$bundle/Contents/embedded.provisionprofile"

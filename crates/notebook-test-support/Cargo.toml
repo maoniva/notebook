@@ -55,6 +55,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-saving-while-pulling"
+path = "src/bin/measure_saving_while_pulling.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-search"
 path = "src/bin/measure_search.rs"
 test = false

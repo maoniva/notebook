@@ -1,4 +1,4 @@
-use notebook_sync_net::{NotAnAddress, SyncServerAddress};
+use notebook_sync_net::{AddressSource, NotAnAddress, SyncServerAddress};
 
 #[test]
 fn a_local_worker_s_address_names_its_port_and_no_tls() {
@@ -68,12 +68,14 @@ fn an_address_with_another_scheme_a_path_or_no_host_is_refused() {
 }
 
 #[test]
-fn a_developer_build_syncs_with_the_address_it_is_given_at_launch() {
+fn a_developer_build_syncs_with_the_address_it_is_given_at_launch_which_says_it_came_from_the_environment()
+ {
     assert_eq!(
         SyncServerAddress::for_program(Some("http://127.0.0.1:8787")),
-        Ok(Some(
-            SyncServerAddress::parse("http://127.0.0.1:8787").expect("an address")
-        ))
+        Ok(Some((
+            SyncServerAddress::parse("http://127.0.0.1:8787").expect("an address"),
+            AddressSource::TheEnvironment
+        )))
     );
 }
 

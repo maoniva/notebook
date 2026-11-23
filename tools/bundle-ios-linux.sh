@@ -6,10 +6,14 @@
 # NOTEBOOK_SIGNING_FOLDER names another): signing.p12, its password in p12-password, and the provisioning profiles
 # there, chosen by tools/bundle-ios.sh's rules (tools/choose-signing-profile.py). rcodesign's output, which names the certificate, goes only to
 # signing.log in that folder. With --starter-library, the bundle carries that library file as
-# starter-library.sqlite, which the app copies into its data folder when it starts with no library there.
+# starter-library.sqlite, which the app copies into its data folder when it starts with no library there. With
+# --identifier the bundle takes another identifier, such as com.maoniva.notebook.scenarios for the program
+# notebook-ios-scenarios, so that it is installed beside the app and never over it, as tools/bundle-ios.sh does; such
+# a bundle claims the keychain access group of com.maoniva.notebook.test, which the test programs on the Mac and the
+# iPhone share for the test key stores, and never the app's.
 #
-# Usage: tools/bundle-ios-linux.sh [--build-number <n>] [--starter-library <library file>] <notebook-ios binary>
-#        <app bundle to make, ending in .app>
+# Usage: tools/bundle-ios-linux.sh [--build-number <n>] [--identifier <identifier>] [--starter-library <library file>]
+#        <notebook-ios binary> <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.maoniva.notebook
@@ -17,11 +21,20 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 umask 077
 
-usage="usage: $0 [--build-number <n>] [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>"
+usage="usage: $0 [--build-number <n>] [--identifier <identifier>] [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>"
 build_number=0
 starter_library=""
+test_keychain_group=""
 if [ "${1:-}" = "--build-number" ] && [ $# -ge 2 ]; then
     build_number=$2
+    shift 2
+fi
+if [ "${1:-}" = "--identifier" ] && [ $# -ge 2 ]; then
+    case "$2" in
+        com.maoniva.notebook) ;;
+        com.maoniva.notebook.?*) app_identifier=$2; test_keychain_group=com.maoniva.notebook.test ;;
+        *) echo "$usage" >&2; echo "The identifier must start with com.maoniva.notebook." >&2; exit 2 ;;
+    esac
     shift 2
 fi
 if [ "${1:-}" = "--starter-library" ] && [ $# -ge 2 ]; then
@@ -70,6 +83,13 @@ if [ -z "$chosen" ]; then
 fi
 chosen_profile=$(printf '%s' "$chosen" | cut -f 1)
 chosen_team=$(printf '%s' "$chosen" | cut -f 2)
+keychain_groups=""
+if [ -n "$test_keychain_group" ]; then
+    keychain_groups="<key>keychain-access-groups</key>
+    <array>
+        <string>$chosen_team.$test_keychain_group</string>
+    </array>"
+fi
 
 cp "$chosen_profile" "$bundle/embedded.mobileprovision"
 cat > "$scratch/entitlements.plist" <<PLIST
@@ -83,6 +103,7 @@ cat > "$scratch/entitlements.plist" <<PLIST
     <string>$chosen_team</string>
     <key>get-task-allow</key>
     <true/>
+    $keychain_groups
 </dict>
 </plist>
 PLIST

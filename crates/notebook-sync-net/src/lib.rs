@@ -24,7 +24,8 @@ pub use backoff::{
 pub use network_server::{CONNECT_TIMEOUT, NetworkServer, REQUEST_TIMEOUT, USER_AGENT};
 pub use notebook_sync::SYNC_FILE_PART;
 pub use server_address::{
-    BUILT_IN_ADDRESS_VARIABLE, NotAnAddress, SERVER_ADDRESS_VARIABLE, SyncServerAddress,
+    AddressSource, BUILT_IN_ADDRESS_VARIABLE, NotAnAddress, SERVER_ADDRESS_VARIABLE,
+    SyncServerAddress,
 };
 pub use server_socket::{PING_INTERVAL, SocketStopper};
 pub use sync_thread::{KEY_STORE_READ_INTERVAL, start_sync_thread};
@@ -53,6 +54,16 @@ impl fmt::Display for ProgramSyncRefused {
 
 impl std::error::Error for ProgramSyncRefused {}
 
+/// A program's sync engine, and where its server's address came from, which decides its key stores
+/// ([`AddressSource`]).
+#[derive(Debug)]
+pub struct ProgramSync {
+    /// The app's end of the engine.
+    pub engine: SyncEngine,
+    /// Where the server's address came from.
+    pub address_source: AddressSource,
+}
+
 /// Starts the program's sync engine, or returns `None` when the program has no server address and syncs nothing.
 ///
 /// The engine syncs the library file reached through `part_work` with the server address
@@ -64,14 +75,20 @@ impl std::error::Error for ProgramSyncRefused {}
 /// Says why a program with an address syncs nothing.
 pub fn start_program_sync(
     part_work: PartWorkSender,
-) -> Result<Option<SyncEngine>, ProgramSyncRefused> {
+) -> Result<Option<ProgramSync>, ProgramSyncRefused> {
     let developer_address = std::env::var(SERVER_ADDRESS_VARIABLE).ok();
-    let Some(address) = SyncServerAddress::for_program(developer_address.as_deref())
-        .map_err(ProgramSyncRefused::Address)?
+    let Some((address, address_source)) =
+        SyncServerAddress::for_program(developer_address.as_deref())
+            .map_err(ProgramSyncRefused::Address)?
     else {
         return Ok(None);
     };
     start_sync_thread(address, part_work)
-        .map(Some)
+        .map(|engine| {
+            Some(ProgramSync {
+                engine,
+                address_source,
+            })
+        })
         .map_err(ProgramSyncRefused::Thread)
 }
