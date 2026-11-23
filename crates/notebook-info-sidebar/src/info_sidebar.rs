@@ -209,6 +209,15 @@ impl InfoSidebar {
         self.note_actions.get(&note)?.shown_rect()
     }
 
+    /// The note whose header's Note Actions button is described with `id`.
+    #[must_use]
+    pub fn note_of_actions_button(&self, id: ControlId) -> Option<NoteId> {
+        self.headers
+            .iter()
+            .find(|header| ControlId::new(HEADER_CONTROL, note_actions_part(header.number)) == id)
+            .map(|header| header.note)
+    }
+
     /// The id the Note Actions button of `note`'s header is described with, while its header shows.
     #[must_use]
     pub fn note_actions_button_id(&self, note: NoteId) -> Option<ControlId> {

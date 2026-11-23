@@ -1,5 +1,5 @@
 use geometry::{Point, Rect};
-use host_contract::{EventOutcome, HostEvent, HostRequest, HostTime, PointerEvent};
+use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent};
 use notebook_editor::Action;
 use notebook_info_sidebar::{NoteActionsChoice, NoteActionsOpening, NoteDates};
 use notebook_model::NoteId;
@@ -26,6 +26,10 @@ impl NotebookApp {
         press.taken
     }
 
+    pub(super) fn open_note_actions_menu_by_key(&mut self, note: NoteId, time: HostTime) {
+        self.open_note_actions(note, (true, time), OpenedActions::Menu);
+    }
+
     pub(super) fn note_actions_take_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let response = self
             .sidebars
@@ -35,7 +39,8 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
         if let Some((note, choice)) = response.choice {
-            self.follow_note_actions_choice(note, choice, event.time);
+            let by_key = matches!(event.kind, HostEventKind::Key(_));
+            self.follow_note_actions_choice(note, choice, (by_key, event.time));
         }
         response.taken.then_some(EventOutcome::Handled)
     }
@@ -44,11 +49,11 @@ impl NotebookApp {
         &mut self,
         note: NoteId,
         choice: NoteActionsChoice,
-        time: HostTime,
+        (by_key, time): (bool, HostTime),
     ) {
         let day = match choice {
             NoteActionsChoice::SetWrittenDate => {
-                self.open_note_actions(note, (false, time), OpenedActions::Calendar);
+                self.open_note_actions(note, (by_key, time), OpenedActions::Calendar);
                 return;
             }
             NoteActionsChoice::ClearWrittenDate => None,
