@@ -2,7 +2,7 @@ use host_test::TestKeyStore;
 use notebook_app::KeyStoreServices;
 use notebook_model::NoteId;
 use sync_protocol::LibraryId;
-use sync_test_server::MemoryServer;
+use sync_test_server::contract::ContractServer;
 
 use std::path::Path;
 
@@ -64,7 +64,12 @@ impl ScriptRun {
             | SyncStep::KeysReachEveryDevice
             | SyncStep::ExpectServerLibraries(_)
             | SyncStep::ExpectEveryDeviceOnTheOldestLibrary
-            | SyncStep::ServerDeletesEveryLibrary => {
+            | SyncStep::ServerDeletesEveryLibrary
+            | SyncStep::ExpectSyncsTwiceWithNothingNew
+            | SyncStep::ExpectSameRows
+            | SyncStep::ExpectLiveNotesHoldBlocks
+            | SyncStep::ExpectUniqueOrderKeysAndNotebookNames
+            | SyncStep::ExpectTextInLiveNote(_) => {
                 Err("the step is one of several devices, and the scene names no devices".to_owned())
             }
         }
@@ -74,7 +79,7 @@ impl ScriptRun {
     /// device that crashes is launched again on its library file, with an engine that knows nothing of before.
     pub fn run_round(
         &mut self,
-        server: &mut MemoryServer,
+        server: &mut dyn ContractServer,
         end: RoundEnd,
     ) -> Result<RoundDone, String> {
         let engine = self
@@ -123,6 +128,19 @@ impl ScriptRun {
         }
     }
 
+    pub(in crate::script) fn app(&self) -> &notebook_app::NotebookApp {
+        self.host.app()
+    }
+
+    /// Every notebook, note and block this device's library file holds.
+    pub fn library_rows(&self) -> Result<crate::LibraryRows, String> {
+        self.sync
+            .as_ref()
+            .and_then(|sync| sync.engine.as_ref())
+            .ok_or("the scene names no devices, so no device syncs")?
+            .read_library_rows()
+    }
+
     /// The library this device's engine is signed in to, once it is.
     pub fn sync_library(&self) -> Option<LibraryId> {
         self.sync
@@ -156,7 +174,7 @@ impl ScriptRun {
 /// scene's library first or takes it from the server, or starts apart from the others.
 pub struct DeviceStart<'a> {
     pub sync: DeviceSync,
-    pub server: &'a mut MemoryServer,
+    pub server: &'a mut dyn ContractServer,
     pub holds_the_library_first: bool,
     pub apart: bool,
 }

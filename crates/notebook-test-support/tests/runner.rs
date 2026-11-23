@@ -346,3 +346,50 @@ fn a_control_that_reads_otherwise_names_what_it_reads() {
         "7: expected text area \"Notebook\" reads \"Groceries\", but it reads nothing"
     );
 }
+
+const TWO_DEVICES: &str = "devices A B
+note
+  body \"Milk\"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type \" and bread\"
+on A: wait 800 ms
+";
+
+#[test]
+fn libraries_that_have_not_synced_differ_in_their_rows() {
+    let text = format!("{TWO_DEVICES}expect every library holds the same rows\n");
+
+    assert_eq!(
+        failure_of("unsynced-rows", &text),
+        "12: expected every library to hold the same rows, but A and B differ: note \
+         019b76da-a800-7e07-bb5f-79c22407f7e1 holding \
+         [019b76da-a800-7413-b269-738e85d8ea4d \"Milk and bread\"] against [019b76da-a800-7413-b269-738e85d8ea4d \"Milk\"]"
+    );
+}
+
+#[test]
+fn a_device_with_something_to_push_has_not_settled() {
+    let text = format!("{TWO_DEVICES}expect every device syncs twice with nothing new\n");
+
+    assert_eq!(
+        failure_of("unsettled", &text),
+        "12: expected every device to sync twice with nothing new, but A's first round took in 0 remote changes and \
+         pushed 2 records"
+    );
+}
+
+#[test]
+fn text_no_library_holds_fails_on_the_first_device_without_it() {
+    let text =
+        format!("{TWO_DEVICES}expect every library holds text \"and bread\" in a live note\n");
+
+    assert_eq!(
+        failure_of("missing-text", &text),
+        "12: on B: no live note holds the text \"and bread\""
+    );
+}

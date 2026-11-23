@@ -14,8 +14,9 @@ use notebook_sync::{
 use notebook_sync_contract::{
     EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
 };
-use sync_protocol::{LibraryId, SyncServer, Timestamp};
+use sync_protocol::{LibraryId, Timestamp};
 use sync_test_server::MemoryServer;
+use sync_test_server::contract::ContractServer;
 
 use crate::random::SeededNumbers;
 
@@ -25,20 +26,47 @@ pub const HARNESS_START: u64 = 1_800_000_000_000;
 
 const SERVER_SEED: u64 = 153;
 
-/// The in-memory server the devices of a harness sync with.
-#[derive(Debug)]
-pub struct HarnessServer {
-    /// The server.
-    pub server: MemoryServer,
+/// The server the devices of a harness sync with: the in-memory server, or another that turns the same knobs, such as
+/// the Worker's test build reached through the network client.
+pub enum HarnessServer {
+    /// The in-memory server.
+    Memory(MemoryServer),
+    /// Another server, which the harness only syncs with.
+    Other(Box<dyn ContractServer>),
+}
+
+impl std::fmt::Debug for HarnessServer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Memory(server) => f.debug_tuple("Memory").field(server).finish(),
+            Self::Other(_) => f.write_str("Other"),
+        }
+    }
 }
 
 impl Default for HarnessServer {
     fn default() -> Self {
-        Self {
-            server: MemoryServer::new(
-                Timestamp::new(HARNESS_START).expect("the harness's time is a timestamp"),
-                SERVER_SEED,
-            ),
+        Self::Memory(MemoryServer::new(
+            Timestamp::new(HARNESS_START).expect("the harness's time is a timestamp"),
+            SERVER_SEED,
+        ))
+    }
+}
+
+impl HarnessServer {
+    /// The server, as the devices sync with it.
+    pub fn contract(&mut self) -> &mut dyn ContractServer {
+        match self {
+            Self::Memory(server) => server,
+            Self::Other(server) => server.as_mut(),
+        }
+    }
+
+    /// The in-memory server, when it is the one.
+    pub const fn memory(&mut self) -> Option<&mut MemoryServer> {
+        match self {
+            Self::Memory(server) => Some(server),
+            Self::Other(_) => None,
         }
     }
 }
@@ -113,6 +141,8 @@ pub enum RoundEnd {
     AtRest,
     /// When the engine would store the bases of a push the server saved: the device crashes there.
     CrashBeforeBasesAreStored,
+    /// When the engine rests, the reply to its first push lost after the server did its work.
+    AtRestLosingThePushReply,
 }
 
 /// What a round the harness stepped did.
@@ -124,6 +154,8 @@ pub struct RoundDone {
     pub records_pushed: usize,
     /// Whether the device crashed where it was asked to.
     pub crashed: bool,
+    /// Whether the reply to a push was lost, as it was asked to be.
+    pub push_reply_lost: bool,
 }
 
 impl RoundDone {
@@ -186,6 +218,15 @@ impl DeviceEngine {
         self.rounds.signed_in().map(|signed| signed.library)
     }
 
+    /// Every notebook, note and block the device's library file holds, read on its storage thread.
+    ///
+    /// # Errors
+    ///
+    /// Says why when storage has ended or a row cannot be read.
+    pub fn read_library_rows(&self) -> Result<crate::LibraryRows, String> {
+        crate::LibraryRows::read(&self.part_work)
+    }
+
     /// Asks for the next round to read the key store again, as at a return to the front.
     pub const fn read_key_store_again(&mut self) {
         self.rounds.read_key_store_again();
@@ -199,7 +240,7 @@ impl DeviceEngine {
     /// Says why when the engine waits for an app that sends nothing, or storage fails.
     pub fn run_round(
         &mut self,
-        server: &mut MemoryServer,
+        server: &mut dyn ContractServer,
         app: &mut AppSide<'_>,
         end: RoundEnd,
     ) -> Result<RoundDone, String> {
@@ -216,6 +257,10 @@ impl DeviceEngine {
                     self.rounds.take_pull_answer(answer);
                 }
                 RoundStep::Push(signed, request) => {
+                    if end == RoundEnd::AtRestLosingThePushReply && !done.push_reply_lost {
+                        done.push_reply_lost = true;
+                        server.lose_next_reply();
+                    }
                     let answer = server.push(signed, &request);
                     self.rounds.take_push_answer(answer);
                 }
@@ -343,7 +388,7 @@ fn stores_bases(work: &SyncPartWork) -> bool {
 pub fn sync_library_file(
     library_file: &Path,
     key_store: &mut TestKeyStore,
-    server: &mut MemoryServer,
+    server: &mut dyn ContractServer,
     seed: u8,
 ) -> Result<(), String> {
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])

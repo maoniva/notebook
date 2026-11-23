@@ -1,9 +1,13 @@
 use notebook_merge::{
-    BlockMerge, NamedNotebook, NoteFields, NotebookFields, block_kept_beside, merge_block,
-    merge_note, merge_notebook, order_key_clash, unique_notebook_names,
+    BlockMerge, NamedNotebook, block_kept_beside, merge_block, merge_note, merge_notebook,
+    order_key_clash, unique_notebook_names,
 };
 use notebook_model::{BlockId, Id, NoteBlock, NoteId, OrderKey, Time};
-use notebook_store::{ChangeNumber, Content, ContentId, NoteToPut, NotebookToPut, RemoteItem};
+use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem};
+
+mod fields;
+
+use fields::{named_notebook, note_fields, note_to_put, notebook_fields};
 
 use crate::part_work::{MergeReading, ReadRecord, ReceiptRecord, RecordToRead};
 use crate::payloads::{content_from_payload, payload};
@@ -35,6 +39,7 @@ pub fn merged_slice(
         reading,
         deleted_in_page,
         in_slice: slice.iter().map(|pulled| pulled.id).collect(),
+        arriving_places: slice.iter().filter_map(arriving_place).collect(),
         merged_in_slice: slice
             .iter()
             .filter(|pulled| brings_news(pulled, reading))
@@ -60,6 +65,7 @@ struct SliceMerge<'a> {
     reading: &'a MergeReading,
     deleted_in_page: &'a [ContentId],
     in_slice: Vec<ContentId>,
+    arriving_places: Vec<(NoteId, OrderKey)>,
     merged_in_slice: Vec<ContentId>,
     notebooks: Vec<NamedNotebook>,
     items: Vec<(RemoteItem, ReceiptRecord)>,
@@ -343,12 +349,20 @@ impl SliceMerge<'_> {
     }
 
     fn kept_both(&mut self, server: NoteBlock, local: &NoteBlock) -> NoteBlock {
-        let (server, next) = self.placed(server);
+        let (server, stored_next) = self.placed(server);
+        let after = server.block.order_key();
+        let next = self
+            .arriving_places
+            .iter()
+            .filter(|(note, order_key)| *note == server.note && order_key > after)
+            .map(|(_, order_key)| order_key)
+            .chain(stored_next.as_ref())
+            .min()
+            .cloned();
         let random = (self.random)();
-        let mut id_random = [0; 10];
-        id_random.copy_from_slice(&random[..10]);
+        let id_random: [u8; 10] = random[..10].try_into().unwrap_or_default();
         let id = BlockId::new(Id::new(time_of(local.block.id()), id_random));
-        let kept = block_kept_beside(local, id, server.block.order_key(), next.as_ref());
+        let kept = block_kept_beside(local, id, after, next.as_ref());
         self.push_beside(ContentId::Block(id), Content::Block(kept), None);
         server
     }
@@ -402,6 +416,13 @@ fn brings_news(pulled: &PulledRecord, reading: &MergeReading) -> bool {
     agreed_version != Some(copy.version)
 }
 
+fn arriving_place(pulled: &PulledRecord) -> Option<(NoteId, OrderKey)> {
+    let Some(Content::Block(block)) = pulled.copy.as_ref().map(|copy| &copy.content) else {
+        return None;
+    };
+    Some((block.note, block.block.order_key().clone()))
+}
+
 fn changed_here(read: &ReadRecord) -> bool {
     let base = read.agreed.as_ref().map(|agreed| &agreed.base);
     read.stored.change_number.is_some()
@@ -449,42 +470,6 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
             }
         }
         _ => Merged::Value(Some(remote.clone())),
-    }
-}
-
-fn named_notebook(notebook: &NotebookToPut) -> NamedNotebook {
-    NamedNotebook {
-        id: notebook.id,
-        name: notebook.name.clone(),
-        created: notebook.created,
-    }
-}
-
-fn notebook_fields(notebook: &NotebookToPut) -> NotebookFields {
-    NotebookFields {
-        name: notebook.name.clone(),
-        created: notebook.created,
-    }
-}
-
-const fn note_fields(note: &NoteToPut) -> NoteFields {
-    NoteFields {
-        notebook: note.notebook,
-        created: note.created,
-        modified: note.modified,
-        written: note.written,
-        deleted: note.deleted,
-    }
-}
-
-const fn note_to_put(remote: &NoteToPut, merged: &NoteFields) -> NoteToPut {
-    NoteToPut {
-        id: remote.id,
-        notebook: merged.notebook,
-        created: merged.created,
-        modified: merged.modified,
-        written: merged.written,
-        deleted: merged.deleted,
     }
 }
 

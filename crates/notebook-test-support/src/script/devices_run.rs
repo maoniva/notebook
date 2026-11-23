@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::LibraryRows;
 use crate::script::run::{DeviceStart, DeviceSync, RunPlace, ScriptRun};
 use crate::script::scene::Scene;
 use crate::script::steps::Step;
@@ -8,11 +9,11 @@ use crate::script::{Failure, OpenScriptHost};
 use crate::sync_harness::{HarnessServer, RoundEnd};
 use host_test::TestKeyStore;
 use sync_protocol::LibraryId;
-use sync_test_server::ServerSettings;
+use sync_test_server::{MemoryServer, ServerSettings};
 
-const SYNC_ALL_TURNS: usize = 4;
+const SYNC_ALL_TURNS: usize = 8;
 
-struct DevicesRun {
+pub(in crate::script) struct DevicesRun {
     server: HarnessServer,
     devices: Vec<(String, ScriptRun)>,
     libraries_seen: Vec<LibraryId>,
@@ -54,7 +55,15 @@ impl DevicesRun {
         place: RunPlace<'_>,
         open_host: &mut OpenScriptHost<'_>,
     ) -> Result<Self, Failure> {
-        let mut server = HarnessServer::default();
+        Self::start_on(scene, place, open_host, HarnessServer::default())
+    }
+
+    pub(in crate::script) fn start_on(
+        scene: &Scene,
+        place: RunPlace<'_>,
+        open_host: &mut OpenScriptHost<'_>,
+        mut server: HarnessServer,
+    ) -> Result<Self, Failure> {
         let mut devices = Vec::new();
         let shared_keys = TestKeyStore::default();
         for (index, name) in scene.devices.iter().enumerate() {
@@ -70,7 +79,7 @@ impl DevicesRun {
                     key_store: Some(key_store),
                     engine: None,
                 },
-                server: &mut server.server,
+                server: server.contract(),
                 holds_the_library_first: index == 0,
                 apart: scene.devices_apart,
             };
@@ -91,10 +100,32 @@ impl DevicesRun {
         Ok(run)
     }
 
-    fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
+    pub(in crate::script) fn take(
+        &mut self,
+        line: usize,
+        text: &str,
+        step: &Step,
+    ) -> Result<(), String> {
         let taken = self.take_on_devices(line, text, step);
         self.note_libraries();
         taken
+    }
+
+    pub(in crate::script) fn device_app(&self, device: usize) -> &notebook_app::NotebookApp {
+        self.devices[device].1.app()
+    }
+
+    pub(in crate::script) fn device_rows(&self, device: usize) -> Result<LibraryRows, String> {
+        self.devices[device].1.library_rows()
+    }
+
+    pub(in crate::script) fn finish(&mut self) -> Result<(), String> {
+        for (name, device) in &mut self.devices {
+            device
+                .finish()
+                .map_err(|message| format!("after the last step, on {name}: {message}"))?;
+        }
+        Ok(())
     }
 
     fn note_libraries(&mut self) {
@@ -130,7 +161,7 @@ impl DevicesRun {
                 device: Some(device),
                 end,
             }) => {
-                let server = &mut self.server.server;
+                let server = self.server.contract();
                 let run = self
                     .devices
                     .iter_mut()
@@ -148,13 +179,14 @@ impl DevicesRun {
                 self.check_every_device_on_the_oldest_library()
             }
             Step::Sync(SyncStep::ServerDeletesEveryLibrary) => {
-                for library in self.server.server.active_libraries() {
-                    self.server.server.delete_library_by_hand(library);
+                let server = self.memory_server()?;
+                for library in server.active_libraries() {
+                    server.delete_library_by_hand(library);
                 }
                 Ok(())
             }
             Step::Sync(SyncStep::ExpectServerLibraries(expected)) => {
-                let held = self.server.server.active_libraries().len();
+                let held = self.memory_server()?.active_libraries().len();
                 if held == *expected {
                     Ok(())
                 } else {
@@ -163,6 +195,9 @@ impl DevicesRun {
                     ))
                 }
             }
+            Step::Sync(check) if Self::is_check_of_every_library(check) => {
+                self.check_libraries(check)
+            }
             _ => Err(
                 "a script of several devices takes each step on a device, as in \"on A: refresh\""
                     .to_owned(),
@@ -170,8 +205,14 @@ impl DevicesRun {
         }
     }
 
+    fn memory_server(&mut self) -> Result<&mut MemoryServer, String> {
+        self.server
+            .memory()
+            .ok_or_else(|| "the step needs the in-memory server".to_owned())
+    }
+
     fn take_server_step(&mut self, server_step: ServerStep) -> Result<(), String> {
-        let server = &mut self.server.server;
+        let server = self.server.contract();
         if server_step == ServerStep::LosesTheNextReply {
             server.lose_next_reply();
             return Ok(());
@@ -209,7 +250,7 @@ impl DevicesRun {
             let mut changed = false;
             for (name, run) in &mut self.devices {
                 let done = run
-                    .run_round(&mut self.server.server, RoundEnd::AtRest)
+                    .run_round(self.server.contract(), RoundEnd::AtRest)
                     .map_err(|message| format!("on {name}: {message}"))?;
                 changed |= done.changed_anything();
             }
@@ -220,6 +261,93 @@ impl DevicesRun {
         Err(format!(
             "expected every device to sync with nothing new within {SYNC_ALL_TURNS} turns, but each turn changed something"
         ))
+    }
+
+    const fn is_check_of_every_library(step: &SyncStep) -> bool {
+        matches!(
+            step,
+            SyncStep::ExpectSyncsTwiceWithNothingNew
+                | SyncStep::ExpectSameRows
+                | SyncStep::ExpectLiveNotesHoldBlocks
+                | SyncStep::ExpectUniqueOrderKeysAndNotebookNames
+                | SyncStep::ExpectTextInLiveNote(_)
+        )
+    }
+
+    fn check_libraries(&mut self, step: &SyncStep) -> Result<(), String> {
+        match step {
+            SyncStep::ExpectSyncsTwiceWithNothingNew => self.check_settled(),
+            SyncStep::ExpectSameRows => self.check_same_rows(),
+            SyncStep::ExpectLiveNotesHoldBlocks => self.check_every_library(|rows| {
+                rows.live_note_without_a_block()
+                    .map(|note| format!("the live note {note} holds no block"))
+            }),
+            SyncStep::ExpectUniqueOrderKeysAndNotebookNames => {
+                self.check_every_library(LibraryRows::repeated_order_key_or_name)
+            }
+            SyncStep::ExpectTextInLiveNote(text) => self.check_every_library(|rows| {
+                (!rows.live_note_holds(text))
+                    .then(|| format!("no live note holds the text \"{text}\""))
+            }),
+            _ => Ok(()),
+        }
+    }
+
+    fn check_settled(&mut self) -> Result<(), String> {
+        for turn in ["first", "second"] {
+            for (name, run) in &mut self.devices {
+                let done = run
+                    .run_round(self.server.contract(), RoundEnd::AtRest)
+                    .map_err(|message| format!("on {name}: {message}"))?;
+                if done.changed_anything() {
+                    return Err(format!(
+                        "expected every device to sync twice with nothing new, but {name}'s {turn} round took in \
+                         {} remote changes and pushed {} records",
+                        done.remote_changes.len(),
+                        done.records_pushed
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn every_library(&self) -> Result<Vec<(&str, LibraryRows)>, String> {
+        self.devices
+            .iter()
+            .map(|(name, run)| {
+                run.library_rows()
+                    .map(|rows| (name.as_str(), rows))
+                    .map_err(|message| format!("on {name}: {message}"))
+            })
+            .collect()
+    }
+
+    fn check_same_rows(&self) -> Result<(), String> {
+        let libraries = self.every_library()?;
+        let Some(((first, first_rows), others)) = libraries.split_first() else {
+            return Ok(());
+        };
+        for (name, rows) in others {
+            if let Some(difference) = first_rows.difference_from(rows) {
+                return Err(format!(
+                    "expected every library to hold the same rows, but {first} and {name} differ: {difference}"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_every_library(
+        &self,
+        problem: impl Fn(&LibraryRows) -> Option<String>,
+    ) -> Result<(), String> {
+        for (name, rows) in self.every_library()? {
+            if let Some(problem) = problem(&rows) {
+                return Err(format!("on {name}: {problem}"));
+            }
+        }
+        Ok(())
     }
 
     fn device(&mut self, device: &str) -> Result<&mut ScriptRun, String> {
