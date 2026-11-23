@@ -99,6 +99,12 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         open_driven_host(app, state, script, output_folder).map(Some)
     };
     let result = run_script_file_on(script, &mut open_host);
+    if result.is_ok() && !ran_under_a_host && not_run.is_none() {
+        not_run = Some(
+            "the script runs on a page of the kit's controls, which only the test host shows"
+                .to_owned(),
+        );
+    }
     if let Some(why) = not_run.filter(|_| !ran_under_a_host) {
         println!("{}: not run: {why}", script.display());
         return ExitCode::from(NOT_RUN);
