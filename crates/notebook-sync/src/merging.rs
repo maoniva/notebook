@@ -3,7 +3,7 @@ use notebook_merge::{
     order_key_clash, unique_notebook_names,
 };
 use notebook_model::{BlockId, Id, NoteBlock, NoteId, OrderKey, Time};
-use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem};
+use notebook_store::{ChangeNumber, Content, ContentId, NoteToPut, NotebookToPut, RemoteItem};
 
 mod fields;
 
@@ -45,6 +45,10 @@ pub fn merged_slice(
             .filter(|pulled| brings_news(pulled, reading))
             .map(|pulled| pulled.id)
             .collect(),
+        notes_edited_elsewhere: slice
+            .iter()
+            .filter_map(|pulled| note_edited_elsewhere(pulled, reading))
+            .collect(),
         notebooks: reading
             .notebooks
             .iter()
@@ -53,6 +57,7 @@ pub fn merged_slice(
         items: Vec::new(),
         random,
     };
+    merging.bring_back_from_recently_deleted();
     for pulled in slice {
         if let Some(read) = reading.records.iter().find(|read| read.id == pulled.id) {
             merging.take(pulled, read);
@@ -67,6 +72,7 @@ struct SliceMerge<'a> {
     in_slice: Vec<ContentId>,
     arriving_places: Vec<(NoteId, OrderKey)>,
     merged_in_slice: Vec<ContentId>,
+    notes_edited_elsewhere: Vec<NoteId>,
     notebooks: Vec<NamedNotebook>,
     items: Vec<(RemoteItem, ReceiptRecord)>,
     random: &'a mut dyn FnMut() -> [u8; 12],
@@ -119,6 +125,12 @@ impl SliceMerge<'_> {
             Merged::Value(Some(Content::Block(block))) => {
                 Some(Content::Block(self.placed(block).0))
             }
+            Merged::Value(Some(Content::Note(note))) if self.kept_from_recently_deleted(read) => {
+                Some(Content::Note(NoteToPut {
+                    deleted: None,
+                    ..note
+                }))
+            }
             Merged::Value(value) => value,
             Merged::KeptBoth { server, local } => {
                 Some(Content::Block(self.kept_both(server, &local)))
@@ -127,6 +139,43 @@ impl SliceMerge<'_> {
         self.push(read, value, copy);
         if brought_back && let ContentId::Note(note) = read.id {
             self.bring_back_blocks(note);
+        }
+    }
+
+    fn kept_from_recently_deleted(&self, read: &ReadRecord) -> bool {
+        matches!(read.id, ContentId::Note(note) if self.notes_edited_elsewhere.contains(&note))
+            && moved_to_recently_deleted_here(read)
+    }
+
+    fn bring_back_from_recently_deleted(&mut self) {
+        let notes: Vec<_> = (self.notes_edited_elsewhere.iter())
+            .filter(|note| !self.merged_in_slice.contains(&ContentId::Note(**note)))
+            .filter_map(|note| self.related(ContentId::Note(*note)))
+            .filter(|related| moved_to_recently_deleted_here(related))
+            .filter_map(|related| match &related.stored.content {
+                Some(Content::Note(note)) => Some((note.clone(), related)),
+                _ => None,
+            })
+            .map(|(note, related)| {
+                let value = Content::Note(NoteToPut {
+                    deleted: None,
+                    ..note
+                });
+                let base = related.agreed.as_ref().map(|agreed| &agreed.base);
+                let stays_queued = base != Some(&payload(&value));
+                (related.id, value, related.stored.change_number, stays_queued)
+            })
+            .collect();
+        for (id, value, read_change_number, stays_queued) in notes {
+            self.items.push((
+                RemoteItem {
+                    id,
+                    value: Some(value),
+                    read_change_number,
+                    stays_queued,
+                },
+                ReceiptRecord::Unchanged,
+            ));
         }
     }
 
@@ -414,6 +463,36 @@ fn brings_news(pulled: &PulledRecord, reading: &MergeReading) -> bool {
         .and_then(|read| read.agreed.as_ref())
         .and_then(|agreed| agreed.version);
     agreed_version != Some(copy.version)
+}
+
+fn note_edited_elsewhere(pulled: &PulledRecord, reading: &MergeReading) -> Option<NoteId> {
+    let copy = pulled.copy.as_ref().filter(|copy| !copy.written_here)?;
+    let Content::Block(note_block) = &copy.content else {
+        return None;
+    };
+    let agreed = reading
+        .records
+        .iter()
+        .find(|read| read.id == pulled.id)
+        .and_then(|read| read.agreed.as_ref());
+    let unchanged = agreed.is_some_and(|agreed| {
+        agreed.version == Some(copy.version) || agreed.base == copy.payload
+    });
+    (!unchanged).then_some(note_block.note)
+}
+
+fn moved_to_recently_deleted_here(read: &ReadRecord) -> bool {
+    let Some(Content::Note(local)) = &read.stored.content else {
+        return false;
+    };
+    let base = read
+        .agreed
+        .as_ref()
+        .and_then(|agreed| content_from_payload(read.id, &agreed.base).ok());
+    let Some(Content::Note(base)) = base else {
+        return false;
+    };
+    read.stored.change_number.is_some() && local.deleted.is_some() && local.deleted != base.deleted
 }
 
 fn arriving_place(pulled: &PulledRecord) -> Option<(NoteId, OrderKey)> {

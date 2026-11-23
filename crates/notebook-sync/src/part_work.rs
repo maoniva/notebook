@@ -103,9 +103,9 @@ pub struct MergeReading {
     pub places: Vec<PlaceRead>,
     /// Every notebook, each with its change number, when a record read is a notebook; otherwise none.
     pub notebooks: Vec<(NotebookToPut, Option<ChangeNumber>)>,
-    /// The records a deletion meets or brings back beside the slice's own: the note of a block the server deleted,
-    /// the blocks of a note it deleted, and for a note deleted on this device that the server's copy brings back,
-    /// its notebook and the blocks agreed for it.
+    /// The records a deletion meets or brings back beside the slice's own: the note of a block the server deleted
+    /// or changed, the blocks of a note it deleted, and for a note deleted on this device that the server's copy
+    /// brings back, its notebook and the blocks agreed for it.
     pub related: Vec<ReadRecord>,
     /// The notebooks the server deleted that hold a note on this device.
     pub notebooks_holding_notes: Vec<NotebookId>,
@@ -275,6 +275,11 @@ fn read_beside(
     match (record.id, &stored.content, record.deleted_on_server) {
         (ContentId::Block(_), Some(Content::Block(note_block)), true) => {
             read_related(transaction, reading, ContentId::Note(note_block.note))?;
+        }
+        (ContentId::Block(_), _, false) => {
+            if let Some(note) = record.server_parent {
+                read_related(transaction, reading, note)?;
+            }
         }
         (ContentId::Note(note), Some(_), true) => {
             for block in transaction.read_note_blocks(note)? {
