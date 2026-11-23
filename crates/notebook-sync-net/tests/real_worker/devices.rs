@@ -7,7 +7,7 @@ use notebook_model::{
 };
 use notebook_store::{
     NotePart, NoteRequest, NoteToPut, NotebookToPut, RequestNumber, Save, Storage, StorageAnswer,
-    StorageRequest,
+    StorageRequest, StoreError,
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync_contract::{KeyStoreAnswer, SyncEngine, SyncStatus, ToApp, ToEngine};
@@ -75,6 +75,10 @@ impl TestDevice {
     }
 
     fn ask(&mut self, request: StorageRequest) -> StorageAnswer {
+        self.try_ask(request).expect("storage answers")
+    }
+
+    fn try_ask(&mut self, request: StorageRequest) -> Result<StorageAnswer, StoreError> {
         let number = RequestNumber(self.next_request);
         self.next_request += 1;
         self.storage
@@ -84,7 +88,7 @@ impl TestDevice {
             .storage
             .wait_for_reply()
             .expect("the storage thread replies");
-        reply.answer.expect("storage answers")
+        reply.answer
     }
 
     /// Sends the engine a message of the sync contract.
@@ -142,8 +146,9 @@ impl TestDevice {
             note: shared_note(),
             part: NotePart::Whole,
         };
-        match self.ask(StorageRequest::ReadNote(request)) {
-            StorageAnswer::Blocks(read) => read
+        match self.try_ask(StorageRequest::ReadNote(request)) {
+            Err(StoreError::UnknownNote) => Vec::new(),
+            Ok(StorageAnswer::Blocks(read)) => read
                 .blocks
                 .iter()
                 .map(|note_block| note_block.block.text().to_owned())
@@ -172,7 +177,7 @@ impl TestDevice {
                     self.tell(ToEngine::ChangeApplied { change, refused });
                 }
                 ToApp::AskKeyStore(_) => {
-                    self.tell(ToEngine::KeyStoreAnswered(KeyStoreAnswer::Unavailable))
+                    self.tell(ToEngine::KeyStoreAnswered(KeyStoreAnswer::Unavailable));
                 }
             }
         }

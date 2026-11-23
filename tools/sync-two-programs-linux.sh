@@ -3,7 +3,10 @@
 # address given, under a virtual X screen of their own on the software driver: text typed into a new note in the
 # first must be in the second program's library file within a few seconds. Each program is given access to one new
 # scratch library by `make-sync-access`, since a program cannot join a library itself yet. `tools/sync-worker.sh
-# contract` runs it after the contract scenarios, so it is part of `livetree task sync-worker`.
+# contract` runs it after the contract scenarios, so it is part of `livetree task sync-worker`. The first program
+# starts on a new library and the second on the small generated one, whose notebook is named otherwise: two new
+# libraries would each hold a starter notebook of one name, which storage keeps unique, and neither numbering such
+# notebooks nor dropping an untouched starter notebook at joining is built yet (docs/not-yet.md).
 #
 # Usage: tools/sync-two-programs-linux.sh <worker address> [output-folder]
 set -eu
@@ -17,11 +20,13 @@ typed_text="Synced through the Worker"
 largest_wait_seconds=5
 
 cd "$repository_root"
-cargo build --locked -p notebook-desktop -p notebook-test-support --bin notebook-desktop --bin make-sync-access
+cargo build --locked -p notebook-desktop -p notebook-test-support --bin notebook-desktop --bin make-sync-access \
+    --bin generate-library
 
 rm -rf "$output_folder"
 mkdir -p "$output_folder/first" "$output_folder/second"
 target/debug/make-sync-access "$worker" "$output_folder/access" 2 >/dev/null
+target/debug/generate-library small --path "$output_folder/second/library.sqlite" >/dev/null
 
 display_number_file="$output_folder/display-number"
 xvfb_pid=""
@@ -69,13 +74,13 @@ blocks_holding_text() {
 
 start_program first 1
 first_pid=$!
+wait_for_frame first
+first_window=$(DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" | head -n 1)
 start_program second 2
 second_pid=$!
-wait_for_frame first
 wait_for_frame second
 sleep 3
 
-first_window=$(DISPLAY="$display" xdotool search --sync --pid "$first_pid" --name "^Notebook Rust$" | head -n 1)
 DISPLAY="$display" xdotool windowfocus --sync "$first_window"
 DISPLAY="$display" xdotool key --delay 50 ctrl+n
 sleep 0.5

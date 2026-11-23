@@ -58,35 +58,55 @@ free_port() {
     python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
 }
 
-run_contract() {
-    repository="$(cd "$(dirname "$0")/.." && pwd)"
-    state="$state_root/contract-$(date -u +%Y%m%dT%H%M%SZ)-$$"
-    port=$(free_port)
-    mkdir -p "$state"
-    install_packages
+# Starts the Worker's test build on a free port with its state in the folder given, and sets worker_port and
+# worker_pid, or exits saying where its log is.
+start_test_worker() {
+    worker_state=$1
+    worker_port=$(free_port)
+    mkdir -p "$worker_state"
     (
         cd "$worker_folder"
-        exec pnpm exec wrangler dev test/Worker/Entry.ts --local --ip 127.0.0.1 --port "$port" \
-            --persist-to "$state/objects" --show-interactive-dev-session=false
-    ) >"$state/wrangler.log" 2>&1 &
-    worker=$!
-    trap 'kill "$worker" 2>/dev/null; wait "$worker" 2>/dev/null' EXIT
+        exec pnpm exec wrangler dev test/Worker/Entry.ts --local --ip 127.0.0.1 --port "$worker_port" \
+            --persist-to "$worker_state/objects" --show-interactive-dev-session=false
+    ) >"$worker_state/wrangler.log" 2>&1 &
+    worker_pid=$!
     waited=0
-    until curl -sf "http://127.0.0.1:$port/health" >/dev/null 2>&1; do
-        if ! kill -0 "$worker" 2>/dev/null || [ "$waited" -ge 120 ]; then
-            echo "sync-worker: the Worker did not answer on 127.0.0.1:$port; its log is $state/wrangler.log" >&2
+    until curl -sf "http://127.0.0.1:$worker_port/health" >/dev/null 2>&1; do
+        if ! kill -0 "$worker_pid" 2>/dev/null || [ "$waited" -ge 120 ]; then
+            echo "sync-worker: the Worker did not answer on 127.0.0.1:$worker_port; its log is $worker_state/wrangler.log" >&2
             exit 1
         fi
         sleep 0.5
         waited=$((waited + 1))
     done
-    echo "sync-worker: the Worker's test build on http://127.0.0.1:$port, state in $state"
+    echo "sync-worker: the Worker's test build on http://127.0.0.1:$worker_port, state in $worker_state"
+}
+
+# The contract scenarios name fixed libraries, so each run of them has a Worker of its own: one for
+# `sync-test-server`'s client, and one for `notebook-sync-net`'s network client, its sync threads and the programs.
+run_contract() {
+    repository="$(cd "$(dirname "$0")/.." && pwd)"
+    state="$state_root/contract-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    install_packages
+    workers=""
+    trap 'for pid in $workers; do kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; done' EXIT
+    start_test_worker "$state/plain-client"
+    workers="$worker_pid"
+    plain_client_port=$worker_port
+    start_test_worker "$state/network-client"
+    workers="$workers $worker_pid"
+    network_client_port=$worker_port
     cd "$repository"
-    if NOTEBOOK_SYNC_WORKER="http://127.0.0.1:$port" cargo nextest run --locked --profile sync-worker \
-        -p sync-test-server -p notebook-sync-net "$@" \
-        && { [ $# -gt 0 ] || tools/sync-two-programs-linux.sh "http://127.0.0.1:$port" "$state/two-programs"; }; then
-        kill "$worker" 2>/dev/null
-        wait "$worker" 2>/dev/null || true
+    if NOTEBOOK_SYNC_WORKER="http://127.0.0.1:$plain_client_port" cargo nextest run --locked --profile sync-worker \
+        --no-tests=pass -p sync-test-server "$@" \
+        && NOTEBOOK_SYNC_WORKER="http://127.0.0.1:$network_client_port" cargo nextest run --locked \
+            --profile sync-worker --no-tests=pass -p notebook-sync-net "$@" \
+        && { [ $# -gt 0 ] || tools/sync-two-programs-linux.sh "http://127.0.0.1:$network_client_port" \
+            "$state/two-programs"; }; then
+        for pid in $workers; do
+            kill "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null || true
+        done
         trap - EXIT
         rm -rf "$state"
     else

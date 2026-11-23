@@ -1,6 +1,7 @@
 use std::fmt;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpStream, ToSocketAddrs};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use rustls::pki_types::ServerName;
@@ -54,6 +55,33 @@ impl Write for SocketStream {
     }
 }
 
+/// The socket's stream, which the handshake and the socket share, so that the rest of a refused upgrade's body can
+/// still be read once the handshake has given up.
+#[derive(Clone)]
+struct SharedStream(Arc<Mutex<SocketStream>>);
+
+impl SharedStream {
+    fn lock(&self) -> MutexGuard<'_, SocketStream> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Read for SharedStream {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.lock().read(buf)
+    }
+}
+
+impl Write for SharedStream {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.lock().write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.lock().flush()
+    }
+}
+
 /// What closes a socket from this side, from another thread.
 #[derive(Debug)]
 pub struct SocketStopper(TcpStream);
@@ -67,7 +95,7 @@ impl SocketStopper {
 
 /// An open WebSocket to the server: its connection, and when the device last sent anything on it.
 pub struct ServerSocket {
-    websocket: WebSocket<SocketStream>,
+    websocket: WebSocket<SharedStream>,
     connection: TcpStream,
     last_sent: Instant,
     closed: bool,
@@ -122,17 +150,27 @@ fn secured(address: &SyncServerAddress, stream: TcpStream) -> Result<SocketStrea
 }
 
 fn refused_upgrade(
-    failure: HandshakeError<tungstenite::ClientHandshake<SocketStream>>,
+    failure: HandshakeError<tungstenite::ClientHandshake<SharedStream>>,
+    stream: &SharedStream,
 ) -> ServerFailure {
     match failure {
         HandshakeError::Failure(tungstenite::Error::Http(response)) => {
             let status = response.status().as_u16();
-            let body = response
-                .body()
-                .as_deref()
-                .map(String::from_utf8_lossy)
-                .unwrap_or_default();
-            match answer::<()>(status, &body) {
+            let length = response
+                .headers()
+                .get("content-length")
+                .and_then(|length| length.to_str().ok())
+                .and_then(|length| length.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            let mut body = response.body().clone().unwrap_or_default();
+            if body.len() < length {
+                let mut rest = vec![0; length - body.len()];
+                if stream.clone().read_exact(&mut rest).is_err() {
+                    return ServerFailure::NoReply;
+                }
+                body.extend(rest);
+            }
+            match answer::<()>(status, &String::from_utf8_lossy(&body)) {
                 Err(refused) => refused,
                 Ok(()) => ServerFailure::BrokeProtocol(format!(
                     "the socket was not upgraded, with status {status}"
@@ -167,9 +205,12 @@ impl ServerSocket {
             .headers_mut()
             .insert("User-Agent", HeaderValue::from_static(USER_AGENT));
         let connection = connect(address)?;
-        let stream = secured(address, connection.try_clone().map_err(no_reply)?)?;
-        let (mut websocket, _upgraded) =
-            tungstenite::client(request, stream).map_err(refused_upgrade)?;
+        let stream = SharedStream(Arc::new(Mutex::new(secured(
+            address,
+            connection.try_clone().map_err(no_reply)?,
+        )?)));
+        let (mut websocket, _upgraded) = tungstenite::client(request, stream.clone())
+            .map_err(|failure| refused_upgrade(failure, &stream))?;
         let hello = to_json(&ClientFrame::Hello {
             token: signed.token,
         });
