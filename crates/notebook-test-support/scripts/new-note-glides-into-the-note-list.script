@@ -1,0 +1,25 @@
+# A new note's row glides into its place in the note list: it starts one row below its place, 58 lower, and rises
+# into it over 180 ms, easing out as a cubic, faded in as it comes. Half way through the time it has 7.25 to go.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect list row 2 at 8 104, 234 by 52
+click button "New Note"
+refresh
+expect list row 3 at 8 220, 234 by 52
+wait 90 ms
+refresh
+expect list row 3 at 8 169.25, 234 by 52
+wait 90 ms
+refresh
+expect list row 3 at 8 162, 234 by 52
+refresh
+expect no frame

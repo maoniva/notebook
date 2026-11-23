@@ -24,7 +24,7 @@ expect list row "Groceries" reads "12:00 AM"
 expect list row "New Note" reads "1:00 AM"
 expect list row 3 reads "2:00 AM"
 expect list row 3 at 8 162, 234 by 52
-expect group "Notes sidebar" holds list "Note List", text "3 notes"
+expect group "Notes sidebar" holds button "New Note", list "Note List", text "3 notes"
 
 storage holds replies back
 click list row "Groceries"

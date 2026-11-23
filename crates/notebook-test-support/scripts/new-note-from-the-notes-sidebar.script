@@ -1,0 +1,35 @@
+# The notes sidebar's header holds a New Note button at its trailing end, level with the button that opens the
+# sidebar, and slides with the sidebar. Pressed twice it makes one blank note: the second press goes to the blank note
+# the notebook already ends with.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect button "New Note" at 214 12, 28 by 26
+click button "New Note"
+expect handled
+expect note count 3
+expect note 3 blocks body ""
+expect caret at note 3 block 1 offset 0
+click button "New Note"
+expect handled
+expect note count 3
+expect caret at note 3 block 1 offset 0
+refresh
+expect list "Note List" counts 3 rows
+expect list row 3 is marked
+
+press keys for show or hide notes sidebar
+wait 100 ms
+refresh
+expect button "New Note" at 53.41501 12, 28 by 26
+wait 500 ms
+refresh
+expect no button "New Note"
