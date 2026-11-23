@@ -41,8 +41,8 @@ on B: expect library notebooks "Journal" with 1 note, "travel" with 1 note
 sync all
 on A: expect library notebooks "Journal" with 1 note, "Travel" with 1 note, "travel 2" with 1 note
 on B: expect library notebooks "Journal" with 1 note, "Travel" with 1 note, "travel 2" with 1 note
-on A: expect sync status up to date
-on B: expect sync status up to date
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
 
 # Each device draws the change it took in, so that the script ends with both at rest.
 on A: refresh
