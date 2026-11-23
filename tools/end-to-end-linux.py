@@ -15,6 +15,7 @@
 # Usage: dbus-run-session -- python3 -I tools/end-to-end-linux.py <output-folder> [--record]
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -55,6 +56,9 @@ INPUT_METHOD_LINE = re.compile(
     r'^input method (enabled|updated): surrounding text (".*"), cursor (\d+), anchor (\d+), '
     r"caret area (-?[\d.]+) (-?[\d.]+), ([\d.]+) by ([\d.]+)$"
 )
+
+
+CONTROL_LINE = re.compile(r'^control (\w+) (".*") at (-?[\d.]+) (-?[\d.]+) ([\d.]+) by ([\d.]+)$')
 
 
 class CheckFailed(Exception):
@@ -143,14 +147,18 @@ class Session:
             process.kill()
             process.wait()
 
-    def launch(self):
+    def launch(self, library=None):
         self.launches += 1
         self.frame_log = os.path.join(self.output_folder, "frames-launch-%d.log" % self.launches)
-        environment = dict(os.environ, NOTEBOOK_FRAME_LOG="1", NOTEBOOK_LAUNCH_TIME=LAUNCH_TIME)
+        environment = dict(
+            os.environ, NOTEBOOK_FRAME_LOG="1", NOTEBOOK_CONTROL_LOG="1", NOTEBOOK_LAUNCH_TIME=LAUNCH_TIME
+        )
         with open(self.frame_log, "w") as log, open(
             os.path.join(self.output_folder, "program-output-launch-%d.log" % self.launches), "w"
         ) as output:
-            self.app = subprocess.Popen([PROGRAM, self.library], stderr=log, stdout=output, env=environment)
+            self.app = subprocess.Popen(
+                [PROGRAM, library or self.library], stderr=log, stdout=output, env=environment
+            )
         wait_until(lambda: "presented" in self.frame_log_text(), 10, "the program presented no frame")
         self.window = self.find_window()
         self.xdotool("windowfocus", "--sync", self.window)
@@ -191,6 +199,34 @@ class Session:
         if last is None:
             raise CheckFailed("the program told the input method nothing")
         return Caret(last)
+
+    def controls(self):
+        last = []
+        for line in self.frame_log_text().splitlines():
+            if line == "controls:":
+                last = []
+                continue
+            match = CONTROL_LINE.match(line)
+            if match:
+                last.append(match)
+        return last
+
+    def control_place(self, role, label, timeout=3.0):
+        # The middle of the first control shown with that role and label, as the program last described its controls.
+        def shown():
+            for match in self.controls():
+                width, height = float(match.group(5)), float(match.group(6))
+                if match.group(1) == role and eval_string(match.group(2)) == label and width > 0 and height > 0:
+                    return (float(match.group(3)) + width / 2, float(match.group(4)) + height / 2)
+            return None
+
+        place = wait_for(shown, "a place", timeout)
+        if place is None:
+            raise CheckFailed("no %s %r was shown" % (role, label))
+        return place
+
+    def press_control(self, role, label):
+        self.click(self.control_place(role, label))
 
     def xdotool(self, *arguments):
         subprocess.run(["xdotool", *arguments], check=True)
@@ -251,6 +287,11 @@ class Session:
             image.save(path)
             image.save(stored_path)
             print("recorded: frame %s" % name)
+            return
+        if not os.path.exists(stored_path):
+            self.still_screen(mask).save(path)
+            self.failures.append("frame " + name)
+            print("FAILED: frame %s has no stored image; the screen is %s" % (name, path), file=sys.stderr)
             return
         stored = Image.open(stored_path).convert("RGB")
         deadline = time.monotonic() + SETTLE_TIMEOUT
@@ -327,10 +368,12 @@ def wait_until(condition, seconds, failure):
 
 
 def wait_for(actual_now, expected, seconds):
+    # Waits for the expected value, or for any value but None when expected is "a place".
     deadline = time.monotonic() + seconds
     while True:
         actual = actual_now()
-        if actual == expected or time.monotonic() > deadline:
+        found = actual is not None if expected == "a place" else actual == expected
+        if found or time.monotonic() > deadline:
             return actual
         time.sleep(POLL_INTERVAL)
 
@@ -350,7 +393,9 @@ def read_newest_notes(library, count):
     connection = sqlite3.connect("file:%s?mode=ro" % library, uri=True)
     try:
         notes = connection.execute(
-            "SELECT note_row FROM notes ORDER BY created DESC, id DESC LIMIT ?", (count,)
+            "SELECT note_row FROM notes JOIN notebooks USING (notebook_row) WHERE name = ? AND deleted IS NULL "
+            "ORDER BY notes.created DESC, notes.id DESC LIMIT ?",
+            (FIRST_NOTEBOOK, count),
         ).fetchall()
         result = []
         for (note_row,) in reversed(notes):
@@ -369,6 +414,37 @@ def read_newest_notes(library, count):
         return "the library file could not be read: %s" % error
     finally:
         connection.close()
+
+
+def read_rows(library, query, parameters=()):
+    connection = sqlite3.connect("file:%s?mode=ro" % library, uri=True)
+    try:
+        return connection.execute(query, parameters).fetchall()
+    except sqlite3.Error as error:
+        return "the library file could not be read: %s" % error
+    finally:
+        connection.close()
+
+
+def read_notebooks(library):
+    return read_rows(
+        library,
+        "SELECT name, count(notes.note_row) FROM notebooks LEFT JOIN notes "
+        "ON notes.notebook_row = notebooks.notebook_row AND notes.deleted IS NULL GROUP BY name ORDER BY name",
+    )
+
+
+def read_note_by_preview(library, preview):
+    return read_rows(
+        library, "SELECT written, deleted IS NOT NULL FROM notes WHERE preview = ?", (preview,)
+    )
+
+
+def read_saved_choices(library):
+    return read_rows(
+        library,
+        "SELECT note_order, name FROM saved_choices LEFT JOIN notebooks ON notebook_row = current_notebook_row",
+    )
 
 
 def read_saved_text_size(library):
@@ -434,6 +510,20 @@ def colour_distance(one, other):
 
 
 FIRST_LINE = "Lunch with Sam on March 14 at noon."
+FIRST_NOTEBOOK = "Small generated notebook"
+# A saved library file of version 5, the version main had before Phase 2, and the version the program upgrades it to.
+MAIN_VERSION_LIBRARY = os.path.join(
+    REPOSITORY_ROOT, "crates", "notebook-store-sqlite", "tests", "library-files", "version-5.sqlite"
+)
+LIBRARY_FILE_VERSION = 12
+FIRST_NOTE = "Morning — made under read new cold rendezvous started before"
+DELETED_NOTE = "Forgot vu vu made garden notebook green through bright vu af"
+NEW_NOTEBOOK = "Travel"
+SEARCHED_WORD = "Eggs"
+# 1 November 2026, in days since the Unix epoch, as the library file keeps a written day.
+WRITTEN_DAY = 20758
+WRITTEN_DAY_LABEL = "1 November 2026"
+EDITED_ORDER = 2
 LIST_LINES = ["Bread", "Milk", "Eggs"]
 PASTED_TEXT = "Groceries\n- Bread\n\t- Whole wheat\n[x] Milk"
 APP_CLIPBOARD_FORMAT = "com.avinoam.notebook-rust.fragment"
@@ -627,6 +717,102 @@ def text_size_changed(session, places):
     session.expect_frame("larger-text")
 
 
+def went_to_a_note(session, places):
+    session.press_control("ListRow", FIRST_NOTE)
+    session.expect(
+        "the row's note is the one the caret is in",
+        "Morning — made under",
+        lambda: text_after_caret(session, 20),
+    )
+    session.expect_frame("went-to-a-note")
+
+
+def searched(session, places):
+    session.press_control("TextField", "Search")
+    session.type(SEARCHED_WORD)
+    session.expect_frame("searched")
+    session.press_control("ListRow", FIRST_LINE)
+    # The search field keeps the keyboard's focus; Escape gives it back to the notebook view, where the hit is selected.
+    session.keys("Escape")
+    session.expect("opening the hit selects the word found", SEARCHED_WORD, lambda: selected_text(session))
+    session.expect_frame("opened-a-hit")
+    session.press_control("TextField", "Search")
+    session.keys("ctrl+a", "BackSpace", "Escape")
+
+
+def written_day_set(session, places):
+    session.keys("ctrl+2")
+    session.press_control("MenuButton", "Note Actions")
+    session.press_control("MenuItem", "Set Written Date")
+    session.press_control("Day", WRITTEN_DAY_LABEL)
+    session.press_control("Button", "Set")
+    session.expect(
+        "the note's written day is saved",
+        [(WRITTEN_DAY, 0)],
+        lambda: read_note_by_preview(session.library, FIRST_LINE[:60]),
+    )
+    session.expect_frame("written-day-set")
+
+
+def note_order_changed(session, places):
+    session.press_control("MenuButton", "Note Order")
+    session.press_control("MenuItem", "Edited")
+    session.expect(
+        "the edited order is saved, with no notebook chosen yet",
+        [(EDITED_ORDER, None)],
+        lambda: read_saved_choices(session.library),
+    )
+    session.expect_frame("note-order-changed")
+
+
+def deleted_and_restored(session, places):
+    session.xdotool("mousemove", *[str(round(n)) for n in session.control_place("ListRow", DELETED_NOTE)])
+    session.xdotool("click", "3")
+    session.press_control("MenuItem", "Delete")
+    session.press_control("Button", "Delete")
+    session.expect(
+        "the deleted note is kept as deleted", [(None, 1)], lambda: read_note_by_preview(session.library, DELETED_NOTE)
+    )
+    session.press_control("MenuButton", "Note Order")
+    session.press_control("MenuItem", "Recently Deleted")
+    session.expect_frame("recently-deleted")
+    session.press_control("Button", "Restore")
+    session.expect(
+        "the restored note is no longer deleted",
+        [(None, 0)],
+        lambda: read_note_by_preview(session.library, DELETED_NOTE),
+    )
+    session.expect_frame("restored")
+
+
+def notebook_made_and_switched(session, places):
+    session.press_control("MenuButton", FIRST_NOTEBOOK)
+    session.press_control("MenuItem", "New Notebook…")
+    session.type(NEW_NOTEBOOK)
+    session.keys("Return")
+    session.expect(
+        "the new notebook is saved with its blank note",
+        [(FIRST_NOTEBOOK, 6), (NEW_NOTEBOOK, 1)],
+        lambda: read_notebooks(session.library),
+    )
+    # Only under IBus here, making the notebook leaves the chrome hidden as typing does; a pointer move shows it.
+    session.move_pointer((SCREEN_SIZE[0] / 2, SCREEN_SIZE[1] / 2))
+    session.expect_frame("notebook-made")
+    session.press_control("MenuButton", NEW_NOTEBOOK)
+    session.press_control("MenuItem", FIRST_NOTEBOOK)
+    session.expect_frame("notebook-switched")
+
+
+def text_after_caret(session, count):
+    caret = session.caret()
+    return caret.surrounding_text[caret.cursor : caret.cursor + count]
+
+
+def selected_text(session):
+    caret = session.caret()
+    return caret.surrounding_text[min(caret.anchor, caret.cursor) : max(caret.anchor, caret.cursor)]
+
+
 def closed_and_reopened(session, places):
     session.close()
     both_notes = [
@@ -649,6 +835,29 @@ def closed_and_reopened(session, places):
     session.launch()
     session.expect_frame("reopened")
     session.expect("the text size is kept", 14, session.saved_text_size)
+    session.expect(
+        "the note order and the current notebook are kept",
+        [(EDITED_ORDER, FIRST_NOTEBOOK)],
+        lambda: read_saved_choices(session.library),
+    )
+
+
+def main_version_library_opened(session, places):
+    session.close()
+    library = os.path.join(session.output_folder, "main-version.sqlite")
+    shutil.copyfile(MAIN_VERSION_LIBRARY, library)
+    session.launch(library)
+    session.expect(
+        "a library file of the version main had before the phase is upgraded in place, its notes kept",
+        [(LIBRARY_FILE_VERSION,), ("Journal", 2)],
+        lambda: read_rows(library, "PRAGMA user_version") + read_notebooks(library),
+    )
+    session.expect(
+        "a copy of the file before its upgrade is kept beside it",
+        True,
+        lambda: os.path.exists(os.path.join(session.output_folder, "main-version-version-5.sqlite")),
+    )
+    session.expect_frame("main-version-opened")
 
 
 STEPS = [
@@ -664,7 +873,14 @@ STEPS = [
     pasted_in,
     composed,
     text_size_changed,
+    went_to_a_note,
+    searched,
+    written_day_set,
+    note_order_changed,
+    deleted_and_restored,
+    notebook_made_and_switched,
     closed_and_reopened,
+    main_version_library_opened,
 ]
 
 
