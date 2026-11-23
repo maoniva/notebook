@@ -22,9 +22,6 @@ use crate::sidebars::read_sidebars;
 use crate::text_size::read_text_size;
 use crate::window_place::read_window_place;
 
-/// How long the storage thread goes with nothing arriving before it counts as idle and checkpoints the log. A request
-/// often follows another within a few milliseconds, as the sync engine's write follows its read for the merge, and
-/// a checkpoint begun in that gap would hold the second up for its 10 to 30 ms.
 const IDLE_AFTER: Duration = Duration::from_millis(50);
 
 /// The number the caller gives a request, which its reply carries back.
@@ -283,8 +280,6 @@ impl StorageServer {
     }
 }
 
-/// Checkpoints the open library's log when it has passed `limit`, between two arrivals. A checkpoint that fails is
-/// tried again after the next one, and the log is moved into the file when the library closes in any case.
 fn checkpoint_between<D: Database>(library: Option<&mut D>, limit: u64) {
     if let Some(database) = library {
         let _tried_again_later = checkpoint_past(database, limit);

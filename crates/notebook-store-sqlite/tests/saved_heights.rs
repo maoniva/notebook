@@ -67,7 +67,6 @@ pub fn saved_heights(asker: &mut Asker) -> (Vec<Option<u32>>, Option<u32>) {
     (note_heights, anchor.height_above_in_note)
 }
 
-/// Two notes of two blocks, each note with its saved height and the anchor with its own.
 fn measured_library() -> Asker {
     let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(2, 2));
@@ -135,13 +134,9 @@ fn a_block_moved_to_another_note_forgets_both_notes_saved_heights() {
     assert_eq!(saved_heights(&mut asker), (vec![None, None], None));
 }
 
-/// The steps of the two triggers that forget saved heights when a block changes: looking for a saved height to
-/// forget, and then forgetting it.
 const FORGETTING_STEPS: i32 = 109;
-/// The same when there is none: only the looking.
 const LOOKING_STEPS: i32 = 39;
 
-/// The steps SQLite's machine takes to change the text of the library's first block, triggers and all.
 fn steps_to_change_a_block(connection: &Connection, text: &str) -> i32 {
     let mut statement = connection
         .prepare(

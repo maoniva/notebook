@@ -18,8 +18,6 @@ fn log_bytes(library: &Path) -> u64 {
     std::fs::metadata(log_path(library)).map_or(0, |metadata| metadata.len())
 }
 
-/// A save that writes about 25 KiB of text into each of the first `blocks` blocks of note 0, each round with other
-/// words.
 fn large_save(round: u32, blocks: usize) -> Save {
     let text = format!("round{round} words ").repeat(1300);
     let texts: Vec<&str> = (0..blocks).map(|_| text.as_str()).collect();
@@ -29,7 +27,6 @@ fn large_save(round: u32, blocks: usize) -> Save {
     }
 }
 
-/// Waits until the storage thread, left with nothing to do, has moved the log into the file.
 fn wait_for_an_empty_log(library: &Path) {
     let deadline = Instant::now() + Duration::from_secs(20);
     while log_bytes(library) > 0 {

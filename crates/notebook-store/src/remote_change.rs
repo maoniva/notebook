@@ -183,8 +183,6 @@ const PUT_REMOTE_BLOCKS: &str = "INSERT INTO blocks (id, note_row, order_key, ki
      note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind, \
      checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans";
 
-/// Writes a run of block puts: the ones whose change number still stands by one statement, or, when that statement
-/// breaks a rule of the tables, one at a time as any other item, so the block that breaks it is refused alone.
 fn write_block_run(
     database: &mut impl Database,
     run: Vec<RemoteItem>,

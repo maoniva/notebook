@@ -289,7 +289,6 @@ fn the_answer_gives_each_note_a_written_item_names_as_stored_now() {
     assert_eq!(notebooks[0].note_count, 3);
 }
 
-/// The statements that write rows of `blocks`, counted as storage sends them to the database.
 #[derive(Clone, Default)]
 struct BlockWrites(Arc<AtomicUsize>);
 
@@ -333,7 +332,6 @@ impl Database for CountingDatabase {
     }
 }
 
-/// The library of two notes of two blocks, on a storage thread that counts the statements writing blocks.
 fn library_counting_block_writes() -> (Asker, BlockWrites, ScratchLibrary) {
     let library = new_library();
     let block_writes = BlockWrites::default();
