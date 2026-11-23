@@ -43,3 +43,4 @@ tasks:
   speed-slice-writing: cargo xtask speed slice-writing
   speed-note-list: cargo xtask speed note-list
   speed-notebooks: cargo xtask speed notebooks
+  speed-search: cargo xtask speed search

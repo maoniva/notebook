@@ -7,8 +7,8 @@ use host_contract::{
     HostState, HostTime, Lifecycle, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker,
     WindowPlace,
 };
-use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
-use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting, TextSizeSteps};
+use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
+use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
@@ -54,6 +54,7 @@ mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
 mod saving;
+mod search;
 mod selecting;
 mod selection_reading;
 mod sidebar_strip;
@@ -76,6 +77,7 @@ use notebook_view_scrolling::NotebookViewScrolling;
 use selection_reading::SelectionHeadNote;
 use sidebars::ShownSidebars;
 use text_input::InputStretch;
+use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
@@ -424,6 +426,9 @@ impl NotebookApp {
         if let HostEventKind::Pointer(pointer) = &event.kind {
             self.focus_follows_pointer(pointer, event.time);
         }
+        if let Some(outcome) = self.search_field_takes_event(event) {
+            return Some(outcome);
+        }
         if !matches!(
             event.kind,
             HostEventKind::Scroll(_) | HostEventKind::Pointer(_) | HostEventKind::Wake
@@ -457,6 +462,9 @@ impl App for NotebookApp {
         if self.dialog_shows() {
             return self.dialog_document();
         }
+        if self.search_field_has_focus() {
+            return self.search_field_document();
+        }
         self.text_input_started
             .then_some(self as &mut dyn TextInputDocument)
     }
@@ -471,6 +479,7 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.follow_search_field(self.last_event_time);
         self.drain_scroll_requests();
         self.drain_sidebar_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);
@@ -484,12 +493,5 @@ impl App for NotebookApp {
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
         self.library
             .wake_on_reply(ReplyWake::new(move || waker.wake()));
-    }
-}
-
-const fn text_size_steps(default: u16) -> TextSizeSteps {
-    TextSizeSteps {
-        sizes: &TEXT_SIZES,
-        default,
     }
 }

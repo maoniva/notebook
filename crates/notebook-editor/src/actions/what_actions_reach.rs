@@ -32,6 +32,7 @@ impl NamedAction {
                 | Self::ShowRecentlyDeleted
                 | Self::ShowNotes
                 | Self::ChangeTextSize(_)
+                | Self::StartSearch
         )
     }
 
@@ -46,6 +47,7 @@ impl NamedAction {
                 | Self::ToggleSidebar(_)
                 | Self::ToggleRelativeDates
                 | Self::SetNoteOrder(_)
+                | Self::StartSearch
                 | Self::ShowRecentlyDeleted
                 | Self::ShowNotes
                 | Self::MoveToNotebookEnd(_)
@@ -54,6 +56,23 @@ impl NamedAction {
                 | Self::Redo
                 | Self::ChangeTextSize(_)
                 | Self::Cancel
+        )
+    }
+
+    /// Whether applying the action leaves the typing format as it was: formatting, showing the edit menu, and the
+    /// actions of the sidebars, which do not touch the text.
+    #[must_use]
+    pub const fn keeps_typing_format(self) -> bool {
+        matches!(
+            self,
+            Self::ToggleFormat(_)
+                | Self::ShowEditMenu
+                | Self::ToggleSidebar(_)
+                | Self::ToggleRelativeDates
+                | Self::SetNoteOrder(_)
+                | Self::StartSearch
+                | Self::ShowRecentlyDeleted
+                | Self::ShowNotes
         )
     }
 }

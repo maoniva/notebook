@@ -43,6 +43,7 @@ SCREEN_STILL_FOR = 1.0
 POLL_INTERVAL = 0.1
 PAPER_SAMPLE = 5
 INK_DISTANCE = 8
+FADED_HAIRLINE_DISTANCE = 2
 DARK_DISTANCE = 100
 GLYPH_INSIDE = 2
 TOOLBAR_SEARCH_HEIGHT = 120
@@ -385,10 +386,20 @@ def bold_control_place(image, caret):
     # The toolbar sits above the line the selection's press was on, with paper between them: its rows are the first
     # run of rows above the caret's line that hold anything but paper. Its left edge is the first pixel along its
     # middle row as dark as its hairline, past the fainter shadow, and bold is a fixed way along from it. A sidebar's
-    # hairline runs the window's whole height, so the columns with ink at the window's top row are left out of both.
+    # hairline runs the window's whole height, so the columns with ink at the window's top row are left out of both,
+    # and so are the columns left of the hairline nearest the caret, where the note list's rows lie. That hairline may
+    # be faded with its sidebar, so it is found by a smaller difference.
     paper = image.getpixel((PAPER_SAMPLE, PAPER_SAMPLE))
+    hairlines = [
+        x
+        for x in range(int(caret.x))
+        if colour_distance(image.getpixel((x, PAPER_SAMPLE)), paper) > FADED_HAIRLINE_DISTANCE
+    ]
+    left_of_toolbar = max(hairlines, default=-1)
     columns = [
-        x for x in range(image.width) if colour_distance(image.getpixel((x, PAPER_SAMPLE)), paper) <= INK_DISTANCE
+        x
+        for x in range(left_of_toolbar + 1, image.width)
+        if colour_distance(image.getpixel((x, PAPER_SAMPLE)), paper) <= INK_DISTANCE
     ]
     rows_with_ink = [
         y

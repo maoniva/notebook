@@ -70,6 +70,8 @@ pub enum CountedNotes {
     Notes(usize),
     /// Its notes in Recently Deleted, as "1 deleted note" or "3 deleted notes".
     Deleted(usize),
+    /// The search hits among its notes, as "1 result", "3 results" or "No Matches".
+    SearchHits(usize),
 }
 
 /// What a choice in the notebook switcher's menu asks for.
@@ -151,6 +153,9 @@ impl NotebookSwitcher {
             CountedNotes::Notes(count) => format!("{count} notes"),
             CountedNotes::Deleted(1) => "1 deleted note".to_owned(),
             CountedNotes::Deleted(count) => format!("{count} deleted notes"),
+            CountedNotes::SearchHits(0) => "No Matches".to_owned(),
+            CountedNotes::SearchHits(1) => "1 result".to_owned(),
+            CountedNotes::SearchHits(count) => format!("{count} results"),
         };
         let words = (place.name.to_owned(), counted);
         let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, COUNT), u16::MAX);

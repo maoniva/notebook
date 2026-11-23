@@ -18,6 +18,7 @@ const BUDGETS: &str = "# Architecture
 | Scrolling the note list | 99 in 100 within 2 ms |
 | Going to a note from the note list | 95 in 100 within 12 ms |
 | Switching notebooks | 95 in 100 within 50 ms |
+| Searching | 95 in 100 within 50 ms |
 | Cold open on Linux, the first launch after an install: median, from process start to the first presented frame | 500 ms |
 | Cold open on Linux, the first launch on a library file: median under Xvfb, from process start to the first presented frame | 60 ms |
 | Cold open on Linux, a later launch: median under Xvfb, from process start to the first presented frame | 50 ms |
@@ -398,7 +399,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          slice-writing writes 32 changed blocks of the 8,200-block note in one save on the storage thread, 100 \
          times\n  \
          note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
-         notebooks  switches between the large generated library's notebook and a second one\n"
+         notebooks  switches between the large generated library's notebook and a second one\n  \
+         search     types searches into the notes sidebar's search field over the large generated library\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -726,4 +728,23 @@ fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
         "Switching notebooks: 95 in 100 within 30.00 ms, within 95 in 100 within 50 ms\n"
     ));
     assert!(outcome.succeeded);
+}
+
+#[test]
+fn the_search_report_holds_each_letter_typed_to_its_budget() {
+    let log = ["search letter: ms=4.000\nsearch letter: ms=60.000\n"; 10].concat();
+    let outcome = Fixture::new("speed_search")
+        .file("docs/architecture.md", BUDGETS)
+        .file("logs/search/search.log", &log)
+        .speed(&["search", "--logs", "logs"]);
+
+    assert!(
+        outcome
+            .output
+            .contains("| search letter | 20 | 32.00 | 60.00 | 60.00 |\n")
+    );
+    assert!(outcome.output.ends_with(
+        "Searching: 95 in 100 within 60.00 ms, over the budget of 95 in 100 within 50 ms\n"
+    ));
+    assert!(!outcome.succeeded);
 }

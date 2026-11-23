@@ -50,7 +50,7 @@ refresh
 click menu item "Recently Deleted"
 refresh
 expect list "Note List" counts 0 rows
-expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", list "Note List", text "No Recently Deleted Notes", menu button "Notebook written in a script"
+expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search", list "Note List", text "No Recently Deleted Notes", menu button "Notebook written in a script"
 expect menu button "Notebook written in a script" reads "0 deleted notes"
 
 # The chrome finishes fading, so that the script ends with the app at rest.

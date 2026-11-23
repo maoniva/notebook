@@ -82,7 +82,7 @@ impl ChromeShowing {
         }
     }
 
-    const fn keep_in_full(&mut self, sidebar: Sidebar) {
+    pub(super) const fn keep_in_full(&mut self, sidebar: Sidebar) {
         match sidebar {
             Sidebar::Notes => self.in_full.notes = true,
             Sidebar::Info => self.in_full.info = true,
