@@ -20,10 +20,12 @@ use super::NotebookApp;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
-/// The sidebars beside the notebook view on a desktop, and the text column they leave it, as last laid out.
+/// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
+/// leave it, as last laid out.
 #[derive(Debug, Default)]
 pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
+    pub(super) strip: Option<interface_kit::SidebarStrip>,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
@@ -32,21 +34,26 @@ pub struct ShownSidebars {
 }
 
 impl NotebookApp {
-    /// The notes sidebar as it lies now, or `None` where the host's pointer is a finger, which has no sidebars
-    /// beside the notebook view yet.
+    /// The notes sidebar as it lies now, beside the notebook view or on the strip, or `None` before the app starts.
     ///
     /// A host sees the frames but not where a sidebar lies, so this is how a script sees how far one is open and
     /// how wide.
     #[must_use]
     pub fn notes_sidebar_place(&self) -> Option<interface_kit::SidebarPlace> {
-        Some(self.sidebars.sidebars.as_ref()?.places().left)
+        Some(self.sidebar_places()?.left)
     }
 
-    /// The info sidebar as it lies now, or `None` where the host's pointer is a finger, as for
-    /// [`Self::notes_sidebar_place`].
+    /// The info sidebar as it lies now, as for [`Self::notes_sidebar_place`].
     #[must_use]
     pub fn info_sidebar_place(&self) -> Option<interface_kit::SidebarPlace> {
-        Some(self.sidebars.sidebars.as_ref()?.places().right)
+        Some(self.sidebar_places()?.right)
+    }
+
+    pub(super) fn sidebar_places(&self) -> Option<interface_kit::SidebarPlaces> {
+        self.sidebars.sidebars.as_ref().map_or_else(
+            || self.sidebars.strip.as_ref().map(interface_kit::SidebarStrip::places),
+            |sidebars| Some(sidebars.places()),
+        )
     }
 
     /// The text column as it lies now: the part of the app area the notebook view lays its text in.
@@ -74,10 +81,10 @@ impl NotebookApp {
     }
 
     pub(super) fn text_column(&self, state: HostState) -> TextColumn {
-        self.sidebars.sidebars.as_ref().map_or_else(
+        self.sidebar_places().map_or_else(
             || TextColumn::whole_area(state),
-            |sidebars| {
-                let middle = sidebars.places().middle;
+            |places| {
+                let middle = places.middle;
                 TextColumn {
                     left: middle.origin.x,
                     width: u16::try_from(whole_pixels_at_most(middle.size.width)).unwrap_or(0),
@@ -103,7 +110,8 @@ impl NotebookApp {
     }
 
     pub(super) fn sidebars_hold(&self, point: geometry::Point) -> bool {
-        self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
+        self.strip_holds(point)
+            || self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
             let places = sidebars.places();
             places.left.shown.contains(point)
                 || places.right.shown.contains(point)
@@ -116,6 +124,7 @@ impl NotebookApp {
 
     pub(super) fn open_sidebars(&mut self, state: HostState, time: HostTime) {
         if state.abilities.primary_pointer == PointerKind::Finger {
+            self.open_strip(state, time);
             return;
         }
         let saved = self.library.sidebars_at_open();
@@ -147,11 +156,15 @@ impl NotebookApp {
         if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
             sidebars.lay_out(room(state), time);
         }
+        self.follow_room_with_strip(state, time);
     }
 
     pub(super) fn follow_open_sidebars(&mut self, before: OpenSidebars, time: HostTime) {
         let open = self.model.open_sidebars();
         if open == before {
+            return;
+        }
+        if self.follow_open_sidebars_on_the_strip(sides_of(open), time) {
             return;
         }
         let Some(sidebars) = self.sidebars.sidebars.as_mut() else {
@@ -165,12 +178,15 @@ impl NotebookApp {
     pub(super) fn advance_sidebars(&mut self, time: HostTime) {
         if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
             sidebars.advance(time);
-            self.follow_text_column();
         }
+        if let Some(strip) = self.sidebars.strip.as_mut() {
+            strip.advance(time);
+        }
+        self.follow_text_column();
     }
 
     pub(super) fn follow_text_column(&mut self) {
-        let (Some(state), Some(_)) = (self.host_state, self.sidebars.sidebars.as_ref()) else {
+        let (Some(state), Some(_)) = (self.host_state, self.sidebar_places()) else {
             return;
         };
         let column = self.text_column(state);
@@ -236,7 +252,13 @@ impl NotebookApp {
     }
 
     pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {
+        self.describe_strip(descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
+            self.describe_note_list(
+                interface_kit::ControlId::new("notes sidebar", 0),
+                descriptions,
+            );
+            self.describe_info_sidebar(descriptions);
             return;
         };
         for (side, sidebar, button) in [
@@ -270,14 +292,18 @@ impl NotebookApp {
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
         if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
             sidebars.draw(paper, display_list);
-            self.draw_note_list(paper, display_list);
         }
+        self.draw_strip(paper, display_list);
+        self.draw_note_list(paper, display_list);
         self.draw_info_sidebar(display_list);
     }
 
     pub(super) fn drain_sidebar_requests(&mut self) {
         if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
             sidebars.drain_requests(&mut self.requests);
+        }
+        if let Some(strip) = self.sidebars.strip.as_mut() {
+            strip.drain_requests(&mut self.requests);
         }
         self.drain_note_list_requests();
     }
@@ -323,7 +349,7 @@ fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {
     }
 }
 
-const fn sides_of(open: OpenSidebars) -> OpenSides {
+pub(super) const fn sides_of(open: OpenSidebars) -> OpenSides {
     OpenSides {
         left: open.notes,
         right: open.info,

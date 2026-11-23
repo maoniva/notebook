@@ -35,7 +35,7 @@ pub struct PlacingCaret<'a> {
     pub view: &'a NotebookView,
     pub layouts: &'a HashMap<BlockId, BlockLayout>,
     pub library: &'a OpenLibrary,
-    pub text_left: u16,
+    pub text_left: i32,
     pub shift: NotesShift,
 }
 
@@ -85,7 +85,7 @@ impl PlacingCaret<'_> {
         let block_top_y = self
             .shift
             .on_screen(self.view.distance_below_viewport_top(placed.block_top));
-        Point::new(point.x - f32::from(self.text_left), point.y - block_top_y)
+        Point::new(point.x - geometry::pixels_from_whole(self.text_left), point.y - block_top_y)
     }
 
     fn position_in_block(&self, placed: &PlacedBlock, point: Point) -> Option<TextPosition> {

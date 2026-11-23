@@ -1,0 +1,40 @@
+# On the iPhone a press on a note list row goes to that note and takes the strip back to the notebook view, so the
+# notes sidebar closes. A blank note also gets the keyboard, so the person can type in it at once; a note with text
+# gets only the caret.
+#
+# A pan stops text input as it starts, which lowers the keyboard, and the action that settles the strip starts it
+# again without raising it.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body ""
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" counts 2 rows
+expect text input requests start, changed geometry, stop, start, changed geometry
+
+tap list row 1
+expect handled
+wait 1000 ms
+refresh
+expect strip offset 0
+expect caret at note 1 block 1 offset 0
+expect text input requests changed text and selection, changed geometry, changed text and selection and geometry
+
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap list row 2
+wait 1000 ms
+refresh
+expect strip offset 0
+expect caret at note 2 block 1 offset 0
+expect text input requests stop, start, changed geometry, changed text and selection, raise keyboard, changed geometry, changed text and selection and geometry

@@ -101,7 +101,10 @@ impl InterfaceModel {
         self.sidebar_arrangement
     }
 
-    pub(super) const fn arrange_sidebars(&mut self, arrangement: SidebarArrangement) -> bool {
+    /// The same model with the sidebars arranged as the host's pointer asks; on the strip both start closed, since
+    /// what a device keeps about open sidebars belongs beside the notebook view.
+    #[must_use]
+    pub const fn with_sidebar_arrangement(mut self, arrangement: SidebarArrangement) -> Self {
         self.sidebar_arrangement = arrangement;
         if matches!(arrangement, SidebarArrangement::Strip) {
             self.open_sidebars = OpenSidebars {
@@ -109,7 +112,17 @@ impl InterfaceModel {
                 info: false,
             };
         }
-        true
+        self
+    }
+
+    /// Opens `open`. On the strip a sidebar that opens slides the notebook view aside, and the toolbar with it is
+    /// hidden.
+    pub(super) const fn set_open_sidebars(&mut self, open: OpenSidebars) {
+        self.open_sidebars = open;
+        if matches!(self.sidebar_arrangement, SidebarArrangement::Strip) && (open.notes || open.info)
+        {
+            self.toolbar = super::ToolbarShowing::Hidden;
+        }
     }
 
     pub(super) const fn close_sidebars_on_the_strip(&mut self) {

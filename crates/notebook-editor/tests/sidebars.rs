@@ -1,5 +1,6 @@
 use notebook_editor::{
     Action, Ask, DatesRead, InterfaceModel, NamedAction, OpenSidebars, Sidebar, SidebarArrangement,
+    ToolbarShowing,
 };
 
 use crate::interface_model::{FixedNotebook, STEPS, apply, note_id};
@@ -16,13 +17,8 @@ const INFO_ONLY: OpenSidebars = OpenSidebars {
 
 fn on_the_strip(open: OpenSidebars) -> InterfaceModel {
     let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
-    model
-        .apply(
-            Action::ArrangeSidebars(SidebarArrangement::Strip),
-            &mut notebook,
-        )
-        .expect("arranging the sidebars reads nothing");
+    let mut model =
+        InterfaceModel::new(13, STEPS).with_sidebar_arrangement(SidebarArrangement::Strip);
     model
         .apply(Action::SettleSidebars(open), &mut notebook)
         .expect("settling the sidebars reads nothing");
@@ -162,4 +158,35 @@ fn on_the_strip_a_new_note_goes_to_the_notebook_view() {
     let mut model = on_the_strip(INFO_ONLY);
     apply(&mut model, NamedAction::NewNote, &mut notebook).expect("the notebook's end is loaded");
     assert_eq!(model.open_sidebars(), OpenSidebars::default());
+}
+
+#[test]
+fn a_selection_owns_the_drag_while_the_platform_drags_it_until_the_drag_ends() {
+    let mut notebook = FixedNotebook::of(&[]);
+    let mut model = on_the_strip(OpenSidebars::default());
+    let mut owns = vec![model.selection_owns_the_drag()];
+    for action in [
+        Action::StartPlatformSelectionDrag,
+        Action::EndPlatformSelectionDrag,
+        Action::StartKeyboardCaretFloat,
+    ] {
+        model
+            .apply(action, &mut notebook)
+            .expect("a drag reads nothing");
+        owns.push(model.selection_owns_the_drag());
+    }
+    assert_eq!(owns, [false, true, false, true]);
+}
+
+#[test]
+fn on_the_strip_a_sidebar_that_opens_hides_the_toolbar() {
+    let mut notebook = FixedNotebook::of(&[]);
+    let mut model = on_the_strip(OpenSidebars::default());
+    model
+        .apply(Action::ShowToolbar, &mut notebook)
+        .expect("the toolbar reads nothing");
+    model
+        .apply(Action::SettleSidebars(INFO_ONLY), &mut notebook)
+        .expect("settling the sidebars reads nothing");
+    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
 }

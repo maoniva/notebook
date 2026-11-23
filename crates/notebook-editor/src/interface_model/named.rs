@@ -83,10 +83,11 @@ impl InterfaceModel {
         match action {
             NamedAction::ToggleSidebar(sidebar) => {
                 let toggled = self.open_sidebars.toggled(sidebar);
-                self.open_sidebars = match self.sidebar_arrangement {
+                let open = match self.sidebar_arrangement {
                     SidebarArrangement::Beside => toggled,
                     SidebarArrangement::Strip => toggled.only(sidebar),
                 };
+                self.set_open_sidebars(open);
             }
             NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
             _ => return false,

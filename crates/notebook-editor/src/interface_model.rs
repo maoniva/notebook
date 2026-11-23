@@ -162,8 +162,6 @@ pub enum Action {
     /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden. On
     /// the strip it closes the notes sidebar, and raises the keyboard for a blank note.
     GoToNote(NoteId),
-    /// Sets how the sidebars lie beside the notebook view, from the host's pointer; going to the strip closes both.
-    ArrangeSidebars(SidebarArrangement),
     /// Leaves open the sidebars a finger's pan or a swipe settled on.
     SettleSidebars(OpenSidebars),
     /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
@@ -483,9 +481,8 @@ impl InterfaceModel {
             Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
-            Action::ArrangeSidebars(arrangement) => changed.arrange_sidebars(arrangement),
             Action::SettleSidebars(open) => {
-                changed.open_sidebars = open;
+                changed.set_open_sidebars(open);
                 true
             }
         };

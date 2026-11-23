@@ -35,7 +35,6 @@ impl Action {
             | Self::StartKeyboardCaretFloat
             | Self::EndKeyboardCaretFloat
             | Self::GoToNote(_)
-            | Self::ArrangeSidebars(_)
             | Self::SettleSidebars(_) => false,
         }
     }
@@ -76,7 +75,6 @@ impl Action {
             | Self::PasteArrived(_)
             | Self::CutWritten(_)
             | Self::GoToNote(_)
-            | Self::ArrangeSidebars(_)
             | Self::SettleSidebars(_) => false,
         }
     }

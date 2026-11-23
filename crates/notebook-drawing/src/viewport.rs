@@ -14,8 +14,9 @@ use crate::theme::{NOTE_VIEW_MARGINS, Theme};
 pub struct ViewportPicture {
     /// The size of the area the viewport fills, from its top left corner.
     pub area: Size,
-    /// How far the left edge of the text is from the area's left edge, in whole pixels.
-    pub text_left: u16,
+    /// How far the left edge of the text is from the area's left edge, in whole pixels: negative while the text
+    /// column lies partly left of the area, as when the notebook view slides aside on a phone.
+    pub text_left: i32,
     /// How wide the text is, which is how wide a note separator is drawn.
     pub text_width: u16,
     /// The colours.
@@ -96,7 +97,7 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
         .selection
         .and_then(|selection| SelectedBlocks::of(view, selection));
     let mut display_list = draw_paper(picture);
-    let text_left = f32::from(picture.text_left);
+    let text_left = geometry::pixels_from_whole(picture.text_left);
     draw_separators(view, picture, &mut display_list);
     let mut places = Vec::new();
     let mut draw = |block: BlockId, left_top: Point, display_list: &mut DisplayList| {
@@ -159,7 +160,7 @@ fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: 
         if let Some(y) = screen_y(view, picture, *separator_top) {
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
-                    Point::new(f32::from(picture.text_left), y),
+                    Point::new(geometry::pixels_from_whole(picture.text_left), y),
                     Size::new(
                         f32::from(picture.text_width),
                         pixels_from_whole_u32(NOTE_VIEW_MARGINS.separator_height),
@@ -208,7 +209,7 @@ pub fn caret_rect_where_laid_out<S: BuildHasher>(
     let block_y = screen_y_anywhere(view, picture, placed.block_top)?;
     Some(Rect::new(
         Point::new(
-            rect.origin.x + f32::from(picture.text_left),
+            rect.origin.x + geometry::pixels_from_whole(picture.text_left),
             rect.origin.y + block_y,
         ),
         rect.size,

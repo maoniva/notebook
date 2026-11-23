@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
+use geometry::{Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
     ScrollBar, ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
@@ -118,6 +118,10 @@ impl NotebookApp {
         })
     }
 
+    pub(super) fn notebook_is_scrolling(&self) -> bool {
+        self.notebook_view_scrolling.scroll_view.motion() != ScrollerMotion::Settled
+    }
+
     fn notebook_is_in_momentum(&self) -> bool {
         self.notebook_view_scrolling.scroll_view.motion() == ScrollerMotion::Decelerating
     }
@@ -130,9 +134,7 @@ impl NotebookApp {
             .scroller_move
             .take()
             .unwrap_or(ScrollerMove::KeepMotion);
-        let region = self.host_state.map_or_else(Rect::default, |state| {
-            Rect::new(Point::new(0.0, 0.0), state.area.size)
-        });
+        let region = self.notebook_scroller_region();
         let place = ScrollPlace {
             region,
             content_length: whole_pixels_as_f64(view.notebook_height()),

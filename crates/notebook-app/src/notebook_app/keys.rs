@@ -80,7 +80,7 @@ impl NotebookApp {
         &self,
         use_blocks: impl FnOnce(&[CaretBlock<'_>]) -> T,
     ) -> Option<T> {
-        let text_left = f32::from(self.picture(self.host_state?).text_left);
+        let text_left = geometry::pixels_from_whole(self.picture(self.host_state?).text_left);
         let blocks = caret_blocks(&self.library, &self.layouts, text_left);
         Some(use_blocks(&blocks))
     }

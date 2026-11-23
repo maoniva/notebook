@@ -28,9 +28,9 @@ impl TextColumn {
             .clamp(1, LONGEST_TEXT_WIDTH)
     }
 
-    fn text_left(self) -> u16 {
+    fn text_left(self) -> i32 {
         let centred = f32::from(self.width.saturating_sub(self.text_width())) / 2.0;
-        u16::try_from(whole_pixels_at_most(self.left + centred)).unwrap_or(0)
+        whole_pixels_at_most(self.left + centred)
     }
 }
 

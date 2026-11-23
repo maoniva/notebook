@@ -1,7 +1,8 @@
 use geometry::{Point, Rect, Vector};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEventKind, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
-    ScrollerMotion, ScrollerName, Scrolling,
+    App, EventOutcome, HitKind, HostEventKind, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
+    ScrollerName, Scrolling,
 };
 
 use super::TestHost;
@@ -9,6 +10,9 @@ use super::TestHost;
 /// How far one line of a wheel that clicks moves a platform scroller of the test host, in pixels, as an `NSScrollView`
 /// moves by default.
 pub const PLATFORM_WHEEL_LINE: f32 = 10.0;
+
+const PAN_PASSED_ON_AFTER: f32 = 12.0;
+const PASSED_ON_PAN_POINTER: u64 = 900;
 
 impl<A: App> TestHost<A> {
     /// The scrollers that live, in the order the app first set each, as the platform's scrollers hold them: the app
@@ -100,6 +104,10 @@ impl<A: App> TestHost<A> {
     /// one, along its axis. The scroller moves, kept between its ends, and the move is sent dragging and then settled;
     /// a pan that moves no scroller sends nothing and gives `Ignored`.
     ///
+    /// A pan that is across the axis of every scroller it could go to, or starts where no scroller lies, is one no
+    /// scroller's pan begins for, so the touch goes on to the app as a finger's pointer: down at `start`, moved 12
+    /// along the pan and then to its end, and lifted there, all at the same time.
+    ///
     /// # Panics
     ///
     /// Panics unless the host owns its scrollers.
@@ -111,12 +119,78 @@ impl<A: App> TestHost<A> {
         );
         let hands_on_to_parent = self.app.hit_kind(start) != HitKind::Toolbar;
         let content_moves = Vector::new(-movement.x, -movement.y);
+        if !self.scroller_pan_begins(start, content_moves, hands_on_to_parent) {
+            return self.pass_on_pan(start, movement);
+        }
         let Some((name, offset)) = self.scroller_taking(start, content_moves, hands_on_to_parent)
         else {
             return EventOutcome::Ignored;
         };
         self.move_scroller(name, offset, ScrollerMotion::Dragging);
         self.move_scroller(name, offset, ScrollerMotion::Settled)
+    }
+
+    fn scroller_pan_begins(&self, position: Point, delta: Vector, hands_on_to_parent: bool) -> bool {
+        let mut under = self
+            .scrollers
+            .iter()
+            .rev()
+            .find(|scroller| scroller.region.contains(position))
+            .map(|scroller| scroller.name);
+        while let Some(name) = under {
+            let Some(scroller) = self.scroller(name) else {
+                return false;
+            };
+            let (along, across) = match scroller.axis {
+                ScrollAxis::Vertical => (delta.y, delta.x),
+                ScrollAxis::Horizontal => (delta.x, delta.y),
+            };
+            if along.abs() > across.abs() {
+                return true;
+            }
+            let parent = self.parent_of(name);
+            if !hands_on_to_parent && parent.is_none() {
+                return true;
+            }
+            under = hands_on_to_parent.then_some(parent).flatten();
+        }
+        false
+    }
+
+    fn pass_on_pan(&mut self, start: Point, movement: Vector) -> EventOutcome {
+        let length = movement.x.hypot(movement.y);
+        let share = if length > 0.0 {
+            PAN_PASSED_ON_AFTER.min(length) / length
+        } else {
+            0.0
+        };
+        let started = Point::new(
+            movement.x.mul_add(share, start.x),
+            movement.y.mul_add(share, start.y),
+        );
+        let end = Point::new(start.x + movement.x, start.y + movement.y);
+        let pointer = PointerId(PASSED_ON_PAN_POINTER);
+        let mut outcome = EventOutcome::Ignored;
+        for (phase, position) in [
+            (PointerPhase::Down, start),
+            (PointerPhase::Move, started),
+            (PointerPhase::Move, end),
+            (PointerPhase::Up, end),
+        ] {
+            let sent = self.send_pointer(PointerEvent {
+                pointer,
+                kind: PointerKind::Finger,
+                phase,
+                position,
+                button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
+                    .then_some(PointerButton::Primary),
+                modifiers: Modifiers::NONE,
+            });
+            if sent == EventOutcome::Handled {
+                outcome = EventOutcome::Handled;
+            }
+        }
+        outcome
     }
 
     fn scroller_taking(

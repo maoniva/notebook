@@ -48,6 +48,7 @@ mod revealing;
 mod saving;
 mod selecting;
 mod selection_reading;
+mod sidebar_strip;
 mod sidebars;
 mod text_input;
 mod text_size;

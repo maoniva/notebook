@@ -31,10 +31,6 @@ impl StripSpring {
         self.goal
     }
 
-    pub const fn is_held(&self) -> bool {
-        self.held
-    }
-
     pub fn value(&self, time: HostTime) -> f64 {
         if self.held || self.settled(time) {
             return if self.held { self.start } else { self.goal };

@@ -40,12 +40,7 @@ impl NotebookApp {
 
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
         let shows = self.notes_sidebar_shows();
-        let Some(place) = self
-            .sidebars
-            .sidebars
-            .as_ref()
-            .map(|sidebars| sidebars.places().left)
-        else {
+        let Some(place) = self.notes_sidebar_place() else {
             return;
         };
         let now = self.launch_time.after(self.last_event_time.0);
