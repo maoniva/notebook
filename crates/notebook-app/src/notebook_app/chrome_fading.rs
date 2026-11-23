@@ -44,8 +44,8 @@ impl ChromeFading {
 }
 
 impl NotebookApp {
-    /// How opaque the chrome region is drawn now, from 0 to 1, or `None` where the host's pointer is a finger, which
-    /// has no sidebars beside the notebook view yet.
+    /// How opaque the chrome region is drawn now, from 0 to 1, or `None` where the host's pointer is a finger, whose
+    /// chrome never fades.
     ///
     /// A frame draws a faded region as one picture, so this is how a script sees how far a fade has gone.
     #[must_use]

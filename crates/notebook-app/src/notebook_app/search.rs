@@ -19,18 +19,6 @@ use super::NotebookApp;
 use super::keyboard_focus::NOTEBOOK_VIEW;
 
 impl NotebookApp {
-    /// The notes sidebar's search field's text, or `None` while the field does not show.
-    ///
-    /// A script reads it as a control's value too; this says what the app holds while the sidebar is closed.
-    #[must_use]
-    pub fn search_field_text(&self) -> Option<&str> {
-        self.sidebars
-            .search_field
-            .as_ref()
-            .filter(|field| field.shows())
-            .map(notebook_notes_sidebar::SearchField::text)
-    }
-
     /// Whether the note list shows the answer to a search for what the search field holds, or nothing is searched.
     ///
     /// The search runs on the storage thread and the app never waits for it, so this is how a measurement sees that
