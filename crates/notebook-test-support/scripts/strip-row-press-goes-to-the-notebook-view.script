@@ -21,20 +21,25 @@ expect strip offset 400
 expect list "Note List" counts 2 rows
 expect text input requests start, changed geometry, stop, start, changed geometry
 
-tap list row 1
+tap list row 2
 expect handled
 wait 1000 ms
 refresh
 expect strip offset 0
-expect caret at note 1 block 1 offset 0
-expect text input requests changed text and selection, changed geometry, changed text and selection and geometry
+expect caret at note 2 block 1 offset 0
+expect text input requests changed selection, raise keyboard, changed geometry
 
+# Left for the note with text, the blank note vanishes, as every blank note but a notebook's only one does.
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
-tap list row 2
+tap list row 1
 wait 1000 ms
 refresh
 expect strip offset 0
-expect caret at note 2 block 1 offset 0
-expect text input requests stop, start, changed geometry, changed text and selection, raise keyboard, changed geometry, changed text and selection and geometry
+expect caret at note 1 block 1 offset 0
+expect text input requests stop, start, changed geometry, changed text and selection, changed geometry, changed geometry
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list "Note List" counts 1 rows

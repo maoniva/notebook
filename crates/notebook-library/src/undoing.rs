@@ -20,6 +20,18 @@ impl OpenLibrary {
         self.undo_steps.record(planned, joining);
     }
 
+    /// Applies a planned edit's patch made at `time`, as [`OpenLibrary::apply`] does, with no undo step, for an edit
+    /// that removes notes for good, and lets go of the undo steps that change them, as
+    /// [`UndoSteps::forget_note`] does.
+    ///
+    /// [`UndoSteps::forget_note`]: notebook_editing::UndoSteps::forget_note
+    pub fn apply_removing_notes(&mut self, planned: &PlannedEdit, time: Time) {
+        self.apply(&planned.patch, time);
+        for &note in &planned.patch.remove_notes {
+            self.undo_steps.forget_note(note);
+        }
+    }
+
     /// Joins the latest undo step to the one before it, as [`UndoSteps::join_latest_two`] does.
     ///
     /// [`UndoSteps::join_latest_two`]: notebook_editing::UndoSteps::join_latest_two

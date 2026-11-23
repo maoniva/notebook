@@ -104,9 +104,9 @@ impl<A: App> TestHost<A> {
     /// one, along its axis. The scroller moves, kept between its ends, and the move is sent dragging and then settled;
     /// a pan that moves no scroller sends nothing and gives `Ignored`.
     ///
-    /// A pan that is across the axis of every scroller it could go to, or starts where no scroller lies, is one no
-    /// scroller's pan begins for, so the touch goes on to the app as a finger's pointer: down at `start`, moved 12
-    /// along the pan and then to its end, and lifted there, all at the same time.
+    /// A pan that does not start on the toolbar, across the axis of every scroller it could go to, or where no scroller
+    /// lies, is one no scroller's pan begins for, so the touch goes on to the app as a finger's pointer: down at
+    /// `start`, moved 12 along the pan and then to its end, and lifted there, all at the same time.
     ///
     /// # Panics
     ///
@@ -119,7 +119,7 @@ impl<A: App> TestHost<A> {
         );
         let hands_on_to_parent = self.app.hit_kind(start) != HitKind::Toolbar;
         let content_moves = Vector::new(-movement.x, -movement.y);
-        if !self.scroller_pan_begins(start, content_moves, hands_on_to_parent) {
+        if hands_on_to_parent && !self.scroller_pan_begins(start, content_moves) {
             return self.pass_on_pan(start, movement);
         }
         let Some((name, offset)) = self.scroller_taking(start, content_moves, hands_on_to_parent)
@@ -130,12 +130,7 @@ impl<A: App> TestHost<A> {
         self.move_scroller(name, offset, ScrollerMotion::Settled)
     }
 
-    fn scroller_pan_begins(
-        &self,
-        position: Point,
-        delta: Vector,
-        hands_on_to_parent: bool,
-    ) -> bool {
+    fn scroller_pan_begins(&self, position: Point, delta: Vector) -> bool {
         let mut under = self
             .scrollers
             .iter()
@@ -153,11 +148,7 @@ impl<A: App> TestHost<A> {
             if along.abs() > across.abs() {
                 return true;
             }
-            let parent = self.parent_of(name);
-            if !hands_on_to_parent && parent.is_none() {
-                return true;
-            }
-            under = hands_on_to_parent.then_some(parent).flatten();
+            under = self.parent_of(name);
         }
         false
     }
