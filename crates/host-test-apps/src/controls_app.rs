@@ -4,9 +4,11 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, ScrollerName, TextInputDocument,
 };
+use std::collections::BTreeMap;
+
 use interface_kit::{
     ControlDescriptions, ControlId, DescribesControls, List, ListActivation, ListPlace, ListRow,
-    Theme,
+    Picture, PictureStep, RowAction, RowActionShows, Theme,
 };
 use text_layout::Fonts;
 
@@ -15,6 +17,27 @@ use crate::field_page::FieldPage;
 use crate::menu_page::MenuPage;
 
 const PAPER: Colour = Colour::opaque(255, 254, 252);
+
+const CROSS: Picture = Picture {
+    steps: &[
+        PictureStep::MoveTo(6.0, 6.0),
+        PictureStep::LineTo(18.0, 18.0),
+        PictureStep::MoveTo(18.0, 6.0),
+        PictureStep::LineTo(6.0, 18.0),
+    ],
+};
+
+const PIN: Picture = Picture {
+    steps: &[
+        PictureStep::Dot(12.0, 8.0, 4.0),
+        PictureStep::MoveTo(12.0, 12.0),
+        PictureStep::LineTo(12.0, 21.0),
+    ],
+};
+
+/// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
+/// mouse.
+pub const LIST_PAGE_ROWS_PINNED_EVERY: usize = 5;
 
 /// How many rows the list page's list has.
 pub const LIST_PAGE_ROWS: usize = 40;
@@ -75,6 +98,7 @@ pub struct ControlsApp {
     menu_page: MenuPage,
     field_page: FieldPage,
     dialog_page: DialogPage,
+    row_second_lines: BTreeMap<usize, String>,
     requests: Vec<HostRequest>,
 }
 
@@ -99,6 +123,7 @@ impl ControlsApp {
             menu_page: MenuPage::new(),
             field_page: FieldPage::new(),
             dialog_page: DialogPage::new(),
+            row_second_lines: BTreeMap::new(),
             requests: Vec::new(),
         }
     }
@@ -155,10 +180,33 @@ impl ControlsApp {
             .clone()
             .map(|index| {
                 let number = index + 1;
+                let mut actions = Vec::new();
+                if number % LIST_PAGE_ROWS_PINNED_EVERY == 0 {
+                    actions.push(RowAction {
+                        control: "row pin",
+                        label: "Pin".to_owned(),
+                        picture: PIN,
+                        shows: RowActionShows::Always,
+                        destructive: false,
+                    });
+                }
+                actions.push(RowAction {
+                    control: "row remove",
+                    label: "Remove".to_owned(),
+                    picture: CROSS,
+                    shows: RowActionShows::OnHover,
+                    destructive: true,
+                });
                 ListRow {
                     key: u64::try_from(number).unwrap_or(u64::MAX),
                     first_line: format!("Row {number}"),
-                    second_line: Some(format!("Second line {number}")),
+                    second_line: Some(
+                        self.row_second_lines
+                            .get(&index)
+                            .cloned()
+                            .unwrap_or_else(|| format!("Second line {number}")),
+                    ),
+                    actions,
                 }
             })
             .collect();
@@ -166,9 +214,28 @@ impl ControlsApp {
     }
 
     fn take_activation(&mut self, activated: ListActivation, time: HostTime) {
-        let ListActivation::Row(row) = activated;
-        self.list.mark(Some(row));
-        self.list.reveal(row, time);
+        match activated {
+            ListActivation::Row(row) => {
+                self.list.mark(Some(row));
+                self.list.reveal(row, time);
+            }
+            ListActivation::Action { row, action } => {
+                let pinned = (row + 1) % LIST_PAGE_ROWS_PINNED_EVERY == 0;
+                let label = if pinned && action == 0 {
+                    "Pin"
+                } else {
+                    "Remove"
+                };
+                self.row_second_lines
+                    .insert(row, format!("{label} pressed"));
+            }
+            ListActivation::MenuWanted { row, at } => {
+                self.row_second_lines
+                    .insert(row, format!("Menu wanted at {} {}", at.x, at.y));
+            }
+        }
+        self.give_rows();
+        self.requests.push(HostRequest::Frame);
     }
 }
 

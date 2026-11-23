@@ -9,20 +9,27 @@
 //! lies and how it moves is the interface kit's `Sidebars`.
 
 mod header;
+mod note_dialogs;
 mod note_list;
 mod notebook_dialogs;
 mod notebook_switcher;
 mod row_date;
+mod row_menu;
 mod sidebar_words;
 
-pub use header::{NotesSidebarHeader, NotesSidebarHeaderPlace, NotesSidebarHeaderResponse};
-pub use note_list::{NoteList, NoteListPlace, NoteListResponse};
+pub use header::{
+    HeaderAsk, NoteOrderMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
+    NotesSidebarHeaderResponse,
+};
+pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
+pub use note_list::{NoteList, NoteListAsk, NoteListPlace, NoteListResponse, NoteListRows};
 pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
     NotebookDialogResponse,
 };
 pub use notebook_switcher::{
-    NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherChoice, SwitcherPlace,
-    SwitcherResponse, opens_menu,
+    CountedNotes, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherChoice,
+    SwitcherPlace, SwitcherResponse, opens_menu,
 };
 pub use row_date::{row_date, row_date_in_order};
+pub use row_menu::{NoteRowMenu, NoteRowMenuResponse};

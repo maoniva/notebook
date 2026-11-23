@@ -29,11 +29,11 @@ pub use database::{Database, DatabaseError, Row, Value};
 pub use error::StoreError;
 pub use library_file::LIBRARY_FILE_VERSION;
 pub use requests::{
-    BlocksAround, BlocksRead, BlocksRequest, DeletedNote, Direction, FingerprintedTextLayoutEnvironment,
-    LaunchAnchor, LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight,
-    NotePart, NoteRequest, NoteSummary, NoteToPut, NotebookSummary, NotebookToPut, PlaceRequest,
-    Save, SavedChoices, SavedSidebar, SavedSidebars, SavedWindowPlace, StorageAnswer,
-    StorageRequest, ViewportAnchorToSave,
+    BlocksAround, BlocksRead, BlocksRequest, DeletedNote, Direction,
+    FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest, LaunchedNotebook,
+    MeasuredEnvironment, NoteBlock, NoteHeight, NotePart, NoteRequest, NoteSummary, NoteToPut,
+    NotebookSummary, NotebookToPut, PlaceRequest, Save, SavedChoices, SavedSidebar, SavedSidebars,
+    SavedWindowPlace, StorageAnswer, StorageRequest, ViewportAnchorToSave,
 };
 pub use storage::{
     ReplyWake, RequestNumber, Storage, StorageEnded, StorageLink, StorageReply, StorageServer,

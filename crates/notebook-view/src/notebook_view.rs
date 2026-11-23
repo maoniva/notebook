@@ -195,6 +195,13 @@ impl NotebookView {
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
+    /// Tells the view a note joined the notebook with what is known of it, at `index` among the notes, as a note
+    /// brought back from Recently Deleted does. The viewport anchor keeps its block where it was on screen.
+    pub fn insert_note_entry(&mut self, index: usize, entry: NoteEntry) {
+        self.notes.insert(index.min(self.notes.len()), entry);
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
+    }
+
     /// Changes the height of the viewport, keeping the viewport anchor, and gives up every held margin, which the
     /// notes hold again on their next change while margins are held.
     pub fn set_viewport_height(&mut self, viewport_height: u32) {

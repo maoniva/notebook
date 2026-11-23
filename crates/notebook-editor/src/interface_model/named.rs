@@ -15,6 +15,19 @@ use crate::formatting::format_toggled;
 use crate::kinds::{indent_edit, kind_edit, move_edit};
 use crate::typing::deletion;
 
+const fn keeps_typing_format(action: NamedAction) -> bool {
+    matches!(
+        action,
+        NamedAction::ToggleFormat(_)
+            | NamedAction::ShowEditMenu
+            | NamedAction::ToggleSidebar(_)
+            | NamedAction::ToggleRelativeDates
+            | NamedAction::SetNoteOrder(_)
+            | NamedAction::ShowRecentlyDeleted
+            | NamedAction::ShowNotes
+    )
+}
+
 impl InterfaceModel {
     pub(super) fn apply_named(
         &mut self,
@@ -28,16 +41,7 @@ impl InterfaceModel {
         if let Some(selection) = reads.beside_selection {
             applying.read_beside(selection)?;
         }
-        if !matches!(
-            action,
-            NamedAction::ToggleFormat(_)
-                | NamedAction::ShowEditMenu
-                | NamedAction::ToggleSidebar(_)
-                | NamedAction::ToggleRelativeDates
-                | NamedAction::SetNoteOrder(_)
-                | NamedAction::ShowRecentlyDeleted
-                | NamedAction::ShowNotes
-        ) {
+        if !keeps_typing_format(action) {
             self.typing_format = None;
         }
         match action {

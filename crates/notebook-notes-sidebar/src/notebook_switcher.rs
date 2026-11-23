@@ -59,8 +59,17 @@ pub struct SwitcherPlace<'a> {
     pub within: Rect,
     /// The current notebook's name.
     pub name: &'a str,
-    /// How many notes it holds.
-    pub note_count: usize,
+    /// How many notes the note list shows.
+    pub counted: CountedNotes,
+}
+
+/// How many notes the note list shows, which the notebook switcher reads beside the notebook's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CountedNotes {
+    /// The notebook's notes, as "1 note" or "3 notes".
+    Notes(usize),
+    /// Its notes in Recently Deleted, as "1 deleted note" or "3 deleted notes".
+    Deleted(usize),
 }
 
 /// What a choice in the notebook switcher's menu asks for.
@@ -137,9 +146,11 @@ impl NotebookSwitcher {
             ),
             Size::new(SIDE_ROOM.mul_add(-2.0, content.size.width).max(0.0), HEIGHT),
         );
-        let counted = match place.note_count {
-            1 => "1 note".to_owned(),
-            count => format!("{count} notes"),
+        let counted = match place.counted {
+            CountedNotes::Notes(1) => "1 note".to_owned(),
+            CountedNotes::Notes(count) => format!("{count} notes"),
+            CountedNotes::Deleted(1) => "1 deleted note".to_owned(),
+            CountedNotes::Deleted(count) => format!("{count} deleted notes"),
         };
         let words = (place.name.to_owned(), counted);
         let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, COUNT), u16::MAX);

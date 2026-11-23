@@ -1,7 +1,11 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{EventOutcome, HostEvent, HostRequest, HostTime};
-use notebook_notes_sidebar::{NotebookDialogKind, NotebookSwitcher, SwitcherChoice, SwitcherPlace};
+use notebook_editor::NoteListShows;
+use notebook_notes_sidebar::{
+    CountedNotes, HeaderAsk, NoteDialogAsks, NoteOrderMenuOffers, NotebookDialogKind,
+    NotebookSwitcher, SwitcherChoice, SwitcherPlace,
+};
 
 use super::NotebookApp;
 
@@ -29,20 +33,40 @@ impl NotebookApp {
             switcher.hide(time);
             return;
         };
-        let (name, note_count) = (notebook.name.as_str(), notebook.notes.len());
+        let name = notebook.name.as_str();
+        let counted = match self.model.note_list_shows() {
+            NoteListShows::Notes => CountedNotes::Notes(notebook.notes.len()),
+            NoteListShows::RecentlyDeleted => {
+                CountedNotes::Deleted(self.library.deleted_notes().len())
+            }
+        };
         switcher.place(
             SwitcherPlace {
                 content: place.content,
                 shown: place.shown,
                 within: Rect::new(Point::new(0.0, 0.0), state.area.size),
                 name,
-                note_count,
+                counted,
             },
             &mut self.fonts,
         );
     }
 
     pub(super) fn open_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        if let Some(response) = self
+            .sidebars
+            .note_row_menu
+            .as_mut()
+            .and_then(|menu| menu.handle_event(event))
+        {
+            if response.redraw {
+                self.requests.push(HostRequest::Frame);
+            }
+            if let Some(ask) = response.ask {
+                self.take_note_list_ask(ask, event.time);
+            }
+            return response.taken.then_some(EventOutcome::Handled);
+        }
         if let Some(response) = self
             .sidebars
             .notebook_switcher
@@ -72,6 +96,9 @@ impl NotebookApp {
             .notes_header
             .as_mut()?
             .menu_takes_event(event)?;
+        if response.ask == Some(HeaderAsk::DeleteAll) {
+            self.open_note_dialog(NoteDialogAsks::DeleteAll, event.time);
+        }
         self.follow_menu_choice(
             response.redraw,
             response.action.map(notebook_editor::Action::Named),
@@ -99,10 +126,14 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return;
         };
-        let current = self.model.note_order();
+        let offers = NoteOrderMenuOffers {
+            current: self.model.note_order(),
+            shows: self.model.note_list_shows(),
+            any_deleted: !self.library.deleted_notes().is_empty(),
+        };
         let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
         if let Some(header) = self.sidebars.notes_header.as_mut() {
-            header.open_note_order_menu((current, within), (by_key, time), &mut self.fonts);
+            header.open_note_order_menu((offers, within), (by_key, time), &mut self.fonts);
             self.requests.push(HostRequest::Frame);
         }
     }
@@ -146,6 +177,12 @@ impl NotebookApp {
             header.close_menu(time);
             self.requests.push(HostRequest::Frame);
         }
+        if let Some(menu) = self.sidebars.note_row_menu.as_mut()
+            && menu.is_open()
+        {
+            menu.close(time);
+            self.requests.push(HostRequest::Frame);
+        }
     }
 
     pub(super) fn open_menu_contains(&self, point: Point) -> bool {
@@ -158,6 +195,11 @@ impl NotebookApp {
                 .notes_header
                 .as_ref()
                 .is_some_and(|header| header.menu_contains(point))
+            || self
+                .sidebars
+                .note_row_menu
+                .as_ref()
+                .is_some_and(|menu| menu.contains(point))
     }
 
     pub(super) fn draw_open_menu(&self, time: HostTime, display_list: &mut DisplayList) {
@@ -166,6 +208,9 @@ impl NotebookApp {
         }
         if let Some(header) = self.sidebars.notes_header.as_ref() {
             header.draw_menu(time, display_list);
+        }
+        if let Some(menu) = self.sidebars.note_row_menu.as_ref() {
+            menu.draw(time, display_list);
         }
     }
 }

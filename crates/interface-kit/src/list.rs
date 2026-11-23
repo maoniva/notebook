@@ -14,8 +14,10 @@ mod describing;
 pub mod drawing;
 mod gliding;
 mod keys;
+mod row_actions;
 mod row_lines;
 
+pub use row_actions::{RowAction, RowActionShows};
 pub use row_lines::{cut_to_width, width_of};
 
 /// Where a list lies, how many rows it has, and the room it keeps clear above its first row and below its last.
@@ -34,7 +36,7 @@ pub struct ListPlace {
 }
 
 /// One row its user gives a list.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ListRow {
     /// The part of the row's [`ControlId`], the same for as long as the row means the same thing, and never 0, which
     /// is the list's own.
@@ -43,17 +45,33 @@ pub struct ListRow {
     pub first_line: String,
     /// Its second line, drawn below the first in the secondary ink.
     pub second_line: Option<String>,
+    /// The buttons at its trailing end, in order from its leading side. Its lines give up their room to them.
+    pub actions: Vec<RowAction>,
 }
 
 /// What an event a list took did, beside scrolling it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ListActivation {
     /// The row was pressed and released, or Return or Space was pressed on it.
     Row(usize),
+    /// One of the row's actions, by its place among the row's actions, was pressed and released.
+    Action {
+        /// The row.
+        row: usize,
+        /// Which of its actions.
+        action: usize,
+    },
+    /// A secondary press on the row asks for its menu at a point of the app area. The list opens none itself.
+    MenuWanted {
+        /// The row.
+        row: usize,
+        /// Where the press was.
+        at: Point,
+    },
 }
 
 /// What a list did with an event.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ListResponse {
     /// The event was the list's, so nothing under it takes it.
     pub taken: bool,
@@ -75,6 +93,7 @@ struct BuiltRow {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct HeldRow {
     row: usize,
+    action: Option<usize>,
     pointer_over: bool,
 }
 
@@ -96,6 +115,7 @@ pub struct List {
     focused: bool,
     keys_on: Option<usize>,
     hovered: Option<usize>,
+    hovered_action: Option<(usize, usize)>,
     held: Option<HeldRow>,
     reveal: Option<Eased>,
     glide: Option<gliding::Glide>,
@@ -116,6 +136,7 @@ impl List {
             focused: false,
             keys_on: None,
             hovered: None,
+            hovered_action: None,
             held: None,
             reveal: None,
             glide: None,
@@ -160,6 +181,7 @@ impl List {
         self.reveal = None;
         self.held = None;
         self.hovered = None;
+        self.hovered_action = None;
     }
 
     /// How many rows it has, built or not.
@@ -197,7 +219,9 @@ impl List {
                 .get(&index)
                 .is_some_and(|built| built.row == row && built.line_width == line_width);
             if !same {
-                let built = row_lines::build_row(row, line_width, fonts, &self.theme);
+                let room_for_lines = line_width.saturating_sub(self.actions_room(&row)).max(1);
+                let mut built = row_lines::build_row(row, room_for_lines, fonts, &self.theme);
+                built.line_width = line_width;
                 self.built.insert(index, built);
             }
         }
@@ -342,13 +366,23 @@ impl List {
 
     fn take_pointer(&mut self, pointer: &PointerEvent, taken: &mut bool) -> Option<ListActivation> {
         let over = self.row_at(pointer.position);
-        let primary =
-            pointer.button == Some(PointerButton::Primary) || pointer.kind == PointerKind::Finger;
+        let mouse = pointer.kind == PointerKind::Mouse;
+        let primary = pointer.button == Some(PointerButton::Primary) || !mouse;
+        if mouse
+            && matches!(
+                pointer.phase,
+                PointerPhase::Enter | PointerPhase::Move | PointerPhase::Down
+            )
+        {
+            self.hovered = over;
+        }
+        let action_over = over.and_then(|row| Some((row, self.action_at(row, pointer.position)?)));
+        self.hovered_action = action_over.filter(|_| mouse);
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
-                self.hovered = over.filter(|_| pointer.kind == PointerKind::Mouse);
                 if let Some(held) = self.held.as_mut() {
-                    held.pointer_over = over == Some(held.row);
+                    held.pointer_over = over == Some(held.row)
+                        && action_over.map(|(_, action)| action) == held.action;
                     *taken = true;
                 }
                 None
@@ -356,30 +390,55 @@ impl List {
             PointerPhase::Down if primary => {
                 self.held = over.map(|row| HeldRow {
                     row,
+                    action: action_over.map(|(_, action)| action),
                     pointer_over: true,
                 });
                 *taken |= over.is_some();
                 None
             }
-            PointerPhase::Up if primary => {
-                let held = self.held.take()?;
-                *taken = true;
-                held.pointer_over.then_some(ListActivation::Row(held.row))
+            PointerPhase::Down if pointer.button == Some(PointerButton::Secondary) => {
+                self.held = None;
+                *taken |= over.is_some();
+                over.map(|row| ListActivation::MenuWanted {
+                    row,
+                    at: pointer.position,
+                })
             }
+            PointerPhase::Up if primary => self.release(taken),
             PointerPhase::Cancel => {
                 *taken |= self.held.take().is_some();
                 None
             }
             PointerPhase::Leave => {
                 self.hovered = None;
+                self.hovered_action = None;
                 None
             }
             _ => None,
         }
     }
 
-    const fn looks(&self) -> (Option<usize>, Option<HeldRow>, Option<usize>, Option<usize>) {
-        (self.hovered, self.held, self.keys_on, self.marked)
+    fn release(&mut self, taken: &mut bool) -> Option<ListActivation> {
+        let held = self.held.take()?;
+        *taken = true;
+        held.pointer_over.then(|| {
+            held.action.map_or(ListActivation::Row(held.row), |action| {
+                ListActivation::Action {
+                    row: held.row,
+                    action,
+                }
+            })
+        })
+    }
+
+    const fn looks(&self) -> ListLooks {
+        (
+            self.hovered,
+            self.hovered_action,
+            self.held,
+            self.keys_on,
+            self.marked,
+        )
     }
 
     fn keep_rows_wanted(&mut self) {
@@ -475,6 +534,14 @@ impl List {
         Some(target.clamp(0.0, farthest))
     }
 }
+
+type ListLooks = (
+    Option<usize>,
+    Option<(usize, usize)>,
+    Option<HeldRow>,
+    Option<usize>,
+    Option<usize>,
+);
 
 fn rows_as_f64(rows: usize) -> f64 {
     f64::from(u32::try_from(rows).unwrap_or(u32::MAX))

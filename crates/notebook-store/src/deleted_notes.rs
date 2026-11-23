@@ -35,4 +35,3 @@ pub fn read_deleted_notes(
 }
 
 const DELETED_COLUMN: usize = 10;
-

@@ -72,7 +72,10 @@ impl OpenLibrary {
         let Some(deleted) = self.deleted_notes.as_mut() else {
             return false;
         };
-        let Some(place) = deleted.iter().position(|deleted| deleted.summary.id == note) else {
+        let Some(place) = deleted
+            .iter()
+            .position(|deleted| deleted.summary.id == note)
+        else {
             return false;
         };
         let restored = deleted.remove(place).summary;
@@ -80,9 +83,11 @@ impl OpenLibrary {
         let Some(notebook) = self.notebook.as_mut() else {
             return false;
         };
-        let place = notebook
-            .notes
-            .partition_point(|summary| note_order.compare(&summary.dates(), &restored.dates()).is_lt());
+        let place = notebook.notes.partition_point(|summary| {
+            note_order
+                .compare(&summary.dates(), &restored.dates())
+                .is_lt()
+        });
         notebook.notes.insert(place, restored);
         self.saving.note_note_restored(note, time);
         self.keep_run_after_notes_moved(kept);
