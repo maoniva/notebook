@@ -15,14 +15,15 @@ pub const MEASUREMENT: Measurement = Measurement {
               thread, 100 of each",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const LOG_FILE: &str = "slice-writing.log";
 const BUDGET_ROW: &str = "Writing a remote change of one slice";
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
     let log_path = folder.join(LOG_FILE);
     let log = File::create(&log_path)
