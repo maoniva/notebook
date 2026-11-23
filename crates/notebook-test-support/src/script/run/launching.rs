@@ -15,6 +15,7 @@ use crate::generated_library::write_library_file;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::HostKind;
 use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize, SidebarsAtFirstLaunch};
+use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::SavedAnchor;
 
 const RANDOM_SEED: u64 = 32;
@@ -32,20 +33,36 @@ pub(super) struct AppSettings {
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
 }
 
+/// What the app a run launches syncs through.
+pub(super) enum LaunchedSync<'a> {
+    Nothing,
+    /// The engine of a device of a script of several devices.
+    Device(&'a mut DeviceSync),
+    /// A scripted sync engine, made anew at each launch and kept here.
+    Scripted(&'a mut Option<ScriptedSync>),
+}
+
 pub(super) fn launched_app(
     library_path: &Path,
     settings: AppSettings,
     recorded: &RecordedStorage,
-    sync: Option<&mut DeviceSync>,
+    sync: LaunchedSync<'_>,
 ) -> Result<NotebookApp, String> {
     let cannot_start = |error: std::io::Error| format!("the storage thread cannot start: {error}");
     let (storage, engine_end) = match sync {
-        None => (start_storage_thread().map_err(cannot_start)?, None),
-        Some(sync) => {
+        LaunchedSync::Nothing => (start_storage_thread().map_err(cannot_start)?, None),
+        LaunchedSync::Device(sync) => {
             let (storage, part_work) =
                 start_storage_thread_with_file_parts(vec![SYNC_FILE_PART]).map_err(cannot_start)?;
             let (engine, end) = DeviceEngine::new(sync.access.clone(), part_work, sync.seed);
             sync.engine = Some(engine);
+            (storage, Some(end))
+        }
+        LaunchedSync::Scripted(scripted) => {
+            let (storage, part_work) =
+                start_storage_thread_with_file_parts(Vec::new()).map_err(cannot_start)?;
+            let (engine, end) = ScriptedSync::new(part_work);
+            *scripted = Some(engine);
             (storage, Some(end))
         }
     };
@@ -110,12 +127,12 @@ impl super::ScriptRun {
             write_library_file(save, &self.library_path)
                 .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))?;
         }
-        let app = launched_app(
-            &self.library_path,
-            self.app_settings,
-            &self.storage,
-            self.sync.as_mut(),
-        )?;
+        let sync = match (self.sync.as_mut(), self.scripted_sync.is_some()) {
+            (Some(device), _) => LaunchedSync::Device(device),
+            (None, true) => LaunchedSync::Scripted(&mut self.scripted_sync),
+            (None, false) => LaunchedSync::Nothing,
+        };
+        let app = launched_app(&self.library_path, self.app_settings, &self.storage, sync)?;
         self.requests.clear();
         self.last_refresh_drew = None;
         self.last_outcome = None;

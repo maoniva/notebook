@@ -1,0 +1,19 @@
+# A change from another device to the block an undo step names cuts the undo history there. Undo then does nothing
+# that touches the block, so the other device's text stays, as `docs/design/sync.md`, "Undo", says.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-23 09:00:00
+
+refresh
+type " and bread"
+wait 800 ms
+expect saves saved
+remote change puts note 1 block 1 text "Milk and tea"
+expect library writes save, remote change writing 1 refusing 0
+expect note 1 blocks body "Milk and tea"
+press keys for undo
+expect note 1 blocks body "Milk and tea"
+refresh
