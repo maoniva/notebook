@@ -18,10 +18,8 @@ mod drawing;
 mod editing;
 mod pointer;
 
-/// How far, in pixels across or down, a press may be from the one before and still count as a further click of it.
 const CLICK_DISTANCE: f32 = 4.0;
 
-/// The part id of a text field's clear button.
 const CLEAR_BUTTON_PART: u64 = 1;
 
 /// The shape of a text field.

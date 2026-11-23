@@ -6,13 +6,11 @@ use crate::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
 };
 
-/// The part id of a dialog's message.
 const MESSAGE_PART: u64 = 1;
 
 /// The part id of a dialog's text field.
 pub const FIELD_PART: u64 = 2;
 
-/// The part id of a dialog's first button; the others follow it.
 const FIRST_BUTTON_PART: u64 = 16;
 
 impl Dialog {
