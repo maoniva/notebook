@@ -1,0 +1,33 @@
+# A device whose push the server saved, but which never stored the bases, as when the reply is lost or the device
+# crashes, holds no agreement on the text it pushed. Typing more on that device and syncing again does not keep the
+# pushed text as a second block: the server's copy was written by this device, so it is the base of the merge, and
+# the device's newer text replaces it on every device.
+
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " and bread"
+on A: wait 800 ms
+on A: expect saves saved
+sync A and crash before its bases are stored
+on A: refresh
+on A: press keys for move to line end
+on A: type " and jam"
+on A: wait 800 ms
+on A: expect saves saved
+
+sync all
+on A: expect note 1 blocks body "Milk and bread and jam"
+on B: expect note 1 blocks body "Milk and bread and jam"
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on B: refresh
