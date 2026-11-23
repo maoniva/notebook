@@ -867,6 +867,11 @@ move keeps only the run beside its place that is one run in the new order. Notes
 notebook is unsaved, since their place follows from what is stored; a save that is refused leaves them where they
 are until one is answered.
 
+Measured on 22 November 2026 on the Linux machine, with `livetree task speed` in each order
+(`NOTEBOOK_SPEED_NOTE_ORDER`) on the large generated library: the cold open on a library file took 130.1 ms
+(written), 127.5 ms (created) and 125.8 ms (edited) against 150 ms, and scrolling fast through 200 notes had 2.85,
+1.78 and 2.61 frames in 100 over 16.7 ms against 12, with no drift and no paper in place of blocks in any.
+
 **What a note moving does to what is stored: nothing.**
 
 - **Saved note heights** belong to a note and a text layout environment, not to a place among notes. A note is as
