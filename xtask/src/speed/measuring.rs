@@ -108,14 +108,13 @@ pub fn copy_large_library(root: &Path, path: &Path) -> Result<(), String> {
                 path.display()
             )
         })?;
-    match std::env::var(NOTE_ORDER_VARIABLE) {
-        Ok(note_order) => run_to_end(
+    std::env::var(NOTE_ORDER_VARIABLE).map_or(Ok(()), |note_order| {
+        run_to_end(
             Command::new(root.join(NOTE_ORDER_PROGRAM))
                 .arg(path)
                 .arg(note_order),
-        ),
-        Err(_) => Ok(()),
-    }
+        )
+    })
 }
 
 /// Saves the viewport anchor of the large generated library at `path` at the start of block `block` of note `note`,
