@@ -30,11 +30,7 @@ pub const SLICE_RECORDS: usize = 16;
 /// The most rows of the change queue one piece of part work reads.
 pub const QUEUE_ROWS_READ: u32 = 64;
 
-/// The most pushes a round makes.
-///
-/// A round with much to push so yields to pulls and to stopping, and two devices that keep conflicting cannot loop
-/// for ever. A round that ends there leaves the status syncing; when its last push met no conflict, another round
-/// follows at once.
+/// The most pushes a round makes before it yields to another (`docs/design/sync.md`, "Pushing").
 pub const PUSH_PASSES: u32 = 8;
 
 /// How many times the records of a slice storage refused are read and merged again within a round.
@@ -337,9 +333,7 @@ impl SyncRounds {
                     let records = opened_records(self.syncing_access(), &conflicts, &[]);
                     self.start_applying(records, None, AfterApplying::Push(pass + 1));
                 } else if sent {
-                    if pass == PUSH_PASSES {
-                        self.round_wanted = true;
-                    }
+                    self.round_wanted |= pass == PUSH_PASSES;
                     self.start_push_pass(pass + 1);
                 } else {
                     self.push_ended();

@@ -1,0 +1,35 @@
+use notebook_sync_contract::SyncStatus;
+
+/// Where a round the harness steps stops.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoundEnd {
+    /// When the engine rests.
+    AtRest,
+    /// When the engine would store the bases of a push the server saved: the device crashes there.
+    CrashBeforeBasesAreStored,
+    /// When the engine rests, the reply to its first push lost after the server did its work.
+    AtRestLosingThePushReply,
+}
+
+/// What a round the harness stepped did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RoundDone {
+    /// How many items each remote change the engine sent held, in order.
+    pub remote_changes: Vec<usize>,
+    /// How many records the server saved or deleted.
+    pub records_pushed: usize,
+    /// Whether the device crashed where it was asked to.
+    pub crashed: bool,
+    /// Whether the reply to a push was lost, as it was asked to be.
+    pub push_reply_lost: bool,
+    /// Each sync status the engine told the app, in order.
+    pub statuses: Vec<SyncStatus>,
+}
+
+impl RoundDone {
+    /// Whether the round changed anything on the device or the server.
+    #[must_use]
+    pub const fn changed_anything(&self) -> bool {
+        !self.remote_changes.is_empty() || self.records_pushed > 0
+    }
+}

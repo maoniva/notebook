@@ -120,8 +120,6 @@ impl NotebookApp {
     }
 }
 
-/// Where among the view's notes a note goes that the library lists after `before`: right after the last of those the
-/// view holds, since the view may still hold notes the change removes.
 fn view_index_after(
     view: &notebook_view::NotebookView,
     before: &[notebook_store::NoteSummary],

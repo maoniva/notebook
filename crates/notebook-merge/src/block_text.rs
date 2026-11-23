@@ -124,8 +124,6 @@ impl FormattedText {
     }
 }
 
-/// Where in the base a side's change could lie, however the characters it kept are matched: from the earliest
-/// start that a smallest character diff gives to the latest end.
 struct Reach {
     start: usize,
     end: usize,
@@ -151,15 +149,13 @@ impl FormattedText {
             .collect();
         let reversed = |characters: &[char]| characters.iter().rev().copied().collect::<Vec<_>>();
         Reach {
-            start: kept_at_end(&reversed(&theirs), &reversed(&ours)),
-            end: theirs.len() - kept_at_end(&theirs, &ours),
+            start: kept_at_end_matching_early(&reversed(&theirs), &reversed(&ours)),
+            end: theirs.len() - kept_at_end_matching_early(&theirs, &ours),
         }
     }
 }
 
-/// How many characters at the end of `base` a smallest diff from `base` to `side` keeps, matching characters as
-/// early as it can, so that a change lies as late as it can (Myers's greedy diff).
-fn kept_at_end(base: &[char], side: &[char]) -> usize {
+fn kept_at_end_matching_early(base: &[char], side: &[char]) -> usize {
     let most = base.len() + side.len();
     let mut furthest: Vec<Option<usize>> = vec![None; 2 * most + 1];
     for changes in 0..=most {
@@ -185,8 +181,6 @@ fn kept_at_end(base: &[char], side: &[char]) -> usize {
     0
 }
 
-/// Where in the base a path of `changes` changes onto `diagonal` starts its run of matched characters: one step
-/// further than the furthest path of one change fewer on a neighbouring diagonal, inside both texts.
 fn diagonal_start(
     furthest: &[Option<usize>],
     diagonal: usize,

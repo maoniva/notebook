@@ -6,10 +6,8 @@ use crate::GeneratedRun;
 
 const DEFAULT_SEEDS: [u64; 3] = [1000, 300, 60];
 
-/// How long one run of a seed's schedule may take; one takes a few seconds.
 const RUN_LIMIT: Duration = Duration::from_mins(2);
 
-/// How long shrinking a failing seed's schedule may take, each of its runs a few seconds.
 const SHRINKING_LIMIT: Duration = Duration::from_mins(20);
 
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
