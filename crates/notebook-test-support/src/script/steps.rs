@@ -26,6 +26,7 @@ use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, act
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
+use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
@@ -54,6 +55,15 @@ pub enum Step {
     Described(DescribedStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
+    /// A step about sync, or of a script of several devices.
+    Sync(SyncStep),
+    /// A step taken on one device of a script of several devices.
+    On {
+        /// The device's name, as the scene's `devices` line gives it.
+        device: String,
+        /// The step.
+        step: Box<Self>,
+    },
 }
 
 impl Step {
@@ -64,6 +74,7 @@ impl Step {
             Self::Input(InputStep::Appearance(_))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_)) => true,
             Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
+            Self::On { step, .. } => step.only_the_test_host_takes(),
             _ => false,
         }
     }
@@ -336,6 +347,7 @@ pub const DIRECTIONS: &[(&str, Vector)] = &[
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let tables = [
+        SYNC_STEPS,
         LIST_DRAG_STEPS,
         STEPS,
         DRAWN_STEPS,

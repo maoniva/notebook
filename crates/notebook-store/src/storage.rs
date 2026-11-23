@@ -13,6 +13,7 @@ use crate::library_file::open_library_file;
 use crate::part_work::{Arrival, PartWorkSender, run_part_work};
 use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::read_around::read_around;
+use crate::remote_change::write_remote_change;
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
 use crate::sidebars::read_sidebars;
@@ -241,7 +242,7 @@ impl StorageServer {
                     continue;
                 }
             };
-            let closing = request == StorageRequest::Close;
+            let closing = matches!(request, StorageRequest::Close);
             let reply = StorageReply {
                 request_number,
                 answer: answer(&mut library, &mut open_database, &file_parts, request),
@@ -308,6 +309,9 @@ fn answer<D: Database>(
             write_save(open(library)?, &save)?;
             Ok(StorageAnswer::Saved)
         }
+        StorageRequest::ApplyRemoteChange(change) => Ok(StorageAnswer::RemoteChangeWritten(
+            Box::new(write_remote_change(open(library)?, *change)?),
+        )),
     }
 }
 

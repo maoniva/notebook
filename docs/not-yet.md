@@ -295,3 +295,16 @@ Left out of the sync phase, when its scope was agreed and in `docs/design/sync.m
 | The in-memory server's rules on request bodies and sockets: it takes typed requests, so it never answers `tooLarge` or a `badRequest` for a body that breaks the protocol, and its sockets have no hello deadline and no ping. The Worker's own tests cover them | `sync-test-server`, with requests as text |
 | The key store answered off the main thread. The iOS host calls `SecItemAdd`, `SecItemCopyMatching` and `SecItemDelete` on the main thread when it ends a turn, and the Linux host reads and writes its files there; each is a few small calls, made at launch, at a return to the front and every 10 minutes, but a slow keychain would hold a frame | `host-apple`, `host-linux` |
 | The key store in a window a script drives (`host-driving`). Its key store requests are answered unavailable, so a script on a real window cannot sync | `host-driving` |
+
+Left out by the first rounds of sync (#153), which later tickets of the sync phase build:
+
+| Missing | Where it plugs in |
+|---|---|
+| Merging a record both devices changed. Until `notebook-merge`, the engine keeps this device's row and pushes it over the server's copy, so the other device's change to that one record is lost; changes to different records are both kept (`docs/design/sync.md`, "Applying a slice") | `notebook-sync`'s `pulling.rs`, calling `notebook-merge` (#154) |
+| Holding a record that cannot be read, or that waits for its note or notebook, in `sync_held`. Such a record is left out of its page and never retried; one storage refuses three times in a round waits for the next round, and the round stores no cursor | `notebook-sync`'s rounds, with `Hold`, `ReadHeld` and `Release` (#154, #155) |
+| Signing in from the engine, and the session kept in `sync_library`. The harness signs each device in and gives the engine its access directly; nothing reads or writes `session_token`, `library_id` or `device_id` | `notebook-sync`, with joining (#158) and the key store (#157) |
+| The app passing the engine's key store requests to the host. The app answers each `AskKeyStore` `Unavailable` | `notebook-app`'s `syncing.rs` (#157) |
+| Rounds started by the lifecycle, by saves and by the socket, with backoff. `SyncRounds` takes `Foreground` and `Saved` as reasons for a round, but only the harness runs one; `Background` does nothing | `notebook-sync-net`'s sync thread (#159) |
+| A remote change that moves a note in the note order, such as a newer modified time in the order by modified, leaves the note where it was in the open notebook until it is opened again | `notebook-library`'s `remote_changes.rs`, re-placing the note's summary and its loaded blocks |
+| The selection following a remote change that moves or removes the block it is in, and the undo history cut by a remote change | `notebook-app`'s `syncing.rs` (#156) |
+| Timing saves while a pull is applied in `livetree task speed`. A test shows a save that comes due while a remote change is written waiting behind that one slice of at most 32 records, and no more; how long a slice takes is the row above on writing a slice of 32 blocks | `xtask speed`, with a measuring program that applies a pull while saving |

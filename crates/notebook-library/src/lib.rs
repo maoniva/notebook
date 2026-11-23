@@ -20,6 +20,7 @@ mod note_order;
 mod notebook_changes;
 mod open_library;
 mod patches;
+mod remote_changes;
 mod saving;
 mod sidebars;
 mod summaries;
@@ -29,4 +30,5 @@ mod undoing;
 mod window_place;
 
 pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
+pub use remote_changes::RemoteChangeTaken;
 pub use saving::{SAVE_DELAY, SAVE_RETRY_DELAY, ViewToSave};

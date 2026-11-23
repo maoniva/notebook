@@ -44,7 +44,7 @@ scenario!(
 );
 
 scenario!(
-    "05: a pull from a cursor returns only what changed after it.",
+    "05: a pull from a cursor returns only what changed after it, and one at the tip an empty last page.",
     fn scenario_05_a_cursor_returns_only_later_changes(run, 5) {
         let saved = run.save(record(&block(1), "alpha", None));
         run.save(record(&block(2), "beta", None));
@@ -54,6 +54,11 @@ scenario!(
         assert_eq!(
             (shown(&after.records), after.cursor),
             (pairs(&[(FIRST, "updated")]), cursor(3, 0))
+        );
+        let at_the_tip = run.page(after.cursor);
+        assert_eq!(
+            (shown(&at_the_tip.records), at_the_tip.cursor, at_the_tip.more_coming),
+            (pairs(&[]), cursor(3, 0), false)
         );
     }
 );

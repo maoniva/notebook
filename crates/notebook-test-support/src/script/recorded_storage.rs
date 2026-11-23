@@ -21,6 +21,14 @@ pub const SAVE_ANSWERS: &[(&str, SaveAnswer)] = &[
     ("refused", SaveAnswer::Refused),
 ];
 
+/// A write the app sent storage that storage answered: a save written, or a remote change and how many of its items
+/// were written and refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LibraryWrite {
+    Save,
+    RemoteChange { written: usize, refused: usize },
+}
+
 /// Which read of blocks the app sent storage, and how many blocks it asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SentBlockRead {
@@ -50,6 +58,7 @@ pub const BLOCK_READS: &[(&str, BlockRead)] = &[
 #[derive(Debug, Default)]
 struct Recording {
     save_answers: Vec<SaveAnswer>,
+    library_writes: Vec<LibraryWrite>,
     block_reads: Vec<SentBlockRead>,
     refusing_saves: bool,
     save_time: Duration,
@@ -131,6 +140,11 @@ impl RecordedStorage {
         self.with(|recording| std::mem::take(&mut recording.save_answers))
     }
 
+    /// The writes storage answered since the last call, in order.
+    pub fn take_library_writes(&self) -> Vec<LibraryWrite> {
+        self.with(|recording| std::mem::take(&mut recording.library_writes))
+    }
+
     /// The reads of blocks sent since the last call, in order.
     pub fn take_block_reads(&self) -> Vec<SentBlockRead> {
         self.with(|recording| std::mem::take(&mut recording.block_reads))
@@ -165,6 +179,17 @@ impl RecordedStorage {
             real.wait_for_reply()
                 .map_or(Err(StoreError::NotOpen), |reply| reply.answer)
         };
+        let write = match &answer {
+            Ok(StorageAnswer::Saved) => Some(LibraryWrite::Save),
+            Ok(StorageAnswer::RemoteChangeWritten(written)) => Some(LibraryWrite::RemoteChange {
+                written: written.written.len(),
+                refused: written.refused.len(),
+            }),
+            _ => None,
+        };
+        if let Some(write) = write {
+            self.with(|recording| recording.library_writes.push(write));
+        }
         if is_save {
             let save_answer = if answer.is_ok() {
                 SaveAnswer::Saved

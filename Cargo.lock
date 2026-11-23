@@ -1827,6 +1827,7 @@ dependencies = [
  "notebook-model",
  "notebook-notes-sidebar",
  "notebook-store",
+ "notebook-sync-contract",
  "notebook-test-support",
  "notebook-toolbar",
  "notebook-view",
@@ -1975,7 +1976,18 @@ dependencies = [
  "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
+ "notebook-sync-contract",
  "proptest",
+ "sync-protocol",
+ "sync-test-server",
+]
+
+[[package]]
+name = "notebook-sync-contract"
+version = "0.0.0"
+dependencies = [
+ "notebook-model",
+ "notebook-store",
 ]
 
 [[package]]
@@ -1996,8 +2008,12 @@ dependencies = [
  "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
+ "notebook-sync",
+ "notebook-sync-contract",
  "notebook-toolbar",
  "png",
+ "sync-protocol",
+ "sync-test-server",
 ]
 
 [[package]]

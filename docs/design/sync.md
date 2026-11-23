@@ -655,6 +655,18 @@ A remote change that forces a save adds that save, which has the budget of the f
 count, not a time, so a test with a fixed clock applies the same slices every run. If the budget fails, the count
 shrinks.
 
+**What #153 built of this, and what it left.** The rounds are `notebook-sync`'s `SyncRounds`, a state machine whose
+inputs are the contract's messages, the server's answers and the answers to part work, and whose outputs are
+`RoundStep`s: a pull, a push, a piece of `SyncPartWork`, a message to the app, a wait, or rest. Step 1's part work is
+`SyncPartWork::ReadForMerge`, step 4's receipt is `SyncReceipt`, and the library's operation is
+`OpenLibrary::write_remote_change`, then `OpenLibrary::apply_remote`. Until `notebook-merge` (#154), step 2 keeps
+only what one side changed, in `notebook-sync`'s `pulling.rs`: the server's copy when this device's row is not queued
+or equals the base, this device's row when it equals the server's, and otherwise this device's row, staying queued,
+so that it is pushed over the server's copy. A slice storage refuses is read and merged again at most
+`SLICE_ATTEMPTS` (3) times in a round; after that its records wait for the next round and the round stores no
+cursor, so the page is pulled again. A record whose name, envelope or payload cannot be read is left out of its page,
+and `sync_held` is not used yet (`docs/not-yet.md`).
+
 **A note never holds no block.** Records arrive in the order the other device pushed them, which is notebooks, then
 notes, then blocks, so a note normally arrives before its blocks and a block's replacement in the same push. When a
 page ends with a live note holding no block, as when its blocks were removed on one device and its new ones are still
@@ -1365,6 +1377,15 @@ How the contract runs (#152):
   dropped at joining; a library joining the oldest and deleting itself; a device finding its library gone; the same
   order key on two devices; an undo cut by a remote change; an unavailable server; an expired cursor; a crash between push and
   bases; a newer-format record held and never overwritten.
+- **As built (#153)**: `notebook-test-support`'s `sync_harness` gives `HarnessServer`, which claims one library on
+  a `MemoryServer` for its first device and admits each other by the proof of the key, each then signed in, so every
+  device is given the library key directly; `DeviceEngine`, which runs a round of a device's `SyncRounds` on the
+  caller's thread, running its part work through the device's storage thread and passing each message to the app
+  through a `SyncEngineLink` of the harness's, and can stop where a device would store the bases of a push; and
+  `sync_library_file`, which brings a library file in step with the server before any app opens it. A script's
+  first device pushes the scene's library that way and each other device pulls it into a new file, so every device
+  starts with the same library, synced, in place of joining (#158). Rounds run only at a script's `sync` steps; no
+  socket is opened and no request is lost or answered twice yet.
 - **Generated multi-device runs**: a seeded schedule of edits on each device (typing, deleting, Return, Backspace,
   moving a block, a new note, Recently Deleted, restoring, deleting for good, renaming and making notebooks) mixed with
   sync steps, lost replies and crashes. After every device syncs twice with nothing new, every library holds the same

@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::remote_change::{RemoteChange, RemoteChangeWritten};
+
 use notebook_model::{BlockId, ListNumbering, NoteDates, NoteId, NoteOrder, NotebookId, Time};
 
 /// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
@@ -351,7 +353,7 @@ pub struct Save {
 }
 
 /// A request to the storage thread.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum StorageRequest {
     /// Open the library file at the path, making it when it does not exist.
     Open(PathBuf),
@@ -375,6 +377,8 @@ pub enum StorageRequest {
     ReadDeletedNotes(NotebookId),
     /// Write a save.
     Save(Box<Save>),
+    /// Write what another device changed, with the sync engine's receipt, in one transaction.
+    ApplyRemoteChange(Box<RemoteChange>),
     /// Close the library file and end the storage thread.
     Close,
 }
@@ -402,6 +406,8 @@ pub enum StorageAnswer {
     DeletedNotes(Vec<DeletedNote>),
     /// The save is written.
     Saved,
+    /// What was written of a remote change and what was refused.
+    RemoteChangeWritten(Box<RemoteChangeWritten>),
     /// The library file is closed and the storage thread has ended.
     Closed,
 }

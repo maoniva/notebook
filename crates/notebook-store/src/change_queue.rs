@@ -59,7 +59,7 @@ const NOTEBOOK_KIND: i64 = 0;
 const NOTE_KIND: i64 = 1;
 const BLOCK_KIND: i64 = 2;
 
-fn kind_and_id(content: ContentId) -> (i64, Value) {
+pub fn kind_and_id(content: ContentId) -> (i64, Value) {
     match content {
         ContentId::Notebook(notebook) => (NOTEBOOK_KIND, id_value(notebook.id())),
         ContentId::Note(note) => (NOTE_KIND, id_value(note.id())),
@@ -79,20 +79,37 @@ fn content_id(row: &Row, kind_column: usize) -> Result<ContentId, StoreError> {
     }
 }
 
-/// The notebook, note or block `content` as stored, with its change number.
-pub fn read_content(
+/// The change number of `content` in the change queue, or `None` when it is not queued.
+pub fn change_number_of(
     database: &mut impl Database,
     content: ContentId,
-) -> Result<StoredContent, StoreError> {
+) -> Result<Option<ChangeNumber>, StoreError> {
     let (kind, id) = kind_and_id(content);
     let rows = database.run(
         "SELECT change_number FROM unsynced_changes WHERE content_kind = :kind AND id = :id",
         &[(":kind", Value::Integer(kind)), (":id", id)],
     )?;
-    let change_number = match rows.first() {
-        Some(row) => Some(ChangeNumber(integer(row, 0)?)),
-        None => None,
-    };
+    rows.first()
+        .map(|row| Ok(ChangeNumber(integer(row, 0)?)))
+        .transpose()
+}
+
+/// Takes `content` out of the change queue, whatever its number.
+pub fn forget_change(database: &mut impl Database, content: ContentId) -> Result<(), StoreError> {
+    let (kind, id) = kind_and_id(content);
+    database.run(
+        "DELETE FROM unsynced_changes WHERE content_kind = :kind AND id = :id",
+        &[(":kind", Value::Integer(kind)), (":id", id)],
+    )?;
+    Ok(())
+}
+
+/// The notebook, note or block `content` as stored, with its change number.
+pub fn read_content(
+    database: &mut impl Database,
+    content: ContentId,
+) -> Result<StoredContent, StoreError> {
+    let change_number = change_number_of(database, content)?;
     Ok(StoredContent {
         content: read_stored(database, content)?,
         change_number,

@@ -361,6 +361,15 @@ _Avoid_: Document, row, object
 One install of the app that syncs a library, known to the server by an id the device makes itself.
 _Avoid_: Client, member, peer
 
+**Round**:
+One pull of everything new on the server, followed by one push of everything this device changed and has not sent.
+_Avoid_: Sync cycle, tick, pass
+
+**Remote change**:
+What another device changed, as it reaches this device's library: whole notebooks, notes and blocks, written between
+saves and never an undo step.
+_Avoid_: Remote patch, incoming patch, server update
+
 **Sync status**:
 What the line at the foot of the notes sidebar says about sync: up to date, syncing, offline, sync unavailable, or
 some changes not read.

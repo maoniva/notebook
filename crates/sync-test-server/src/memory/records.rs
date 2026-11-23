@@ -271,11 +271,13 @@ impl Records {
         let (last, more_coming) = self.page_end(seq);
         let mut records = Vec::new();
         let mut deletions = Vec::new();
-        for name in self
-            .by_seq
-            .range(seq + 1..=last.unwrap_or(seq))
-            .map(|(_, name)| name)
-        {
+        let page = last.map_or_else(Vec::new, |last| {
+            self.by_seq
+                .range(seq + 1..=last)
+                .map(|(_, name)| name)
+                .collect()
+        });
+        for name in page {
             match self.by_name.get(name) {
                 Some(stored) if stored.deleted => deletions.push(name.clone()),
                 Some(stored) => records.push(server_record(name, stored)),

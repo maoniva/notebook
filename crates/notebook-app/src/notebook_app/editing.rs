@@ -3,10 +3,18 @@ use std::collections::HashMap;
 use host_contract::{HostRequest, InputChanges, TextInputRequest};
 use notebook_editing::Patch;
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Time};
+use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 
 use super::NotebookApp;
 use crate::block_layouts::LayingOut;
+
+pub(super) struct ChangeToLayOut<'a> {
+    pub put: &'a [NoteBlock],
+    pub remove: &'a [BlockId],
+    pub put_notes: &'a [NoteId],
+    pub remove_notes: &'a [NoteId],
+    pub changed_notes: &'a [NoteId],
+}
 
 impl NotebookApp {
     pub(super) fn report_own_change(&mut self, text: bool) {
@@ -34,9 +42,26 @@ impl NotebookApp {
     }
 
     fn lay_out_patch(&mut self, patch: &Patch, apply: impl FnOnce(&mut OpenLibrary, Time)) {
-        let mut height_changes: HashMap<NoteId, i64> = HashMap::new();
-        let mut changed_blocks = patch.remove.clone();
-        changed_blocks.extend(patch.put.iter().map(|put| put.block.id()));
+        let put_notes: Vec<NoteId> = patch.put_notes.iter().map(|put| put.note).collect();
+        let change = ChangeToLayOut {
+            put: &patch.put,
+            remove: &patch.remove,
+            put_notes: &put_notes,
+            remove_notes: &patch.remove_notes,
+            changed_notes: &[],
+        };
+        self.lay_out_change(&change, apply);
+    }
+
+    pub(super) fn lay_out_change(
+        &mut self,
+        change: &ChangeToLayOut<'_>,
+        apply: impl FnOnce(&mut OpenLibrary, Time),
+    ) {
+        let mut height_changes: HashMap<NoteId, i64> =
+            change.changed_notes.iter().map(|note| (*note, 0)).collect();
+        let mut changed_blocks = change.remove.to_vec();
+        changed_blocks.extend(change.put.iter().map(|put| put.block.id()));
         let note_of: HashMap<BlockId, NoteId> = self
             .library
             .loaded_blocks()
@@ -57,7 +82,7 @@ impl NotebookApp {
                 LayingOut::EveryLoadedBlock,
             );
         }
-        for put in &patch.put {
+        for put in change.put {
             if let Some(layout) = self.layouts.get(&put.block.id()) {
                 *height_changes.entry(put.note).or_default() += i64::from(layout.height());
             }
@@ -69,9 +94,9 @@ impl NotebookApp {
             .unwrap_or_default();
         let run = self.laid_out_run();
         if let Some(view) = self.view.as_mut() {
-            for put_note in &patch.put_notes {
-                if let Some(index) = notes.iter().position(|summary| summary.id == put_note.note) {
-                    view.insert_note(index, put_note.note);
+            for put_note in change.put_notes {
+                if let Some(index) = notes.iter().position(|summary| summary.id == *put_note) {
+                    view.insert_note(index, *put_note);
                     if let Some(note_list) = self.sidebars.note_list.as_mut() {
                         note_list.glide_in(index, self.last_event_time);
                     }
@@ -83,7 +108,7 @@ impl NotebookApp {
                 }
             }
             view.set_laid_out_run(run);
-            for removed in &patch.remove_notes {
+            for removed in change.remove_notes {
                 view.remove_note(*removed);
             }
         }

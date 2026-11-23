@@ -31,6 +31,7 @@ notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-notes-sidebar = { path = "../notebook-notes-sidebar" }
 notebook-store = { path = "../notebook-store" }
+notebook-sync-contract = { path = "../notebook-sync-contract" }
 notebook-toolbar = { path = "../notebook-toolbar" }
 notebook-view = { path = "../notebook-view" }
 text-layout = { path = "../text-layout" }

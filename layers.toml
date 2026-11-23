@@ -63,7 +63,7 @@ kit = [
 [layers]
 0 = ["notebook-model", "geometry", "sync-protocol"]
 1 = ["notebook-editing", "notebook-store", "drawing"]
-2 = ["notebook-library", "notebook-view", "text-layout", "host-contract"]
+2 = ["notebook-library", "notebook-view", "text-layout", "host-contract", "notebook-sync-contract"]
 3 = ["notebook-editor", "notebook-drawing", "interface-kit", "notebook-sync"]
 4 = ["notebook-toolbar", "notebook-notes-sidebar", "notebook-info-sidebar"]
 5 = ["notebook-app"]

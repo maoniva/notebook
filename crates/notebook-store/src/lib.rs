@@ -18,6 +18,7 @@ mod list_numbering_above;
 mod part_work;
 mod read;
 mod read_around;
+mod remote_change;
 mod requests;
 mod rows;
 mod save;
@@ -34,6 +35,9 @@ pub use error::StoreError;
 pub use file_parts::FilePart;
 pub use library_file::LIBRARY_FILE_VERSION;
 pub use part_work::{PartTransaction, PartWork, PartWorkSender};
+pub use remote_change::{
+    RemoteChange, RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, StoredNote,
+};
 pub use requests::{
     BlocksAround, BlocksRead, BlocksRequest, DeletedNote, Direction,
     FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest, LaunchedNotebook,

@@ -72,6 +72,7 @@ pub enum AwaitedAnswer {
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
     Around(PlaceRequest, NotesSinceSent),
+    RemoteChange,
 }
 
 /// Whether notes moved in the note order since a read that crosses from note to note was sent, so that it walked an
@@ -92,7 +93,8 @@ impl AwaitedAnswer {
             | Self::Choices
             | Self::Saved
             | Self::DeletedNotes
-            | Self::WholeNote => false,
+            | Self::WholeNote
+            | Self::RemoteChange => false,
             Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
         }
     }
@@ -120,6 +122,7 @@ pub struct OpenLibrary {
     pub(crate) saving: Saving,
     pub(crate) note_order: NoteOrder,
     pub(crate) wanted_note_order: NoteOrder,
+    pub(crate) remote_written: Option<Result<notebook_store::RemoteChangeWritten, StoreError>>,
 }
 
 impl OpenLibrary {
@@ -147,6 +150,7 @@ impl OpenLibrary {
             saving: Saving::default(),
             note_order: NoteOrder::Written,
             wanted_note_order: NoteOrder::Written,
+            remote_written: None,
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
