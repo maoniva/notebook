@@ -526,12 +526,23 @@ region's level is the first of these that holds:
   hidden the chrome, so Escape after typing changed nothing on screen. Applying an action reads no clock, and an
   Escape that shows nothing is of no use, so here typing empties the set at once and Escape has one rule.
 
+- **As ticket #138 built it.** `ChromeShowing`, `ChromeRegion` and `ChromeLevel` are in `notebook-editor`
+  (`interface_model/chrome.rs`), and the shell's fading in `notebook-app` (`chrome_fading.rs`) heads one `Eased`
+  number for each region for its level, with the kit's `Easing::CubicInOut`. Closing a sidebar leaves it in the set
+  shown in full, so it slides away in full rather than fading to 0.3 as it goes. A region that does not show, a
+  closed sidebar or a missing button, takes its level at once, so a sidebar that opens is drawn at its level from its
+  first frame. A press is taken at every level: with a mouse, the move that brings the pointer to a region shows the
+  chrome first (`docs/not-yet.md`). Under the strip, Escape skips step 3 and the sidebar keys open one sidebar and
+  close the other as the strip has them; the shell draws no fading there, since only `Sidebars` has the regions.
+
 ### The order of Escape
 
 `Cancel` does the first of these that applies:
 
 1. A menu, a dialog, the calendar or a focused field of the kit takes Escape before it is an action at all
    (`docs/design/controls.md`).
+   With the keyboard's focus on a control other than the notebook view, Escape gives it back to the notebook view,
+   also before it is an action (#129, `escape-closes-a-menu-and-gives-back-the-focus-before-the-chrome`).
 2. A dragged list item is put back, as now.
 3. Under `Beside`, with a sidebar open: when the chrome is `hidden` and no open sidebar is in the set shown in
    full, every open sidebar joins the set, so the sidebars come back in full. Otherwise the chrome becomes

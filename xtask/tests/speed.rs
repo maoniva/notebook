@@ -390,7 +390,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          scrolling  turns the wheel fast from the end of the large generated library to its start, with the info \
          sidebar open\n  \
          reading    reads the large generated library on the storage thread, one screen of blocks at a time\n  \
-         typing     types into the 8,200-block note of the large generated library, then selects all of it\n  \
+         typing     types into the 8,200-block note of the large generated library with both sidebars open, \
+         then selects all of it\n  \
          toolbar    formats a word of the 8,200-block note with the toolbar shown over it, and again with it hidden\n  \
          saving     saves 3 unsaved blocks of the 8,200-block note of the large generated library, 100 times\n  \
          note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
@@ -403,8 +404,21 @@ struct TypedKey {
     arrived_at: f64,
     handled_ms: f64,
     app_ms: f64,
-    frames: u32,
+    frames: KeyFrames,
 }
+
+#[derive(Clone, Copy)]
+struct KeyFrames {
+    drawn_before_the_key: u32,
+    its_own: bool,
+    of_another_animation_after: u32,
+}
+
+const ONE_FRAME: KeyFrames = KeyFrames {
+    drawn_before_the_key: 0,
+    its_own: true,
+    of_another_animation_after: 0,
+};
 
 fn key_and_frame(log: &mut String, key: &TypedKey) {
     writeln!(
@@ -413,26 +427,33 @@ fn key_and_frame(log: &mut String, key: &TypedKey) {
         key.arrived_at, key.handled_ms
     )
     .unwrap();
-    for frame_number in 0..key.frames {
+    let mut presented = |unix_ms: f64, app_ms: f64| {
         log.push_str("frame drift: pixels=0\n");
-        log.push_str(&frame(
-            1,
-            key.arrived_at + 10.0 + f64::from(frame_number),
-            key.app_ms,
-            8.0,
-        ));
+        log.push_str(&frame(1, unix_ms, app_ms, 7.0));
+    };
+    for number in 0..key.frames.drawn_before_the_key {
+        presented(key.arrived_at + 2.0 + f64::from(number), 1.0);
+    }
+    if key.frames.its_own {
+        presented(key.arrived_at + 10.0, key.app_ms);
+    }
+    for number in 0..key.frames.of_another_animation_after {
+        presented(
+            5.0f64.mul_add(f64::from(number), key.arrived_at + 20.0),
+            1.0,
+        );
     }
 }
 
-fn typing_log(slow_key_frames: u32) -> String {
+fn typing_log(last_key: KeyFrames) -> String {
     let mut log = "launch started: unix_ms=1000.000\n".to_owned() + &frame(1, 1050.0, 20.0, 6.0);
     log.push_str("typing started: unix_ms=2000.000 keys=20 milliseconds_apart=50\n");
     for number in 0..20 {
         let arrived_at = 50.0f64.mul_add(f64::from(number), 2010.0);
         let (handled_ms, app_ms, frames) = match number {
-            19 => (2.5, 3.0, slow_key_frames),
-            18 => (1.0, 2.0, 1),
-            _ => (0.5, 1.0, 1),
+            19 => (2.5, 3.0, last_key),
+            18 => (1.0, 2.0, ONE_FRAME),
+            _ => (0.5, 1.0, ONE_FRAME),
         };
         key_and_frame(
             &mut log,
@@ -456,7 +477,7 @@ fn typing_log(slow_key_frames: u32) -> String {
 fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_select_all() {
     let outcome = Fixture::new("speed_typing")
         .file("docs/architecture.md", BUDGETS)
-        .file("logs/typing/typing.log", &typing_log(1))
+        .file("logs/typing/typing.log", &typing_log(ONE_FRAME))
         .speed(&["typing", "--logs", "logs"]);
 
     assert_eq!(
@@ -468,7 +489,7 @@ fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_selec
          | Handling the key: the edit | 0.50 | 1.00 | 2.50 | 2.50 |\n\
          | The frame's app part: layout and display list | 1.00 | 2.00 | 3.00 | 3.00 |\n\
          | The work for one keystroke | 1.50 | 3.00 | 5.50 | 5.50 |\n\
-         | Drawing on the graphics card and presenting | 8.00 | 8.00 | 8.00 | 8.00 |\n\
+         | Drawing on the graphics card and presenting | 7.00 | 7.00 | 7.00 | 7.00 |\n\
          | A key press to its frame | 10.00 | 10.00 | 10.00 | 10.00 |\n\
          \n\
          Keys: 20, of which 20 were presented in one frame each\n\
@@ -483,10 +504,16 @@ fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_selec
 }
 
 #[test]
-fn a_key_presented_in_two_frames_fails_the_budget_for_a_key_press_to_its_frame() {
+fn a_key_whose_first_frame_was_drawn_before_it_fails_the_budget_for_a_key_press_to_its_frame() {
     let outcome = Fixture::new("speed_typing_two_frames")
         .file("docs/architecture.md", BUDGETS)
-        .file("logs/typing/typing.log", &typing_log(2))
+        .file(
+            "logs/typing/typing.log",
+            &typing_log(KeyFrames {
+                drawn_before_the_key: 1,
+                ..ONE_FRAME
+            }),
+        )
         .speed(&["typing", "--logs", "logs"]);
 
     assert!(outcome.output.contains(
@@ -503,7 +530,13 @@ fn a_key_presented_in_two_frames_fails_the_budget_for_a_key_press_to_its_frame()
 fn a_key_presented_in_no_frame_counts_as_over_the_budget() {
     let outcome = Fixture::new("speed_typing_no_frame")
         .file("docs/architecture.md", BUDGETS)
-        .file("logs/typing/typing.log", &typing_log(0))
+        .file(
+            "logs/typing/typing.log",
+            &typing_log(KeyFrames {
+                its_own: false,
+                ..ONE_FRAME
+            }),
+        )
         .speed(&["typing", "--logs", "logs"]);
 
     assert!(outcome.output.contains(
@@ -511,6 +544,28 @@ fn a_key_presented_in_no_frame_counts_as_over_the_budget() {
          100 within 16.7 ms\n"
     ));
     assert!(!outcome.succeeded);
+}
+
+#[test]
+fn the_frames_of_another_animation_after_a_key_s_own_frame_are_not_the_key_s() {
+    let outcome = Fixture::new("speed_typing_frames_after")
+        .file("docs/architecture.md", BUDGETS)
+        .file(
+            "logs/typing/typing.log",
+            &typing_log(KeyFrames {
+                of_another_animation_after: 2,
+                ..ONE_FRAME
+            }),
+        )
+        .speed(&["typing", "--logs", "logs"]);
+
+    assert!(outcome.output.contains(
+        "Keys: 20, of which 20 were presented in one frame each\n\
+         \n\
+         The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 4 ms\n\
+         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 16.7 ms\n"
+    ));
+    assert!(outcome.succeeded);
 }
 
 fn saving_log(first_ms: f64, slow_ms: f64) -> String {

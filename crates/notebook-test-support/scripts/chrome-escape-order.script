@@ -1,0 +1,71 @@
+# Escape with a sidebar open hides the sidebars, their buttons and a toolbar that shows in one press, keeping the
+# selection; the next press brings back the sidebars in full, and the buttons stay hidden; the one after hides them
+# again. The key of a sidebar that is open but hidden shows it in full and keeps it open, and the next press closes it.
+# With no sidebar open, Escape is as before: it hides the toolbar, and then it is not taken.
+#
+# The text column is 688 wide from 256, as without the sidebars, so "noon" is where `toolbar-hides-on-escape` has it,
+# 200 to the right: a double click at 550 279 selects it, and the toolbar floats over it at 393 222.
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop
+app area 1200 by 600
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click at 550 279
+click at 550 279
+refresh
+expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
+expect toolbar at 393 222 326 by 36
+expect opacity of notes sidebar 1, notes sidebar button 0.3, info sidebar button 0.3
+
+press keys for cancel
+expect handled
+wait 400 ms
+refresh
+expect no toolbar
+expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
+expect opacity of notes sidebar 0, notes sidebar button 0, info sidebar button 0
+expect notes sidebar shown 0 0 250 by 600 progress 1
+
+press keys for cancel
+expect handled
+wait 400 ms
+refresh
+expect no toolbar
+expect opacity of notes sidebar 1, notes sidebar button 0, info sidebar button 0
+
+press keys for cancel
+expect handled
+wait 400 ms
+refresh
+expect opacity of notes sidebar 0, notes sidebar button 0, info sidebar button 0
+
+press keys for show or hide notes sidebar
+expect handled
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, notes sidebar button 0, info sidebar button 0
+expect notes sidebar shown 0 0 250 by 600 progress 1
+
+press keys for show or hide notes sidebar
+expect handled
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 0 by 600 progress 0
+
+click at 550 279
+click at 550 279
+refresh
+expect toolbar at 393 222 326 by 36
+press keys for cancel
+expect handled
+refresh
+expect no toolbar
+press keys for cancel
+expect ignored
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

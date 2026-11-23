@@ -5,7 +5,7 @@ use notebook_model::{
     TextOffset, TextPosition,
 };
 
-use crate::actions::{NamedAction, NotebookEnd};
+use crate::actions::{NamedAction, NotebookEnd, Sidebar};
 use crate::caret_movement::SelectionWithCaretGoal;
 use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
@@ -13,6 +13,7 @@ use crate::typing::typing_formats;
 mod applying;
 mod blank_notes;
 mod caret_placing;
+mod chrome;
 mod composing;
 mod following;
 mod gestures;
@@ -28,6 +29,7 @@ mod typing;
 mod window_focus;
 
 use applying::Applying;
+pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use read_first::ReadFirst;
@@ -38,7 +40,7 @@ pub use window_focus::WindowFocus;
 ///
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
 /// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus,
-/// which sidebars are open and how the info sidebar's dates read.
+/// which sidebars are open, how the info sidebar's dates read and how the chrome shows.
 /// It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
@@ -57,6 +59,7 @@ pub struct InterfaceModel {
     notebook_view_focused: bool,
     sidebar_arrangement: SidebarArrangement,
     dates_read: DatesRead,
+    chrome: ChromeShowing,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -182,6 +185,14 @@ pub enum Action {
     StartKeyboardCaretFloat,
     /// The finger on the keyboard lifted, and the caret no longer floats.
     EndKeyboardCaretFloat,
+    /// Brings back the chrome that typing hid or a scroll rested, as a pointer move does: at 0.3, and in full under
+    /// the pointer.
+    ShowChrome,
+    /// Rests the chrome at 0.3, as a scroll of the notebook view by the person does, apart from the sidebars shown in
+    /// full.
+    RestChrome,
+    /// Keeps the sidebar in full until the next typing, as the pointer entering it does.
+    KeepSidebarInFull(Sidebar),
 }
 
 impl Action {
@@ -314,6 +325,7 @@ impl InterfaceModel {
             notebook_view_focused: true,
             sidebar_arrangement: SidebarArrangement::Beside,
             dates_read: DatesRead::Full,
+            chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
         }
     }
 
@@ -422,6 +434,9 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
+        if matches!(action, Action::Type { .. } | Action::Compose { .. }) {
+            changed.hide_chrome_for_typing();
+        }
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
@@ -471,7 +486,10 @@ impl InterfaceModel {
             Action::FocusNotebookView(focused) => {
                 std::mem::replace(&mut changed.notebook_view_focused, focused) != focused
             }
-            Action::SettleSidebars(open) => changed.set_open_sidebars(open),
+            Action::ShowChrome
+            | Action::RestChrome
+            | Action::KeepSidebarInFull(_)
+            | Action::SettleSidebars(_) => changed.apply_chrome_action(&action),
         };
         changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;

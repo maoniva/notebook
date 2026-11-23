@@ -38,3 +38,7 @@ expect note 2 block ids "019b7711-9680-7922-910a-e3d566858484", "01a1f308-c280-7
 expect note 1 blocks body "Eggs"
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

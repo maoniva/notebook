@@ -345,6 +345,7 @@ impl NotebookApp {
             self.follow_switched_notebook();
         }
         self.follow_dates_read(before.model.dates_read());
+        self.follow_chrome();
         self.start_text_input();
     }
 

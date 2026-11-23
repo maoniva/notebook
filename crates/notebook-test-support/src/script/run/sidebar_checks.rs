@@ -1,9 +1,9 @@
 use geometry::Size;
 use host_contract::HostRequest;
-use notebook_editor::Sidebar;
+use notebook_editor::{ChromeRegion, Sidebar};
 
 use super::ScriptRun;
-use crate::script::sidebar_steps::{SidebarStep, hundredths, rect_words};
+use crate::script::sidebar_steps::{CHROME_REGION_NAMES, SidebarStep, hundredths, rect_words};
 
 impl ScriptRun {
     pub(super) fn take_sidebar_step(&mut self, step: &SidebarStep) -> Result<(), String> {
@@ -50,6 +50,7 @@ impl ScriptRun {
                 ))
             }
             SidebarStep::ExpectLeastWindowSize(expected) => self.check_least_window_size(*expected),
+            SidebarStep::ExpectChromeOpacities(expected) => self.check_chrome_opacities(expected),
             SidebarStep::ExpectWindowGrowths(expected) => {
                 let asked = std::mem::take(&mut self.window_growths);
                 if growths_words(&asked) == growths_words(expected) {
@@ -92,6 +93,25 @@ impl ScriptRun {
         ))
     }
 
+    fn check_chrome_opacities(&self, expected: &[(ChromeRegion, f32)]) -> Result<(), String> {
+        let app = self.host.app();
+        let mut drawn = Vec::new();
+        for (region, _) in expected {
+            let opacity = app
+                .chrome_opacity(*region)
+                .ok_or("expected the chrome's opacity, but the app has no sidebars on this host")?;
+            drawn.push((*region, opacity));
+        }
+        if opacities_words(&drawn) == opacities_words(expected) {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the opacity of {}, but it is drawn at {}",
+            opacities_words(expected),
+            opacities_words(&drawn)
+        ))
+    }
+
     fn check_least_window_size(&self, expected: Size) -> Result<(), String> {
         let asked = self
             .requests
@@ -125,6 +145,20 @@ fn growths_words(growths: &[(f32, f32)]) -> String {
     growths
         .iter()
         .map(|(left, right)| format!("{} left {} right", hundredths(*left), hundredths(*right)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn opacities_words(opacities: &[(ChromeRegion, f32)]) -> String {
+    opacities
+        .iter()
+        .map(|(region, opacity)| {
+            let name = CHROME_REGION_NAMES
+                .iter()
+                .find(|(_, named)| named == region)
+                .map_or("a region", |(name, _)| name);
+            format!("{name} {}", hundredths(*opacity))
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }

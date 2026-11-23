@@ -319,28 +319,34 @@ impl Sidebars {
     }
 
     fn draw_panels(&self, fill: Colour, display_list: &mut DisplayList) {
-        let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
         for side in [SidebarSide::Left, SidebarSide::Right] {
-            if self.progress_of(side) <= SHOWN_PROGRESS {
-                continue;
-            }
-            let shown = self.place_of(side).shown;
-            display_list.push(DisplayItem::FillRect {
-                rect: shown,
-                colour: fill,
-            });
-            let hairline_left = match side {
-                SidebarSide::Left => shown.origin.x + shown.size.width - hairline,
-                SidebarSide::Right => shown.origin.x,
-            };
-            display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(
-                    Point::new(hairline_left, 0.0),
-                    Size::new(hairline, shown.size.height),
-                ),
-                colour: self.theme.pane_border,
-            });
+            self.draw_panel(side, fill, display_list);
         }
+    }
+
+    /// Draws the sidebar of `side`, if it shows, as a panel of `fill` with a hairline along its inner edge, so that
+    /// its user may draw each sidebar and button apart, as when they fade apart.
+    pub fn draw_panel(&self, side: SidebarSide, fill: Colour, display_list: &mut DisplayList) {
+        if self.progress_of(side) <= SHOWN_PROGRESS {
+            return;
+        }
+        let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
+        let shown = self.place_of(side).shown;
+        display_list.push(DisplayItem::FillRect {
+            rect: shown,
+            colour: fill,
+        });
+        let hairline_left = match side {
+            SidebarSide::Left => shown.origin.x + shown.size.width - hairline,
+            SidebarSide::Right => shown.origin.x,
+        };
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(
+                Point::new(hairline_left, 0.0),
+                Size::new(hairline, shown.size.height),
+            ),
+            colour: self.theme.pane_border,
+        });
     }
 
     /// Adds what it asks of the host since the last call: a frame while it moves, and the window's least size and

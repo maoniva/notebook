@@ -36,3 +36,7 @@ refresh
 expect list row "Milk" reads "12:00 AM"
 expect saves none
 storage answers at once
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

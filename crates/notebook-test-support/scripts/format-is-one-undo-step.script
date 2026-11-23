@@ -33,3 +33,7 @@ expect note 1 blocks body "Eggs and milk!" bold 9 to 14
 expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 9
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

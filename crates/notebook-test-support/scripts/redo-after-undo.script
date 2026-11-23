@@ -36,3 +36,7 @@ press keys for undo
 expect note 1 blocks body "Milk"
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
