@@ -960,7 +960,9 @@ first_block_holding_term (term, note_row, order_key) AS (
 hits (note_row, order_key) AS (
     SELECT note_row, min(order_key) FROM first_block_holding_term
     GROUP BY note_row HAVING count(*) = (SELECT count(*) FROM terms))
-SELECT n.id, b.id, b.block_row, b.text
+SELECT n.id, b.id, b.block_row, b.text,
+    (SELECT count(*) FROM blocks AS above
+     WHERE above.note_row = hits.note_row AND above.order_key < hits.order_key)
 FROM hits CROSS JOIN notes AS n ON n.note_row = hits.note_row
 CROSS JOIN blocks AS b ON b.note_row = hits.note_row AND b.order_key = hits.order_key
 WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
@@ -971,6 +973,8 @@ ORDER BY n.written_or_created_day, n.created, n.id;
   of the note's blocks that does.
 - `hits` keeps the notes that have a row for every term, so the words may be in different blocks of a note, as in
   the Swift app; the hit's block is the first in the note that holds any of them.
+- The count is how many of the note's blocks come before the hit's block, over `blocks_in_order`, so that opening
+  a hit whose block is not loaded can read around it as a read at a place does (#137).
 - The last part leaves out other notebooks and deleted notes and gives the hits in the note order; the `ORDER BY`
   is the request's order, as in every read. `CROSS JOIN` makes SQLite start from the hits: left to choose, it
   walked every block of the notebook and looked each up among the hits, which took 5 ms to find nothing.
@@ -992,8 +996,8 @@ point is given with no ranges rather than with wrong ones. The `+` keeps SQLite 
 testing each row number; without it SQLite looked each block up by itself and matched afresh each time, 390 ms
 for 237 hits. `highlight` cannot be called in the first statement, which groups rows.
 
-**The answer** is, for each note found, in the note order: the note's id, the hit's block id, the block's text and
-the ranges of the matches in it. The note list cuts the words around the first match to fit its row, and opening
+**The answer** is, for each note found, in the note order: the note's id, the hit's block id, the block's text, its
+place in the note and the ranges of the matches in it. The note list cuts the words around the first match to fit its row, and opening
 a hit selects the first range. The Swift app showed ten words around the match and filled them out from the
 blocks beside it; here the words come from the hit's block alone (`docs/not-yet.md`).
 

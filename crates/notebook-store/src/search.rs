@@ -47,7 +47,9 @@ fn find_hits(
                  hits (note_row, order_key) AS ( \
                      SELECT note_row, min(order_key) FROM first_block_holding_term \
                      GROUP BY note_row HAVING count(*) = (SELECT count(*) FROM terms)) \
-                 SELECT n.id, b.id, b.block_row, b.text \
+                 SELECT n.id, b.id, b.block_row, b.text, \
+                     (SELECT count(*) FROM blocks AS above \
+                      WHERE above.note_row = hits.note_row AND above.order_key < hits.order_key) \
                  FROM hits CROSS JOIN notes AS n ON n.note_row = hits.note_row \
                  CROSS JOIN blocks AS b ON b.note_row = hits.note_row AND b.order_key = hits.order_key \
                  WHERE n.notebook_row = (SELECT notebook_row FROM notebooks WHERE id = :notebook) \
@@ -69,6 +71,7 @@ fn find_hits(
                     note: NoteId::new(id(row, 0)?),
                     block: BlockId::new(id(row, 1)?),
                     text: text(row, 3)?.to_owned(),
+                    order: u64::try_from(integer(row, 4)?).unwrap_or_default(),
                     matches: Vec::new(),
                 },
             ))

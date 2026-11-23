@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, Frame, FrameRequest, HostState, HostTime};
 use notebook_drawing::{
     ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines, draw_paper,
@@ -21,6 +21,7 @@ pub(super) struct LastFrame {
     pub(super) shift: NotesShift,
     pub(super) caret: Option<Rect>,
     pub(super) selection_rects: Vec<Rect>,
+    pub(super) search_match_rects: Vec<Rect>,
     pub(super) blocks_at: Vec<(BlockId, Point)>,
     pub(super) lifted_item: Option<Point>,
 }
@@ -70,10 +71,7 @@ impl NotebookApp {
         let picture = self.bounced_picture(state);
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
-        let contents = ViewportContents {
-            selection: self.drawn_selection(),
-            moved: &moved,
-        };
+        let contents = self.viewport_contents(&moved);
         let (mut display_list, places, blocks) = self.view.as_ref().map_or_else(
             || (draw_paper(picture), Vec::new(), Vec::new()),
             |view| {
@@ -83,6 +81,7 @@ impl NotebookApp {
             },
         );
         let selection_rects = filled_with(&display_list, picture.theme.selection);
+        let search_match_rects = filled_with(&display_list, picture.theme.search_match);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
             places
                 .iter()
@@ -118,9 +117,18 @@ impl NotebookApp {
                 shift: NotesShift::of(picture),
                 caret,
                 selection_rects,
+                search_match_rects,
                 blocks_at: places,
                 lifted_item,
             },
+        }
+    }
+
+    fn viewport_contents<'a>(&'a self, moved: &'a [(BlockId, Vector)]) -> ViewportContents<'a> {
+        ViewportContents {
+            selection: self.drawn_selection(),
+            search_match: self.search_match_drawn(),
+            moved,
         }
     }
 
