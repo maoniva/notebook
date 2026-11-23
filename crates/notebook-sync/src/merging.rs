@@ -1,6 +1,6 @@
 use notebook_merge::{
-    BlockMerge, NamedNotebook, block_kept_beside, merge_block,
-    merge_note, merge_notebook, order_key_clash, unique_notebook_names,
+    BlockMerge, NamedNotebook, block_kept_beside, merge_block, merge_note, merge_notebook,
+    order_key_clash, unique_notebook_names,
 };
 use notebook_model::{BlockId, Id, NoteBlock, NoteId, OrderKey, Time};
 use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem};
