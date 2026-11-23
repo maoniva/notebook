@@ -143,6 +143,26 @@ fn an_item_that_stays_queued_keeps_its_queue_row() {
 }
 
 #[test]
+fn an_item_that_stays_queued_is_queued_though_it_is_what_is_stored() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let Some(Content::Block(unchanged)) = stored(&asker, ContentId::Block(block_id(1))).content
+    else {
+        panic!("the block is stored");
+    };
+    let item = RemoteItem {
+        stays_queued: true,
+        ..block_item(unchanged, None)
+    };
+    let (answer, _) = apply(&mut asker, vec![item], false);
+    assert_eq!(written(answer).refused, []);
+    assert!(
+        stored(&asker, ContentId::Block(block_id(1)))
+            .change_number
+            .is_some()
+    );
+}
+
+#[test]
 fn an_item_whose_change_number_moved_is_refused_and_the_rest_written() {
     let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
     let read_before_the_save = stored(&asker, ContentId::Block(block_id(0))).change_number;

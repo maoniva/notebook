@@ -25,7 +25,8 @@ pub struct ServerCopy {
     pub content: Content,
 }
 
-/// The records of a page, and those deleted, opened in order; a record this client cannot name or read is left out.
+/// The records of a page, and those deleted, opened in order, the deletions after the records in the order of
+/// [`deletion_rank`]; a record this client cannot name or read is left out.
 pub fn opened_records(
     access: &SyncAccess,
     records: &[ServerRecord],
@@ -35,13 +36,28 @@ pub fn opened_records(
         .iter()
         .filter_map(|record| opened_record(access, record))
         .collect();
-    pulled.extend(deletions.iter().filter_map(|name| {
-        Some(PulledRecord {
-            id: content_of_record_name(name.as_str())?,
-            copy: None,
+    let mut deleted: Vec<PulledRecord> = deletions
+        .iter()
+        .filter_map(|name| {
+            Some(PulledRecord {
+                id: content_of_record_name(name.as_str())?,
+                copy: None,
+            })
         })
-    }));
+        .collect();
+    deleted.sort_by_key(|pulled| deletion_rank(pulled.id));
+    pulled.extend(deleted);
     pulled
+}
+
+/// Where a deletion goes in a page: blocks first, then notes, then notebooks, so that removing a note or a notebook
+/// meets none of what it holds that the page also deletes.
+const fn deletion_rank(id: ContentId) -> u8 {
+    match id {
+        ContentId::Block(_) => 0,
+        ContentId::Note(_) => 1,
+        ContentId::Notebook(_) => 2,
+    }
 }
 
 fn opened_record(access: &SyncAccess, record: &ServerRecord) -> Option<PulledRecord> {

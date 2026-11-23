@@ -109,6 +109,7 @@ enum RoundState {
 
 #[derive(Debug)]
 struct Applying {
+    deleted_in_page: Vec<ContentId>,
     waiting: Vec<PulledRecord>,
     slice: Vec<PulledRecord>,
     attempts: u32,
@@ -324,6 +325,11 @@ impl SyncRounds {
         then: AfterApplying,
     ) {
         let applying = Applying {
+            deleted_in_page: records
+                .iter()
+                .filter(|pulled| pulled.copy.is_none())
+                .map(|pulled| pulled.id)
+                .collect(),
             waiting: records,
             slice: Vec::new(),
             attempts: 0,
@@ -340,9 +346,7 @@ impl SyncRounds {
             self.finish_page(applying);
             return;
         }
-        let rest = applying
-            .waiting
-            .split_off(applying.waiting.len().min(SLICE_RECORDS));
+        let rest = applying.waiting.split_off(slice_length(&applying.waiting));
         applying.slice = std::mem::replace(&mut applying.waiting, rest);
         applying.attempts = 0;
         self.read_slice(applying);
@@ -372,7 +376,12 @@ impl SyncRounds {
     fn send_remote_change(&mut self, mut applying: Applying, reading: &MergeReading) {
         let mut items = Vec::new();
         let mut records = Vec::new();
-        for (item, receipt) in merged_slice(&applying.slice, reading, &mut *self.nonces) {
+        for (item, receipt) in merged_slice(
+            &applying.slice,
+            reading,
+            &applying.deleted_in_page,
+            &mut *self.nonces,
+        ) {
             records.push((item.id, receipt));
             items.push(item);
         }
@@ -486,5 +495,21 @@ impl SyncRounds {
         let request = batch.request(self.generation);
         self.state = RoundState::Pushing { pass, batch };
         self.steps.push_back(RoundStep::Push(request));
+    }
+}
+
+/// How many of `waiting` the next slice takes: at most [`SLICE_RECORDS`], and a notebook's deletion starts a slice of
+/// its own, so that it is read once the notes the page deletes are gone.
+fn slice_length(waiting: &[PulledRecord]) -> usize {
+    let most = waiting.len().min(SLICE_RECORDS);
+    let starts_with_notebook_deletion = |pulled: &PulledRecord| {
+        pulled.copy.is_none() && matches!(pulled.id, ContentId::Notebook(_))
+    };
+    match waiting.first() {
+        Some(first) if starts_with_notebook_deletion(first) => most,
+        _ => waiting[..most]
+            .iter()
+            .position(starts_with_notebook_deletion)
+            .unwrap_or(most),
     }
 }
