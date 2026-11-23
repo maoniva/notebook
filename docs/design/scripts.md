@@ -150,6 +150,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `clipboard holds a fragment of <n> body blocks counting "<text>"` | The clipboard holds a fragment in the app's own format of `n` body blocks, each the text, a space and its number from 1, with their plain text beside it, as a copy in another window of the app would leave it |
 | `clipboard holds plain text "<text>"` | The clipboard holds plain text alone, as a copy in another app would leave it; with `beside "<format>" holding "<text>"` after it, it also holds that text in a second format of that name |
 | `repeat until no frame, <step>, <step>, ...` | Takes the steps after it in turn, again and again, until a `refresh` among them draws no frame, which ends the repeat at once. The steps must hold a `refresh`, and cannot hold another repeat. A step that is not met fails the line, naming the round. It fails after 100,000 rounds. |
+| `repeat <n> times, <step>, <step>, ...` | Takes the steps after it in turn, `n` rounds, as `repeat until no frame` does but with no refresh needed: for a loop whose end is a place, such as the start of the notebook, past which a host's scroller would go on drawing frames as it bounces. |
 
 ### Expectations
 

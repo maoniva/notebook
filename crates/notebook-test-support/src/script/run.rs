@@ -156,6 +156,7 @@ impl ScriptRun {
             Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
             Step::Described(described_step) => self.take_described_step(described_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
+            Step::RepeatRounds(rounds, steps) => return self.repeat_rounds(*rounds, steps),
         };
         self.take_requests();
         let app = self.host.app();
@@ -178,6 +179,16 @@ impl ScriptRun {
         Err(format!(
             "expected a refresh to draw no frame within {MOST_REPEATS} rounds, but each drew one"
         ))
+    }
+
+    fn repeat_rounds(&mut self, rounds: u32, steps: &[Step]) -> Result<(), String> {
+        for round in 1..=rounds {
+            for step in steps {
+                self.take_one(step)
+                    .map_err(|message| format!("in round {round}, {message}"))?;
+            }
+        }
+        Ok(())
     }
 
     fn note_frame_drawn(&mut self) {

@@ -56,6 +56,8 @@ pub enum Step {
     Described(DescribedStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
+    /// Steps taken again and again, a number of rounds.
+    RepeatRounds(u32, Vec<Self>),
 }
 
 impl Step {
@@ -66,7 +68,9 @@ impl Step {
             Self::Input(InputStep::Appearance(_))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
             | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. }) => true,
-            Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
+            Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
+                steps.iter().any(Self::only_the_test_host_takes)
+            }
             _ => false,
         }
     }
@@ -161,6 +165,7 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("wait", read_wait),
     ("repeat until no frame", read_repeat),
+    ("repeat", read_repeat_rounds),
     ("move pointer to", |values| {
         if values
             .peek()
@@ -468,6 +473,20 @@ fn read_wait(values: &mut Values) -> Result<Step, String> {
 }
 
 fn read_repeat(values: &mut Values) -> Result<Step, String> {
+    let steps = read_steps_to_repeat(values)?;
+    if !steps.contains(&Step::Input(InputStep::Refresh)) {
+        return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
+    }
+    Ok(Step::RepeatUntilNoFrame(steps))
+}
+
+fn read_repeat_rounds(values: &mut Values) -> Result<Step, String> {
+    let rounds = values.number("a whole number of rounds")?;
+    values.exactly("times")?;
+    Ok(Step::RepeatRounds(rounds, read_steps_to_repeat(values)?))
+}
+
+fn read_steps_to_repeat(values: &mut Values) -> Result<Vec<Step>, String> {
     let rest = values.rest();
     let mut parts = rest.split(|word| !word.quoted && word.text == ",");
     if parts.next().is_none_or(|before| !before.is_empty()) {
@@ -485,13 +504,10 @@ fn read_repeat(values: &mut Values) -> Result<Step, String> {
                     .join(" ")
             ))
         })?;
-        if matches!(step, Step::RepeatUntilNoFrame(_)) {
+        if matches!(step, Step::RepeatUntilNoFrame(_) | Step::RepeatRounds(..)) {
             return Err("a repeat cannot hold another repeat".to_owned());
         }
         steps.push(step);
     }
-    if !steps.contains(&Step::Input(InputStep::Refresh)) {
-        return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
-    }
-    Ok(Step::RepeatUntilNoFrame(steps))
+    Ok(steps)
 }
