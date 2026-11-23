@@ -11,7 +11,7 @@ use host_test::TestKeyStore;
 use sync_protocol::LibraryId;
 use sync_test_server::ServerSettings;
 
-const SYNC_ALL_TURNS: usize = 4;
+const SYNC_ALL_TURNS: usize = 8;
 
 /// The devices of a script of several devices, on one server, and the libraries they were signed in to.
 pub(in crate::script) struct DevicesRun {
