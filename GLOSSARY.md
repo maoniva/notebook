@@ -465,3 +465,8 @@ _Avoid_: Alt bar, suggestion bar
 **Date popover**:
 The popover that opens on a written date annotation with its three parts.
 _Avoid_: Date panel, date pill
+
+**Transcription viewer**:
+The view of one generation run as its generations wrote it, beside the pages it read and the replies the model
+sent. Nothing in it changes a note.
+_Avoid_: Original transcript, original capture, capture viewer
