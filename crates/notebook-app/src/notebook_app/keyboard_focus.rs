@@ -13,6 +13,7 @@ pub const NOTEBOOK_VIEW: ControlId = ControlId::new("notebook view", 0);
 const NOTE_LIST: ControlId = ControlId::new("note list", 0);
 const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
 const NEW_NOTE: ControlId = ControlId::new("new note", 0);
+const NOTES_SIDEBAR_NEW_NOTE: ControlId = ControlId::new("notes sidebar new note", 0);
 
 impl NotebookApp {
     pub(super) fn focus_takes_key(
@@ -51,7 +52,7 @@ impl NotebookApp {
             };
         let action = match focused {
             NOTES_SIDEBAR_BUTTON if pressed => NamedAction::ToggleSidebar(Sidebar::Notes),
-            NEW_NOTE if pressed => NamedAction::NewNote,
+            NEW_NOTE | NOTES_SIDEBAR_NEW_NOTE if pressed => NamedAction::NewNote,
             _ => return None,
         };
         self.keyboard_focus.key_used();

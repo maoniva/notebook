@@ -53,7 +53,7 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         if let Some(sidebars) = &save.sidebars {
             save_sidebars(database, sidebars)?;
         }
-        if let Some(choices) = &save.choices {
+        if let Some(choices) = save.choices {
             save_choices(database, choices)?;
         }
         Ok(())

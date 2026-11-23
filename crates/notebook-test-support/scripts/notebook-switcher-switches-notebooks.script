@@ -82,7 +82,7 @@ launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
 
 refresh
-expect menu button "Journal" in group "Notes sidebar" at 12 762, 226 by 28
+expect menu button "Journal" in group "Notes Sidebar" at 12 762, 226 by 28
 expect menu button "Journal" reads "2 notes"
 expect list "Note List" counts 2 rows
 press keys for "move to notebook start"

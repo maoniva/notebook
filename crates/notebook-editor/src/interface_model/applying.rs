@@ -87,6 +87,11 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
             .map_or(run, |blocks| LoadedRun { blocks, ..run })
     }
 
+    /// The changes made so far.
+    pub fn changes(&self) -> &[ContentChange] {
+        &self.changes
+    }
+
     pub fn caret_blocks(&self) -> Vec<CaretBlock<'_>> {
         self.notebook.caret_blocks()
     }
@@ -178,7 +183,9 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         self.ask(Ask::TellTextInput(change));
     }
 
-    fn copy_blocks_once_edited(&mut self) {
+    /// Copies the loaded blocks and applies the edits made so far to the copy, once, so that [`Applying::run`] gives
+    /// them as the edits leave them.
+    pub fn copy_blocks_once_edited(&mut self) {
         if self.edited_blocks.is_some() {
             return;
         }

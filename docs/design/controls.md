@@ -329,6 +329,16 @@ pub enum ListActivation {
 The note list's own matters, what a row's lines say, which row is marked and what a press does, are
 `docs/design/sidebars.md`'s and ticket #127's.
 
+## A header button
+
+`HeaderButton` (#135) is a button that shows a picture with no bar under it, as a sidebar's header holds: the
+notes sidebar's New Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while
+the mouse is over it and darker while it is held, with corners of radius 6, the same as the buttons that open the
+sidebars, which draw through the same code (`DrawnHeaderButton`). Its user places it by its top left corner with
+the part of the app area that shows, which clips it and is the only part that takes presses, so a button in a
+sliding sidebar slides with it. A primary press on it holds it, and the release over it presses it. It is
+described as a `Button` with its label while any of it shows. It has no keyboard focus stop yet (#129).
+
 ## The menu
 
 `Menu` is a column of items in a panel that floats over everything but a dialog.
@@ -658,6 +668,7 @@ impl SpringValue {
 | A menu and the calendar's panel coming and going | `Theme::bar_motion`, as the toolbar |
 | A dialog and its scrim | `Theme::control_fade`: 150 ms in, 200 ms out, at one speed |
 | A list revealing a row (`Theme::list_reveal_millis`) | `Eased`, 180 ms, `CubicOut` |
+| A list's row gliding into its place from one pitch below, fading in (`List::glide_in`, #135) | `Eased`, 180 ms, `CubicOut` |
 | A row's hover action (`Theme::hover_action_fade_millis`) | `Eased`, 100 ms, `CubicOut` |
 
 Everything is worked out from the time of the frame about to be drawn, and a control asks for frames only while it

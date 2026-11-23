@@ -405,6 +405,11 @@ other than the scroll.
   measured with the atlas. The app's own part grew in every run with the atlas, though it does not touch it: the
   edit by about 0.4 ms for 95 keys in 100, and the longest app part while scrolling to 18 to 21 ms
   (`docs/research/key-to-glass.md`, "Linux, with the glyph atlas").
+- With the info sidebar open (ticket #128). Since then the scrolling measurement opens the info sidebar with
+  Ctrl+2 before the wheel turns, so every frame also places and draws a header of dates beside each note in view.
+  On 22 November 2026, with other work on the machine, one run of 6,144 frames had 1.97 in 100 over 16.7 ms, the
+  median frame 5.8 ms and the app's part 18.7 ms at the longest; a run the same hour with the key arriving after the
+  wheel had started had 1.04 in 100. Every budget holds.
 - What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac's scrolling and
   reading, a real reboot and screens beyond 1200 × 900.
 - The time to a key's frame on Linux is drawing, not waiting for a refresh (`docs/research/key-to-glass.md`, 22

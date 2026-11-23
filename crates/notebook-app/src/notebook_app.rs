@@ -33,6 +33,7 @@ mod drawn_toolbar;
 mod editing;
 mod far_places;
 mod far_viewport;
+mod info_sidebar;
 mod kept_frame;
 mod keyboard_focus;
 mod keys;
@@ -312,6 +313,7 @@ impl NotebookApp {
         let text_size = self.text_size_at_start(default_text_size);
         self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
         self.open_sidebars(state, HostTime::default());
+        self.take_dates_read_at_open();
         let environment = self.text_layout_environment(state, text_size);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);

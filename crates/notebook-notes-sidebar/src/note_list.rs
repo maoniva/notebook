@@ -140,6 +140,11 @@ impl NoteList {
         changed
     }
 
+    /// Glides the row of the note at `note`, among the notes in order, into its place, as a note just added does.
+    pub const fn glide_in(&mut self, note: usize, time: HostTime) {
+        self.list.glide_in(note, time);
+    }
+
     /// Takes the events that are its own, and names the action a press on a row makes: going to its note among
     /// `notes`, the notebook's notes in order.
     pub fn handle_event(&mut self, event: &HostEvent, notes: &[NoteSummary]) -> NoteListResponse {

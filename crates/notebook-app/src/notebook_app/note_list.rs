@@ -1,7 +1,9 @@
 use drawing::{Colour, DisplayList};
-use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime};
-use interface_kit::{ControlDescriptions, ControlId};
-use notebook_notes_sidebar::{NoteList, NoteListPlace};
+use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent};
+use interface_kit::{ControlDescriptions, ControlId, SidebarSide};
+use notebook_notes_sidebar::{
+    NoteList, NoteListPlace, NotesSidebarHeader, NotesSidebarHeaderPlace,
+};
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
@@ -35,6 +37,7 @@ impl NotebookApp {
             &[],
         );
         self.sidebars.note_list = Some(note_list);
+        self.sidebars.notes_header = Some(NotesSidebarHeader::new(theme_for(state)));
         self.keep_note_list_in_place(time);
     }
 
@@ -42,14 +45,26 @@ impl NotebookApp {
         let shows = self.notes_sidebar_shows();
         let switcher_place = self.notes_sidebar_place().filter(|_| shows);
         self.place_notebook_switcher(switcher_place, time);
-        let Some(place) = self
-            .sidebars
-            .sidebars
-            .as_ref()
-            .map(|sidebars| sidebars.places().left)
-        else {
+        let Some((place, buttons_top)) = self.sidebars.sidebars.as_ref().map(|sidebars| {
+            (
+                sidebars.places().left,
+                sidebars
+                    .button_place(SidebarSide::Left)
+                    .map(|button| button.origin.y),
+            )
+        }) else {
             return;
         };
+        if let Some(header) = self.sidebars.notes_header.as_mut() {
+            match buttons_top.filter(|_| shows) {
+                Some(buttons_top) => header.place(NotesSidebarHeaderPlace {
+                    content: place.content,
+                    shown: place.shown,
+                    buttons_top,
+                }),
+                None => header.hide(),
+            }
+        }
         let now = self.launch_time.after(self.last_event_time.0);
         let note_read = self.note_read();
         let notes = self
@@ -96,6 +111,24 @@ impl NotebookApp {
         response.taken.then_some(EventOutcome::Handled)
     }
 
+    pub(super) fn notes_header_takes_pointer(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) -> Option<EventOutcome> {
+        let response = self.sidebars.notes_header.as_mut()?.handle_pointer(pointer);
+        if response.redraw {
+            self.requests.push(HostRequest::Frame);
+        }
+        if let Some(action) = response.action {
+            self.end_composition_for_own_change();
+            let outcome = self.run_action(action, time);
+            self.keep_note_list_in_place(time);
+            return Some(outcome);
+        }
+        response.taken.then_some(EventOutcome::Handled)
+    }
+
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
         if let Some(note_list) = self.sidebars.note_list.as_mut() {
             note_list.advance(time);
@@ -125,6 +158,9 @@ impl NotebookApp {
         {
             note_list.draw(paper, display_list);
         }
+        if let Some(header) = self.sidebars.notes_header.as_ref() {
+            header.draw(display_list);
+        }
     }
 
     pub(super) fn describe_note_list(
@@ -132,6 +168,9 @@ impl NotebookApp {
         sidebar: ControlId,
         descriptions: &mut ControlDescriptions,
     ) {
+        if let Some(header) = self.sidebars.notes_header.as_ref() {
+            header.describe(sidebar, descriptions);
+        }
         if let Some(note_list) = self
             .sidebars
             .note_list

@@ -17,31 +17,52 @@ impl List {
         };
         let mut items = DisplayList::new();
         for row in self.rows_wanted() {
-            let Some(rect) = self.row_rect(row) else {
-                continue;
-            };
-            let marked = self.marked == Some(row);
-            if marked {
-                self.draw_marked_border(rect, paper, &mut items);
-            } else {
-                self.draw_row_fill(row, rect, &mut items);
-            }
-            if self.focused && self.keys_on == Some(row) {
-                let ring = f32::from(self.theme.sizes.focus_ring_width);
-                items.push(DisplayItem::StrokePath {
-                    path: rounded_path(inset(rect, ring / 2.0), self.corner_radius()),
-                    width: ring,
-                    colour: self.theme.focus_ring,
-                });
-            }
-            if let Some(built) = self.built.get(&row) {
-                self.draw_lines(built, (rect, marked), &mut items);
-            }
+            let mut row_items = DisplayList::new();
+            self.draw_row(row, paper, &mut row_items);
+            self.push_glided(row, row_items, &mut items);
         }
         display_list.push(DisplayItem::Clip {
             rect: visible,
             corner_radius: 0.0,
             items,
+        });
+    }
+
+    fn draw_row(&self, row: usize, paper: Colour, items: &mut DisplayList) {
+        let Some(rect) = self.row_rect(row) else {
+            return;
+        };
+        let marked = self.marked == Some(row);
+        if marked {
+            self.draw_marked_border(rect, paper, items);
+        } else {
+            self.draw_row_fill(row, rect, items);
+        }
+        if self.focused && self.keys_on == Some(row) {
+            let ring = f32::from(self.theme.sizes.focus_ring_width);
+            items.push(DisplayItem::StrokePath {
+                path: rounded_path(inset(rect, ring / 2.0), self.corner_radius()),
+                width: ring,
+                colour: self.theme.focus_ring,
+            });
+        }
+        if let Some(built) = self.built.get(&row) {
+            self.draw_lines(built, (rect, marked), items);
+        }
+    }
+
+    fn push_glided(&self, row: usize, row_items: DisplayList, items: &mut DisplayList) {
+        let below = self.glide_below(row);
+        if below <= 0.0 {
+            for item in row_items.items() {
+                items.push(item.clone());
+            }
+            return;
+        }
+        let shown = (1.0 - below).clamp(0.0, 1.0) * f64::from(u8::MAX);
+        items.push(DisplayItem::Faded {
+            opacity: whole_255ths(shown),
+            items: row_items,
         });
     }
 
@@ -198,4 +219,12 @@ fn tab_path(tab: Rect, radius: f32) -> Path {
             Point::new(trailing, bottom + radius),
         ),
     ])
+}
+
+fn whole_255ths(value: f64) -> u8 {
+    let mut whole = 0_u8;
+    while whole < u8::MAX && f64::from(whole) + 0.5 <= value {
+        whole += 1;
+    }
+    whole
 }

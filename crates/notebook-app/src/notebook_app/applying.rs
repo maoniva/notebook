@@ -299,6 +299,11 @@ impl NotebookApp {
                     library.apply(&planned.patch, time);
                 });
             }
+            ContentChange::RemoveBlankNote(planned) => {
+                self.apply_with_layout(&planned.patch, |library, time| {
+                    library.apply_removing_notes(&planned, time);
+                });
+            }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
@@ -339,6 +344,7 @@ impl NotebookApp {
         {
             self.follow_switched_notebook();
         }
+        self.follow_dates_read(before.model.dates_read());
         self.start_text_input();
     }
 

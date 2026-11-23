@@ -334,3 +334,15 @@ fn a_script_that_fails_keeps_its_library_and_says_where() {
     );
     remove_kept_library(&failure);
 }
+
+#[test]
+fn a_control_that_reads_otherwise_names_what_it_reads() {
+    let text = format!(
+        "{SCENE}refresh\nexpect text area \"Notebook\" reads nothing\nexpect text area \"Notebook\" reads \"Groceries\"\n"
+    );
+
+    assert_eq!(
+        failure_of("wrong-value", &text),
+        "7: expected text area \"Notebook\" reads \"Groceries\", but it reads nothing"
+    );
+}

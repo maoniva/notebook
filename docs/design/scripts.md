@@ -21,7 +21,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
   a driven window. `livetree task drive` runs every script on
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
-  abilities are another platform's is not run there. Each script's saved frames, frame log and report go to
+  abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
+  such as `appearance changes to dark` or `window grows never`, since a real window's platform decides those itself. Each script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/driven/<name>/`.
 
 ## The shape of a script
@@ -222,15 +223,21 @@ A step the app panics on is reported the same way, with the panic's message.
 | Expectation | What it checks |
 |---|---|
 | `expect notes sidebar shown <x> <y> <w> by <h> progress <p>` | The part of the app area the notes sidebar covers now, and how far open it is from 0 to 1, each to a hundredth; a closed sidebar is `0 0 0 by <h> progress 0`. It fails on a host whose pointer is a finger, which has no sidebars yet. |
+| `expect info sidebar shown <x> <y> <w> by <h> progress <p>` | The same for the info sidebar, which a closed one gives as `<area width> 0 0 by <h> progress 0` |
 | `expect text column <x> <y> <w> by <h>` | Where the text column lies now: the part of the app area the notebook view lays its text in, with the side margin on each side, to a hundredth of a pixel |
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
 
-The notes sidebar is described as `group "Notes sidebar"` while any of it shows, and its button as
-`button "Show notes sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is
+The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
+`button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is
 `list "Note List"`, a row for each note whose label is its note preview, or "New Note" for a blank note, and whose
 value is its date, `marked` for the note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint
-for an empty notebook.
+for an empty notebook. The info sidebar is described likewise as `group "Info Sidebar"` and
+`button "Show Info Sidebar"`. Inside it, each header that shows is `group <n> "Note Dates"`, numbered by its note's
+place in the notebook from 1, at the part of it below the pin top, and holds `button "Created"` and
+`button "Edited"`, each reading its date in words, as in
+`expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
+long ago and in full.
 
 ### A control by its role and label
 

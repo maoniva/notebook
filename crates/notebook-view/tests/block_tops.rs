@@ -184,3 +184,24 @@ fn an_edit_in_a_partly_laid_out_note_changes_its_height_by_the_change_in_its_lai
         }
     );
 }
+
+#[test]
+fn a_note_s_text_lies_between_its_margins_and_only_notes_whose_text_overlaps_a_stretch_are_given() {
+    let view = three_notes();
+    let texts = |top: u64, bottom: u64| -> Vec<(NoteId, u64, u64)> {
+        view.note_texts_overlapping(top, bottom)
+            .iter()
+            .map(|text| (text.note, text.top, text.bottom))
+            .collect()
+    };
+
+    assert_eq!(
+        texts(0, 2000),
+        [
+            (note(1), 96, 174),
+            (note(2), 341, 841),
+            (note(3), 999, 1025)
+        ]
+    );
+    assert_eq!(texts(174, 999), [(note(2), 341, 841)]);
+}

@@ -23,10 +23,7 @@ pub fn read_choices(database: &mut impl Database) -> Result<Option<SavedChoices>
 }
 
 /// Saves `choices` in place of those saved before, keeping the columns of the row that `choices` does not carry.
-pub fn save_choices(
-    database: &mut impl Database,
-    choices: &SavedChoices,
-) -> Result<(), StoreError> {
+pub fn save_choices(database: &mut impl Database, choices: SavedChoices) -> Result<(), StoreError> {
     let current = choices
         .current_notebook
         .map_or(Value::Null, |notebook| id_value(notebook.id()));

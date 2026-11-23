@@ -11,9 +11,9 @@ refresh
 expect notes sidebar shown 0 0 250 by 800 progress 1
 expect text column 256 0 688 by 800
 expect least window size 690 by 360
-expect group "Notes sidebar" at 0 0, 250 by 800
-expect button "Show notes sidebar" at 12 12, 28 by 26
-expect button "Show notes sidebar" is on
+expect group "Notes Sidebar" at 0 0, 250 by 800
+expect button "Show Notes Sidebar" at 12 12, 28 by 26
+expect button "Show Notes Sidebar" is on
 
 press keys for show or hide notes sidebar
 expect handled
@@ -25,12 +25,12 @@ wait 500 ms
 refresh
 expect notes sidebar shown 0 0 0 by 800 progress 0
 expect least window size 440 by 360
-expect no group "Notes sidebar"
-expect button "Show notes sidebar" is plain
+expect no group "Notes Sidebar"
+expect button "Show Notes Sidebar" is plain
 refresh
 expect no frame
 
-click button "Show notes sidebar"
+click button "Show Notes Sidebar"
 expect handled
 wait 100 ms
 refresh

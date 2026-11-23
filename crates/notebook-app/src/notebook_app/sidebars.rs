@@ -26,8 +26,11 @@ pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
+    pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
+    pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
+    pub(super) date_pressed: bool,
 }
 
 impl NotebookApp {
@@ -39,6 +42,13 @@ impl NotebookApp {
     #[must_use]
     pub fn notes_sidebar_place(&self) -> Option<interface_kit::SidebarPlace> {
         Some(self.sidebars.sidebars.as_ref()?.places().left)
+    }
+
+    /// The info sidebar as it lies now, or `None` where the host's pointer is a finger, as for
+    /// [`Self::notes_sidebar_place`].
+    #[must_use]
+    pub fn info_sidebar_place(&self) -> Option<interface_kit::SidebarPlace> {
+        Some(self.sidebars.sidebars.as_ref()?.places().right)
     }
 
     /// The text column as it lies now: the part of the app area the notebook view lays its text in.
@@ -128,7 +138,7 @@ impl NotebookApp {
             right: width(saved.info, INFO_SIDEBAR_WIDTHS.first),
         };
         let sidebars = Sidebars::new(sizes(), widths, theme_for(state))
-            .with_buttons(true, false)
+            .with_buttons(true, true)
             .opened(sides_of(open), room(state), time);
         self.sidebars.sidebars = Some(sidebars);
         self.note_text_column_laid_out(state);
@@ -187,11 +197,17 @@ impl NotebookApp {
         pointer: &PointerEvent,
         time: HostTime,
     ) -> Option<EventOutcome> {
+        if self.info_sidebar_takes_pointer(pointer, time) {
+            return Some(EventOutcome::Handled);
+        }
         let event = HostEvent {
             time,
             kind: HostEventKind::Pointer(*pointer),
         };
         if let Some(outcome) = self.notebook_switcher_takes_press(&event) {
+            return Some(outcome);
+        }
+        if let Some(outcome) = self.notes_header_takes_pointer(pointer, time) {
             return Some(outcome);
         }
         if let Some(outcome) = self.note_list_takes_event(&event) {
@@ -217,43 +233,53 @@ impl NotebookApp {
         } else if was_over_edge {
             self.ask_for_pointer_shape(PointerShape::Arrow);
         }
-        if response.toggled == Some(SidebarSide::Left) {
+        let toggled = response.toggled.map(|side| match side {
+            SidebarSide::Left => Sidebar::Notes,
+            SidebarSide::Right => Sidebar::Info,
+        });
+        if let Some(sidebar) = toggled {
             self.end_composition_for_own_change();
-            self.apply_action(
-                Action::Named(NamedAction::ToggleSidebar(Sidebar::Notes)),
-                time,
-            );
+            self.apply_action(Action::Named(NamedAction::ToggleSidebar(sidebar)), time);
         }
         (response.taken || response.over_edge || in_a_panel).then_some(EventOutcome::Handled)
     }
 
     pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {
-        if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
-            let described = sidebars.describe_side(
+        let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
+            return;
+        };
+        for (side, sidebar, button) in [
+            (
                 SidebarSide::Left,
-                (
-                    interface_kit::ControlId::new("notes sidebar", 0),
-                    "Notes sidebar",
-                ),
-                (
-                    interface_kit::ControlId::new("notes sidebar button", 0),
-                    "Show notes sidebar",
-                ),
+                ("notes sidebar", "Notes Sidebar"),
+                ("notes sidebar button", "Show Notes Sidebar"),
+            ),
+            (
+                SidebarSide::Right,
+                ("info sidebar", "Info Sidebar"),
+                ("info sidebar button", "Show Info Sidebar"),
+            ),
+        ] {
+            let described = sidebars.describe_side(
+                side,
+                (interface_kit::ControlId::new(sidebar.0, 0), sidebar.1),
+                (interface_kit::ControlId::new(button.0, 0), button.1),
             );
             for description in described {
                 descriptions.push(description);
             }
-            self.describe_note_list(
+        }
+        self.describe_note_list(
+            interface_kit::ControlId::new("notes sidebar", 0),
+            descriptions,
+        );
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
+            switcher.describe(
                 interface_kit::ControlId::new("notes sidebar", 0),
                 descriptions,
             );
-            if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
-                switcher.describe(
-                    interface_kit::ControlId::new("notes sidebar", 0),
-                    descriptions,
-                );
-            }
         }
+        self.describe_info_sidebar(descriptions);
     }
 
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
@@ -264,6 +290,7 @@ impl NotebookApp {
                 switcher.draw(display_list);
             }
         }
+        self.draw_info_sidebar(display_list);
     }
 
     pub(super) fn drain_sidebar_requests(&mut self) {
@@ -320,7 +347,7 @@ fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {
 const fn sides_of(open: OpenSidebars) -> OpenSides {
     OpenSides {
         left: open.notes,
-        right: false,
+        right: open.info,
     }
 }
 

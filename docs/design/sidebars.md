@@ -115,8 +115,8 @@ as the Mac.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
-  the notes sidebar's button sits 8 to the right of it, centred on its height. Their labels are "Show notes
-  sidebar" and "Show info sidebar", and the sidebars' own are "Notes sidebar" and "Info sidebar"; the roles are
+  the notes sidebar's button sits 8 to the right of it, centred on its height. Their labels are "Show Notes
+  Sidebar" and "Show Info Sidebar", and the sidebars' own are "Notes Sidebar" and "Info Sidebar"; the roles are
   `docs/design/controls.md`'s.
 - **The window never shrinks by itself.** Closing a sidebar lowers the least width and leaves the window as it is
   (`docs/open-questions/0006-window-width-after-a-sidebar-closes.md`).
@@ -179,6 +179,19 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
   `PointerShape::ResizeSideways`.
 - A sidebar that is closed and settled builds nothing: no rows, no headers, no reads from storage.
 
+### The header
+
+Built by #135 in `notebook-notes-sidebar` as `NotesSidebarHeader`, in the header band at the top of the notes
+sidebar:
+
+- **A New Note button** at its trailing end, 8 in from the sidebar's inner edge, at the same height as the button
+  that opens the sidebar, so 12 from the top, or level with the window's own buttons where the platform draws
+  them. It is the kit's `HeaderButton` (`docs/design/controls.md`, "A header button"), 28 by 26, showing a square
+  with a pencil, labelled "New Note", a part of the group "Notes Sidebar". It is part of the sidebar's content, so
+  it slides in and out with it and takes presses only where it shows. A press sends `NewNote`, as Cmd+N / Ctrl+N
+  does. The Swift app put Settings and Sort beside it; Settings is out of this phase and the note order menu is
+  #131's.
+
 ### The note list
 
 Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/controls.md`, "The list"):
@@ -197,6 +210,29 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   opens, reveals it at once.
 - **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
   it, and a press on a row, before the sidebars and the notebook view.
+- **A new note's row glides into its place** (#135): a note a patch puts in the notebook, as New Note and an undo
+  that brings a note back do, has its row start one row's pitch below its place and rise into it over 180 ms,
+  easing out as a cubic, faded in as it comes (`List::glide_in`).
+
+### Blank notes
+
+Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create"):
+
+- **New Note goes to a blank note the notebook already ends with** in place of making another, which the
+  interface model's `NewNote` already did in Phase 1. The New Note button and the keys are one path.
+- **A blank note vanishes when the person leaves it.** After any action that moves the selection out of a note
+  into another without an edit that keeps an undo step, such as a press, a key that moves the caret, `GoToNote` or
+  `NewNote` from a blank note that is not the last, the interface model looks at the note it left. When that note's
+  blocks are all loaded and hold nothing but whitespace, it gives back `ContentChange::RemoveBlankNote` with an edit
+  that removes the note. The note goes for good: from the note list, the notebook view and, at the next save, the
+  library file, never through Recently Deleted (`docs/design/storage.md`, "Deleted notes"), and with no undo step.
+- **A notebook's only note stays** while blank, since the selection has no other note to go to.
+- **The undo steps go with it.** A step that changed that note alone is let go of, since it changed no other
+  note's blocks; a step that changed it and other notes is let go of with every step before it
+  (`UndoSteps::forget_note`). So Undo after a blank note vanishes goes on to the latest step in another note, and
+  never waits for a note that is gone.
+- **Scrolled away.** The Swift app also removed a blank note that held the caret once it was scrolled wholly out of
+  view for 150 ms while the text had no keyboard focus. That is not built yet (`docs/not-yet.md`).
 
 
 ### The notebook switcher
@@ -400,7 +436,7 @@ name them. Keys are given as on the Mac and, after the stroke, as on Linux.
 | `StartSearch` | "search" | Cmd+F / Ctrl+F | Opens the notes sidebar, shown in full, and asks for the keyboard's focus in the search field. The Swift app had no key for search; without one the field cannot be reached by the keyboard alone (user story 22). |
 | `ToggleRelativeDates` | "relative or full dates" | none | Switches how dates read |
 | `NewNotebook`, `RenameNotebook`, `DeleteNotebook` | "new notebook", "rename notebook", "delete notebook" | none | Asks for the dialog. `DeleteNotebook` is taken only while the library holds more than one notebook. |
-| `NewNote` | "new note" | Cmd+N / Ctrl+N, as now | As now, and empties the search text and goes back to `Notes`; under `Strip` it goes to the notebook view |
+| `NewNote` | "new note" | Cmd+N / Ctrl+N, as now, and the New Note button | As now, and empties the search text and goes back to `Notes`; under `Strip` it goes to the notebook view |
 | `Cancel` | "cancel" | Escape, as now | The order below |
 
 Actions without a name carry what a control or a gesture made:
@@ -517,6 +553,15 @@ The margins of a note view are at least 200 each, so two headers are never neare
 top never binds: a pinned header goes up with its note's last line, and the next arrives riding above its note's
 first. The bound is in the rule so that it holds if the margins ever change. A note whose first or last block is
 not laid out is far outside the viewport on that side, where the estimated place is enough for the rule.
+
+**A header's lines**, as ticket #128 built them. Two lines of 16, 2 apart, centred in the header's 44, 16 in from
+the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 in 100, each followed 6 beyond a
+48-wide label by its date at 11 in the ink at 50 in 100. A date reads in full, as "Nov 22, 9:00 AM" with the year
+when it is not this year's, or as how long ago in its largest whole unit, as "Just now", "5m ago", "3h ago" or
+"2 weeks ago", the Swift app's words. A press on either line switches every date, and while dates read as how long
+ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it shows and
+below the pin top, so a header leaving with its note's last line slides under the header band. WRITTEN, the header's
+menu and its calendar come with the written day (#132).
 
 **Which scroll view owns what** (ADR 0015):
 

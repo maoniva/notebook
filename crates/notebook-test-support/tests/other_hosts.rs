@@ -200,7 +200,7 @@ fn run_on_watched_host_drawing(
 ) -> (Result<(), String>, Vec<String>, Vec<String>) {
     let steps = Rc::new(RefCell::new(Vec::new()));
     let mut hosts_opened = Vec::new();
-    let result = run_script_on(script, text, &mut |app, state, words| {
+    let result = run_script_on(script, text, &mut |app, state, words, _| {
         hosts_opened.push(words.to_owned());
         let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
             host: TestHost::new(app, state),
@@ -256,13 +256,33 @@ fn a_host_that_cannot_take_a_step_fails_that_step() {
 
 #[test]
 fn a_host_that_cannot_be_opened_fails_the_first_step() {
-    let result = run_script_on(Path::new("unopened.script"), SCRIPT, &mut |_, _, _| {
+    let result = run_script_on(Path::new("unopened.script"), SCRIPT, &mut |_, _, _, _| {
         Err("the window system is not there".to_owned())
     });
 
     assert_eq!(
         result.map_err(|failure| failure.to_string()),
         Err("unopened.script:6: the window system is not there".to_owned())
+    );
+}
+
+#[test]
+fn a_host_is_told_the_first_step_only_the_test_host_can_take() {
+    let text = format!("{SCRIPT}window grows never\nappearance changes to dark\n");
+    let mut told = Vec::new();
+
+    let result = run_script_on(Path::new("told.script"), &text, &mut |_, _, words, step| {
+        told.push((words.to_owned(), step.map(str::to_owned)));
+        Ok(None)
+    });
+
+    assert_eq!(result, Ok(()));
+    assert_eq!(
+        told,
+        [(
+            "linux desktop".to_owned(),
+            Some("window grows never".to_owned())
+        )]
     );
 }
 

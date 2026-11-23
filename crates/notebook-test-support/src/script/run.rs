@@ -73,8 +73,7 @@ pub struct ScriptRun {
 
 impl ScriptRun {
     /// Makes the scene's library in a new folder and starts the app on it in the host `open_host` opens for `host`,
-    /// failing on the scene's first step if the library or the host cannot be made. Gives `None` when the script
-    /// is not run under `host` here.
+    /// failing on the scene's first step if the library or the host cannot be made; `None` when not run there.
     pub fn start(
         scene: &Scene,
         host: HostKind,
@@ -107,6 +106,7 @@ impl ScriptRun {
             app,
             host.state_at(scene.app_area, scene.scale),
             host.words(),
+            scene.test_host_step.as_deref(),
         )
         .map_err(failure)?
         else {

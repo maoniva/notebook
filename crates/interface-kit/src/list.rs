@@ -12,6 +12,7 @@ use crate::{ControlId, Ease, Eased, Easing, ScrollPlace, ScrollView, Theme};
 
 mod describing;
 pub mod drawing;
+mod gliding;
 mod keys;
 mod row_lines;
 
@@ -97,6 +98,7 @@ pub struct List {
     hovered: Option<usize>,
     held: Option<HeldRow>,
     reveal: Option<Eased>,
+    glide: Option<gliding::Glide>,
 }
 
 impl List {
@@ -116,6 +118,7 @@ impl List {
             hovered: None,
             held: None,
             reveal: None,
+            glide: None,
         }
     }
 
@@ -306,13 +309,14 @@ impl List {
                 self.reveal = None;
             }
         }
+        self.advance_glide(time);
         self.keep_rows_wanted();
     }
 
     /// Whether nothing of its own moves at `time`.
     #[must_use]
     pub fn is_still(&self, time: HostTime) -> bool {
-        self.reveal.is_none_or(|reveal| reveal.is_still(time))
+        self.reveal.is_none_or(|reveal| reveal.is_still(time)) && self.glide_is_still(time)
     }
 
     /// When its scroll view's own momentum next wants a wake.
@@ -323,7 +327,7 @@ impl List {
 
     /// What it asks of the host: its scroller, and a frame while it reveals a row.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if self.reveal.is_some() {
+        if self.reveal.is_some() || self.glide.is_some() {
             requests.push(HostRequest::Frame);
         }
         self.scroll.drain_requests(requests);
@@ -422,7 +426,8 @@ impl List {
         let place = self.place?;
         let sizes = self.theme.sizes;
         let inset = f32::from(sizes.list_side_inset);
-        let top = rows_as_f64(row)
+        let below = self.glide_below(row);
+        let top = (rows_as_f64(row) + below)
             .mul_add(f64::from(self.row_pitch()), f64::from(place.room_above))
             - self.scroll.offset();
         Some(Rect::new(

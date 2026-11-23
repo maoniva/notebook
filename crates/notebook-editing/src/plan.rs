@@ -4,7 +4,7 @@ use notebook_model::{
 };
 
 use crate::across::{Across, plan_replace_across};
-use crate::adding_notes::plan_add_note;
+use crate::adding_notes::plan_note_edit;
 use crate::edit::{Edit, LoadedRun, PlannedEdit, Refusal};
 use crate::formatting::{Formatting, plan_set_format};
 use crate::fragments::plan_put_fragment;
@@ -86,7 +86,7 @@ pub fn plan_edit(
             direction,
         } => plan_block_moves(run, (*first, *last), selection, *direction),
         Edit::MoveListItem { .. } => plan_list_item_move(run, edit, selection),
-        Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
+        Edit::AddNote { .. } | Edit::RemoveNote { .. } => plan_note_edit(run, edit, selection),
     }
 }
 
