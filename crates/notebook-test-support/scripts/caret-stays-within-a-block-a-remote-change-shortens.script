@@ -1,0 +1,26 @@
+# A remote change that shortens the block the caret is in leaves the caret within the block's text, at its end
+# when the caret was past it, so the next keystroke types there. Found by a generated run (seed 4).
+
+devices A B
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on B: expect caret at note 1 block 2 offset 13
+on A: press key backspace
+on A: wait 800 ms
+sync A
+sync B
+on B: expect note 1 blocks body "Plan the launch", body "Book the hal"
+on B: expect caret at note 1 block 2 offset 12
+on B: type "l in May"
+on B: expect note 1 blocks body "Plan the launch", body "Book the hall in May"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on B: refresh

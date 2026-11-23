@@ -3,6 +3,7 @@ use host_contract::{
 };
 use interface_kit::SidebarPlace;
 use notebook_editor::Action;
+use notebook_model::{Selection, TextOffset, TextPosition};
 use notebook_notes_sidebar::{SyncStatusPlace, sync_status_words};
 use notebook_store::{RemoteChange, ReplyWake};
 use notebook_sync_contract::{
@@ -166,6 +167,7 @@ impl NotebookApp {
             changed_notes: &taken.changed_notes,
         };
         self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
+        self.keep_selection_within_its_blocks(time);
         self.bring_view_up_to_date();
         self.requests.push(HostRequest::Frame);
         self.tell_engine(ToEngine::ChangeApplied {
@@ -173,6 +175,34 @@ impl NotebookApp {
             refused: taken.refused,
         });
         self.leave_a_notebook_that_is_gone(time);
+    }
+
+    fn keep_selection_within_its_blocks(&mut self, time: HostTime) {
+        let Some(selection) = self.model.selection() else {
+            return;
+        };
+        let run = self.library.loaded_run();
+        let within = |position: TextPosition| {
+            let Some(loaded) = run.block(position.block) else {
+                return position;
+            };
+            let text = loaded.block.text();
+            let mut byte = position.text_offset.get().min(text.len());
+            while !text.is_char_boundary(byte) {
+                byte -= 1;
+            }
+            TextPosition {
+                text_offset: TextOffset::new(text, byte).unwrap_or(TextOffset::START),
+                ..position
+            }
+        };
+        let kept = Selection {
+            anchor: within(selection.anchor),
+            head: within(selection.head),
+        };
+        if kept != selection {
+            self.apply_action(Action::SelectFromPlatform(kept), time);
+        }
     }
 
     fn leave_a_notebook_that_is_gone(&mut self, time: HostTime) {
