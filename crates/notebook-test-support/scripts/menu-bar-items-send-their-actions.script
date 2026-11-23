@@ -1,0 +1,35 @@
+# The menu bar holds New Note in File and, in View, an item for each sidebar that reads Hide while the sidebar is
+# open in full and Show otherwise. Choosing an item sends the action it names, as its key does.
+note
+  body "Eggs"
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect menu bar menu "File" holds "New Note" key n for "new note"
+expect menu bar menu "View" holds "Hide Notes List" key 1 for "show or hide notes sidebar", "Show Note Info" key 2 for "show or hide info sidebar"
+
+choose menu bar item "Show Note Info"
+expect handled
+wait 600 ms
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect menu bar menu "View" holds "Hide Notes List" key 1 for "show or hide notes sidebar", "Hide Note Info" key 2 for "show or hide info sidebar"
+
+choose menu bar item "Hide Notes List"
+expect handled
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect menu bar menu "View" holds "Show Notes List" key 1 for "show or hide notes sidebar", "Hide Note Info" key 2 for "show or hide info sidebar"
+
+choose menu bar item "New Note"
+expect handled
+expect note count 2
+expect note 2 blocks body ""
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -41,6 +41,7 @@ mod keyboard_focus;
 mod keys;
 mod kinds;
 mod list_dragging;
+mod menu_bar;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
@@ -410,7 +411,7 @@ impl NotebookApp {
                 self.save_and_close(event.time);
             }
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
-            _ => return EventOutcome::Ignored,
+            ref other => return self.take_menu_bar_choice(other, event.time),
         }
         EventOutcome::Handled
     }

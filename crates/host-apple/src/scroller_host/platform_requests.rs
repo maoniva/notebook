@@ -1,6 +1,6 @@
 use host_contract::{
-    App, EventOutcome, HostEventKind, HostTime, PointerShape, RequestId, ServiceRequest,
-    WindowPlace,
+    App, EventOutcome, HostEventKind, HostTime, PointerShape, RequestId, ScrollEvent,
+    ServiceRequest, WindowGrowth, WindowPlace,
 };
 
 use geometry::Size;
@@ -22,6 +22,7 @@ pub(super) struct PlatformRequests {
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
     pub(super) window_changes: Vec<WindowChange>,
+    pub(super) menu_bar: Option<Vec<host_contract::MenuBarMenu>>,
 }
 
 /// A change to the window that the app asked for, in points, which the caller makes to a window of its own and a host
@@ -37,6 +38,8 @@ pub enum WindowChange {
         left: f32,
         /// How far the right edge moves out.
         right: f32,
+        /// How the app would like it made: at once, or along a spring.
+        motion: host_contract::WindowGrowthMotion,
     },
 }
 
@@ -74,6 +77,33 @@ impl<A: App> ScrollerHost<A> {
     /// The changes to the window the app asked for since the last call, in order, which the caller makes.
     pub fn take_window_changes(&mut self) -> Vec<WindowChange> {
         std::mem::take(&mut self.platform.window_changes)
+    }
+
+    /// Tells the app whether the window can grow, and on which side, if that changed: a window in full screen
+    /// cannot.
+    pub fn set_window_growth(&mut self, growth: WindowGrowth, now: HostTime) {
+        if growth == self.state.abilities.window_growth {
+            return;
+        }
+        self.state.abilities.window_growth = growth;
+        self.deliver(now, HostEventKind::StateChanged(self.state));
+    }
+
+    /// Passes the app scrolling input that no scroll view of the platform's took, such as a sideways swipe over a
+    /// scroll view that scrolls up and down.
+    pub fn pass_on_scroll(&mut self, scroll: ScrollEvent, now: HostTime) -> EventOutcome {
+        self.deliver(now, HostEventKind::Scroll(scroll))
+    }
+
+    /// The menus the app last put in the menu bar, if it changed them since the last call, which the caller shows
+    /// after the platform's own.
+    pub const fn take_menu_bar(&mut self) -> Option<Vec<host_contract::MenuBarMenu>> {
+        self.platform.menu_bar.take()
+    }
+
+    /// Tells the app the person chose the item of the menu bar that names `action`.
+    pub fn choose_menu_bar_item(&mut self, action: String, now: HostTime) -> EventOutcome {
+        self.deliver(now, HostEventKind::MenuBarItemChosen { action })
     }
 
     /// Whether the app asked to show the platform's edit menu since the last call, which the caller shows.

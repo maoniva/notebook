@@ -11,6 +11,7 @@ use host_contract::{
     ThreadWaker, WindowPlace,
 };
 
+mod menu_bar;
 mod scrollers;
 mod window_sizing;
 
@@ -53,6 +54,9 @@ pub struct TestHost<A: App> {
     woken_by_thread: Arc<AtomicBool>,
     edit_menus_shown: usize,
     window_size: WindowSizing,
+    menu_bar: Vec<host_contract::MenuBarMenu>,
+    fingers_passed_on: Option<bool>,
+    fingers_at: Point,
 }
 
 impl<A: App> TestHost<A> {
@@ -85,6 +89,9 @@ impl<A: App> TestHost<A> {
             woken_by_thread,
             edit_menus_shown: 0,
             window_size: WindowSizing::default(),
+            menu_bar: Vec::new(),
+            fingers_passed_on: None,
+            fingers_at: Point::new(0.0, 0.0),
         };
         host.deliver(HostEventKind::Started(state));
         host
@@ -434,6 +441,7 @@ impl<A: App> TestHost<A> {
             HostRequest::PointerShape(_) => {}
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
+            HostRequest::SetMenuBar(menus) => self.menu_bar.clone_from(menus),
             HostRequest::ShowEditMenu => {
                 assert!(
                     matches!(

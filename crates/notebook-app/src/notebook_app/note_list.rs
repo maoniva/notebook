@@ -63,11 +63,18 @@ impl NotebookApp {
             self.model.note_list_shows(),
             search_rows.as_deref(),
         );
+        let notebook_scroller_first = self.view.is_none()
+            && self.host_state.is_some_and(|state| {
+                state.abilities.scrolling == host_contract::Scrolling::HostScroller
+            });
         let Some(note_list) = self.sidebars.note_list.as_mut() else {
             return;
         };
         if !shows {
             note_list.hide();
+            return;
+        }
+        if notebook_scroller_first {
             return;
         }
         note_list.place(

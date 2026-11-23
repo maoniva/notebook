@@ -174,5 +174,6 @@ const fn taken() -> SidebarsResponse {
         over_edge: true,
         toggled: None,
         redraw: true,
+        settled_open: None,
     }
 }

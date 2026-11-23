@@ -301,8 +301,8 @@ screen: after a growth of `left`, what the app drew at x is on the screen where 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
 | `SetMinimumWindowSize` | winit's `set_min_inner_size`, and `request_inner_size` when the window is under it | the window's `contentMinSize`, and `setContentSize:` when the window is under it | ignored | kept, for a test to read, and not kept to: a script's app area may be smaller, as a phone-sized area is. The script driver's window does the same. |
-| `window_growth` | `EitherSide` on X11; `RightSide` on Wayland, where a program cannot place its window; `Never` while winit says the window is maximised or full screen. A window a tiling window manager holds reports `EitherSide` and ignores the request (`docs/not-yet.md`). | `EitherSide`; `Never` in full screen | `Never` | what the test's `HostState` says |
-| `GrowWindow` | `request_inner_size` with the wider size and, for `left` on X11, `set_outer_position` moved left by as much, in one turn of the event loop. It is made at once whatever `motion` says (`docs/not-yet.md`). | `setFrame:display:` within the screen's `visibleFrame`, stepped on the display's refresh along the spring when `motion` is `Spring` (ticket #139); until #139, at once | never sent | the area is widened at once and reported, up to the widest area the test set, and the request is kept for the test to read; a request it must never get, such as one under `Never`, panics |
+| `window_growth` | `EitherSide` on X11; `RightSide` on Wayland, where a program cannot place its window; `Never` while winit says the window is maximised or full screen. A window a tiling window manager holds reports `EitherSide` and ignores the request (`docs/not-yet.md`). | `EitherSide`; `Never` while the window's style mask holds full screen, read at each layout pass and reported in a `StateChanged` when it changes | `Never` | what the test's `HostState` says |
+| `GrowWindow` | `request_inner_size` with the wider size and, for `left` on X11, `set_outer_position` moved left by as much, in one turn of the event loop. It is made at once whatever `motion` says (`docs/not-yet.md`). | `setFrame:display:` within the screen's `visibleFrame`: at once for `AtOnce`, and for `Spring` stepped by a timer every 8 ms along the spring, worked out in closed form from the time since the growth began (`WindowGrowing`), each step a resize the layout pass reports before the frame drawn for it; a second request adds to the edges still to come and begins the spring again from where they are | never sent | the area is widened at once and reported, up to the widest area the test set, and the request is kept for the test to read; a request it must never get, such as one under `Never`, panics |
 
 ## Frames
 
@@ -570,7 +570,10 @@ ScrollerMove { KeepMotion, Animate, Jump }
     "Scrolling input". The host decides once for a gesture, at its first event that moves, by whether that move is
     mostly across the axis, as it decides for a child and its parent, and keeps the decision to the gesture's end.
     The platform's momentum after such a gesture is dropped: nothing moves after the fingers lift unless the app
-    moves it. On macOS the notebook's `NSScrollView` hands these events to the content view, which sends them.
+    moves it. On macOS the window's `NSScrollView` keeps what it leaves to the app (`AcrossAxisGestures`, since
+    ticket #139): a `FingerStart` at the gesture's first move, followed by that move, then each move, and a
+    `FingerEnd` as the fingers lift, in points, or a `Wheel` in lines for a wheel's click; the next layout pass passes
+    them on, and the driven window passes them on as soon as its scroll event is taken.
   - **A finger's pan** is already the `PointerEvent`s of its touch. The scroller's own pan does not begin for it,
     so the touch is not cancelled and its moves keep coming. On iOS the scroll view's
     `gestureRecognizerShouldBegin:` refuses its pan when the finger's travel so far is further across the axis
@@ -848,8 +851,35 @@ and the primary selection on Linux, each a row.
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
+| `SetMenuBar(Vec<MenuBarMenu>)` | As under "The menu bar" |
 
 None of these has a reply. Their effect shows in later events.
+
+### The menu bar
+
+Ticket #139 adds the platform's menu bar, which the Mac has and the other platforms do not:
+
+```
+HostRequest::SetMenuBar(Vec<MenuBarMenu>)
+MenuBarMenu { title: String, items: Vec<MenuBarItem> }
+MenuBarItem { label: String, key: Option<char>, action: String }
+HostEventKind::MenuBarItemChosen { action: String }
+```
+
+- **The app says what its menus hold**, after the platform's own application menu, which keeps Quit. It sends the
+  whole menu bar after `Started` and again whenever any of it changes, such as an item that reads Hide in place of
+  Show once its sidebar opens. Each request replaces the one before.
+- **An item names an action** of the action table (`notebook-editor`), by its name, such as `"show or hide notes
+  sidebar"`. Choosing it, by the pointer or by its key, sends `MenuBarItemChosen` with that name, and the app runs the
+  action as a key naming it would, wherever the keyboard's focus is. The contract holds no Notebook type: the name
+  is a string the app gave.
+- **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N. On the Mac the
+  menu bar takes the key before the window does, so the app hears the choice and not the key; the action is the same.
+- **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view | ignored | kept for a script to read and choose from |
 
 ## What lies under a point
 

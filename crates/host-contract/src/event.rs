@@ -88,6 +88,12 @@ pub enum HostEventKind {
     },
     /// The window's place, sent once after [`HostEventKind::Started`] and again whenever it changes.
     WindowPlaced(WindowPlace),
+    /// The person chose an item of the menu bar the app set with
+    /// [`HostRequest::SetMenuBar`](crate::HostRequest::SetMenuBar), by the pointer or by its key.
+    MenuBarItemChosen {
+        /// The action the item names, as the app gave it.
+        action: String,
+    },
 }
 
 /// The app leaving the screen, coming back, or being asked to close.

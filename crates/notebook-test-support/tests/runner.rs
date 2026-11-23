@@ -169,12 +169,12 @@ fn a_scene_line_after_the_first_step_is_refused() {
 }
 
 #[test]
-fn trackpad_input_on_a_host_that_owns_its_scrollers_is_refused() {
+fn trackpad_input_on_a_host_with_no_trackpad_is_refused() {
     let text = "library small\nhost ios\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\nrefresh\nfingers down\n";
 
     assert_eq!(
         failure_of("fingers-on-ios", text),
-        "6: a host that owns its scrollers sends no trackpad input; move the scroller instead"
+        "6: a host whose pointer is a finger has no trackpad; pan a finger instead"
     );
 }
 

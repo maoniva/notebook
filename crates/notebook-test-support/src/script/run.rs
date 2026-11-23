@@ -2,8 +2,7 @@ use std::path::{Path, PathBuf};
 
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerShape, ScrollDelta,
-    ScrollEvent, ScrollPhase, Scrolling,
+    EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
 };
 use notebook_editor::ActionRow;
 use notebook_model::{NoteId, Time};
@@ -34,6 +33,7 @@ mod input_method_checks;
 mod launching;
 mod list_drag_checks;
 mod loading_checks;
+mod menu_bar_checks;
 mod pointer_steps;
 mod saving_checks;
 mod scroller_checks;
@@ -69,6 +69,7 @@ pub struct ScriptRun {
     text_input_requests: Vec<String>,
     window_growths: Vec<(f32, f32)>,
     fingers_at: Option<Point>,
+    menu_bar: Vec<host_contract::MenuBarMenu>,
 }
 
 impl ScriptRun {
@@ -131,6 +132,7 @@ impl ScriptRun {
             text_input_requests: Vec::new(),
             window_growths: Vec::new(),
             fingers_at: None,
+            menu_bar: Vec::new(),
         };
         run.take_requests();
         Ok(Some(run))
@@ -154,6 +156,7 @@ impl ScriptRun {
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
             Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
+            Step::MenuBar(menu_bar_step) => self.take_menu_bar_step(menu_bar_step),
             Step::Described(described_step) => self.take_described_step(described_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
         };
@@ -194,6 +197,12 @@ impl ScriptRun {
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
         self.note_text_input_requests(&requests);
+        if let Some(menus) = requests.iter().rev().find_map(|request| match request {
+            HostRequest::SetMenuBar(menus) => Some(menus),
+            _ => None,
+        }) {
+            self.menu_bar.clone_from(menus);
+        }
         self.window_growths
             .extend(requests.iter().filter_map(|request| match request {
                 HostRequest::GrowWindow { left, right, .. } => Some((*left, *right)),
@@ -301,32 +310,6 @@ impl ScriptRun {
         self.pointer_shape = None;
         self.clipboard.forget_requests();
         self.host.launch_again(app)
-    }
-
-    fn scroll(
-        &mut self,
-        delta: ScrollDelta,
-        phase: ScrollPhase,
-        at: Option<Point>,
-    ) -> Result<EventOutcome, String> {
-        let state = self.host.state();
-        let middle = Point::new(state.area.size.width / 2.0, state.area.size.height / 2.0);
-        let scroll = ScrollEvent {
-            delta,
-            phase,
-            position: at.unwrap_or(middle),
-            modifiers: Modifiers::NONE,
-        };
-        if state.abilities.scrolling == Scrolling::HostScroller {
-            if phase != ScrollPhase::Wheel {
-                return Err(
-                    "a host that owns its scrollers sends no trackpad input; move the scroller instead"
-                        .to_owned(),
-                );
-            }
-            return self.host.turn_platform_wheel(scroll);
-        }
-        Ok(self.host.send_scroll(scroll))
     }
 
     /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.

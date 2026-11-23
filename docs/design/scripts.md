@@ -102,8 +102,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
 | `scroll <n> lines up` or `down`, `left` or `right` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it. On a host that owns its scrollers the platform's scrollers take it: the test host moves the last set of the scrollers under it when the wheel turns mostly along its axis, and its parent otherwise, by 10 pixels a line, and reports the move settled; the Mac's driven window sends the scroll view under the mouse a wheel event of AppKit's. |
 | `scroll <n> pixels up` or `down`, `left` or `right` | A smooth wheel moves `n` pixels, at the middle of the app area or `at <x> <y>`, taken as `scroll <n> lines` is |
-| `fingers down` | Fingers touch the trackpad, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it: a `FingerStart` with no movement. The moves and the lift that follow are at the same place. Only a host that makes its own momentum takes them. |
-| `fingers move <n> pixels up` or `down`, `left` or `right` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
+| `fingers down` | Fingers touch the trackpad, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it: a `FingerStart` with no movement. The moves and the lift that follow are at the same place. On a host that owns its scrollers the platform's scrollers take the gesture as they take a wheel, deciding once, at its first move: the test host moves the scroller under it dragging, and settled as the fingers lift, and passes a gesture across the axis of every scroller it could go to on to the app as it came, with its `FingerStart` sent at that first move (`docs/design/host-contract.md`, "What no scroller takes reaches the app"); the Mac's driven window sends the scroll view under the mouse `AppKit`'s scroll events with the gesture's phases. |
+| `fingers move <n> pixels up` or `down`, `left` or `right` | The fingers on the trackpad move `n` pixels: a `FingerMove`. The direction is the scroll's, as for `scroll`, so `fingers move 20 pixels left` is fingers moving right with natural scrolling, which travel right in the sidebars' swipe (`docs/design/sidebars.md`). |
 | `fingers up` | The fingers lift from the trackpad: a `FingerEnd` with no movement |
 | `move scroller <name> to <offset> dragging` | The host's scroller named `name`, as the app named it and in quotes when the name holds a space, such as `notebook` or `"toolbar row"`, moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scrollers has them, and only one the app set and has not removed can move. |
 | `move scroller <name> by <distance> dragging` | The scroller named `name` moves on by `distance` from where it is, as a platform scroller's motion carries on from where the app's last `SetScroller` put it; the motion words are as in `move scroller to`. The test host plays the platform's scrollers: it keeps each `SetScroller` by its name, nests them by region, and fails the step when the app sets two that overlap without one holding the other. |
@@ -234,6 +234,16 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
 | `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
+
+### The menu bar
+
+| Step | Meaning |
+|---|---|
+| `choose menu bar item "<label>"` | The person chooses the item of the menu bar that reads `label`, by the pointer or its key: a `MenuBarItemChosen` with the action the app gave the item. Only the test host can (`docs/not-yet.md`). |
+
+| Expectation | What it checks |
+|---|---|
+| `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
 `button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is
