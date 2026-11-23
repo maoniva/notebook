@@ -1,16 +1,17 @@
-use host_contract::{ClipboardContent, ComposingClause, InputRange, PointerButton};
+use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
     Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NotebookId, Selection,
     TextOffset, TextPosition,
 };
 
-use crate::actions::{NamedAction, NotebookEnd, Sidebar};
+use crate::actions::{NamedAction, Sidebar};
 use crate::caret_movement::SelectionWithCaretGoal;
 use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
 mod applying;
+mod ask;
 mod blank_notes;
 mod caret_placing;
 mod chrome;
@@ -29,6 +30,7 @@ mod typing;
 mod window_focus;
 
 use applying::Applying;
+pub use ask::Ask;
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
@@ -268,34 +270,6 @@ pub enum ContentChange {
     Undo,
     /// Apply the patch that [`LoadedNotebook::step_to_redo`] gave.
     Redo,
-}
-
-/// What an applied action asks of the host or of the notebook view.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Ask {
-    /// Move the viewport as little as it must to show the text position, above an on-screen keyboard.
-    Reveal(TextPosition),
-    /// Jump the viewport to the start or the end of the notebook.
-    JumpToNotebookEnd(NotebookEnd),
-    /// Jump the viewport so that the note's view starts at its top.
-    JumpToNoteView(NoteId),
-    /// Write the content to the clipboard, and for a cut, delete `cut` once it is written.
-    WriteClipboard {
-        /// What to write.
-        content: ClipboardContent,
-        /// The selection a cut deletes.
-        cut: Option<Selection>,
-    },
-    /// Read the clipboard, to paste what it holds.
-    ReadClipboard,
-    /// Show the platform's edit menu.
-    ShowEditMenu,
-    /// Tell the platform the composition ended, when the app ended it.
-    EndPlatformComposing,
-    /// Tell the platform's text input that the selection changed, or the text and the selection.
-    TellTextInput(TextInputChange),
-    /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
-    RaiseKeyboard,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
