@@ -26,6 +26,12 @@ impl InterfaceModel {
         self.notebook_view_focused
     }
 
+    pub(super) const fn focus_notebook_view(&mut self, focused: bool) -> bool {
+        let changed = self.notebook_view_focused != focused;
+        self.notebook_view_focused = focused;
+        changed
+    }
+
     pub(super) fn switch_notebook(
         &mut self,
         notebook: NotebookId,

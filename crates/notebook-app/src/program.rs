@@ -17,9 +17,10 @@ use crate::{
 /// and for each frame presented, with the times, for measuring.
 pub const FRAME_LOG_VARIABLE: &str = "NOTEBOOK_FRAME_LOG";
 
-/// The environment variable that fixes the time a program passes to the app at launch, in milliseconds since the
-/// Unix epoch, in place of the wall clock's, so that what a run shows from the clock, such as a note list row's time,
-/// is the same in every run.
+/// The environment variable that fixes the time a program passes to the app at launch.
+///
+/// It holds milliseconds since the Unix epoch, in place of the wall clock's time, so that what a run shows from the
+/// clock, such as a note list row's time, is the same in every run.
 pub const LAUNCH_TIME_VARIABLE: &str = "NOTEBOOK_LAUNCH_TIME";
 
 /// The app a program hands its host, opened from the program's arguments and environment.

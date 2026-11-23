@@ -483,9 +483,7 @@ impl InterfaceModel {
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
             Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
-            Action::FocusNotebookView(focused) => {
-                std::mem::replace(&mut changed.notebook_view_focused, focused) != focused
-            }
+            Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
             Action::ShowChrome
             | Action::RestChrome
             | Action::KeepSidebarInFull(_)
