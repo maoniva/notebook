@@ -34,7 +34,6 @@ pub(super) struct AppSettings {
 }
 
 impl AppSettings {
-    /// The settings the scene gives the app.
     pub(super) const fn of(scene: &Scene) -> Self {
         Self {
             launched_at: scene.launched_at,
@@ -45,17 +44,13 @@ impl AppSettings {
     }
 }
 
-/// What the app a run launches syncs through.
 pub(super) enum LaunchedSync<'a> {
     Nothing,
-    /// The engine of a device of a script of several devices.
     Device(&'a mut DeviceSync),
-    /// A scripted sync engine, made anew at each launch and kept here.
     Scripted(&'a mut Option<ScriptedSync>),
 }
 
 impl<'a> LaunchedSync<'a> {
-    /// A device's engine when the run is a device's, else a scripted engine kept in `scripted` when `scripted_wanted`.
     pub(super) const fn chosen(
         device: Option<&'a mut DeviceSync>,
         scripted_wanted: bool,
