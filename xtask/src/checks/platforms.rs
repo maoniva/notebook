@@ -18,6 +18,7 @@ pub const CHECK: Check = Check {
          and the test-only crates but the platform crates, Objective-C method names in defined classes, which system versions have an \
          API, and running (docs/research/apple-check-from-linux.md)",
     ),
+    reads_docs: false,
     run,
 };
 

@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "The checks that enforce the architecture's rules, run as `cargo xtask check`, and the speed measurements, run as `cargo xtask speed`."
+description = "The checks that enforce the architecture's rules, run as `cargo xtask check`, the choice of what a push runs, made by `cargo xtask push-needs`, and the speed measurements, run as `cargo xtask speed`."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

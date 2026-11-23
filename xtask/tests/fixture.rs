@@ -155,27 +155,73 @@ impl Fixture {
     }
 
     pub fn check(&self, checks: &[&str]) -> CheckOutcome {
-        self.write();
-        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
-            .arg("check")
-            .args(checks)
-            .current_dir(&self.root)
-            .env("CARGO_TARGET_DIR", self.root.join("target"))
-            .output()
-            .unwrap();
-        CheckOutcome {
-            succeeded: output.status.success(),
-            output: String::from_utf8(output.stdout).unwrap()
-                + &String::from_utf8(output.stderr).unwrap(),
-        }
+        self.xtask("check", checks)
     }
 
     pub fn speed(&self, arguments: &[&str]) -> CheckOutcome {
+        self.xtask("speed", arguments)
+    }
+
+    pub fn push_needs(&self, commits: &[&str]) -> CheckOutcome {
+        self.xtask("push-needs", commits)
+    }
+
+    /// Writes the files added since the last commit and commits them, with every file the fixture has written,
+    /// returning the commit's hash.
+    pub fn commit(&mut self) -> String {
         self.write();
-        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
-            .arg("speed")
+        self.files.clear();
+        self.git(&["add", "--all"]);
+        self.git(&["commit", "--quiet", "--allow-empty", "--message", "fixture"]);
+        self.git(&["rev-parse", "HEAD"]).trim().to_owned()
+    }
+
+    pub fn remove(&self, path: &str) {
+        fs::remove_file(self.root.join(path)).unwrap();
+    }
+
+    fn git(&self, arguments: &[&str]) -> String {
+        fs::create_dir_all(&self.root).unwrap();
+        if !self.root.join(".git").exists() {
+            self.run_git(&["init", "--quiet"]);
+        }
+        self.run_git(arguments)
+    }
+
+    fn run_git(&self, arguments: &[&str]) -> String {
+        let output = Command::new("git")
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.com",
+            ])
+            .args([
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
             .args(arguments)
             .current_dir(&self.root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "git {arguments:?} failed: {output:?}"
+        );
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn xtask(&self, command: &str, arguments: &[&str]) -> CheckOutcome {
+        self.write();
+        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .arg(command)
+            .args(arguments)
+            .current_dir(&self.root)
+            .env("CARGO_TARGET_DIR", self.root.join("target"))
             .output()
             .unwrap();
         CheckOutcome {
