@@ -538,7 +538,8 @@ to the storage thread, as one request of storage's own did in this note's first 
 - **Part work never writes a notebook, note or block.** `PartTransaction` gives no way to. Content from another
   device is written by storage's own request, `ApplyRemoteChange` ("Applying a slice"), which the interface thread
   sends.
-- **Part work is short.** A piece reads or writes at most 64 rows, so a save sent behind it waits under 1 ms; the
+- **Part work is short.** A piece reads or writes at most 64 rows, of tables no trigger follows, so a save sent
+  behind it waits well under the 4 ms a slice may take; the
   speed check measures saves while a pull is applied.
 - **Rule 4 gains one place.** Database queries appear in `notebook-store`, and in `notebook-sync`'s module of
   statements for its own tables, `crates/notebook-sync/src/sync_tables.rs`, which the check `database-queries`
@@ -640,13 +641,16 @@ Why the wait for `ApplyRemoteChange`. Every save of the open library is sent by 
 storage thread, in order. If the interface sent the request and carried on, a save sent after it could write a
 block from before the remote change over the merge. Waiting means nothing else is sent between writing a remote
 change and taking it into the open library. A slice of 32 rows is a write like a save of a few blocks; the budget
-below asks it to take under 1 ms, and as measured by #151 it does not ("What sync will need" in
-`docs/design/storage.md`: a median of 3 to 9 ms with every trigger, of which the change queue's are a small part). This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
+below asks it to take 95 in 100 within 4 ms, a quarter of a frame, and as measured it does not: no slice size of 4 or
+more holds that in every run on the Linux machine ("What sync will need" in `docs/design/storage.md`;
+`docs/not-yet.md`). This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
 save.
 
 **A slice never keeps a save waiting longer than one slice.** The storage thread does one request at a time, so a
-save sent while a slice is written waits for it. A slice is 32 records so that it costs under 1 ms on the Linux
-machine; the sync thread's own part work reads at most 64 rows for the same reason. Budgets to add to
+save sent while a slice is written waits for it. A slice is meant to be as many records as cost 95 in 100 within 4 ms
+on the Linux machine; it is 32 until the owner chooses a size, since none of 4 or more holds that in every run. The
+sync thread's own part work reads at most 64 rows for the same reason; its rows are the change queue's and the
+engine's own tables', which no trigger follows. Budgets to add to
 `docs/architecture.md`, measured by `livetree task speed` while 20,000 records of the large generated library are
 pulled and applied:
 
@@ -655,7 +659,7 @@ pulled and applied:
 | Saving 3 unsaved blocks while a pull is applied | 95 in 100 within 3 ms, as now |
 | The work for one keystroke while a pull is applied | 95 in 100 within 3 ms, as now |
 | Taking in one remote change on the interface thread, from the wake to its patch applied, laying out what is loaded, when it forces no save | 95 in 100 within 2 ms |
-| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 1 ms |
+| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 4 ms |
 
 A remote change that forces a save adds that save, which has the budget of the first row. The slice size is a
 count, not a time, so a test with a fixed clock applies the same slices every run. If the budget fails, the count
