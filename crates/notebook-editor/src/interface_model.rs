@@ -23,6 +23,7 @@ mod note_ends;
 mod platform_selection_drag;
 mod sidebars;
 mod typing;
+mod window_focus;
 
 use applying::Applying;
 pub use composing::Composition;
@@ -484,11 +485,6 @@ impl InterfaceModel {
         changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;
         Ok(applying.finish(taken))
-    }
-
-    const fn focus_window(&mut self, focus: WindowFocus) -> bool {
-        self.window_focused = matches!(focus, WindowFocus::Gained);
-        true
     }
 
     const fn set_toolbar(&mut self, toolbar: ToolbarShowing) -> bool {
