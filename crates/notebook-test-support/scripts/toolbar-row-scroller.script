@@ -90,7 +90,7 @@ expect control for bold at 89 55, 26 by 26
 expect scroller moves "toolbar row" none
 
 # A move of the notebook's scroller by the person hides the toolbar and removes the row's scroller.
-move scroller notebook by 10 dragging
+move scroller notebook by -10 dragging
 refresh
 expect no toolbar
 expect no scroller "toolbar row"

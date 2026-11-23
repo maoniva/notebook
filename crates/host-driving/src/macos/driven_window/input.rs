@@ -160,6 +160,7 @@ impl<A: App> DrivenWindow<A> {
             self.frame_log
                 .write_line(&format!("pointer shape shown: {shape:?}"));
         }
+        self.grow_as_the_app_asked();
     }
 
     fn send_mouse(&mut self, phase: PointerPhase, button: Option<PointerButton>) -> EventOutcome {
