@@ -1,0 +1,31 @@
+# A blank note that vanishes takes with it the undo steps of what was typed in it and erased, so Undo goes on to the
+# step before them, in another note, and the note stays gone.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+type " and bread"
+expect note 2 blocks body "Milk and bread"
+press keys for new note
+type "Tea"
+press keys for delete backward
+press keys for delete backward
+press keys for delete backward
+expect note 3 blocks body ""
+
+click list row 1
+expect note count 2
+press keys for undo
+expect handled
+expect note count 2
+expect note 2 blocks body "Milk"
+press keys for redo
+expect note 2 blocks body "Milk and bread"
+refresh

@@ -8,7 +8,8 @@
 //! scroller where the host has scrollers and with momentum of its own where it has none. [`Sidebars`] divides the
 //! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
 //! narrower by their inner edges, and ask the host for a wider window when there is no room. A [`List`] shows rows of one
-//! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. Every size, colour and timing comes from its [`Theme`], whose
+//! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButton`] is a
+//! button with a picture and no bar, as a sidebar's header holds. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
 //! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
@@ -18,6 +19,7 @@ mod describing;
 mod eased;
 mod easing;
 mod fade;
+mod header_button;
 mod list;
 mod picture;
 mod plus;
@@ -36,6 +38,7 @@ pub use describing::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
+pub use header_button::{HeaderButton, HeaderButtonPlace, HeaderButtonResponse};
 pub use list::{List, ListActivation, ListPlace, ListResponse, ListRow};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};

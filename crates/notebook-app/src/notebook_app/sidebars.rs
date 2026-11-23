@@ -25,6 +25,7 @@ use crate::environment::TextColumn;
 pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
+    pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
@@ -201,6 +202,9 @@ impl NotebookApp {
             time,
             kind: HostEventKind::Pointer(*pointer),
         };
+        if let Some(outcome) = self.notes_header_takes_pointer(pointer, time) {
+            return Some(outcome);
+        }
         if let Some(outcome) = self.note_list_takes_event(&event) {
             return Some(outcome);
         }
