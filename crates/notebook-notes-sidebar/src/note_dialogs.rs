@@ -5,11 +5,11 @@ use interface_kit::{
 };
 use notebook_model::NoteId;
 
+use crate::dialog_buttons::{CANCEL, CONFIRM};
+
 /// The id the note dialogs are described with.
 pub const NOTE_DIALOG: ControlId = ControlId::new("note dialog", 0);
 
-const CANCEL: u32 = 0;
-const CONFIRM: u32 = 1;
 const BLANK_NOTE: &str = "New Note";
 
 /// What a note dialog asks before it is done.

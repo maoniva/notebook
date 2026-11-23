@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size};
 use text_layout::TextColours;
 
 use super::{Calendar, CalendarDay, CalendarPart, WordsKind};
-use crate::list::drawing::rounded_path;
+use crate::outline::rounded_path;
 use crate::{Picture, PictureStep};
 
 const CHEVRON_LEFT: Picture = Picture {
@@ -49,7 +49,7 @@ impl Calendar {
             month.draw(
                 Point::new(
                     self.origin.x,
-                    (self.origin.y + (header - line) / 2.0).round(),
+                    crate::centring::centred_start(self.origin.y, header, line),
                 ),
                 self.colours(self.theme.ink),
                 display_list,
@@ -101,7 +101,10 @@ impl Calendar {
             let left = f32::from(u8::try_from(column).unwrap_or(0)).mul_add(day, self.origin.x)
                 + (day - words.width()) / 2.0;
             words.draw(
-                Point::new(left.round(), (top + (room - line) / 2.0).round()),
+                Point::new(
+                    left.round(),
+                    crate::centring::centred_start(top, room, line),
+                ),
                 self.colours(self.theme.secondary_ink),
                 display_list,
             );
@@ -160,8 +163,8 @@ impl Calendar {
         let ink = if chosen { theme.panel_fill } else { theme.ink };
         words.draw(
             Point::new(
-                (rect.origin.x + (rect.size.width - words.width()) / 2.0).round(),
-                (rect.origin.y + (rect.size.height - line) / 2.0).round(),
+                crate::centring::centred_start(rect.origin.x, rect.size.width, words.width()),
+                crate::centring::centred_start(rect.origin.y, rect.size.height, line),
             ),
             self.colours(ink),
             display_list,

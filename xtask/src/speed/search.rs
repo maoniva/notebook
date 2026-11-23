@@ -13,14 +13,15 @@ pub const MEASUREMENT: Measurement = Measurement {
     summary: "types searches into the notes sidebar's search field over the large generated library",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const LOG_FILE: &str = "search.log";
 const BUDGET_ROW: &str = "Searching";
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     let log_path = folder.join(LOG_FILE);
     let log = File::create(&log_path)
         .map_err(|error| format!("cannot make {}: {error}", log_path.display()))?;

@@ -45,3 +45,7 @@ expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
 refresh
 expect toolbar at 12 199 296 by 36
 expect control for bold at 119 204, 26 by 26
+
+# What moves finishes, so that the script ends with the app at rest.
+wait 400 ms
+refresh

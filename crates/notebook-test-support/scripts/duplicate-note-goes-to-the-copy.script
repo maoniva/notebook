@@ -10,7 +10,7 @@ note
   bullet indent 1 "From the shop" italic 5 to 13
 note
   body "Wednesday"
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app

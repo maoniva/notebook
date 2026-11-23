@@ -3,14 +3,13 @@ use interface_kit::{
     ControlId, Dialog, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogResponse,
     FieldHost, Theme,
 };
-use notebook_model::{NotebookId, NotebookNameProblem, notebook_name};
-use notebook_store::NotebookSummary;
+use notebook_model::{NotebookNameProblem, notebook_name};
+
+use crate::LibraryNotebooks;
+use crate::dialog_buttons::{CANCEL, CONFIRM};
 
 /// The id the notebook dialogs are described with.
 pub const NOTEBOOK_DIALOG: ControlId = ControlId::new("notebook dialog", 0);
-
-const CANCEL: u32 = 0;
-const CONFIRM: u32 = 1;
 
 /// Which notebook dialog shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +20,17 @@ pub enum NotebookDialogKind {
     Rename,
     /// Delete Notebook…: asks first.
     Delete,
+}
+
+/// What a notebook dialog is shown about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotebookDialogScene<'a> {
+    /// Which dialog it is.
+    pub kind: NotebookDialogKind,
+    /// Every notebook of the library and the current one, which the dialog is about.
+    pub notebooks: LibraryNotebooks<'a>,
+    /// How many of the current notebook's notes are in Recently Deleted, which deleting it deletes too.
+    pub deleted_note_count: u64,
 }
 
 /// What a person answered in a notebook dialog.
@@ -48,7 +58,7 @@ pub struct NotebookDialogResponse {
 /// The dialogs the notebook switcher's menu opens.
 ///
 /// New Notebook… and Rename Notebook… ask for a name and say why one is not allowed, and Delete Notebook… names the
-/// notebook and how many notes it holds and says they are deleted for good. A name is checked against every other
+/// notebook and how many notes it holds, counting those in its Recently Deleted, and says they are deleted for good. A name is checked against every other
 /// notebook's, by `notebook-model`'s rule.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotebookDialog {
@@ -58,63 +68,20 @@ pub struct NotebookDialog {
 }
 
 impl NotebookDialog {
-    /// Shows the dialog of `kind` at `time` about the current notebook `current`, among `notebooks`, every notebook
-    /// of the library.
+    /// Shows the dialog `scene` says at `time`.
     #[must_use]
-    pub fn show(
-        kind: NotebookDialogKind,
-        (notebooks, current): (&[NotebookSummary], Option<NotebookId>),
-        theme: Theme,
-        time: HostTime,
-    ) -> Self {
-        let current_summary = notebooks
-            .iter()
-            .find(|notebook| Some(notebook.id) == current);
-        let current_name = current_summary.map_or("", |notebook| notebook.name.as_str());
+    pub fn show(scene: NotebookDialogScene<'_>, theme: Theme, time: HostTime) -> Self {
+        let LibraryNotebooks {
+            all: notebooks,
+            current,
+        } = scene.notebooks;
+        let kind = scene.kind;
         let other_names = notebooks
             .iter()
             .filter(|notebook| kind == NotebookDialogKind::New || Some(notebook.id) != current)
             .map(|notebook| notebook.name.clone())
             .collect();
-        let name_field = |text: &str| DialogBody::TextField {
-            text: text.to_owned(),
-            placeholder: "Name".to_owned(),
-            label: "Name".to_owned(),
-        };
-        let content = match kind {
-            NotebookDialogKind::New => DialogContent {
-                id: NOTEBOOK_DIALOG,
-                title: "New Notebook".to_owned(),
-                message: None,
-                body: name_field(""),
-                buttons: vec![
-                    button(CANCEL, "Cancel", DialogButtonKind::Cancel),
-                    button(CONFIRM, "Create", DialogButtonKind::Default),
-                ],
-            },
-            NotebookDialogKind::Rename => DialogContent {
-                id: NOTEBOOK_DIALOG,
-                title: "Rename Notebook".to_owned(),
-                message: None,
-                body: name_field(current_name),
-                buttons: vec![
-                    button(CANCEL, "Cancel", DialogButtonKind::Cancel),
-                    button(CONFIRM, "Rename", DialogButtonKind::Default),
-                ],
-            },
-            NotebookDialogKind::Delete => DialogContent {
-                id: NOTEBOOK_DIALOG,
-                title: format!("Delete “{current_name}”?"),
-                message: Some(deleted_for_good(
-                    current_summary.map_or(0, |notebook| notebook.note_count),
-                )),
-                body: DialogBody::Nothing,
-                buttons: vec![
-                    button(CANCEL, "Cancel", DialogButtonKind::Cancel),
-                    button(CONFIRM, "Delete", DialogButtonKind::Destructive),
-                ],
-            },
-        };
+        let content = dialog_content(scene);
         let mut shown = Self {
             kind,
             dialog: Dialog::show(content, theme, time),
@@ -182,6 +149,57 @@ impl NotebookDialog {
                 NotebookDialogAnswer::Rename(name)
             }
         })
+    }
+}
+
+fn dialog_content(scene: NotebookDialogScene<'_>) -> DialogContent {
+    let LibraryNotebooks {
+        all: notebooks,
+        current,
+    } = scene.notebooks;
+    let current_summary = notebooks
+        .iter()
+        .find(|notebook| Some(notebook.id) == current);
+    let current_name = current_summary.map_or("", |notebook| notebook.name.as_str());
+    let name_field = |text: &str| DialogBody::TextField {
+        text: text.to_owned(),
+        placeholder: "Name".to_owned(),
+        label: "Name".to_owned(),
+    };
+    match scene.kind {
+        NotebookDialogKind::New => DialogContent {
+            id: NOTEBOOK_DIALOG,
+            title: "New Notebook".to_owned(),
+            message: None,
+            body: name_field(""),
+            buttons: vec![
+                button(CANCEL, "Cancel", DialogButtonKind::Cancel),
+                button(CONFIRM, "Create", DialogButtonKind::Default),
+            ],
+        },
+        NotebookDialogKind::Rename => DialogContent {
+            id: NOTEBOOK_DIALOG,
+            title: "Rename Notebook".to_owned(),
+            message: None,
+            body: name_field(current_name),
+            buttons: vec![
+                button(CANCEL, "Cancel", DialogButtonKind::Cancel),
+                button(CONFIRM, "Rename", DialogButtonKind::Default),
+            ],
+        },
+        NotebookDialogKind::Delete => DialogContent {
+            id: NOTEBOOK_DIALOG,
+            title: format!("Delete “{current_name}”?"),
+            message: Some(deleted_for_good(
+                current_summary.map_or(0, |notebook| notebook.note_count)
+                    + scene.deleted_note_count,
+            )),
+            body: DialogBody::Nothing,
+            buttons: vec![
+                button(CANCEL, "Cancel", DialogButtonKind::Cancel),
+                button(CONFIRM, "Delete", DialogButtonKind::Destructive),
+            ],
+        },
     }
 }
 

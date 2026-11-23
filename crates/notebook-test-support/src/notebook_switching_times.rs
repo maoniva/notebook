@@ -1,20 +1,14 @@
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use geometry::{Point, Rect, Size};
-use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
-use host_test::{TestHost, linux_desktop_state};
-use interface_kit::{DescribesControls, Role};
-use notebook_app::{NotebookApp, wall_clock};
+use interface_kit::{ControlState, Role};
 use notebook_store::{StorageAnswer, StorageRequest};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::recipe::Recipe;
+use crate::timing_host::{FRAME_INTERVAL, click, control_rect, open_app, settle};
 
-const WINDOW: Size = Size::new(1200.0, 900.0);
-const FRAME_INTERVAL: Duration = Duration::from_millis(16);
-const MOST_FRAMES_TO_SETTLE: u32 = 2000;
 const SWITCHES: u32 = 40;
 const RANDOM_SEED: u64 = 129;
 
@@ -32,15 +26,17 @@ const RANDOM_SEED: u64 = 129;
 /// Returns why when storage fails or the notebook switcher or its menu never shows.
 pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
     add_second_notebook(&library_file)?;
-    let storage = start_storage_thread().map_err(|error| error.to_string())?;
-    let app = NotebookApp::new(storage, library_file, wall_clock(), RANDOM_SEED);
-    let mut host = TestHost::new(app, linux_desktop_state(WINDOW));
+    let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);
     for _ in 0..SWITCHES {
-        let switcher = control_rect(&host, Role::MenuButton, None)?;
+        let switcher = control_rect(&host, "notebook switcher", |description| {
+            description.role == Role::MenuButton
+        })?;
         click(&mut host, switcher);
         settle(&mut host);
-        let other = control_rect(&host, Role::MenuItem, Some(false))?;
+        let other = control_rect(&host, "other notebook's menu item", |description| {
+            description.role == Role::MenuItem && !description.states.contains(ControlState::On)
+        })?;
         let started = Instant::now();
         click(&mut host, other);
         host.advance_time(FRAME_INTERVAL);
@@ -73,51 +69,4 @@ fn add_second_notebook(library_file: &std::path::Path) -> Result<(), String> {
     }
     ask(StorageRequest::Close)?;
     Ok(())
-}
-
-fn control_rect(
-    host: &TestHost<NotebookApp>,
-    role: Role,
-    checked: Option<bool>,
-) -> Result<Rect, String> {
-    host.app()
-        .control_descriptions()
-        .as_slice()
-        .iter()
-        .find(|description| {
-            description.role == role
-                && checked.is_none_or(|checked| {
-                    description.states.contains(interface_kit::ControlState::On) == checked
-                })
-        })
-        .map(|description| description.rect)
-        .ok_or_else(|| format!("no {role:?} shows"))
-}
-
-fn click(host: &mut TestHost<NotebookApp>, rect: Rect) {
-    let middle = Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
-    );
-    for phase in [PointerPhase::Down, PointerPhase::Up] {
-        host.send_pointer(PointerEvent {
-            pointer: PointerId(0),
-            kind: PointerKind::Mouse,
-            phase,
-            position: middle,
-            button: Some(PointerButton::Primary),
-            modifiers: Modifiers::NONE,
-        });
-    }
-}
-
-fn settle(host: &mut TestHost<NotebookApp>) {
-    for _ in 0..MOST_FRAMES_TO_SETTLE {
-        std::thread::sleep(Duration::from_millis(1));
-        host.pass_thread_wakes();
-        host.advance_time(FRAME_INTERVAL);
-        if host.refresh().is_none() {
-            return;
-        }
-    }
 }

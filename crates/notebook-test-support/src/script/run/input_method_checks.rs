@@ -2,6 +2,7 @@ use geometry::Rect;
 use host_contract::{InputOffset, InputRange, TextInputDocument};
 
 use super::ScriptRun;
+use crate::script::steps::DrawnFill;
 
 impl ScriptRun {
     pub(super) fn check_composing_range(&self, expected: Option<InputRange>) -> Result<(), String> {
@@ -53,11 +54,25 @@ impl ScriptRun {
         ))
     }
 
-    pub(super) fn check_selection_drawn(&self, expected: &[Rect]) -> Result<(), String> {
+    pub(super) fn check_fills_drawn(
+        &self,
+        fill: DrawnFill,
+        expected: &[Rect],
+    ) -> Result<(), String> {
+        let what = match fill {
+            DrawnFill::Selection => "the selection",
+            DrawnFill::FoundWord => "the found word",
+        };
         if !self.host.has_drawn_frame() {
-            return Err("expected a selection drawn, but no frame has been drawn".to_owned());
+            return Err(format!(
+                "expected {what} drawn, but no frame has been drawn"
+            ));
         }
-        let drawn = self.host.app().selection_rects_drawn();
+        let app = self.host.app();
+        let drawn = match fill {
+            DrawnFill::Selection => app.selection_rects_drawn(),
+            DrawnFill::FoundWord => app.found_word_rects_drawn(),
+        };
         if drawn == expected {
             return Ok(());
         }
@@ -72,7 +87,7 @@ impl ScriptRun {
                 .join(", ")
         };
         Err(format!(
-            "expected the selection drawn {}, but the last frame drew {}",
+            "expected {what} drawn {}, but the last frame drew {}",
             said(expected),
             said(drawn)
         ))

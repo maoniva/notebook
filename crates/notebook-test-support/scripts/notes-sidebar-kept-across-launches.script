@@ -1,7 +1,7 @@
 # The notes sidebar's width and whether it is open are saved on the device when the window closes, and come back at
 # the next launch.
 library small
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app

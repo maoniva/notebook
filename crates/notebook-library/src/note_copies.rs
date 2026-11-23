@@ -3,6 +3,19 @@ use notebook_store::{NotePart, NoteRequest, NoteSummary, NoteToPut, StorageReque
 
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
 
+/// A copy to make of a note of the open notebook.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteCopy {
+    /// The note copied.
+    pub of: NoteId,
+    /// The notebook the copy goes to.
+    pub to: NotebookId,
+    /// The copy's id.
+    pub copy: NoteId,
+    /// The loaded block the loaded blocks stay one run beside, when the copy joins the open notebook.
+    pub kept: Option<BlockId>,
+}
+
 impl OpenLibrary {
     /// Moves `note` out of the open notebook into the notebook `to` at `time`, with its blocks, its created, modified
     /// and written times and its saved heights as they are. It leaves the notes and the loaded blocks, and the undo
@@ -12,12 +25,12 @@ impl OpenLibrary {
             return false;
         };
         self.saving
-            .note_note_put_outside(note_to_put(&summary, to), time);
+            .keep_note_put_outside(note_to_put(&summary, to), time);
         self.count_note_in(to);
         true
     }
 
-    /// Makes a note like `of`, a note of the open notebook, in the notebook `to` at `time`, as the note `copy`, each block under the id `next_block_id` gives next: every block
+    /// Makes the copy `note_copy` says at `time`, each block under the id `next_block_id` gives next: every block
     /// with its order key, kind, checked state, indent, text and spans as they are. The copy keeps `of`'s created and
     /// written times, is modified at `time` and has no saved height. In the open notebook it joins the notes where
     /// the note order places it, and the loaded blocks stay one run beside `kept`.
@@ -26,10 +39,11 @@ impl OpenLibrary {
     /// first. The copy is unsaved until a save is answered. Says whether it was made.
     pub fn copy_note(
         &mut self,
-        (of, to): (NoteId, NotebookId),
-        (copy, next_block_id): (NoteId, &mut dyn FnMut() -> BlockId),
-        (kept, time): (Option<BlockId>, Time),
+        note_copy: NoteCopy,
+        next_block_id: &mut dyn FnMut() -> BlockId,
+        time: Time,
     ) -> bool {
+        let NoteCopy { of, to, copy, kept } = note_copy;
         if self.saving.holds_unsaved_content() {
             return false;
         }
@@ -58,14 +72,14 @@ impl OpenLibrary {
             height: None,
             ..original
         };
-        self.saving.note_blocks_copied(&copied, time);
+        self.saving.keep_blocks_copied(&copied, time);
         if self.notebook.as_ref().is_some_and(|open| open.id == to) {
             self.put_note_in_order(summary);
-            self.saving.note_note_restored(copy, time);
+            self.saving.keep_note_restored(copy, time);
             self.keep_run_after_notes_moved(kept);
         } else {
             self.saving
-                .note_note_put_outside(note_to_put(&summary, to), time);
+                .keep_note_put_outside(note_to_put(&summary, to), time);
             self.count_note_in(to);
         }
         true

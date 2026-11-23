@@ -393,7 +393,7 @@ impl TextField {
         let line_height = f32::from(self.theme.sizes.text_field.line_height);
         Point::new(
             room.origin.x - self.scroll_x,
-            (self.rect.origin.y + (self.rect.size.height - line_height) / 2.0).round(),
+            crate::centring::centred_start(self.rect.origin.y, self.rect.size.height, line_height),
         )
     }
 

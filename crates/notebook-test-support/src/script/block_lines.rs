@@ -1,7 +1,8 @@
 use notebook_model::{Formats, Indent, Kind, Span};
 
 use crate::script::launch_time::utc_time;
-use crate::script::steps::{Expectation, SavingExpectation, Step};
+use crate::script::list_drag_steps::ListDragExpectation;
+use crate::script::steps::{BlockName, Expectation, SavingExpectation, Step};
 use crate::script::words::{Values, Word, match_phrase};
 
 /// The words for each kind, which start a block line.
@@ -190,6 +191,15 @@ pub fn read_expect_note(values: &mut Values) -> Result<Step, String> {
         return Ok(Step::Expect(Expectation::NoteBlocks { note, blocks }));
     }
     values.exactly("block")?;
+    if !values.next_is("ids") {
+        let block = values.number("a block's number in its note, from 1")?;
+        values.exactly("drawn")?;
+        values.exactly("at")?;
+        let y = values.number("a y in pixels")?;
+        return Ok(Step::Expect(Expectation::ListDrag(
+            ListDragExpectation::NamedBlockTop(BlockName { note, block }, y),
+        )));
+    }
     values.exactly("ids")?;
     let mut ids = Vec::new();
     for id_words in values.rest().split(|word| !word.quoted && word.text == ",") {

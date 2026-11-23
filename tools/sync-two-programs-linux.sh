@@ -77,7 +77,7 @@ blocks_holding_text() {
 start_program first
 first_pid=$!
 wait_for_frame first
-first_window=$(DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" | head -n 1)
+first_window=$(DISPLAY="$display" xdotool search --sync --name "^Notebook$" | head -n 1)
 waited=0
 until [ "$(library_joined first)" = 1 ]; do
     sleep 0.1

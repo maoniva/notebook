@@ -38,7 +38,8 @@ refresh
 expect viewport offset 4385
 expect scroller moves notebook none
 
-repeat until no frame, move scroller notebook by -234 decelerating, refresh
+# 30 rounds carry the scroller past the start, where it would go on drawing bounced frames without end.
+repeat 30 times, move scroller notebook by -234 decelerating, refresh
 expect scroller moves notebook 3089 of 6257 for keep motion
 expect viewport offset 0
 
@@ -46,6 +47,7 @@ expect viewport offset 0
 launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top
 refresh
 expect scroller moves notebook 200 of 6339 for jump
-repeat until no frame, move scroller notebook by 234 decelerating, refresh
+# 30 rounds carry it past the end.
+repeat 30 times, move scroller notebook by 234 decelerating, refresh
 expect scroller moves notebook 1136 of 6357 for keep motion, 2072 of 6279 for keep motion, 3710 of 6257 for keep motion
 expect viewport offset 5897

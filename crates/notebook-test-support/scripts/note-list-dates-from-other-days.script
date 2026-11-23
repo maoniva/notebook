@@ -1,7 +1,7 @@
 # A note list row's date is the month and day for a note created earlier this year.
 note
   body "From the first of January"
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app

@@ -40,6 +40,7 @@ mod keyboard_focus;
 mod keys;
 mod kinds;
 mod list_dragging;
+mod menu_bar;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
@@ -48,7 +49,6 @@ mod note_copying;
 mod note_deleting;
 mod note_list;
 mod note_order;
-mod notebook_menu;
 mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
@@ -56,6 +56,7 @@ mod saving;
 mod search;
 mod selecting;
 mod selection_reading;
+mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;
 mod switching_notebooks;
@@ -160,7 +161,7 @@ pub struct NotebookApp {
     library: OpenLibrary,
     fonts: Fonts,
     layout_fingerprint: [u8; 8],
-    launch_time: Time,
+    wall_clock: saving::WallClock,
     new_ids: NewIds,
     last_event_time: HostTime,
     host_state: Option<HostState>,
@@ -172,6 +173,7 @@ pub struct NotebookApp {
     notebook_view_scrolling: NotebookViewScrolling,
     scroll_speed: ScrollSpeed,
     far_read_place: Option<EstimatedPlace>,
+    found_word_shown: Option<(BlockId, std::ops::Range<usize>)>,
     kept_frame: KeptFrame,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
@@ -219,7 +221,7 @@ impl NotebookApp {
             library: OpenLibrary::open(storage, library_path),
             fonts,
             layout_fingerprint,
-            launch_time,
+            wall_clock: saving::WallClock::running_from(launch_time),
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
             host_state: None,
@@ -231,6 +233,7 @@ impl NotebookApp {
             notebook_view_scrolling: NotebookViewScrolling::default(),
             scroll_speed: ScrollSpeed::default(),
             far_read_place: None,
+            found_word_shown: None,
             kept_frame: KeptFrame::default(),
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,
@@ -338,7 +341,7 @@ impl NotebookApp {
             environment: self.storage_environment(environment),
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen,
-            now: self.launch_time,
+            now: self.wall_clock.launch_time,
         });
         self.requests.push(HostRequest::Frame);
         self.tell_engine_in_front_or_close_where_no_secrets_are_kept();
@@ -410,7 +413,7 @@ impl NotebookApp {
                 return self.take_service_reply(id, result, event.time);
             }
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
-            _ => return EventOutcome::Ignored,
+            ref other => return self.take_menu_bar_choice(other, event.time),
         }
         EventOutcome::Handled
     }

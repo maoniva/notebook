@@ -15,7 +15,8 @@ static SWEPT_AREAS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 ///
 /// It is removed when dropped, unless the thread is panicking, as it is when a test fails: then it is kept and its
 /// path printed. [`ScratchFolder::keep`] keeps it in any case. The first folder a process makes in an area sweeps
-/// that area of folders more than a day old, which a run that was killed leaves.
+/// that area of folders more than a day old, which a run that was killed leaves. A folder of that name left by an
+/// earlier process that had the same process id, such as a failed script's kept library, is passed over, not removed.
 #[derive(Debug)]
 pub struct ScratchFolder {
     path: PathBuf,
@@ -31,16 +32,19 @@ impl ScratchFolder {
     pub fn new(area: &str) -> std::io::Result<Self> {
         let area_folder = Path::new(SCRATCH_ROOT).join(area);
         sweep_once(area, &area_folder);
-        let path = area_folder.join(format!(
-            "{}-{}",
-            std::process::id(),
-            NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)
-        ));
-        if path.exists() {
-            std::fs::remove_dir_all(&path)?;
+        std::fs::create_dir_all(&area_folder)?;
+        loop {
+            let path = area_folder.join(format!(
+                "{}-{}",
+                std::process::id(),
+                NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)
+            ));
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Ok(Self { path, kept: false }),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error),
+            }
         }
-        std::fs::create_dir_all(&path)?;
-        Ok(Self { path, kept: false })
     }
 
     /// The folder's path.

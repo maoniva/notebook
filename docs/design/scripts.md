@@ -22,7 +22,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   a driven window. `livetree task drive` runs every script on
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
-  such as `appearance changes to dark` or `window grows never`, since a real window's platform decides those itself. Each script's saved frames, frame log and report go to
+  such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, since a
+  real window's platform decides those itself. Each script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/driven/<name>/`.
 
 ## The shape of a script
@@ -104,8 +105,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
 | `scroll <n> lines up` or `down`, `left` or `right` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it. On a host that owns its scrollers the platform's scrollers take it: the test host moves the last set of the scrollers under it when the wheel turns mostly along its axis, and its parent otherwise, by 10 pixels a line, and reports the move settled; the Mac's driven window sends the scroll view under the mouse a wheel event of AppKit's. |
 | `scroll <n> pixels up` or `down`, `left` or `right` | A smooth wheel moves `n` pixels, at the middle of the app area or `at <x> <y>`, taken as `scroll <n> lines` is |
-| `fingers down` | Fingers touch the trackpad, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it: a `FingerStart` with no movement. The moves and the lift that follow are at the same place. Only a host that makes its own momentum takes them. |
-| `fingers move <n> pixels up` or `down`, `left` or `right` | The fingers on the trackpad move `n` pixels: a `FingerMove` |
+| `fingers down` | Fingers touch the trackpad, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it: a `FingerStart` with no movement. The moves and the lift that follow are at the same place. On a host that owns its scrollers the platform's scrollers take the gesture as they take a wheel, deciding once, at its first move: the test host moves the scroller under it dragging, and settled as the fingers lift, and passes a gesture across the axis of every scroller it could go to on to the app as it came, with its `FingerStart` sent at that first move (`docs/design/host-contract.md`, "What no scroller takes reaches the app"); the Mac's driven window sends the scroll view under the mouse `AppKit`'s scroll events with the gesture's phases. |
+| `fingers move <n> pixels up` or `down`, `left` or `right` | The fingers on the trackpad move `n` pixels: a `FingerMove`. The direction is the scroll's, as for `scroll`, so `fingers move 20 pixels left` is fingers moving right with natural scrolling, which travel right in the sidebars' swipe (`docs/design/sidebars.md`). |
 | `fingers up` | The fingers lift from the trackpad: a `FingerEnd` with no movement |
 | `move scroller <name> to <offset> dragging` | The host's scroller named `name`, as the app named it and in quotes when the name holds a space, such as `notebook` or `"toolbar row"`, moves; `decelerating`, `animating` and `settled` say why, as `ScrollerMotion` does. Only a host that owns its scrollers has them, and only one the app set and has not removed can move. |
 | `move scroller <name> by <distance> dragging` | The scroller named `name` moves on by `distance` from where it is, as a platform scroller's motion carries on from where the app's last `SetScroller` put it; the motion words are as in `move scroller to`. The test host plays the platform's scrollers: it keeps each `SetScroller` by its name, nests them by region, and fails the step when the app sets two that overlap without one holding the other. |
@@ -126,7 +127,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `input method replaces <start> to <end> with "<text>"` | An input method replaces that range of the input text, in bytes, wherever the selection is, as macOS's and iOS's may |
 | `platform selects <anchor> to <head>` | The platform moves the selection to that selection anchor and head, in bytes of the input text, through the text input document, as its selection gestures do |
 | `platform asks for edit menu`, `platform asks for edit menu after a tap in place` | The platform would show its own edit menu now, as iOS does when the person selects text or taps the caret where it already is: an `EditMenuWanted` event, with `after_tap_in_place` when a short tap left the selection as it was |
-| `platform starts dragging the selection`, `platform stops dragging the selection` | A finger begins dragging the selection by a gesture of the platform's, such as a selection handle, or lifts or is taken away: a `PlatformSelectionDragStarted` or `PlatformSelectionDragEnded` event. The selection itself moves with `platform selects`. |
+| `platform starts dragging the selection`, `platform stops dragging the selection` | A finger begins dragging the selection by a gesture of the platform's, such as a selection handle, or lifts or is taken away: a `PlatformSelectionDragStarted` or `PlatformSelectionDragEnded` event. The selection itself moves with `platform selects`. Only the test host can. |
 | `keyboard starts floating the caret`, `keyboard stops floating the caret` | The keyboard begins floating the caret, as the person holds its space bar and drags, or the finger lifts: a `KeyboardCaretFloatStarted` or `KeyboardCaretFloatEnded` event. The keyboard moves the selection with `platform selects`. |
 | `covered insets <top> <right> <bottom> <left>` | The platform covers the app area that far in from each edge, as a phone's status bar and home indicator do |
 | `finger down at <x> <y>`, `finger moves to <x> <y>`, `finger up at <x> <y>` | A finger touches the app area at the point, moves there or lifts there: a pointer of its own, with `PointerKind::Finger`, as a host whose platform runs its own gestures passes a touch it leaves to the app. `finger cancelled at <x> <y>` is the platform taking the finger away (`Cancel`). |
@@ -151,6 +152,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `clipboard holds a fragment of <n> body blocks counting "<text>"` | The clipboard holds a fragment in the app's own format of `n` body blocks, each the text, a space and its number from 1, with their plain text beside it, as a copy in another window of the app would leave it |
 | `clipboard holds plain text "<text>"` | The clipboard holds plain text alone, as a copy in another app would leave it; with `beside "<format>" holding "<text>"` after it, it also holds that text in a second format of that name |
 | `repeat until no frame, <step>, <step>, ...` | Takes the steps after it in turn, again and again, until a `refresh` among them draws no frame, which ends the repeat at once. The steps must hold a `refresh`, and cannot hold another repeat. A step that is not met fails the line, naming the round. It fails after 100,000 rounds. |
+| `repeat <n> times, <step>, <step>, ...` | Takes the steps after it in turn, `n` rounds, as `repeat until no frame` does but with no refresh needed: for a loop whose end is a place, such as the start of the notebook, past which a host's scroller would go on drawing frames as it bounces. |
 
 ### Expectations
 
@@ -171,6 +173,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect blocks loaded from note <n> block <n> to note <n> block <n>` | Every block of the library from the first named through the second, in notebook order, is loaded; with `and no others` after it, no other block is loaded either |
 | `expect caret drawn at <x> <y>` | The last frame drew the caret with its top left corner at that point of the app area |
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
+| `expect note <n> block <n> drawn at <y>` | How far below the top of the app area the last frame drew that block, in pixels to a hundredth; it fails when the frame did not draw it |
 | `expect blocks drawn at <y> <y> ...` | How far below the top of the app area the last frame drew each block it drew, in notebook order, in pixels to a hundredth: a list drag draws blocks away from their block tops, and a host's scroller between whole pixels draws them at its device pixel |
 | `expect lifted item drawn at <x> <y>` | The last frame drew a list item lifted by a list drag with its first block's top left corner at that point of the app area; `expect no lifted item` when it drew none |
 | `expect pointer shape <shape>` | The last pointer shape the app asked for is `arrow`, `text`, `hand`, `grab`, `grabbing` or `resize sideways` |
@@ -188,6 +191,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect caret rect at <offset> answered at <x> <y> <w> by <h>` | The caret rectangle the text input document answers at that offset, in bytes of the input text, in the app area, as a host that draws the caret is given it |
 | `expect selection rects answered <x> <y> <w> by <h>, ...` | The rectangles the text input document answers for the lines of the selection, top to bottom, as a host that draws the selection is given them; a caret gives its caret rectangle |
 | `expect selection drawn <x> <y> <w> by <h>, ...` | The rectangles the last frame filled behind the text the selection covers, in the app area, in the order it drew them, exactly as the frame holds them; `expect no selection drawn` when it filled none, as on a host that draws the selection |
+| `expect found word drawn <x> <y> <w> by <h>, ...` | The rectangles the last frame filled behind the found word of the search hit opened last, in the app area, in the order it drew them, exactly as the frame holds them; `expect no found word drawn` when it filled none |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
 | `expect block reads <read>, ...` | The reads of blocks the app sent storage since the last such expectation, in order, each `at launch`, `forward`, `backward`, `of a note` or `around a place`, and each written with a count before it, as in `20 around a place`, when it comes that many times in a row, and with `of <n> blocks` after it, as in `forward of 37 blocks`, to say how many blocks a read asked for; `expect block reads none` when it sent none |
 | `expect haptics <haptic> at <t> ms, ...` | The haptics the app asked the host to play since the last such expectation, each `armed`, `disarmed`, `lifted` or `place changed`, with the host's time when it asked, counted from the start in the script's waits; `expect haptics none` when there were none. Under a host that plays no haptics it expects none whatever it lists, since such a host gets no request, so one script checks both. |
@@ -209,6 +213,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect edit menus shown <n>` | How many times the app asked the host to show the platform's edit menu (`ShowEditMenu`) |
 | `expect control for <action> at <x> <y>, <w> by <h>` | The last frame drew the control that names the action, such as `new note`, with its top left corner at that point of the app area and that size; `expect no control for <action>` when it drew none |
 | `expect control for <action> ink at <x> <y>, <w> by <h> device pixels` | The last frame, drawn as a screen of its scale shows it, put the ink of the control that names the action in that rectangle of device pixels, counted from the app area's top left corner: the device pixels inside the circle of the control's fill that differ by more than 16 in a channel from the colour most of that circle is. It holds where a label or picture sits in its control at each scale; the control should be drawn with no fill, or with one fill across the circle |
+| `expect device pixels at <x> <y> <r> <g> <b>, <r> <g> <b>, ...` | The last frame, drawn as a screen of its scale shows it, gave the device pixels from that one rightwards, counted from the app area's top left corner, these colours, each as red, green and blue from 0 to 255: it shows how lines a fraction of a pixel apart fall on a screen's pixels |
 | `expect hit kind at <x> <y> <kind>` | What the app says lies under the point when a host asks before letting one of the platform's gestures begin: `text`, `control` or `background` |
 | `expect text input requests <request>, ...` | The text input requests the app made since the last such expectation, in order, each `start`, `stop`, `end composing`, `raise keyboard`, or `changed` and what changed, `text`, `selection` and `geometry` joined by `and`, as in `changed text and selection`; `expect text input requests none` when it made none |
 | `expect notebook height <n>` | The notebook height now, in whole pixels |
@@ -234,6 +239,16 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
 | `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
+
+### The menu bar
+
+| Step | Meaning |
+|---|---|
+| `choose menu bar item "<label>"` | The person chooses the item of the menu bar that reads `label`, by the pointer or its key: a `MenuBarItemChosen` with the action the app gave the item. Only the test host can (`docs/not-yet.md`). |
+
+| Expectation | What it checks |
+|---|---|
+| `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
 `button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is

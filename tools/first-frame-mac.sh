@@ -4,13 +4,13 @@
 # It then stops that one program, and fails unless both were seen. It refuses while a notebook-desktop already runs,
 # so that it never stops one of the owner's. tools/mac-app-linux.sh first-frame copies it to the Mac and runs it.
 #
-# Usage: tools/first-frame-mac.sh <Notebook Rust.app> <library file> <frame log to write>
+# Usage: tools/first-frame-mac.sh <Notebook.app> <library file> <frame log to write>
 set -eu
 
 . "$(dirname "$0")/mac-agent-display.sh"
 on_agent_display "$0" "$@"
 
-[ $# -eq 3 ] || { echo "usage: $0 <Notebook Rust.app> <library file> <frame log to write>" >&2; exit 2; }
+[ $# -eq 3 ] || { echo "usage: $0 <Notebook.app> <library file> <frame log to write>" >&2; exit 2; }
 bundle=$1
 library=$2
 frame_log=$3

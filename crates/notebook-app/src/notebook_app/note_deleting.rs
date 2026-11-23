@@ -3,7 +3,9 @@ use host_contract::{HostRequest, HostTime};
 use notebook_editor::{Action, NamedAction, NoteListShows};
 use notebook_library::OpenLibrary;
 use notebook_model::{NoteId, Time};
-use notebook_notes_sidebar::{NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuOffers};
+use notebook_notes_sidebar::{
+    NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening,
+};
 use notebook_store::{NotePart, NoteSummary};
 
 use super::NotebookApp;
@@ -237,12 +239,16 @@ impl NotebookApp {
         };
         let label = preview.as_deref().unwrap_or("New Note");
         let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
-        self.sidebars.note_row_menu = Some(NoteRowMenu::open(
-            (note, label, offers),
-            (at, within),
-            (theme_for(state), time),
-            &mut self.fonts,
-        ));
+        let opening = NoteRowMenuOpening {
+            note,
+            label,
+            offers,
+            at,
+            within,
+            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
+            time,
+        };
+        self.sidebars.note_row_menu = Some(NoteRowMenu::open(opening, &mut self.fonts));
         self.requests.push(HostRequest::Frame);
     }
 }

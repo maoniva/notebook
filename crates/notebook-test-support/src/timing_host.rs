@@ -1,0 +1,73 @@
+use std::time::Duration;
+
+use geometry::{Point, Rect, Size};
+use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
+use host_test::{TestHost, linux_desktop_state};
+use interface_kit::{ControlDescription, DescribesControls};
+use notebook_app::{NotebookApp, wall_clock};
+use notebook_store_sqlite::start_storage_thread;
+
+pub const WINDOW: Size = Size::new(1200.0, 900.0);
+pub const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+const MOST_FRAMES_TO_SETTLE: u32 = 2000;
+
+pub fn open_app(
+    library_file: std::path::PathBuf,
+    random_seed: u64,
+) -> Result<TestHost<NotebookApp>, String> {
+    let storage = start_storage_thread().map_err(|error| error.to_string())?;
+    let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed);
+    Ok(TestHost::new(app, linux_desktop_state(WINDOW)))
+}
+
+pub fn control_rect(
+    host: &TestHost<NotebookApp>,
+    what: &str,
+    is_it: impl Fn(&ControlDescription) -> bool,
+) -> Result<Rect, String> {
+    host.app()
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| is_it(description))
+        .map(|description| description.rect)
+        .ok_or_else(|| format!("no {what} shows"))
+}
+
+pub fn click_at(host: &mut TestHost<NotebookApp>, position: Point) {
+    for phase in [PointerPhase::Down, PointerPhase::Up] {
+        host.send_pointer(PointerEvent {
+            pointer: PointerId(0),
+            kind: PointerKind::Mouse,
+            phase,
+            position,
+            button: Some(PointerButton::Primary),
+            modifiers: Modifiers::NONE,
+        });
+    }
+}
+
+pub fn click(host: &mut TestHost<NotebookApp>, rect: Rect) {
+    click_at(
+        host,
+        Point::new(
+            rect.origin.x + rect.size.width / 2.0,
+            rect.origin.y + rect.size.height / 2.0,
+        ),
+    );
+}
+
+pub fn settle(host: &mut TestHost<NotebookApp>) {
+    settle_until(host, |_| true);
+}
+
+pub fn settle_until(host: &mut TestHost<NotebookApp>, ready: impl Fn(&NotebookApp) -> bool) {
+    for _ in 0..MOST_FRAMES_TO_SETTLE {
+        std::thread::sleep(Duration::from_millis(1));
+        host.pass_thread_wakes();
+        host.advance_time(FRAME_INTERVAL);
+        if host.refresh().is_none() && ready(host.app()) {
+            return;
+        }
+    }
+}

@@ -971,7 +971,7 @@ time (`OpenLibrary::keep_current_notebook`), so a save always carries the others
 
 ## Searching
 
-Search finds the notes of one notebook that hold every word the person typed, and for each the first block that
+Search finds the first 100 notes of one notebook that hold every word the person typed, and for each the first block that
 holds one of them, with where in the block the words are.
 
 **The request** carries the typed text, the notebook's id and the note order. It is a read like any other on the
@@ -980,7 +980,8 @@ The app sends its unsaved blocks to be saved before a search, without waiting, a
 starts at a note, so that the index holds what is on screen.
 
 **The terms.** `notebook-store` splits the typed text at every character that is not a letter or a digit
-(`char::is_alphanumeric`), drops a term it already has, keeps at most 8, and writes each as `"term"*`: the word in
+(`char::is_alphanumeric`), drops a term it already has, keeps the first 8, since each term that many blocks hold costs as much again
+("What it costs", below, and `docs/not-yet.md`), and writes each as `"term"*`: the word in
 quotation marks, so that nothing a person types is read as FTS5's syntax, and the star so that it matches the
 start of a word, as a search that runs on every key must. Typed text with no letter or digit asks nothing and is
 answered with no hits.
@@ -997,17 +998,22 @@ first_block_holding_term (term, note_row, order_key) AS (
 hits (note_row, order_key) AS (
     SELECT note_row, min(order_key) FROM first_block_holding_term
     GROUP BY note_row HAVING count(*) = (SELECT count(*) FROM terms))
-SELECT n.id, b.id, b.block_row, b.text
+SELECT n.id, b.id, b.block_row, b.text,
+    (SELECT count(*) FROM blocks AS above
+     WHERE above.note_row = hits.note_row AND above.order_key < hits.order_key)
 FROM hits CROSS JOIN notes AS n ON n.note_row = hits.note_row
 CROSS JOIN blocks AS b ON b.note_row = hits.note_row AND b.order_key = hits.order_key
 WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
-ORDER BY n.written_or_created_day, n.created, n.id;
+ORDER BY n.written_or_created_day, n.created, n.id
+LIMIT 100;
 ```
 
 - `first_block_holding_term` has a row for each term and each note that holds it, with the order key of the first
   of the note's blocks that does.
 - `hits` keeps the notes that have a row for every term, so the words may be in different blocks of a note, as in
   the Swift app; the hit's block is the first in the note that holds any of them.
+- The count is how many of the note's blocks come before the hit's block, over `blocks_in_order`, so that opening
+  a hit whose block is not loaded can read around it as a read at a place does (#137).
 - The last part leaves out other notebooks and deleted notes and gives the hits in the note order; the `ORDER BY`
   is the request's order, as in every read. `CROSS JOIN` makes SQLite start from the hits: left to choose, it
   walked every block of the notebook and looked each up among the hits, which took 5 ms to find nothing.
@@ -1029,14 +1035,15 @@ point is given with no ranges rather than with wrong ones. The `+` keeps SQLite 
 testing each row number; without it SQLite looked each block up by itself and matched afresh each time, 390 ms
 for 237 hits. `highlight` cannot be called in the first statement, which groups rows.
 
-**The answer** is, for each note found, in the note order: the note's id, the hit's block id, the block's text and
-the ranges of the matches in it. The note list cuts the words around the first match to fit its row, and opening
+**The answer** is, for each note found, in the note order: the note's id, the hit's block id, the block's text, its
+place in the note and the ranges of the matches in it. The note list cuts the words around the first match to fit its row, and opening
 a hit selects the first range. The Swift app showed ten words around the match and filled them out from the
 blocks beside it; here the words come from the hit's block alone (`docs/not-yet.md`).
 
-**Not ranked, and not cut at 100.** The Swift app ordered hits by FTS5's `bm25` rank, a match in the title counting
-five times, and kept the best 100. Here the hits are the note list with the other notes left out, in the same
-note order as everything else, and all of them:
+**Not ranked, and cut at the first 100.** The Swift app ordered hits by FTS5's `bm25` rank, a match in the title
+counting five times, and kept the best 100. Here the hits are the note list with the other notes left out, in the
+same note order as everything else, and the first 100 of them (`LIMIT 100` after the `ORDER BY`), so that a word
+half the library holds gives a list of the length the Swift app's had:
 
 - a note has no title to weigh;
 - one order for the note list was the owner's decision, and a list that reorders itself on each key is harder to
@@ -1437,7 +1444,7 @@ over the stored ones.
 
 The file says what it is in two numbers that SQLite keeps in the file's header:
 
-- `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
+- `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
   The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
@@ -1453,7 +1460,7 @@ a file that may not be ours:
 | `0x4E625273` | `LIBRARY_FILE_VERSION` | any | Set the pragmas and open it. |
 | `0x4E625273` | an older number | any | Keep a copy, upgrade it in place (below), then set the pragmas and open it. |
 | `0x4E625273` | a newer number | any | Refuse: the file is a library of a newer version, and the error names both numbers. |
-| anything else | anything | any | Refuse: the file is not a Notebook Rust library. |
+| anything else | anything | any | Refuse: the file is not a Notebook library. |
 
 A file that SQLite cannot read as a database is refused with SQLite's own message.
 

@@ -1,12 +1,13 @@
 use geometry::Point;
 
-use crate::script::steps::{Expectation, ReadStep, Step};
+use crate::script::steps::{BlockName, Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
-/// An expectation about where a list drag draws blocks.
+/// An expectation about where a frame draws blocks, as a list drag moves them.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ListDragExpectation {
     BlocksDrawnAt(Vec<f32>),
+    NamedBlockTop(BlockName, f32),
     LiftedItemDrawnAt(Option<Point>),
 }
 

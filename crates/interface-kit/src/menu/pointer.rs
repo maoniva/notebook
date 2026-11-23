@@ -1,10 +1,14 @@
 use geometry::Point;
 use host_contract::{HostTime, PointerEvent, PointerKind, PointerPhase};
 
-use super::{ItemPlace, Menu, MenuItem, MenuResponse, Resting};
+use super::{ItemPlace, Menu, MenuItem, MenuItemKey, MenuResponse, Resting};
 
-impl Menu {
-    pub(super) fn take_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> MenuResponse {
+impl<K: MenuItemKey> Menu<K> {
+    pub(super) fn take_pointer(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) -> MenuResponse<K> {
         let over = self.item_at(pointer.position);
         let on_a_panel = self.panel_at(pointer.position).is_some();
         let taken = MenuResponse {
@@ -120,7 +124,11 @@ impl Menu {
         self.held = Some(over);
     }
 
-    fn release_on(&self, released_on: Option<ItemPlace>, taken: MenuResponse) -> MenuResponse {
+    fn release_on(
+        &self,
+        released_on: Option<ItemPlace>,
+        taken: MenuResponse<K>,
+    ) -> MenuResponse<K> {
         let Some(place) = released_on else {
             return taken;
         };

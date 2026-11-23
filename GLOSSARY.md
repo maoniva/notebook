@@ -266,6 +266,12 @@ The platform's own menu of editing commands beside a selection, such as the one 
 the person asks for it from the toolbar.
 _Avoid_: Callout, context menu (for this menu)
 
+**Menu bar**:
+The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note and the items that
+show or hide each sidebar there, each naming an action. A menu the kit draws inside the window is a menu, not the
+menu bar.
+_Avoid_: Main menu, app menu (for the whole bar), commands
+
 **New note control**:
 The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
 bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook
@@ -317,6 +323,12 @@ _Avoid_: Query, search query, search term
 A note of the current notebook that holds every word of the search text, each as the start of a word, with the
 first of its blocks that holds any of them and where the words are in that block.
 _Avoid_: Result, match, search result
+
+**Found word**:
+A word of a search hit's block that a word of the search text starts. The note list cuts a hit's snippet around
+its first found word, and opening the hit selects it and fills behind it in the notebook view until the search text
+changes.
+_Avoid_: Match, search match, highlight
 
 **Note preview**:
 The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note

@@ -30,7 +30,8 @@ mod taking_in;
 mod undoing;
 mod window_place;
 
+pub use note_copies::NoteCopy;
 pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
 pub use remote_changes::RemoteChangeTaken;
 pub use saving::{SAVE_DELAY, SAVE_RETRY_DELAY, ViewToSave};
-pub use search::SearchResults;
+pub use search::SearchAnswer;

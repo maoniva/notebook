@@ -3,8 +3,8 @@ use geometry::{Point, Rect, Scaling, Size};
 use host_contract::HostTime;
 use text_layout::TextColours;
 
-use super::{ItemPlace, LaidOutItem, Menu, MenuItem, Panel};
-use crate::list::drawing::{inset, rounded_path};
+use super::{ItemPlace, LaidOutItem, Menu, MenuItem, MenuItemKey, Panel};
+use crate::outline::{inset, rounded_path};
 use crate::{Picture, PictureStep};
 
 const CHECK_MARK: Picture = Picture {
@@ -23,7 +23,7 @@ const CHEVRON: Picture = Picture {
     ],
 };
 
-impl Menu {
+impl<K: MenuItemKey> Menu<K> {
     /// Adds its open panels to a display list as they look at `time`, a submenu over its parent: each the paper's
     /// colour, opaque, with a hairline and a shadow, its highlighted item filled, check marks, second lines and the
     /// chevrons of items that open a submenu. While it comes or goes it is faded, or scaled about the point of its
@@ -63,7 +63,7 @@ impl Menu {
         }
     }
 
-    fn draw_panel(&self, index: usize, panel: &Panel, display_list: &mut DisplayList) {
+    fn draw_panel(&self, index: usize, panel: &Panel<K>, display_list: &mut DisplayList) {
         let theme = &self.theme;
         let radius = f32::from(theme.sizes.menu_corner_radius);
         display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
@@ -95,7 +95,7 @@ impl Menu {
         });
     }
 
-    fn item_rect(panel: &Panel, laid_out: &LaidOutItem, padding: f32) -> Rect {
+    fn item_rect(panel: &Panel<K>, laid_out: &LaidOutItem<K>, padding: f32) -> Rect {
         Rect::new(
             Point::new(
                 panel.rect.origin.x + padding,
@@ -108,7 +108,7 @@ impl Menu {
         )
     }
 
-    fn draw_item(&self, panel: &Panel, place: ItemPlace, display_list: &mut DisplayList) {
+    fn draw_item(&self, panel: &Panel<K>, place: ItemPlace, display_list: &mut DisplayList) {
         let laid_out = &panel.items[place.item];
         let theme = &self.theme;
         let sizes = theme.sizes;
@@ -142,7 +142,7 @@ impl Menu {
         self.draw_words(panel, place.item, display_list);
     }
 
-    fn draw_words(&self, panel: &Panel, item: usize, display_list: &mut DisplayList) {
+    fn draw_words(&self, panel: &Panel<K>, item: usize, display_list: &mut DisplayList) {
         let laid_out = &panel.items[item];
         let theme = &self.theme;
         let sizes = theme.sizes;
@@ -178,7 +178,7 @@ impl Menu {
         let words_height = laid_out.second_line.as_ref().map_or(label_height, |_| {
             label_height + f32::from(sizes.menu_second_line.line_height)
         });
-        let top = (rect.origin.y + (rect.size.height - words_height) / 2.0).round();
+        let top = crate::centring::centred_start(rect.origin.y, rect.size.height, words_height);
         let colours = TextColours {
             ink,
             highlight: theme.label_highlight,

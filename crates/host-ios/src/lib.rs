@@ -22,6 +22,7 @@ mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "ios")]
 mod keyboard_following;
+mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
 mod one_present_per_commit;
@@ -57,6 +58,7 @@ pub use floating_caret::{
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
 pub use key_store_check::check_key_store;
+pub use layout_pass_work::LayoutPassWork;
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]

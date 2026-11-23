@@ -1,11 +1,11 @@
 use notebook_editor::{
-    Action, Ask, DatesRead, InterfaceModel, NamedAction, OpenSidebars, Sidebar, SidebarArrangement,
-    ToolbarShowing,
+    Action, Ask, BlockInNote, DatesRead, InterfaceModel, NamedAction, OpenSidebars, ReadFirst,
+    SearchHitPlace, Sidebar, SidebarArrangement, ToolbarShowing,
 };
 
-use notebook_model::NoteOrder;
+use notebook_model::{NoteOrder, Selection};
 
-use crate::interface_model::{FixedNotebook, STEPS, apply, note_id};
+use crate::interface_model::{FixedNotebook, STEPS, apply, at, block_id, note_id};
 
 const NOTES_ONLY: OpenSidebars = OpenSidebars {
     notes: true,
@@ -142,6 +142,58 @@ fn on_the_strip_going_to_a_note_closes_the_notes_sidebar_and_raises_the_keyboard
         asked_for_keyboard.push(applied.asks.contains(&Ask::RaiseKeyboard));
     }
     assert_eq!(asked_for_keyboard, [false, true]);
+}
+
+fn search_hit_place(
+    (note, order): (u8, u64),
+    block: u8,
+    text: &str,
+    bytes: (usize, usize),
+) -> SearchHitPlace {
+    SearchHitPlace {
+        block: BlockInNote {
+            note: note_id(note),
+            order,
+        },
+        block_id: block_id(block),
+        found_word: at(block, text, bytes.0).text_offset..at(block, text, bytes.1).text_offset,
+    }
+}
+
+#[test]
+fn on_the_strip_opening_a_search_hit_selects_it_shows_it_and_closes_the_notes_sidebar() {
+    let mut notebook = FixedNotebook::of(&[(1, "Trip"), (1, "Book the ferry")]);
+    let mut model = on_the_strip(NOTES_ONLY);
+    let found = search_hit_place((1, 1), 2, "Book the ferry", (9, 14));
+    let applied = model
+        .apply(Action::OpenSearchHit(found.clone()), &mut notebook)
+        .expect("the found word's block is loaded");
+    assert_eq!(
+        model.selection(),
+        Some(Selection {
+            anchor: at(2, "Book the ferry", 9),
+            head: at(2, "Book the ferry", 14),
+        })
+    );
+    assert!(applied.asks.contains(&Ask::ShowSearchHit {
+        block: block_id(2),
+        found_word: found.found_word,
+    }));
+    assert_eq!(model.open_sidebars(), OpenSidebars::default());
+}
+
+#[test]
+fn opening_a_search_hit_whose_block_is_not_loaded_reads_around_it_first() {
+    let mut notebook = FixedNotebook::of(&[(1, "Trip")]);
+    let mut model = InterfaceModel::new(13, STEPS);
+    let found = search_hit_place((1, 4), 9, "Book the ferry", (9, 14));
+    assert_eq!(
+        model.apply(Action::OpenSearchHit(found), &mut notebook),
+        Err(ReadFirst::AroundBlock(BlockInNote {
+            note: note_id(1),
+            order: 4,
+        }))
+    );
 }
 
 #[test]

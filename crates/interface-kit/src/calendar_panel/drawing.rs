@@ -4,7 +4,7 @@ use host_contract::HostTime;
 use text_layout::TextColours;
 
 use super::{CANCEL, CalendarPanel, PanelStop};
-use crate::list::drawing::{inset, rounded_path};
+use crate::outline::{inset, rounded_path};
 
 impl CalendarPanel {
     /// Adds it to a display list as it looks at `time`, over everything else: the paper's colour, opaque, with a
@@ -89,7 +89,11 @@ impl CalendarPanel {
                 Point::new(
                     (button.rect.origin.x + (button.rect.size.width - button.words.width()) / 2.0)
                         .round(),
-                    (button.rect.origin.y + (button.rect.size.height - line) / 2.0).round(),
+                    crate::centring::centred_start(
+                        button.rect.origin.y,
+                        button.rect.size.height,
+                        line,
+                    ),
                 ),
                 TextColours {
                     ink,

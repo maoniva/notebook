@@ -123,7 +123,8 @@ as the Mac.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
-  the notes sidebar's button sits 8 to the right of it, centred on its height. Their labels are "Show Notes
+  both buttons sit level with them, centred on their height, the notes sidebar's 8 to the right of them (#139). In
+  full screen the window's buttons are gone, the host reports none, and the buttons go back to 12 from the top. Their labels are "Show Notes
   Sidebar" and "Show Info Sidebar", and the sidebars' own are "Notes Sidebar" and "Info Sidebar"; the roles are
   `docs/design/controls.md`'s.
 - **The window never shrinks by itself.** Closing a sidebar lowers the least width and leaves the window as it is
@@ -213,7 +214,8 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   sidebar's whole width, with 4 kept clear above the first row and 8 below the last. The count line sits in the
   30 at the foot, in the second line's type and the secondary ink, 18 in from the sidebar's left edge: "1 note" or
   "<n> notes". An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred
-  in the sidebar, in place of the count line.
+  in the sidebar, in place of the count line. A search that finds nothing shows "No Matches" in the same place, in
+  the first line's type, as the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
   it is this year, and "Nov 22, 2025" otherwise, counted in UTC (`docs/not-yet.md`); under Written, a note with a
@@ -305,6 +307,29 @@ that `docs/design/storage.md` gives it ("Moving, copying and duplicating a note"
   glides in marked.
 - None of the three is an undo step.
 
+### Opening a search hit
+
+Built by #137, as the Swift app did (`docs/research/old-app-library.md`, "Opening a hit"):
+
+- **A press on a hit's row**, or Return on it, sends `OpenSearchHit` with the hit's block, its place in its note
+  and its first found word. The search text stays in the field, the note list keeps showing the hits, and the keyboard's
+  focus stays where it was, as for `GoToNote`.
+- **The block is read first** when it is not loaded: storage gives each hit its block's place in the note, and the
+  app reads around that place, a screen of blocks before it and two after, as a read at a far place does, in place
+  of the loaded blocks.
+- **The block's top lands a third of the way down the viewport**, the viewport height divided by 3 in whole pixels,
+  as the Swift app's top margin of a third did: the app sets the viewport anchor on the block there, and the notebook
+  view's ends stop it where a block near the start or the end cannot go so far. The first found word in the block is
+  selected; a hit whose words cannot be told apart in its block gives a caret at the block's start.
+- **The found word is marked** by a fill behind its text, under the selection, in the system's yellow at 0.35 over the
+  paper and 1 wider on each side than the text, as the Swift app filled it on the iPhone: `(255, 237, 164)` in light
+  and `(101, 87, 15)` in dark. The mark is the shell's: it holds the block and the range, and lets go of them when
+  the search text changes, as the ticket asks, and when an edit puts that block, whose range would then be stale.
+- **Where it differs from the Swift app.** The Swift app let go of the mark as soon as the selection left the found word
+  or the person scrolled, and drew it only on the iPhone while the text view had no focus; on the Mac the selection
+  alone showed the hit. Here the mark shows on every platform until the search text changes, as ticket #137 asks.
+  The Swift app rounded the mark's corners by 3; the kit's fills are square, so the mark is too.
+
 ### The notebook switcher
 
 Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user of the kit's menu:
@@ -331,7 +356,8 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   notebook has it in any case (`docs/design/storage.md`, `notebooks`). The Swift app also refused a leading dot, a
   slash, a colon and its export folder's name, which kept a notebook usable as a folder of files; a notebook here is
   no folder, so none is kept. Delete Notebook… is titled “Delete “Work”?”, says how many notes go with it, for good,
-  and starts with the focus on Cancel.
+  counting its notes in Recently Deleted, which go too (the app saves and reads them, waiting for storage, as
+  showing Recently Deleted does), and starts with the focus on Cancel.
 - **Switching** saves what is unsaved, reads the other notebook as at launch, waiting for storage, and opens the
   notebook view on it before the next frame, with the caret placed as at launch and the note list's marked row
   revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the
@@ -384,6 +410,12 @@ to the right, which is the event's `delta.x` negated.
   open from one half. `Sidebars` gives that as `settled_open`, the shell applies it as the action `SettleSidebars`,
   and the spring and the request for room follow as for any change. No room is asked for while the fingers are
   down.
+- **As built (#139)**, `Sidebars::handle_scroll` takes these, with the wheel's line length, and the shell offers it
+  every scroll that the toolbar's row, the note list and the notebook's scroll view leave. A scroll more sideways
+  than up and down, and the fingers lifting from a swipe, neither rest the chrome nor hide the toolbar. While the
+  fingers move, a sidebar's travel is kept within 0 and 1 at each move, so travel back moves it at once; as they
+  lift, `Sidebars` sends each part-way sidebar on its spring to where it settles, so a sidebar that snaps back to
+  where it was, with no change to apply, still settles.
 - **A wheel that clicks, and a trackpad on X11**, whose scrolling arrives as `Wheel` with no gesture. Sideways
   travel is added up while each event comes within 300 ms of the one before, counting only events that are more
   sideways than up-and-down. At 70 it steps once and then waits for 300 ms of quiet: travel to the right closes
@@ -440,8 +472,10 @@ moved sideways, and so are the rectangles the text input document gives the plat
     where a selection owns the drag;
   - while a menu, a dialog or the calendar of the kit shows.
 
-  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth, and the third and the
-  fifth wait for the row swipe and the menus, which are not built yet (`docs/not-yet.md`). A pan that starts also
+  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth. For the third, #141
+  gives up the strip's touch before it becomes a pan once `NoteList::finger_leans_into_swipe` says the finger holds a
+  row and has moved to the right more than up or down, so a pan to the left from a row still moves the strip. A menu
+  and a dialog take every press first while they show (#129, #130). A pan that starts also
   hides the toolbar, and on the strip a sidebar that opens hides it in the model, since the toolbar belongs to the
   notebook view sliding aside. Text input starts again with the action that settles the pan, without raising the
   keyboard.
@@ -457,6 +491,28 @@ moved sideways, and so are the rectangles the text input document gives the plat
   #140: an earlier draft of this line gave the notes sidebar's hairline to the info sidebar).
 - **No resize, no chrome fading and no buttons** in this arrangement.
 
+### The notes sidebar on the strip
+
+Built by #141 from the Swift app's iPhone sidebar (`NoteListPane/iOS/PhoneSidebarView.swift`), with T and B the
+covered top and bottom of the app area and K how far up an on-screen keyboard reaches, 0 while none shows. Every
+control of the notes sidebar takes a finger's sizes, and so do its menus. `NotesSidebarOnStrip` in
+`notebook-notes-sidebar` places them:
+
+- **The note list** runs the sidebar's whole height and its width less a gutter of 9 on its trailing side, where
+  the hairline is, with its rows 12 in from each side. Its first row starts T + 86 down and its last ends B + 96 + K
+  up, and its rows scroll under the title and the foot.
+- **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
+  starting 24 in and T + 16 down, a chevron 15 across 4 after it, and the count, 13 on 16 in the secondary ink, 1
+  below it. It is described as before, `menu button "<name>"` reading the count, and a press opens the notebooks'
+  menu below it. As the list scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to
+  `max(0.62, 1 - s / 220)` of its size, the count fades out between 30 and 90, and paper comes in behind the band
+  over the first 24, solid for 0.55 of its depth and fading out to 26 below it.
+- **The note order button** is 44 square, its trailing edge 12 out from the title's room, at T + 2 + 33 × scale − 22,
+  so it rises with the shrinking title. The Swift app's Settings button stood before it (`docs/not-yet.md`).
+- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the gutter,
+  12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
+  button, placed there; a header button on the strip takes its size from where it is placed.
+
 Scrolling up and down in the info sidebar is under "The info sidebar follows the notebook view" below.
 
 ## What the host does
@@ -469,8 +525,9 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 |---|---|---|---|---|
 | `HostRequest::SetMinimumWindowSize(Size)` | winit's least inner size; a window under it is widened at once, on the right | `contentMinSize`, widened likewise | ignored | kept for a script to read, without keeping its area to it |
 | `HostAbilities::window_growth` | `EitherSide` on X11, `RightSide` on Wayland, where a program cannot move its window, and `Never` while maximised or full screen | `EitherSide`, and `Never` in full screen | `Never` | what the test says |
-| `HostRequest::GrowWindow { left, right, motion }` | resizes at once, moving the window left by `left` on X11; `motion` is ignored (`docs/not-yet.md`) | sets the window's frame, on the spring `motion` names (#139), within the screen's visible frame | never sent | widens its area at once, up to a width the test may set |
-| A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum | none: no trackpad | sent on to the app, by the nesting rule it already plays |
+| `HostRequest::GrowWindow { left, right, motion }` | resizes at once, moving the window left by `left` on X11; `motion` is ignored (`docs/not-yet.md`) | sets the window's frame, stepped along the spring `motion` names (#139), within the screen's visible frame | never sent | widens its area at once, up to a width the test may set |
+| A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum (#139) | none: no trackpad | sent on to the app, by the nesting rule it already plays, for a wheel and for the fingers alike |
+| `HostRequest::SetMenuBar` | ignored (`docs/not-yet.md`) | the menus after the application menu (#139) | ignored | kept for a script |
 | A finger's pan across the axis of the scroller under it, with no parent to take it | no fingers yet (`docs/not-yet.md`) | none | the scroller's pan does not begin, so the touch goes on as `PointerEvent`s | as iOS |
 | `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | what the test says |
 | `PointerShape::ResizeSideways` | winit's `EwResize` | `NSCursor`'s left and right resize cursor | ignored | recorded |
@@ -518,7 +575,8 @@ person presses one.
 | The note list's scrolled place, its row under the pointer, the row the keyboard is on, a row being swiped, a reveal of the marked row not yet made | The note list | Private to a control |
 | The search field's caret, selection and composing text | The kit's text field, which sends `Search` as its text changes | The field is a text input document of its own (ADR 0007); the model holds only what is searched for |
 | An open menu, an open dialog and the name typed in it, the calendar and the month it shows | The kit's controls | They end in an action or in nothing |
-| The matches of a search, the rows read for the note list | The shell | Caches of what storage answered |
+| The search hits, the rows read for the note list | The shell | Caches of what storage answered |
+| The found word of the search hit opened last, marked in the notebook view | The shell | A mark drawn over the content, let go of when the search text changes ("Opening a search hit") |
 | Which note is being read, whose row is marked | Worked out from the notebook view each frame | It follows the viewport, which is outside the model |
 | The opacity each chrome region is drawn at, and which region the pointer is over | The shell's chrome fading | Animation, and hover |
 | The minute at which relative dates were last worked out | The info sidebar | A timer |
@@ -532,6 +590,12 @@ never hides the chrome.
 
 Named actions join the action table in `notebook-editor`, so keys, controls, the Mac's menu bar (#139) and scripts
 name them. Keys are given as on the Mac and, after the stroke, as on Linux.
+
+**The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds, after the application menu, File with
+New Note (⌘N, `"new note"`) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide Note
+Info (⌘2), naming `ToggleSidebar`. An item reads Hide while its sidebar is open and shown in full, which is when
+the action closes it, as in the Swift app, and Show otherwise; the app sends the menu bar again when a label
+changes. The spec's "Show or Hide Notes List" is this pair of labels.
 
 | Action | Name | Keys | What applying it does |
 |---|---|---|---|
@@ -554,7 +618,7 @@ Actions without a name carry what a control or a gesture made:
 | `SwitchNotebook(NotebookId)` | The notebook switcher's menu | Reads that notebook first. Sets the current notebook, lets go of the selection, the typing format and a dragged list item, hides the toolbar, goes back to `Notes` and keeps the search text (#136); a caret is placed as at launch. Under `Strip` it opens the notes sidebar unless the info sidebar is open. |
 | `MakeNotebook { name }`, `RenameCurrentNotebook { name }`, `DeleteCurrentNotebook` | A dialog's confirming button | Makes the change as an edit with no undo step, and `MakeNotebook` and `DeleteCurrentNotebook` then switch as `SwitchNotebook` does. A name that is not allowed never becomes an action: the dialog says what is wrong with it. As built (#130), these are not actions of the interface model: the loaded run holds no notebook for a patch to change, so the app makes each change on `OpenLibrary` (`make_notebook`, `rename_current_notebook`, `remove_notebook`), saved as an edit is, and then applies `SwitchNotebook` for a new notebook, with the keyboard's focus on the notebook view and the caret in its blank note, and for a deleted one, to the first other notebook by name. |
 | `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
-| `OpenSearchMatch { note, block, range }` | A press on a row while searching | Reads around the block first. Selects the match and asks for it to be shown a third of the way down the viewport (#137) |
+| `OpenSearchHit(SearchHitPlace)` | A press on a row while searching, Return on it | Reads around the block first when it is not loaded (`ReadFirst::AroundBlock`). Selects the found word, hides the toolbar and asks `ShowSearchHit`, which puts the block's top a third of the way down the viewport and marks the match (#137, "Opening a search hit"). Under `Strip` it closes the notes sidebar. |
 | `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |
 | `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | Each an edit with no undo step. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` or `NewNote` ("Deleting and Recently Deleted"). |
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |

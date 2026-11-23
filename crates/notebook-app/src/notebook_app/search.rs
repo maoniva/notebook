@@ -1,29 +1,24 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
+use geometry::Rect;
 use host_contract::{
     ClipboardContent, ClipboardRepresentation, EventOutcome, HostEvent, HostEventKind, HostRequest,
-    HostTime, PLAIN_TEXT_FORMAT, PointerPhase, ServiceRequest, TextInputDocument, TextInputRequest,
+    HostTime, PLAIN_TEXT_FORMAT, PointerPhase, ScrollerMove, ServiceRequest, TextInputDocument,
+    TextInputRequest,
 };
 use interface_kit::{FieldClipboard, FieldEnd, FieldHost, FocusCause};
-use notebook_editor::Action;
+use notebook_drawing::FoundWordDrawn;
+use notebook_editor::{Action, BlockInNote, SearchHitPlace};
+use notebook_model::{BlockId, TextOffset, TextPosition};
 use notebook_notes_sidebar::{SEARCH_FIELD, SearchRow, search_snippet};
+use notebook_store::{PlaceRequest, SearchHit};
+use notebook_view::ViewportAnchor;
 
 use super::NotebookApp;
 use super::keyboard_focus::NOTEBOOK_VIEW;
 
 impl NotebookApp {
-    /// The notes sidebar's search field's text, or `None` while the field does not show.
-    ///
-    /// A script reads it as a control's value too; this says what the app holds while the sidebar is closed.
-    #[must_use]
-    pub fn search_field_text(&self) -> Option<&str> {
-        self.sidebars
-            .search_field
-            .as_ref()
-            .filter(|field| field.shows())
-            .map(notebook_notes_sidebar::SearchField::text)
-    }
-
     /// Whether the note list shows the answer to a search for what the search field holds, or nothing is searched.
     ///
     /// The search runs on the storage thread and the app never waits for it, so this is how a measurement sees that
@@ -34,8 +29,8 @@ impl NotebookApp {
         text.is_empty()
             || self
                 .library
-                .search_results()
-                .is_some_and(|results| results.text == text && self.library.text_searched() == text)
+                .search_answer()
+                .is_some_and(|answer| answer.text == text && self.library.text_searched() == text)
     }
 
     pub(super) fn search_field_has_focus(&self) -> bool {
@@ -233,6 +228,7 @@ impl NotebookApp {
         if text == before {
             return;
         }
+        self.found_word_shown = None;
         let emptied_by_an_action = self
             .sidebars
             .search_field
@@ -259,6 +255,58 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
+    /// The rectangles the last frame filled behind the found word of the search hit opened last, in the order it drew them.
+    ///
+    /// A host sees the frame's pixels but not which of them mark the found word, so this is how a script sees where it was
+    /// drawn.
+    #[must_use]
+    pub fn found_word_rects_drawn(&self) -> &[Rect] {
+        &self.last_frame.found_word_rects
+    }
+
+    pub(super) fn found_word_drawn(&self) -> Option<FoundWordDrawn<'_>> {
+        self.found_word_shown
+            .as_ref()
+            .map(|(block, found_word)| FoundWordDrawn {
+                block: *block,
+                found_word,
+            })
+    }
+
+    pub(super) fn read_around_search_hit(&mut self, block: BlockInNote) {
+        let blocks_per_screen = self.blocks_per_screen();
+        self.library.load_around(PlaceRequest {
+            note: block.note,
+            order: block.order,
+            blocks_before: blocks_per_screen,
+            blocks_after: blocks_per_screen * 2,
+            note_order: self.library.note_order(),
+        });
+        self.take_in_read_note();
+    }
+
+    pub(super) fn show_search_hit(&mut self, block: BlockId, found_word: &Range<TextOffset>) {
+        self.found_word_shown = Some((block, found_word.start.get()..found_word.end.get()));
+        if let Some(view) = self.view.as_mut() {
+            view.set_viewport_anchor(ViewportAnchor {
+                block,
+                distance_below_viewport_top: i64::from(view.viewport_height() / 3),
+            });
+            self.scroller_move = Some(ScrollerMove::Jump);
+        }
+        self.requests.push(HostRequest::Frame);
+    }
+
+    pub(super) fn let_go_of_found_word_edited(&mut self, put: &HashSet<BlockId>) {
+        if self
+            .found_word_shown
+            .as_ref()
+            .is_some_and(|(block, _)| put.contains(block))
+        {
+            self.found_word_shown = None;
+        }
+    }
+
     pub(super) fn search_again(&mut self) {
         let text = self.model.search_text().to_owned();
         if !text.is_empty() {
@@ -270,20 +318,21 @@ impl NotebookApp {
         if self.model.search_text().is_empty() {
             return None;
         }
-        let results = self.library.search_results()?;
+        let answer = self.library.search_answer()?;
         let notes = &self.library.notebook()?.notes;
         let places: HashMap<_, _> = notes
             .iter()
             .enumerate()
             .map(|(place, note)| (note.id, place))
             .collect();
-        let mut rows: Vec<SearchRow> = results
+        let mut rows: Vec<SearchRow> = answer
             .hits
             .iter()
             .filter_map(|hit| {
                 Some(SearchRow {
                     note: *places.get(&hit.note)?,
                     snippet: search_snippet(hit),
+                    opens: search_hit_place(hit),
                 })
             })
             .collect();
@@ -296,5 +345,17 @@ impl NotebookApp {
             self.keep_note_list_in_place(self.last_event_time);
             self.requests.push(HostRequest::Frame);
         }
+    }
+}
+
+fn search_hit_place(hit: &SearchHit) -> SearchHitPlace {
+    let start = TextPosition::start_of(hit.block).text_offset;
+    SearchHitPlace {
+        block: BlockInNote {
+            note: hit.note,
+            order: hit.order,
+        },
+        block_id: hit.block,
+        found_word: hit.found_words.first().cloned().unwrap_or(start..start),
     }
 }

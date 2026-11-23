@@ -49,6 +49,30 @@ pub enum HostRequest {
         /// How the app would like the growth made.
         motion: WindowGrowthMotion,
     },
+    /// The menus the app puts in the platform's menu bar, after the platform's own, in place of the ones before. A
+    /// host with no menu bar ignores it. Choosing an item sends
+    /// [`HostEventKind::MenuBarItemChosen`](crate::HostEventKind::MenuBarItemChosen) with its action.
+    SetMenuBar(Vec<MenuBarMenu>),
+}
+
+/// A menu of the menu bar: its title and its items, in order.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MenuBarMenu {
+    /// The title shown in the menu bar, such as "File".
+    pub title: String,
+    /// Its items, from the top.
+    pub items: Vec<MenuBarItem>,
+}
+
+/// An item of a menu of the menu bar, which names an action of the app's.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MenuBarItem {
+    /// What the item reads, such as "New Note".
+    pub label: String,
+    /// The key that chooses it with the platform's command modifier held, such as `n` for Command-N on macOS.
+    pub key: Option<char>,
+    /// The action it names, which comes back when it is chosen.
+    pub action: String,
 }
 
 /// How the app would like a window's growth made.

@@ -381,7 +381,7 @@ impl OpenLibrary {
             .filter(|old| removed_ids.contains(&old.block.id()))
             .cloned()
             .collect();
-        self.saving.note_edit(patch, &removed, time);
+        self.saving.keep_edit(patch, &removed, time);
         if let Some(notebook) = self.notebook.as_mut() {
             let applied = AppliedPatch {
                 patch,

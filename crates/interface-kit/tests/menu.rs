@@ -18,7 +18,7 @@ const fn at(millis: u64) -> HostTime {
     HostTime(Duration::from_millis(millis))
 }
 
-fn fruit() -> Vec<MenuItem> {
+fn fruit() -> Vec<MenuItem<u32>> {
     vec![
         MenuItem::item(1, "Apples").checked(true),
         MenuItem::item(2, "Apricots"),
@@ -36,7 +36,7 @@ fn fruit() -> Vec<MenuItem> {
     ]
 }
 
-fn open(from: MenuFrom, within: Rect, by_key: bool) -> Menu {
+fn open(from: MenuFrom, within: Rect, by_key: bool) -> Menu<u32> {
     Menu::open(
         MenuContent {
             id: ControlId::new("fruit", 0),
@@ -54,7 +54,7 @@ fn open(from: MenuFrom, within: Rect, by_key: bool) -> Menu {
     )
 }
 
-fn below_a_button() -> Menu {
+fn below_a_button() -> Menu<u32> {
     open(
         MenuFrom::Control(Rect::new(Point::new(20.0, 20.0), Size::new(100.0, 26.0))),
         ROOM,
@@ -62,7 +62,7 @@ fn below_a_button() -> Menu {
     )
 }
 
-fn described(menu: &Menu) -> Vec<ControlDescription> {
+fn described(menu: &Menu<u32>) -> Vec<ControlDescription> {
     let mut descriptions = ControlDescriptions::default();
     menu.describe(None, &mut descriptions);
     descriptions.as_slice().to_vec()
@@ -79,7 +79,7 @@ fn find<'a>(
         .unwrap_or_else(|| panic!("a {role:?} labelled {label} in {descriptions:?}"))
 }
 
-fn rect_of(menu: &Menu, role: Role, label: &str) -> (f32, f32, f32, f32) {
+fn rect_of(menu: &Menu<u32>, role: Role, label: &str) -> (f32, f32, f32, f32) {
     let rect = find(&described(menu), role, label).rect;
     (
         rect.origin.x,
@@ -89,7 +89,7 @@ fn rect_of(menu: &Menu, role: Role, label: &str) -> (f32, f32, f32, f32) {
     )
 }
 
-fn highlighted(menu: &Menu) -> Vec<String> {
+fn highlighted(menu: &Menu<u32>) -> Vec<String> {
     described(menu)
         .iter()
         .filter(|description| description.states.contains(ControlState::Focused))
@@ -97,7 +97,7 @@ fn highlighted(menu: &Menu) -> Vec<String> {
         .collect()
 }
 
-fn press_key(menu: &mut Menu, key: Key, millis: u64) -> MenuResponse {
+fn press_key(menu: &mut Menu<u32>, key: Key, millis: u64) -> MenuResponse<u32> {
     let text = match &key {
         Key::Character(text) => Some(text.clone()),
         Key::Named(_) => None,
@@ -114,11 +114,16 @@ fn press_key(menu: &mut Menu, key: Key, millis: u64) -> MenuResponse {
     })
 }
 
-fn named(menu: &mut Menu, key: NamedKey) -> MenuResponse {
+fn named(menu: &mut Menu<u32>, key: NamedKey) -> MenuResponse<u32> {
     press_key(menu, Key::Named(key), 10)
 }
 
-fn pointer(menu: &mut Menu, phase: PointerPhase, (x, y): (f32, f32), millis: u64) -> MenuResponse {
+fn pointer(
+    menu: &mut Menu<u32>,
+    phase: PointerPhase,
+    (x, y): (f32, f32),
+    millis: u64,
+) -> MenuResponse<u32> {
     menu.handle_event(&HostEvent {
         time: at(millis),
         kind: HostEventKind::Pointer(mouse(phase, x, y)),

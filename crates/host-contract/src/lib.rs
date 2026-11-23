@@ -26,9 +26,9 @@ pub use input::{
 };
 pub use request::{
     Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest, InputChanges,
-    InputContentType, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, Secret, SecretBytes,
-    SecretStore, ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
-    WindowGrowthMotion,
+    InputContentType, MenuBarItem, MenuBarMenu, PLAIN_TEXT_FORMAT, PointerShape, RequestId,
+    ReturnKey, Secret, SecretBytes, SecretStore, ServiceFailure, ServiceRequest, ServiceResult,
+    TextInputRequest, WindowGrowthMotion,
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use state::{

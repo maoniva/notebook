@@ -41,3 +41,7 @@ expect handled
 refresh
 expect no toolbar
 expect selection from note 1 block 3 offset 0 to note 1 block 3 offset 6
+
+# The toolbar finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

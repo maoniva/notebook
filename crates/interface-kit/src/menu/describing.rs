@@ -1,13 +1,13 @@
 use geometry::{Point, Rect, Size};
 
-use super::{LaidOutItem, Menu, MenuItem, Panel};
+use super::{LaidOutItem, Menu, MenuItem, MenuItemKey, Panel};
 use crate::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
 };
 
 const SUBMENU_PART: u64 = 1 << 32;
 
-impl Menu {
+impl<K: MenuItemKey> Menu<K> {
     /// Adds itself while it is open, inside `parent`, the control it opened from, as a [`Role::Menu`] with its items
     /// as [`Role::MenuItem`]s: `Disabled`, `On` for a check mark, `Focused` for the highlighted one, `Destructive`,
     /// and `Expanded` for the item whose submenu is open, which follows as a menu of its own inside it.
@@ -74,13 +74,13 @@ fn part_of(index: usize, submenu_of: Option<usize>) -> u64 {
     submenu_of.map_or(item, |parent| SUBMENU_PART * (parent as u64 + 1) + item)
 }
 
-fn describe_item(
-    panel: &Panel,
+fn describe_item<K: MenuItemKey>(
+    panel: &Panel<K>,
     index: usize,
     (id, parent): (ControlId, ControlId),
     expanded: bool,
 ) -> Option<ControlDescription> {
-    let laid_out: &LaidOutItem = &panel.items[index];
+    let laid_out: &LaidOutItem<K> = &panel.items[index];
     let highlighted = panel.highlighted == Some(index);
     let (states, value) = match &laid_out.item {
         MenuItem::Item {

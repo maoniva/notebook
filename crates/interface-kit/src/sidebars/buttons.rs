@@ -41,9 +41,9 @@ pub(super) struct SidebarButtons {
 }
 
 impl Sidebars {
-    /// Where the button of `side` lies, if it is shown: at the top of the area, inset from its edge, and on the left
-    /// beside the window's own buttons where the platform draws them over the area. It does not move with the
-    /// sidebar.
+    /// Where the button of `side` lies, if it is shown: at the top of the area, inset from its edge, and, where the
+    /// platform draws the window's own buttons over the area, level with them, the left one beside them. It does not
+    /// move with the sidebar.
     #[must_use]
     pub fn button_place(&self, side: SidebarSide) -> Option<Rect> {
         let shown = match side {
@@ -67,7 +67,11 @@ impl Sidebars {
                 window_buttons.origin.y + (window_buttons.size.height - button_size.height) / 2.0,
             ),
             (SidebarSide::Left, None) => Point::new(inset, inset),
-            (SidebarSide::Right, _) => {
+            (SidebarSide::Right, Some(window_buttons)) => Point::new(
+                self.area().width - inset - button_size.width,
+                window_buttons.origin.y + (window_buttons.size.height - button_size.height) / 2.0,
+            ),
+            (SidebarSide::Right, None) => {
                 Point::new(self.area().width - inset - button_size.width, inset)
             }
         };

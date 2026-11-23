@@ -12,7 +12,7 @@ note
 notebook "Work"
 note
   body "Plan the launch"
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app

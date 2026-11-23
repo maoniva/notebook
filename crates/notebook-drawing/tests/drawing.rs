@@ -113,6 +113,7 @@ fn drawn_block_with(
             | DisplayItem::StrokePath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
+            | DisplayItem::FillRectFadingUp { .. }
             | DisplayItem::Faded { .. }
             | DisplayItem::Scaled { .. } => {
                 panic!("a block draws no rounded shape, line, clip or fade")

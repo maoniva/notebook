@@ -2,11 +2,15 @@ use geometry::Point;
 
 use super::{ScriptRun, joined};
 use crate::script::list_drag_steps::ListDragExpectation;
+use crate::script::steps::BlockName;
 
 impl ScriptRun {
     pub(super) fn check_list_drag(&self, expectation: &ListDragExpectation) -> Result<(), String> {
         match expectation {
             ListDragExpectation::BlocksDrawnAt(expected) => self.check_blocks_drawn_at(expected),
+            ListDragExpectation::NamedBlockTop(block, expected) => {
+                self.check_block_drawn_at(*block, *expected)
+            }
             ListDragExpectation::LiftedItemDrawnAt(expected) => {
                 self.check_lifted_item_drawn_at(*expected)
             }
@@ -41,6 +45,32 @@ impl ScriptRun {
             "expected blocks drawn at {expected_text}, but the last frame drew them at {}",
             drawn.join(" ")
         ))
+    }
+
+    fn check_block_drawn_at(&self, block: BlockName, expected: f32) -> Result<(), String> {
+        let expected_text = format!("{block} drawn at {}", to_hundredths(expected));
+        if !self.host.has_drawn_frame() {
+            return Err(format!(
+                "expected {expected_text}, but no frame has been drawn"
+            ));
+        }
+        let drawn = self
+            .host
+            .app()
+            .blocks_drawn_at()
+            .iter()
+            .find(|(drawn, _)| self.names.name_of(*drawn) == Some(block))
+            .map(|(_, left_top)| left_top.y);
+        match drawn {
+            Some(y) if (y - expected).abs() < 0.005 => Ok(()),
+            Some(y) => Err(format!(
+                "expected {expected_text}, but the last frame drew it at {}",
+                to_hundredths(y)
+            )),
+            None => Err(format!(
+                "expected {expected_text}, but the last frame did not draw it"
+            )),
+        }
     }
 
     fn check_lifted_item_drawn_at(&self, expected: Option<Point>) -> Result<(), String> {

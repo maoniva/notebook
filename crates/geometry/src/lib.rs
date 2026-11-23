@@ -1,6 +1,7 @@
 //! Points, sizes and rectangles, in pixels that do not depend on the screen's density.
 
 mod pixels;
+mod whole_numbers;
 
 pub use pixels::{
     LARGEST_EXACT_WHOLE_PIXELS, device_pixels_covering, pixels_from_device, pixels_from_f64,
@@ -8,6 +9,7 @@ pub use pixels::{
     whole_pixels_at_most, whole_pixels_at_most_from_zero, whole_pixels_covering,
     whole_pixels_difference, whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
 };
+pub use whole_numbers::{opacity_nearest, whole_count_nearest};
 
 /// A place, measured right and down from an origin.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

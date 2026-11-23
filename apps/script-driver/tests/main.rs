@@ -44,6 +44,24 @@ fn a_script_for_another_host_is_not_run_and_says_so() {
 }
 
 #[test]
+fn a_script_on_a_page_of_the_kits_controls_is_not_run_and_says_so() {
+    let output_folder = new_output_folder("controls-page");
+    let script = Path::new(SCRIPTS_FOLDER).join("dialog-asks-for-a-name.script");
+
+    let output = run_driver(&[&script, &output_folder]);
+
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!(
+            "{}: not run: the script runs on a page of the kit's controls, which only the test host shows\n",
+            script.display()
+        )
+    );
+    assert!(!output_folder.exists());
+}
+
+#[test]
 fn the_driver_takes_one_script_and_an_output_folder() {
     let output = run_driver(&[Path::new("one.script")]);
 

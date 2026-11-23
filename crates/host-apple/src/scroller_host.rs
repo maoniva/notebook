@@ -400,11 +400,18 @@ impl<A: App> ScrollerHost<A> {
                         .window_changes
                         .push(WindowChange::LeastSize(size));
                 }
-                HostRequest::GrowWindow { left, right, .. } => {
-                    self.platform
-                        .window_changes
-                        .push(WindowChange::Grow { left, right });
+                HostRequest::GrowWindow {
+                    left,
+                    right,
+                    motion,
+                } => {
+                    self.platform.window_changes.push(WindowChange::Grow {
+                        left,
+                        right,
+                        motion,
+                    });
                 }
+                HostRequest::SetMenuBar(menus) => self.platform.menu_bar = Some(menus),
             }
         }
     }

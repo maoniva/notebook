@@ -2,19 +2,20 @@ use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
-use host_contract::{App, HostTime, Lifecycle, PointerButton, PointerPhase};
+use host_contract::{App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSEvent, NSResponder, NSTextInputClient, NSView};
+use objc2_app_kit::{NSEvent, NSMenuItem, NSResponder, NSTextInputClient, NSView};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect, NSTimer,
 };
 
 use super::application::stop_application;
 use super::host_input::KeysToApp;
-use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of};
+use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
 use super::macos_abilities;
+use super::menu_bar::action_of;
 use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
@@ -154,6 +155,18 @@ define_class!(
         #[unsafe(method(wakeTimerFired:))]
         fn wake_timer_fired(&self, _timer: &NSTimer) {
             self.wake_app();
+        }
+
+        #[unsafe(method(windowGrowthStep:))]
+        fn window_growth_step(&self, _timer: &NSTimer) {
+            self.step_window_growth();
+        }
+
+        #[unsafe(method(menuBarItemChosen:))]
+        fn menu_bar_item_chosen(&self, item: &NSMenuItem) {
+            if let Some(action) = action_of(item) {
+                self.with_host(|host, now| host.choose_menu_bar_item(action, now));
+            }
         }
     }
 
@@ -410,10 +423,12 @@ impl HostContentView {
         };
         let now = HostTime(running.timing.started.elapsed());
         let preferences = preferences_of(self);
+        let window_growth = window_growth_of(self);
         let host = match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {
                 host.resize(view, now);
                 host.set_preferences(preferences, now);
+                host.set_window_growth(window_growth, now);
                 host
             }
             (None, Some(app)) => {
@@ -421,7 +436,10 @@ impl HostContentView {
                     app,
                     StartingState {
                         view,
-                        abilities: macos_abilities(signed_for_keychain()),
+                        abilities: HostAbilities {
+                            window_growth,
+                            ..macos_abilities(signed_for_keychain())
+                        },
                         preferences,
                         window_focused: self.ivars().window_focused.get(),
                     },

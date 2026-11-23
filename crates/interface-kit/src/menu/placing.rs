@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use text_layout::Fonts;
 
-use super::{LaidOutItem, MenuFrom, MenuItem, Panel};
+use super::{LaidOutItem, MenuFrom, MenuItem, MenuItemKey, Panel};
 use crate::Theme;
 use crate::list::{cut_to_width, width_of};
 
@@ -16,7 +16,7 @@ pub fn room_inside(within: Rect, theme: &Theme) -> Rect {
     )
 }
 
-fn item_height(item: &MenuItem, theme: &Theme) -> f32 {
+fn item_height<K: MenuItemKey>(item: &MenuItem<K>, theme: &Theme) -> f32 {
     let sizes = theme.sizes;
     match item {
         MenuItem::Item {
@@ -33,7 +33,7 @@ struct Columns {
     trailing: f32,
 }
 
-fn columns(items: &[MenuItem], theme: &Theme) -> (bool, Columns) {
+fn columns<K: MenuItemKey>(items: &[MenuItem<K>], theme: &Theme) -> (bool, Columns) {
     let sizes = theme.sizes;
     let checks = items
         .iter()
@@ -56,7 +56,7 @@ fn columns(items: &[MenuItem], theme: &Theme) -> (bool, Columns) {
     (checks, Columns { leading, trailing })
 }
 
-fn widest_words(items: &[MenuItem], theme: &Theme, fonts: &mut Fonts) -> f32 {
+fn widest_words<K: MenuItemKey>(items: &[MenuItem<K>], theme: &Theme, fonts: &mut Fonts) -> f32 {
     items
         .iter()
         .map(|item| match item {
@@ -77,7 +77,12 @@ fn widest_words(items: &[MenuItem], theme: &Theme, fonts: &mut Fonts) -> f32 {
 
 /// Lays out a panel of `items` at the width its widest item asks, within its limits and `room`, and as tall as its
 /// items or `room`, with its corner at the room's corner until it is placed.
-pub fn lay_out_panel(items: Vec<MenuItem>, theme: &Theme, fonts: &mut Fonts, room: Rect) -> Panel {
+pub fn lay_out_panel<K: MenuItemKey>(
+    items: Vec<MenuItem<K>>,
+    theme: &Theme,
+    fonts: &mut Fonts,
+    room: Rect,
+) -> Panel<K> {
     let sizes = theme.sizes;
     let padding = f32::from(sizes.menu_padding);
     let (checks, columns) = columns(&items, theme);
@@ -157,7 +162,12 @@ fn bottom(rect: Rect) -> f32 {
 /// Places a panel below its control, or above where it fits only there, or on the side with more room, as tall as
 /// that room; or at a point, with its corner there, or its bottom corner where it does not fit below; then inside
 /// the room.
-pub fn place_panel(panel: &mut Panel, from: MenuFrom, room: Rect, theme: &Theme) {
+pub fn place_panel<K: MenuItemKey>(
+    panel: &mut Panel<K>,
+    from: MenuFrom,
+    room: Rect,
+    theme: &Theme,
+) {
     let size = panel.rect.size;
     let room_bottom = bottom(room);
     let origin = match from {
@@ -187,9 +197,9 @@ pub fn place_panel(panel: &mut Panel, from: MenuFrom, room: Rect, theme: &Theme)
 
 /// Places a submenu beside `item` of `parent` on its trailing side, lapping over the parent, with its first item
 /// level with the item; on the leading side where it does not fit; and over the parent where it fits on neither.
-pub fn place_submenu(
-    panel: &mut Panel,
-    (parent, item): (&Panel, usize),
+pub fn place_submenu<K: MenuItemKey>(
+    panel: &mut Panel<K>,
+    (parent, item): (&Panel<K>, usize),
     room: Rect,
     theme: &Theme,
 ) {

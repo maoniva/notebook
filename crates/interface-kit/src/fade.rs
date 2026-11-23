@@ -1,4 +1,3 @@
-use geometry::whole_pixels_nearest;
 use host_contract::HostTime;
 
 use crate::Easing;
@@ -62,8 +61,7 @@ impl Fade {
         } else {
             1.0
         };
-        let opacity = whole_pixels_nearest(easing.at(progress).mul_add(distance, start));
-        u8::try_from(opacity.clamp(0, 255)).unwrap_or(u8::MAX)
+        geometry::opacity_nearest(easing.at(progress).mul_add(distance, start))
     }
 
     /// Whether it has stopped changing by `time`: drawn whole while shown, or not drawn while hidden.

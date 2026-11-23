@@ -48,8 +48,9 @@ pub trait ScriptHost {
     /// Sends scrolling input to a host that does not own its scroller.
     fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome;
 
-    /// Turns a wheel with no gesture around it, on a host that owns its scrollers, as the platform's scrollers take
-    /// it: the scroller under it moves, or its parent when the wheel turns across the scroller's axis.
+    /// Turns a wheel, or moves fingers on a trackpad, on a host that owns its scrollers, as the platform's scrollers
+    /// take it: the scroller under it moves, or its parent when the input is across the scroller's axis, and the app
+    /// takes what no scroller does.
     ///
     /// # Errors
     ///
@@ -242,6 +243,17 @@ pub trait ScriptHost {
     ) -> Result<EventOutcome, String> {
         Err(format!(
             "this host cannot report that its window grows {growth:?}"
+        ))
+    }
+
+    /// Chooses the item of the menu bar that reads `label`, as the person does.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one with no menu bar, or none of whose items reads `label`.
+    fn choose_menu_bar_item(&mut self, label: &str) -> Result<EventOutcome, String> {
+        Err(format!(
+            "this host has no menu bar to choose \"{label}\" from"
         ))
     }
 

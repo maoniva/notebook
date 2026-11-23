@@ -12,5 +12,6 @@ mod row_layout;
 mod scroll_view;
 mod scrolling;
 mod sidebar_strip;
+mod sidebar_swipe;
 mod sidebars;
 mod support;

@@ -1,8 +1,6 @@
 use host_contract::{HostRequest, WindowGrowth, WindowGrowthMotion};
 
-use super::{AwaitedRoom, SidebarSide, Sidebars};
-
-const PIXEL_SLACK: f32 = 0.5;
+use super::{AwaitedRoom, PIXEL_SLACK, SidebarSide, Sidebars};
 
 impl Sidebars {
     pub(super) const fn open_width(&self, side: SidebarSide) -> f32 {

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the macOS app bundle "Notebook Rust" (com.maoniva.notebook) from a notebook-desktop binary built for
+# Makes the macOS app bundle "Notebook" (com.maoniva.notebook) from a notebook-desktop binary built for
 # macOS, with the icon from assets/icon, marked as able to draw at the screen's full resolution, and signed ad hoc.
 # tools/bundle-mac-linux.sh makes the same bundle on Linux.
 #

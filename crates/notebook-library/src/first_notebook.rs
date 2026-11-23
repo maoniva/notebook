@@ -19,7 +19,7 @@ impl OpenLibrary {
             return;
         }
         let name = FIRST_NOTEBOOK_NAME.to_owned();
-        self.saving.note_new_notebook(NotebookToPut {
+        self.saving.keep_new_notebook(NotebookToPut {
             id,
             name: name.clone(),
             created,

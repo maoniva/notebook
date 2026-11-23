@@ -2,3 +2,4 @@
 
 mod pixels;
 mod rects;
+mod whole_numbers;

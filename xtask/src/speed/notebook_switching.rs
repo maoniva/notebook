@@ -13,14 +13,15 @@ pub const MEASUREMENT: Measurement = Measurement {
     summary: "switches between the large generated library's notebook and a second one",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const LOG_FILE: &str = "notebook-switching.log";
 const BUDGET_ROW: &str = "Switching notebooks";
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     let log_path = folder.join(LOG_FILE);
     let log = File::create(&log_path)
         .map_err(|error| format!("cannot make {}: {error}", log_path.display()))?;

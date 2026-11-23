@@ -30,6 +30,7 @@ mod scroll_speed;
 mod service_ids;
 mod settings;
 mod text_units;
+mod theme;
 mod wakes;
 
 pub use drawn_places::{DrawnPlaces, Drift};
@@ -41,6 +42,6 @@ pub use library_file::{
 };
 pub use notebook_app::{DrawnToolbarControl, NotebookApp};
 pub use program::{
-    FRAME_LOG_VARIABLE, LAUNCH_TIME_VARIABLE, ProgramApp, ProgramPlaces, launch_time_given,
-    random_seed, wall_clock,
+    CONTROL_LOG_VARIABLE, FRAME_LOG_VARIABLE, LAUNCH_TIME_VARIABLE, ProgramApp, ProgramPlaces,
+    fixed_launch_time, random_seed, wall_clock,
 };

@@ -1,0 +1,124 @@
+# On the iPhone, with a finger alone: a note is deleted by a swipe, brought back from Recently Deleted through the note
+# order menu, found by the search field at the foot, and the notebooks are made, renamed, switched and deleted through
+# the menu of the notebook's title.
+
+notebook "Journal"
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+note
+  body "Call the printer"
+notebook "Work"
+note
+  body "Order paper"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "Groceries", list row "Plan the launch", list row "Call the printer" marked
+
+# Deleting by a swipe of the second row, whose middle is at 47 + 86 + 70 + 32 = 235.
+finger down at 200 235
+finger moves to 212 235
+finger moves to 330 235
+finger up at 330 235
+refresh
+tap button "Delete"
+refresh
+expect list "Note List" holds list row "Groceries", list row "Call the printer" marked
+wait 300 ms
+refresh
+
+# Recently Deleted, from the note order menu, gives the note back.
+tap menu button "Note Order"
+refresh
+tap menu item "Recently Deleted"
+refresh
+expect list "Note List" holds list row "Plan the launch"
+expect menu button "Journal" reads "1 deleted note"
+wait 300 ms
+refresh
+tap button "Restore" in list row "Plan the launch"
+refresh
+wait 1000 ms
+refresh
+expect strip offset 0
+expect caret at note 2 block 1 offset 0
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list "Note List" holds list row "Groceries", list row "Plan the launch" marked, list row "Call the printer"
+expect menu button "Journal" reads "3 notes"
+
+# Searching from the foot.
+tap text field "Search"
+keyboard shows 300 pixels tall
+type "print"
+refresh
+expect list "Note List" holds list row "Call the printer"
+expect menu button "Journal" reads "1 result"
+tap list row "Call the printer"
+keyboard hides
+wait 1000 ms
+refresh
+expect strip offset 0
+expect selection from note 3 block 1 offset 9 to note 3 block 1 offset 16
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect text field "Search" reads "print"
+tap button "Clear" in text field "Search"
+refresh
+expect text field "Search" reads ""
+expect menu button "Journal" reads "3 notes"
+
+# Making, renaming, switching and deleting notebooks from the title's menu.
+tap menu button "Journal"
+refresh
+tap menu item "New Notebook…"
+refresh
+type "Travel"
+tap button "Create"
+refresh
+expect no dialog "New Notebook"
+expect menu button "Travel" reads "1 note"
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap menu button "Travel"
+refresh
+tap menu item "Rename Notebook…"
+refresh
+type "Travel Plans"
+tap button "Rename"
+refresh
+expect menu button "Travel Plans" reads "1 note"
+wait 300 ms
+refresh
+tap menu button "Travel Plans"
+refresh
+tap menu item "Work"
+refresh
+expect strip offset 400
+expect menu button "Work" reads "1 note"
+expect list "Note List" holds list row "Order paper" marked
+wait 300 ms
+refresh
+tap menu button "Work"
+refresh
+tap menu item "Delete Notebook…"
+refresh
+tap button "Delete"
+refresh
+expect library notebooks "Journal" with 3 notes, "Travel Plans" with 1 note
+wait 1000 ms
+refresh

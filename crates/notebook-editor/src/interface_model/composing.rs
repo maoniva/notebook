@@ -6,7 +6,8 @@ use notebook_model::{Block, BlockId, Formats, NoteBlock, Selection, TextOffset, 
 
 use super::applying::Applying;
 use super::{
-    Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange, ToolbarShowing,
+    Action, Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange,
+    ToolbarShowing,
 };
 
 /// An input method's composing text: shown in a block as if it were typed there, and not in the block until the
@@ -107,6 +108,29 @@ impl Composition {
 }
 
 impl InterfaceModel {
+    pub(super) fn compose_from_platform(
+        &mut self,
+        compose: Action,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Action::Compose {
+            over,
+            text,
+            selection_in_text,
+            clauses,
+        } = compose
+        else {
+            return Ok(false);
+        };
+        let composing = ComposingText {
+            text,
+            selection_in_text,
+            clauses,
+            finishes_deletion: false,
+        };
+        self.compose(over, composing, applying)
+    }
+
     pub(super) fn compose(
         &mut self,
         over: TextRange,

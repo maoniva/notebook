@@ -1,0 +1,70 @@
+# A press on a search hit's row goes to the block of the note that holds the match, with that block's top a third of
+# the way down the viewport, and selects the first match in the block. The match stays marked behind its text, and
+# the search stays in the field with the note list showing the hits.
+note
+  body "Groceries"
+  body "Eggs and milk"
+  body "Flour and sugar"
+note
+  body "Dentist"
+  body "Call about the cleaning"
+note
+  body "Trip"
+  body "Pack the tent"
+  body "Book the ferry"
+  body "Buy a map of the coast"
+  body "Water the plants before leaving"
+note
+  body "Garden"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Books"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Recipes"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Running"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Letters"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Ideas"
+  body "First line"
+  body "Second line"
+  body "Third line"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+click text field "Search"
+type "ferry"
+refresh
+expect list "Note List" holds list row "Trip"
+
+click list row "Trip"
+refresh
+expect selection from note 3 block 3 offset 9 to note 3 block 3 offset 14
+expect note 3 block 3 drawn at 266
+expect found word drawn 354.92725 266 40.590332 by 26
+expect selection drawn 355.92725 266 38.590332 by 26
+expect frame like search-opens-a-hit-at-its-match
+expect text field "Search" reads "ferry"
+expect list "Note List" holds list row "Trip" marked
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

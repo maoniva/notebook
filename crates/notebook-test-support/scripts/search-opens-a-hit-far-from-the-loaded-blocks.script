@@ -1,0 +1,315 @@
+# A press on a search hit whose block is far from the loaded blocks reads the blocks around it first, then shows
+# the block's top a third of the way down the viewport with the first match in it selected and marked.
+note
+  body "Intro"
+  body "Notes from the coast"
+note
+  body "Harbour"
+  body "The boats come in at noon"
+  body "Ask the harbourmaster about moorings"
+  body "Paint the hull"
+note
+  body "Day 1"
+  body "Line 1 of day 1"
+  body "Line 2 of day 1"
+  body "Line 3 of day 1"
+  body "Line 4 of day 1"
+  body "Line 5 of day 1"
+note
+  body "Day 2"
+  body "Line 1 of day 2"
+  body "Line 2 of day 2"
+  body "Line 3 of day 2"
+  body "Line 4 of day 2"
+  body "Line 5 of day 2"
+note
+  body "Day 3"
+  body "Line 1 of day 3"
+  body "Line 2 of day 3"
+  body "Line 3 of day 3"
+  body "Line 4 of day 3"
+  body "Line 5 of day 3"
+note
+  body "Day 4"
+  body "Line 1 of day 4"
+  body "Line 2 of day 4"
+  body "Line 3 of day 4"
+  body "Line 4 of day 4"
+  body "Line 5 of day 4"
+note
+  body "Day 5"
+  body "Line 1 of day 5"
+  body "Line 2 of day 5"
+  body "Line 3 of day 5"
+  body "Line 4 of day 5"
+  body "Line 5 of day 5"
+note
+  body "Day 6"
+  body "Line 1 of day 6"
+  body "Line 2 of day 6"
+  body "Line 3 of day 6"
+  body "Line 4 of day 6"
+  body "Line 5 of day 6"
+note
+  body "Day 7"
+  body "Line 1 of day 7"
+  body "Line 2 of day 7"
+  body "Line 3 of day 7"
+  body "Line 4 of day 7"
+  body "Line 5 of day 7"
+note
+  body "Day 8"
+  body "Line 1 of day 8"
+  body "Line 2 of day 8"
+  body "Line 3 of day 8"
+  body "Line 4 of day 8"
+  body "Line 5 of day 8"
+note
+  body "Day 9"
+  body "Line 1 of day 9"
+  body "Line 2 of day 9"
+  body "Line 3 of day 9"
+  body "Line 4 of day 9"
+  body "Line 5 of day 9"
+note
+  body "Day 10"
+  body "Line 1 of day 10"
+  body "Line 2 of day 10"
+  body "Line 3 of day 10"
+  body "Line 4 of day 10"
+  body "Line 5 of day 10"
+note
+  body "Day 11"
+  body "Line 1 of day 11"
+  body "Line 2 of day 11"
+  body "Line 3 of day 11"
+  body "Line 4 of day 11"
+  body "Line 5 of day 11"
+note
+  body "Day 12"
+  body "Line 1 of day 12"
+  body "Line 2 of day 12"
+  body "Line 3 of day 12"
+  body "Line 4 of day 12"
+  body "Line 5 of day 12"
+note
+  body "Day 13"
+  body "Line 1 of day 13"
+  body "Line 2 of day 13"
+  body "Line 3 of day 13"
+  body "Line 4 of day 13"
+  body "Line 5 of day 13"
+note
+  body "Day 14"
+  body "Line 1 of day 14"
+  body "Line 2 of day 14"
+  body "Line 3 of day 14"
+  body "Line 4 of day 14"
+  body "Line 5 of day 14"
+note
+  body "Day 15"
+  body "Line 1 of day 15"
+  body "Line 2 of day 15"
+  body "Line 3 of day 15"
+  body "Line 4 of day 15"
+  body "Line 5 of day 15"
+note
+  body "Day 16"
+  body "Line 1 of day 16"
+  body "Line 2 of day 16"
+  body "Line 3 of day 16"
+  body "Line 4 of day 16"
+  body "Line 5 of day 16"
+note
+  body "Day 17"
+  body "Line 1 of day 17"
+  body "Line 2 of day 17"
+  body "Line 3 of day 17"
+  body "Line 4 of day 17"
+  body "Line 5 of day 17"
+note
+  body "Day 18"
+  body "Line 1 of day 18"
+  body "Line 2 of day 18"
+  body "Line 3 of day 18"
+  body "Line 4 of day 18"
+  body "Line 5 of day 18"
+note
+  body "Day 19"
+  body "Line 1 of day 19"
+  body "Line 2 of day 19"
+  body "Line 3 of day 19"
+  body "Line 4 of day 19"
+  body "Line 5 of day 19"
+note
+  body "Day 20"
+  body "Line 1 of day 20"
+  body "Line 2 of day 20"
+  body "Line 3 of day 20"
+  body "Line 4 of day 20"
+  body "Line 5 of day 20"
+note
+  body "Day 21"
+  body "Line 1 of day 21"
+  body "Line 2 of day 21"
+  body "Line 3 of day 21"
+  body "Line 4 of day 21"
+  body "Line 5 of day 21"
+note
+  body "Day 22"
+  body "Line 1 of day 22"
+  body "Line 2 of day 22"
+  body "Line 3 of day 22"
+  body "Line 4 of day 22"
+  body "Line 5 of day 22"
+note
+  body "Day 23"
+  body "Line 1 of day 23"
+  body "Line 2 of day 23"
+  body "Line 3 of day 23"
+  body "Line 4 of day 23"
+  body "Line 5 of day 23"
+note
+  body "Day 24"
+  body "Line 1 of day 24"
+  body "Line 2 of day 24"
+  body "Line 3 of day 24"
+  body "Line 4 of day 24"
+  body "Line 5 of day 24"
+note
+  body "Day 25"
+  body "Line 1 of day 25"
+  body "Line 2 of day 25"
+  body "Line 3 of day 25"
+  body "Line 4 of day 25"
+  body "Line 5 of day 25"
+note
+  body "Day 26"
+  body "Line 1 of day 26"
+  body "Line 2 of day 26"
+  body "Line 3 of day 26"
+  body "Line 4 of day 26"
+  body "Line 5 of day 26"
+note
+  body "Day 27"
+  body "Line 1 of day 27"
+  body "Line 2 of day 27"
+  body "Line 3 of day 27"
+  body "Line 4 of day 27"
+  body "Line 5 of day 27"
+note
+  body "Day 28"
+  body "Line 1 of day 28"
+  body "Line 2 of day 28"
+  body "Line 3 of day 28"
+  body "Line 4 of day 28"
+  body "Line 5 of day 28"
+note
+  body "Day 29"
+  body "Line 1 of day 29"
+  body "Line 2 of day 29"
+  body "Line 3 of day 29"
+  body "Line 4 of day 29"
+  body "Line 5 of day 29"
+note
+  body "Day 30"
+  body "Line 1 of day 30"
+  body "Line 2 of day 30"
+  body "Line 3 of day 30"
+  body "Line 4 of day 30"
+  body "Line 5 of day 30"
+note
+  body "Day 31"
+  body "Line 1 of day 31"
+  body "Line 2 of day 31"
+  body "Line 3 of day 31"
+  body "Line 4 of day 31"
+  body "Line 5 of day 31"
+note
+  body "Day 32"
+  body "Line 1 of day 32"
+  body "Line 2 of day 32"
+  body "Line 3 of day 32"
+  body "Line 4 of day 32"
+  body "Line 5 of day 32"
+note
+  body "Day 33"
+  body "Line 1 of day 33"
+  body "Line 2 of day 33"
+  body "Line 3 of day 33"
+  body "Line 4 of day 33"
+  body "Line 5 of day 33"
+note
+  body "Day 34"
+  body "Line 1 of day 34"
+  body "Line 2 of day 34"
+  body "Line 3 of day 34"
+  body "Line 4 of day 34"
+  body "Line 5 of day 34"
+note
+  body "Day 35"
+  body "Line 1 of day 35"
+  body "Line 2 of day 35"
+  body "Line 3 of day 35"
+  body "Line 4 of day 35"
+  body "Line 5 of day 35"
+note
+  body "Day 36"
+  body "Line 1 of day 36"
+  body "Line 2 of day 36"
+  body "Line 3 of day 36"
+  body "Line 4 of day 36"
+  body "Line 5 of day 36"
+note
+  body "Day 37"
+  body "Line 1 of day 37"
+  body "Line 2 of day 37"
+  body "Line 3 of day 37"
+  body "Line 4 of day 37"
+  body "Line 5 of day 37"
+note
+  body "Day 38"
+  body "Line 1 of day 38"
+  body "Line 2 of day 38"
+  body "Line 3 of day 38"
+  body "Line 4 of day 38"
+  body "Line 5 of day 38"
+note
+  body "Day 39"
+  body "Line 1 of day 39"
+  body "Line 2 of day 39"
+  body "Line 3 of day 39"
+  body "Line 4 of day 39"
+  body "Line 5 of day 39"
+note
+  body "Day 40"
+  body "Line 1 of day 40"
+  body "Line 2 of day 40"
+  body "Line 3 of day 40"
+  body "Line 4 of day 40"
+  body "Line 5 of day 40"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+expect blocks loaded from note 39 block 1 to note 42 block 6 and no others
+expect block reads at launch
+click text field "Search"
+type "harbourmaster"
+refresh
+expect list "Note List" holds list row "Harbour"
+
+click list row "Harbour"
+refresh
+expect block reads around a place
+expect selection from note 2 block 3 offset 8 to note 2 block 3 offset 21
+expect note 2 block 3 drawn at 266
+expect found word drawn 344.11963 266 120.70117 by 26
+expect selection drawn 345.11963 266 118.70117 by 26
+expect paper in place of blocks 0 pixels
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

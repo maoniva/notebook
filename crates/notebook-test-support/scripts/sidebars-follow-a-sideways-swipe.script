@@ -1,0 +1,69 @@
+# A sideways swipe of two fingers that no scroll view takes moves a sidebar with the fingers and lets it snap as
+# they lift: past half way it opens, and a last move of more than 3 towards closing closes it. A swipe that would
+# close a sidebar that shows moves only that one; otherwise travel back from the notes sidebar goes on into the info
+# sidebar. A step's direction is the scroll's, so fingers moving right on the trackpad are `fingers move ... left`.
+library small
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+fingers down at 600 400
+fingers move 5 pixels left
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+fingers move 95 pixels left
+refresh
+expect notes sidebar shown 0 0 100 by 800 progress 0.4
+fingers move 50 pixels left
+refresh
+expect notes sidebar shown 0 0 150 by 800 progress 0.6
+fingers move 1 pixels left
+fingers up
+expect handled
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect text column 256 0 688 by 800
+expect window growths none
+
+fingers down at 600 400
+fingers move 100 pixels right
+refresh
+expect notes sidebar shown 0 0 150 by 800 progress 0.6
+expect info sidebar shown 1200 0 0 by 800 progress 0
+fingers move 20 pixels right
+fingers move 4 pixels right
+fingers up
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+
+fingers down at 600 400
+fingers move 125 pixels left
+fingers move 240 pixels right
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect info sidebar shown 1085 0 115 by 800 progress 0.5
+fingers up
+wait 600 ms
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect notes sidebar shown 0 0 0 by 800 progress 0
+
+# A gesture that starts mostly up and down scrolls the notebook view and moves no sidebar.
+fingers down at 600 400
+wait 10 ms
+fingers move 9 pixels up
+wait 10 ms
+fingers move 60 pixels left
+wait 60 ms
+fingers up
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect notes sidebar shown 0 0 0 by 800 progress 0
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

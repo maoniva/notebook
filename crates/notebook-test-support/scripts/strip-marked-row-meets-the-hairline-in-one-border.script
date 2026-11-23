@@ -1,0 +1,27 @@
+# On the iPhone the notes sidebar's hairline runs 9 in from its right edge, from 390 to 391 of a sidebar 400 wide, and
+# the note list ends where it starts, 9 in, so the marked row opens into the hairline: beside the row the paper hides
+# it whole, and the row's border and the hairline read as one line. Half a pixel apart, a sliver of the hairline would
+# show beside the row.
+
+note
+  body "Monday"
+note
+  body "Tuesday"
+host ios
+app area 400 by 800 at scale 3
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list row 2 is marked
+expect list row 2 at 12 203, 367 by 64
+
+# Beside the middle of row 1, from 389 to 392 across at a scale of 3, the hairline lies between paper.
+expect device pixels at 1167 513 255 254 252, 255 254 252, 255 254 252, 237 236 234, 237 236 234, 237 236 234, 255 254 252, 255 254 252, 255 254 252
+
+# Beside the middle of the marked row, row 2, the same pixels are all paper.
+expect device pixels at 1167 705 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252

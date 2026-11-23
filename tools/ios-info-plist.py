@@ -14,8 +14,8 @@ def main():
     info_plist, identifier, build_number, supported_platform, icon_plist = sys.argv[1:]
     info = {
         "CFBundleIdentifier": identifier,
-        "CFBundleName": "Notebook Rust",
-        "CFBundleDisplayName": "Notebook Rust",
+        "CFBundleName": "Notebook",
+        "CFBundleDisplayName": "Notebook",
         "CFBundleExecutable": "notebook-ios",
         "CFBundlePackageType": "APPL",
         "CFBundleVersion": build_number,

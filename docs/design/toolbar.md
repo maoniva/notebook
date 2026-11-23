@@ -390,7 +390,7 @@ bar and pressable.
   back to the foreground with the toolbar offered, and counts its own cut and copy as filling the clipboard. A host
   that cannot tell answers `Failed(Unavailable)`, and Paste then stays out of the row.
 - **Paste must be the platform's own paste where the platform asks before an app reads the clipboard.** On iOS an app
-  that reads the pasteboard for a paste of its own makes iOS ask "Notebook Rust would like to paste from ..."; a paste
+  that reads the pasteboard for a paste of its own makes iOS ask "Notebook would like to paste from ..."; a paste
   the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a `UIPasteControl`)
   asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and `Drawn` elsewhere. With
   `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word, and each frame names that
