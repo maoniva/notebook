@@ -56,6 +56,9 @@ impl OpenLibrary {
                     self.saving.take_in_launch(notebook, Some(environment));
                 }
             }
+            (AwaitedAnswer::DeletedNotes, StorageAnswer::DeletedNotes(deleted)) => {
+                self.deleted_notes = Some(deleted);
+            }
             (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(read)) => {
                 self.take_in_blocks(request, read);
             }

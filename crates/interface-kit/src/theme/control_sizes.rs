@@ -43,6 +43,11 @@ impl ControlSizes {
         list_line_top: 9,
         list_line_gap: 2,
         list_marked_corner_radius: 7,
+        list_action_size: 20,
+        list_action_picture_size: 11,
+        list_action_gap: 6,
+        list_hover_action_size: 18,
+        list_hover_action_picture_size: 9,
         label: ParagraphStyle {
             font_size: 14,
             line_height: 18,
@@ -217,6 +222,11 @@ impl ControlSizes {
         list_line_top: 13,
         list_line_gap: 2,
         list_marked_corner_radius: 9,
+        list_action_size: 36,
+        list_action_picture_size: 15,
+        list_action_gap: 6,
+        list_hover_action_size: 18,
+        list_hover_action_picture_size: 9,
         label: ParagraphStyle {
             font_size: 17,
             line_height: 22,

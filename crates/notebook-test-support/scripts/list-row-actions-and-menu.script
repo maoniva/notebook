@@ -1,0 +1,35 @@
+# A row's actions are buttons at its trailing end. One that shows on hover is drawn and described only while the mouse
+# is over its row, and one that always shows is there either way. A press and release on an action activates the
+# action and not the row, and a secondary press on a row asks for its menu at the point. The test app writes what was
+# asked into the row's second line.
+controls list
+host linux desktop
+app area 400 by 300
+
+refresh
+expect no button "Remove"
+expect list row "Row 5" holds button "Pin"
+expect button "Pin" at 198 256, 20 by 20
+
+move pointer to list row "Row 2"
+refresh
+expect list row "Row 2" holds button "Remove" destructive
+expect button "Remove" at 224 83, 18 by 18
+click button "Remove"
+expect handled
+refresh
+expect list row "Row 2" reads "Remove pressed"
+expect list row "Row 2" is plain
+
+click button "Pin"
+expect handled
+refresh
+expect list row "Row 5" reads "Pin pressed"
+expect list row "Row 5" holds button "Pin", button "Remove" destructive
+expect list row "Row 5" is plain
+
+right click list row "Row 4"
+expect handled
+refresh
+expect list row "Row 4" reads "Menu wanted at 130 208"
+expect list row "Row 4" is plain

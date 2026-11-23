@@ -11,6 +11,10 @@ use notebook_store::{
 
 use crate::open_library::OpenNotebook;
 
+mod changes;
+
+use changes::Changes;
+
 /// How long after the last edit unsaved blocks are saved.
 pub const SAVE_DELAY: Duration = Duration::from_millis(800);
 
@@ -27,89 +31,6 @@ pub struct ViewToSave {
     pub note_heights: Vec<NoteHeight>,
     /// The viewport anchor, saved when it moved since the last save or when the save writes blocks.
     pub viewport_anchor: Option<ViewportAnchorToSave>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Changes {
-    notebooks: Vec<NotebookToPut>,
-    notebooks_to_remove: Vec<NotebookId>,
-    blocks: Vec<(BlockId, Option<NoteBlock>)>,
-    block_places: HashMap<BlockId, usize>,
-    notes: Vec<NoteId>,
-    notes_to_remove: Vec<NoteId>,
-}
-
-impl Changes {
-    const fn is_empty(&self) -> bool {
-        self.notebooks.is_empty()
-            && self.notebooks_to_remove.is_empty()
-            && self.blocks.is_empty()
-            && self.notes.is_empty()
-            && self.notes_to_remove.is_empty()
-    }
-
-    fn put_notebook(&mut self, notebook: NotebookToPut) {
-        self.notebooks.retain(|put| put.id != notebook.id);
-        self.notebooks_to_remove
-            .retain(|removed| *removed != notebook.id);
-        self.notebooks.push(notebook);
-    }
-
-    fn remove_notebook(&mut self, notebook: NotebookId) {
-        self.notebooks.retain(|put| put.id != notebook);
-        if !self.notebooks_to_remove.contains(&notebook) {
-            self.notebooks_to_remove.push(notebook);
-        }
-    }
-
-    fn change_block(&mut self, block: BlockId, put: Option<NoteBlock>) {
-        if let Some(&place) = self.block_places.get(&block) {
-            self.blocks[place].1 = put;
-        } else {
-            self.block_places.insert(block, self.blocks.len());
-            self.blocks.push((block, put));
-        }
-    }
-
-    fn change_note(&mut self, note: NoteId) {
-        self.notes_to_remove.retain(|removed| *removed != note);
-        if !self.notes.contains(&note) {
-            self.notes.push(note);
-        }
-    }
-
-    fn remove_note(&mut self, note: NoteId) {
-        self.notes.retain(|changed| *changed != note);
-        if !self.notes_to_remove.contains(&note) {
-            self.notes_to_remove.push(note);
-        }
-    }
-
-    fn put_under(&mut self, newer: Self) {
-        let mut merged = std::mem::take(self);
-        for notebook in newer.notebooks {
-            merged.put_notebook(notebook);
-        }
-        for notebook in newer.notebooks_to_remove {
-            merged.remove_notebook(notebook);
-        }
-        for (block, put) in newer.blocks {
-            merged.change_block(block, put);
-        }
-        for note in newer.notes {
-            merged.change_note(note);
-        }
-        for note in newer.notes_to_remove {
-            merged.remove_note(note);
-        }
-        *self = merged;
-    }
-
-    fn change_of(&self, block: BlockId) -> Option<&Option<NoteBlock>> {
-        self.block_places
-            .get(&block)
-            .map(|&place| &self.blocks[place].1)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -225,6 +146,23 @@ impl Saving {
 
     pub fn note_notebook_removed(&mut self, notebook: NotebookId, time: Time) {
         self.unsaved.remove_notebook(notebook);
+        self.last_edit = Some(time);
+    }
+
+    pub fn note_note_deleted(&mut self, put: NoteToPut, time: Time) {
+        self.unsaved.delete_note(put);
+        self.saved_heights.remove(&put.id);
+        self.last_edit = Some(time);
+    }
+
+    pub fn note_note_restored(&mut self, note: NoteId, time: Time) {
+        self.unsaved.change_note(note);
+        self.last_edit = Some(time);
+    }
+
+    pub fn note_note_removed(&mut self, note: NoteId, time: Time) {
+        self.unsaved.remove_note(note);
+        self.saved_heights.remove(&note);
         self.last_edit = Some(time);
     }
 
@@ -443,6 +381,7 @@ fn content_to_put(changes: &Changes, notebook: &OpenNotebook) -> Save {
             .notes
             .iter()
             .filter_map(|note| note_to_put(notebook, *note))
+            .chain(changes.notes_deleted.iter().copied())
             .collect(),
         blocks: changes
             .blocks
@@ -468,5 +407,6 @@ fn note_to_put(notebook: &OpenNotebook, note: NoteId) -> Option<NoteToPut> {
         created: summary.created,
         modified: summary.modified,
         written: summary.written,
+        deleted: None,
     })
 }

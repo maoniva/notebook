@@ -31,7 +31,7 @@ expect note 1 blocks body "Bravo"
 expect note 2 blocks body "Alpha"
 click menu button "Note Order"
 refresh
-expect menu "Note Order" holds menu item "Written", menu item "Created", menu item "Edited" on
+expect menu "Note Order" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted"
 press key escape
 refresh
 

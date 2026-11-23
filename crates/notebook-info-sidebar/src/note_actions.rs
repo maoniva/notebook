@@ -18,6 +18,7 @@ const NOTE_ACTIONS_LABEL: &str = "Note Actions";
 const WRITTEN_DATE_LABEL: &str = "Written Date";
 const SET_WRITTEN_DATE: u32 = 1;
 const CLEAR_WRITTEN_DATE: u32 = 2;
+const DELETE_NOTE: u32 = 3;
 const DATE_ITEM: u32 = 10;
 const CALENDAR_WORDS: CalendarWords = CalendarWords {
     months: [
@@ -74,6 +75,8 @@ pub enum NoteActionsChoice {
     ClearWrittenDate,
     /// The calendar's Set, with the day chosen, as days since the Unix epoch.
     WrittenDaySet(i32),
+    /// Delete Note, which moves the note to Recently Deleted, asking first when it holds text.
+    DeleteNote,
 }
 
 /// What a note's open actions menu or calendar did with an event.
@@ -90,7 +93,7 @@ pub struct NoteActionsResponse {
 /// The menu that a note header's Note Actions button opens, and the calendar its Set Written Date opens, one at a
 /// time.
 ///
-/// The menu holds Set Written Date, Clear Written Date while a written day is set, and then, disabled, the note's
+/// The menu holds Set Written Date, Clear Written Date while a written day is set, Delete Note, and then, disabled, the note's
 /// Created, Written ("None" when unset) and Edited dates in full. The calendar is titled "Written Date", opens at
 /// the written day or else the day the note was created, and gives the day chosen when Set is pressed.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -115,6 +118,7 @@ impl NoteActions {
         if dates.written.is_some() {
             items.push(MenuItem::item(CLEAR_WRITTEN_DATE, "Clear Written Date"));
         }
+        items.push(MenuItem::item(DELETE_NOTE, "Delete Note").destructive());
         items.push(MenuItem::Section);
         for (offset, (label, words)) in [
             ("Created", date_with_year_words(dates.created)),
@@ -197,6 +201,7 @@ impl NoteActions {
             let choice = match response.chosen {
                 Some(SET_WRITTEN_DATE) => Some(NoteActionsChoice::SetWrittenDate),
                 Some(CLEAR_WRITTEN_DATE) => Some(NoteActionsChoice::ClearWrittenDate),
+                Some(DELETE_NOTE) => Some(NoteActionsChoice::DeleteNote),
                 _ => None,
             };
             return Some(NoteActionsResponse {

@@ -49,6 +49,7 @@ impl List {
         if let Some(built) = self.built.get(&row) {
             self.draw_lines(built, (rect, marked), items);
         }
+        self.draw_actions(row, items);
     }
 
     fn push_glided(&self, row: usize, row_items: DisplayList, items: &mut DisplayList) {
@@ -73,7 +74,7 @@ impl List {
     fn draw_row_fill(&self, row: usize, rect: Rect, items: &mut DisplayList) {
         let held = self
             .held
-            .filter(|held| held.row == row && held.pointer_over);
+            .filter(|held| held.row == row && held.pointer_over && held.action.is_none());
         let colour = if held.is_some() {
             self.theme.held_fill
         } else if self.hovered == Some(row) {

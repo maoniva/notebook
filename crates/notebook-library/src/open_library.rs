@@ -67,6 +67,7 @@ pub enum AwaitedAnswer {
         environment: FingerprintedTextLayoutEnvironment,
     },
     Saved,
+    DeletedNotes,
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
     Around(PlaceRequest, NotesSinceSent),
@@ -88,7 +89,8 @@ impl AwaitedAnswer {
             | Self::TextSize
             | Self::Sidebars
             | Self::Choices
-            | Self::Saved => false,
+            | Self::Saved
+            | Self::DeletedNotes => false,
             Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
         }
     }
@@ -107,6 +109,7 @@ pub struct OpenLibrary {
     pub(crate) reaches_start: bool,
     pub(crate) reaches_end: bool,
     pub(crate) removed_notes: Vec<NoteSummary>,
+    pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
     pub(crate) block_at_place: Option<BlockId>,
     pub(crate) found_no_notebook: bool,
     failure: Option<LibraryError>,
@@ -132,6 +135,7 @@ impl OpenLibrary {
             reaches_start: false,
             reaches_end: false,
             removed_notes: Vec::new(),
+            deleted_notes: None,
             block_at_place: None,
             found_no_notebook: false,
             failure: None,

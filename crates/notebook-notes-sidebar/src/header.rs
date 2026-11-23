@@ -5,7 +5,7 @@ use interface_kit::{
     ControlDescriptions, ControlId, ControlState, HeaderButton, HeaderButtonPlace, Menu,
     MenuContent, MenuFrom, MenuItem, MenuOpening, Picture, PictureStep, Role, Theme,
 };
-use notebook_editor::NamedAction;
+use notebook_editor::{NamedAction, NoteListShows};
 use notebook_model::NoteOrder;
 use text_layout::Fonts;
 
@@ -19,6 +19,9 @@ const NOTE_ORDERS: [(NoteOrder, &str); 3] = [
     (NoteOrder::Created, "Created"),
     (NoteOrder::Modified, "Edited"),
 ];
+const RECENTLY_DELETED_ITEM: u32 = 10;
+const BACK_TO_NOTES_ITEM: u32 = 11;
+const DELETE_ALL_ITEM: u32 = 12;
 
 const SQUARE_AND_PENCIL: Picture = Picture {
     steps: &[
@@ -68,8 +71,29 @@ pub struct NotesSidebarHeaderResponse {
     pub redraw: bool,
     /// The action the event names, such as a new note or a note order chosen in its menu.
     pub action: Option<NamedAction>,
-    /// The event pressed the note order button, which opens the note order menu.
-    pub opens_note_order_menu: bool,
+    /// What the event asks of the header's user beside an action.
+    pub ask: Option<HeaderAsk>,
+}
+
+/// What a press in the notes sidebar's header asks of its user.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeaderAsk {
+    /// The note order button was pressed, which opens the note order menu.
+    OpenNoteOrderMenu,
+    /// Delete All… was chosen in the menu, which asks before every note in Recently Deleted is deleted for good.
+    DeleteAll,
+}
+
+/// What the note order menu offers: the note orders and Recently Deleted while the note list shows the notebook's
+/// notes, and the way back to them and Delete All… while it shows Recently Deleted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteOrderMenuOffers {
+    /// The note order, which the menu checks.
+    pub current: NoteOrder,
+    /// What the note list shows.
+    pub shows: NoteListShows,
+    /// Whether Recently Deleted holds any note, without which Delete All… is not offered.
+    pub any_deleted: bool,
 }
 
 /// The band at the top of the notes sidebar, holding the New Note button and the note order button before it.
@@ -141,15 +165,15 @@ impl NotesSidebarHeader {
             taken: new_note.taken || note_order.taken,
             redraw: new_note.redraw || note_order.redraw,
             action: new_note.pressed.then_some(NamedAction::NewNote),
-            opens_note_order_menu: note_order.pressed,
+            ask: note_order.pressed.then_some(HeaderAsk::OpenNoteOrderMenu),
         }
     }
 
-    /// Opens the note order menu below the note order button, with a check mark on `current`, staying inside
-    /// `within`, as a press on the button or a key does.
+    /// Opens the note order menu below the note order button, with what `offers` says, staying inside `within`, as a
+    /// press on the button or a key does.
     pub fn open_note_order_menu(
         &mut self,
-        (current, within): (NoteOrder, Rect),
+        (offers, within): (NoteOrderMenuOffers, Rect),
         (by_key, time): (bool, HostTime),
         fonts: &mut Fonts,
     ) {
@@ -157,10 +181,27 @@ impl NotesSidebarHeader {
         let Some(button) = self.note_order.shown_rect() else {
             return;
         };
-        let items = (0_u32..)
-            .zip(NOTE_ORDERS)
-            .map(|(key, (order, word))| MenuItem::item(key, word).checked(order == current))
-            .collect();
+        let items = match offers.shows {
+            NoteListShows::Notes => {
+                let mut items: Vec<MenuItem> = (0_u32..)
+                    .zip(NOTE_ORDERS)
+                    .map(|(key, (order, word))| {
+                        MenuItem::item(key, word).checked(order == offers.current)
+                    })
+                    .collect();
+                items.push(MenuItem::Section);
+                items.push(MenuItem::item(RECENTLY_DELETED_ITEM, "Recently Deleted"));
+                items
+            }
+            NoteListShows::RecentlyDeleted => {
+                let mut items = vec![MenuItem::item(BACK_TO_NOTES_ITEM, "Back to Notes")];
+                if offers.any_deleted {
+                    items.push(MenuItem::Section);
+                    items.push(MenuItem::item(DELETE_ALL_ITEM, "Delete All…").destructive());
+                }
+                items
+            }
+        };
         self.menu = Some(Menu::open(
             MenuContent {
                 id: NOTE_ORDER_MENU,
@@ -184,15 +225,18 @@ impl NotesSidebarHeader {
         self.time = self.time.max(event.time);
         let menu = self.menu.as_mut().filter(|menu| menu.is_open())?;
         let response = menu.handle_event(event);
-        let action = response
-            .chosen
-            .and_then(|key| NOTE_ORDERS.get(usize::try_from(key).ok()?))
-            .map(|(order, _)| NamedAction::SetNoteOrder(*order));
+        let action = response.chosen.and_then(|key| match key {
+            RECENTLY_DELETED_ITEM => Some(NamedAction::ShowRecentlyDeleted),
+            BACK_TO_NOTES_ITEM => Some(NamedAction::ShowNotes),
+            key => NOTE_ORDERS
+                .get(usize::try_from(key).ok()?)
+                .map(|(order, _)| NamedAction::SetNoteOrder(*order)),
+        });
         Some(NotesSidebarHeaderResponse {
             taken: response.taken,
             redraw: response.redraw,
             action,
-            opens_note_order_menu: false,
+            ask: (response.chosen == Some(DELETE_ALL_ITEM)).then_some(HeaderAsk::DeleteAll),
         })
     }
 

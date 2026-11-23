@@ -202,6 +202,10 @@ pub fn read_note(
     })
 }
 
+/// The columns of a note's summary, from `notes` as `n` and its height in `note_heights` as `h`.
+pub const NOTE_SUMMARY_COLUMNS: &str = "n.id, n.created, n.modified, n.block_count, n.text_bytes, \
+     n.large_heading_count, n.small_heading_count, h.height, n.preview, n.written";
+
 fn note_summaries(
     database: &mut impl Database,
     read_notes: ReadNotes,
@@ -209,8 +213,7 @@ fn note_summaries(
     let order = order_columns(read_notes.note_order);
     let rows = database.run(
         &format!(
-            "SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, n.large_heading_count, \
-             n.small_heading_count, h.height, n.preview, n.written \
+            "SELECT {NOTE_SUMMARY_COLUMNS} \
              FROM notes AS n \
              LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row \
              WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL \
@@ -221,32 +224,33 @@ fn note_summaries(
             (":environment_row", Value::Integer(read_notes.environment_row)),
         ],
     )?;
-    rows.iter()
-        .map(|row| {
-            Ok(NoteSummary {
-                id: NoteId::new(id(row, 0)?),
-                created: time(row, 1)?,
-                modified: time(row, 2)?,
-                block_count: whole_number(row, 3)?,
-                text_bytes: whole_number(row, 4)?,
-                large_heading_count: whole_number(row, 5)?,
-                small_heading_count: whole_number(row, 6)?,
-                height: optional_integer(row, 7)?
-                    .map(u32::try_from)
-                    .transpose()
-                    .map_err(|error| {
-                        StoreError::BadRow(format!("a note height is out of range: {error}"))
-                    })?,
-                preview: optional_text(row, 8)?,
-                written: optional_integer(row, 9)?
-                    .map(i32::try_from)
-                    .transpose()
-                    .map_err(|error| {
-                        StoreError::BadRow(format!("a written day is out of range: {error}"))
-                    })?,
-            })
-        })
-        .collect()
+    rows.iter().map(note_summary_from_row).collect()
+}
+
+/// A note's summary from a row of the columns [`NOTE_SUMMARY_COLUMNS`] names, in its order.
+pub fn note_summary_from_row(row: &Row) -> Result<NoteSummary, StoreError> {
+    Ok(NoteSummary {
+        id: NoteId::new(id(row, 0)?),
+        created: time(row, 1)?,
+        modified: time(row, 2)?,
+        block_count: whole_number(row, 3)?,
+        text_bytes: whole_number(row, 4)?,
+        large_heading_count: whole_number(row, 5)?,
+        small_heading_count: whole_number(row, 6)?,
+        height: optional_integer(row, 7)?
+            .map(u32::try_from)
+            .transpose()
+            .map_err(|error| {
+                StoreError::BadRow(format!("a note height is out of range: {error}"))
+            })?,
+        preview: optional_text(row, 8)?,
+        written: optional_integer(row, 9)?
+            .map(i32::try_from)
+            .transpose()
+            .map_err(|error| {
+                StoreError::BadRow(format!("a written day is out of range: {error}"))
+            })?,
+    })
 }
 
 const DISTANCE_BELOW_VIEWPORT_TOP_COLUMN: usize = column_count(WALK_START_COLUMNS) + 1;

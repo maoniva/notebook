@@ -79,6 +79,10 @@ pub enum NamedAction {
     ToggleRelativeDates,
     /// Puts the notebook view's notes and the note list's rows in the note order, by written, created or modified.
     SetNoteOrder(NoteOrder),
+    /// Shows the notebook's notes in Recently Deleted in the note list, in place of its notes.
+    ShowRecentlyDeleted,
+    /// Shows the notebook's notes in the note list again, in place of Recently Deleted.
+    ShowNotes,
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].

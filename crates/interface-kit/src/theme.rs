@@ -158,6 +158,16 @@ pub struct ControlSizes {
     pub list_line_gap: u16,
     /// The radius of the corners of the border around a list's marked row.
     pub list_marked_corner_radius: u16,
+    /// The width and height of a list row's action that always shows.
+    pub list_action_size: u16,
+    /// The width and height of the picture on a list row's action that always shows.
+    pub list_action_picture_size: u16,
+    /// The room between a list row's actions, and between its lines and its first action.
+    pub list_action_gap: u16,
+    /// The width and height of a list row's action that shows under the mouse.
+    pub list_hover_action_size: u16,
+    /// The width and height of the picture on a list row's action that shows under the mouse.
+    pub list_hover_action_picture_size: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.

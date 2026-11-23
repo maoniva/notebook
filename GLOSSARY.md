@@ -183,8 +183,8 @@ What the app holds about what the person is doing that is not content: the selec
 text, whether the toolbar shows, a list item being dragged, the text size, whether the window has the keyboard's
 focus, whether the notebook view has it, which sidebars are open and whether they lie beside the notebook view or
 on a phone's strip with it, whether the info sidebar's dates read as relative or in full, whether typing or Escape
-hid the chrome, a scroll rested it and which sidebars show in full, the current notebook and the note order. It
-changes only when an action is applied.
+hid the chrome, a scroll rested it and which sidebars show in full, the current notebook, the note order and whether
+the note list shows the notebook's notes or Recently Deleted. It changes only when an action is applied.
 _Avoid_: UI model, view model, session
 
 ### On screen
@@ -288,8 +288,16 @@ The sidebar on the right, showing the dates of each note beside it.
 _Avoid_: Right sidebar, info pane, inspector
 
 **Note list**:
-The list of the current notebook's notes in the notes sidebar, one row for each note.
+The list of the current notebook's notes in the notes sidebar, one row for each note, or of its notes in Recently
+Deleted while it shows them.
 _Avoid_: Notes list, table of contents
+
+**Recently Deleted**:
+Where a deleted note goes, with its blocks as they were, until the person restores it to its notebook or deletes it
+permanently; nothing removes it by its age. Each notebook has its own, which the note list shows in place of the
+notebook's notes. A note in Recently Deleted is in no notebook view, no search and no count of a notebook's notes.
+A blank note is deleted permanently at once and never goes there.
+_Avoid_: Trash, bin, archive
 
 **Current notebook**:
 The notebook the notebook view and the note list show. A device keeps it, and the app opens in it at launch.

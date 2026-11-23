@@ -10,13 +10,15 @@ use interface_kit::{
 };
 use notebook_editor::Action;
 use notebook_model::NoteId;
-use notebook_notes_sidebar::{NotebookDialog, NotebookDialogAnswer, NotebookDialogKind};
+use notebook_notes_sidebar::{
+    NoteDialog, NoteDialogAsks, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
+};
 
 use super::NotebookApp;
 use super::keyboard_focus::NOTEBOOK_VIEW;
 
-/// The one dialog that shows, over everything: one that makes, renames or deletes a notebook, or the calendar that
-/// sets a note's written day as a finger shows it.
+/// The one dialog that shows, over everything: one that makes, renames or deletes a notebook, the calendar that sets
+/// a note's written day as a finger shows it, or one that asks before a note is deleted.
 #[derive(Debug)]
 pub enum OpenDialog {
     /// A dialog of the notebook switcher's.
@@ -28,6 +30,8 @@ pub enum OpenDialog {
         /// The dialog.
         dialog: Dialog,
     },
+    /// A dialog of the note list's that asks before a note is deleted.
+    Note(NoteDialog),
 }
 
 impl OpenDialog {
@@ -35,6 +39,7 @@ impl OpenDialog {
         match self {
             Self::Notebook(shown) => shown.dialog(),
             Self::WrittenDate { dialog, .. } => dialog,
+            Self::Note(shown) => shown.dialog(),
         }
     }
 
@@ -42,6 +47,7 @@ impl OpenDialog {
         match self {
             Self::Notebook(shown) => shown.dialog_mut(),
             Self::WrittenDate { dialog, .. } => dialog,
+            Self::Note(shown) => shown.dialog_mut(),
         }
     }
 }
@@ -68,6 +74,10 @@ impl OpenDialog {
                 });
                 (response, answer)
             }
+            Self::Note(shown) => {
+                let (response, answer) = shown.handle_event(event, host);
+                (response, answer.map(DialogAnswer::Note))
+            }
         }
     }
 }
@@ -91,6 +101,14 @@ impl NotebookApp {
         let current = self.model.current_notebook();
         let dialog = NotebookDialog::show(kind, (&notebooks, current), theme, time);
         self.show_dialog(OpenDialog::Notebook(dialog));
+    }
+
+    pub(super) fn open_note_dialog(&mut self, asks: NoteDialogAsks, time: HostTime) {
+        let Some(state) = self.host_state else {
+            return;
+        };
+        let theme = super::toolbar::theme_for(state).for_pointer(state.abilities.primary_pointer);
+        self.show_dialog(OpenDialog::Note(NoteDialog::show(asks, theme, time)));
     }
 
     pub(super) fn show_dialog(&mut self, dialog: OpenDialog) {
@@ -174,6 +192,7 @@ impl NotebookApp {
             Some(DialogAnswer::WrittenDate { note, day }) => {
                 self.take_written_date_answer(note, day, event.time);
             }
+            Some(DialogAnswer::Note(asks)) => self.take_note_dialog_answer(asks, event.time),
             None => {}
         }
         Some(if response.taken {
@@ -231,6 +250,19 @@ impl NotebookApp {
             }
             NotebookDialogAnswer::Delete => self.delete_current_notebook(time),
             NotebookDialogAnswer::Cancel => {}
+        }
+        if self.keyboard_focus.focused() == NOTEBOOK_VIEW {
+            self.start_text_input();
+        }
+        self.requests.push(HostRequest::Frame);
+    }
+
+    fn take_note_dialog_answer(&mut self, asks: Option<NoteDialogAsks>, time: HostTime) {
+        if let Some(shown) = self.sidebars.open_dialog.as_mut() {
+            shown.dialog_mut().close(time);
+        }
+        if let Some(asks) = asks {
+            self.carry_out_note_dialog(&asks, time);
         }
         if self.keyboard_focus.focused() == NOTEBOOK_VIEW {
             self.start_text_input();
@@ -326,4 +358,5 @@ impl NotebookApp {
 enum DialogAnswer {
     Notebook(NotebookDialogAnswer),
     WrittenDate { note: NoteId, day: Option<i32> },
+    Note(Option<NoteDialogAsks>),
 }

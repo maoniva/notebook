@@ -29,6 +29,8 @@ impl NamedAction {
                 | Self::ToggleSidebar(_)
                 | Self::ToggleRelativeDates
                 | Self::SetNoteOrder(_)
+                | Self::ShowRecentlyDeleted
+                | Self::ShowNotes
                 | Self::ChangeTextSize(_)
         )
     }
@@ -44,6 +46,8 @@ impl NamedAction {
                 | Self::ToggleSidebar(_)
                 | Self::ToggleRelativeDates
                 | Self::SetNoteOrder(_)
+                | Self::ShowRecentlyDeleted
+                | Self::ShowNotes
                 | Self::MoveToNotebookEnd(_)
                 | Self::NewNote
                 | Self::Undo

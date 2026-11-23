@@ -15,6 +15,19 @@ use crate::formatting::format_toggled;
 use crate::kinds::{indent_edit, kind_edit, move_edit};
 use crate::typing::deletion;
 
+const fn keeps_typing_format(action: NamedAction) -> bool {
+    matches!(
+        action,
+        NamedAction::ToggleFormat(_)
+            | NamedAction::ShowEditMenu
+            | NamedAction::ToggleSidebar(_)
+            | NamedAction::ToggleRelativeDates
+            | NamedAction::SetNoteOrder(_)
+            | NamedAction::ShowRecentlyDeleted
+            | NamedAction::ShowNotes
+    )
+}
+
 impl InterfaceModel {
     pub(super) fn apply_named(
         &mut self,
@@ -28,14 +41,7 @@ impl InterfaceModel {
         if let Some(selection) = reads.beside_selection {
             applying.read_beside(selection)?;
         }
-        if !matches!(
-            action,
-            NamedAction::ToggleFormat(_)
-                | NamedAction::ShowEditMenu
-                | NamedAction::ToggleSidebar(_)
-                | NamedAction::ToggleRelativeDates
-                | NamedAction::SetNoteOrder(_)
-        ) {
+        if !keeps_typing_format(action) {
             self.typing_format = None;
         }
         match action {
@@ -78,7 +84,9 @@ impl InterfaceModel {
             }
             NamedAction::ToggleSidebar(_)
             | NamedAction::ToggleRelativeDates
-            | NamedAction::SetNoteOrder(_) => Ok(self.apply_sidebar_action(action)),
+            | NamedAction::SetNoteOrder(_)
+            | NamedAction::ShowRecentlyDeleted
+            | NamedAction::ShowNotes => Ok(self.apply_sidebar_action(action)),
         }
     }
 
@@ -87,6 +95,10 @@ impl InterfaceModel {
             NamedAction::ToggleSidebar(sidebar) => self.toggle_sidebar(sidebar),
             NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
             NamedAction::SetNoteOrder(note_order) => self.note_order = note_order,
+            NamedAction::ShowRecentlyDeleted => {
+                self.note_list_shows = super::NoteListShows::RecentlyDeleted;
+            }
+            NamedAction::ShowNotes => self.note_list_shows = super::NoteListShows::Notes,
             _ => return false,
         }
         true
